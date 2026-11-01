@@ -18,7 +18,9 @@ ExecStart=/opt/universalchess/.venv/bin/python -m universalchess.tls /opt/univer
 # Reload nginx only when it is already running (a runtime rename) so it picks
 # up the regenerated certificate. At boot nginx is not yet active, so this is a
 # no-op and nginx starts afterwards with the fresh cert via the ordering above.
-ExecStartPost=/bin/sh -c 'systemctl is-active --quiet nginx.service && systemctl reload nginx.service || true'
+# --no-block: this unit is Before=nginx.service, so a blocking reload waits on
+# this oneshot to finish and deadlocks (start-post stuck forever).
+ExecStartPost=/bin/sh -c 'systemctl is-active --quiet nginx.service && systemctl --no-block reload nginx.service || true'
 
 [Install]
 WantedBy=multi-user.target

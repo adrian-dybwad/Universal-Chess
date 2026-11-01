@@ -280,11 +280,11 @@ def test_ca_certificate_stays_readable_by_the_service_user(postinst_text):
     """The TLS directory must not be locked to root-only access.
 
     Why this test exists: the web app runs as the service user and reads
-    ``config/ssl/rootCA.pem`` to serve the CA download and the iOS mobileconfig
-    profile. Hardening ssl/ to 0700 would root-own the keys *and* break that
-    endpoint -- a plausible-looking over-correction that only shows up on device.
-    The private keys are already 0600 (set by tls.py), so directory traversal can
-    stay open without exposing them.
+    ``config/ssl/server.pem`` to serve the device-certificate download and the
+    iOS mobileconfig profile. Hardening ssl/ to 0700 would root-own the keys
+    *and* break that endpoint -- a plausible-looking over-correction that only
+    shows up on device. The private keys are already 0600 (set by tls), so
+    directory traversal can stay open without exposing them.
 
     How a regression manifests: ssl/ is chmodded 0700/0600 and certificate
     download returns a permission error while TLS itself keeps working, so the
@@ -296,8 +296,8 @@ def test_ca_certificate_stays_readable_by_the_service_user(postinst_text):
         f'chmod 600 "${{DGTCM_PATH}}/{TLS_DIR}"',
     ):
         assert forbidden not in postinst_text, (
-            f"{forbidden} would stop the service user reading rootCA.pem, breaking "
-            "the CA download and mobileconfig endpoints"
+            f"{forbidden} would stop the service user reading server.pem, breaking "
+            "the certificate download and mobileconfig endpoints"
         )
 
 

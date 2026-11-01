@@ -94,6 +94,41 @@ def test_default_policy_permits_no_wasm_no_blob_worker_and_no_cdn():
     assert "connect-src 'self'" in csp
 
 
+def test_legacy_probe_connect_origin_uses_host_and_probe_port():
+    """The probe CSP origin must be https://<Host>:8443, not the page origin.
+
+    Why: the danger banner fetches the legacy probe on a dedicated port.
+    ``connect-src 'self'`` is only port 80/443, so without this origin CSP
+    blocks the fetch and the banner treats a still-trusted old CA as cleared.
+
+    How a regression manifests: wrong scheme/port/host, or None for a normal Host.
+    """
+    assert (
+        webapp.legacy_probe_connect_origin("dgtcentaur.local")
+        == "https://dgtcentaur.local:8443"
+    )
+    assert (
+        webapp.legacy_probe_connect_origin("dgtcentaur.local:80")
+        == "https://dgtcentaur.local:8443"
+    )
+    assert webapp.legacy_probe_connect_origin(None) is None
+
+
+def test_legacy_probe_origin_is_on_connect_src_for_responses():
+    """HTML responses must include the probe origin in connect-src.
+
+    How a regression manifests: the CSP on /ca-install no longer contains
+    ``:8443`` for the request Host.
+    """
+    from universalchess.tests.webapp_fixture import make_test_client
+
+    client = make_test_client(webapp)
+    resp = client.get("/ca-install", headers={"Host": "dgtcentaur.local"})
+    csp = resp.headers.get("Content-Security-Policy") or ""
+    assert "https://dgtcentaur.local:8443" in csp
+    assert "connect-src 'self' https://dgtcentaur.local:8443" in csp
+
+
 def test_enabled_policy_adds_the_cdn_to_connect_src_only():
     """Deep analysis permits fetching from jsDelivr, never executing from it.
 

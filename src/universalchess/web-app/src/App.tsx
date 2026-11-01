@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useDeviceLanguage } from './i18n/useDeviceLanguage';
 import { BackgroundActivityBanner } from './components/BackgroundActivityBanner';
+import { LegacyCaBanner } from './components/LegacyCaBanner';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { useLiveStatus } from './stores/liveStatusStore';
@@ -103,6 +104,7 @@ function AppShell() {
       <DocumentTitle />
       <div className="app">
         <div className="app-chrome">
+          <LegacyCaBanner />
           <AppUpdateBanner />
           <UpdateBanner />
           <BackgroundActivityBanner />

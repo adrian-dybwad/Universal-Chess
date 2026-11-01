@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Chess - Remove Old CA</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --border: #475569;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --danger: #b91c1c;
+            --danger-bg: #450a0a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg: #f1f5f9;
+                --surface: #ffffff;
+                --border: #cbd5e1;
+                --text: #1e293b;
+                --text-muted: #64748b;
+                --primary: #2563eb;
+                --danger: #991b1b;
+                --danger-bg: #fee2e2;
+            }
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 2rem 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container { max-width: 640px; width: 100%; }
+        h1 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+        .lead { color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.5; font-size: 0.95rem; }
+        .meta {
+            background: var(--danger-bg);
+            border: 1px solid var(--danger);
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+            margin-bottom: 1.25rem;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .platform-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-bottom: 1rem;
+        }
+        .platform-tab {
+            padding: 0.4rem 0.7rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .platform-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .platform-content { display: none; }
+        .platform-content.active { display: block; }
+        h3 { font-size: 0.95rem; margin: 1rem 0 0.5rem; }
+        ol { padding-left: 1.2rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.65; }
+        pre {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 0.5rem;
+            font-size: 0.75rem;
+            overflow-x: auto;
+            color: var(--text);
+            margin: 0.35rem 0 0.6rem;
+            white-space: pre-wrap;
+        }
+        a.back { color: var(--primary); font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <p><a class="back" href="/ca-install">&larr; Back to install certificate</a></p>
+        <h1>Remove the old Universal Chess CA</h1>
+        <p class="lead">
+            Earlier releases asked you to install a Certificate Authority.
+            That root is no longer used and must be removed from every phone
+            and computer that installed it — a CA can vouch for any website.
+            Install the new device certificate from the install page after removing the CA.
+        </p>
+
+        {% if legacy_removed %}
+        <div class="meta">
+            {% if legacy_common_name %}<div><strong>Name:</strong> {{ legacy_common_name }}</div>{% endif %}
+            {% if legacy_sha256_display %}<div><strong>SHA-256:</strong> {{ legacy_sha256_display }}</div>{% endif %}
+            {% if not legacy_common_name and not legacy_sha256_display %}
+            <div>A legacy CA was removed from this board; match it by name in your trust store.</div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="meta">
+            This board has no recorded legacy CA. If you still have an old
+            Universal Chess CA installed, use the list steps below to find and remove it.
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <div class="platform-tabs">
+                {% for platform, guide in guides.items() %}
+                <button type="button" class="platform-tab{% if loop.first %} active{% endif %}"
+                        data-platform="{{ platform.value }}"
+                        onclick="showPlatform('{{ platform.value }}')">{{ guide.label }}</button>
+                {% endfor %}
+            </div>
+
+            {% for platform, guide in guides.items() %}
+            <div id="platform-{{ platform.value }}" class="platform-content{% if loop.first %} active{% endif %}">
+                <h3>List</h3>
+                <ol>
+                    {% for step in guide.list_steps %}
+                    <li>
+                        {{ step.description }}
+                        {% if step.command %}<pre>{{ step.command }}</pre>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ol>
+                <h3>Remove</h3>
+                <ol>
+                    {% for step in guide.remove_steps %}
+                    <li>
+                        {{ step.description }}
+                        {% if step.command %}<pre>{{ step.command }}</pre>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% if guide.verify_steps %}
+                <h3>Verify</h3>
+                <ol>
+                    {% for step in guide.verify_steps %}
+                    <li>
+                        {{ step.description }}
+                        {% if step.command %}<pre>{{ step.command }}</pre>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    <script>
+    function showPlatform(id) {
+        document.querySelectorAll('.platform-tab').forEach(function(t) { t.classList.remove('active'); });
+        document.querySelectorAll('.platform-content').forEach(function(c) { c.classList.remove('active'); });
+        var tab = document.querySelector('.platform-tab[data-platform="' + id + '"]');
+        if (tab) tab.classList.add('active');
+        var content = document.getElementById('platform-' + id);
+        if (content) content.classList.add('active');
+    }
+    (function detectAndSelectPlatform() {
+        var ua = navigator.userAgent || '';
+        var platform = navigator.platform || '';
+        var id = null;
+        if (/iPad|iPhone|iPod/.test(ua) || (platform === 'MacIntel' && navigator.maxTouchPoints > 1)) id = 'ios';
+        else if (/android/i.test(ua)) id = 'android';
+        else if (/Mac/i.test(ua)) id = 'mac';
+        else if (/Windows/i.test(ua)) id = 'win';
+        else if (/Linux|X11|CrOS/i.test(ua)) id = 'linux';
+        if (id) showPlatform(id);
+    })();
+    </script>
+</body>
+</html>

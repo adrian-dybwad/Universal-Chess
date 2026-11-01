@@ -1,0 +1,64 @@
+.legacy-ca-banner {
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  border-bottom: 1px solid transparent;
+}
+
+.legacy-ca-banner--danger {
+  background: #450a0a;
+  color: #fecaca;
+  border-bottom-color: #b91c1c;
+}
+
+.legacy-ca-banner--notice {
+  background: #451a03;
+  color: #fde68a;
+  border-bottom-color: #b45309;
+}
+
+.legacy-ca-banner a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* The colon-separated SHA-256 has no break points; inline it overflowed. */
+.legacy-ca-banner__fingerprint {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.legacy-ca-banner__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.legacy-ca-banner__dismiss {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+@media (prefers-color-scheme: light) {
+  .legacy-ca-banner--danger {
+    background: #fee2e2;
+    color: #7f1d1d;
+    border-bottom-color: #991b1b;
+  }
+
+  .legacy-ca-banner--notice {
+    background: #ffedd5;
+    color: #92400e;
+    border-bottom-color: #b45309;
+  }
+}

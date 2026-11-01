@@ -51,6 +51,16 @@ POSTINST = REPO_ROOT / "packaging" / "deb-root" / "DEBIAN" / "postinst"
 # btmgmt settings through the pinned bt-admin helper, which is granted.
 EXCLUDED_DIRS = frozenset({"tests", "simulators"})
 
+# Modules whose ``sudo`` strings are instructions rendered for the user to run
+# on their own computer (e.g. macOS ``sudo security dump-trust-settings -d`` on
+# the legacy-CA cleanup page), never executed on the board. A postinst grant
+# would be meaningless for them. test_instruction_modules_cannot_run_processes
+# keeps this from hiding a real call site.
+INSTRUCTION_ONLY_FILES = frozenset({"tls/cleanup.py"})
+
+# Imports that would let a module execute a command.
+_PROCESS_MODULES = frozenset({"subprocess", "os", "pty", "asyncio"})
+
 SUDO = "sudo"
 NON_INTERACTIVE_FLAG = "-n"
 
@@ -258,12 +268,39 @@ def _find_sudo_calls(source_path: Path) -> list[SudoCall]:
 
 
 def _app_sources() -> list[Path]:
-    """Shipped app modules, excluding the test package."""
+    """Shipped app modules, excluding the test package and instruction-only text."""
     return [
         path
         for path in sorted(APP_ROOT.rglob("*.py"))
         if not EXCLUDED_DIRS & set(path.relative_to(APP_ROOT).parts[:-1])
+        and str(path.relative_to(APP_ROOT)) not in INSTRUCTION_ONLY_FILES
     ]
+
+
+def test_instruction_modules_cannot_run_processes():
+    """An instruction-only module must have no way to execute a command.
+
+    Why this test exists: INSTRUCTION_ONLY_FILES removes a module from the sudo
+    scan because its ``sudo`` strings are text for the user's own machine. If
+    such a module gained a subprocess/os import, a real board-side sudo call
+    could hide there unchecked.
+
+    Failure: the module imports a process-spawning module. Move the call out,
+    or drop the module from INSTRUCTION_ONLY_FILES so the scan covers it.
+    """
+    for relative in sorted(INSTRUCTION_ONLY_FILES):
+        source = APP_ROOT / relative
+        assert source.is_file(), f"stale INSTRUCTION_ONLY_FILES entry: {relative}"
+        tree = ast.parse(source.read_text(), filename=str(source))
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                imported.add(node.module.split(".")[0])
+        assert not imported & _PROCESS_MODULES, (
+            f"{relative} imports {sorted(imported & _PROCESS_MODULES)}"
+        )
 
 
 def _sudo_calls() -> list[SudoCall]:

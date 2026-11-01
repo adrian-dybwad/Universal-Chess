@@ -182,15 +182,51 @@ IMMUTABLE_CACHE_CONTROL = f"public, max-age={CACHE_IMMUTABLE_SECONDS}, immutable
 DEEP_ANALYSIS_CDN_ORIGIN = "https://cdn.jsdelivr.net"
 
 
-def build_content_security_policy(deep_analysis: bool) -> str:
+def legacy_probe_connect_origin(host_header: str | None) -> str | None:
+    """Return the CSP ``connect-src`` origin for the legacy-CA probe listener.
+
+    The probe is served on a dedicated HTTPS port (not ``'self'``), so the
+    install page and React banner must be allowed to fetch it. Without this
+    origin a CSP block makes the probe look like "root removed" -- a false
+    all-clear while the old CA is still trusted.
+    """
+    if not host_header:
+        return None
+    from universalchess.tls import DEFAULT_PROBE_PORT
+
+    host = host_header.strip()
+    if host.startswith("["):
+        end = host.find("]")
+        if end == -1:
+            return None
+        hostname = host[1:end]
+        display = f"[{hostname}]"
+    elif host.count(":") == 1:
+        hostname = host.rsplit(":", 1)[0]
+        display = hostname
+    else:
+        hostname = host
+        display = host
+    if not hostname:
+        return None
+    return f"https://{display}:{DEFAULT_PROBE_PORT}"
+
+
+def build_content_security_policy(
+    deep_analysis: bool,
+    *,
+    extra_connect_src: tuple[str, ...] = (),
+) -> str:
     """Build the Content-Security-Policy header for this install.
 
     Baseline relaxations, each required by an existing trusted feature:
       - ``script-src 'unsafe-inline'``: the ca_install.html certificate-install
-        page (served over plain HTTP before the CA is trusted) embeds inline
-        ``<script>`` and onclick handlers. The React build uses external bundles
-        and does not rely on this.
+        page (served over plain HTTP before the device leaf is trusted) embeds
+        inline ``<script>`` and onclick handlers. The React build uses external
+        bundles and does not rely on this.
       - ``connect-src 'self'``: SSE (/events) and the JSON API are same-origin.
+      - ``connect-src https://<host>:8443``: legacy-CA trust probe (see
+        :func:`legacy_probe_connect_origin`).
 
     ``object-src 'none'``, ``base-uri 'self'`` and ``frame-ancestors 'self'`` are
     the meaningful hardening (no plugins, no <base> hijack, no framing).
@@ -209,12 +245,14 @@ def build_content_security_policy(deep_analysis: bool) -> str:
             for the same reason: the worker reads its WebAssembly and its neural
             net back from object URLs holding the already-verified bytes, so it
             makes no network request of its own.
+        extra_connect_src: Additional ``connect-src`` origins for this response
+            (the legacy probe host:port).
 
     Returns:
         The header value.
     """
     script_src = ["'self'", "'unsafe-inline'"]
-    connect_src = ["'self'"]
+    connect_src = ["'self'", *extra_connect_src]
     worker_src = ["'self'"]
     if deep_analysis:
         script_src.append("'wasm-unsafe-eval'")
@@ -290,9 +328,14 @@ def apply_security_headers(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'no-referrer')
+    probe_origin = legacy_probe_connect_origin(request.host)
+    extra = (probe_origin,) if probe_origin else ()
     response.headers.setdefault(
         'Content-Security-Policy',
-        build_content_security_policy(deep_analysis_enabled()),
+        build_content_security_policy(
+            deep_analysis_enabled(),
+            extra_connect_src=extra,
+        ),
     )
     return response
 
@@ -7597,23 +7640,74 @@ def api_os_upgrade_apply():
 
 
 # -----------------------------------------------------------------------------
-# TLS CA certificate endpoints
+# TLS trust-anchor (leaf) certificate endpoints + legacy CA cleanup
 # -----------------------------------------------------------------------------
+
+def _tls_manager():
+    from universalchess.tls import CertManager
+
+    return CertManager(pathlib.Path(CONFIG_DIR))
+
+
+def _legacy_page_context():
+    """Template context for the legacy-CA warning banner on install/cleanup pages."""
+    from universalchess.tls import (
+        DEFAULT_PROBE_PORT,
+        is_probe_listening,
+        probe_url_for,
+    )
+
+    manager = _tls_manager()
+    state = manager.state()
+    removed = state.removed_legacy_ca
+    probe_url = None
+    if removed is not None and state.legacy_probe_not_after is not None:
+        probe_url = probe_url_for(
+            request.host,
+            manager.legacy_probe_names(),
+            port=DEFAULT_PROBE_PORT,
+        )
+    return {
+        "legacy_removed": removed is not None,
+        "legacy_common_name": removed.common_name if removed else None,
+        "legacy_sha256_display": removed.sha256_display if removed else None,
+        "legacy_notice_dismissed": state.legacy_notice_dismissed,
+        "legacy_probe_url": probe_url or "",
+        "legacy_status_url": "/api/tls/legacy",
+        "legacy_probe_listening": is_probe_listening(),
+        "trust_anchor_sha256_display": state.trust_anchor_sha256_display,
+    }
+
 
 @app.route("/ca-install")
 def ca_install_page():
-    """Serve the CA certificate installation page.
+    """Serve the device-certificate installation page.
 
     Served over HTTP so clients can bootstrap trust before HTTPS is available.
     This is the only substantive page served on the HTTP listener; nginx
     redirects all other HTTP paths to HTTPS.
     """
-    return render_template("ca_install.html")
+    return render_template("ca_install.html", **_legacy_page_context())
+
+
+@app.route("/cert-cleanup")
+def cert_cleanup_page():
+    """Per-OS instructions to remove a previously installed Universal Chess CA."""
+    from universalchess.tls import build_cleanup_guides
+
+    manager = _tls_manager()
+    state = manager.state()
+    guides = build_cleanup_guides(state.removed_legacy_ca)
+    return render_template(
+        "cert_cleanup.html",
+        guides=guides,
+        **_legacy_page_context(),
+    )
 
 
 @app.route("/ca.pem")
 def ca_download():
-    """Serve the CA root certificate in various formats.
+    """Serve the device leaf certificate clients pin (path kept for bookmarks).
 
     Query parameters:
         format=mobileconfig  Apple .mobileconfig profile (iOS/iPadOS)
@@ -7621,15 +7715,15 @@ def ca_download():
         qr=1                 SVG QR code pointing to the PEM download URL
         (default)            PEM format
 
-    Served over HTTP (unauthenticated) so clients can install the CA before
+    Served over HTTP (unauthenticated) so clients can install the leaf before
     they have access to the HTTPS app.
     """
-    from universalchess.tls import get_ca_cert_path, generate_mobileconfig
+    from universalchess.tls import generate_mobileconfig, get_trust_anchor_path
 
-    ca_path = get_ca_cert_path(pathlib.Path(CONFIG_DIR))
+    cert_path = get_trust_anchor_path(pathlib.Path(CONFIG_DIR))
 
-    if not ca_path.exists():
-        abort(404, description="CA certificate not found. TLS may not be configured.")
+    if not cert_path.exists():
+        abort(404, description="TLS certificate not found. TLS may not be configured.")
 
     fmt = request.args.get("format", "")
     qr = request.args.get("qr", "")
@@ -7647,30 +7741,116 @@ def ca_download():
             abort(500, description="QR code generation requires the segno package.")
 
     if fmt == "mobileconfig":
-        profile_data = generate_mobileconfig(ca_path)
+        profile_data = generate_mobileconfig(cert_path)
         return Response(
             profile_data,
             mimetype="application/x-apple-aspen-config",
-            headers={"Content-Disposition": "attachment; filename=UniversalChess-CA.mobileconfig"},
+            headers={
+                "Content-Disposition": (
+                    "attachment; filename=UniversalChess.mobileconfig"
+                )
+            },
         )
 
     if fmt == "der":
         from cryptography.x509 import load_pem_x509_certificate
         from cryptography.hazmat.primitives.serialization import Encoding
 
-        cert_pem = ca_path.read_bytes()
-        cert = load_pem_x509_certificate(cert_pem)
+        cert = load_pem_x509_certificate(cert_path.read_bytes())
         cert_der = cert.public_bytes(Encoding.DER)
         return Response(
             cert_der,
             mimetype="application/x-x509-ca-cert",
-            headers={"Content-Disposition": "attachment; filename=UniversalChess-CA.crt"},
+            headers={
+                "Content-Disposition": "attachment; filename=UniversalChess.crt"
+            },
         )
 
     return Response(
-        ca_path.read_bytes(),
+        cert_path.read_bytes(),
         mimetype="application/x-pem-file",
-        headers={"Content-Disposition": "attachment; filename=UniversalChess-CA.pem"},
+        headers={
+            "Content-Disposition": "attachment; filename=UniversalChess.pem"
+        },
+    )
+
+
+@app.route("/api/tls/legacy", methods=["GET"])
+def api_tls_legacy_state():
+    """Legacy CA removal status and probe listener flag for the warning banner.
+
+    Open over HTTP/HTTPS: the install page must read it before trust exists, and
+    the probe fetch itself proves whether the old root is still trusted.
+
+    If the probe certificate is on disk but the listener is not up (e.g. TLS
+    oneshot finished after this process started), start it here so the danger
+    banner can actually test trust instead of falling back to the amber notice.
+    """
+    from universalchess.tls import (
+        DEFAULT_PROBE_PORT,
+        is_probe_listening,
+        probe_url_for,
+        start_legacy_probe_server,
+    )
+
+    manager = _tls_manager()
+    if not is_probe_listening() and manager.legacy_probe_paths() is not None:
+        try:
+            start_legacy_probe_server(manager)
+        except OSError as exc:
+            # PermissionError (unreadable root-owned probe key) is an OSError.
+            app.logger.warning("Legacy CA probe listener failed to start: %s", exc)
+
+    state = manager.state()
+    removed = state.removed_legacy_ca
+    probe_url = None
+    if removed is not None and state.legacy_probe_not_after is not None:
+        probe_url = probe_url_for(
+            request.host,
+            manager.legacy_probe_names(),
+            port=DEFAULT_PROBE_PORT,
+        )
+    return jsonify(
+        {
+            "removed": removed is not None,
+            "common_name": removed.common_name if removed else None,
+            "sha256": removed.sha256 if removed else None,
+            "sha256_display": removed.sha256_display if removed else None,
+            "sha1": removed.sha1 if removed else None,
+            "notice_dismissed": state.legacy_notice_dismissed,
+            "probe_url": probe_url,
+            "probe_listening": is_probe_listening(),
+            "cleanup_path": "/cert-cleanup",
+        }
+    )
+
+
+@app.route("/api/tls/legacy/dismiss", methods=["POST"])
+@requires_auth
+def api_tls_legacy_dismiss():
+    """Dismiss the general 'remove the old CA' notice for every visitor.
+
+    Authenticated because it silences a device-wide security notice. The danger
+    banner (probe proves this browser still trusts the root) ignores dismissal.
+    """
+    try:
+        _tls_manager().dismiss_legacy_notice()
+    except LookupError:
+        return jsonify({"success": False, "error": "No legacy CA notice to dismiss."}), 404
+    return jsonify({"success": True})
+
+
+# Start the legacy-CA probe listener when a probe certificate is on disk. Failures
+# must not block the app, but an unreadable probe key is a real misconfiguration
+# (danger banner becomes the soft "if you installed" notice), so log a warning.
+try:
+    from universalchess.tls import CertManager as _TlsCertManager
+    from universalchess.tls import start_legacy_probe_server as _start_legacy_probe
+
+    _start_legacy_probe(_TlsCertManager(pathlib.Path(CONFIG_DIR)))
+except Exception as _legacy_probe_exc:  # noqa: BLE001 - startup best-effort
+    app.logger.warning(
+        "Legacy CA probe listener not started: %s", _legacy_probe_exc
     )
 
 

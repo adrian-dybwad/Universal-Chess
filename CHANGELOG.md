@@ -13,6 +13,27 @@ Universal Chess 2.0 is a major rewrite of the DGTCentaurMods project, focusing o
 code quality, maintainability, and extensibility. The codebase has been completely
 reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
+### Fixed
+
+- **On-device TLS Certificate Authority replaced by a pinned device leaf**:
+  Clients were asked to install a board-local CA (`rootCA.pem`). That CA's
+  private key lived on the board, so a compromised board could mint a
+  certificate for any name every trusting client would accept. The board now
+  serves one self-signed `CA:FALSE` leaf (`server.pem`) that clients install
+  and pin; it covers only the board hostname, `.local`, `localhost`, and
+  loopback (no runtime LAN IPs). On upgrade the old CA is deleted after a
+  trust-check probe is recorded; `/ca-install`, `/cert-cleanup`, and a web
+  banner warn browsers that still trust the retired root and give per-OS
+  removal steps. mkcert is no longer a package dependency. The probe key is
+  owned by the config user so the web process can listen on `:8443`; a
+  root-only key left `probe_listening` false and showed the soft "if you
+  installed it" notice instead of proving trust. The TLS oneshot also
+  reloads nginx with `--no-block` so `Before=nginx` cannot deadlock
+  `ExecStartPost`. Port 80 serves only read-only bootstrap paths
+  (`/ca-install`, `/cert-cleanup`, `/ca.pem`, `/api/tls/legacy`); dismissing
+  the general notice is HTTPS-only and requires a login, because it hides a
+  device-wide security notice.
+
 ### Added
 
 - **Multi-select delete on Games**: Removing several history rows required
