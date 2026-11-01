@@ -8,7 +8,7 @@
  *
  * It does not detect new builds. That is the build id on /events (see
  * webBuild), which also works when registration fails on an untrusted
- * certificate. Navigations are network-first in sw.js, so a plain reload
+ * certificate. sw.js leaves navigations to the browser, so a plain reload
  * reaches the new index.html whichever worker is in control.
  */
 

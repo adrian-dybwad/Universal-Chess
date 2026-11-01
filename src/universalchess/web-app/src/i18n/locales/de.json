@@ -79,7 +79,9 @@
     "connectedTo": "Verbunden mit: {{host}}",
     "localServer": "Lokaler Server wird verwendet",
     "unavailableTitle": "Brett nicht erreichbar",
-    "unavailableBody": "Es ist vielleicht aus, startet neu, oder die Verbindung ist abgebrochen. Versuchen Sie es in einem Moment erneut."
+    "unavailableBody": "Es ist vielleicht aus, startet neu, oder die Verbindung ist abgebrochen. Versuchen Sie es in einem Moment erneut.",
+    "certificateHint": "Wenn es eingeschaltet ist, hat sich vielleicht sein Sicherheitszertifikat geändert, und dieser Browser vertraut ihm nicht mehr.",
+    "certificateSetupLink": "Zertifikat auf diesem Gerät einrichten"
   },
   "docTitle": {
     "home": "Start",

@@ -80,7 +80,9 @@
     "connectedTo": "Conectado a: {{host}}",
     "localServer": "Usando el servidor local",
     "unavailableTitle": "No se puede contactar con el tablero",
-    "unavailableBody": "Puede estar apagado, reiniciándose, o se ha perdido la conexión. Inténtalo de nuevo en un momento."
+    "unavailableBody": "Puede estar apagado, reiniciándose, o se ha perdido la conexión. Inténtalo de nuevo en un momento.",
+    "certificateHint": "Si está encendido, puede que su certificado de seguridad haya cambiado y este navegador ya no confíe en él.",
+    "certificateSetupLink": "Configurar el certificado en este dispositivo"
   },
   "docTitle": {
     "home": "Inicio",

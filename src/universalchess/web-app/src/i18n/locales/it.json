@@ -80,7 +80,9 @@
     "connectedTo": "Connesso a: {{host}}",
     "localServer": "Uso del server locale",
     "unavailableTitle": "La scacchiera non è raggiungibile",
-    "unavailableBody": "Può essere spenta, in riavvio, o la connessione è caduta. Riprova tra un attimo."
+    "unavailableBody": "Può essere spenta, in riavvio, o la connessione è caduta. Riprova tra un attimo.",
+    "certificateHint": "Se è accesa, il suo certificato di sicurezza potrebbe essere cambiato e questo browser non lo considera più attendibile.",
+    "certificateSetupLink": "Configura il certificato su questo dispositivo"
   },
   "docTitle": {
     "home": "Home",

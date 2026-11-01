@@ -10,10 +10,10 @@ const CACHE_NAME = `universal-chess-${CACHE_VERSION}`;
 // install, so the worker never activates and the app silently loses both
 // offline support and the update banner that depends on it. Every path here
 // must therefore resolve to a real file; serviceWorkerPrecache.test.ts fails if
-// one is renamed or removed without this list being updated.
+// one is renamed or removed without this list being updated. The app page
+// (/, /index.html) is not stored: navigations are left to the browser (see the
+// fetch handler), so a stored copy would never be served.
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/icons/favicon.ico',
   '/icons/icon-192.png',
@@ -74,12 +74,17 @@ self.addEventListener('activate', (event) => {
 // is network-first, with the cache as the offline fallback. The live board
 // snapshot (/screen.jpg) is not in the cache-first set: its name does not
 // change when the panel does.
+//
+// Navigations are not handled. Serving a stored app page when the network
+// failed hid every reason the board was unreachable: a certificate the browser
+// no longer trusted produced no warning, only an app whose /api and /events
+// requests all failed, and a hard reload changed nothing. The browser now shows
+// its own certificate warning or connection error.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests
-  if (request.method !== 'GET') {
+  if (request.method !== 'GET' || request.mode === 'navigate') {
     return;
   }
 
@@ -132,11 +137,6 @@ self.addEventListener('fetch', (event) => {
             return cachedResponse;
           }
 
-          // If it's a navigation request, return the cached index.html
-          if (request.mode === 'navigate') {
-            return caches.match('/index.html');
-          }
-
           // Return a simple offline response for other requests
           return new Response('Offline', {
             status: 503,
@@ -177,8 +177,6 @@ function shouldCache(pathname) {
     pathname.endsWith('.woff2') ||
     pathname.endsWith('.png') ||
     pathname.endsWith('.svg') ||
-    pathname === '/' ||
-    pathname === '/index.html' ||
     pathname === '/manifest.json'
   ) {
     return true;

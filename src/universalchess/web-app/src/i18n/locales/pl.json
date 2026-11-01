@@ -81,7 +81,9 @@
     "connectedTo": "Połączono z: {{host}}",
     "localServer": "Używany serwer lokalny",
     "unavailableTitle": "Brak połączenia z szachownicą",
-    "unavailableBody": "Może być wyłączona, może uruchamiać się ponownie albo połączenie zostało przerwane. Spróbuj ponownie za chwilę."
+    "unavailableBody": "Może być wyłączona, może uruchamiać się ponownie albo połączenie zostało przerwane. Spróbuj ponownie za chwilę.",
+    "certificateHint": "Jeśli jest włączona, jej certyfikat bezpieczeństwa mógł się zmienić i ta przeglądarka już mu nie ufa.",
+    "certificateSetupLink": "Skonfiguruj certyfikat na tym urządzeniu"
   },
   "docTitle": {
     "home": "Strona główna",

@@ -79,7 +79,9 @@
     "connectedTo": "Verbonden met: {{host}}",
     "localServer": "Lokale server in gebruik",
     "unavailableTitle": "Bord niet bereikbaar",
-    "unavailableBody": "Misschien staat het uit, herstart het, of is de verbinding weggevallen. Probeer het over een moment opnieuw."
+    "unavailableBody": "Misschien staat het uit, herstart het, of is de verbinding weggevallen. Probeer het over een moment opnieuw.",
+    "certificateHint": "Als het aan staat, is het beveiligingscertificaat misschien gewijzigd en vertrouwt deze browser het niet meer.",
+    "certificateSetupLink": "Certificaat instellen op dit apparaat"
   },
   "docTitle": {
     "home": "Start",

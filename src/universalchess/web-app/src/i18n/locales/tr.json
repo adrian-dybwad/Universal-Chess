@@ -79,7 +79,9 @@
     "connectedTo": "Bağlı: {{host}}",
     "localServer": "Yerel sunucu kullanılıyor",
     "unavailableTitle": "Tahtaya ulaşılamıyor",
-    "unavailableBody": "Kapalı, yeniden başlıyor veya bağlantı kopmuş olabilir. Biraz sonra yeniden dene."
+    "unavailableBody": "Kapalı, yeniden başlıyor veya bağlantı kopmuş olabilir. Biraz sonra yeniden dene.",
+    "certificateHint": "Açıksa güvenlik sertifikası değişmiş ve bu tarayıcı artık ona güvenmiyor olabilir.",
+    "certificateSetupLink": "Bu cihazda sertifikayı kur"
   },
   "docTitle": {
     "home": "Ana sayfa",

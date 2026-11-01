@@ -60,6 +60,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   board with a permission error. `deploy-to-pi.sh` runs the oneshot before
   testing the nginx site and exits 6 if it fails.
 
+- **An unreachable board looked like a working app with nothing in it**: the
+  service worker answered page loads network-first and fell back to its
+  stored `index.html`, so a board that was off, or whose certificate the
+  browser no longer trusted, opened as the normal app with every request
+  failing. The browser never showed its certificate warning, and a hard reload
+  changed nothing. The service worker no longer answers page loads or stores
+  the app page, so the browser shows its own certificate warning or connection
+  error; it still serves the hashed build files and icons it has stored. The
+  live board, which kept showing the last position, now shows the "Can't reach
+  the board" card after the live connection has been down for 10 seconds, and
+  returns to the board when the connection is back. For a board reached over
+  HTTPS the card also says the certificate may have changed and links to the
+  board's plain-HTTP `/ca-install` page, which loads for a browser that no
+  longer trusts the certificate. Browsers take this on from the first build
+  they load after the update; a browser that cannot reach the board keeps the
+  stored copy until it can.
+
 ### Added
 
 - **Multi-select delete on Games**: Removing several history rows required

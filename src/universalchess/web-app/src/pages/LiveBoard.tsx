@@ -5,6 +5,8 @@ import { useAuthedAction } from '../components/useAuthedAction';
 import { ClockDisplay } from '../components/ClockDisplay';
 import { GameOverPanel } from '../components/GameOverPanel';
 import { GameAlertBanner } from '../components/GameAlertBanner';
+import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
+import { useBoardUnreachable } from '../hooks/useBoardUnreachable';
 import { useGameStore } from '../stores/gameStore';
 import { apiFetch } from '../utils/api';
 
@@ -13,9 +15,14 @@ import { apiFetch } from '../utils/api';
  * analysis layout is the shared {@link GameView}; this page supplies the live
  * game state and the current-game header (players, move/clock or end-game panel,
  * and the New Game action).
+ *
+ * While the live connection has been down for the unreachable threshold, the
+ * "Can't reach the board" card replaces the board, which would otherwise keep
+ * showing the last position as if it were current.
  */
 export function LiveBoard() {
   const { t } = useTranslation();
+  const unreachable = useBoardUnreachable();
   // SSE connection is managed by GameStateProvider; read the snapshot directly.
   const gameState = useGameStore((state) => state.gameState);
   // Bumped on every authoritative broadcast (even a same-FEN re-sync after an
@@ -63,6 +70,14 @@ export function LiveBoard() {
     }
     void startNewGame();
   }, [gameState, startNewGame]);
+
+  if (unreachable) {
+    return (
+      <div className="page container--lg">
+        <BoardUnreachableCard />
+      </div>
+    );
+  }
 
   const header = (
     <div className="box">

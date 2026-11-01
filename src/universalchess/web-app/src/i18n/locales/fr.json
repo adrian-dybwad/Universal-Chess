@@ -80,7 +80,9 @@
     "connectedTo": "Connecté à : {{host}}",
     "localServer": "Utilisation du serveur local",
     "unavailableTitle": "Impossible de joindre le plateau",
-    "unavailableBody": "Il est peut-être éteint, en train de redémarrer, ou la connexion a été perdue. Réessayez dans un instant."
+    "unavailableBody": "Il est peut-être éteint, en train de redémarrer, ou la connexion a été perdue. Réessayez dans un instant.",
+    "certificateHint": "S'il est allumé, son certificat de sécurité a peut-être changé et ce navigateur ne lui fait plus confiance.",
+    "certificateSetupLink": "Configurer le certificat sur cet appareil"
   },
   "docTitle": {
     "home": "Accueil",

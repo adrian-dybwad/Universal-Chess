@@ -22,9 +22,6 @@ const webAppDir = join(thisDir, '..');
 const publicDir = join(webAppDir, 'public');
 const swPath = join(publicDir, 'sw.js');
 
-/** Paths the SPA serves from its HTML entry point rather than from `public/`. */
-const HTML_ENTRY_PATHS = new Set(['/', '/index.html']);
-
 function readPrecachedPaths(): string[] {
   const source = readFileSync(swPath, 'utf-8');
   const declaration = /const STATIC_ASSETS\s*=\s*\[([\s\S]*?)\];/.exec(source);
@@ -48,10 +45,9 @@ describe('service worker precache', () => {
     // service worker install. How a regression manifests: an asset is renamed
     // or removed from public/ without updating sw.js, and it is listed here by
     // name instead of the empty array.
-    const missing = readPrecachedPaths().filter((path) => {
-      if (HTML_ENTRY_PATHS.has(path)) return !existsSync(join(webAppDir, 'index.html'));
-      return !existsSync(join(publicDir, path.replace(/^\//, '')));
-    });
+    const missing = readPrecachedPaths().filter(
+      (path) => !existsSync(join(publicDir, path.replace(/^\//, ''))),
+    );
     expect(missing).toEqual([]);
   });
 

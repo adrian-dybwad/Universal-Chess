@@ -6,6 +6,16 @@ import type { ConnectionStatus } from '../types/game';
 import { useGameStore } from '../stores/gameStore';
 import { BoardUnreachableCard } from './BoardUnreachableCard';
 
+const HTTPS_BOARD = 'https://dgt.local';
+const HTTP_BOARD = 'http://dgt.local';
+const HTTP_SETUP_PAGE = 'http://dgt.local/ca-install';
+
+let apiUrl = HTTPS_BOARD;
+vi.mock('../utils/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/api')>()),
+  getApiUrl: () => apiUrl,
+}));
+
 /**
  * Guards the page-level "board is gone" stand-in. The Settings load path used
  * to dump a vite.config.ts / run-react setup paragraph and no Retry, so a
@@ -27,6 +37,7 @@ function setConnection(status: ConnectionStatus): void {
 }
 
 beforeEach(() => {
+  apiUrl = HTTPS_BOARD;
   useGameStore.setState({ connectionStatus: 'disconnected' });
 });
 
@@ -77,5 +88,47 @@ describe('BoardUnreachableCard', () => {
     const onRetry = vi.fn();
     render(<BoardUnreachableCard onRetry={onRetry} />);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('points an HTTPS board at its plain-HTTP certificate setup page', () => {
+    // Why: a browser that stopped trusting the board's certificate sees this
+    // card with no other clue, and only the HTTP page still loads for it. How a
+    // regression manifests: no link, or a link to https or a relative path,
+    // which fails over the same untrusted connection.
+    render(<BoardUnreachableCard onRetry={() => {}} />);
+    expect(screen.getByText(/security certificate may have changed/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /set up the certificate/i })).toHaveAttribute(
+      'href',
+      HTTP_SETUP_PAGE,
+    );
+  });
+
+  it('keeps Retry as the one primary action when the certificate link is shown', () => {
+    // Why: a restarting board is the common cause, so the certificate link must
+    // not compete with Retry. How a regression manifests: the link is styled as
+    // a primary button, or Retry loses the primary style.
+    render(<BoardUnreachableCard onRetry={() => {}} onReload={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveClass('btn--primary');
+    expect(screen.getByRole('button', { name: 'Reload' })).not.toHaveClass('btn--primary');
+    expect(screen.getByRole('link', { name: /set up the certificate/i })).not.toHaveClass('btn--primary');
+  });
+
+  it('gives no certificate hint for an HTTP board', () => {
+    // Why: no certificate is involved over HTTP, so the hint would send the
+    // user to fix the wrong thing. How a regression manifests: the hint or the
+    // setup link appears for an http API URL.
+    apiUrl = HTTP_BOARD;
+    render(<BoardUnreachableCard onRetry={() => {}} />);
+    expect(screen.queryByText(/security certificate/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /set up the certificate/i })).not.toBeInTheDocument();
+  });
+
+  it('offers Reload as the primary action when the caller has nothing to retry', () => {
+    // Why: the live board has no load of its own to re-run; its data returns
+    // with the live connection. How a regression manifests: a Retry button
+    // that does nothing, or a card with no primary action.
+    render(<BoardUnreachableCard onReload={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload' })).toHaveClass('btn--primary');
   });
 });

@@ -79,7 +79,9 @@
     "connectedTo": "Connected to: {{host}}",
     "localServer": "Using local server",
     "unavailableTitle": "Can't reach the board",
-    "unavailableBody": "It may be off, restarting, or the connection dropped. Try again in a moment."
+    "unavailableBody": "It may be off, restarting, or the connection dropped. Try again in a moment.",
+    "certificateHint": "If it is on, its security certificate may have changed, and this browser no longer trusts it.",
+    "certificateSetupLink": "Set up the certificate on this device"
   },
   "docTitle": {
     "home": "Home",
