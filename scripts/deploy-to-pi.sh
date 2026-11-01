@@ -19,10 +19,15 @@
 #   the deployed code imported and is serving, not merely that systemd accepted
 #   a restart.
 #
-#   Provisioning (sudoers grants, the event log, swap units) is the .deb
-#   postinst's job and is not repeated here: it installs to the same
-#   /opt/universalchess prefix, so its path-literal grants already cover the
-#   files this script syncs.
+#   The nginx site and the systemd units the .deb ships under /etc are also
+#   installed (lib/remote-apply-system-files.sh): staged unelevated in the SSH
+#   user's home, then copied as root before the restart. A site nginx rejects
+#   is rolled back and fails the deploy. Without this a deploy-only board runs
+#   new code behind its last .deb's nginx config. Skipped with --no-elevate.
+#
+#   Provisioning (sudoers grants, the event log, swap units being enabled) and
+#   the other files the .deb ships under /etc (udev, sysctl, modprobe,
+#   NetworkManager, logrotate) are the .deb's job and are not repeated here.
 #
 # Usage:
 #   ./scripts/deploy-to-pi.sh [options]
@@ -68,9 +73,12 @@
 #   2  a unit is not running after the restart
 #   3  a unit auto-restarted after the deploy, i.e. it is crashing on this code
 #   4  the web interface did not serve within --verify-timeout
+#   5  nginx rejected the deployed site; the previous one was restored and
+#      nothing was restarted
 #
-#   Codes 2-4 come from lib/remote-restart-and-verify.sh and are propagated
-#   unchanged, so a caller can tell "never came up" from "came up and died".
+#   Codes 2-4 come from lib/remote-restart-and-verify.sh and 5 from
+#   lib/remote-apply-system-files.sh; all are propagated unchanged, so a
+#   caller can tell "never came up" from "came up and died".
 # ============================================================================
 
 set -euo pipefail
@@ -113,6 +121,10 @@ REMOTE_RSYNC="sudo rsync"
 # with ssh -t sudo rsync so the operator's terminal can ask for a password.
 REMOTE_STAGING="uc-deploy-staging/"
 
+# Home-relative staging dir for the /etc files lib/remote-apply-system-files.sh
+# installs. Kept apart from REMOTE_STAGING, which mirrors the /opt tree.
+SYSTEM_STAGING="uc-deploy-system"
+
 # -a without -o -g. A root-side receiver honours -o/-g by applying the *sender's*
 # numeric uid/gid, which on macOS is 501:staff -- silently destroying the
 # root:root ownership the sudoers path grants depend on. -rlptD keeps recursion,
@@ -140,6 +152,8 @@ RUNTIME_CREATED_DIRS=(syzygy)
 # Source dir resolved relative to this script, so it works from any CWD.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="${SCRIPT_DIR}/../src/universalchess/"
+PKG_ETC="${SCRIPT_DIR}/../packaging/deb-root/etc"
+APPLY_SYSTEM_SCRIPT="${SCRIPT_DIR}/lib/remote-apply-system-files.sh"
 # shellcheck source=lib/web-build-hash.sh
 . "${SCRIPT_DIR}/lib/web-build-hash.sh"
 
@@ -366,6 +380,29 @@ if [[ $ELEVATE -eq 1 && $ELEVATE_VIA_TTY -eq 0 ]]; then
 		regrant+="sudo mkdir -p '${REMOTE_PATH%/}/${dir}'; sudo chown -R ${SERVICE_USER}:${SERVICE_USER} '${REMOTE_PATH%/}/${dir}'; "
 	done
 	$SSH_OPTS "$HOST" "$regrant true"
+fi
+
+# Install the nginx site and systemd units before the restart, so the units
+# start against current files. Staging is unelevated; the apply script does the
+# root writes and rolls back a site nginx rejects. ssh -t on the password-sudo
+# path so sudo can prompt. Its exit status (5 = site rejected) ends the deploy
+# before anything is restarted.
+if [[ $ELEVATE -eq 1 ]]; then
+	echo "Staging nginx site and systemd units -> ${HOST}:~/${SYSTEM_STAGING}/ ..."
+	$SSH_OPTS "$HOST" "rm -rf ${SYSTEM_STAGING} && mkdir -p ${SYSTEM_STAGING}/systemd ${SYSTEM_STAGING}/nginx"
+	run_rsync "${RSYNC_ARCHIVE[@]}" -e "$SSH_OPTS" \
+		"${PKG_ETC}/systemd/system/" "${HOST}:${SYSTEM_STAGING}/systemd/"
+	run_rsync "${RSYNC_ARCHIVE[@]}" -e "$SSH_OPTS" \
+		"${PKG_ETC}/nginx/sites-available/universal-chess-web" "${HOST}:${SYSTEM_STAGING}/nginx/"
+	run_rsync "${RSYNC_ARCHIVE[@]}" -e "$SSH_OPTS" \
+		"$APPLY_SYSTEM_SCRIPT" "${HOST}:${SYSTEM_STAGING}/"
+	apply_system="bash ${SYSTEM_STAGING}/$(basename "$APPLY_SYSTEM_SCRIPT") ${SYSTEM_STAGING}"
+	echo "Installing nginx site and systemd units on ${HOST} ..."
+	if [[ $ELEVATE_VIA_TTY -eq 1 ]]; then
+		ssh -t -o ConnectTimeout=10 "$HOST" "$apply_system"
+	else
+		$SSH_OPTS "$HOST" "$apply_system"
+	fi
 fi
 
 if [[ $RESTART -eq 0 ]]; then

@@ -2027,6 +2027,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   so rsync and `ssh -t sudo` can ask for a password. Connection timeout,
   refused, and host-key failures still abort.
 
+- **`deploy-to-pi.sh` left the nginx site and systemd units at the last
+  `.deb` install**: the deploy synced only `/opt/universalchess`, so a
+  board updated by deploys ran new code behind an old
+  `/etc/nginx/sites-available/universal-chess-web`. The plain-HTTP
+  listener 301'd `/api/tls/legacy` and `/cert-cleanup` to an HTTPS origin
+  the browser did not trust yet, and the install page showed the generic
+  legacy-CA notice instead of the trust warning. The deploy now stages the
+  nginx site and `/etc/systemd/system` units in the SSH user's home and
+  installs them as root before the restart (`daemon-reload`, then
+  `nginx -t` and a reload). A site nginx rejects is restored to the
+  previous file and the deploy exits 5 without restarting. Units are added
+  or updated, never deleted. The packaged app units say `User=pi`, which
+  postinst rewrites to the board's user; the deploy applies the same
+  rewrite using the user the installed `universal-chess.service` runs as,
+  and changes nothing when there is no installed unit to read it from.
+  Skipped with `--no-elevate`, `--dry-run`, and `--check`.
+
 - **Installing the package on Armbian failed at "Installing python
   packages"**: the postinst builds `/opt/universalchess/.venv` with
   `python3 -m venv`, but nothing declared `python3-venv`, which is where

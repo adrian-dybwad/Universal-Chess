@@ -414,7 +414,7 @@ class TestSuccessfulDeploy:
         proc, rsync_calls, _ = deploy()
         assert proc.returncode == 0, proc.stderr
         assert "Deploy complete" in proc.stdout
-        assert len(rsync_calls) == 1
+        assert any(a.endswith(":/opt/universalchess/") for a in rsync_calls[0]), rsync_calls[0]
         assert "systemctl restart" in ssh_stdin()
 
     def test_successful_deploy_targets_the_requested_host(self, deploy):
@@ -440,7 +440,7 @@ class TestSuccessfulDeploy:
         # no *restart* rather than no ssh at all.
         proc, rsync_calls, _ = deploy("--no-restart")
         assert proc.returncode == 0, proc.stderr
-        assert len(rsync_calls) == 1
+        assert rsync_calls, "rsync was never invoked"
         assert "systemctl restart" not in ssh_stdin()
 
     def test_check_mode_reports_failure_of_its_own_probe(self, deploy):
@@ -458,6 +458,76 @@ class TestSuccessfulDeploy:
         _, rsync_calls, ssh_calls = deploy("--check")
         assert not any(a.startswith("--rsync-path=") for a in rsync_calls[0])
         assert ssh_calls == []
+
+
+class TestSystemFilesAreApplied:
+    """The nginx site and systemd units under /etc must follow the code.
+
+    Why: the deploy synced only /opt/universalchess, so a deploy-only board ran
+    new code behind the nginx config of its last .deb install. The plain-HTTP
+    listener then 301'd /api/tls/legacy to an HTTPS origin the browser did not
+    trust yet, and the install page showed the generic legacy-CA notice instead
+    of the trust warning. The installing itself is
+    scripts/lib/remote-apply-system-files.sh (test_remote_apply_system_files);
+    these tests pin that the deploy stages the files, runs it, and honours it.
+    """
+
+    _STAGING = "uc-deploy-system"
+    _APPLY = "remote-apply-system-files.sh"
+    _EXIT_NGINX_REJECTED = 5
+
+    @staticmethod
+    def _joined(call: list[str]) -> str:
+        return " ".join(call)
+
+    def test_units_and_site_are_staged_unelevated(self, deploy):
+        # Regression: the files never leave the checkout, or are sent with
+        # --rsync-path=sudo into /etc directly (no rollback if nginx rejects).
+        _, rsync_calls, _ = deploy()
+        staged = [c for c in rsync_calls if any(self._STAGING in a for a in c)]
+        sources = " ".join(self._joined(c) for c in staged)
+        assert "packaging/deb-root/etc/systemd/system/" in sources, sources
+        assert "packaging/deb-root/etc/nginx/sites-available/universal-chess-web" in sources
+        assert self._APPLY in sources, sources
+        for call in staged:
+            assert not any(a.startswith("--rsync-path=") for a in call), call
+
+    def test_apply_runs_before_the_restart(self, deploy):
+        # The restart must start units against the already-installed files.
+        # Regression: the apply step is missing or follows verification.
+        _, _, ssh_calls = deploy()
+        apply_index = next(
+            (i for i, c in enumerate(ssh_calls) if self._APPLY in self._joined(c)), None
+        )
+        verify_index = next(i for i, c in enumerate(ssh_calls) if "bash" in c)
+        assert apply_index is not None, ssh_calls
+        assert apply_index < verify_index, ssh_calls
+
+    def test_rejected_site_fails_the_deploy_without_restarting(self, deploy):
+        # Regression: a config nginx rejected is reported as "Deploy complete",
+        # or the board restarts anyway, hiding the failure.
+        proc, _, ssh_calls = deploy(
+            ssh_exit=self._EXIT_NGINX_REJECTED, ssh_fail_pattern=self._APPLY,
+        )
+        assert proc.returncode == self._EXIT_NGINX_REJECTED, proc.stdout
+        assert "Deploy complete" not in proc.stdout
+        assert not any("bash" in c for c in ssh_calls), ssh_calls
+
+    def test_password_sudo_applies_with_a_tty(self, deploy):
+        # Without -t sudo cannot prompt and /etc stays stale on boards whose
+        # SSH user lacks NOPASSWD. Regression: the apply ssh has no -t.
+        _, _, ssh_calls = deploy(ssh_exit=1, ssh_fail_pattern="sudo -n")
+        apply = [c for c in ssh_calls if self._APPLY in self._joined(c)]
+        assert apply and "-t" in apply[0], ssh_calls
+
+    @pytest.mark.parametrize("flag", ["--no-elevate", "--dry-run", "--check"])
+    def test_modes_without_root_writes_skip_system_files(self, deploy, flag):
+        # /etc needs root; --no-elevate targets trees that need none, and the
+        # preview modes must not mutate the board. Regression: staging or the
+        # apply step runs in one of these modes.
+        _, rsync_calls, ssh_calls = deploy(flag, "--no-restart")
+        everything = " ".join(self._joined(c) for c in rsync_calls + ssh_calls)
+        assert self._STAGING not in everything, everything
 
 
 class TestPostDeployVerification:
