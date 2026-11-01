@@ -11,6 +11,8 @@ These guard:
 from __future__ import annotations
 
 import datetime
+import json
+import os
 from pathlib import Path
 
 import pytest
@@ -20,12 +22,12 @@ pytest.importorskip("cryptography")
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
 
 import universalchess.tls as tls
 from universalchess.tls import legacy as tls_legacy
 from universalchess.tls.leaf import issue_self_signed_leaf
 from universalchess.tls.manager import CertManager, SIGNER_VERSION
+from universalchess.tests.tls_fixtures import write_legacy_ca as _write_legacy_ca
 
 
 def _utc_now():
@@ -46,54 +48,6 @@ def _write_self_signed_leaf(cert_path: Path, key_path: Path, hostname: str, extr
         )
     )
     return key, leaf
-
-
-def _write_legacy_ca(ssl_dir: Path, *, cn: str = "Universal Chess Test CA"):
-    """Write a mkcert-style root CA + key into ``ssl_dir``."""
-    ssl_dir.mkdir(parents=True, exist_ok=True)
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
-    now = _utc_now()
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(minutes=5))
-        .not_valid_after(now + datetime.timedelta(days=3650))
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .add_extension(
-            x509.KeyUsage(
-                digital_signature=True,
-                content_commitment=False,
-                key_encipherment=False,
-                data_encipherment=False,
-                key_agreement=False,
-                key_cert_sign=True,
-                crl_sign=True,
-                encipher_only=False,
-                decipher_only=False,
-            ),
-            critical=True,
-        )
-        .add_extension(
-            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
-        )
-        .sign(key, hashes.SHA256())
-    )
-    (ssl_dir / tls_legacy.LEGACY_CA_CERT_FILENAME).write_bytes(
-        cert.public_bytes(serialization.Encoding.PEM)
-    )
-    key_path = ssl_dir / tls_legacy.LEGACY_CA_KEY_FILENAME
-    key_path.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.TraditionalOpenSSL,
-            serialization.NoEncryption(),
-        )
-    )
-    return cert, key
 
 
 @pytest.fixture
@@ -336,3 +290,257 @@ class TestLegacyCaRetirement:
             is False
         )
         assert key is not None  # key loads; used only to prove material exists
+
+
+# --------------------------------------------------------------------------
+# Bridge: an upgraded board keeps serving a certificate signed by the old root
+# until the owner switches, so browsers that trust only that root keep working.
+# --------------------------------------------------------------------------
+
+PROBE_FILES = (tls_legacy.LEGACY_PROBE_CERT_FILENAME, tls_legacy.LEGACY_PROBE_KEY_FILENAME)
+LEAF_FILES = (tls.SERVER_CERT_FILENAME, tls.SERVER_KEY_FILENAME)
+
+
+def _served(ssl_dir: Path) -> tuple[str, str]:
+    """Return the files nginx serves on 443, as the served links' targets."""
+    return (
+        os.readlink(ssl_dir / tls.SERVED_CERT_FILENAME),
+        os.readlink(ssl_dir / tls.SERVED_KEY_FILENAME),
+    )
+
+
+def _record_json(ssl_dir: Path) -> dict:
+    return json.loads((ssl_dir / tls_legacy.LEGACY_CA_RECORD_FILENAME).read_text())
+
+
+@pytest.fixture
+def upgraded_board(tmp_path, fixed_hostname):
+    """A config dir after the first oneshot run on a board that had the mkcert root."""
+    _write_legacy_ca(tmp_path / tls.SSL_DIR_NAME)
+    tls.ensure_certificates(tmp_path)
+    return tmp_path
+
+
+class TestLegacyBridge:
+    def test_upgrade_serves_the_old_root_signed_certificate(self, upgraded_board):
+        """After the upgrade, 443 serves the probe certificate, and a rerun keeps it.
+
+        Why: browsers that trusted only the old root reject the new leaf during
+        the handshake, so their cached service worker serves a dead shell and
+        no response from the board can reach them. Serving the certificate the
+        old root signed keeps them connected until the owner switches.
+        Regression: the served links point at server.pem (stranding those
+        browsers), or the second run deletes the links as unowned files.
+        """
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        assert _served(ssl_dir) == PROBE_FILES
+        assert CertManager(upgraded_board).state().bridge_active is True
+
+        tls.ensure_certificates(upgraded_board)
+
+        assert _served(ssl_dir) == PROBE_FILES
+        assert all((ssl_dir / name).exists() for name in (*PROBE_FILES, *LEAF_FILES))
+
+    def test_fresh_install_serves_the_new_leaf_and_has_no_bridge(self, tmp_path, fixed_hostname):
+        """A board that never had the mkcert root serves the new leaf from the start.
+
+        Why: the bridge exists only for browsers that trusted the old root;
+        a new install has none. Regression: no served links (nginx fails to
+        start) or links to probe files that do not exist.
+        """
+        tls.ensure_certificates(tmp_path)
+
+        ssl_dir = tmp_path / tls.SSL_DIR_NAME
+        assert _served(ssl_dir) == LEAF_FILES
+        state = CertManager(tmp_path).state()
+        assert state.bridge_active is False
+        assert state.bridge_resumable is False
+        assert not any((ssl_dir / name).exists() for name in PROBE_FILES)
+
+    def test_end_request_switches_to_the_new_leaf_and_keeps_the_probe(self, upgraded_board):
+        """An end-bridge request moves 443 to the new leaf and is consumed.
+
+        Why: this is the owner's switch. The probe must survive it, because
+        after the switch the :8443 trust check is what tells each browser to
+        remove the old root, and it is what a switch back would serve again.
+        Regression: links unchanged, the request left in place (the path unit
+        retriggers forever), the switch not recorded (the next run reverts it),
+        the probe deleted (no danger banner), or switching back not offered.
+        """
+        tls.request_tls_change(upgraded_board, tls.TlsChange.END_BRIDGE)
+        tls.ensure_certificates(upgraded_board)
+
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        assert _served(ssl_dir) == LEAF_FILES
+        state = CertManager(upgraded_board).state()
+        assert state.bridge_active is False
+        assert state.bridge_resumable is True
+        assert _record_json(ssl_dir)["bridge_ended"] is True
+        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
+        assert all((ssl_dir / name).exists() for name in PROBE_FILES)
+
+        tls.ensure_certificates(upgraded_board)
+        assert _served(ssl_dir) == LEAF_FILES
+
+    def test_resume_request_restores_the_bridge(self, upgraded_board):
+        """A resume request after a switch serves the probe certificate again.
+
+        Why: a switch made before every device was ready strands the rest;
+        a device that does trust the new leaf can put the bridge back.
+        Regression: the links stay on the new leaf or the flag stays set.
+        """
+        tls.request_tls_change(upgraded_board, tls.TlsChange.END_BRIDGE)
+        tls.ensure_certificates(upgraded_board)
+        tls.request_tls_change(upgraded_board, tls.TlsChange.RESUME_BRIDGE)
+        tls.ensure_certificates(upgraded_board)
+
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        assert _served(ssl_dir) == PROBE_FILES
+        assert CertManager(upgraded_board).state().bridge_active is True
+        assert _record_json(ssl_dir)["bridge_ended"] is False
+
+    def test_dismiss_request_is_applied_by_the_oneshot(self, upgraded_board):
+        """A dismiss request sets notice_dismissed in the root-owned record.
+
+        Why: the record lives in root-owned ssl/, which the web process (the
+        config owner) cannot write, so dismissing directly failed on a board.
+        Regression: the flag stays false, or the bridge state changes with it.
+        """
+        tls.request_tls_change(upgraded_board, tls.TlsChange.DISMISS_NOTICE)
+        tls.ensure_certificates(upgraded_board)
+
+        state = CertManager(upgraded_board).state()
+        assert state.legacy_notice_dismissed is True
+        assert state.bridge_active is True
+        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
+
+    def test_hostname_change_ends_the_bridge_and_keeps_the_warning(
+        self, upgraded_board, monkeypatch
+    ):
+        """After a rename, 443 serves the new leaf, and the probe and record stay.
+
+        Why: the probe certificate's names are fixed to the old hostname and
+        its signer's key is gone, so it can never cover the new name; serving
+        it would fail for every browser. Clients may still trust the old root,
+        so the warning must remain until the owner dismisses it, and the
+        probe stays for as long as it is valid. Switching back cannot work, so
+        it must not be offered. Regression: the links stay on the probe, the
+        rename deletes the probe or the record, or switching back is offered.
+        """
+        monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "renamedboard")
+        tls.ensure_certificates(upgraded_board)
+
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        state = CertManager(upgraded_board).state()
+        assert _served(ssl_dir) == LEAF_FILES
+        assert state.bridge_active is False
+        assert state.bridge_resumable is False
+        assert state.removed_legacy_ca is not None
+        assert state.legacy_probe_not_after is not None
+        assert all((ssl_dir / name).exists() for name in PROBE_FILES)
+
+    def test_probe_expiry_ends_the_bridge(self, upgraded_board):
+        """Once the probe certificate expires, 443 serves the new leaf.
+
+        Why: an expired certificate fails for every browser, so the bridge
+        must end on its own when nobody switched. The clock is set one day
+        past the probe's notAfter. Regression: the links stay on the probe.
+        """
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        probe = x509.load_pem_x509_certificate(
+            (ssl_dir / tls_legacy.LEGACY_PROBE_CERT_FILENAME).read_bytes()
+        )
+        after_expiry = probe.not_valid_after_utc + datetime.timedelta(days=1)
+
+        CertManager(upgraded_board, clock=lambda: after_expiry).ensure_server_cert()
+
+        assert _served(ssl_dir) == LEAF_FILES
+
+    def test_record_from_before_the_bridge_starts_it(self, upgraded_board):
+        """A record without ``bridge_ended`` (boards upgraded by earlier nightlies) bridges.
+
+        Why: those boards already switched 443 to the new leaf and stranded
+        browsers that trust only the old root; starting the bridge reconnects
+        them. Regression: a KeyError, or the links staying on the new leaf.
+        """
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        record = _record_json(ssl_dir)
+        del record["bridge_ended"]
+        (ssl_dir / tls_legacy.LEGACY_CA_RECORD_FILENAME).write_text(json.dumps(record))
+        for name in (tls.SERVED_CERT_FILENAME, tls.SERVED_KEY_FILENAME):
+            (ssl_dir / name).unlink()
+
+        tls.ensure_certificates(upgraded_board)
+
+        assert _served(ssl_dir) == PROBE_FILES
+
+    @pytest.mark.parametrize(
+        "content",
+        ["not json", '{"action": "delete_everything"}', "[]", '{"action": 7}'],
+        ids=["not-json", "unknown-action", "not-an-object", "action-not-a-string"],
+    )
+    def test_malformed_request_is_discarded_without_effect(self, upgraded_board, content):
+        """A request the oneshot cannot read changes nothing and is removed.
+
+        Why: the file is writable by the unprivileged config owner and read
+        by root, so only the three known actions may have any effect; leaving
+        it would retrigger the path unit indefinitely. Regression: an
+        exception (the oneshot fails and nginx keeps a stale link), a state
+        change, or the file still present.
+        """
+        (upgraded_board / tls.TLS_REQUEST_FILENAME).write_text(content)
+
+        tls.ensure_certificates(upgraded_board)
+
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        assert _served(ssl_dir) == PROBE_FILES
+        assert CertManager(upgraded_board).state().legacy_notice_dismissed is False
+        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
+
+    def test_request_symlink_is_not_followed(self, upgraded_board, tmp_path_factory):
+        """A request path that is a symlink is removed unread; its target is untouched.
+
+        Why: root must not read files chosen by the unprivileged config owner.
+        The target holds a valid end-bridge request, so following the link
+        would switch the board. Regression: the switch happens, or the target
+        file is deleted instead of the link.
+        """
+        target = tmp_path_factory.mktemp("elsewhere") / "request.json"
+        target.write_text(json.dumps({"action": tls.TlsChange.END_BRIDGE.value}))
+        (upgraded_board / tls.TLS_REQUEST_FILENAME).symlink_to(target)
+
+        tls.ensure_certificates(upgraded_board)
+
+        assert _served(upgraded_board / tls.SSL_DIR_NAME) == PROBE_FILES
+        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).is_symlink()
+        assert target.exists()
+
+    def test_bridge_request_on_a_fresh_install_is_a_no_op(self, tmp_path, fixed_hostname):
+        """Resume and end requests on a board with no removed root change nothing.
+
+        Why: there is no old-root certificate to serve; a resume must not
+        create links to probe files that do not exist. Regression: links to
+        missing files (nginx fails to load) or an exception.
+        """
+        tls.ensure_certificates(tmp_path)
+        for change in (tls.TlsChange.RESUME_BRIDGE, tls.TlsChange.END_BRIDGE):
+            tls.request_tls_change(tmp_path, change)
+            tls.ensure_certificates(tmp_path)
+
+            assert _served(tmp_path / tls.SSL_DIR_NAME) == LEAF_FILES
+            assert not (tmp_path / tls.TLS_REQUEST_FILENAME).exists()
+
+    def test_request_is_written_whole(self, tmp_path):
+        """request_tls_change leaves exactly one complete JSON file.
+
+        Why: the path unit starts the oneshot as soon as the file appears; a
+        half-written file would be read as malformed and discarded.
+        Regression: a temporary file left beside it, or content that does not
+        name the action.
+        """
+        tls.request_tls_change(tmp_path, tls.TlsChange.END_BRIDGE)
+
+        assert [p.name for p in tmp_path.iterdir()] == [tls.TLS_REQUEST_FILENAME]
+        assert json.loads((tmp_path / tls.TLS_REQUEST_FILENAME).read_text()) == {
+            "action": "end_bridge"
+        }

@@ -47,6 +47,10 @@ _WEB_UNIT = "universal-chess-web.service"
 _TEMPLATE_USER = "pi"
 _BOARD_USER = "pa"
 _INSTALLED_MTIME = 946684800  # 2000-01-01, well before any upload
+_EXIT_TLS_ONESHOT_FAILED = 6
+_ORDER_LOG = "calls.log"
+_START_TLS_ONESHOT = "systemctl start universal-chess-tls.service"
+_RESTART_TLS_PATH = "systemctl restart universal-chess-tls.path"
 
 
 def _unit_with_user(user: str) -> str:
@@ -54,12 +58,18 @@ def _unit_with_user(user: str) -> str:
 
 
 def _shim(bin_dir: Path, name: str, body: str) -> Path:
-    """Install an executable shim that logs its argv one call per line."""
+    """Install an executable shim that logs its argv one call per line.
+
+    Each call is also appended, prefixed with the command name, to a log
+    shared by every shim, so tests can check the order across commands.
+    """
     log = bin_dir / f"{name}.log"
+    order_log = bin_dir / _ORDER_LOG
     shim = bin_dir / name
     shim.write_text(
         "#!/usr/bin/env bash\n"
         f'printf "%s\\n" "$*" >> {shlex.quote(str(log))}\n'
+        f'printf "{name} %s\\n" "$*" >> {shlex.quote(str(order_log))}\n'
         f"{body}\n"
     )
     shim.chmod(0o755)
@@ -96,12 +106,14 @@ def board(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
 
-    def run(nginx_test_exit=0, nginx_active=True):
+    def run(nginx_test_exit=0, nginx_active=True, tls_oneshot_exit=0):
         _shim(bin_dir, "sudo", 'exec "$@"')
         systemctl_log = _shim(
             bin_dir,
             "systemctl",
-            f'if [[ "$1" == is-active ]]; then exit {0 if nginx_active else 3}; fi\nexit 0',
+            f'if [[ "$1" == is-active ]]; then exit {0 if nginx_active else 3}; fi\n'
+            f'if [[ "$*" == "start {_UNIT}" ]]; then exit {tls_oneshot_exit}; fi\n'
+            "exit 0",
         )
         nginx_log = _shim(bin_dir, "nginx", f"exit {nginx_test_exit}")
         env = dict(os.environ)
@@ -229,3 +241,43 @@ def test_incomplete_staging_changes_nothing(board, tmp_path):
     assert proc.returncode != 0
     assert (sites / _SITE).read_text() == _OLD_SITE
     assert systemctl_calls == []
+
+
+def _order(tmp_path: Path) -> list[str]:
+    return (tmp_path / "bin" / _ORDER_LOG).read_text().splitlines()
+
+
+def test_tls_oneshot_runs_before_the_site_is_tested(board, tmp_path):
+    """The TLS oneshot and path unit restart run after daemon-reload, before ``nginx -t``.
+
+    Why: the site names the ``served.pem`` links, which only the new TLS code
+    creates; testing the site before the oneshot ran fails on a missing file
+    and rolls the deploy back. The path unit must be restarted to watch the
+    request file its new definition names. Regression: either call missing,
+    or ordered after ``nginx -t``.
+    """
+    run, _, _ = board
+    proc, _, _ = run()
+    assert proc.returncode == 0, proc.stderr
+    order = _order(tmp_path)
+    reload_at = order.index("systemctl daemon-reload")
+    test_at = order.index("nginx -t")
+    assert reload_at < order.index(_START_TLS_ONESHOT) < test_at
+    assert reload_at < order.index(_RESTART_TLS_PATH) < test_at
+
+
+def test_failed_tls_oneshot_leaves_the_site_and_stops(board, tmp_path):
+    """If the TLS oneshot fails, the script exits 6 with the old site in place.
+
+    Why: without the served links the new site cannot load, and a rejected
+    site installed anyway takes the web interface down at the next nginx
+    start; the deploy must stop before restarting anything. Regression: the
+    site is replaced, nginx is tested or reloaded, or a different exit code.
+    """
+    run, _, sites = board
+    proc, systemctl_calls, nginx_calls = run(tls_oneshot_exit=1)
+    assert proc.returncode == _EXIT_TLS_ONESHOT_FAILED, proc.stderr
+    assert (sites / _SITE).read_text() == _OLD_SITE
+    assert nginx_calls == []
+    assert not any(call.startswith("reload") for call in systemctl_calls)
+    assert "TLS oneshot failed" in proc.stderr

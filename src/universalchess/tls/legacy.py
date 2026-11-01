@@ -162,21 +162,37 @@ def delete_probe(ssl_dir: Path) -> None:
         (ssl_dir / name).unlink(missing_ok=True)
 
 
-def save_record(ssl_dir: Path, record: LegacyCaRecord, *, notice_dismissed: bool) -> None:
+@dataclass(frozen=True)
+class LegacyCaRemoval:
+    """The removed root and the owner's decisions about it.
+
+    ``bridge_ended`` is False until the owner switches 443 to the new leaf.
+    Records written before the bridge existed have no such key and load as
+    False, which starts the bridge on boards that had already switched.
+    """
+
+    record: LegacyCaRecord
+    notice_dismissed: bool
+    bridge_ended: bool
+
+
+def save_record(ssl_dir: Path, removal: LegacyCaRemoval) -> None:
+    record = removal.record
     (ssl_dir / LEGACY_CA_RECORD_FILENAME).write_text(
         json.dumps(
             {
                 "common_name": record.common_name,
                 "sha256": record.sha256,
                 "sha1": record.sha1,
-                "notice_dismissed": notice_dismissed,
+                "notice_dismissed": removal.notice_dismissed,
+                "bridge_ended": removal.bridge_ended,
             }
         )
     )
 
 
-def load_record(ssl_dir: Path) -> tuple[LegacyCaRecord, bool] | None:
-    """Return ``(record, notice_dismissed)``, or None when no root was removed."""
+def load_record(ssl_dir: Path) -> LegacyCaRemoval | None:
+    """Return the stored removal, or None when no root was removed."""
     path = ssl_dir / LEGACY_CA_RECORD_FILENAME
     if not path.exists():
         return None
@@ -186,7 +202,11 @@ def load_record(ssl_dir: Path) -> tuple[LegacyCaRecord, bool] | None:
         sha256=data["sha256"],
         sha1=data["sha1"],
     )
-    return record, bool(data["notice_dismissed"])
+    return LegacyCaRemoval(
+        record=record,
+        notice_dismissed=bool(data["notice_dismissed"]),
+        bridge_ended=bool(data.get("bridge_ended", False)),
+    )
 
 
 def _spki(public_key) -> bytes:

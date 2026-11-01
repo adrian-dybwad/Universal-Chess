@@ -152,9 +152,15 @@
             border: 1px solid var(--danger);
             color: var(--text);
         }
-        .banner[data-variant="notice"] {
+        .banner[data-variant="notice"],
+        .banner[data-variant="bridge-install"] {
             background: var(--notice-bg);
             border: 1px solid var(--notice);
+            color: var(--text);
+        }
+        .banner[data-variant="bridge-ready"] {
+            background: var(--surface);
+            border: 1px solid var(--success);
             color: var(--text);
         }
         .banner a { color: inherit; font-weight: 600; }
@@ -182,7 +188,23 @@
              data-probe-url="{{ legacy_probe_url }}"
              data-status-url="{{ legacy_status_url }}"
              data-notice-dismissed="{{ 'true' if legacy_notice_dismissed else 'false' }}"
-             data-has-removed="{{ 'true' if legacy_removed else 'false' }}">
+             data-has-removed="{{ 'true' if legacy_removed else 'false' }}"
+             data-bridge-active="{{ 'true' if bridge_active else 'false' }}"
+             data-ready-url="{{ ready_url }}">
+            <div class="banner" data-variant="bridge-install" hidden>
+                <strong>This board is moving to a new certificate.</strong>
+                Until it switches, it keeps using a certificate from its old root
+                so that browsers which trust only that root keep working.
+                Install the new certificate on this device with the steps below.
+                When every phone and computer that uses the board has it, switch
+                the board over from the banner on the board's web page.
+            </div>
+            <div class="banner" data-variant="bridge-ready" hidden>
+                <strong>This browser trusts the board's new certificate.</strong>
+                It will keep working after the board switches. Install the
+                certificate on every other phone and computer that uses the board,
+                then switch the board over from the banner on the board's web page.
+            </div>
             <div class="banner" data-variant="danger" hidden>
                 <strong>This browser still trusts {% if legacy_common_name %}the old root certificate "{{ legacy_common_name }}"{% else %}the old root certificate this board used{% endif %}.</strong>
                 The board deleted that root and its private key when it upgraded.
@@ -344,7 +366,15 @@ sudo update-ca-trust</pre>
             if (!observed.hasProbeUrl || !observed.listenerUp) return 'unavailable';
             return observed.fetchOk ? 'trusted' : 'rejected';
         }
+        // Mirrors web-app/src/utils/legacyCaProbe.ts; this page is served over
+        // plain HTTP and cannot load the app bundle.
+        function classifyBridge(observed) {
+            if (!observed.bridgeActive) return 'inactive';
+            return observed.hasReadyUrl && observed.fetchOk ? 'ready' : 'not-ready';
+        }
         function bannerVariant(input) {
+            if (input.bridge === 'ready') return 'bridge-ready';
+            if (input.bridge === 'not-ready') return 'bridge-install';
             if (input.probe === 'trusted') return 'danger';
             if (input.probe === 'rejected') return 'none';
             return input.noticeDismissed ? 'none' : 'notice';
@@ -367,6 +397,28 @@ sudo update-ca-trust</pre>
         var probeUrl = banner.getAttribute('data-probe-url');
         var noticeDismissed = banner.getAttribute('data-notice-dismissed') === 'true';
         var statusUrl = banner.getAttribute('data-status-url');
+        var bridgeActive = banner.getAttribute('data-bridge-active') === 'true';
+        var readyUrl = banner.getAttribute('data-ready-url');
+
+        if (bridgeActive) {
+            // no-cors: only whether the handshake completes matters, and the
+            // empty 204 needs no CORS headers to be read as success.
+            var readyCheck = readyUrl
+                ? fetchWithTimeout(readyUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' })
+                    .then(function() { return true; })
+                    .catch(function() { return false; })
+                : Promise.resolve(false);
+            readyCheck.then(function(fetchOk) {
+                show(bannerVariant({
+                    bridge: classifyBridge({
+                        bridgeActive: true,
+                        hasReadyUrl: Boolean(readyUrl),
+                        fetchOk: fetchOk
+                    })
+                }));
+            });
+            return;
+        }
 
         fetchWithTimeout(statusUrl, { cache: 'no-store', headers: { Accept: 'application/json' } })
             .then(function(resp) { return resp.ok ? resp.json() : { probe_listening: false }; })
@@ -386,7 +438,7 @@ sudo update-ca-trust</pre>
                     listenerUp: observed.listenerUp,
                     fetchOk: observed.fetchOk
                 });
-                show(bannerVariant({ probe: probe, noticeDismissed: noticeDismissed }));
+                show(bannerVariant({ probe: probe, noticeDismissed: noticeDismissed, bridge: 'inactive' }));
             });
     })();
     </script>

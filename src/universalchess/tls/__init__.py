@@ -3,8 +3,10 @@
 Each board serves one self-signed ``CA:FALSE`` leaf that clients install and
 pin. There is no certificate authority: earlier releases kept a mkcert CA key
 on the device, which could sign a certificate for any domain every trusting
-client would accept. nginx terminates TLS using ``server.pem`` /
-``server-key.pem`` under ``<config_dir>/ssl/``.
+client would accept. nginx terminates TLS using the ``served.pem`` /
+``served-key.pem`` links under ``<config_dir>/ssl/``, which point at the leaf
+(``server.pem`` / ``server-key.pem``), or at the old-root-signed probe while an
+upgraded board bridges (see :mod:`.manager`).
 
 On upgrade from the CA era the root is deleted after a trust-check probe is
 signed, and clients that still trust the old root are warned via the install
@@ -16,12 +18,15 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from .change_request import TLS_REQUEST_FILENAME, TlsChange, request_tls_change
 from .cleanup import CleanupStep, Platform, PlatformGuide, build_cleanup_guides
 from .legacy import LegacyCaRecord
 from .manager import (
     DEFAULT_EXTRA_NAMES,
     MARKER_FILENAME,
     MDNS_SUFFIX,
+    SERVED_CERT_FILENAME,
+    SERVED_KEY_FILENAME,
     SERVER_CERT_FILENAME,
     SERVER_KEY_FILENAME,
     SIGNER_VERSION,
@@ -39,6 +44,7 @@ from .probe_server import (
     start_legacy_probe_server,
     stop_legacy_probe_server,
 )
+from .readiness import READY_PATH, READY_PORT, ready_url_for
 
 logger = logging.getLogger(__name__)
 
@@ -54,16 +60,22 @@ __all__ = [
     "DEFAULT_PROBE_PORT",
     "MARKER_FILENAME",
     "MDNS_SUFFIX",
+    "READY_PATH",
+    "READY_PORT",
+    "SERVED_CERT_FILENAME",
+    "SERVED_KEY_FILENAME",
     "SERVER_CERT_FILENAME",
     "SERVER_KEY_FILENAME",
     "SIGNER_VERSION",
     "SSL_DIR_NAME",
+    "TLS_REQUEST_FILENAME",
     "CertManager",
     "CertState",
     "CleanupStep",
     "LegacyCaRecord",
     "Platform",
     "PlatformGuide",
+    "TlsChange",
     "build_cleanup_guides",
     "certificate_covers_current_hostname",
     "certificate_dns_names",
@@ -75,6 +87,8 @@ __all__ = [
     "is_probe_listening",
     "local_hostnames",
     "probe_url_for",
+    "ready_url_for",
+    "request_tls_change",
     "short_hostname",
     "start_legacy_probe_server",
     "stop_legacy_probe_server",

@@ -94,24 +94,30 @@ def test_default_policy_permits_no_wasm_no_blob_worker_and_no_cdn():
     assert "connect-src 'self'" in csp
 
 
-def test_legacy_probe_connect_origin_uses_host_and_probe_port():
-    """The probe CSP origin must be https://<Host>:8443, not the page origin.
+@pytest.mark.parametrize("host", ["dgtcentaur.local", "dgtcentaur.local:80"])
+def test_tls_check_connect_origins_use_host_and_check_ports(host):
+    """The CSP origins are https://<Host>:8443 and :8444, not the page origin.
 
-    Why: the danger banner fetches the legacy probe on a dedicated port.
-    ``connect-src 'self'`` is only port 80/443, so without this origin CSP
-    blocks the fetch and the banner treats a still-trusted old CA as cleared.
+    Why: the danger banner fetches the legacy probe, and the bridge banner
+    the readiness check, each on a dedicated port. ``connect-src 'self'`` is
+    only the page's own port, so without these origins CSP blocks the fetches:
+    a still-trusted old CA reads as cleared, and a ready browser reads as not
+    ready. The page port in the Host header must not leak into the origins.
 
-    How a regression manifests: wrong scheme/port/host, or None for a normal Host.
+    How a regression manifests: wrong scheme, port or host, or a missing origin.
     """
-    assert (
-        webapp.legacy_probe_connect_origin("dgtcentaur.local")
-        == "https://dgtcentaur.local:8443"
+    assert webapp.tls_check_connect_origins(host) == (
+        "https://dgtcentaur.local:8443",
+        "https://dgtcentaur.local:8444",
     )
-    assert (
-        webapp.legacy_probe_connect_origin("dgtcentaur.local:80")
-        == "https://dgtcentaur.local:8443"
-    )
-    assert webapp.legacy_probe_connect_origin(None) is None
+
+
+def test_tls_check_connect_origins_without_host_is_empty():
+    """No Host header gives no extra origins rather than an origin for an empty host.
+
+    How a regression manifests: ``https://:8443`` in connect-src, or a TypeError.
+    """
+    assert webapp.tls_check_connect_origins(None) == ()
 
 
 def test_legacy_probe_origin_is_on_connect_src_for_responses():

@@ -34,6 +34,32 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the general notice is HTTPS-only and requires a login, because it hides a
   device-wide security notice.
 
+- **Browsers that trusted only the old root stopped reaching an upgraded
+  board**: once 443 served the new leaf, such a browser failed the TLS
+  handshake before any response existed, so its cached service worker served
+  a stale shell whose requests all failed, a hard reload showed nothing
+  either, and no page, header or worker update from the board could reach it.
+  A board that had the mkcert root now keeps serving, on 443, the probe
+  certificate that root signed until the owner switches. nginx loads
+  `ssl/served.pem` / `served-key.pem`, links the TLS oneshot points at the
+  probe during this bridge and at `server.pem` afterwards. The new leaf is
+  served on `:8444` (`/tls-ready`, an empty 204) so the banner can show
+  whether this browser already trusts it: "install the new certificate"
+  until it does, then a confirmed, logged-in "Switch to the new certificate",
+  after which the page reloads. "Remove the old root" is not shown during the
+  bridge, because removing it then would break the board for that browser. A
+  switch made before every device was ready can be undone with "Switch back"
+  while the probe is valid. The bridge also ends when the probe expires or a
+  rename leaves its names behind; the probe is kept until it expires, so the
+  trust check keeps warning. Boards upgraded by earlier 2.0 nightlies start
+  the bridge, which reconnects their stranded browsers. Fresh installs never
+  had the root and serve the new leaf from the start. Switching, switching
+  back and dismissing are queued as `config/tls-request.json` and applied by
+  the root oneshot, which `universal-chess-tls.path` starts; the web process
+  previously wrote the root-owned record directly, so dismissing failed on a
+  board with a permission error. `deploy-to-pi.sh` runs the oneshot before
+  testing the nginx site and exits 6 if it fails.
+
 ### Added
 
 - **Multi-select delete on Games**: Removing several history rows required

@@ -11,10 +11,17 @@
   border-bottom-color: #b91c1c;
 }
 
-.legacy-ca-banner--notice {
+.legacy-ca-banner--notice,
+.legacy-ca-banner--bridge-install {
   background: #451a03;
   color: #fde68a;
   border-bottom-color: #b45309;
+}
+
+.legacy-ca-banner--bridge-ready {
+  background: #052e16;
+  color: #bbf7d0;
+  border-bottom-color: #16a34a;
 }
 
 .legacy-ca-banner a {
@@ -31,7 +38,7 @@
   overflow-wrap: anywhere;
 }
 
-.legacy-ca-banner__notice {
+.legacy-ca-banner__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -39,13 +46,35 @@
   justify-content: space-between;
 }
 
-.legacy-ca-banner__dismiss {
+.legacy-ca-banner__primary,
+.legacy-ca-banner__secondary {
   border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.legacy-ca-banner__primary {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+  font-weight: 600;
+}
+
+.legacy-ca-banner__secondary {
   background: transparent;
   color: inherit;
-  border-radius: 6px;
-  padding: 0.25rem 0.6rem;
-  cursor: pointer;
+}
+
+.legacy-ca-banner__primary:disabled,
+.legacy-ca-banner__secondary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.legacy-ca-banner__status {
+  margin-top: 0.5rem;
   font-size: 0.85rem;
 }
 
@@ -56,9 +85,16 @@
     border-bottom-color: #991b1b;
   }
 
-  .legacy-ca-banner--notice {
+  .legacy-ca-banner--notice,
+  .legacy-ca-banner--bridge-install {
     background: #ffedd5;
     color: #92400e;
     border-bottom-color: #b45309;
+  }
+
+  .legacy-ca-banner--bridge-ready {
+    background: #dcfce7;
+    color: #14532d;
+    border-bottom-color: #15803d;
   }
 }

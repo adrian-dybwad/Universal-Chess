@@ -38,10 +38,12 @@
 #                  temp tree.
 #
 # Exit status:
-#   0  installed; systemd reloaded; nginx reloaded if it was running
+#   0  installed; systemd reloaded; TLS oneshot run; nginx reloaded if it was
+#      running
 #   1  usage error, incomplete staging dir, or no installed service user to
 #      keep (nothing was changed)
 #   5  nginx rejected the new site; the previous site was restored
+#   6  the TLS oneshot failed; units are installed, the nginx site is unchanged
 # ============================================================================
 
 set -euo pipefail
@@ -50,6 +52,7 @@ readonly STAGING="${1:-}"
 readonly ROOT="${UC_SYSTEM_ROOT:-}"
 readonly SITE_NAME="universal-chess-web"
 readonly EXIT_NGINX_REJECTED=5
+readonly EXIT_TLS_ONESHOT_FAILED=6
 # The units postinst patches, and the user their templates name.
 readonly USER_UNITS=(universal-chess.service universal-chess-web.service)
 readonly TEMPLATE_USER="pi"
@@ -92,6 +95,15 @@ done
 # installed file (User=pa vs User=pi) is not skipped by the mtime quick check.
 sudo rsync -rlptD --checksum "$UNITS_SRC" "$UNITS_DST"
 sudo systemctl daemon-reload
+
+# The site names ssl/served.pem, links only the deployed TLS code creates, so
+# the oneshot runs before the site is tested. The path unit is restarted so it
+# watches every path its deployed definition names.
+if ! sudo systemctl start universal-chess-tls.service; then
+	echo "TLS oneshot failed; the nginx site was left unchanged." >&2
+	exit "$EXIT_TLS_ONESHOT_FAILED"
+fi
+sudo systemctl restart universal-chess-tls.path
 
 had_site=0
 if [[ -f "$SITE_DST" ]]; then

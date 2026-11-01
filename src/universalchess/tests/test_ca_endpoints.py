@@ -7,6 +7,7 @@ leaf (and remove a retired CA) before HTTPS is available.
 
 import datetime
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -19,10 +20,8 @@ pytest.importorskip("sqlalchemy")
 pytest.importorskip("cryptography")
 
 from PIL import Image
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
 
 import universalchess.db.uri as _uri
 
@@ -232,35 +231,134 @@ class TestCertCleanupAndLegacyApi:
         assert data["sha256"] == "a" * 64
         assert data["cleanup_path"] == "/cert-cleanup"
 
-    def test_legacy_dismiss(self, client, legacy_record_dir, monkeypatch):
-        """An authenticated POST dismiss must persist notice_dismissed.
+BOARD_HOST = "dgtcentaur.local"
 
-        Why: the general removal notice is per-device; once the operator has
-        cleaned every client it should stop showing. Regression: the flag is
-        not written and the notice returns on every page load.
+# Each state-changing legacy endpoint and the request the oneshot receives.
+LEGACY_CHANGE_ENDPOINTS = [
+    ("/api/tls/legacy/switch", "end_bridge"),
+    ("/api/tls/legacy/switch-back", "resume_bridge"),
+    ("/api/tls/legacy/dismiss", "dismiss_notice"),
+]
+
+
+@pytest.fixture
+def bridged_board(tmp_path, monkeypatch):
+    """A config dir the oneshot has upgraded from the mkcert root (bridge active)."""
+    import universalchess.tls as tls
+    from universalchess.tests.tls_fixtures import write_legacy_ca
+
+    monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
+    write_legacy_ca(tmp_path / tls.SSL_DIR_NAME)
+    tls.ensure_certificates(tmp_path)
+    monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(tmp_path))
+    return tmp_path
+
+
+def _request_file(config_dir: Path) -> Path:
+    import universalchess.tls as tls
+
+    return config_dir / tls.TLS_REQUEST_FILENAME
+
+
+class TestLegacyChangeRequests:
+    @pytest.mark.parametrize("path,action", LEGACY_CHANGE_ENDPOINTS)
+    def test_authenticated_post_queues_the_request_for_the_oneshot(
+        self, client, bridged_board, monkeypatch, path, action
+    ):
+        """An authenticated POST writes the request file and answers 202.
+
+        Why: the TLS state lives in root-owned ssl/, which the web process
+        cannot write; dismissing directly failed on a board with a
+        PermissionError. The web queues the request and the root oneshot,
+        started by the path unit, applies it. Regression: a 500 from a direct
+        write, a 200 claiming it is already applied, or the wrong action.
         """
-        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
-        resp = client.post("/api/tls/legacy/dismiss")
-        assert resp.status_code == 200
-        assert resp.get_json()["success"] is True
-        state = client.get("/api/tls/legacy").get_json()
-        assert state["notice_dismissed"] is True
 
-    def test_legacy_dismiss_requires_auth(self, client, legacy_record_dir, monkeypatch):
-        """An unauthenticated dismiss must be refused and change nothing.
+        resp = client.post(path)
 
-        Why: dismissal silences the device-wide removal notice for every
-        visitor. pi-netkit requires a login for it; unauthenticated, any LAN
-        client (or a plain-HTTP attacker) could hide the warning. Regression:
-        status 200 and ``notice_dismissed`` flips to true without credentials.
+        assert resp.status_code == 202
+        assert resp.get_json() == {"success": True}
+        assert json.loads(_request_file(bridged_board).read_text()) == {"action": action}
+
+    @pytest.mark.parametrize("path,action", LEGACY_CHANGE_ENDPOINTS)
+    def test_unauthenticated_post_is_refused_and_queues_nothing(
+        self, client, bridged_board, monkeypatch, path, action
+    ):
+        """Without a login each change endpoint returns 401 and writes no request.
+
+        Why: switching changes the certificate every visitor gets, and
+        dismissing hides a device-wide security notice; any LAN client could
+        do either. Regression: a 2xx status or a request file.
         """
-        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
-        resp = client.post("/api/tls/legacy/dismiss")
+
+        resp = client.post(path)
+
         assert resp.status_code == 401
-        state = client.get("/api/tls/legacy").get_json()
-        assert state["notice_dismissed"] is False
+        assert not _request_file(bridged_board).exists()
+
+    def test_state_reports_the_bridge_and_its_readiness_url(self, client, bridged_board):
+        """During the bridge, /api/tls/legacy reports it and where to test the new leaf.
+
+        Why: the banner must know the board is bridging (so it never says
+        "remove the old root" while removing it would break the board) and
+        where the new leaf is served so it can check this browser trusts it.
+        Regression: bridge_active missing or false, or no ready_url.
+        """
+        data = client.get("/api/tls/legacy", headers={"Host": BOARD_HOST}).get_json()
+
+        assert data["bridge_active"] is True
+        assert data["ready_url"] == f"https://{BOARD_HOST}:8444/tls-ready"
+
+    def test_state_has_no_readiness_url_after_the_switch(self, client, bridged_board):
+        """After the switch, bridge_active is false, ready_url null, and switching back offered.
+
+        Why: the new leaf is then on 443 itself; offering a readiness check
+        would show switch controls for a switch that already happened, while a
+        device that stopped connecting needs the way back. Regression:
+        bridge_active true, a ready_url, or bridge_resumable not true.
+        """
+        import universalchess.tls as tls
+
+        tls.request_tls_change(bridged_board, tls.TlsChange.END_BRIDGE)
+        tls.ensure_certificates(bridged_board)
+
+        data = client.get("/api/tls/legacy", headers={"Host": BOARD_HOST}).get_json()
+
+        assert data["bridge_active"] is False
+        assert data["bridge_resumable"] is True
+        assert data["ready_url"] is None
+
+    def test_csp_allows_the_readiness_and_probe_origins(self, client, bridged_board):
+        """Pages may fetch both the :8443 trust probe and the :8444 readiness check.
+
+        Why: a CSP block fails the fetch exactly like an untrusted
+        certificate, so a ready browser would be told to install the
+        certificate it already trusts. Regression: either origin missing from
+        connect-src.
+        """
+        resp = client.get("/ca-install", headers={"Host": BOARD_HOST})
+        csp = resp.headers["Content-Security-Policy"]
+        connect_src = next(d for d in csp.split("; ") if d.startswith("connect-src"))
+
+        assert f"https://{BOARD_HOST}:8443" in connect_src.split()
+        assert f"https://{BOARD_HOST}:8444" in connect_src.split()
+
+    def test_install_page_carries_the_bridge_variants(self, client, bridged_board):
+        """During the bridge, /ca-install renders both bridge variants and the readiness URL.
+
+        Why: the install page is the plain-HTTP landing page and must guide
+        the same order as the app: install the new certificate, then switch.
+        Regression: the bridge variants or the readiness URL missing, so the
+        page falls back to "remove the old root" mid-bridge.
+        """
+        body = client.get("/ca-install", headers={"Host": BOARD_HOST}).data.decode()
+
+        assert 'data-bridge-active="true"' in body
+        assert f'data-ready-url="https://{BOARD_HOST}:8444/tls-ready"' in body
+        assert 'data-variant="bridge-install"' in body
+        assert 'data-variant="bridge-ready"' in body
 
 
 NGINX_SITE = (
@@ -300,11 +398,73 @@ class TestNginxHttpBootstrap:
         """
         assert f"location = {path} {{" in _http_server_block()
 
-    def test_dismiss_is_not_served_over_http(self):
+    @pytest.mark.parametrize("path", [path for path, _action in LEGACY_CHANGE_ENDPOINTS])
+    def test_change_endpoints_are_not_served_over_http(self, path):
         """No state-changing endpoint may be reachable on the HTTP listener.
 
         Why: plain HTTP has no integrity (pi-netkit keeps its HTTP routes to
-        GETs for this reason). Regression: a ``location`` for the dismiss
-        endpoint reappears in the port-80 block.
+        GETs for this reason); a switch request over HTTP could be forged by
+        anyone on the path. Regression: a ``location`` for the endpoint
+        appears in the port-80 block.
         """
-        assert "/api/tls/legacy/dismiss" not in _http_server_block()
+        assert path not in _http_server_block()
+
+
+def _server_block(listen: str) -> str:
+    """Return the nginx ``server { ... }`` block whose first listen is ``listen``."""
+    for block in NGINX_SITE.read_text().split("\nserver {")[1:]:
+        if block.lstrip().startswith(f"listen {listen}"):
+            return block
+    raise AssertionError(f"no server block listening on {listen}")
+
+
+TLS_PATH_UNIT = (
+    Path(__file__).resolve().parents[3]
+    / "packaging/deb-root/etc/systemd/system/universal-chess-tls.path"
+)
+
+
+class TestNginxBridge:
+    """nginx serves whichever certificate the oneshot links, and the new leaf on :8444."""
+
+    def test_https_serves_the_linked_certificate(self):
+        """Port 443 loads served.pem / served-key.pem, not server.pem directly.
+
+        Why: the oneshot points the served links at the old-root-signed
+        certificate during the bridge and at the new leaf afterwards; a
+        direct server.pem path skips the bridge and strands browsers that
+        trust only the old root. Regression: 443 names server.pem.
+        """
+        block = _server_block("443 ssl")
+        assert "ssl_certificate     /opt/universalchess/config/ssl/served.pem;" in block
+        assert "ssl_certificate_key /opt/universalchess/config/ssl/served-key.pem;" in block
+
+    def test_readiness_port_serves_only_the_new_leaf_check(self):
+        """Port 8444 serves the new leaf, a 204 on /tls-ready, and 404 elsewhere.
+
+        Why: during the bridge the new leaf is served nowhere else, so this is
+        how a browser shows it trusts it before the switch. It must not reach
+        the app: it would be a second HTTPS entry with no purpose beyond the
+        check. Regression: a different certificate, no 204, or a proxy_pass.
+        """
+        block = _server_block("8444 ssl")
+        assert "ssl_certificate     /opt/universalchess/config/ssl/server.pem;" in block
+        assert "ssl_certificate_key /opt/universalchess/config/ssl/server-key.pem;" in block
+        assert "location = /tls-ready {" in block
+        assert "return 204;" in block
+        assert "return 404;" in block
+        assert "proxy_pass" not in block
+
+
+class TestTlsRequestPathUnit:
+    def test_request_file_starts_the_oneshot(self):
+        """The path unit starts the TLS oneshot while a request file exists.
+
+        Why: the web process cannot run root commands; the request reaches
+        the oneshot only through this trigger. PathExists (not PathChanged)
+        retriggers if a request arrives while the oneshot runs. Regression:
+        switch and dismiss requests are written and never applied.
+        """
+        text = TLS_PATH_UNIT.read_text()
+        assert "PathExists=/opt/universalchess/config/tls-request.json" in text
+        assert "Unit=universal-chess-tls.service" in text

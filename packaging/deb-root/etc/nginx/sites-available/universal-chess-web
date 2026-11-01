@@ -1,10 +1,13 @@
 # HTTPS server -- full application (port 443)
-# Cert paths are a self-signed leaf under /opt/universalchess/config/ssl/
-# (server.pem / server-key.pem). Filenames are hostname-independent so this
-# config never changes when the device is renamed -- universal-chess-tls.service
-# regenerates the leaf SANs for the current hostname before nginx starts (and
-# on /etc/hostname changes). If the files don't exist yet (pre-TLS install),
-# nginx refuses to start; the install generates them before enabling this config.
+# Cert paths are the served.pem / served-key.pem links under
+# /opt/universalchess/config/ssl/, which universal-chess-tls.service points at
+# the self-signed leaf (server.pem / server-key.pem), or, on a board upgraded
+# from the mkcert root, at the probe certificate that root signed until the
+# owner switches. Filenames are hostname-independent so this config never
+# changes when the device is renamed -- the oneshot regenerates the leaf SANs
+# for the current hostname before nginx starts (and on /etc/hostname changes).
+# If the files don't exist yet (pre-TLS install), nginx refuses to start; the
+# install generates them before enabling this config.
 server {
     listen 443 ssl;
     # HTTP/2 multiplexes many requests over one TCP connection, so it removes the
@@ -17,8 +20,8 @@ server {
     http2 on;
     server_name _;
 
-    ssl_certificate     /opt/universalchess/config/ssl/server.pem;
-    ssl_certificate_key /opt/universalchess/config/ssl/server-key.pem;
+    ssl_certificate     /opt/universalchess/config/ssl/served.pem;
+    ssl_certificate_key /opt/universalchess/config/ssl/served-key.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers on;
@@ -57,6 +60,31 @@ server {
         proxy_connect_timeout 60s;
         proxy_send_timeout 60s;
         proxy_read_timeout 60s;
+    }
+}
+
+# HTTPS readiness check (port 8444) -- always the new leaf
+# While 443 bridges on the old-root-signed certificate, the new leaf is served
+# nowhere else. A page whose fetch of /tls-ready completes is in a browser that
+# already trusts the new leaf and will keep working after the switch. It
+# answers with an empty 204 and never reaches the app.
+server {
+    listen 8444 ssl;
+    server_name _;
+
+    ssl_certificate     /opt/universalchess/config/ssl/server.pem;
+    ssl_certificate_key /opt/universalchess/config/ssl/server-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+
+    location = /tls-ready {
+        add_header Cache-Control "no-store" always;
+        return 204;
+    }
+
+    location / {
+        return 404;
     }
 }
 

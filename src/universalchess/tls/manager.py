@@ -1,7 +1,19 @@
-"""Own the device leaf certificate and retire the legacy mkcert CA."""
+"""Own the device leaf certificate and retire the legacy mkcert CA.
+
+Bridge: a board that had the mkcert root keeps serving, on 443, the probe
+certificate that root signed, until the owner switches. Browsers that trust
+only the old root reject the new leaf during the handshake, so no page, header
+or service-worker update from the board can reach them; the bridge keeps them
+connected while the banner guides installing the new leaf. nginx loads the
+``served`` links, which point at the probe files during the bridge and at the
+leaf otherwise. The bridge ends when the owner switches, when the probe
+expires, or when a rename leaves the probe's names behind; the probe itself is
+kept until it expires, so the trust check keeps warning.
+"""
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import logging
 import os
@@ -14,6 +26,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 
 from . import legacy
+from .change_request import TlsChange, take_tls_change
 from .keys import load_or_create_private_key
 from .leaf import issue_self_signed_leaf, leaf_san
 from .legacy import (
@@ -23,6 +36,7 @@ from .legacy import (
     LEGACY_PROBE_CERT_FILENAME,
     LEGACY_PROBE_KEY_FILENAME,
     LegacyCaRecord,
+    LegacyCaRemoval,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,6 +44,15 @@ logger = logging.getLogger(__name__)
 SSL_DIR_NAME = "ssl"
 SERVER_CERT_FILENAME = "server.pem"
 SERVER_KEY_FILENAME = "server-key.pem"
+SERVED_CERT_FILENAME = "served.pem"
+SERVED_KEY_FILENAME = "served-key.pem"
+
+# How each requested change updates the stored removal.
+_CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
+    TlsChange.END_BRIDGE: {"bridge_ended": True},
+    TlsChange.RESUME_BRIDGE: {"bridge_ended": False},
+    TlsChange.DISMISS_NOTICE: {"notice_dismissed": True},
+}
 SIGNER_VERSION = "self-signed-leaf-v3"
 MARKER_FILENAME = ".signer-version"
 MDNS_SUFFIX = ".local"
@@ -65,6 +88,9 @@ class CertState:
     removed_legacy_ca: LegacyCaRecord | None
     legacy_probe_not_after: datetime.datetime | None
     legacy_notice_dismissed: bool
+    bridge_active: bool
+    # The owner switched, and a switch back would serve the probe again.
+    bridge_resumable: bool
 
     @property
     def trust_anchor_sha256_display(self) -> str | None:
@@ -116,6 +142,8 @@ class CertManager:
             self._issue_leaf(cert_path, key_path, now)
             regenerated = True
         self._write_marker()
+        self._apply_change(take_tls_change(self._config_dir))
+        self._link_served(bridge=self._bridge_active(now))
         self._delete_all_except(self._owned_filenames())
         return cert_path, key_path, regenerated
 
@@ -123,8 +151,8 @@ class CertManager:
         """Report the served certificate and any removed legacy root."""
         now = self._clock()
         cert = self._served_certificate()
-        loaded = legacy.load_record(self._ssl_dir())
-        probe = legacy.load_probe(self._ssl_dir(), now) if loaded else None
+        removal = legacy.load_record(self._ssl_dir())
+        probe = legacy.load_probe(self._ssl_dir(), now) if removal else None
         return CertState(
             present=cert is not None and self._paths()[1].exists(),
             hostname=self._hostname,
@@ -132,17 +160,19 @@ class CertManager:
                 cert.fingerprint(hashes.SHA256()).hex() if cert else None
             ),
             not_after=cert.not_valid_after_utc if cert else None,
-            removed_legacy_ca=loaded[0] if loaded else None,
+            removed_legacy_ca=removal.record if removal else None,
             legacy_probe_not_after=probe.not_valid_after_utc if probe else None,
-            legacy_notice_dismissed=loaded[1] if loaded else False,
+            legacy_notice_dismissed=removal.notice_dismissed if removal else False,
+            bridge_active=self._bridge_active(now),
+            bridge_resumable=self._bridge_resumable(now),
         )
 
-    def dismiss_legacy_notice(self) -> None:
-        """Persist dismissal of the general removal notice."""
-        loaded = legacy.load_record(self._ssl_dir())
-        if loaded is None:
-            raise LookupError("no removed legacy root to dismiss a notice for")
-        legacy.save_record(self._ssl_dir(), loaded[0], notice_dismissed=True)
+    def leaf_names(self) -> frozenset[str]:
+        """The DNS names and IP addresses the new leaf covers."""
+        san = self._san()
+        dns = san.get_values_for_type(x509.DNSName)
+        ips = (str(ip) for ip in san.get_values_for_type(x509.IPAddress))
+        return frozenset((*dns, *ips))
 
     def trust_anchor_path(self) -> Path:
         """Path to the PEM clients install (the served leaf)."""
@@ -191,13 +221,70 @@ class CertManager:
 
     def _owned_filenames(self) -> set[str]:
         cert_path, key_path = self._paths()
-        return {cert_path.name, key_path.name, MARKER_FILENAME} | self._legacy_filenames()
+        return {
+            cert_path.name,
+            key_path.name,
+            SERVED_CERT_FILENAME,
+            SERVED_KEY_FILENAME,
+            MARKER_FILENAME,
+        } | self._legacy_filenames()
+
+    def _apply_change(self, change: TlsChange | None) -> None:
+        if change is None:
+            return
+        ssl_dir = self._ssl_dir()
+        removal = legacy.load_record(ssl_dir)
+        if removal is None:
+            logger.info("TLS: ignored %s: no legacy root was removed", change.value)
+            return
+        legacy.save_record(ssl_dir, dataclasses.replace(removal, **_CHANGE_FIELDS[change]))
+        logger.warning("TLS: applied %s", change.value)
+
+    def _bridge_active(self, now: datetime.datetime) -> bool:
+        removal = legacy.load_record(self._ssl_dir())
+        return removal is not None and not removal.bridge_ended and self._bridge_possible(now)
+
+    def _bridge_resumable(self, now: datetime.datetime) -> bool:
+        removal = legacy.load_record(self._ssl_dir())
+        return removal is not None and removal.bridge_ended and self._bridge_possible(now)
+
+    def _bridge_possible(self, now: datetime.datetime) -> bool:
+        """True when the probe is valid and covers exactly the names the leaf covers."""
+        probe = legacy.load_probe(self._ssl_dir(), now)
+        if probe is None:
+            return False
+        san = probe.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        return set(san) == set(self._san())
+
+    def _link_served(self, *, bridge: bool) -> None:
+        """Point the served links nginx loads at the probe (bridge) or the leaf.
+
+        Each link is replaced by renaming a new link over it, so nginx never
+        reads a missing path if it reloads in between.
+        """
+        ssl_dir = self._ssl_dir()
+        if bridge:
+            targets = (LEGACY_PROBE_CERT_FILENAME, LEGACY_PROBE_KEY_FILENAME)
+        else:
+            targets = (SERVER_CERT_FILENAME, SERVER_KEY_FILENAME)
+        for link_name, target in zip((SERVED_CERT_FILENAME, SERVED_KEY_FILENAME), targets):
+            link = ssl_dir / link_name
+            if link.is_symlink() and os.readlink(link) == target:
+                continue
+            staged = ssl_dir / f".{link_name}.tmp"
+            staged.unlink(missing_ok=True)
+            os.symlink(target, staged)
+            os.replace(staged, link)
+            logger.warning("TLS: %s now serves %s", link_name, target)
 
     def _retire_legacy_root(self, now: datetime.datetime) -> None:
         ssl_dir = self._ssl_dir()
         root = legacy.read_legacy_root(ssl_dir)
         if legacy.load_record(ssl_dir) is None:
-            legacy.save_record(ssl_dir, root.record, notice_dismissed=False)
+            legacy.save_record(
+                ssl_dir,
+                LegacyCaRemoval(record=root.record, notice_dismissed=False, bridge_ended=False),
+            )
             if root.can_sign_probe(now):
                 legacy.write_probe(ssl_dir, root, self._san(), now=now)
             logger.warning(

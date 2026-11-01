@@ -75,8 +75,10 @@
 #   4  the web interface did not serve within --verify-timeout
 #   5  nginx rejected the deployed site; the previous one was restored and
 #      nothing was restarted
+#   6  the TLS oneshot failed on the deployed code; the nginx site is
+#      unchanged and nothing was restarted
 #
-#   Codes 2-4 come from lib/remote-restart-and-verify.sh and 5 from
+#   Codes 2-4 come from lib/remote-restart-and-verify.sh and 5-6 from
 #   lib/remote-apply-system-files.sh; all are propagated unchanged, so a
 #   caller can tell "never came up" from "came up and died".
 # ============================================================================
@@ -385,8 +387,8 @@ fi
 # Install the nginx site and systemd units before the restart, so the units
 # start against current files. Staging is unelevated; the apply script does the
 # root writes and rolls back a site nginx rejects. ssh -t on the password-sudo
-# path so sudo can prompt. Its exit status (5 = site rejected) ends the deploy
-# before anything is restarted.
+# path so sudo can prompt. Its exit status (5 = site rejected, 6 = TLS oneshot
+# failed) ends the deploy before anything is restarted.
 if [[ $ELEVATE -eq 1 ]]; then
 	echo "Staging nginx site and systemd units -> ${HOST}:~/${SYSTEM_STAGING}/ ..."
 	$SSH_OPTS "$HOST" "rm -rf ${SYSTEM_STAGING} && mkdir -p ${SYSTEM_STAGING}/systemd ${SYSTEM_STAGING}/nginx"

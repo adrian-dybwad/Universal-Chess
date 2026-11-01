@@ -182,23 +182,25 @@ IMMUTABLE_CACHE_CONTROL = f"public, max-age={CACHE_IMMUTABLE_SECONDS}, immutable
 DEEP_ANALYSIS_CDN_ORIGIN = "https://cdn.jsdelivr.net"
 
 
-def legacy_probe_connect_origin(host_header: str | None) -> str | None:
-    """Return the CSP ``connect-src`` origin for the legacy-CA probe listener.
+def tls_check_connect_origins(host_header: str | None) -> tuple[str, ...]:
+    """Return the CSP ``connect-src`` origins of the two TLS trust checks.
 
-    The probe is served on a dedicated HTTPS port (not ``'self'``), so the
-    install page and React banner must be allowed to fetch it. Without this
-    origin a CSP block makes the probe look like "root removed" -- a false
-    all-clear while the old CA is still trusted.
+    The legacy-CA probe (:8443) and the new-leaf readiness check (:8444) are
+    served on dedicated HTTPS ports, not ``'self'``, so the install page and
+    the React banner must be allowed to fetch them. A CSP block fails the
+    fetch exactly like an untrusted certificate: a blocked probe reads as
+    "root removed" while the old root is still trusted, and a blocked
+    readiness check tells a ready browser to install what it already trusts.
     """
     if not host_header:
-        return None
-    from universalchess.tls import DEFAULT_PROBE_PORT
+        return ()
+    from universalchess.tls import DEFAULT_PROBE_PORT, READY_PORT
 
     host = host_header.strip()
     if host.startswith("["):
         end = host.find("]")
         if end == -1:
-            return None
+            return ()
         hostname = host[1:end]
         display = f"[{hostname}]"
     elif host.count(":") == 1:
@@ -208,8 +210,8 @@ def legacy_probe_connect_origin(host_header: str | None) -> str | None:
         hostname = host
         display = host
     if not hostname:
-        return None
-    return f"https://{display}:{DEFAULT_PROBE_PORT}"
+        return ()
+    return tuple(f"https://{display}:{port}" for port in (DEFAULT_PROBE_PORT, READY_PORT))
 
 
 def build_content_security_policy(
@@ -225,8 +227,9 @@ def build_content_security_policy(
         inline ``<script>`` and onclick handlers. The React build uses external
         bundles and does not rely on this.
       - ``connect-src 'self'``: SSE (/events) and the JSON API are same-origin.
-      - ``connect-src https://<host>:8443``: legacy-CA trust probe (see
-        :func:`legacy_probe_connect_origin`).
+      - ``connect-src https://<host>:8443`` and ``:8444``: the legacy-CA trust
+        probe and the new-leaf readiness check (see
+        :func:`tls_check_connect_origins`).
 
     ``object-src 'none'``, ``base-uri 'self'`` and ``frame-ancestors 'self'`` are
     the meaningful hardening (no plugins, no <base> hijack, no framing).
@@ -328,13 +331,11 @@ def apply_security_headers(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'no-referrer')
-    probe_origin = legacy_probe_connect_origin(request.host)
-    extra = (probe_origin,) if probe_origin else ()
     response.headers.setdefault(
         'Content-Security-Policy',
         build_content_security_policy(
             deep_analysis_enabled(),
-            extra_connect_src=extra,
+            extra_connect_src=tls_check_connect_origins(request.host),
         ),
     )
     return response
@@ -7649,24 +7650,34 @@ def _tls_manager():
     return CertManager(pathlib.Path(CONFIG_DIR))
 
 
-def _legacy_page_context():
-    """Template context for the legacy-CA warning banner on install/cleanup pages."""
-    from universalchess.tls import (
-        DEFAULT_PROBE_PORT,
-        is_probe_listening,
-        probe_url_for,
-    )
+def _legacy_status(manager):
+    """Return ``(state, probe_url, ready_url)`` for the name this request used.
 
-    manager = _tls_manager()
+    ``probe_url`` is None when no live probe covers the request's Host, and
+    ``ready_url`` is None outside the bridge or when the leaf does not cover
+    it; a check against an uncovered name always fails, which would read as
+    "not trusted".
+    """
+    from universalchess.tls import DEFAULT_PROBE_PORT, probe_url_for, ready_url_for
+
     state = manager.state()
-    removed = state.removed_legacy_ca
     probe_url = None
-    if removed is not None and state.legacy_probe_not_after is not None:
+    if state.removed_legacy_ca is not None and state.legacy_probe_not_after is not None:
         probe_url = probe_url_for(
             request.host,
             manager.legacy_probe_names(),
             port=DEFAULT_PROBE_PORT,
         )
+    ready_url = ready_url_for(request.host, manager.leaf_names()) if state.bridge_active else None
+    return state, probe_url, ready_url
+
+
+def _legacy_page_context():
+    """Template context for the legacy-CA warning banner on install/cleanup pages."""
+    from universalchess.tls import is_probe_listening
+
+    state, probe_url, ready_url = _legacy_status(_tls_manager())
+    removed = state.removed_legacy_ca
     return {
         "legacy_removed": removed is not None,
         "legacy_common_name": removed.common_name if removed else None,
@@ -7675,6 +7686,8 @@ def _legacy_page_context():
         "legacy_probe_url": probe_url or "",
         "legacy_status_url": "/api/tls/legacy",
         "legacy_probe_listening": is_probe_listening(),
+        "bridge_active": state.bridge_active,
+        "ready_url": ready_url or "",
         "trust_anchor_sha256_display": state.trust_anchor_sha256_display,
     }
 
@@ -7786,12 +7799,7 @@ def api_tls_legacy_state():
     oneshot finished after this process started), start it here so the danger
     banner can actually test trust instead of falling back to the amber notice.
     """
-    from universalchess.tls import (
-        DEFAULT_PROBE_PORT,
-        is_probe_listening,
-        probe_url_for,
-        start_legacy_probe_server,
-    )
+    from universalchess.tls import is_probe_listening, start_legacy_probe_server
 
     manager = _tls_manager()
     if not is_probe_listening() and manager.legacy_probe_paths() is not None:
@@ -7801,15 +7809,8 @@ def api_tls_legacy_state():
             # PermissionError (unreadable root-owned probe key) is an OSError.
             app.logger.warning("Legacy CA probe listener failed to start: %s", exc)
 
-    state = manager.state()
+    state, probe_url, ready_url = _legacy_status(manager)
     removed = state.removed_legacy_ca
-    probe_url = None
-    if removed is not None and state.legacy_probe_not_after is not None:
-        probe_url = probe_url_for(
-            request.host,
-            manager.legacy_probe_names(),
-            port=DEFAULT_PROBE_PORT,
-        )
     return jsonify(
         {
             "removed": removed is not None,
@@ -7820,9 +7821,53 @@ def api_tls_legacy_state():
             "notice_dismissed": state.legacy_notice_dismissed,
             "probe_url": probe_url,
             "probe_listening": is_probe_listening(),
+            "bridge_active": state.bridge_active,
+            "bridge_resumable": state.bridge_resumable,
+            "ready_url": ready_url,
             "cleanup_path": "/cert-cleanup",
         }
     )
+
+
+def _queue_tls_change(change):
+    """Queue ``change`` for the root TLS oneshot and answer 202.
+
+    The web process cannot write the root-owned TLS state, so the change is
+    applied by ``universal-chess-tls.service`` once the path unit sees the
+    request; clients poll ``/api/tls/legacy`` for the result.
+    """
+    from universalchess.tls import request_tls_change
+
+    if _tls_manager().state().removed_legacy_ca is None:
+        return jsonify({"success": False, "error": "No legacy CA was removed on this board."}), 404
+    request_tls_change(pathlib.Path(CONFIG_DIR), change)
+    return jsonify({"success": True}), 202
+
+
+@app.route("/api/tls/legacy/switch", methods=["POST"])
+@requires_auth
+def api_tls_legacy_switch():
+    """End the bridge: serve the new leaf on 443 to every visitor.
+
+    Authenticated because it changes the certificate every browser gets; a
+    browser that trusts only the old root stops connecting.
+    """
+    from universalchess.tls import TlsChange
+
+    return _queue_tls_change(TlsChange.END_BRIDGE)
+
+
+@app.route("/api/tls/legacy/switch-back", methods=["POST"])
+@requires_auth
+def api_tls_legacy_switch_back():
+    """Resume the bridge: serve the old-root-signed certificate on 443 again.
+
+    For a switch made before every device was ready. Has no effect once the
+    probe has expired or a rename left its names behind.
+    """
+    from universalchess.tls import TlsChange
+
+    return _queue_tls_change(TlsChange.RESUME_BRIDGE)
 
 
 @app.route("/api/tls/legacy/dismiss", methods=["POST"])
@@ -7833,11 +7878,9 @@ def api_tls_legacy_dismiss():
     Authenticated because it silences a device-wide security notice. The danger
     banner (probe proves this browser still trusts the root) ignores dismissal.
     """
-    try:
-        _tls_manager().dismiss_legacy_notice()
-    except LookupError:
-        return jsonify({"success": False, "error": "No legacy CA notice to dismiss."}), 404
-    return jsonify({"success": True})
+    from universalchess.tls import TlsChange
+
+    return _queue_tls_change(TlsChange.DISMISS_NOTICE)
 
 
 # Start the legacy-CA probe listener when a probe certificate is on disk. Failures

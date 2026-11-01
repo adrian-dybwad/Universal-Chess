@@ -3,7 +3,9 @@
 The device's own pages fetch ``/legacy-ca-probe`` on this port. The fetch
 succeeds only in a browser that still trusts the removed root, which drives
 the "remove the old CA" warning. CORS is restricted to the device's own
-origins so third-party sites cannot fingerprint visitors by that trust.
+origins, which keeps other sites from reading the response. It does not hide
+whether the handshake succeeded: a ``no-cors`` fetch from any site that knows
+the board's name resolves or fails the same way.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from collections.abc import Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
+from .hosts import covered_https_url
 from .manager import CertManager
 
 logger = logging.getLogger(__name__)
@@ -61,20 +64,7 @@ def probe_url_for(host: str, names: frozenset[str], *, port: int = DEFAULT_PROBE
     rename the probe cannot be re-signed, so a name-mismatch failure must not be
     offered as a probe URL (that would look like "root removed").
     """
-    hostname = host.strip()
-    if hostname.startswith("["):
-        end = hostname.find("]")
-        if end == -1:
-            return None
-        hostname = hostname[1:end]
-    elif hostname.count(":") == 1:
-        hostname = hostname.rsplit(":", 1)[0]
-    # DNS names are case-insensitive; mkcert-era hosts were often UPPERCASE.
-    matched = next((n for n in names if n.lower() == hostname.lower()), None)
-    if matched is None:
-        return None
-    display = f"[{matched}]" if ":" in matched else matched
-    return f"https://{display}:{port}{PROBE_PATH}"
+    return covered_https_url(host, names, port=port, path=PROBE_PATH)
 
 
 def is_probe_listening() -> bool:
