@@ -215,7 +215,9 @@ class TestCertCleanupAndLegacyApi:
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         body = client.get("/ca-install").data.decode()
-        assert body.count('class="legacy-fingerprint"') == 2
+        wrapped = body.count('<span class="legacy-fingerprint">Fingerprint (SHA-256)')
+        assert wrapped > 0
+        assert wrapped == body.count("Fingerprint (SHA-256)")
         rule = body[body.index(".legacy-fingerprint {"):]
         rule = rule[: rule.index("}")]
         assert "overflow-wrap: anywhere" in rule
@@ -359,6 +361,26 @@ class TestLegacyChangeRequests:
         assert f'data-ready-url="https://{BOARD_HOST}:8444/tls-ready"' in body
         assert 'data-variant="bridge-install"' in body
         assert 'data-variant="bridge-ready"' in body
+
+    def test_install_page_warns_a_trusting_browser_during_the_bridge(self, client, bridged_board):
+        """Mid-bridge, /ca-install carries a red warning that says to remove the root after the switch.
+
+        Why: a browser that trusts the old root must always see the red
+        warning, and the bridge banner alone never said so. During the bridge
+        443 serves the old root's certificate, so the warning must tell the
+        user to remove the root after the switch, not now. The probe URL
+        must be on the page for the script to run the check. Regression: no
+        mid-bridge warning, a warning that says "Remove it now", or an empty
+        probe URL, so the check never runs.
+        """
+        body = client.get("/ca-install", headers={"Host": BOARD_HOST}).data.decode()
+        start = body.index('<div class="banner" data-variant="danger-bridge"')
+        warning = body[start:body.index("</div>", start)]
+
+        assert "still trusts" in warning
+        assert "after the board switches" in warning
+        assert "Remove it now" not in warning
+        assert f'data-probe-url="https://{BOARD_HOST}:8443/' in body
 
 
 NGINX_SITE = (

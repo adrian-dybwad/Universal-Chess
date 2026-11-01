@@ -1,23 +1,29 @@
 /**
- * Decide which legacy-CA banner a browser sees from the trust checks' outcomes.
+ * Decide which legacy-CA banners a browser sees from the trust checks' outcomes.
  *
  * A failed probe fetch is ambiguous: the browser rejected the old root's
  * certificate, or nothing was listening. Only a listener that is up and a probe
  * URL that covers this host make a failure mean "rejected"; anything else is
  * "unavailable", which shows the general notice instead of an all-clear.
  *
- * During the bridge the board serves the old root's certificate on 443, so the
- * page itself arrived over it. "Remove the old root" would then break the board
- * for this browser; the bridge variants guide installing the new certificate
- * and switching instead. ca_install.html mirrors this logic, because it is
- * served over plain HTTP and cannot load the app bundle.
+ * There are two slots. The red warning appears whenever the probe proves this
+ * browser trusts the old root, during the bridge too, and is never hidden by
+ * dismissal. The status banner carries the next step. During the bridge the
+ * board serves the old root's certificate on 443, so the red warning says to
+ * remove the root after the switch (removing it first cuts this browser off),
+ * and the status banner guides installing the new certificate and switching.
+ * After the bridge a trusting browser sees only the red warning.
+ * ca_install.html mirrors this logic, because it is served over plain HTTP and
+ * cannot load the app bundle.
  */
 
 export type ProbeResult = 'trusted' | 'rejected' | 'unavailable';
 
 export type BridgeReadiness = 'inactive' | 'ready' | 'not-ready';
 
-export type LegacyCaBannerVariant = 'bridge-ready' | 'bridge-install' | 'danger' | 'notice' | 'none';
+export type TrustWarning = 'danger' | 'danger-bridge' | 'none';
+
+export type StatusBanner = 'bridge-ready' | 'bridge-install' | 'notice' | 'none';
 
 export function classifyProbe(observed: {
   hasProbeUrl: boolean;
@@ -38,18 +44,21 @@ export function classifyBridge(observed: {
   return observed.hasReadyUrl && observed.fetchOk ? 'ready' : 'not-ready';
 }
 
-/**
- * The bridge variants take precedence; after the bridge the danger variant
- * ignores dismissal, which only silences the general notice.
- */
-export function bannerVariant(input: {
+const BRIDGE_STATUS = {
+  ready: 'bridge-ready',
+  'not-ready': 'bridge-install',
+} satisfies Record<Exclude<BridgeReadiness, 'inactive'>, StatusBanner>;
+
+export function legacyCaBanners(input: {
   probe: ProbeResult;
   noticeDismissed: boolean;
   bridge: BridgeReadiness;
-}): LegacyCaBannerVariant {
-  if (input.bridge === 'ready') return 'bridge-ready';
-  if (input.bridge === 'not-ready') return 'bridge-install';
-  if (input.probe === 'trusted') return 'danger';
-  if (input.probe === 'rejected') return 'none';
-  return input.noticeDismissed ? 'none' : 'notice';
+}): { warning: TrustWarning; status: StatusBanner } {
+  const trusted = input.probe === 'trusted';
+  if (input.bridge !== 'inactive') {
+    return { warning: trusted ? 'danger-bridge' : 'none', status: BRIDGE_STATUS[input.bridge] };
+  }
+  if (trusted) return { warning: 'danger', status: 'none' };
+  const showNotice = input.probe === 'unavailable' && !input.noticeDismissed;
+  return { warning: 'none', status: showNotice ? 'notice' : 'none' };
 }

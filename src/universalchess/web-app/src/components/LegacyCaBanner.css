@@ -5,7 +5,8 @@
   border-bottom: 1px solid transparent;
 }
 
-.legacy-ca-banner--danger {
+.legacy-ca-banner--danger,
+.legacy-ca-banner--danger-bridge {
   background: #450a0a;
   color: #fecaca;
   border-bottom-color: #b91c1c;
@@ -79,7 +80,8 @@
 }
 
 @media (prefers-color-scheme: light) {
-  .legacy-ca-banner--danger {
+  .legacy-ca-banner--danger,
+  .legacy-ca-banner--danger-bridge {
     background: #fee2e2;
     color: #7f1d1d;
     border-bottom-color: #991b1b;

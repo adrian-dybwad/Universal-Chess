@@ -1,5 +1,5 @@
 /**
- * Pure probe classification for the legacy-CA warning banner.
+ * Pure probe classification for the legacy-CA warning banners.
  *
  * Why: a failed fetch is ambiguous (TLS rejected vs nothing listening). Treating
  * "unavailable" as "CA removed" would hide the danger banner while the old root
@@ -7,33 +7,20 @@
  * the probe listener is down.
  */
 import { describe, expect, it } from 'vitest';
-import { bannerVariant, classifyBridge, classifyProbe } from './legacyCaProbe';
+import { classifyBridge, classifyProbe, legacyCaBanners } from './legacyCaProbe';
 
 describe('LegacyCaBanner probe classification', () => {
-  it('reports trusted only when the probe listener is up and the fetch succeeds', () => {
-    expect(
-      classifyProbe({ hasProbeUrl: true, listenerUp: true, fetchOk: true }),
-    ).toBe('trusted');
-    expect(bannerVariant({ probe: 'trusted', noticeDismissed: true, bridge: 'inactive' })).toBe('danger');
-    expect(bannerVariant({ probe: 'trusted', noticeDismissed: false, bridge: 'inactive' })).toBe('danger');
-  });
-
-  it('reports rejected when the listener is up but the fetch fails', () => {
-    expect(
-      classifyProbe({ hasProbeUrl: true, listenerUp: true, fetchOk: false }),
-    ).toBe('rejected');
-    expect(bannerVariant({ probe: 'rejected', noticeDismissed: false, bridge: 'inactive' })).toBe('none');
-  });
-
-  it('reports unavailable when there is no probe URL or listener', () => {
-    expect(
-      classifyProbe({ hasProbeUrl: false, listenerUp: true, fetchOk: false }),
-    ).toBe('unavailable');
-    expect(
-      classifyProbe({ hasProbeUrl: true, listenerUp: false, fetchOk: false }),
-    ).toBe('unavailable');
-    expect(bannerVariant({ probe: 'unavailable', noticeDismissed: false, bridge: 'inactive' })).toBe('notice');
-    expect(bannerVariant({ probe: 'unavailable', noticeDismissed: true, bridge: 'inactive' })).toBe('none');
+  it.each([
+    // Why: only a listener that is up and a completed fetch prove trust.
+    // Regression: a failure read as trust, or trust read as a failure.
+    [{ hasProbeUrl: true, listenerUp: true, fetchOk: true }, 'trusted'],
+    [{ hasProbeUrl: true, listenerUp: true, fetchOk: false }, 'rejected'],
+    // Why: with no probe URL or no listener the failure proves nothing.
+    // Regression: 'rejected', which would hide every warning.
+    [{ hasProbeUrl: false, listenerUp: true, fetchOk: false }, 'unavailable'],
+    [{ hasProbeUrl: true, listenerUp: false, fetchOk: false }, 'unavailable'],
+  ] as const)('classifies %o as %s', (observed, expected) => {
+    expect(classifyProbe(observed)).toBe(expected);
   });
 });
 
@@ -59,38 +46,72 @@ describe('legacy CA bridge readiness', () => {
   });
 });
 
-describe('legacy CA banner variant', () => {
-  const probes = ['trusted', 'rejected', 'unavailable'] as const;
+const PROBES = ['trusted', 'rejected', 'unavailable'] as const;
+const BRIDGES = ['inactive', 'ready', 'not-ready'] as const;
+const DISMISSED = [false, true] as const;
+const EVERY_INPUT = PROBES.flatMap((probe) =>
+  BRIDGES.flatMap((bridge) => DISMISSED.map((noticeDismissed) => ({ probe, bridge, noticeDismissed }))),
+);
 
-  it.each(probes)(
-    'shows bridge-ready for a ready browser whatever the probe says (%s)',
-    (probe) => {
-      // Why: during the bridge the page itself arrived over the old root's
-      // certificate, so "remove the old root" would break the board for this
-      // browser. Regression: 'danger' mid-bridge.
-      expect(bannerVariant({ probe, noticeDismissed: true, bridge: 'ready' })).toBe('bridge-ready');
-    },
-  );
-
-  it.each(probes)('shows bridge-install for a browser that is not ready (%s)', (probe) => {
-    // Why: the next step for this browser is installing the new certificate,
-    // and dismissing the general notice must not hide it. Regression: 'none'
-    // or 'danger' mid-bridge.
-    expect(bannerVariant({ probe, noticeDismissed: true, bridge: 'not-ready' })).toBe(
-      'bridge-install',
-    );
+describe('legacy CA banners', () => {
+  it.each(EVERY_INPUT)('shows the red warning exactly when the probe proves trust: %o', (input) => {
+    // Why: a browser that trusts the old root must always be told, whatever
+    // else is on screen and whether or not the notice was dismissed.
+    // Regression: the warning missing mid-bridge or after a dismissal, or
+    // shown to a browser the probe did not prove trusts the root.
+    const { warning } = legacyCaBanners(input);
+    expect(warning !== 'none').toBe(input.probe === 'trusted');
   });
 
   it.each([
-    // Why: after the switch the existing trust-probe rules apply unchanged.
-    // Regression: the danger banner suppressed by dismissal, or shown to a
-    // browser that rejected the old root.
-    ['trusted', false, 'danger'],
-    ['trusted', true, 'danger'],
+    // Why: during the bridge 443 serves the old root's certificate, so
+    // removing the root before the switch cuts this browser off; the red
+    // warning must say to remove it after. After the bridge it says now.
+    // Regression: "remove it now" mid-bridge, or "after the switch" once the
+    // switch already happened.
+    ['ready', 'danger-bridge'],
+    ['not-ready', 'danger-bridge'],
+    ['inactive', 'danger'],
+  ] as const)('a trusting browser with bridge %s gets the %s warning', (bridge, expected) => {
+    expect(legacyCaBanners({ probe: 'trusted', bridge, noticeDismissed: false }).warning).toBe(expected);
+  });
+
+  it.each(
+    PROBES.flatMap((probe) =>
+      DISMISSED.flatMap((noticeDismissed) => [
+        [probe, noticeDismissed, 'ready', 'bridge-ready'] as const,
+        [probe, noticeDismissed, 'not-ready', 'bridge-install'] as const,
+      ]),
+    ),
+  )(
+    'mid-bridge, probe %s with dismissed=%s and bridge %s shows the %s status banner',
+    (probe, noticeDismissed, bridge, expected) => {
+      // Why: the green or orange banner carries the next step (install, or
+      // switch), so the red warning sits above it and never replaces it.
+      // Regression: the status banner dropped when the probe proves trust,
+      // or hidden by a dismissal.
+      expect(legacyCaBanners({ probe, bridge, noticeDismissed }).status).toBe(expected);
+    },
+  );
+
+  it.each([
+    // Why: after the bridge the red warning is the whole message for a
+    // trusting browser; the orange notice would repeat it below. Regression:
+    // a second banner under the red one.
+    ['trusted', false, 'none'],
+    ['trusted', true, 'none'],
+    // Why: a browser that rejected the old root needs nothing. Regression:
+    // a notice for a browser that is already clean.
     ['rejected', false, 'none'],
+    // Why: without a probe result the general notice is the only warning,
+    // and dismissing it is what dismissal is for. Regression: the notice
+    // ignoring dismissal, or missing before it.
     ['unavailable', false, 'notice'],
     ['unavailable', true, 'none'],
-  ] as const)('after the bridge, probe %s with dismissed=%s shows %s', (probe, noticeDismissed, expected) => {
-    expect(bannerVariant({ probe, noticeDismissed, bridge: 'inactive' })).toBe(expected);
-  });
+  ] as const)(
+    'after the bridge, probe %s with dismissed=%s shows the %s status banner',
+    (probe, noticeDismissed, expected) => {
+      expect(legacyCaBanners({ probe, bridge: 'inactive', noticeDismissed }).status).toBe(expected);
+    },
+  );
 });

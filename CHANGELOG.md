@@ -46,8 +46,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   served on `:8444` (`/tls-ready`, an empty 204) so the banner can show
   whether this browser already trusts it: "install the new certificate"
   until it does, then a confirmed, logged-in "Switch to the new certificate",
-  after which the page reloads. "Remove the old root" is not shown during the
-  bridge, because removing it then would break the board for that browser. A
+  after which the page reloads. The old-root trust probe runs during the
+  bridge too, and a browser it reaches gets a red warning above that banner;
+  the warning says to remove the root after the switch, because removing it
+  sooner would cut that browser off from the board. After the switch a
+  trusting browser sees only the red "Remove it now" warning. A
   switch made before every device was ready can be undone with "Switch back"
   while the probe is valid. The bridge also ends when the probe expires or a
   rename leaves its names behind; the probe is kept until it expires, so the
