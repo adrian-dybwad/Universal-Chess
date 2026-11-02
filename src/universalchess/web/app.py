@@ -7699,16 +7699,31 @@ def _legacy_page_context():
     }
 
 
+def _board_language() -> str:
+    """The board's UI language, read per request so a change applies at once."""
+    from universalchess.services.language_service import get_language
+
+    return get_language()
+
+
 @app.route("/ca-install")
 def ca_install_page():
-    """Serve the device-certificate installation page.
+    """Serve the device-certificate installation page in the board's language.
 
     Served over HTTP so clients can bootstrap trust before HTTPS is available.
     nginx serves it, the removal page, the certificate download, and the
     legacy status API on the HTTP listener, and redirects every other HTTP
     path to HTTPS.
     """
-    return render_template("ca_install.html", **_legacy_page_context())
+    from universalchess.web.page_text import page_translator
+
+    language = _board_language()
+    return render_template(
+        "ca_install.html",
+        lang=language,
+        t=page_translator(language),
+        **_legacy_page_context(),
+    )
 
 
 @app.route("/cert-cleanup")
@@ -7718,14 +7733,22 @@ def cert_cleanup_page():
     nginx serves the page on both ports. Over HTTPS the browser already
     trusts the certificate the board serves, so the page leaves out the step
     to install it; over HTTP, or with no forwarded scheme, it keeps the step.
+    The page and its steps are in the board's language.
     """
-    from universalchess.tls import build_cleanup_guides
+    from functools import partial
 
+    from universalchess.i18n import translate
+    from universalchess.tls import build_cleanup_guides
+    from universalchess.web.page_text import page_translator
+
+    language = _board_language()
     manager = _tls_manager()
     state = manager.state()
-    guides = build_cleanup_guides(state.removed_legacy_ca)
+    guides = build_cleanup_guides(state.removed_legacy_ca, partial(translate, language))
     return render_template(
         "cert_cleanup.html",
+        lang=language,
+        t=page_translator(language),
         guides=guides,
         served_over_https=request.headers.get("X-Forwarded-Proto") == "https",
         leaf_common_name=state.leaf_common_name,

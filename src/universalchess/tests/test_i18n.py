@@ -9,6 +9,8 @@ so no locale leaks between tests.
 Each test states the regression it guards and how it would surface.
 """
 
+import re
+
 import pytest
 
 from universalchess import i18n
@@ -183,7 +185,47 @@ def test_missing_key_returns_key_itself():
     assert i18n.t("does.not.exist") == "does.not.exist"
 
 
-@pytest.mark.parametrize("locale", ["es", "fr", "de", "nl", "pl", "it", "ru", "tr"])
+def test_translate_uses_the_locale_it_is_given_not_the_cached_one():
+    """translate(locale, key) answers in that locale whatever the active one is.
+
+    Why: the web process renders pages for the board's language per request,
+    and the cached active locale is never refreshed there after a language
+    change. Failure: the German lookup returns English, the cached locale.
+    """
+    i18n.refresh_active_language()
+
+    assert i18n.translate("de", "common.enabled") == "Aktiviert"
+    assert i18n.translate("de", "common.page_of", current=2, total=5) == "Seite 2 von 5"
+    assert i18n.t("common.enabled") == "Enabled"
+
+
+SHIPPED_LOCALES = ["es", "fr", "de", "nl", "pl", "it", "ru", "tr"]
+_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+_TAG = re.compile(r"</?[a-z]+>")
+
+
+@pytest.mark.parametrize("locale", SHIPPED_LOCALES)
+def test_translations_keep_every_placeholder_and_tag_of_the_english(locale):
+    """Each translation has the English string's placeholders and markup tags.
+
+    Why: the certificate pages pass commands and OS menu names in through
+    placeholders and mark words with tags, so a translation that renamed
+    ``{path}`` or dropped a ``<strong>`` would show braces, lose the menu
+    name, or leave a tag unclosed. Failure: lists each key whose placeholders
+    or tags differ from en.json.
+    """
+    en = i18n._load_bundle("en")
+    other = i18n._load_bundle(locale)
+    differing = sorted(
+        key
+        for key in set(en) & set(other)
+        if sorted(_PLACEHOLDER.findall(en[key])) != sorted(_PLACEHOLDER.findall(other[key]))
+        or sorted(_TAG.findall(en[key])) != sorted(_TAG.findall(other[key]))
+    )
+    assert differing == [], f"{locale}.json differs from en.json in: {differing}"
+
+
+@pytest.mark.parametrize("locale", SHIPPED_LOCALES)
 def test_translated_bundle_covers_every_english_key(locale):
     """Every key in en.json has a translation in each shipped locale bundle.
 

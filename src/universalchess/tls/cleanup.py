@@ -15,8 +15,13 @@ With no recorded certificate there is nothing to target, so the remove
 steps are the generic ones and ``other_steps`` is empty instead of repeating
 them.
 
-Descriptions say "certificate", not "root" or "CA", except where they quote a
-name the operating system shows (``Trusted Root Certification Authorities``).
+Descriptions come from the ``cert_cleanup.step.*`` strings of the i18n
+bundles through the injected ``translate``, so the steps match the language
+of the page around them. Menu paths, button names, and messages the
+operating systems and browsers show are passed into those strings as the
+English constants below rather than translated, so a translation cannot
+change them. Descriptions say "certificate", not "root" or "CA", except
+where they quote such a name (``Trusted Root Certification Authorities``).
 
 Commands are copied into terminals, often with admin rights. Only validated
 hex fingerprints are ever interpolated into them; the certificate's common
@@ -24,7 +29,8 @@ name is read from a file on the device and appears in descriptions only
 (templates HTML-escape it). When no fingerprint is known, remove and verify
 steps carry instructions but no command, rather than a placeholder that could
 fail confusingly or match the wrong certificate. Steps for other certificates
-never carry a command, since no fingerprint identifies them.
+never carry a command, since no fingerprint identifies them. Commands never
+pass through ``translate``.
 """
 
 from __future__ import annotations
@@ -35,6 +41,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from .legacy import LegacyCaRecord, colon_fingerprint
+
+Translate = Callable[..., str]
+"""``translate(key, **placeholders)`` returning the string in the page's language."""
 
 
 class Platform(StrEnum):
@@ -79,12 +88,8 @@ _DEBIAN_ANCHORS = "/usr/local/share/ca-certificates/*.crt /usr/local/share/ca-ce
 _FEDORA_ANCHORS = "/etc/pki/ca-trust/source/anchors/*"
 _NSS_DB = "sql:$HOME/.pki/nssdb"
 _MAC_KEYCHAINS = (
-    ("your login keychain", "~/Library/Keychains/login.keychain-db", ""),
-    (
-        "the System keychain (where mkcert -install puts its certificate)",
-        "/Library/Keychains/System.keychain",
-        "sudo ",
-    ),
+    ("cert_cleanup.step.mac_keychain_login", "~/Library/Keychains/login.keychain-db", ""),
+    ("cert_cleanup.step.mac_keychain_system", "/Library/Keychains/System.keychain", "sudo "),
 )
 _WIN_STORES = ("Cert:\\LocalMachine\\Root", "Cert:\\CurrentUser\\Root")
 
@@ -101,37 +106,62 @@ _MAC_TRUSTED_LIST = (
     ' END {if (!found) print "(in no keychain)  " n}\'; done | sort -u'
 )
 
-_UNWANTED = "a certificate you no longer want"
-
-_FIREFOX_LIST = CleanupStep(
-    "Firefox keeps its own list: Settings > Privacy & Security > Certificates > "
-    "View Certificates > Authorities. Certificates you imported show "
-    '"Software Security Device"; built-in ones show "Builtin Object Token".'
+# Names the operating systems and browsers show, quoted as written.
+_IOS_TRUST_SETTINGS = "Certificate Trust Settings"
+_IOS_TRUST_SETTINGS_PATH = f"Settings > General > About > {_IOS_TRUST_SETTINGS}"
+_IOS_PROFILES_PATH = "Settings > General > VPN & Device Management"
+_IOS_REMOVE_PROFILE = "Remove Profile"
+_ANDROID_TRUSTED = "Trusted credentials"
+_ANDROID_TRUSTED_PATH = f"Settings > Security & privacy > More security settings > Encryption & credentials > {_ANDROID_TRUSTED}"
+_ANDROID_USER_TAB = "User"
+_ANDROID_SETTINGS = "Settings"
+_ANDROID_REMOVE = "Remove"
+_MAC_KEYCHAIN_ACCESS = "Keychain Access"
+_MAC_CERTIFICATES = "Certificates"
+_MAC_LOGIN = "login"
+_MAC_SYSTEM = "System"
+_MAC_DELETE_KEY = "Delete"
+_MAC_NOT_FOUND = '"could not be found"'
+_WIN_ROOT_STORE = "Trusted Root Certification Authorities"
+_WIN_CERTMGR = "certmgr.msc"
+_WIN_CERTLM = "certlm.msc"
+_WIN_DELETE = "Delete"
+_WIN_NOT_FOUND = '"Cannot find path"'
+_DEBIAN = "Debian / Ubuntu"
+_FEDORA = "Fedora / RHEL"
+_DEBIAN_REBUILD = "sudo update-ca-certificates --fresh"
+_FEDORA_REBUILD = "sudo update-ca-trust"
+_CHROME_CERTIFICATES_PATH = "Settings > Privacy and security > Security > Manage certificates"
+_FIREFOX_AUTHORITIES = "Authorities"
+_FIREFOX_AUTHORITIES_PATH = (
+    f"Settings > Privacy & Security > Certificates > View Certificates > {_FIREFOX_AUTHORITIES}"
 )
 
 
-def build_cleanup_guides(record: LegacyCaRecord | None) -> dict[Platform, PlatformGuide]:
-    """Return a guide for every platform.
+def build_cleanup_guides(
+    record: LegacyCaRecord | None, translate: Translate
+) -> dict[Platform, PlatformGuide]:
+    """Return a guide for every platform, described through ``translate``.
 
     Raises:
         ValueError: if the record carries a fingerprint that is not exactly
             the right length of hex; fingerprints are the only record values
             placed into commands, so they are validated here.
     """
-    target = _target_for(record)
-    return {platform: _BUILDERS[platform](target) for platform in Platform}
+    target = _target_for(record, translate)
+    return {platform: _BUILDERS[platform](target, translate) for platform in Platform}
 
 
-def _target_for(record: LegacyCaRecord | None) -> _Target | None:
+def _target_for(record: LegacyCaRecord | None, tr: Translate) -> _Target | None:
     if record is None:
         return None
     sha256 = _validated(record.sha256, _SHA256_HEX, "SHA-256")
     sha1 = _validated(record.sha1, _SHA1_HEX, "SHA-1")
     return _Target(
         name=(
-            f'the certificate "{record.common_name}"'
+            tr("cert_cleanup.step.target_named", name=record.common_name)
             if record.common_name
-            else "the old certificate"
+            else tr("cert_cleanup.step.target_unnamed")
         ),
         sha1_upper=sha1.upper() if sha1 else None,
         sha256_colons=colon_fingerprint(sha256) if sha256 else None,
@@ -146,24 +176,45 @@ def _validated(value: str | None, pattern: re.Pattern[str], label: str) -> str |
     return value.lower()
 
 
-def _identity(target: _Target) -> str:
+def _identity(target: _Target, tr: Translate) -> str:
     if target.sha256_colons:
-        return f"{target.name} (SHA-256 {target.sha256_colons})"
-    return f"{target.name} (its fingerprint could not be read; match it by name)"
+        return tr(
+            "cert_cleanup.step.identity_sha256",
+            target=target.name,
+            fingerprint=target.sha256_colons,
+        )
+    return tr("cert_cleanup.step.identity_unreadable", target=target.name)
 
 
-def _sha1_identity(target: _Target) -> str:
+def _sha1_identity(target: _Target, tr: Translate) -> str:
     """Name the target by SHA-1, for steps whose command deletes by SHA-1."""
-    return f"{target.name} (SHA-1 {target.sha1_upper})"
+    return tr("cert_cleanup.step.identity_sha1", target=target.name, fingerprint=target.sha1_upper)
 
 
-def _find_by_name(target: _Target, where: str) -> CleanupStep:
-    return CleanupStep(f"Use the list above to find {target.name}, then remove it in {where}.")
+def _unwanted(tr: Translate) -> str:
+    return tr("cert_cleanup.step.unwanted")
 
 
-def _firefox_remove(subject: str) -> CleanupStep:
+def _firefox_list(tr: Translate) -> CleanupStep:
     return CleanupStep(
-        f"Firefox: in the Authorities list, select {subject} and click Delete or Distrust."
+        tr(
+            "cert_cleanup.step.firefox_list",
+            path=_FIREFOX_AUTHORITIES_PATH,
+            imported='"Software Security Device"',
+            builtin='"Builtin Object Token"',
+        )
+    )
+
+
+def _firefox_remove(subject: str, tr: Translate) -> CleanupStep:
+    return CleanupStep(
+        tr(
+            "cert_cleanup.step.firefox_remove",
+            list=_FIREFOX_AUTHORITIES,
+            subject=subject,
+            delete="Delete",
+            distrust="Distrust",
+        )
     )
 
 
@@ -201,102 +252,130 @@ def _guide(
 # -- iOS ------------------------------------------------------------------
 
 
-def _ios(target: _Target | None) -> PlatformGuide:
+def _ios(target: _Target | None, tr: Translate) -> PlatformGuide:
     list_steps = (
-        CleanupStep(
-            "Settings > General > About > Certificate Trust Settings lists every "
-            "certificate you installed that has full trust."
-        ),
-        CleanupStep(
-            "Settings > General > VPN & Device Management lists installed profiles, "
-            "including certificate profiles."
-        ),
+        CleanupStep(tr("cert_cleanup.step.ios_list_trust", path=_IOS_TRUST_SETTINGS_PATH)),
+        CleanupStep(tr("cert_cleanup.step.ios_list_profiles", path=_IOS_PROFILES_PATH)),
     )
     generic = (
         CleanupStep(
-            "In Settings > General > VPN & Device Management, open the profile for "
-            f"{_UNWANTED} and tap Remove Profile."
+            tr(
+                "cert_cleanup.step.ios_remove_generic",
+                path=_IOS_PROFILES_PATH,
+                subject=_unwanted(tr),
+                button=_IOS_REMOVE_PROFILE,
+            )
         ),
     )
-    return _guide(Platform.IOS, target, list_steps, _ios_targeted, generic)
+    return _guide(Platform.IOS, target, list_steps, lambda t: _ios_targeted(t, tr), generic)
 
 
-def _ios_targeted(target: _Target) -> tuple[_Steps, _Steps]:
+def _ios_targeted(target: _Target, tr: Translate) -> tuple[_Steps, _Steps]:
     remove_steps = (
         CleanupStep(
-            "In Settings > General > VPN & Device Management, open the profile "
-            f"containing {_identity(target)} and tap Remove Profile."
+            tr(
+                "cert_cleanup.step.ios_remove",
+                path=_IOS_PROFILES_PATH,
+                subject=_identity(target, tr),
+                button=_IOS_REMOVE_PROFILE,
+            )
         ),
     )
-    return remove_steps, (CleanupStep("Certificate Trust Settings no longer lists it."),)
+    verify_steps = (CleanupStep(tr("cert_cleanup.step.ios_verify", screen=_IOS_TRUST_SETTINGS)),)
+    return remove_steps, verify_steps
 
 
 # -- Android --------------------------------------------------------------
 
 
-def _android(target: _Target | None) -> PlatformGuide:
+def _android(target: _Target | None, tr: Translate) -> PlatformGuide:
     list_steps = (
         CleanupStep(
-            "Settings > Security & privacy > More security settings > Encryption & "
-            "credentials > Trusted credentials, then the User tab, lists certificates "
-            "you installed. Menu names vary by manufacturer; search Settings for "
-            '"Trusted credentials".'
+            tr(
+                "cert_cleanup.step.android_list",
+                path=_ANDROID_TRUSTED_PATH,
+                tab=_ANDROID_USER_TAB,
+                settings=_ANDROID_SETTINGS,
+                search=f'"{_ANDROID_TRUSTED}"',
+            )
         ),
     )
-    generic = (CleanupStep(f"In Trusted credentials > User, tap {_UNWANTED} and choose Remove."),)
-    return _guide(Platform.ANDROID, target, list_steps, _android_targeted, generic)
+    generic = (_android_remove(_unwanted(tr), tr),)
+    return _guide(Platform.ANDROID, target, list_steps, lambda t: _android_targeted(t, tr), generic)
 
 
-def _android_targeted(target: _Target) -> tuple[_Steps, _Steps]:
-    remove_steps = (
-        CleanupStep(f"In Trusted credentials > User, tap {_identity(target)} and choose Remove."),
+def _android_remove(subject: str, tr: Translate) -> CleanupStep:
+    return CleanupStep(
+        tr(
+            "cert_cleanup.step.android_remove",
+            path=f"{_ANDROID_TRUSTED} > {_ANDROID_USER_TAB}",
+            subject=subject,
+            button=_ANDROID_REMOVE,
+        )
     )
-    return remove_steps, (CleanupStep("The User tab of Trusted credentials no longer lists it."),)
+
+
+def _android_targeted(target: _Target, tr: Translate) -> tuple[_Steps, _Steps]:
+    verify_steps = (
+        CleanupStep(
+            tr("cert_cleanup.step.android_verify", tab=_ANDROID_USER_TAB, screen=_ANDROID_TRUSTED)
+        ),
+    )
+    return (_android_remove(_identity(target, tr), tr),), verify_steps
 
 
 # -- macOS ----------------------------------------------------------------
 
 
-def _mac(target: _Target | None) -> PlatformGuide:
+def _mac(target: _Target | None, tr: Translate) -> PlatformGuide:
     list_steps = (
-        CleanupStep(
-            "In Terminal, list the SHA-1 fingerprint and name of every certificate this Mac "
-            "trusts to vouch for websites, for your account and for every user (asks for "
-            "your password). The removal commands below use the same SHA-1:",
-            _MAC_TRUSTED_LIST,
-        ),
-        _FIREFOX_LIST,
+        CleanupStep(tr("cert_cleanup.step.mac_list"), _MAC_TRUSTED_LIST),
+        _firefox_list(tr),
     )
     generic = (
         CleanupStep(
-            "In Keychain Access, open the login or System keychain, select "
-            f"{_UNWANTED} under Certificates, and press Delete."
+            tr(
+                "cert_cleanup.step.mac_remove_generic",
+                app=_MAC_KEYCHAIN_ACCESS,
+                login=_MAC_LOGIN,
+                system=_MAC_SYSTEM,
+                subject=_unwanted(tr),
+                certificates=_MAC_CERTIFICATES,
+                key=_MAC_DELETE_KEY,
+            )
         ),
-        _firefox_remove(_UNWANTED),
+        _firefox_remove(_unwanted(tr), tr),
     )
-    return _guide(Platform.MAC, target, list_steps, _mac_targeted, generic)
+    return _guide(Platform.MAC, target, list_steps, lambda t: _mac_targeted(t, tr), generic)
 
 
-def _mac_targeted(target: _Target) -> tuple[_Steps, _Steps]:
-    firefox_remove = _firefox_remove(_identity(target))
+def _mac_targeted(target: _Target, tr: Translate) -> tuple[_Steps, _Steps]:
+    firefox_remove = _firefox_remove(_identity(target, tr), tr)
     if target.sha1_upper is None:
-        return (_find_by_name(target, "Keychain Access"), firefox_remove), ()
+        find = CleanupStep(
+            tr("cert_cleanup.step.mac_find_by_name", target=target.name, app=_MAC_KEYCHAIN_ACCESS)
+        )
+        return (find, firefox_remove), ()
     sha1 = target.sha1_upper
     remove_steps = (
         *(
             CleanupStep(
-                f"Remove {_sha1_identity(target)} and its trust setting from {label} "
-                '("could not be found" means it was not there):',
+                tr(
+                    "cert_cleanup.step.mac_remove",
+                    subject=_sha1_identity(target, tr),
+                    keychain=tr(label_key, command="mkcert -install"),
+                    message=_MAC_NOT_FOUND,
+                ),
                 f"{sudo}security delete-certificate -t -Z {sha1} {path}",
             )
-            for label, path, sudo in _MAC_KEYCHAINS
+            for label_key, path, sudo in _MAC_KEYCHAINS
         ),
         firefox_remove,
     )
     keychains = " ".join(path for _, path, _ in _MAC_KEYCHAINS)
     verify_steps = (
         CleanupStep(
-            "Prints nothing once it is gone from both keychains:",
+            tr("cert_cleanup.step.mac_verify"),
             f"security find-certificate -a -Z {keychains} | grep {sha1}",
         ),
     )
@@ -306,42 +385,56 @@ def _mac_targeted(target: _Target) -> tuple[_Steps, _Steps]:
 # -- Windows --------------------------------------------------------------
 
 
-def _win(target: _Target | None) -> PlatformGuide:
+def _win(target: _Target | None, tr: Translate) -> PlatformGuide:
     stores = ", ".join(_WIN_STORES)
     list_steps = (
         CleanupStep(
-            "In PowerShell, list every self-signed certificate in the Trusted Root "
-            "Certification Authorities stores, newest first. Windows also adds "
-            "certificates Microsoft trusts automatically, so a recent date alone "
-            "does not mean you added it:",
+            tr("cert_cleanup.step.win_list", store=_WIN_ROOT_STORE),
             f"Get-ChildItem {stores} | Where-Object {{ $_.Subject -eq $_.Issuer }} | "
             "Sort-Object NotBefore -Descending | "
             "Format-Table NotBefore, Thumbprint, Subject, PSParentPath -AutoSize -Wrap",
         ),
-        _FIREFOX_LIST,
+        _firefox_list(tr),
     )
     generic = (
         CleanupStep(
-            "Run certmgr.msc for your account, or certlm.msc as Administrator for every "
-            "user, open Trusted Root Certification Authorities > Certificates, "
-            f"right-click {_UNWANTED}, and choose Delete."
+            tr(
+                "cert_cleanup.step.win_remove_generic",
+                certmgr=_WIN_CERTMGR,
+                certlm=_WIN_CERTLM,
+                path=f"{_WIN_ROOT_STORE} > Certificates",
+                subject=_unwanted(tr),
+                button=_WIN_DELETE,
+            )
         ),
-        _firefox_remove(_UNWANTED),
+        _firefox_remove(_unwanted(tr), tr),
     )
-    return _guide(Platform.WIN, target, list_steps, _win_targeted, generic)
+    return _guide(Platform.WIN, target, list_steps, lambda t: _win_targeted(t, tr), generic)
 
 
-def _win_targeted(target: _Target) -> tuple[_Steps, _Steps]:
+def _win_targeted(target: _Target, tr: Translate) -> tuple[_Steps, _Steps]:
     stores = ", ".join(_WIN_STORES)
-    firefox_remove = _firefox_remove(_identity(target))
+    firefox_remove = _firefox_remove(_identity(target, tr), tr)
     if target.sha1_upper is None:
-        return (_find_by_name(target, "certlm.msc and certmgr.msc"), firefox_remove), ()
+        find = CleanupStep(
+            tr(
+                "cert_cleanup.step.win_find_by_name",
+                target=target.name,
+                certlm=_WIN_CERTLM,
+                certmgr=_WIN_CERTMGR,
+            )
+        )
+        return (find, firefox_remove), ()
     sha1 = target.sha1_upper
     remove_steps = (
         *(
             CleanupStep(
-                f"In PowerShell run as Administrator, remove {_sha1_identity(target)} from "
-                f'{store} ("Cannot find path" means it was not there):',
+                tr(
+                    "cert_cleanup.step.win_remove",
+                    subject=_sha1_identity(target, tr),
+                    store=store,
+                    message=_WIN_NOT_FOUND,
+                ),
                 f"Remove-Item {store}\\{sha1}",
             )
             for store in _WIN_STORES
@@ -350,7 +443,7 @@ def _win_targeted(target: _Target) -> tuple[_Steps, _Steps]:
     )
     verify_steps = (
         CleanupStep(
-            "Prints nothing once it is gone from both stores:",
+            tr("cert_cleanup.step.win_verify"),
             f"Get-ChildItem {stores} | Where-Object Thumbprint -eq '{sha1}'",
         ),
     )
@@ -364,73 +457,84 @@ def _fingerprint_loop(globs: str, action: str) -> str:
     return f'for f in {globs}; do [ -f "$f" ] && {action}; done'
 
 
-def _nss_remove(subject: str) -> CleanupStep:
+def _nss_remove(subject: str, tr: Translate) -> CleanupStep:
     return CleanupStep(
-        f"Chrome / Chromium: find the nickname of {subject} in the certutil list, then run "
-        f'certutil -D -d {_NSS_DB} -n "<nickname>", or remove it under '
-        "Settings > Privacy and security > Security > Manage certificates."
+        tr(
+            "cert_cleanup.step.linux_nss_remove",
+            subject=subject,
+            tool="certutil",
+            command=f'certutil -D -d {_NSS_DB} -n "<nickname>"',
+            path=_CHROME_CERTIFICATES_PATH,
+        )
     )
 
 
-def _linux(target: _Target | None) -> PlatformGuide:
+def _linux(target: _Target | None, tr: Translate) -> PlatformGuide:
     show = 'echo "$f: $(openssl x509 -in "$f" -noout -subject -fingerprint -sha256 | tr "\\n" " ")"'
     list_steps = (
         CleanupStep(
-            "Debian / Ubuntu: certificates added locally:", _fingerprint_loop(_DEBIAN_ANCHORS, show)
+            tr("cert_cleanup.step.linux_list_anchors", distro=_DEBIAN),
+            _fingerprint_loop(_DEBIAN_ANCHORS, show),
         ),
         CleanupStep(
-            "Fedora / RHEL: certificates added locally:", _fingerprint_loop(_FEDORA_ANCHORS, show)
+            tr("cert_cleanup.step.linux_list_anchors", distro=_FEDORA),
+            _fingerprint_loop(_FEDORA_ANCHORS, show),
         ),
         CleanupStep(
-            "Chrome and Chromium keep their own store (certutil is in libnss3-tools or nss-tools):",
+            tr(
+                "cert_cleanup.step.linux_list_nss",
+                tool="certutil",
+                debian_package="libnss3-tools",
+                fedora_package="nss-tools",
+            ),
             f"certutil -L -d {_NSS_DB}",
         ),
-        _FIREFOX_LIST,
+        _firefox_list(tr),
     )
     generic = (
-        CleanupStep(
-            f"Debian / Ubuntu: delete the file of {_UNWANTED} from the list above, then "
-            "rebuild the store with sudo update-ca-certificates --fresh."
+        *(
+            CleanupStep(
+                tr(
+                    "cert_cleanup.step.linux_remove_generic",
+                    distro=distro,
+                    subject=_unwanted(tr),
+                    command=rebuild,
+                )
+            )
+            for distro, rebuild in ((_DEBIAN, _DEBIAN_REBUILD), (_FEDORA, _FEDORA_REBUILD))
         ),
-        CleanupStep(
-            f"Fedora / RHEL: delete the file of {_UNWANTED} from the list above, then "
-            "rebuild the store with sudo update-ca-trust."
-        ),
-        _nss_remove(_UNWANTED),
-        _firefox_remove(_UNWANTED),
+        _nss_remove(_unwanted(tr), tr),
+        _firefox_remove(_unwanted(tr), tr),
     )
-    return _guide(Platform.LINUX, target, list_steps, _linux_targeted, generic)
+    return _guide(Platform.LINUX, target, list_steps, lambda t: _linux_targeted(t, tr), generic)
 
 
-def _linux_targeted(target: _Target) -> tuple[_Steps, _Steps]:
-    nss_remove = _nss_remove(target.name)
-    firefox_remove = _firefox_remove(_identity(target))
+def _linux_targeted(target: _Target, tr: Translate) -> tuple[_Steps, _Steps]:
+    nss_remove = _nss_remove(target.name, tr)
+    firefox_remove = _firefox_remove(_identity(target, tr), tr)
     if target.sha256_colons is None:
-        return (
-            _find_by_name(target, "the anchors directory, then rebuild the store"),
-            nss_remove,
-            firefox_remove,
-        ), ()
+        find = CleanupStep(tr("cert_cleanup.step.linux_find_by_name", target=target.name))
+        return (find, nss_remove, firefox_remove), ()
     match = (
         f"openssl x509 -in \"$f\" -noout -fingerprint -sha256 | grep -qi '{target.sha256_colons}'"
     )
     remove_steps = (
-        CleanupStep(
-            f"Debian / Ubuntu: remove {_identity(target)} and rebuild the store:",
-            _fingerprint_loop(_DEBIAN_ANCHORS, f'{match} && sudo rm -v "$f"')
-            + "; sudo update-ca-certificates --fresh",
-        ),
-        CleanupStep(
-            f"Fedora / RHEL: remove {_identity(target)} and rebuild the store:",
-            _fingerprint_loop(_FEDORA_ANCHORS, f'{match} && sudo rm -v "$f"')
-            + "; sudo update-ca-trust",
+        *(
+            CleanupStep(
+                tr("cert_cleanup.step.linux_remove", distro=distro, subject=_identity(target, tr)),
+                _fingerprint_loop(anchors, f'{match} && sudo rm -v "$f"') + f"; {rebuild}",
+            )
+            for distro, anchors, rebuild in (
+                (_DEBIAN, _DEBIAN_ANCHORS, _DEBIAN_REBUILD),
+                (_FEDORA, _FEDORA_ANCHORS, _FEDORA_REBUILD),
+            )
         ),
         nss_remove,
         firefox_remove,
     )
     verify_steps = (
         CleanupStep(
-            "Prints nothing once it is gone from both anchor directories:",
+            tr("cert_cleanup.step.linux_verify"),
             _fingerprint_loop(
                 f"{_DEBIAN_ANCHORS} {_FEDORA_ANCHORS}",
                 f'{match} && echo "still present: $f"',
@@ -440,7 +544,7 @@ def _linux_targeted(target: _Target) -> tuple[_Steps, _Steps]:
     return remove_steps, verify_steps
 
 
-_BUILDERS: dict[Platform, Callable[[_Target | None], PlatformGuide]] = {
+_BUILDERS: dict[Platform, Callable[[_Target | None, Translate], PlatformGuide]] = {
     Platform.IOS: _ios,
     Platform.ANDROID: _android,
     Platform.MAC: _mac,

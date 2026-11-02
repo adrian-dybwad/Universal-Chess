@@ -757,3 +757,117 @@ class TestTlsRequestPathUnit:
         text = TLS_PATH_UNIT.read_text()
         assert "PathExists=/opt/universalchess/config/tls-request.json" in text
         assert "Unit=universal-chess-tls.service" in text
+
+
+def _set_board_language(monkeypatch, code: str) -> None:
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: code)
+
+
+def _record_named(config_dir: Path, common_name: str) -> None:
+    (config_dir / "ssl" / "legacy-ca-removed.json").write_text(
+        json.dumps({"common_name": common_name, "sha256": "a" * 64, "sha1": "b" * 40})
+    )
+
+
+class TestCertificatePagesInTheBoardLanguage:
+    def test_install_page_is_in_the_board_language(self, client, legacy_record_dir, monkeypatch):
+        """/ca-install is written in the language the board is set to.
+
+        Why: both certificate pages were English on a board set to another
+        language, beside an app in that language. Failure: the page keeps an
+        English lang attribute, heading, banner, card text, or button.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        _set_board_language(monkeypatch, "de")
+        body = client.get("/ca-install").data.decode()
+        flat = " ".join(body.split())
+
+        assert '<html lang="de">' in body
+        assert "<h1>Universal Chess - Zertifikat installieren</h1>" in flat
+        assert (
+            "<strong>Dieser Browser vertraut dem Zertifikat des Bretts nicht.</strong>"
+            in " ".join(_banner(body, "install").split())
+        )
+        warning = " ".join(_banner(body, "remove-old").split())
+        assert (
+            "Vor seinem Update verwendete das Brett ein Zertifikat namens „Universal Chess Test CA“."
+            in warning
+        )
+        assert '<a href="/cert-cleanup">Entfernen</a>' in warning
+        for english in (
+            "Install Certificate",
+            "This browser",
+            "Scan the QR code",
+            "Install once per phone",
+            "Download certificate",
+            "I've installed it",
+            "Trust it for HTTPS only",
+        ):
+            assert english not in flat, english
+        assert "security add-trusted-cert -r trustRoot -p ssl" in body
+
+    def test_removal_page_is_in_the_board_language(self, client, legacy_record_dir, monkeypatch):
+        """/cert-cleanup, its key and its steps are written in the board's language.
+
+        Why: as for the install page; the steps come from the cleanup guides,
+        which must be built in the same language as the page around them.
+        Failure: the heading, key, section names or steps stay English, or a
+        removal command changes.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        _set_board_language(monkeypatch, "de")
+        body = client.get("/cert-cleanup").data.decode()
+        flat = " ".join(body.split())
+
+        assert '<html lang="de">' in body
+        assert "<h1>Das alte Zertifikat von diesem Gerät entfernen</h1>" in flat
+        assert "<h2>Worauf Sie in der Liste achten sollten</h2>" in flat
+        assert '<li class="keep"><strong>Behalten</strong> „dgtcentaur“' in flat
+        assert "<h3>Andere von Ihnen hinzugefügte Zertifikate</h3>" in flat
+        for english in (
+            "Remove the old certificate from this device",
+            "What to look for in the list",
+            "Before its update",
+            "<h3>List</h3>",
+            "Other certificates you added",
+            "lists installed profiles",
+        ):
+            assert english not in flat, english
+        assert (
+            f"security delete-certificate -t -Z {'B' * 40} ~/Library/Keychains/login.keychain-db"
+            in flat
+        )
+
+    @pytest.mark.parametrize("language", ["en", "de"])
+    @pytest.mark.parametrize("path", ["/ca-install", "/cert-cleanup"])
+    def test_pages_escape_the_recorded_certificate_name(
+        self, client, legacy_record_dir, monkeypatch, language, path
+    ):
+        """A certificate name holding markup is shown as text in every language.
+
+        Why: the translated sentences carry their own tags and are marked safe,
+        and the recorded name is read from a file and filled into them, so it
+        must be escaped as it goes in. Failure: the name's tag reaches the page
+        as markup.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        _record_named(legacy_record_dir, '<img src=x onerror="alert(1)">')
+        _set_board_language(monkeypatch, language)
+        body = client.get(path).data.decode()
+
+        assert "<img src=x" not in body
+        assert "&lt;img src=x onerror=" in body
+
+    @pytest.mark.parametrize("locale", ["../../web/templates/x", "xx", ""])
+    def test_page_text_refuses_a_locale_that_is_not_a_shipped_bundle(self, locale):
+        """Page text is only ever read from the bundles shipped with the code.
+
+        Why: page text is marked safe so its own tags render, which is sound
+        only while it comes from the shipped bundles; a locale is a file name,
+        so an unchecked one could select other JSON and its strings would reach
+        the page as markup. Failure: no error, and the translator is returned.
+        """
+        from universalchess.web.page_text import page_translator
+
+        with pytest.raises(ValueError, match="unsupported language"):
+            page_translator(locale)

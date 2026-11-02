@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Universal Chess - Install Certificate</title>
+    <title>{{ t('ca_install.title') }}</title>
     <style>
         :root {
             --bg: #0f172a;
@@ -169,8 +169,8 @@
         <div class="logo">
             <img class="logo-icon" src="/icons/logo-full.png" alt="" width="40" height="81">
             <div class="logo-text">
-                <h1>Universal Chess - Install Certificate</h1>
-                <p>Secure setup requires trusting this board's certificate</p>
+                <h1>{{ t('ca_install.title') }}</h1>
+                <p>{{ t('ca_install.subtitle') }}</p>
             </div>
         </div>
 
@@ -181,52 +181,39 @@
              data-bridge-active="{{ 'true' if bridge_active else 'false' }}"
              data-ready-url="{{ ready_url }}">
             <div class="banner" data-variant="install" role="status" hidden>
-                <strong>This browser does not trust the board's certificate.</strong>
-                Install it with the steps below so the browser stops warning
-                about the connection to the board.
+                {{ t('ca_install.banner_install') }}
             </div>
             <div class="banner" data-variant="migrate" role="status" hidden>
-                <strong>Install the board's new certificate.</strong>
-                This browser has only the board's old certificate, which the
-                board is replacing. Install the new one with the steps below to
-                keep a secure connection to the board.
+                {{ t('ca_install.banner_migrate') }}
             </div>
             <div class="banner" data-variant="ready-to-switch" role="status" hidden>
-                <strong>This browser trusts the new certificate.</strong>
-                After the board switches, browsers without the new certificate
-                will be unable to connect until it is installed from this page.
-                Switch the board from the banner in Universal Chess.
+                {{ t('ca_install.banner_ready') }}
             </div>
             <div class="banner" data-variant="remove-old" role="alert" hidden>
-                <strong>Remove an old certificate from this device.</strong>
-                {% if legacy_common_name %}Before its update, the board used a certificate called "{{ legacy_common_name }}".{% else %}Before its update, the board used a different certificate.{% endif %}
-                The update deleted it and its key from the board, but this device
-                still trusts it, so anyone who copied it from the board beforehand
-                could use it to make fake websites look genuine on this device.
-                <a href="/cert-cleanup">Remove it</a>
+                <strong>{{ t('ca_install.banner_remove_title') }}</strong>
+                {% if legacy_common_name %}{{ t('tls_page.previous_named', name=legacy_common_name) }}{% else %}{{ t('tls_page.previous_unnamed') }}{% endif %}
+                {{ t('ca_install.banner_remove_risk') }}
+                <a href="/cert-cleanup">{{ t('ca_install.banner_remove_action') }}</a>
             </div>
         </div>
 
         <a id="go-link" href="https://dgt.local" class="btn btn-success" style="margin-bottom: 1rem;">
-            I've installed it &mdash; go to Universal Chess
+            {{ t('ca_install.go') }}
         </a>
 
         <div class="card">
-            <h2>Scan the QR code or pick your platform below</h2>
+            <h2>{{ t('ca_install.card_title') }}</h2>
             <p class="note" style="margin-top:0; margin-bottom:1rem;">
-                This installs <strong>only this board's</strong> certificate.
-                It cannot be used to create certificates for other sites.
-                Install once per phone or computer.
+                {{ t('ca_install.scope') }}
             </p>
             {% if trust_anchor_sha256_display %}
             <p class="note" style="margin-top:0; margin-bottom:1rem; text-align:left; word-break:break-all;">
-                Before trusting it, check that this fingerprint matches the
-                certificate you download:
+                {{ t('ca_install.fingerprint') }}
                 <code>{{ trust_anchor_sha256_display }}</code>
             </p>
             {% endif %}
             <div class="qr-container">
-                <img src="/ca.pem?qr=1" alt="Scan to download device certificate">
+                <img src="/ca.pem?qr=1" alt="{{ t('ca_install.qr_alt') }}">
             </div>
 
             <div class="instructions">
@@ -239,29 +226,32 @@
                 </div>
 
                 <div id="platform-ios" class="platform-content active">
-                    <a href="/ca.pem?format=mobileconfig" class="btn btn-primary">Download for iOS / iPadOS (.mobileconfig)</a>
+                    <a href="/ca.pem?format=mobileconfig" class="btn btn-primary">{{ t('ca_install.ios_download') }} (.mobileconfig)</a>
+                    {% set ios_profiles_path %}<strong>Settings</strong> &rarr; <strong>General</strong> &rarr; <strong>VPN &amp; Device Management</strong>{% endset %}
+                    {% set ios_trust_path %}<strong>Settings</strong> &rarr; <strong>General</strong> &rarr; <strong>About</strong> &rarr; <strong>Certificate Trust Settings</strong>{% endset %}
                     <ol>
-                        <li>Tap <strong>Download for iOS / iPadOS</strong> (opens in Safari)</li>
-                        <li>Allow the profile to download when prompted</li>
-                        <li>Open <strong>Settings</strong> &rarr; <strong>General</strong> &rarr; <strong>VPN &amp; Device Management</strong></li>
-                        <li>Tap the <strong>Universal Chess TLS Certificate</strong> profile, then <strong>Install</strong></li>
-                        <li>Open <strong>Settings</strong> &rarr; <strong>General</strong> &rarr; <strong>About</strong> &rarr; <strong>Certificate Trust Settings</strong> and enable full trust</li>
+                        <li>{{ t('ca_install.ios_step_download', button=t('ca_install.ios_download')) }}</li>
+                        <li>{{ t('ca_install.ios_step_allow') }}</li>
+                        <li>{{ t('ca_install.ios_step_open', path=ios_profiles_path) }}</li>
+                        <li>{{ t('ca_install.ios_step_install', profile='Universal Chess TLS Certificate', button='Install') }}</li>
+                        <li>{{ t('ca_install.ios_step_trust', path=ios_trust_path) }}</li>
                     </ol>
                 </div>
 
                 <div id="platform-android" class="platform-content">
-                    <a href="/ca.pem?format=der" class="btn btn-primary" download="UniversalChess.crt">Download for Android (.crt)</a>
+                    <a href="/ca.pem?format=der" class="btn btn-primary" download="UniversalChess.crt">{{ t('ca_install.android_download') }} (.crt)</a>
+                    {% set android_file %}<code>UniversalChess.crt</code>{% endset %}
                     <ol>
-                        <li>Tap <strong>Download for Android</strong></li>
-                        <li>Open <strong>Settings</strong>, search for <strong>CA certificate</strong> (Android's label for user-installed trust), and choose <code>UniversalChess.crt</code></li>
-                        <li>Confirm. You may be asked to set a screen lock first</li>
+                        <li>{{ t('ca_install.android_step_download', button=t('ca_install.android_download')) }}</li>
+                        <li>{{ t('ca_install.android_step_search', settings='Settings', search='CA certificate', file=android_file) }}</li>
+                        <li>{{ t('ca_install.android_step_confirm') }}</li>
                     </ol>
                 </div>
 
                 <div id="platform-mac" class="platform-content">
-                    <a href="/ca.pem" class="btn btn-primary" download="UniversalChess.pem">Download certificate (.pem)</a>
+                    <a href="/ca.pem" class="btn btn-primary" download="UniversalChess.pem">{{ t('ca_install.download_certificate') }} (.pem)</a>
                     <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">
-                        Trust it for HTTPS only, in your login keychain:
+                        {{ t('ca_install.mac_intro') }}
                     </p>
                     <pre style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:0.5rem; font-size:0.8rem; overflow-x:auto; color:var(--text);">security add-trusted-cert -r trustRoot -p ssl \
   -k ~/Library/Keychains/login.keychain-db \
@@ -269,16 +259,16 @@
                 </div>
 
                 <div id="platform-win" class="platform-content">
-                    <a href="/ca.pem?format=der" class="btn btn-primary" download="UniversalChess.crt">Download certificate (.crt)</a>
+                    <a href="/ca.pem?format=der" class="btn btn-primary" download="UniversalChess.crt">{{ t('ca_install.download_certificate') }} (.crt)</a>
                     <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">
-                        In PowerShell, trust it for your user account (Windows asks you to confirm):
+                        {{ t('ca_install.win_intro') }}
                     </p>
                     <pre style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:0.5rem; font-size:0.8rem; overflow-x:auto; color:var(--text);">Import-Certificate -FilePath "$HOME\Downloads\UniversalChess.crt" `
   -CertStoreLocation Cert:\CurrentUser\Root</pre>
                 </div>
 
                 <div id="platform-linux" class="platform-content">
-                    <a href="/ca.pem" class="btn btn-primary" download="UniversalChess.pem">Download certificate (.pem)</a>
+                    <a href="/ca.pem" class="btn btn-primary" download="UniversalChess.pem">{{ t('ca_install.download_certificate') }} (.pem)</a>
                     <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">
                         <strong>Debian / Ubuntu / Raspberry Pi OS</strong>
                     </p>
@@ -292,15 +282,17 @@ sudo update-ca-certificates</pre>
   /etc/pki/ca-trust/source/anchors/UniversalChess.pem
 sudo update-ca-trust</pre>
                     <p style="font-size:0.85rem; color:var(--text-muted); margin-top:0.75rem; margin-bottom:0.5rem;">
-                        <strong>Chrome / Chromium</strong> (trusted server certificate, not a CA —
-                        <code>certutil</code> is in <code>libnss3-tools</code> / <code>nss-tools</code>):
+                        {% set chrome_browser %}<strong>Chrome / Chromium</strong>{% endset %}
+                        {% set chrome_tool %}<code>certutil</code>{% endset %}
+                        {% set chrome_packages %}<code>libnss3-tools</code> / <code>nss-tools</code>{% endset %}
+                        {{ t('ca_install.chrome_intro', browser=chrome_browser, tool=chrome_tool, packages=chrome_packages) }}
                     </p>
                     <pre style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:0.5rem; font-size:0.8rem; overflow-x:auto; color:var(--text);">certutil -A -d sql:$HOME/.pki/nssdb -t "P,," \
   -n UniversalChess -i ~/Downloads/UniversalChess.pem</pre>
                     <p class="note" style="text-align:left; margin-top:0.75rem;">
-                        <strong>Firefox:</strong> Settings &rarr; Privacy &amp; Security &rarr;
-                        Certificates &rarr; View Certificates &rarr; <strong>Servers</strong> &rarr; Import
-                        (not Authorities — this is a device certificate, not a CA).
+                        {% set firefox_browser %}<strong>Firefox:</strong>{% endset %}
+                        {% set firefox_path %}Settings &rarr; Privacy &amp; Security &rarr; Certificates &rarr; View Certificates &rarr; <strong>Servers</strong> &rarr; Import{% endset %}
+                        {{ t('ca_install.firefox', browser=firefox_browser, path=firefox_path, authorities='Authorities') }}
                     </p>
                 </div>
             </div>

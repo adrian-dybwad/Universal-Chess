@@ -98,15 +98,23 @@ def _current_locale() -> str:
 
 
 def t(key: str, /, **kwargs: object) -> str:
-    """Translate ``key`` into the active locale, interpolating ``kwargs``.
+    """Translate ``key`` into the active (cached) locale; see :func:`translate`."""
+    return translate(_current_locale(), key, **kwargs)
 
-    Resolution order: active-locale bundle, then the English bundle, then the key
+
+def translate(locale: str, key: str, /, **kwargs: object) -> str:
+    """Translate ``key`` into ``locale``, interpolating ``kwargs``.
+
+    For callers that know the language per call, such as web pages rendered in
+    the board's language: the cached active locale is refreshed only by the
+    board process, so the web process would keep the language it started with.
+
+    Resolution order: ``locale`` bundle, then the English bundle, then the key
     itself (logged as missing). When ``kwargs`` are given they are substituted
     with :meth:`str.format`; a malformed template (missing placeholder) returns
     the raw string rather than raising, so a bad interpolation degrades to
     readable text instead of crashing the render.
     """
-    locale = _current_locale()
     value = _load_bundle(locale).get(key)
     if value is None and locale != DEFAULT_LOCALE:
         value = _load_bundle(DEFAULT_LOCALE).get(key)
@@ -122,4 +130,4 @@ def t(key: str, /, **kwargs: object) -> str:
         return value
 
 
-__all__ = ["DEFAULT_LOCALE", "refresh_active_language", "t"]
+__all__ = ["DEFAULT_LOCALE", "refresh_active_language", "t", "translate"]

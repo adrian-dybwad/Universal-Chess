@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Universal Chess - Remove the Old Certificate</title>
+    <title>{{ t('cert_cleanup.title') }}</title>
     <style>
         :root {
             --bg: #0f172a;
@@ -124,49 +124,43 @@
 <body>
     <div class="container">
         {% if served_over_https %}
-        <p><a class="back" href="/">&larr; Back to the board</a></p>
+        <p><a class="back" href="/">&larr; {{ t('cert_cleanup.back_board') }}</a></p>
         {% else %}
-        <p><a class="back" href="/ca-install">&larr; Back to install certificate</a></p>
+        <p><a class="back" href="/ca-install">&larr; {{ t('cert_cleanup.back_install') }}</a></p>
         {% endif %}
-        <h1>Remove the old certificate from this device</h1>
+        <h1>{{ t('cert_cleanup.heading') }}</h1>
         {% if legacy_removed %}
         <p class="lead">
-            Before its update, the board used
-            {% if legacy_common_name %}a certificate called "{{ legacy_common_name }}".{% else %}a different certificate.{% endif %}
-            The update deleted it and its key from the board, but devices that
-            installed it still trust it. Anyone who copied it from the board
-            beforehand could use it to make fake websites look genuine on those
-            devices. Remove it from every phone and computer that installed it.
+            {% if legacy_common_name %}{{ t('tls_page.previous_named', name=legacy_common_name) }}{% else %}{{ t('tls_page.previous_unnamed') }}{% endif %}
+            {{ t('cert_cleanup.lead_risk') }}
         </p>
         {% endif %}
         {% if not served_over_https %}
         <p class="lead">
-            If this device does not have the new certificate yet, install it from
-            <a href="http://{{ request.host }}/"><strong>http://{{ request.host }}</strong></a>.
+            {% set install_link %}<a href="http://{{ request.host }}/"><strong>http://{{ request.host }}</strong></a>{% endset %}
+            {{ t('cert_cleanup.install_hint', link=install_link) }}
         </p>
         {% endif %}
 
         {% if not legacy_removed %}
         <div class="meta">
-            This board has no record of an old certificate. If this device trusts one from
-            an earlier release, use the steps below to find and remove it.
+            {{ t('cert_cleanup.no_record') }}
         </div>
         {% endif %}
 
         <section class="key">
-            <h2>What to look for in the list</h2>
+            <h2>{{ t('cert_cleanup.key_title') }}</h2>
             <ul>
                 {% if leaf_common_name %}
-                <li class="keep"><strong>Keep</strong> "{{ leaf_common_name }}": this board's new certificate. It can vouch only for this board.</li>
+                <li class="keep">{{ t('cert_cleanup.key_keep', name=leaf_common_name) }}</li>
                 {% endif %}
                 {% if legacy_removed %}
-                <li class="remove"><strong>Remove</strong>
-                    {% if legacy_common_name %}"{{ legacy_common_name }}": this board's old certificate.{% else %}this board's old certificate. The board did not record its name{% if legacy_sha1_display or legacy_sha256_display %}; match it by fingerprint{% endif %}.{% endif %}
+                <li class="remove">{% if legacy_common_name %}{{ t('cert_cleanup.key_remove_named', name=legacy_common_name) }}{% elif legacy_sha1_display or legacy_sha256_display %}{{ t('cert_cleanup.key_remove_unnamed_fingerprint') }}{% else %}{{ t('cert_cleanup.key_remove_unnamed') }}{% endif %}
                     {% if legacy_sha1_display %}<span class="fingerprint">SHA-1 {{ legacy_sha1_display }}</span>{% endif %}
                     {% if legacy_sha256_display %}<span class="fingerprint">SHA-256 {{ legacy_sha256_display }}</span>{% endif %}
                 </li>
                 {% endif %}
-                <li class="review"><strong>Review</strong> every other name. A name starting with "mkcert" was made by the mkcert tool on the device named after the "@", can vouch for any website, and its key is still on that device: remove the ones you no longer use. Remove any name you do not recognise too, but if one came from your employer or school, ask them first: work apps or networks may stop connecting without it.</li>
+                <li class="review">{{ t('cert_cleanup.key_review') }}</li>
             </ul>
         </section>
 
@@ -181,7 +175,7 @@
 
             {% for platform, guide in guides.items() %}
             <div id="platform-{{ platform.value }}" class="platform-content{% if loop.first %} active{% endif %}">
-                <h3>List</h3>
+                <h3>{{ t('cert_cleanup.section_list') }}</h3>
                 <ol>
                     {% for step in guide.list_steps %}
                     <li>
@@ -190,7 +184,7 @@
                     </li>
                     {% endfor %}
                 </ol>
-                <h3>Remove</h3>
+                <h3>{{ t('cert_cleanup.section_remove') }}</h3>
                 <ol>
                     {% for step in guide.remove_steps %}
                     <li>
@@ -200,7 +194,7 @@
                     {% endfor %}
                 </ol>
                 {% if guide.verify_steps %}
-                <h3>Verify</h3>
+                <h3>{{ t('cert_cleanup.section_verify') }}</h3>
                 <ol>
                     {% for step in guide.verify_steps %}
                     <li>
@@ -211,7 +205,7 @@
                 </ol>
                 {% endif %}
                 {% if guide.other_steps %}
-                <h3>Other certificates you added</h3>
+                <h3>{{ t('cert_cleanup.section_other') }}</h3>
                 <ol>
                     {% for step in guide.other_steps %}
                     <li>{{ step.description }}</li>

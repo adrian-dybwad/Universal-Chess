@@ -1,12 +1,17 @@
 """Tests for the per-platform certificate removal steps on /cert-cleanup."""
 
 import re
+from functools import partial
 
 import pytest
 
+from universalchess import i18n
 from universalchess.tls import build_cleanup_guides
 from universalchess.tls.cleanup import Platform
 from universalchess.tls.legacy import LegacyCaRecord
+
+ENGLISH = partial(i18n.translate, "en")
+GERMAN = partial(i18n.translate, "de")
 
 FULL_RECORD = LegacyCaRecord(common_name="mkcert test@board", sha256="a" * 64, sha1="b" * 40)
 NAME_ONLY_RECORD = LegacyCaRecord(common_name="mkcert test@board", sha256=None, sha1=None)
@@ -22,9 +27,12 @@ OS_TERMS = (
 JARGON = re.compile(r"\b(?i:roots?)\b|\bCAs?\b")
 
 
+def _steps(guide):
+    return (*guide.list_steps, *guide.remove_steps, *guide.verify_steps, *guide.other_steps)
+
+
 def _descriptions(guide):
-    steps = (*guide.list_steps, *guide.remove_steps, *guide.verify_steps, *guide.other_steps)
-    return [step.description for step in steps]
+    return [step.description for step in _steps(guide)]
 
 
 @pytest.mark.parametrize("record", [FULL_RECORD, NAME_ONLY_RECORD, None])
@@ -36,7 +44,7 @@ def test_step_descriptions_avoid_root_and_ca_jargon(record):
     every root you installed". Failure: a description on some platform, with
     a full record, a name-only record, or none, uses the word again.
     """
-    for platform, guide in build_cleanup_guides(record).items():
+    for platform, guide in build_cleanup_guides(record, ENGLISH).items():
         for description in _descriptions(guide):
             plain = description.replace(f'"{FULL_RECORD.common_name}"', "")
             for term in OS_TERMS:
@@ -54,14 +62,14 @@ def test_every_platform_says_how_to_remove_other_added_certificates(record):
     platform has no steps for other certificates, so its tab only removes
     the board's.
     """
-    for platform, guide in build_cleanup_guides(record).items():
+    for platform, guide in build_cleanup_guides(record, ENGLISH).items():
         assert guide.other_steps, platform
         for step in guide.other_steps:
             assert step.command is None, f"{platform}: other certificates take no command"
 
 
 def _list_commands(platform):
-    guide = build_cleanup_guides(FULL_RECORD)[platform]
+    guide = build_cleanup_guides(FULL_RECORD, ENGLISH)[platform]
     return [step.command for step in guide.list_steps if step.command]
 
 
@@ -124,11 +132,33 @@ def test_removal_steps_quote_the_fingerprint_their_command_uses(platform, finger
     deleted by SHA-1, so the text and the command showed different numbers.
     Failure: a step quotes a fingerprint its command does not use.
     """
-    guide = build_cleanup_guides(FULL_RECORD)[platform]
+    guide = build_cleanup_guides(FULL_RECORD, ENGLISH)[platform]
     commanded = [step for step in guide.remove_steps if step.command]
     assert commanded
     for step in commanded:
         assert fingerprint in step.description, step.description
+
+
+@pytest.mark.parametrize("record", [FULL_RECORD, NAME_ONLY_RECORD, None])
+def test_steps_are_described_in_the_given_language_with_the_same_commands(record):
+    """German guides translate every description and leave every command as it is.
+
+    Why: the removal page was English on a board set to another language, and
+    the commands are copied into terminals, so translating must never touch
+    them. Failure: a German description equals the English one (untranslated)
+    or shows a bundle key, or a command, the step count, or a tab label differs
+    between the two languages.
+    """
+    english = build_cleanup_guides(record, ENGLISH)
+    german = build_cleanup_guides(record, GERMAN)
+
+    for platform in Platform:
+        assert german[platform].label == english[platform].label
+        english_steps, german_steps = _steps(english[platform]), _steps(german[platform])
+        assert [step.command for step in german_steps] == [step.command for step in english_steps]
+        for english_step, german_step in zip(english_steps, german_steps, strict=True):
+            assert german_step.description != english_step.description, german_step.description
+            assert "cert_cleanup." not in german_step.description, german_step.description
 
 
 def test_without_a_record_the_removal_steps_already_cover_other_certificates():
@@ -138,6 +168,6 @@ def test_without_a_record_the_removal_steps_already_cover_other_certificates():
     and remove it", so a second section would repeat them word for word.
     Failure: the generic steps appear twice on a fresh board's page.
     """
-    for platform, guide in build_cleanup_guides(None).items():
+    for platform, guide in build_cleanup_guides(None, ENGLISH).items():
         assert guide.other_steps == (), platform
         assert guide.remove_steps, platform

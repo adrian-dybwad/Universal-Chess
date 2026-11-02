@@ -89,6 +89,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   bundles in all nine app languages, with the board address and the old
   certificate's name filled in, and the commands and addresses unchanged.
 
+- **The certificate install and removal pages were in English whatever the
+  board language**: `/ca-install`, `/cert-cleanup` and the per-device removal
+  steps had their text written into the templates and the step builder, so a
+  board set to German linked from a German banner to English instructions.
+  Their headings, explanations, buttons and steps now come from the board's
+  translation bundle in all nine languages, read on every request so a
+  language change applies without a restart. Commands, file paths,
+  fingerprints and the names of operating-system and browser menus stay as
+  the device shows them in English, because the pages cannot know the
+  device's own language.
+
 - **The removal page told browsers that had the new certificate to install
   it**: `/cert-cleanup` ended its opening text with "Install the new device
   certificate from the install page after removing the CA" and linked back to
