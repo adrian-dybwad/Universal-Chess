@@ -73,7 +73,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   green banner saying that browsers without the new certificate will be
   unable to connect after the switch, with the switch button. After the
   switch, one that still trusts the old root gets a red "Remove an old
-  certificate from this device", naming it, with a "Remove it" button to the
+  certificate from this device", naming it and saying the update deleted it
+  and its key from the board, with a "Remove it" button to the
   removal steps and a "Switch back to the old certificate (not recommended)"
   link. The fingerprint is on the removal page only. `/api/tls/legacy` now
   reports the `:8444` address after the switch too, because a page that

@@ -210,16 +210,22 @@ class TestCertCleanupAndLegacyApi:
 
         Why: the earlier copy led with "trusts the old root certificate",
         explained private keys, and showed a fingerprint, and was called
-        confusing. The fingerprint is on the removal page. Failure: the
-        jargon or the fingerprint is back, the name is gone, or the link does
-        not go to /cert-cleanup.
+        confusing. The fingerprint is on the removal page. It must still say
+        the board deleted the certificate, or a reader can ask why the device
+        matters. Failure: the jargon or the fingerprint is back, the name or
+        the deletion is gone, or the link does not go to /cert-cleanup.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         body = client.get("/ca-install").data.decode()
-        warning = _banner(body, "remove-old")
+        warning = " ".join(_banner(body, "remove-old").split())
 
         assert "Remove an old certificate from this device." in warning
         assert '"Universal Chess Test CA"' in warning
+        assert (
+            "The update deleted it and its key from the board, but this device still trusts it,"
+            " so anyone who copied it from the board beforehand could use it to make fake"
+            " websites look genuine on this device." in warning
+        )
         assert 'href="/cert-cleanup"' in warning
         for jargon in ("Fingerprint", "SHA-256", "private key", "root certificate"):
             assert jargon not in warning

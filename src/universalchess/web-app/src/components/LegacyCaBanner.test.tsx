@@ -200,6 +200,12 @@ describe('LegacyCaBanner', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/remove an old certificate from this device/i);
     expect(alert).toHaveTextContent(/"mkcert root@DGT-64-ZERO-2W"/);
+    // Why: without it, a reader can ask why the device matters once the board
+    // no longer has the certificate. Failure: the deletion fact is gone.
+    expect(alert).toHaveTextContent(
+      'The update deleted it and its key from the board, but this device still trusts it, so anyone ' +
+        'who copied it from the board beforehand could use it to make fake websites look genuine on this device.',
+    );
     expect(alert).not.toHaveTextContent(/AA:BB|fingerprint|private key|root certificate/i);
     expect(screen.getByRole('link', { name: /^remove it$/i })).toHaveAttribute('href', '/cert-cleanup');
     expect(alert).toContainElement(

@@ -232,10 +232,11 @@ export function LegacyCaBanner() {
           <p>
             <strong>Remove an old certificate from this device.</strong>{' '}
             {certificateName
-              ? <>Before its update, the board used a certificate called {certificateName}, and this device still trusts it.</>
-              : <>Before its update, the board used a certificate that this device still trusts.</>}{' '}
-            Anyone who copied it from the board could use it to make fake websites look genuine on
-            this device.
+              ? <>Before its update, the board used a certificate called {certificateName}.</>
+              : <>Before its update, the board used a different certificate.</>}{' '}
+            The update deleted it and its key from the board, but this device still trusts it, so
+            anyone who copied it from the board beforehand could use it to make fake websites look
+            genuine on this device.
           </p>
           <a className="legacy-ca-banner__action" href={state.cleanup_path || '/cert-cleanup'}>
             Remove it

@@ -202,9 +202,10 @@
             </div>
             <div class="banner" data-variant="remove-old" role="alert" hidden>
                 <strong>Remove an old certificate from this device.</strong>
-                {% if legacy_common_name %}Before its update, the board used a certificate called "{{ legacy_common_name }}", and this device still trusts it.{% else %}Before its update, the board used a certificate that this device still trusts.{% endif %}
-                Anyone who copied it from the board could use it to make fake
-                websites look genuine on this device.
+                {% if legacy_common_name %}Before its update, the board used a certificate called "{{ legacy_common_name }}".{% else %}Before its update, the board used a different certificate.{% endif %}
+                The update deleted it and its key from the board, but this device
+                still trusts it, so anyone who copied it from the board beforehand
+                could use it to make fake websites look genuine on this device.
                 <a href="/cert-cleanup">Remove it</a>
             </div>
         </div>
