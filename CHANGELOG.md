@@ -80,6 +80,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   they load after the update; a browser that cannot reach the board keeps the
   stored copy until it can.
 
+- **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
+  each game's `id` as a JSON string (`"42"`), the Games page posted those
+  values back unchanged, and `POST /api/games/delete` accepts only positive
+  JSON integers, so every batch was rejected and no game was removed.
+  Single-card delete was unaffected because it puts the id in the URL path.
+  Game summaries from `/api/games` and `/getgames/<page>` now carry `id` as
+  an integer; WebDAV PGN file names are unchanged.
+
 ### Added
 
 - **Multi-select delete on Games**: Removing several history rows required

@@ -74,6 +74,20 @@ def test_webdav_pgn_properties_use_iso_creationdate():
     assert "+00:00Z" not in xml
 
 
+def test_webdav_pgn_href_starts_with_numeric_game_id():
+    """The WebDAV PGN file name is ``<id>_<source>_<event>.pgn``.
+
+    Why: the game item carries the id as an integer (the JSON contract the web
+    client posts back to /api/games/delete), and the WebDAV listing builds the
+    file name from it. How a regression manifests: TypeError from concatenating
+    an int to a str, and the PROPFIND listing silently drops every PGN.
+    """
+    item = webapp.build_gameitem_from_gamedata(_gamedata(datetime.datetime(2026, 7, 10, 1, 22, 33)))
+    assert item["id"] == 42
+    xml = webapp.build_pgn_properties_xml(item)
+    assert "<D:href>/PGNs/42_local_Casual.pgn</D:href>" in xml
+
+
 def test_format_date_iso_is_utc_not_local():
     """format_date_iso renders a Unix timestamp as UTC, matching its 'Z' label.
 

@@ -72,7 +72,8 @@ def test_returns_all_games_newest_first(client):
     # Seed more than one page (10) so a regression to paged behaviour is visible,
     # and assert descending id order. How a regression manifests: only 10 rows
     # come back, or they arrive oldest-first, breaking the sidebar's newest-first
-    # month ordering.
+    # month ordering. Ids must be JSON integers (GameRecord.id is a number and is
+    # posted back to /api/games/delete); string ids make the order comparison fail.
     test_client, add_game = client
     ids = [add_game(white="W", black="B", result="1-0") for _ in range(12)]
 
@@ -80,7 +81,7 @@ def test_returns_all_games_newest_first(client):
 
     assert resp.status_code == 200
     body = resp.get_json()
-    returned_ids = [int(g["id"]) for g in body["games"]]
+    returned_ids = [g["id"] for g in body["games"]]
     assert len(returned_ids) == 12
     assert returned_ids == sorted(ids, reverse=True)
 

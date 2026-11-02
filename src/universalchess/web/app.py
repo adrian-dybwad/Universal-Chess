@@ -883,7 +883,7 @@ def build_pgn_properties_xml(gameitem, href_base="/PGNs/"):
     Returns:
         XML string with PGN file properties
     """
-    pgn_name = gameitem["id"] + "_" + gameitem["source"] + "_" + gameitem["event"].replace(" ", "_") + '.pgn'
+    pgn_name = f"{gameitem['id']}_{gameitem['source']}_{gameitem['event'].replace(' ', '_')}.pgn"
     safe_pgn_name = escape_xml(pgn_name)
     href_path = href_base + safe_pgn_name
     
@@ -967,7 +967,9 @@ def build_gameitem_from_gamedata(gamedata):
         Dictionary with game item data
     """
     gameitem = {}
-    gameitem["id"] = str(gamedata[8])
+    # An integer, not a string: the web client posts these ids back to
+    # /api/games/delete, which accepts only JSON integers.
+    gameitem["id"] = int(gamedata[8])
     # created_at is stored as naive UTC; serialize with an explicit +00:00 so the
     # browser parses it as UTC and renders it in the viewer's local timezone.
     # Empty string (not "None") when absent so the UI can omit it cleanly.

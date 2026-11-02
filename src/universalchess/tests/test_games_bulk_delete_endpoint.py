@@ -148,6 +148,23 @@ def test_deletes_moves_then_games(env):
     assert count_moves_for(kept) == 1
 
 
+def test_ids_from_games_list_are_accepted_by_bulk_delete(env):
+    # The Games page posts back exactly the ids GET /api/games handed it, so the
+    # two endpoints must agree on the id type. How a regression manifests: the
+    # list serializes ids as strings ("42"), the bulk endpoint rejects them as
+    # non-integers, and Delete selected fails with 400 while nothing is removed.
+    client, add_game_with_move, count_games, _cm, _Session = env
+    add_game_with_move()
+    add_game_with_move()
+    listed_ids = [game["id"] for game in client.get("/api/games").get_json()["games"]]
+
+    resp = client.post("/api/games/delete", json={"ids": listed_ids})
+
+    assert resp.status_code == 200
+    assert resp.get_json() == {"success": True, "deleted": 2}
+    assert count_games() == 0
+
+
 def test_unknown_ids_do_not_fail_the_batch(env):
     # A stale id in the selection must not abort deletes of real games. How a
     # regression manifests: 404/500 and zero deletes when one id is missing.
