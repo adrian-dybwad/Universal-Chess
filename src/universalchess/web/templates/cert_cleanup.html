@@ -161,7 +161,8 @@
                 {% endif %}
                 {% if legacy_removed %}
                 <li class="remove"><strong>Remove</strong>
-                    {% if legacy_common_name %}"{{ legacy_common_name }}": this board's old certificate.{% else %}this board's old certificate. The board did not record its name{% if legacy_sha256_display %}; match it by SHA-256{% endif %}.{% endif %}
+                    {% if legacy_common_name %}"{{ legacy_common_name }}": this board's old certificate.{% else %}this board's old certificate. The board did not record its name{% if legacy_sha1_display or legacy_sha256_display %}; match it by fingerprint{% endif %}.{% endif %}
+                    {% if legacy_sha1_display %}<span class="fingerprint">SHA-1 {{ legacy_sha1_display }}</span>{% endif %}
                     {% if legacy_sha256_display %}<span class="fingerprint">SHA-256 {{ legacy_sha256_display }}</span>{% endif %}
                 </li>
                 {% endif %}

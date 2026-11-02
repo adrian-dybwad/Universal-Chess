@@ -111,9 +111,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   include developer certificates macOS stores but does not trust, so a Mac
   with a dozen old `mkcert root@...` certificates produced hundreds of lines
   with nothing marking the board's. The macOS list is now one command that
-  prints only the names of trusted certificates; Linux prints each file with
-  its subject on one line, without fingerprints; and Windows drops the
-  thumbprint column. The removal commands still match by fingerprint. Above
+  prints one line per trusted certificate: its SHA-1, which the removal
+  commands delete by, and its name. The trust lists print names only, so
+  each is looked up in the keychains by its exact name, and a trusted name in
+  no keychain is printed as such. Linux prints each file with its subject and
+  SHA-256 on one line, and Windows keeps the thumbprint column. The macOS and
+  Windows removal steps quoted the SHA-256 while their commands deleted by
+  SHA-1; they now quote the SHA-1, and the key shows both. Above
   the steps, a key names the entry to keep (the board's new certificate, by
   its common name), the one to remove (the board's old certificate), and what
   to review: every other `mkcert` name, which can vouch for any website with a

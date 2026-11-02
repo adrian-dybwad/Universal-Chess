@@ -255,7 +255,9 @@ class TestCertCleanupAndLegacyApi:
         "mkcert root@..." from other devices, the board's new certificate,
         developer certificates) and could not tell which was good or bad.
         Failure: the key does not name the board's new certificate as the
-        one to keep or its old one as the one to remove, the review line
+        one to keep or its old one as the one to remove, omits either
+        fingerprint the lists print (SHA-1 on macOS and Windows, SHA-256
+        elsewhere), the review line
         drops the ask-first caveat for an employer's or school's certificate,
         or a platform tab loses its section for other certificates.
         """
@@ -275,6 +277,9 @@ class TestCertCleanupAndLegacyApi:
             '<li class="remove"><strong>Remove</strong> "Universal Chess Test CA": this'
             " board's old certificate." in key
         )
+        assert f'<span class="fingerprint">SHA-1 {"B" * 40}</span>' in key
+        sha256 = ":".join(["AA"] * 32)
+        assert f'<span class="fingerprint">SHA-256 {sha256}</span>' in key
         assert (
             '<li class="review"><strong>Review</strong> every other name. A name starting'
             ' with "mkcert" was made by the mkcert tool on the device named after the "@",'

@@ -7689,6 +7689,7 @@ def _legacy_page_context():
         "legacy_removed": removed is not None,
         "legacy_common_name": removed.common_name if removed else None,
         "legacy_sha256_display": removed.sha256_display if removed else None,
+        "legacy_sha1_display": removed.sha1.upper() if removed and removed.sha1 else None,
         "legacy_probe_url": probe_url or "",
         "legacy_status_url": "/api/tls/legacy",
         "legacy_probe_listening": is_probe_listening(),

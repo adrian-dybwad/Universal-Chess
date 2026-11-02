@@ -65,45 +65,70 @@ def _list_commands(platform):
     return [step.command for step in guide.list_steps if step.command]
 
 
-def test_macos_lists_trusted_certificate_names_only():
-    """macOS lists the names of trusted certificates in one command, one per line.
+SHA1_UPPER = FULL_RECORD.sha1.upper()
+SHA256_COLONS = FULL_RECORD.sha256_display
 
-    Why: the list ran dump-trust-settings, which prints ten trust-setting
-    lines per certificate, and dumped both keychains, which include
-    certificates macOS stores but does not trust (developer certificates),
-    so the reader could not find the names that matter. Failure: the list
-    has more than one command, prints the trust settings, or dumps a keychain.
+
+def test_macos_lists_each_trusted_certificate_with_its_sha1_on_one_line():
+    """macOS prints "SHA-1  name" for each trusted certificate, from both trust domains.
+
+    Why: the removal commands delete by SHA-1, so a list of names alone did
+    not let the reader see which entry a command removes, or remove another.
+    The trust lists print names only, so each name is looked up in the
+    keychains and matched exactly ("mkcert root@DGT-64" must not pick up
+    "mkcert root@DGT-64-ZERO-2W"); a trusted name in no keychain is still
+    printed. Failure: the list loses the SHA-1, matches names by substring,
+    drops a trusted name it cannot find, or goes back to dumping the
+    trust settings.
     """
     assert _list_commands(Platform.MAC) == [
         "{ security dump-trust-settings 2>/dev/null; sudo security dump-trust-settings -d; }"
         " | sed -n 's/^Cert [0-9]*: //p'"
+        ' | while IFS= read -r n; do security find-certificate -a -Z -c "$n"'
+        ' | awk -v n="$n" \'/^SHA-1 hash:/ {h=$3}'
+        ' index($0, "\\"labl\\"<blob>=\\"" n "\\"") {print h "  " n; found=1}'
+        ' END {if (!found) print "(in no keychain)  " n}\'; done | sort -u'
     ]
 
 
-def test_linux_lists_each_file_with_its_subject_on_one_line():
-    """Linux prints each added certificate as its file and subject, without fingerprints.
+@pytest.mark.parametrize(
+    ("platform", "fingerprint_printed"),
+    [
+        (Platform.WIN, "Format-Table NotBefore, Thumbprint, Subject, PSParentPath"),
+        (Platform.LINUX, '-noout -subject -fingerprint -sha256 | tr "\\n" " "'),
+    ],
+)
+def test_lists_print_the_fingerprint_the_removal_commands_use(platform, fingerprint_printed):
+    """Windows lists the thumbprint (SHA-1); Linux lists each file's SHA-256 on one line.
 
-    Why: the removal commands match the fingerprint themselves, so printing
-    it in the list only adds a long line per certificate to read past.
-    Failure: the list prints fingerprints again, or loses the file name the
-    generic removal step tells the reader to delete.
+    Why: Windows removes by thumbprint and Linux matches the SHA-256, so a
+    list without them gives the reader nothing to match the commands
+    against. Failure: the list omits the fingerprint, or Linux splits each
+    certificate over several lines again.
     """
-    anchors = _list_commands(Platform.LINUX)[:2]
-    for command in anchors:
-        assert "fingerprint" not in command
-        assert 'echo "$f: $(openssl x509 -in "$f" -noout -subject)"' in command
+    assert any(fingerprint_printed in command for command in _list_commands(platform))
 
 
-def test_windows_lists_without_thumbprints():
-    """Windows lists date, name, and store, without the 40-character thumbprint.
+@pytest.mark.parametrize(
+    ("platform", "fingerprint"),
+    [
+        (Platform.MAC, f"SHA-1 {SHA1_UPPER}"),
+        (Platform.WIN, f"SHA-1 {SHA1_UPPER}"),
+        (Platform.LINUX, f"SHA-256 {SHA256_COLONS}"),
+    ],
+)
+def test_removal_steps_quote_the_fingerprint_their_command_uses(platform, fingerprint):
+    """Each removal step with a command names the certificate by that command's fingerprint.
 
-    Why: the removal commands carry the thumbprint themselves, and the
-    column pushed the name the reader needs to the right. Failure: the
-    thumbprint column is back, or the name or store column is gone.
+    Why: the macOS and Windows steps quoted the SHA-256 while their commands
+    deleted by SHA-1, so the text and the command showed different numbers.
+    Failure: a step quotes a fingerprint its command does not use.
     """
-    (command,) = _list_commands(Platform.WIN)
-    assert "Format-Table NotBefore, Subject, PSParentPath -AutoSize -Wrap" in command
-    assert "Thumbprint" not in command
+    guide = build_cleanup_guides(FULL_RECORD)[platform]
+    commanded = [step for step in guide.remove_steps if step.command]
+    assert commanded
+    for step in commanded:
+        assert fingerprint in step.description, step.description
 
 
 def test_without_a_record_the_removal_steps_already_cover_other_certificates():

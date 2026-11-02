@@ -88,6 +88,19 @@ _MAC_KEYCHAINS = (
 )
 _WIN_STORES = ("Cert:\\LocalMachine\\Root", "Cert:\\CurrentUser\\Root")
 
+# The trust lists print names only, so each name is looked up in the keychains
+# for its SHA-1. The label must match the whole name: ``-c`` matches substrings,
+# and "mkcert root@DGT-64" must not pick up "mkcert root@DGT-64-ZERO-2W". A
+# trusted name in no keychain is printed too, since it is still trusted.
+_MAC_TRUSTED_LIST = (
+    "{ security dump-trust-settings 2>/dev/null; sudo security dump-trust-settings -d; }"
+    " | sed -n 's/^Cert [0-9]*: //p'"
+    ' | while IFS= read -r n; do security find-certificate -a -Z -c "$n"'
+    ' | awk -v n="$n" \'/^SHA-1 hash:/ {h=$3}'
+    ' index($0, "\\"labl\\"<blob>=\\"" n "\\"") {print h "  " n; found=1}'
+    ' END {if (!found) print "(in no keychain)  " n}\'; done | sort -u'
+)
+
 _UNWANTED = "a certificate you no longer want"
 
 _FIREFOX_LIST = CleanupStep(
@@ -137,6 +150,11 @@ def _identity(target: _Target) -> str:
     if target.sha256_colons:
         return f"{target.name} (SHA-256 {target.sha256_colons})"
     return f"{target.name} (its fingerprint could not be read; match it by name)"
+
+
+def _sha1_identity(target: _Target) -> str:
+    """Name the target by SHA-1, for steps whose command deletes by SHA-1."""
+    return f"{target.name} (SHA-1 {target.sha1_upper})"
 
 
 def _find_by_name(target: _Target, where: str) -> CleanupStep:
@@ -242,10 +260,10 @@ def _android_targeted(target: _Target) -> tuple[_Steps, _Steps]:
 def _mac(target: _Target | None) -> PlatformGuide:
     list_steps = (
         CleanupStep(
-            "In Terminal, list the name of every certificate this Mac trusts to vouch for "
-            "websites, for your account and then for every user (asks for your password):",
-            "{ security dump-trust-settings 2>/dev/null; sudo security dump-trust-settings -d; }"
-            " | sed -n 's/^Cert [0-9]*: //p'",
+            "In Terminal, list the SHA-1 fingerprint and name of every certificate this Mac "
+            "trusts to vouch for websites, for your account and for every user (asks for "
+            "your password). The removal commands below use the same SHA-1:",
+            _MAC_TRUSTED_LIST,
         ),
         _FIREFOX_LIST,
     )
@@ -267,7 +285,7 @@ def _mac_targeted(target: _Target) -> tuple[_Steps, _Steps]:
     remove_steps = (
         *(
             CleanupStep(
-                f"Remove {_identity(target)} and its trust setting from {label} "
+                f"Remove {_sha1_identity(target)} and its trust setting from {label} "
                 '("could not be found" means it was not there):',
                 f"{sudo}security delete-certificate -t -Z {sha1} {path}",
             )
@@ -298,7 +316,7 @@ def _win(target: _Target | None) -> PlatformGuide:
             "does not mean you added it:",
             f"Get-ChildItem {stores} | Where-Object {{ $_.Subject -eq $_.Issuer }} | "
             "Sort-Object NotBefore -Descending | "
-            "Format-Table NotBefore, Subject, PSParentPath -AutoSize -Wrap",
+            "Format-Table NotBefore, Thumbprint, Subject, PSParentPath -AutoSize -Wrap",
         ),
         _FIREFOX_LIST,
     )
@@ -322,7 +340,7 @@ def _win_targeted(target: _Target) -> tuple[_Steps, _Steps]:
     remove_steps = (
         *(
             CleanupStep(
-                f"In PowerShell run as Administrator, remove {_identity(target)} from "
+                f"In PowerShell run as Administrator, remove {_sha1_identity(target)} from "
                 f'{store} ("Cannot find path" means it was not there):',
                 f"Remove-Item {store}\\{sha1}",
             )
@@ -355,7 +373,7 @@ def _nss_remove(subject: str) -> CleanupStep:
 
 
 def _linux(target: _Target | None) -> PlatformGuide:
-    show = 'echo "$f: $(openssl x509 -in "$f" -noout -subject)"'
+    show = 'echo "$f: $(openssl x509 -in "$f" -noout -subject -fingerprint -sha256 | tr "\\n" " ")"'
     list_steps = (
         CleanupStep(
             "Debian / Ubuntu: certificates added locally:", _fingerprint_loop(_DEBIAN_ANCHORS, show)
