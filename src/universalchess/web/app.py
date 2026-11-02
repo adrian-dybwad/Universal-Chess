@@ -7727,6 +7727,7 @@ def cert_cleanup_page():
         "cert_cleanup.html",
         guides=guides,
         served_over_https=request.headers.get("X-Forwarded-Proto") == "https",
+        leaf_common_name=state.leaf_common_name,
         **_legacy_page_context(),
     )
 

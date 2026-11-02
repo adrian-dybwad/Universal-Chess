@@ -71,6 +71,11 @@ def short_hostname() -> str:
     return short or "localhost"
 
 
+def _common_name(cert: x509.Certificate) -> str | None:
+    names = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+    return str(names[0].value) if names else None
+
+
 def current_mdns_name() -> str:
     """Return the device's primary mDNS name (``<short-hostname>.local``)."""
     return f"{short_hostname()}{MDNS_SUFFIX}"
@@ -82,6 +87,8 @@ class CertState:
 
     present: bool
     hostname: str
+    # The name trust lists show for the leaf, so a page can say which entry to keep.
+    leaf_common_name: str | None
     trust_anchor_sha256: str | None
     not_after: datetime.datetime | None
     removed_legacy_ca: LegacyCaRecord | None
@@ -154,6 +161,7 @@ class CertManager:
         return CertState(
             present=cert is not None and self._paths()[1].exists(),
             hostname=self._hostname,
+            leaf_common_name=_common_name(cert) if cert else None,
             trust_anchor_sha256=(
                 cert.fingerprint(hashes.SHA256()).hex() if cert else None
             ),

@@ -246,29 +246,61 @@ class TestCertCleanupAndLegacyApi:
             assert jargon not in lead
             assert jargon not in title
 
-    def test_cleanup_page_shows_the_other_certificates_section_and_its_caveat(
+    def test_cleanup_page_key_says_what_to_keep_remove_and_review(
         self, client, legacy_record_dir, monkeypatch
     ):
-        """Every tab has a section for other added certificates, with when to ask first.
+        """A key above the steps names the entry to keep, the one to remove, and what to review.
 
-        Why: other certificates can make fake websites look genuine just as
-        the old one can, but one from an employer or school can be required
-        for work apps or networks. Failure: the section is missing from a
-        tab, or the advice drops the ask-first caveat and reads as "remove
-        everything".
+        Why: a reader running the list steps saw a dozen names (every
+        "mkcert root@..." from other devices, the board's new certificate,
+        developer certificates) and could not tell which was good or bad.
+        Failure: the key does not name the board's new certificate as the
+        one to keep or its old one as the one to remove, the review line
+        drops the ask-first caveat for an employer's or school's certificate,
+        or a platform tab loses its section for other certificates.
         """
         from universalchess.tls.cleanup import Platform
 
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         body = " ".join(client.get("/cert-cleanup").data.decode().split())
+        key_start = body.index('<section class="key"')
+        key = body[key_start : body.index("</section>", key_start)]
 
-        assert body.count("<h3>Other certificates you added</h3>") == len(Platform)
+        assert "<h2>What to look for in the list</h2>" in key
         assert (
-            "Any other certificate you or an app added can make fake websites look genuine on"
-            " this device in the same way. Remove the ones you no longer need. If one came from"
-            " your employer or school, ask them first: work apps or networks may stop"
-            " connecting without it." in body
+            '<li class="keep"><strong>Keep</strong> "dgtcentaur": this board\'s new certificate.'
+            " It can vouch only for this board.</li>" in key
         )
+        assert (
+            '<li class="remove"><strong>Remove</strong> "Universal Chess Test CA": this'
+            " board's old certificate." in key
+        )
+        assert (
+            '<li class="review"><strong>Review</strong> every other name. A name starting'
+            ' with "mkcert" was made by the mkcert tool on the device named after the "@",'
+            " can vouch for any website, and its key is still on that device: remove the ones"
+            " you no longer use. Remove any name you do not recognise too, but if one came from"
+            " your employer or school, ask them first: work apps or networks may stop"
+            " connecting without it.</li>" in key
+        )
+        assert body.count("<h3>Other certificates you added</h3>") == len(Platform)
+
+    def test_cleanup_page_key_without_a_record_has_no_remove_line(
+        self, client, leaf_cert_dir, monkeypatch
+    ):
+        """A board with no old certificate keeps the keep and review lines only.
+
+        Why: the remove line names the recorded certificate, and a fresh
+        board has none. Failure: the key shows a remove line with no name.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(leaf_cert_dir))
+        body = client.get("/cert-cleanup").data.decode()
+        key_start = body.index('<section class="key"')
+        key = body[key_start : body.index("</section>", key_start)]
+
+        assert 'class="keep"' in key
+        assert 'class="remove"' not in key
+        assert 'class="review"' in key
 
     def test_cleanup_page_without_a_record_claims_no_deletion(
         self, client, leaf_cert_dir, monkeypatch

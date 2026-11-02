@@ -105,6 +105,22 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   removing one of theirs. On a board with no recorded certificate the removal
   steps are already the generic ones, so the section is left out.
 
+- **The removal page's lists did not say what to look for**: on macOS the list
+  steps ran `security dump-trust-settings` for each trust domain, which prints
+  ten trust-setting lines per certificate, and dumped both keychains, which
+  include developer certificates macOS stores but does not trust, so a Mac
+  with a dozen old `mkcert root@...` certificates produced hundreds of lines
+  with nothing marking the board's. The macOS list is now one command that
+  prints only the names of trusted certificates; Linux prints each file with
+  its subject on one line, without fingerprints; and Windows drops the
+  thumbprint column. The removal commands still match by fingerprint. Above
+  the steps, a key names the entry to keep (the board's new certificate, by
+  its common name), the one to remove (the board's old certificate), and what
+  to review: every other `mkcert` name, which can vouch for any website with a
+  key still on the device that made it, and any unrecognised name, asking an
+  employer or school first. Long fingerprints in the steps now wrap instead of
+  running off the page.
+
 - **A switch back could tell a ready browser to install the new certificate**:
   the banner's two trust checks (`:8444/tls-ready` and `:8443/legacy-ca-probe`)
   gave up after 5 seconds, and a check that gave up was read the same as one

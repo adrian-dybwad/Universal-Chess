@@ -242,20 +242,10 @@ def _android_targeted(target: _Target) -> tuple[_Steps, _Steps]:
 def _mac(target: _Target | None) -> PlatformGuide:
     list_steps = (
         CleanupStep(
-            "Certificates you trusted yourself (Keychain Access, or the install page's command):",
-            "security dump-trust-settings",
-        ),
-        CleanupStep(
-            "Certificates trusted for every user on this Mac, such as the one "
-            "mkcert -install adds:",
-            "sudo security dump-trust-settings -d",
-        ),
-        *(
-            CleanupStep(
-                f"Name and SHA-1 fingerprint of every certificate in {label}:",
-                f"security find-certificate -a -Z {path} | grep -E 'SHA-1 hash|\"labl\"'",
-            )
-            for label, path, _ in _MAC_KEYCHAINS
+            "In Terminal, list the name of every certificate this Mac trusts to vouch for "
+            "websites, for your account and then for every user (asks for your password):",
+            "{ security dump-trust-settings 2>/dev/null; sudo security dump-trust-settings -d; }"
+            " | sed -n 's/^Cert [0-9]*: //p'",
         ),
         _FIREFOX_LIST,
     )
@@ -308,7 +298,7 @@ def _win(target: _Target | None) -> PlatformGuide:
             "does not mean you added it:",
             f"Get-ChildItem {stores} | Where-Object {{ $_.Subject -eq $_.Issuer }} | "
             "Sort-Object NotBefore -Descending | "
-            "Format-Table NotBefore, Thumbprint, Subject, PSParentPath -AutoSize -Wrap",
+            "Format-Table NotBefore, Subject, PSParentPath -AutoSize -Wrap",
         ),
         _FIREFOX_LIST,
     )
@@ -365,7 +355,7 @@ def _nss_remove(subject: str) -> CleanupStep:
 
 
 def _linux(target: _Target | None) -> PlatformGuide:
-    show = 'echo "$f" && openssl x509 -in "$f" -noout -subject -fingerprint -sha256'
+    show = 'echo "$f: $(openssl x509 -in "$f" -noout -subject)"'
     list_steps = (
         CleanupStep(
             "Debian / Ubuntu: certificates added locally:", _fingerprint_loop(_DEBIAN_ANCHORS, show)

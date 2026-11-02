@@ -126,6 +126,23 @@ class TestEnsureCertificates:
         assert "dgtcentaur.local" in tls.certificate_dns_names(cert)
         assert (tmp_path / tls.SSL_DIR_NAME / tls.MARKER_FILENAME).read_text() == SIGNER_VERSION
 
+    def test_state_reports_the_leaf_name_clients_see(self, tmp_path, fixed_hostname):
+        """The state carries the leaf's common name, or None before one exists.
+
+        Why: the removal page tells the reader which entry in their trust
+        list to keep, and that entry is shown by the leaf's common name.
+        Failure: the name is missing, so the page cannot say what to keep,
+        or a board with no leaf reports a name it does not serve.
+        """
+        assert CertManager(tmp_path).state().leaf_common_name is None
+
+        cert, _key, _regenerated = tls.ensure_certificates(tmp_path)
+        leaf = x509.load_pem_x509_certificate(cert.read_bytes())
+        expected = leaf.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value
+
+        assert expected == "dgtcentaur"
+        assert CertManager(tmp_path).state().leaf_common_name == expected
+
     def test_filenames_are_hostname_independent(self, tmp_path, fixed_hostname):
         """Cert filenames must stay ``server.pem`` so nginx paths survive a rename."""
         cert, key, _ = tls.ensure_certificates(tmp_path)

@@ -12,8 +12,10 @@
             --text: #e2e8f0;
             --text-muted: #94a3b8;
             --primary: #3b82f6;
-            --danger: #b91c1c;
+            --danger: #ef4444;
             --danger-bg: #450a0a;
+            --keep: #22c55e;
+            --review: #f59e0b;
         }
         @media (prefers-color-scheme: light) {
             :root {
@@ -25,6 +27,8 @@
                 --primary: #2563eb;
                 --danger: #991b1b;
                 --danger-bg: #fee2e2;
+                --keep: #15803d;
+                --review: #b45309;
             }
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -77,8 +81,32 @@
         .platform-content { display: none; }
         .platform-content.active { display: block; }
         h3 { font-size: 0.95rem; margin: 1rem 0 0.5rem; }
-        .note { color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.5rem; }
-        ol { padding-left: 1.2rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.65; }
+        .key {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .key h2 { font-size: 1rem; margin-bottom: 0.6rem; }
+        .key ul { list-style: none; display: grid; gap: 0.6rem; }
+        .key li {
+            border-left: 4px solid var(--key-accent);
+            padding-left: 0.75rem;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        .key strong { color: var(--key-accent); }
+        .key .keep { --key-accent: var(--keep); }
+        .key .remove { --key-accent: var(--danger); }
+        .key .review { --key-accent: var(--review); }
+        .fingerprint {
+            display: block;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            word-break: break-all;
+        }
+        ol { padding-left: 1.2rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.65; overflow-wrap: anywhere; }
         pre {
             background: var(--bg);
             border: 1px solid var(--border);
@@ -118,20 +146,28 @@
         </p>
         {% endif %}
 
-        {% if legacy_removed %}
-        <div class="meta">
-            {% if legacy_common_name %}<div><strong>Name:</strong> {{ legacy_common_name }}</div>{% endif %}
-            {% if legacy_sha256_display %}<div><strong>SHA-256:</strong> {{ legacy_sha256_display }}</div>{% endif %}
-            {% if not legacy_common_name and not legacy_sha256_display %}
-            <div>The board did not record the old certificate's name; use the list steps below to find it.</div>
-            {% endif %}
-        </div>
-        {% else %}
+        {% if not legacy_removed %}
         <div class="meta">
             This board has no record of an old certificate. If this device trusts one from
             an earlier release, use the steps below to find and remove it.
         </div>
         {% endif %}
+
+        <section class="key">
+            <h2>What to look for in the list</h2>
+            <ul>
+                {% if leaf_common_name %}
+                <li class="keep"><strong>Keep</strong> "{{ leaf_common_name }}": this board's new certificate. It can vouch only for this board.</li>
+                {% endif %}
+                {% if legacy_removed %}
+                <li class="remove"><strong>Remove</strong>
+                    {% if legacy_common_name %}"{{ legacy_common_name }}": this board's old certificate.{% else %}this board's old certificate. The board did not record its name{% if legacy_sha256_display %}; match it by SHA-256{% endif %}.{% endif %}
+                    {% if legacy_sha256_display %}<span class="fingerprint">SHA-256 {{ legacy_sha256_display }}</span>{% endif %}
+                </li>
+                {% endif %}
+                <li class="review"><strong>Review</strong> every other name. A name starting with "mkcert" was made by the mkcert tool on the device named after the "@", can vouch for any website, and its key is still on that device: remove the ones you no longer use. Remove any name you do not recognise too, but if one came from your employer or school, ask them first: work apps or networks may stop connecting without it.</li>
+            </ul>
+        </section>
 
         <div class="card">
             <div class="platform-tabs">
@@ -175,12 +211,6 @@
                 {% endif %}
                 {% if guide.other_steps %}
                 <h3>Other certificates you added</h3>
-                <p class="note">
-                    Any other certificate you or an app added can make fake websites look
-                    genuine on this device in the same way. Remove the ones you no longer
-                    need. If one came from your employer or school, ask them first: work
-                    apps or networks may stop connecting without it.
-                </p>
                 <ol>
                     {% for step in guide.other_steps %}
                     <li>{{ step.description }}</li>
