@@ -22,11 +22,15 @@
     "loading": "Laden…",
     "invalidCredentials": "Ongeldige inloggegevens. Probeer het opnieuw.",
     "networkError": "Netwerkfout bij het contact met het bord.",
-    "imagePreviewAlt": "Voorbeeld van {{label}}"
+    "imagePreviewAlt": "Voorbeeld van {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Pf3 Pc6 - het paard mikt op d5"
   },
   "color": {
     "white": "Wit",
-    "black": "Zwart"
+    "black": "Zwart",
+    "whiteMarker": "(W)",
+    "blackMarker": "(Z)"
   },
   "analysis": {
     "start": "Start",
@@ -163,7 +167,6 @@
     "loading": "Partijen laden...",
     "empty": "Geen partijen gevonden",
     "player": "Speler",
-    "vs": "vs",
     "showPgn": "PGN tonen",
     "hidePgn": "PGN verbergen",
     "analyze": "Analyseren",

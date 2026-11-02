@@ -22,11 +22,15 @@
     "loading": "Yükleniyor…",
     "invalidCredentials": "Geçersiz kimlik bilgileri. Yeniden dene.",
     "networkError": "Tahtaya bağlanırken ağ hatası.",
-    "imagePreviewAlt": "{{label}} önizlemesi"
+    "imagePreviewAlt": "{{label}} önizlemesi",
+    "versus": "vs",
+    "textPreviewSample": "12. Af3 Ac6 - at d5 karesine göz dikiyor"
   },
   "color": {
     "white": "Beyaz",
-    "black": "Siyah"
+    "black": "Siyah",
+    "whiteMarker": "(B)",
+    "blackMarker": "(S)"
   },
   "analysis": {
     "start": "Başlangıç",
@@ -163,7 +167,6 @@
     "loading": "Oyunlar yükleniyor...",
     "empty": "Oyun bulunamadı",
     "player": "Oyuncu",
-    "vs": "vs",
     "showPgn": "PGN göster",
     "hidePgn": "PGN gizle",
     "analyze": "Analiz et",

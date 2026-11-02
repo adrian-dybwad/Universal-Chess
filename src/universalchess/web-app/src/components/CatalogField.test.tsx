@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import i18n from '../i18n';
 import { CatalogField } from './CatalogField';
 import type { MenuNode, MenuOption } from '../types/menuCatalog';
 
@@ -106,6 +107,24 @@ describe('CatalogField text-size preview (options with font_size)', () => {
 
     fireEvent.click(radios.find((r) => r.value === 'large') as HTMLInputElement);
     expect(onChange).toHaveBeenCalledWith('large');
+  });
+
+  it('writes the sample line in the app language', async () => {
+    // The sample was an English sentence in the component, so a German app
+    // previewed text sizes with "knight eyes d5". Regression: the German
+    // sample is missing and the English one renders.
+    await i18n.changeLanguage('de');
+    try {
+      render(
+        <CatalogField node={textSizeNode} value="medium" options={textSizeOptions} onChange={vi.fn()} />,
+      );
+      const samples = Array.from(document.querySelectorAll('.text-size-option-sample'));
+      expect(samples.map((s) => s.textContent)).toEqual(
+        Array(textSizeOptions.length).fill('12. Sf3 Sc6 - der Springer zielt auf d5'),
+      );
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });
 

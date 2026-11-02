@@ -59,6 +59,17 @@ const BUTTONS: ButtonSpec[] = [
   { key: 'PLAY', glyph: '\u23EF', labelKey: 'boardControl.keyPlay', primary: true },
 ];
 
+/** CSS classes for a remote key: its shape, and whether it is held (long). */
+function remoteKeyClassName(btn: ButtonSpec, isActive: boolean, longArmed: boolean): string {
+  return [
+    'remote-key',
+    btn.wide ? 'remote-key--wide' : '',
+    btn.primary ? 'remote-key--primary' : '',
+    isActive ? 'is-pressed' : '',
+    isActive && longArmed ? 'is-long' : '',
+  ].filter(Boolean).join(' ');
+}
+
 interface PendingPress {
   key: RemoteKey;
   longPress: boolean;
@@ -266,19 +277,11 @@ export function BoardControlPanel({ isOpen, onClose }: BoardControlPanelProps) {
 
           <div className="board-remote" role="group" aria-label={t('boardControl.boardButtonsAria')}>
             {BUTTONS.map((btn) => {
-              const isActive = activeKey === btn.key;
-              const className = [
-                'remote-key',
-                btn.wide ? 'remote-key--wide' : '',
-                btn.primary ? 'remote-key--primary' : '',
-                isActive ? 'is-pressed' : '',
-                isActive && longArmed ? 'is-long' : '',
-              ].filter(Boolean).join(' ');
               return (
                 <button
                   key={btn.key}
                   type="button"
-                  className={className}
+                  className={remoteKeyClassName(btn, activeKey === btn.key, longArmed)}
                   aria-label={t(btn.labelKey)}
                   title={t(btn.labelKey)}
                   onPointerDown={(e) => onPointerDown(e, btn.key)}

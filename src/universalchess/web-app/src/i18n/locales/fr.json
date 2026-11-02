@@ -22,11 +22,15 @@
     "loading": "Chargement…",
     "invalidCredentials": "Identifiants incorrects. Veuillez réessayer.",
     "networkError": "Erreur réseau lors de la communication avec le plateau.",
-    "imagePreviewAlt": "Aperçu de {{label}}"
+    "imagePreviewAlt": "Aperçu de {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Cf3 Cc6 - le cavalier vise d5"
   },
   "color": {
     "white": "Blancs",
-    "black": "Noirs"
+    "black": "Noirs",
+    "whiteMarker": "(B)",
+    "blackMarker": "(N)"
   },
   "analysis": {
     "start": "Début",
@@ -164,7 +168,6 @@
     "loading": "Chargement des parties...",
     "empty": "Aucune partie trouvée",
     "player": "Joueur",
-    "vs": "vs",
     "showPgn": "Afficher le PGN",
     "hidePgn": "Masquer le PGN",
     "analyze": "Analyser",

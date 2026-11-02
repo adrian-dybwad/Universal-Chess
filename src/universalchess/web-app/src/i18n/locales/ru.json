@@ -22,11 +22,15 @@
     "loading": "Загрузка…",
     "invalidCredentials": "Неверные данные. Попробуй ещё раз.",
     "networkError": "Ошибка сети при обращении к доске.",
-    "imagePreviewAlt": "Предпросмотр: {{label}}"
+    "imagePreviewAlt": "Предпросмотр: {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Кf3 Кc6 - конь нацелен на d5"
   },
   "color": {
     "white": "Белые",
-    "black": "Чёрные"
+    "black": "Чёрные",
+    "whiteMarker": "(Б)",
+    "blackMarker": "(Ч)"
   },
   "analysis": {
     "start": "Начало",
@@ -165,7 +169,6 @@
     "loading": "Загрузка партий...",
     "empty": "Партии не найдены",
     "player": "Игрок",
-    "vs": "vs",
     "showPgn": "Показать PGN",
     "hidePgn": "Скрыть PGN",
     "analyze": "Анализ",

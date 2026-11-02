@@ -22,11 +22,15 @@
     "loading": "Loading…",
     "invalidCredentials": "Invalid credentials. Please try again.",
     "networkError": "Network error contacting the board.",
-    "imagePreviewAlt": "{{label}} preview"
+    "imagePreviewAlt": "{{label}} preview",
+    "versus": "vs",
+    "textPreviewSample": "12. Nf3 Nc6 - knight eyes d5"
   },
   "color": {
     "white": "White",
-    "black": "Black"
+    "black": "Black",
+    "whiteMarker": "(W)",
+    "blackMarker": "(B)"
   },
   "analysis": {
     "start": "Start",
@@ -163,7 +167,6 @@
     "loading": "Loading games...",
     "empty": "No games found",
     "player": "Player",
-    "vs": "vs",
     "showPgn": "Show PGN",
     "hidePgn": "Hide PGN",
     "analyze": "Analyze",

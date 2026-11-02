@@ -22,11 +22,15 @@
     "loading": "Cargando…",
     "invalidCredentials": "Credenciales no válidas. Inténtalo de nuevo.",
     "networkError": "Error de red al contactar con el tablero.",
-    "imagePreviewAlt": "Vista previa de {{label}}"
+    "imagePreviewAlt": "Vista previa de {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Cf3 Cc6 - el caballo apunta a d5"
   },
   "color": {
     "white": "Blancas",
-    "black": "Negras"
+    "black": "Negras",
+    "whiteMarker": "(B)",
+    "blackMarker": "(N)"
   },
   "analysis": {
     "start": "Inicio",
@@ -164,7 +168,6 @@
     "loading": "Cargando partidas...",
     "empty": "No se encontraron partidas",
     "player": "Jugador",
-    "vs": "vs",
     "showPgn": "Mostrar PGN",
     "hidePgn": "Ocultar PGN",
     "analyze": "Analizar",

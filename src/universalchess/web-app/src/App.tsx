@@ -120,7 +120,7 @@ function AppShell() {
         <footer className="footer">
           <div className="content has-text-centered">
             <p>
-              <strong>Universal Chess</strong> &mdash; {t('footer.tagline')}
+              <strong>{t('nav.appName')}</strong> &mdash; {t('footer.tagline')}
               <br />
               <Link to="/">{t('footer.home')}</Link>
               {' • '}

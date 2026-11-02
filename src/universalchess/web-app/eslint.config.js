@@ -4,8 +4,19 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import react from 'eslint-plugin-react'
 import nounsanitized from 'eslint-plugin-no-unsanitized'
+import i18next from 'eslint-plugin-i18next'
+import i18nextDefaults from 'eslint-plugin-i18next/lib/options/defaults.js'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+
+// Attributes a user reads or hears. Every other attribute holds a prop value
+// (variant, size, to, name, ...), which the rule must leave alone to stay on.
+const TEXT_ATTRIBUTES = ['aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'label', 'confirmLabel']
+
+// Calls whose string arguments are catalog ids or section keys, never text.
+// The rule skips everything inside an excluded call, so only add functions
+// that take no JSX or text.
+const ID_CALLEES = ['childrenOf', 'catalogLabel', 'buildSections', 'renderOutcome', 'renderPlayerCard']
 
 export default defineConfig([
   globalIgnores(['dist']),
@@ -39,6 +50,25 @@ export default defineConfig([
           selector:
             "JSXAttribute[name.name='components'] > JSXExpressionContainer > ObjectExpression > Property[key.type='Literal']",
           message: 'Pass Trans components as an array when the translation uses numbered tags like <0>.',
+        },
+      ],
+    },
+  },
+  {
+    // Text a user reads comes from the translation bundles. Tests assert on
+    // rendered English, so they are exempt. Options replace the plugin's
+    // defaults group by group, hence the explicit merge of callees.
+    files: ['src/**/*.tsx'],
+    ignores: ['**/*.test.tsx', 'src/test/**'],
+    plugins: { i18next },
+    rules: {
+      'i18next/no-literal-string': [
+        'error',
+        {
+          mode: 'jsx-only',
+          'jsx-attributes': { include: TEXT_ATTRIBUTES, exclude: [] },
+          callees: { exclude: [...i18nextDefaults.callees.exclude, ...ID_CALLEES] },
+          message: 'Text shown to a user must come from t() or <Trans>; move it into the locale bundles.',
         },
       ],
     },

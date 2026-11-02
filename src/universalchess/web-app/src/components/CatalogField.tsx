@@ -6,11 +6,6 @@ import type { MenuNode, MenuOption } from '../types/menuCatalog';
 /** The value types a catalog field can hold across its renderable types. */
 export type FieldValue = string | number | boolean;
 
-// Sample line for the Text Size preview: each option renders it at its own
-// font_size so the choice is made by eye. Mixed move numbers/letters so the
-// relative size of digits and text is visible.
-const TEXT_PREVIEW_SAMPLE = '12. Nf3 Nc6 - knight eyes d5';
-
 /**
  * Choose the rich presentation for an option-list control.
  *
@@ -30,6 +25,12 @@ function optionPresentation(
   if (options.every((o) => Boolean(o.image))) return 'images';
   if (options.every((o) => typeof o.font_size === 'number')) return 'text-preview';
   return 'dropdown';
+}
+
+/** CSS classes for one option of an image or text-preview radio list. */
+function radioOptionClassName(isImages: boolean, selected: boolean): string {
+  const base = isImages ? 'sprite-option' : 'text-size-option';
+  return selected ? `${base} ${base}--selected` : base;
 }
 
 interface CatalogFieldProps {
@@ -163,11 +164,8 @@ export function CatalogField({
             >
               {options.map((opt) => {
                 const selected = String(opt.value) === String(value);
-                const optionClass = isImages
-                  ? `sprite-option${selected ? ' sprite-option--selected' : ''}`
-                  : `text-size-option${selected ? ' text-size-option--selected' : ''}`;
                 return (
-                  <label key={opt.value} className={optionClass}>
+                  <label key={opt.value} className={radioOptionClassName(isImages, selected)}>
                     <input
                       type="radio"
                       name={node.id}
@@ -193,7 +191,7 @@ export function CatalogField({
                           className="text-size-option-sample"
                           style={{ fontSize: `${opt.font_size}px` }}
                         >
-                          {TEXT_PREVIEW_SAMPLE}
+                          {t('common.textPreviewSample')}
                         </span>
                       </span>
                     )}

@@ -22,11 +22,15 @@
     "loading": "Ładowanie…",
     "invalidCredentials": "Nieprawidłowe dane logowania. Spróbuj ponownie.",
     "networkError": "Błąd sieci przy łączeniu z szachownicą.",
-    "imagePreviewAlt": "Podgląd: {{label}}"
+    "imagePreviewAlt": "Podgląd: {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Sf3 Sc6 - skoczek celuje w d5"
   },
   "color": {
     "white": "Białe",
-    "black": "Czarne"
+    "black": "Czarne",
+    "whiteMarker": "(B)",
+    "blackMarker": "(C)"
   },
   "analysis": {
     "start": "Start",
@@ -165,7 +169,6 @@
     "loading": "Ładowanie partii...",
     "empty": "Nie znaleziono partii",
     "player": "Gracz",
-    "vs": "vs",
     "showPgn": "Pokaż PGN",
     "hidePgn": "Ukryj PGN",
     "analyze": "Analizuj",

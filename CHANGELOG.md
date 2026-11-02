@@ -100,6 +100,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the device shows them in English, because the pages cannot know the
   device's own language.
 
+- **Side markers and the text-size sample stayed in English**: the players
+  line on the board, Analyze and Games pages marked the sides "(W)" and "(B)"
+  in every language, so a German black player was "(B)" rather than "(S)",
+  and the Text Size preview read "knight eyes d5". Both now come from the
+  translation bundles, the sample with each language's knight letter. The
+  Lichess Lobby title, its Accounts button and Seek fell back to English text
+  when the catalog lacked their entry; they now show the entry's id, as the
+  other catalog labels do. A lint rule now rejects literal text in JSX and in
+  the attributes a user reads or hears (`aria-label`, `title`,
+  `placeholder`, `alt`, `label`), so new text must go through the bundles.
+
 - **The removal page told browsers that had the new certificate to install
   it**: `/cert-cleanup` ended its opening text with "Install the new device
   certificate from the install page after removing the CA" and linked back to

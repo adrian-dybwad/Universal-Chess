@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { GameView } from '../components/GameView';
+import { PlayersLine } from '../components/PlayersLine';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
 import { useAuthedAction } from '../components/useAuthedAction';
 import { useGameStore } from '../stores/gameStore';
@@ -379,13 +380,7 @@ export function Analyze() {
         </div>
       </div>
       <div className="current-game-info">
-        <div className="players-line">
-          <strong>{white}</strong>
-          <span className="text-muted"> (W)</span>
-          {' vs '}
-          <strong>{black}</strong>
-          <span className="text-muted"> (B)</span>
-        </div>
+        <PlayersLine className="players-line" white={white} black={black} />
         <span className="tag is-light">{resultLabel}</span>
         {terminationLabel && (
           <span className="tag is-light" style={{ marginLeft: '0.5rem' }}>

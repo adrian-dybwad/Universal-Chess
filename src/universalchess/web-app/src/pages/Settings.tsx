@@ -27,7 +27,7 @@ import { ConnectivityPanel } from './Connectivity';
 import { LichessLobbyCard } from './LichessLobby';
 import type { EngineDefinition, EngineFailure, EngineRef, EngineRefsResponse, EngineTier } from '../types/game';
 import type { MenuCatalog, MenuOption } from '../types/menuCatalog';
-import { childrenOf, fieldById } from '../types/menuCatalog';
+import { catalogLabel, childrenOf, fieldById } from '../types/menuCatalog';
 import { apiFetch, buildApiUrl, getStoredCredentials, encodeBasicAuth, storeCredentials, isCrossOriginApi } from '../utils/api';
 import { formatDateTime } from '../utils/datetime';
 import { externalLinkHref } from '../utils/externalLink';
@@ -415,6 +415,15 @@ function parseThinkTime(value: string | undefined): number {
   if (Number.isNaN(parsed)) return THINK_TIME_DEFAULT;
   return Math.min(THINK_TIME_MAX, Math.max(THINK_TIME_MIN, parsed));
 }
+
+// Connection-string formats shown under Game Database. The URIs are syntax, not
+// prose, so they stay as written in every language; only the engine name is
+// translated.
+const DATABASE_URI_EXAMPLES = [
+  { uri: 'sqlite:///path/to/games.db', engineKey: 'settingsPage.gameDatabase.sqlite' },
+  { uri: 'postgresql://user:pass@host:5432/dbname', engineKey: 'settingsPage.gameDatabase.postgresql' },
+  { uri: 'mysql://user:pass@host:3306/dbname', engineKey: 'settingsPage.gameDatabase.mysql' },
+] as const;
 
 // Bounds for coach MultiPV (candidate lines). 1 disables alternatives.
 const COACH_MULTIPV_MIN = 1;
@@ -1925,7 +1934,7 @@ export function Settings() {
     // Lichess Lobby is a main-menu row on the board (above Original Centaur).
     // On the web it is a Settings tab in that same position: immediately before
     // the web-only Centaur tab. Label/icon come from the shared catalog node.
-    { id: 'lichess', label: lobbyNode?.label ?? 'Lichess Lobby', icon: typeof lobbyNode?.icon === 'string' ? lobbyNode.icon : 'lichess' },
+    { id: 'lichess', label: catalogLabel(catalog, 'players.lichess'), icon: typeof lobbyNode?.icon === 'string' ? lobbyNode.icon : 'lichess' },
     // Original Centaur is a web-only feature tab, so its label/icon come from the
     // web i18n rather than the shared board catalog. Always shown (discoverable)
     // even before Centaur is installed, so the import flow is reachable.
@@ -1993,7 +2002,6 @@ export function Settings() {
   // help that needs JSX (links, <code>) is rendered inline at the call site; the
   // catalog only carries plain text. A missing id falls back to the id itself so
   // a catalog gap is visible rather than silently blank (guarded by a test).
-  const fieldLabel = (id: string): string => fieldById(catalog, id)?.label ?? id;
   const fieldHelp = (id: string): string => fieldById(catalog, id)?.help ?? '';
 
   // Coach persona options for the provider-backed `coaches` select: Disabled +
@@ -2617,7 +2625,7 @@ export function Settings() {
               <p className="text-muted mb-4">
                 <Trans i18nKey="settingsPage.gameDatabase.intro" components={[<code key="code" />]} />
               </p>
-              <FormRow label={fieldLabel('field.system.database_uri')} help={fieldHelp('field.system.database_uri')}>
+              <FormRow label={catalogLabel(catalog, 'field.system.database_uri')} help={fieldHelp('field.system.database_uri')}>
                 <Input
                   value={formSettings.system.database_uri}
                   placeholder={t('settingsPage.gameDatabase.placeholder')}
@@ -2627,9 +2635,9 @@ export function Settings() {
               <Card variant="muted" className="mt-4">
                 <strong>{t('settingsPage.gameDatabase.supportedTitle')}</strong>
                 <ul className="mt-2 ml-4 list-disc text-muted">
-                  <li><code>sqlite:///path/to/games.db</code> - {t('settingsPage.gameDatabase.sqlite')}</li>
-                  <li><code>postgresql://user:pass@host:5432/dbname</code> - {t('settingsPage.gameDatabase.postgresql')}</li>
-                  <li><code>mysql://user:pass@host:3306/dbname</code> - {t('settingsPage.gameDatabase.mysql')}</li>
+                  {DATABASE_URI_EXAMPLES.map(({ uri, engineKey }) => (
+                    <li key={uri}><code>{uri}</code> - {t(engineKey)}</li>
+                  ))}
                 </ul>
               </Card>
             </CollapsibleCard>

@@ -11,6 +11,8 @@ import './GameView.css';
 
 const SHOW_BEST_MOVE_KEY = 'universalChess.showBestMove';
 const START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+const EXPANDED_GLYPH = '\u25BC';
+const COLLAPSED_GLYPH = '\u25B6';
 
 interface GameViewProps {
   /**
@@ -278,7 +280,7 @@ export function GameView({
               <h3 className="title is-5 box-title" style={{ margin: 0 }}>
                 {t(live ? 'liveBoard.currentPgn' : 'analyze.pgn')}
               </h3>
-              <span className="pgn-toggle-icon">{pgnExpanded ? '\u25BC' : '\u25B6'}</span>
+              <span className="pgn-toggle-icon">{pgnExpanded ? EXPANDED_GLYPH : COLLAPSED_GLYPH}</span>
             </button>
             {pgnExpanded && (
               <textarea

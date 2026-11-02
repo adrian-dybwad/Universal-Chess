@@ -216,6 +216,15 @@ export function fieldById(catalog: MenuCatalog, id: string): MenuNode | undefine
 }
 
 /**
+ * The catalog's (already translated) label for node `id`, or the id itself
+ * when the catalog lacks the node. The id is shown, not English prose, so a
+ * translated board never mixes in English and a missing node is visible.
+ */
+export function catalogLabel(catalog: MenuCatalog, id: string): string {
+  return fieldById(catalog, id)?.label ?? id;
+}
+
+/**
  * Return the direct child nodes of a container (menu/submenu/group), in declared
  * order. This is the web engine's equivalent of the board's
  * MenuCatalog.children(): it walks the `children` id list rather than the

@@ -8,6 +8,9 @@ interface ApiSettingsDialogProps {
   onSave: () => void;
 }
 
+/** The address a board usually answers on; an address, so not translated. */
+const EXAMPLE_BOARD_URL = 'http://dgt.local';
+
 /**
  * Dialog for configuring the API URL.
  * Allows users to change which chess board the PWA connects to.
@@ -119,7 +122,7 @@ export function ApiSettingsDialog({ onClose, onSave }: ApiSettingsDialogProps) {
 
         <div className="dialog-body">
           <p className="dialog-description">
-            {t('apiSettings.descriptionPre')}<code>http://dgt.local</code>{t('apiSettings.descriptionPost')}
+            {t('apiSettings.descriptionPre')}<code>{EXAMPLE_BOARD_URL}</code>{t('apiSettings.descriptionPost')}
           </p>
 
           <div className="form-group">
@@ -134,7 +137,7 @@ export function ApiSettingsDialog({ onClose, onSave }: ApiSettingsDialogProps) {
                   setError('');
                   setTestResult(null);
                 }}
-                placeholder="http://dgt.local"
+                placeholder={EXAMPLE_BOARD_URL}
                 className={testResult === 'success' ? 'is-success' : testResult === 'error' ? 'is-error' : ''}
               />
               <button

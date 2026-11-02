@@ -22,11 +22,15 @@
     "loading": "Caricamento…",
     "invalidCredentials": "Credenziali non valide. Riprova.",
     "networkError": "Errore di rete nel contatto con la scacchiera.",
-    "imagePreviewAlt": "Anteprima {{label}}"
+    "imagePreviewAlt": "Anteprima {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Cf3 Cc6 - il cavallo punta su d5"
   },
   "color": {
     "white": "Bianco",
-    "black": "Nero"
+    "black": "Nero",
+    "whiteMarker": "(B)",
+    "blackMarker": "(N)"
   },
   "analysis": {
     "start": "Inizio",
@@ -164,7 +168,6 @@
     "loading": "Caricamento partite...",
     "empty": "Nessuna partita trovata",
     "player": "Giocatore",
-    "vs": "vs",
     "showPgn": "Mostra PGN",
     "hidePgn": "Nascondi PGN",
     "analyze": "Analizza",

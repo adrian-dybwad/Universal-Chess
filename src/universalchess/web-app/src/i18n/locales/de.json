@@ -22,11 +22,15 @@
     "loading": "Wird geladen…",
     "invalidCredentials": "Ungültige Anmeldedaten. Bitte erneut versuchen.",
     "networkError": "Netzwerkfehler bei der Verbindung zum Brett.",
-    "imagePreviewAlt": "Vorschau von {{label}}"
+    "imagePreviewAlt": "Vorschau von {{label}}",
+    "versus": "vs",
+    "textPreviewSample": "12. Sf3 Sc6 - der Springer zielt auf d5"
   },
   "color": {
     "white": "Weiß",
-    "black": "Schwarz"
+    "black": "Schwarz",
+    "whiteMarker": "(W)",
+    "blackMarker": "(S)"
   },
   "analysis": {
     "start": "Start",
@@ -163,7 +167,6 @@
     "loading": "Partien werden geladen...",
     "empty": "Keine Partien gefunden",
     "player": "Spieler",
-    "vs": "vs",
     "showPgn": "PGN anzeigen",
     "hidePgn": "PGN ausblenden",
     "analyze": "Analysieren",

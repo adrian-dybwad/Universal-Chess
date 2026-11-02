@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Badge } from '../components/ui';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
 import { useLoginRetry } from '../components/useLoginRetry';
+import { PlayersLine } from '../components/PlayersLine';
 import type { GameRecord } from '../types/game';
 import { apiFetch } from '../utils/api';
 import { formatDateTime, monthBucket } from '../utils/datetime';
@@ -278,13 +279,7 @@ export function Games() {
               aria-label={t('games.selectGame', { white: whiteName, black: blackName })}
             />
           </label>
-          <div className="game-players">
-            <strong>{whiteName}</strong>
-            <span className="text-muted">(W)</span>
-            <span className="game-vs">{t('games.vs')}</span>
-            <strong>{blackName}</strong>
-            <span className="text-muted">(B)</span>
-          </div>
+          <PlayersLine className="game-players" white={whiteName} black={blackName} />
           {game.status === 'finished' && game.result && <Badge>{game.result}</Badge>}
           {game.status === 'abandoned' && <Badge>{t('games.statusAbandoned')}</Badge>}
           {game.status === 'in_progress' && <Badge>{t('games.statusInProgress')}</Badge>}

@@ -6,6 +6,7 @@ import { ClockDisplay } from '../components/ClockDisplay';
 import { GameOverPanel } from '../components/GameOverPanel';
 import { GameAlertBanner } from '../components/GameAlertBanner';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
+import { PlayersLine } from '../components/PlayersLine';
 import { useBoardUnreachable } from '../hooks/useBoardUnreachable';
 import { useGameStore } from '../stores/gameStore';
 import { apiFetch } from '../utils/api';
@@ -94,13 +95,7 @@ export function LiveBoard() {
       </div>
       {gameState?.fen ? (
         <div className="current-game-info">
-          <div className="players-line">
-            <strong>{white}</strong>
-            <span className="text-muted"> (W)</span>
-            {' vs '}
-            <strong>{black}</strong>
-            <span className="text-muted"> (B)</span>
-          </div>
+          <PlayersLine className="players-line" white={white} black={black} />
           {gameOver ? (
             /* End-game widget: winner, termination, moves, final times. Replaces
                the move indicator and the live clock, mirroring the e-paper

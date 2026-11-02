@@ -5,7 +5,7 @@ import { CatalogField } from '../components/CatalogField';
 import { useAuthedAction } from '../components/useAuthedAction';
 import { ChessBoard } from '../components/ChessBoard';
 import type { AccountRecord } from '../types/accounts';
-import { childrenOf, fieldById, type MenuCatalog, type MenuNode } from '../types/menuCatalog';
+import { catalogLabel, childrenOf, type MenuCatalog, type MenuNode } from '../types/menuCatalog';
 import { apiFetch } from '../utils/api';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
 import { useGameStore } from '../stores/gameStore';
@@ -86,7 +86,6 @@ export function LichessLobbyCard({
   const [startError, setStartError] = useState<string | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
 
-  const lobby = fieldById(catalog, 'players.lichess');
   const sections = childrenOf(catalog, 'players.lichess');
   const byId = Object.fromEntries(sections.map((node) => [node.id, node]));
   const seekRows = childrenOf(catalog, 'lichess.new_game');
@@ -223,7 +222,7 @@ export function LichessLobbyCard({
 
   return (
     <Card className="mb-6 lichess-lobby">
-      <CardHeader title={lobby?.label ?? 'Lichess Lobby'} />
+      <CardHeader title={catalogLabel(catalog, 'players.lichess')} />
       {dialog}
       {startError && <p className="lichess-lobby-error">{startError}</p>}
 
@@ -253,7 +252,7 @@ export function LichessLobbyCard({
             size="sm"
             onClick={() => setAccountsOpen((open) => !open)}
           >
-            {fieldById(catalog, 'players.accounts')?.label ?? 'Accounts'}
+            {catalogLabel(catalog, 'players.accounts')}
           </Button>
           {accountsOpen && (
             <div className="lichess-lobby-accounts-body">
@@ -370,7 +369,7 @@ export function LichessLobbyCard({
               />
             )}
             <ConfirmableRow
-              label={seekById['lichess.seek']?.label ?? 'Seek'}
+              label={catalogLabel(catalog, 'lichess.seek')}
               busy={busyKey === 'new'}
               confirm={confirmKey === 'new'}
               confirmLabel={t('settingsPage.lichessLobby.confirmAbandon')}

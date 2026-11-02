@@ -88,6 +88,14 @@ function squareName(index: number): string {
   return `${file}${rank}`;
 }
 
+/** CSS classes for preview square `index`: its colour, and whether the hint touches it. */
+function previewSquareClassName(index: number, isHint: boolean): string {
+  const light = (Math.floor(index / 8) + (index % 8)) % 2 === 0;
+  return ['position-mini-square', light ? 'light' : 'dark', isHint ? 'hint' : '']
+    .filter(Boolean)
+    .join(' ');
+}
+
 /**
  * Decorative preview drawn from the FEN.
  *
@@ -107,14 +115,8 @@ function PositionPreview({ fen, hint }: { fen: string; hint: string | null }) {
     <div className="position-mini-board" aria-hidden="true">
       {squares.map((glyph, index) => {
         const name = squareName(index);
-        const light = (Math.floor(index / 8) + (index % 8)) % 2 === 0;
-        const classes = [
-          'position-mini-square',
-          light ? 'light' : 'dark',
-          hintSquares.has(name) ? 'hint' : '',
-        ].filter(Boolean).join(' ');
         return (
-          <span key={name} className={classes}>
+          <span key={name} className={previewSquareClassName(index, hintSquares.has(name))}>
             {glyph}
           </span>
         );
