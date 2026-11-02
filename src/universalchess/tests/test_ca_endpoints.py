@@ -183,9 +183,86 @@ class TestCertCleanupAndLegacyApi:
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         resp = client.get("/cert-cleanup")
         assert resp.status_code == 200
-        assert b"Remove the old Universal Chess CA" in resp.data
+        assert b"Remove the old certificate from this device" in resp.data
         assert b"Universal Chess Test CA" in resp.data
         assert b"platform-ios" in resp.data or b'data-platform="ios"' in resp.data
+
+    @pytest.mark.parametrize(
+        ("proto", "back_href", "back_text", "offers_install"),
+        [
+            ("https", "/", "Back to the board", False),
+            ("http", "/ca-install", "Back to install certificate", True),
+            (None, "/ca-install", "Back to install certificate", True),
+        ],
+    )
+    def test_cleanup_page_offers_the_install_only_over_http(
+        self, client, legacy_record_dir, monkeypatch, proto, back_href, back_text, offers_install
+    ):
+        """Over HTTPS the page leaves out the install step; over HTTP it keeps it.
+
+        Why: after the switch the board's HTTPS port serves only the new
+        certificate, so a browser reading the page over HTTPS already trusts
+        it, and telling it to install the certificate is wrong. Over plain HTTP
+        (the install page's link, or no forwarded scheme at all) the device may
+        lack it. Failure: the install line or the link back to the install page
+        appears over HTTPS, or disappears over HTTP.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        headers = {"X-Forwarded-Proto": proto} if proto else {}
+        body = " ".join(client.get("/cert-cleanup", headers=headers).data.decode().split())
+
+        assert f'<a class="back" href="{back_href}">&larr; {back_text}</a>' in body
+        install_line = "If this device does not have the new certificate yet, install it from"
+        assert (install_line in body) is offers_install
+        assert ("Install the new device certificate" in body) is False
+
+    def test_cleanup_page_explains_the_old_certificate_in_plain_words(
+        self, client, legacy_record_dir, monkeypatch
+    ):
+        """The opening text names the certificate, says the update deleted it, and avoids jargon.
+
+        Why: the page led with "the old Universal Chess CA", a name absent
+        from every trust store (the real one is the recorded common name), and
+        with "Certificate Authority" and "a CA can vouch for any website",
+        the jargon the banners dropped. Failure: the recorded name or the
+        deletion sentence is gone from the opening text, or the jargon is back
+        in it or in the title. The per-OS steps keep the operating systems'
+        own terms, such as the Windows ``Root`` store.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        body = client.get("/cert-cleanup").data.decode()
+        lead_start = body.index('<p class="lead">')
+        lead = " ".join(body[lead_start : body.index("</p>", lead_start)].split())
+
+        assert (
+            'Before its update, the board used a certificate called "Universal Chess Test CA".'
+            " The update deleted it and its key from the board, but devices that installed it"
+            " still trust it. Anyone who copied it from the board beforehand could use it to make"
+            " fake websites look genuine on those devices. Remove it from every phone and"
+            " computer that installed it." in lead
+        )
+        title = body[body.index("<title>") : body.index("</title>")]
+        for jargon in ("Certificate Authority", "a CA", "Old CA", "root"):
+            assert jargon not in lead
+            assert jargon not in title
+
+    def test_cleanup_page_without_a_record_claims_no_deletion(
+        self, client, leaf_cert_dir, monkeypatch
+    ):
+        """A board that never had the old certificate says so instead of reporting a deletion.
+
+        Why: the deletion sentence is only true when the board recorded one.
+        Failure: the page tells a fresh board's user the update deleted a
+        certificate it never had.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(leaf_cert_dir))
+        body = " ".join(client.get("/cert-cleanup").data.decode().split())
+
+        assert "The update deleted it" not in body
+        assert (
+            "This board has no record of an old certificate. If this device trusts one from"
+            " an earlier release, use the steps below to find and remove it." in body
+        )
 
     def test_install_page_carries_the_four_banner_variants(
         self, client, legacy_record_dir, monkeypatch

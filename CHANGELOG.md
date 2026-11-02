@@ -82,6 +82,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   clicked through. The board-wide dismissal, `POST /api/tls/legacy/dismiss`,
   is removed; a dismissal queued by an earlier build is discarded.
 
+- **The removal page told browsers that had the new certificate to install
+  it**: `/cert-cleanup` ended its opening text with "Install the new device
+  certificate from the install page after removing the CA" and linked back to
+  the install page, but after the switch the board's HTTPS port serves only
+  the new certificate, so a browser reading the page over HTTPS already trusts
+  it. The page also called the certificate "the old Universal Chess CA", a
+  name no trust store shows, and explained it as a Certificate Authority that
+  "can vouch for any website". The page is now titled "Remove the old
+  certificate from this device" and says, using the recorded name, that the
+  update deleted the certificate and its key from the board while devices that
+  installed it still trust it. Over HTTPS it links back to the board; over
+  HTTP, where the device may lack the new certificate, it keeps the link to
+  the install page and adds a line to install it from the board's HTTP
+  address.
+
 - **A switch back could tell a ready browser to install the new certificate**:
   the banner's two trust checks (`:8444/tls-ready` and `:8443/legacy-ca-probe`)
   gave up after 5 seconds, and a check that gave up was read the same as one

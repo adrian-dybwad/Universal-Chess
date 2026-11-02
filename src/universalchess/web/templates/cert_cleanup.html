@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Universal Chess - Remove Old CA</title>
+    <title>Universal Chess - Remove the Old Certificate</title>
     <style>
         :root {
             --bg: #0f172a;
@@ -94,27 +94,41 @@
 </head>
 <body>
     <div class="container">
+        {% if served_over_https %}
+        <p><a class="back" href="/">&larr; Back to the board</a></p>
+        {% else %}
         <p><a class="back" href="/ca-install">&larr; Back to install certificate</a></p>
-        <h1>Remove the old Universal Chess CA</h1>
+        {% endif %}
+        <h1>Remove the old certificate from this device</h1>
+        {% if legacy_removed %}
         <p class="lead">
-            Earlier releases asked you to install a Certificate Authority.
-            That root is no longer used and must be removed from every phone
-            and computer that installed it — a CA can vouch for any website.
-            Install the new device certificate from the install page after removing the CA.
+            Before its update, the board used
+            {% if legacy_common_name %}a certificate called "{{ legacy_common_name }}".{% else %}a different certificate.{% endif %}
+            The update deleted it and its key from the board, but devices that
+            installed it still trust it. Anyone who copied it from the board
+            beforehand could use it to make fake websites look genuine on those
+            devices. Remove it from every phone and computer that installed it.
         </p>
+        {% endif %}
+        {% if not served_over_https %}
+        <p class="lead">
+            If this device does not have the new certificate yet, install it from
+            <a href="http://{{ request.host }}/"><strong>http://{{ request.host }}</strong></a>.
+        </p>
+        {% endif %}
 
         {% if legacy_removed %}
         <div class="meta">
             {% if legacy_common_name %}<div><strong>Name:</strong> {{ legacy_common_name }}</div>{% endif %}
             {% if legacy_sha256_display %}<div><strong>SHA-256:</strong> {{ legacy_sha256_display }}</div>{% endif %}
             {% if not legacy_common_name and not legacy_sha256_display %}
-            <div>A legacy CA was removed from this board; match it by name in your trust store.</div>
+            <div>The board did not record the old certificate's name; use the list steps below to find it.</div>
             {% endif %}
         </div>
         {% else %}
         <div class="meta">
-            This board has no recorded legacy CA. If you still have an old
-            Universal Chess CA installed, use the list steps below to find and remove it.
+            This board has no record of an old certificate. If this device trusts one from
+            an earlier release, use the steps below to find and remove it.
         </div>
         {% endif %}
 

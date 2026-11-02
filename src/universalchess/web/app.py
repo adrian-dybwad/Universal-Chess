@@ -7703,15 +7703,21 @@ def ca_install_page():
     """Serve the device-certificate installation page.
 
     Served over HTTP so clients can bootstrap trust before HTTPS is available.
-    This is the only substantive page served on the HTTP listener; nginx
-    redirects all other HTTP paths to HTTPS.
+    nginx serves it, the removal page, the certificate download, and the
+    legacy status API on the HTTP listener, and redirects every other HTTP
+    path to HTTPS.
     """
     return render_template("ca_install.html", **_legacy_page_context())
 
 
 @app.route("/cert-cleanup")
 def cert_cleanup_page():
-    """Per-OS instructions to remove a previously installed Universal Chess CA."""
+    """Per-OS instructions to remove the certificate earlier releases installed.
+
+    nginx serves the page on both ports. Over HTTPS the browser already
+    trusts the certificate the board serves, so the page leaves out the step
+    to install it; over HTTP, or with no forwarded scheme, it keeps the step.
+    """
     from universalchess.tls import build_cleanup_guides
 
     manager = _tls_manager()
@@ -7720,6 +7726,7 @@ def cert_cleanup_page():
     return render_template(
         "cert_cleanup.html",
         guides=guides,
+        served_over_https=request.headers.get("X-Forwarded-Proto") == "https",
         **_legacy_page_context(),
     )
 
