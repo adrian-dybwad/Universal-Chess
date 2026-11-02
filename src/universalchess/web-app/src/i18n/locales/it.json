@@ -84,6 +84,40 @@
     "certificateHint": "Se è accesa, il suo certificato di sicurezza potrebbe essere cambiato e questo browser non lo considera più attendibile.",
     "certificateSetupLink": "Configura il certificato su questo dispositivo"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Questo browser non considera attendibile il certificato della scacchiera.",
+      "body": "Installalo perché il browser smetta di segnalare la connessione alla scacchiera.",
+      "action": "Installa il certificato",
+      "dismiss": "Ignora"
+    },
+    "migrate": {
+      "title": "Installa il nuovo certificato della scacchiera.",
+      "body": "Questo browser ha solo il vecchio certificato della scacchiera, che la scacchiera sta sostituendo. Installa quello nuovo per mantenere una connessione sicura con la scacchiera.",
+      "action": "Installa il nuovo certificato"
+    },
+    "ready": {
+      "title": "Questo browser considera attendibile il nuovo certificato.",
+      "body": "Dopo il passaggio della scacchiera, i browser senza il nuovo certificato non potranno connettersi finché non viene installato da <0>{{address}}</0>.",
+      "action": "Passa al nuovo certificato"
+    },
+    "removeOld": {
+      "title": "Rimuovi un vecchio certificato da questo dispositivo.",
+      "previousNamed": "Prima dell'aggiornamento, la scacchiera usava un certificato chiamato «{{name}}».",
+      "previousUnnamed": "Prima dell'aggiornamento, la scacchiera usava un altro certificato.",
+      "risk": "L'aggiornamento lo ha eliminato dalla scacchiera insieme alla sua chiave, ma questo dispositivo lo considera ancora attendibile, quindi chiunque lo abbia copiato dalla scacchiera in precedenza potrebbe usarlo per far sembrare autentici siti web falsi su questo dispositivo.",
+      "action": "Rimuovilo",
+      "switchBack": "Torna al vecchio certificato (sconsigliato)"
+    },
+    "phase": {
+      "switching": "Passaggio in corso. La pagina si ricarica quando la scacchiera ha finito.",
+      "stalled": "La scacchiera non ha completato il passaggio entro 30 secondi. Ricarica la pagina per vedere quale certificato usa."
+    },
+    "confirm": {
+      "switchNew": "Passare la scacchiera al suo nuovo certificato? Ogni telefono e computer su cui non è installato il nuovo certificato smette di connettersi finché non viene installato.",
+      "switchOld": "Riportare la scacchiera al suo vecchio certificato? I telefoni e i computer su cui è installato solo il nuovo certificato mostrano un avviso di sicurezza finché la scacchiera non cambia di nuovo."
+    }
+  },
   "docTitle": {
     "home": "Home",
     "liveBoard": "Scacchiera live",

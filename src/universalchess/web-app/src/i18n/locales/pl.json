@@ -85,6 +85,40 @@
     "certificateHint": "Jeśli jest włączona, jej certyfikat bezpieczeństwa mógł się zmienić i ta przeglądarka już mu nie ufa.",
     "certificateSetupLink": "Skonfiguruj certyfikat na tym urządzeniu"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Ta przeglądarka nie ufa certyfikatowi szachownicy.",
+      "body": "Zainstaluj go, aby przeglądarka przestała ostrzegać o połączeniu z szachownicą.",
+      "action": "Zainstaluj certyfikat",
+      "dismiss": "Zamknij"
+    },
+    "migrate": {
+      "title": "Zainstaluj nowy certyfikat szachownicy.",
+      "body": "Ta przeglądarka ma tylko stary certyfikat szachownicy, który szachownica właśnie zastępuje. Zainstaluj nowy, aby zachować bezpieczne połączenie z szachownicą.",
+      "action": "Zainstaluj nowy certyfikat"
+    },
+    "ready": {
+      "title": "Ta przeglądarka ufa nowemu certyfikatowi.",
+      "body": "Po przełączeniu szachownicy przeglądarki bez nowego certyfikatu nie będą mogły się połączyć, dopóki nie zostanie on zainstalowany ze strony <0>{{address}}</0>.",
+      "action": "Przełącz na nowy certyfikat"
+    },
+    "removeOld": {
+      "title": "Usuń stary certyfikat z tego urządzenia.",
+      "previousNamed": "Przed aktualizacją szachownica używała certyfikatu o nazwie „{{name}}”.",
+      "previousUnnamed": "Przed aktualizacją szachownica używała innego certyfikatu.",
+      "risk": "Aktualizacja usunęła go z szachownicy razem z jego kluczem, ale to urządzenie nadal mu ufa, więc każdy, kto wcześniej skopiował go z szachownicy, mógłby go użyć, aby fałszywe strony internetowe wyglądały na tym urządzeniu na prawdziwe.",
+      "action": "Usuń go",
+      "switchBack": "Wróć do starego certyfikatu (niezalecane)"
+    },
+    "phase": {
+      "switching": "Przełączanie. Strona przeładuje się, gdy szachownica skończy.",
+      "stalled": "Szachownica nie przełączyła się w ciągu 30 sekund. Przeładuj stronę, aby zobaczyć, którego certyfikatu używa."
+    },
+    "confirm": {
+      "switchNew": "Przełączyć szachownicę na nowy certyfikat? Każdy telefon i komputer bez zainstalowanego nowego certyfikatu przestanie się łączyć, dopóki nie zostanie on zainstalowany.",
+      "switchOld": "Przełączyć szachownicę z powrotem na stary certyfikat? Telefony i komputery, na których zainstalowano tylko nowy certyfikat, będą wyświetlać ostrzeżenie o bezpieczeństwie, dopóki szachownica nie przełączy się ponownie."
+    }
+  },
   "docTitle": {
     "home": "Strona główna",
     "liveBoard": "Szachownica na żywo",

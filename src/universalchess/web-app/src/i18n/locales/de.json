@@ -83,6 +83,40 @@
     "certificateHint": "Wenn es eingeschaltet ist, hat sich vielleicht sein Sicherheitszertifikat geändert, und dieser Browser vertraut ihm nicht mehr.",
     "certificateSetupLink": "Zertifikat auf diesem Gerät einrichten"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Dieser Browser vertraut dem Zertifikat des Bretts nicht.",
+      "body": "Installieren Sie es, damit der Browser nicht mehr vor der Verbindung zum Brett warnt.",
+      "action": "Zertifikat installieren",
+      "dismiss": "Ausblenden"
+    },
+    "migrate": {
+      "title": "Installieren Sie das neue Zertifikat des Bretts.",
+      "body": "Dieser Browser hat nur das alte Zertifikat des Bretts, das das Brett gerade ersetzt. Installieren Sie das neue, um eine sichere Verbindung zum Brett zu behalten.",
+      "action": "Neues Zertifikat installieren"
+    },
+    "ready": {
+      "title": "Dieser Browser vertraut dem neuen Zertifikat.",
+      "body": "Nach der Umstellung des Bretts können Browser ohne das neue Zertifikat keine Verbindung herstellen, bis es über <0>{{address}}</0> installiert ist.",
+      "action": "Auf das neue Zertifikat umstellen"
+    },
+    "removeOld": {
+      "title": "Entfernen Sie ein altes Zertifikat von diesem Gerät.",
+      "previousNamed": "Vor seinem Update verwendete das Brett ein Zertifikat namens „{{name}}“.",
+      "previousUnnamed": "Vor seinem Update verwendete das Brett ein anderes Zertifikat.",
+      "risk": "Das Update hat es samt seinem Schlüssel vom Brett gelöscht, aber dieses Gerät vertraut ihm noch. Wer es vorher vom Brett kopiert hat, könnte damit gefälschte Websites auf diesem Gerät echt aussehen lassen.",
+      "action": "Entfernen",
+      "switchBack": "Zurück zum alten Zertifikat wechseln (nicht empfohlen)"
+    },
+    "phase": {
+      "switching": "Wird umgestellt. Die Seite lädt neu, sobald das Brett fertig ist.",
+      "stalled": "Das Brett hat nicht innerhalb von 30 Sekunden umgestellt. Laden Sie die Seite neu, um zu sehen, welches Zertifikat es verwendet."
+    },
+    "confirm": {
+      "switchNew": "Das Brett auf sein neues Zertifikat umstellen? Jedes Telefon und jeder Computer ohne das neue Zertifikat kann keine Verbindung mehr herstellen, bis es installiert ist.",
+      "switchOld": "Das Brett zurück auf sein altes Zertifikat umstellen? Telefone und Computer, auf denen nur das neue Zertifikat installiert ist, zeigen eine Sicherheitswarnung, bis das Brett erneut umstellt."
+    }
+  },
   "docTitle": {
     "home": "Start",
     "liveBoard": "Live-Brett",

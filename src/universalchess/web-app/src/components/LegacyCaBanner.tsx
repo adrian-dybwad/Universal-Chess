@@ -8,6 +8,7 @@
  * ``certificateBanner`` for the table.
  */
 import { useEffect, useState, type ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { apiFetch } from '../utils/api';
 import {
   certificateBanner,
@@ -38,19 +39,9 @@ type SwitchPhase = 'idle' | 'switching' | 'stalled';
 const INSTALL_DISMISSED_KEY = 'universalChess.certificateInstallDismissed';
 
 const SWITCH_REQUEST = {
-  new: {
-    path: '/api/tls/legacy/switch',
-    confirm:
-      'Switch the board to its new certificate? Every phone and computer that does not have ' +
-      'the new certificate installed stops connecting until it is installed.',
-  },
-  old: {
-    path: '/api/tls/legacy/switch-back',
-    confirm:
-      'Switch the board back to its old certificate? Phones and computers that have only the ' +
-      'new certificate installed show a security warning until the board switches again.',
-  },
-} satisfies Record<SwitchTarget, { path: string; confirm: string }>;
+  new: { path: '/api/tls/legacy/switch', confirmKey: 'certificateBanner.confirm.switchNew' },
+  old: { path: '/api/tls/legacy/switch-back', confirmKey: 'certificateBanner.confirm.switchOld' },
+} satisfies Record<SwitchTarget, { path: string; confirmKey: string }>;
 
 /** Any answer proves the readiness handshake completed; no-cors hides its status. */
 function readinessOutcome(result: TrustCheckResult): CheckOutcome {
@@ -80,6 +71,7 @@ function installDismissed(): boolean {
 }
 
 export function LegacyCaBanner() {
+  const { t } = useTranslation();
   const [state, setState] = useState<LegacyState | null>(null);
   const [banner, setBanner] = useState<CertificateBanner>('none');
   const [phase, setPhase] = useState<SwitchPhase>('idle');
@@ -131,7 +123,7 @@ export function LegacyCaBanner() {
   // and needs a login. The page reloads once the board serves the target, so
   // the next connection uses the certificate the board now serves.
   async function switchTo(target: SwitchTarget, confirmed = false) {
-    if (!confirmed && !window.confirm(SWITCH_REQUEST[target].confirm)) return;
+    if (!confirmed && !window.confirm(t(SWITCH_REQUEST[target].confirmKey))) return;
     try {
       const resp = await apiFetch(SWITCH_REQUEST[target].path, {
         method: 'POST',
@@ -165,30 +157,27 @@ export function LegacyCaBanner() {
   const installUrl = `${installAddress}/`;
   // The name is what the user looks for in the certificate list. The
   // fingerprint is on the removal page, where that list is open beside it.
-  const certificateName = state.common_name ? `"${state.common_name}"` : null;
+  const previousCertificate = state.common_name
+    ? t('certificateBanner.removeOld.previousNamed', { name: state.common_name })
+    : t('certificateBanner.removeOld.previousUnnamed');
   const phaseBit = {
     idle: null,
-    switching: <p className="legacy-ca-banner__status">Switching. The page reloads when the board is done.</p>,
-    stalled: (
-      <p className="legacy-ca-banner__status">
-        The board has not switched within 30 seconds. Reload the page to see which certificate it serves.
-      </p>
-    ),
+    switching: <p className="legacy-ca-banner__status">{t('certificateBanner.phase.switching')}</p>,
+    stalled: <p className="legacy-ca-banner__status">{t('certificateBanner.phase.stalled')}</p>,
   } satisfies Record<SwitchPhase, ReactNode>;
 
   const body = {
     install: (
       <div className="legacy-ca-banner__row">
         <p>
-          <strong>This browser does not trust the board's certificate.</strong> Install it so the
-          browser stops warning about the connection to the board.
+          <strong>{t('certificateBanner.install.title')}</strong> {t('certificateBanner.install.body')}
         </p>
         <div className="legacy-ca-banner__actions">
           <a className="legacy-ca-banner__action" href={installUrl}>
-            Install the certificate
+            {t('certificateBanner.install.action')}
           </a>
           <button type="button" className="legacy-ca-banner__secondary" onClick={dismissInstall}>
-            Dismiss
+            {t('certificateBanner.install.dismiss')}
           </button>
         </div>
       </div>
@@ -196,25 +185,22 @@ export function LegacyCaBanner() {
     migrate: (
       <div className="legacy-ca-banner__row">
         <p>
-          <strong>Install the board's new certificate.</strong> This browser has only the board's
-          old certificate, which the board is replacing. Install the new one to keep a secure
-          connection to the board.
+          <strong>{t('certificateBanner.migrate.title')}</strong> {t('certificateBanner.migrate.body')}
         </p>
         <a className="legacy-ca-banner__action" href={installUrl}>
-          Install the new certificate
+          {t('certificateBanner.migrate.action')}
         </a>
       </div>
     ),
     'ready-to-switch': (
       <div className="legacy-ca-banner__row">
         <p>
-          <strong>This browser trusts the new certificate.</strong> After the board switches,
-          browsers without the new certificate will be unable to connect until it is installed
-          from{' '}
-          <a href={installUrl}>
-            <strong>{installAddress}</strong>
-          </a>
-          .
+          <strong>{t('certificateBanner.ready.title')}</strong>{' '}
+          <Trans
+            i18nKey="certificateBanner.ready.body"
+            values={{ address: installAddress }}
+            components={[<a key="install" className="legacy-ca-banner__address" href={installUrl} />]}
+          />
         </p>
         <button
           type="button"
@@ -222,7 +208,7 @@ export function LegacyCaBanner() {
           disabled={phase === 'switching'}
           onClick={() => switchTo('new')}
         >
-          Switch to the new certificate
+          {t('certificateBanner.ready.action')}
         </button>
       </div>
     ),
@@ -230,16 +216,11 @@ export function LegacyCaBanner() {
       <>
         <div className="legacy-ca-banner__row">
           <p>
-            <strong>Remove an old certificate from this device.</strong>{' '}
-            {certificateName
-              ? <>Before its update, the board used a certificate called {certificateName}.</>
-              : <>Before its update, the board used a different certificate.</>}{' '}
-            The update deleted it and its key from the board, but this device still trusts it, so
-            anyone who copied it from the board beforehand could use it to make fake websites look
-            genuine on this device.
+            <strong>{t('certificateBanner.removeOld.title')}</strong> {previousCertificate}{' '}
+            {t('certificateBanner.removeOld.risk')}
           </p>
           <a className="legacy-ca-banner__action" href={state.cleanup_path || '/cert-cleanup'}>
-            Remove it
+            {t('certificateBanner.removeOld.action')}
           </a>
         </div>
         {state.bridge_resumable && (
@@ -250,7 +231,7 @@ export function LegacyCaBanner() {
               disabled={phase === 'switching'}
               onClick={() => switchTo('old')}
             >
-              Switch back to the old certificate (not recommended)
+              {t('certificateBanner.removeOld.switchBack')}
             </button>
           </p>
         )}

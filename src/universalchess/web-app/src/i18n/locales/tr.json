@@ -83,6 +83,40 @@
     "certificateHint": "Açıksa güvenlik sertifikası değişmiş ve bu tarayıcı artık ona güvenmiyor olabilir.",
     "certificateSetupLink": "Bu cihazda sertifikayı kur"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Bu tarayıcı tahtanın sertifikasına güvenmiyor.",
+      "body": "Tarayıcının tahtayla bağlantı konusunda uyarmayı bırakması için sertifikayı kur.",
+      "action": "Sertifikayı kur",
+      "dismiss": "Kapat"
+    },
+    "migrate": {
+      "title": "Tahtanın yeni sertifikasını kur.",
+      "body": "Bu tarayıcıda tahtanın yalnızca eski sertifikası var ve tahta bu sertifikayı değiştiriyor. Tahtayla güvenli bağlantıyı korumak için yenisini kur.",
+      "action": "Yeni sertifikayı kur"
+    },
+    "ready": {
+      "title": "Bu tarayıcı yeni sertifikaya güveniyor.",
+      "body": "Tahta geçiş yaptıktan sonra, yeni sertifikası olmayan tarayıcılar sertifika <0>{{address}}</0> adresinden kurulana kadar bağlanamaz.",
+      "action": "Yeni sertifikaya geç"
+    },
+    "removeOld": {
+      "title": "Bu cihazdan eski bir sertifikayı kaldır.",
+      "previousNamed": "Güncellemeden önce tahta \"{{name}}\" adlı bir sertifika kullanıyordu.",
+      "previousUnnamed": "Güncellemeden önce tahta farklı bir sertifika kullanıyordu.",
+      "risk": "Güncelleme sertifikayı anahtarıyla birlikte tahtadan sildi, ancak bu cihaz ona hâlâ güveniyor; bu yüzden onu daha önce tahtadan kopyalayan herkes, bu cihazda sahte web sitelerini gerçekmiş gibi göstermek için kullanabilir.",
+      "action": "Kaldır",
+      "switchBack": "Eski sertifikaya geri dön (önerilmez)"
+    },
+    "phase": {
+      "switching": "Geçiş yapılıyor. Tahta bitirince sayfa yeniden yüklenir.",
+      "stalled": "Tahta 30 saniye içinde geçiş yapmadı. Hangi sertifikayı kullandığını görmek için sayfayı yeniden yükle."
+    },
+    "confirm": {
+      "switchNew": "Tahta yeni sertifikasına geçirilsin mi? Yeni sertifika kurulu olmayan her telefon ve bilgisayar, sertifika kurulana kadar bağlanamaz.",
+      "switchOld": "Tahta eski sertifikasına geri döndürülsün mü? Yalnızca yeni sertifikanın kurulu olduğu telefonlar ve bilgisayarlar, tahta yeniden geçiş yapana kadar güvenlik uyarısı gösterir."
+    }
+  },
   "docTitle": {
     "home": "Ana sayfa",
     "liveBoard": "Canlı tahta",

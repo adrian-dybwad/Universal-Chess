@@ -34,6 +34,7 @@ vi.mock('../utils/api', () => ({
 }));
 vi.mock('./LoginDialog', () => ({ LoginDialog: () => null }));
 
+import i18n from '../i18n';
 import { LegacyCaBanner } from './LegacyCaBanner';
 import { TRUST_CHECK_TIMEOUT_MS } from '../utils/trustCheck';
 import { SWITCH_POLL_INTERVAL_MS } from '../utils/tlsSwitch';
@@ -185,7 +186,7 @@ describe('LegacyCaBanner', () => {
     );
     const installLink = screen.getByRole('link', { name: installAddress });
     expect(installLink).toHaveAttribute('href', HTTP_INDEX);
-    expect(installLink.querySelector('strong')).toHaveTextContent(installAddress);
+    expect(installLink).toHaveClass('legacy-ca-banner__address');
     expect(screen.getByRole('button', { name: /switch to the new certificate/i })).toBeInTheDocument();
     expect(banners()).toHaveLength(1);
   });
@@ -212,6 +213,53 @@ describe('LegacyCaBanner', () => {
       screen.getByRole('button', { name: /switch back to the old certificate \(not recommended\)/i }),
     );
     expect(banners()).toHaveLength(1);
+  });
+
+  describe('in the board language', () => {
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    it.each([
+      [
+        'install',
+        { bridgeActive: false, probe: 'fail', ready: 'fail' },
+        'Dieser Browser vertraut dem Zertifikat des Bretts nicht.',
+        'Zertifikat installieren',
+      ],
+      [
+        'migrate',
+        { bridgeActive: true, probe: 'pass', ready: 'fail' },
+        'Installieren Sie das neue Zertifikat des Bretts.',
+        'Neues Zertifikat installieren',
+      ],
+      [
+        'ready-to-switch',
+        { bridgeActive: true, probe: 'pass', ready: 'pass' },
+        'Dieser Browser vertraut dem neuen Zertifikat.',
+        'Auf das neue Zertifikat umstellen',
+      ],
+      [
+        'remove-old',
+        { bridgeActive: false, probe: 'pass', ready: 'pass' },
+        'Entfernen Sie ein altes Zertifikat von diesem Gerät.',
+        'Entfernen',
+      ],
+    ] as const)('renders the %s banner in German', async (variant, checks, title, action) => {
+      // Why: the banner was written in English only, so a board set to any
+      // other language showed its most security-relevant message untranslated.
+      // Failure: the German title or action is missing, or the English title
+      // of the same banner still shows.
+      await i18n.changeLanguage('de');
+      arrange(checks);
+      render(<LegacyCaBanner />);
+
+      const banner = await screen.findByRole(variant === 'remove-old' ? 'alert' : 'status');
+      expect(banner).toHaveClass(`legacy-ca-banner--${variant}`);
+      expect(banner.querySelector('strong')).toHaveTextContent(title);
+      expect(screen.getByRole(variant === 'ready-to-switch' ? 'button' : 'link', { name: action })).toBeInTheDocument();
+      expect(banner).not.toHaveTextContent(/certificate|browser does not trust/i);
+    });
   });
 
   it('shows nothing to a browser that trusts only the new certificate after the switch', async () => {

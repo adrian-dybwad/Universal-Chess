@@ -83,6 +83,40 @@
     "certificateHint": "If it is on, its security certificate may have changed, and this browser no longer trusts it.",
     "certificateSetupLink": "Set up the certificate on this device"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "This browser does not trust the board's certificate.",
+      "body": "Install it so the browser stops warning about the connection to the board.",
+      "action": "Install the certificate",
+      "dismiss": "Dismiss"
+    },
+    "migrate": {
+      "title": "Install the board's new certificate.",
+      "body": "This browser has only the board's old certificate, which the board is replacing. Install the new one to keep a secure connection to the board.",
+      "action": "Install the new certificate"
+    },
+    "ready": {
+      "title": "This browser trusts the new certificate.",
+      "body": "After the board switches, browsers without the new certificate will be unable to connect until it is installed from <0>{{address}}</0>.",
+      "action": "Switch to the new certificate"
+    },
+    "removeOld": {
+      "title": "Remove an old certificate from this device.",
+      "previousNamed": "Before its update, the board used a certificate called \"{{name}}\".",
+      "previousUnnamed": "Before its update, the board used a different certificate.",
+      "risk": "The update deleted it and its key from the board, but this device still trusts it, so anyone who copied it from the board beforehand could use it to make fake websites look genuine on this device.",
+      "action": "Remove it",
+      "switchBack": "Switch back to the old certificate (not recommended)"
+    },
+    "phase": {
+      "switching": "Switching. The page reloads when the board is done.",
+      "stalled": "The board has not switched within 30 seconds. Reload the page to see which certificate it serves."
+    },
+    "confirm": {
+      "switchNew": "Switch the board to its new certificate? Every phone and computer that does not have the new certificate installed stops connecting until it is installed.",
+      "switchOld": "Switch the board back to its old certificate? Phones and computers that have only the new certificate installed show a security warning until the board switches again."
+    }
+  },
   "docTitle": {
     "home": "Home",
     "liveBoard": "Live Board",

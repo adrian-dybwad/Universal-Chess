@@ -74,6 +74,10 @@
   font-size: 0.8rem;
 }
 
+.legacy-ca-banner__address {
+  font-weight: 700;
+}
+
 .legacy-ca-banner__link {
   border: none;
   background: none;

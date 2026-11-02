@@ -83,6 +83,40 @@
     "certificateHint": "Als het aan staat, is het beveiligingscertificaat misschien gewijzigd en vertrouwt deze browser het niet meer.",
     "certificateSetupLink": "Certificaat instellen op dit apparaat"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Deze browser vertrouwt het certificaat van het bord niet.",
+      "body": "Installeer het, zodat de browser niet langer waarschuwt over de verbinding met het bord.",
+      "action": "Certificaat installeren",
+      "dismiss": "Sluiten"
+    },
+    "migrate": {
+      "title": "Installeer het nieuwe certificaat van het bord.",
+      "body": "Deze browser heeft alleen het oude certificaat van het bord, dat het bord aan het vervangen is. Installeer het nieuwe om een beveiligde verbinding met het bord te houden.",
+      "action": "Nieuw certificaat installeren"
+    },
+    "ready": {
+      "title": "Deze browser vertrouwt het nieuwe certificaat.",
+      "body": "Nadat het bord is overgeschakeld, kunnen browsers zonder het nieuwe certificaat geen verbinding maken totdat het is geïnstalleerd via <0>{{address}}</0>.",
+      "action": "Overschakelen naar het nieuwe certificaat"
+    },
+    "removeOld": {
+      "title": "Verwijder een oud certificaat van dit apparaat.",
+      "previousNamed": "Vóór de update gebruikte het bord een certificaat met de naam ‘{{name}}’.",
+      "previousUnnamed": "Vóór de update gebruikte het bord een ander certificaat.",
+      "risk": "De update heeft het samen met de sleutel van het bord verwijderd, maar dit apparaat vertrouwt het nog, dus iedereen die het eerder van het bord heeft gekopieerd, kan het gebruiken om nepwebsites op dit apparaat echt te laten lijken.",
+      "action": "Verwijderen",
+      "switchBack": "Terug naar het oude certificaat (niet aanbevolen)"
+    },
+    "phase": {
+      "switching": "Bezig met overschakelen. De pagina wordt opnieuw geladen als het bord klaar is.",
+      "stalled": "Het bord is niet binnen 30 seconden overgeschakeld. Laad de pagina opnieuw om te zien welk certificaat het gebruikt."
+    },
+    "confirm": {
+      "switchNew": "Het bord overschakelen naar het nieuwe certificaat? Elke telefoon en computer waarop het nieuwe certificaat niet is geïnstalleerd, kan geen verbinding meer maken totdat het is geïnstalleerd.",
+      "switchOld": "Het bord terugzetten naar het oude certificaat? Telefoons en computers waarop alleen het nieuwe certificaat is geïnstalleerd, tonen een beveiligingswaarschuwing totdat het bord opnieuw overschakelt."
+    }
+  },
   "docTitle": {
     "home": "Start",
     "liveBoard": "Live bord",

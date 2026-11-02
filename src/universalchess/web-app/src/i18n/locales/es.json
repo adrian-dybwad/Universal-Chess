@@ -84,6 +84,40 @@
     "certificateHint": "Si está encendido, puede que su certificado de seguridad haya cambiado y este navegador ya no confíe en él.",
     "certificateSetupLink": "Configurar el certificado en este dispositivo"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Este navegador no confía en el certificado del tablero.",
+      "body": "Instálalo para que el navegador deje de advertir sobre la conexión con el tablero.",
+      "action": "Instalar el certificado",
+      "dismiss": "Descartar"
+    },
+    "migrate": {
+      "title": "Instala el nuevo certificado del tablero.",
+      "body": "Este navegador solo tiene el certificado antiguo del tablero, que el tablero está sustituyendo. Instala el nuevo para mantener una conexión segura con el tablero.",
+      "action": "Instalar el nuevo certificado"
+    },
+    "ready": {
+      "title": "Este navegador confía en el nuevo certificado.",
+      "body": "Cuando el tablero cambie, los navegadores sin el nuevo certificado no podrán conectarse hasta que se instale desde <0>{{address}}</0>.",
+      "action": "Cambiar al nuevo certificado"
+    },
+    "removeOld": {
+      "title": "Elimina un certificado antiguo de este dispositivo.",
+      "previousNamed": "Antes de su actualización, el tablero usaba un certificado llamado «{{name}}».",
+      "previousUnnamed": "Antes de su actualización, el tablero usaba otro certificado.",
+      "risk": "La actualización lo borró del tablero junto con su clave, pero este dispositivo todavía confía en él, así que cualquiera que lo hubiera copiado del tablero antes podría usarlo para que sitios web falsos parezcan auténticos en este dispositivo.",
+      "action": "Eliminarlo",
+      "switchBack": "Volver al certificado antiguo (no recomendado)"
+    },
+    "phase": {
+      "switching": "Cambiando. La página se recargará cuando el tablero termine.",
+      "stalled": "El tablero no ha cambiado en 30 segundos. Recarga la página para ver qué certificado usa."
+    },
+    "confirm": {
+      "switchNew": "¿Cambiar el tablero a su nuevo certificado? Todos los teléfonos y ordenadores que no tengan instalado el nuevo certificado dejarán de conectarse hasta que lo instalen.",
+      "switchOld": "¿Volver a poner el tablero con su certificado antiguo? Los teléfonos y ordenadores que solo tengan instalado el nuevo certificado mostrarán una advertencia de seguridad hasta que el tablero vuelva a cambiar."
+    }
+  },
   "docTitle": {
     "home": "Inicio",
     "liveBoard": "Tablero en vivo",

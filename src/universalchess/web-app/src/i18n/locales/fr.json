@@ -84,6 +84,40 @@
     "certificateHint": "S'il est allumé, son certificat de sécurité a peut-être changé et ce navigateur ne lui fait plus confiance.",
     "certificateSetupLink": "Configurer le certificat sur cet appareil"
   },
+  "certificateBanner": {
+    "install": {
+      "title": "Ce navigateur ne fait pas confiance au certificat du plateau.",
+      "body": "Installez-le pour que le navigateur cesse d'avertir au sujet de la connexion au plateau.",
+      "action": "Installer le certificat",
+      "dismiss": "Ignorer"
+    },
+    "migrate": {
+      "title": "Installez le nouveau certificat du plateau.",
+      "body": "Ce navigateur n'a que l'ancien certificat du plateau, que le plateau est en train de remplacer. Installez le nouveau pour garder une connexion sécurisée au plateau.",
+      "action": "Installer le nouveau certificat"
+    },
+    "ready": {
+      "title": "Ce navigateur fait confiance au nouveau certificat.",
+      "body": "Une fois le plateau basculé, les navigateurs sans le nouveau certificat ne pourront plus se connecter tant qu'il n'aura pas été installé depuis <0>{{address}}</0>.",
+      "action": "Passer au nouveau certificat"
+    },
+    "removeOld": {
+      "title": "Supprimez un ancien certificat de cet appareil.",
+      "previousNamed": "Avant sa mise à jour, le plateau utilisait un certificat nommé « {{name}} ».",
+      "previousUnnamed": "Avant sa mise à jour, le plateau utilisait un autre certificat.",
+      "risk": "La mise à jour l'a supprimé du plateau avec sa clé, mais cet appareil lui fait toujours confiance : toute personne qui l'aurait copié depuis le plateau auparavant pourrait s'en servir pour faire passer de faux sites web pour authentiques sur cet appareil.",
+      "action": "Le supprimer",
+      "switchBack": "Revenir à l'ancien certificat (déconseillé)"
+    },
+    "phase": {
+      "switching": "Basculement en cours. La page se rechargera quand le plateau aura terminé.",
+      "stalled": "Le plateau n'a pas basculé en 30 secondes. Rechargez la page pour voir quel certificat il utilise."
+    },
+    "confirm": {
+      "switchNew": "Faire passer le plateau à son nouveau certificat ? Les téléphones et ordinateurs sur lesquels le nouveau certificat n'est pas installé ne pourront plus se connecter tant qu'il ne le sera pas.",
+      "switchOld": "Remettre le plateau sur son ancien certificat ? Les téléphones et ordinateurs sur lesquels seul le nouveau certificat est installé afficheront un avertissement de sécurité jusqu'à ce que le plateau bascule à nouveau."
+    }
+  },
   "docTitle": {
     "home": "Accueil",
     "liveBoard": "Échiquier en direct",

@@ -82,6 +82,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   clicked through. The board-wide dismissal, `POST /api/tls/legacy/dismiss`,
   is removed; a dismissal queued by an earlier build is discarded.
 
+- **The certificate banner was in English whatever the app language**: its
+  titles, explanations, buttons, progress lines and switch confirmations
+  were written into the component, so a German app showed "Install the
+  certificate" beside German navigation. They now come from the translation
+  bundles in all nine app languages, with the board address and the old
+  certificate's name filled in, and the commands and addresses unchanged.
+
 - **The removal page told browsers that had the new certificate to install
   it**: `/cert-cleanup` ended its opening text with "Install the new device
   certificate from the install page after removing the CA" and linked back to
@@ -1732,7 +1739,9 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Elo are now separate PlayersState fields; the timed clock draws color,
   username, and ``ELO: xxx`` as three evenly spaced lines when a rating is
   present. LiveBoard still joins at the SSE edge for its single-line header.
-  Compact turn mode shows the bare username only.
+  Compact turn mode shows the bare username only. The name/Elo column also
+  stops before the seven-segment time column: drawing time after a 60px-wide
+  Elo line had painted over the last digit of the rating.
 
 - **Original Centaur no longer says it cannot start when only
   ``settings/epaper.info`` is missing**: that file comes from the DGT SD
