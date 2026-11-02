@@ -77,6 +77,7 @@
         .platform-content { display: none; }
         .platform-content.active { display: block; }
         h3 { font-size: 0.95rem; margin: 1rem 0 0.5rem; }
+        .note { color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.5rem; }
         ol { padding-left: 1.2rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.65; }
         pre {
             background: var(--bg);
@@ -169,6 +170,20 @@
                         {{ step.description }}
                         {% if step.command %}<pre>{{ step.command }}</pre>{% endif %}
                     </li>
+                    {% endfor %}
+                </ol>
+                {% endif %}
+                {% if guide.other_steps %}
+                <h3>Other certificates you added</h3>
+                <p class="note">
+                    Any other certificate you or an app added can make fake websites look
+                    genuine on this device in the same way. Remove the ones you no longer
+                    need. If one came from your employer or school, ask them first: work
+                    apps or networks may stop connecting without it.
+                </p>
+                <ol>
+                    {% for step in guide.other_steps %}
+                    <li>{{ step.description }}</li>
                     {% endfor %}
                 </ol>
                 {% endif %}

@@ -246,6 +246,30 @@ class TestCertCleanupAndLegacyApi:
             assert jargon not in lead
             assert jargon not in title
 
+    def test_cleanup_page_shows_the_other_certificates_section_and_its_caveat(
+        self, client, legacy_record_dir, monkeypatch
+    ):
+        """Every tab has a section for other added certificates, with when to ask first.
+
+        Why: other certificates can make fake websites look genuine just as
+        the old one can, but one from an employer or school can be required
+        for work apps or networks. Failure: the section is missing from a
+        tab, or the advice drops the ask-first caveat and reads as "remove
+        everything".
+        """
+        from universalchess.tls.cleanup import Platform
+
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        body = " ".join(client.get("/cert-cleanup").data.decode().split())
+
+        assert body.count("<h3>Other certificates you added</h3>") == len(Platform)
+        assert (
+            "Any other certificate you or an app added can make fake websites look genuine on"
+            " this device in the same way. Remove the ones you no longer need. If one came from"
+            " your employer or school, ask them first: work apps or networks may stop"
+            " connecting without it." in body
+        )
+
     def test_cleanup_page_without_a_record_claims_no_deletion(
         self, client, leaf_cert_dir, monkeypatch
     ):
@@ -349,6 +373,7 @@ class TestCertCleanupAndLegacyApi:
         assert data["sha256"] == "a" * 64
         assert data["cleanup_path"] == "/cert-cleanup"
         assert "notice_dismissed" not in data
+
 
 BOARD_HOST = "dgtcentaur.local"
 

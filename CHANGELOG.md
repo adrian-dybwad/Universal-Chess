@@ -95,7 +95,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   installed it still trust it. Over HTTPS it links back to the board; over
   HTTP, where the device may lack the new certificate, it keeps the link to
   the install page and adds a line to install it from the board's HTTP
-  address.
+  address. The per-platform steps said "root" throughout ("find the root you
+  want to remove"); they now say "certificate", keeping only names the
+  operating system shows, such as Windows' Trusted Root Certification
+  Authorities, and the commands are unchanged. Each platform also gains an
+  "Other certificates you added" section, saying where to remove any other
+  certificate the user or an app added, since each can make fake websites
+  look genuine in the same way, and to ask an employer or school before
+  removing one of theirs. On a board with no recorded certificate the removal
+  steps are already the generic ones, so the section is left out.
 
 - **A switch back could tell a ready browser to install the new certificate**:
   the banner's two trust checks (`:8444/tls-ready` and `:8443/legacy-ca-probe`)
