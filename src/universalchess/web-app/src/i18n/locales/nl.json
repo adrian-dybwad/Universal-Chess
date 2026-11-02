@@ -426,7 +426,7 @@
       "defaultAccount": "Standaardaccount",
       "accountSignIn": "Meld je aan om opgeslagen accounts te zien.",
       "accountLoadFailed": "De accounts konden niet worden geladen. Controleer de verbinding en probeer het opnieuw.",
-      "hintsWillUse": "Hints gebruiken <1>{{engine}}</1> (ingesteld bij Partij-instellingen → Analysemotor)",
+      "hintsWillUse": "Hints gebruiken <0>{{engine}}</0> (ingesteld bij Partij-instellingen → Analysemotor)",
       "editProfiles": "Profielen bewerken"
     },
     "lichessLobby": {

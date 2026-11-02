@@ -426,7 +426,7 @@
       "defaultAccount": "Standardkonto",
       "accountSignIn": "Melden Sie sich an, um gespeicherte Konten zu sehen.",
       "accountLoadFailed": "Konten konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
-      "hintsWillUse": "Hinweise verwenden <1>{{engine}}</1> (eingestellt unter Partie-Einstellungen → Analyse-Engine)",
+      "hintsWillUse": "Hinweise verwenden <0>{{engine}}</0> (eingestellt unter Partie-Einstellungen → Analyse-Engine)",
       "editProfiles": "Profile bearbeiten"
     },
     "lichessLobby": {

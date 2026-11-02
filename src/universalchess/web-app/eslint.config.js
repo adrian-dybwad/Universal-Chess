@@ -31,6 +31,16 @@ export default defineConfig([
     rules: {
       // React-specific XSS vector (CodeQL js/xss): dangerouslySetInnerHTML.
       'react/no-danger': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          // react-i18next 17 resolves <0> against the whole object, so the
+          // element is dropped and only its text renders.
+          selector:
+            "JSXAttribute[name.name='components'] > JSXExpressionContainer > ObjectExpression > Property[key.type='Literal']",
+          message: 'Pass Trans components as an array when the translation uses numbered tags like <0>.',
+        },
+      ],
     },
   },
 ])

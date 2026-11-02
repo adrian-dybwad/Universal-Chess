@@ -171,4 +171,25 @@ describe('System tab card layout', () => {
     await user.click(gdScoped.getByRole('button', { name: 'Show details' }));
     expect(gdScoped.getByText('sqlite:///path/to/games.db')).toBeInTheDocument();
   });
+
+  it('renders the first tag of a translated sentence as its element, not bare text', async () => {
+    // Why: Trans with a numeric-keyed components object ({ 0: <a/>, 1: <a/> })
+    // drops the element for <0> in react-i18next 17, keeping only its text, so
+    // the HTTPS address on the password card was not a link and the database
+    // path was not code. A regression shows as no link named after the HTTPS
+    // address, or the default SQLite path outside a <code> element.
+    const user = userEvent.setup();
+    renderSystemTab();
+    const passwordHeading = await screen.findByRole('heading', { name: 'Change Password' });
+    const passwordCard = within(passwordHeading.closest('.card') as HTMLElement);
+    expect(passwordCard.getByRole('link', { name: 'https://localhost' })).toHaveAttribute('href', 'https://localhost');
+    expect(passwordCard.getByRole('link', { name: 'the certificate install page' })).toHaveAttribute(
+      'href',
+      'http://localhost/ca-install',
+    );
+
+    const gameDbCard = within(screen.getByRole('heading', { name: 'Game Database' }).closest('.card') as HTMLElement);
+    await user.click(gameDbCard.getByRole('button', { name: 'Show details' }));
+    expect(gameDbCard.getByText('/opt/universalchess/db/centaur.db').tagName).toBe('CODE');
+  });
 });

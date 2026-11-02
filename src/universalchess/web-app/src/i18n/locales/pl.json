@@ -432,7 +432,7 @@
       "defaultAccount": "Konto domyślne",
       "accountSignIn": "Zaloguj się, aby zobaczyć zapisane konta.",
       "accountLoadFailed": "Nie udało się wczytać kont. Sprawdź połączenie i spróbuj ponownie.",
-      "hintsWillUse": "Podpowiedzi będą korzystać z <1>{{engine}}</1> (ustawiane w Ustawienia partii → Silnik analizy)",
+      "hintsWillUse": "Podpowiedzi będą korzystać z <0>{{engine}}</0> (ustawiane w Ustawienia partii → Silnik analizy)",
       "editProfiles": "Edytuj profile"
     },
     "lichessLobby": {

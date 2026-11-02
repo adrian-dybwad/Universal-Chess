@@ -2182,7 +2182,7 @@ export function Settings() {
             <Trans
               i18nKey="settingsPage.players.hintsWillUse"
               values={{ engine: getEngineDisplayName(formSettings.game.analysis_engine || 'stockfish') }}
-              components={{ 1: <strong /> }}
+              components={[<strong key="engine" />]}
             />
           </p>
         )}
@@ -2615,7 +2615,7 @@ export function Settings() {
                 troubleshooting tools kept out of the way until opened. */}
             <CollapsibleCard title={t('settingsPage.gameDatabase.title')}>
               <p className="text-muted mb-4">
-                <Trans i18nKey="settingsPage.gameDatabase.intro" components={{ 0: <code /> }} />
+                <Trans i18nKey="settingsPage.gameDatabase.intro" components={[<code key="code" />]} />
               </p>
               <FormRow label={fieldLabel('field.system.database_uri')} help={fieldHelp('field.system.database_uri')}>
                 <Input
@@ -2754,7 +2754,7 @@ function CustomEnginesPanel({
     <Card className="mb-6">
       <CardHeader title={t('settingsPage.customEngines.title')} />
       <p className="text-muted mb-4">
-        <Trans i18nKey="settingsPage.customEngines.intro" components={{ 0: <code /> }} />
+        <Trans i18nKey="settingsPage.customEngines.intro" components={[<code key="code" />]} />
       </p>
 
       {customEngines.length > 0 && (
@@ -3869,10 +3869,10 @@ function PasswordChange() {
               <Trans
                 i18nKey="settingsPage.password.insecureBody"
                 values={{ host: window.location.hostname }}
-                components={{
-                  0: <a href={`https://${window.location.hostname}`} />,
-                  1: <a href={`http://${window.location.hostname}/ca-install`} />,
-                }}
+                components={[
+                  <a key="https" href={`https://${window.location.hostname}`} />,
+                  <a key="install" href={`http://${window.location.hostname}/ca-install`} />,
+                ]}
               />
             </p>
           </Card>
@@ -5381,10 +5381,10 @@ function CentaurSettings() {
     <div className="mt-2 space-y-3">
       <ol className="text-muted text-sm list-decimal ml-5 space-y-1">
         <li>
-          <Trans i18nKey="settingsPage.systemActions.importStep1" components={{ 0: <code /> }} />
+          <Trans i18nKey="settingsPage.systemActions.importStep1" components={[<code key="code" />]} />
         </li>
         <li>
-          <Trans i18nKey="settingsPage.systemActions.importStep2" components={{ 0: <code /> }} />
+          <Trans i18nKey="settingsPage.systemActions.importStep2" components={[<code key="code" />]} />
         </li>
       </ol>
       <div className="flex flex-wrap gap-3 items-center">
@@ -5578,7 +5578,7 @@ function CentaurSettings() {
           <p>
             <Trans
               i18nKey="settingsPage.systemActions.troubleshootingDotSource"
-              components={{ 0: <code />, 1: <code /> }}
+              components={[<code key="dotSourced" />, <code key="bare" />]}
             />
           </p>
           <p>{t('settingsPage.systemActions.troubleshootingUnsigned')}</p>

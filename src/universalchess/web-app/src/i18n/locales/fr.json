@@ -429,7 +429,7 @@
       "defaultAccount": "Compte par défaut",
       "accountSignIn": "Connectez-vous pour voir les comptes enregistrés.",
       "accountLoadFailed": "Impossible de charger les comptes. Vérifiez la connexion et réessayez.",
-      "hintsWillUse": "Les indices utiliseront <1>{{engine}}</1> (configuré dans Paramètres de partie → Moteur d'analyse)",
+      "hintsWillUse": "Les indices utiliseront <0>{{engine}}</0> (configuré dans Paramètres de partie → Moteur d'analyse)",
       "editProfiles": "Modifier les profils"
     },
     "lichessLobby": {

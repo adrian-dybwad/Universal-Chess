@@ -426,7 +426,7 @@
       "defaultAccount": "Varsayılan hesap",
       "accountSignIn": "Kayıtlı hesapları görmek için giriş yap.",
       "accountLoadFailed": "Hesaplar yüklenemedi. Bağlantını kontrol et ve yeniden dene.",
-      "hintsWillUse": "İpuçları <1>{{engine}}</1> kullanacak (Oyun ayarları → Analiz motoru içinde yapılandırılır)",
+      "hintsWillUse": "İpuçları <0>{{engine}}</0> kullanacak (Oyun ayarları → Analiz motoru içinde yapılandırılır)",
       "editProfiles": "Profilleri düzenle"
     },
     "lichessLobby": {

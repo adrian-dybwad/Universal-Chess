@@ -429,7 +429,7 @@
       "defaultAccount": "Account predefinito",
       "accountSignIn": "Accedi per vedere gli account salvati.",
       "accountLoadFailed": "Impossibile caricare gli account. Controlla la connessione e riprova.",
-      "hintsWillUse": "I suggerimenti useranno <1>{{engine}}</1> (configurato in Impostazioni partita → Motore di analisi)",
+      "hintsWillUse": "I suggerimenti useranno <0>{{engine}}</0> (configurato in Impostazioni partita → Motore di analisi)",
       "editProfiles": "Modifica profili"
     },
     "lichessLobby": {

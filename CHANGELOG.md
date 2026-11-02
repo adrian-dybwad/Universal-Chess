@@ -195,6 +195,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Game summaries from `/api/games` and `/getgames/<page>` now carry `id` as
   an integer; WebDAV PGN file names are unchanged.
 
+- **The first marked word of a translated Settings sentence lost its
+  formatting**: sentences with marked words, such as the HTTPS address on the
+  password card, passed their elements to react-i18next as an object keyed
+  `0`, `1`, and react-i18next 17 looks `0` up in a list holding that object,
+  so the first element was dropped and only its text shown. The HTTPS address
+  on the password card was not a link, and the database path, the custom
+  engine archive type, the image file name in the import steps, and the
+  dot-sourced script name in troubleshooting were plain text instead of code.
+  The elements are now passed as a list, and the web app's lint rejects the
+  object form.
+
 ### Added
 
 - **Multi-select delete on Games**: Removing several history rows required
