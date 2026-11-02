@@ -54,13 +54,10 @@
             margin-bottom: 2rem;
         }
         .logo-icon {
-            width: 3.5rem;
-            height: 3.5rem;
+            width: auto;
+            height: 4.5rem;
             flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.5rem;
+            filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.25));
         }
         .logo-text { flex: 1; min-width: 0; }
         .logo h1 { font-size: 1.5rem; font-weight: 600; }
@@ -170,7 +167,7 @@
 <body>
     <div class="container">
         <div class="logo">
-            <div class="logo-icon">&#9816;</div>
+            <img class="logo-icon" src="/icons/logo-full.png" alt="" width="40" height="81">
             <div class="logo-text">
                 <h1>Universal Chess - Install Certificate</h1>
                 <p>Secure setup requires trusting this board's certificate</p>

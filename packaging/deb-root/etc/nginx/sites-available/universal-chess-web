@@ -131,6 +131,12 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # The install page's logo; over HTTPS it would fail on untrusting devices.
+    location = /icons/logo-full.png {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+    }
+
     # Read-only only: plain HTTP has no integrity, so nothing here may change
     # device state (switching certificates is HTTPS + login).
     location = /api/tls/legacy {

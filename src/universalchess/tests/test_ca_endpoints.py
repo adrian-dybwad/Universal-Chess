@@ -95,6 +95,19 @@ class TestCaInstallPage:
         assert resp.status_code == 200
         assert b"Install Certificate" in resp.data
 
+    def test_header_shows_the_app_knight_logo(self, client):
+        """The header shows the app's knight logo, not the Unicode knight character.
+
+        Why: the page is the first thing a new user sees from the board, and
+        the "&#9816;" glyph looked nothing like the app's logo. Failure: the
+        image is missing from the header, or the glyph is back.
+        """
+        body = client.get("/ca-install").data.decode()
+        header = body[body.index('<div class="logo">') : body.index("<h1>")]
+
+        assert '<img class="logo-icon" src="/icons/logo-full.png" alt=""' in header
+        assert "&#9816;" not in body
+
     def test_contains_platform_tabs(self, client):
         """The page must include platform-specific install instructions."""
         resp = client.get("/ca-install")
@@ -657,7 +670,7 @@ class TestNginxHttpBootstrap:
 
     @pytest.mark.parametrize(
         "path",
-        ["/ca-install", "/cert-cleanup", "/ca.pem", "/api/tls/legacy"],
+        ["/ca-install", "/cert-cleanup", "/ca.pem", "/api/tls/legacy", "/icons/logo-full.png"],
     )
     def test_bootstrap_path_is_proxied_over_http(self, path):
         """Each read-only bootstrap path must be served on port 80.
@@ -667,6 +680,8 @@ class TestNginxHttpBootstrap:
         classifies the probe as unavailable, and a browser that still trusts
         the old root sees the generic notice instead of the danger warning.
         ``/cert-cleanup`` is the banner's fix link and fails the same way.
+        ``/icons/logo-full.png`` is the install page's logo, which shows as a
+        broken image on exactly the devices that have no certificate yet.
         Regression: the location is missing and the path falls into the
         catch-all 301.
         """

@@ -30,7 +30,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   proven. The TLS oneshot also reloads nginx with `--no-block` so
   `Before=nginx` cannot deadlock `ExecStartPost`. Port 80 serves only
   read-only bootstrap paths (`/ca-install`, `/cert-cleanup`, `/ca.pem`,
-  `/api/tls/legacy`).
+  `/api/tls/legacy`, and the install page's logo, `/icons/logo-full.png`).
 
 - **Browsers that trusted only the old root stopped reaching an upgraded
   board**: once 443 served the new leaf, such a browser failed the TLS
@@ -1588,6 +1588,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   during startup, before the display exists to report it; they are now one.
 
 ### Changed
+
+- **The certificate install page shows the app's knight logo**: the header
+  of `/ca-install` showed the Unicode knight character, which looked nothing
+  like the app. It now shows the navbar's knight image. The page is served
+  over plain HTTP for devices that do not yet trust the board, so nginx's
+  port-80 listener now serves `/icons/logo-full.png` as well, instead of
+  redirecting it to HTTPS, where the image would fail to load on exactly
+  those devices.
 
 - **Three-color mode is offered only for glass with red ink**: The
   Three-color (red) switch was shown for Automatic and GDEY029T94, whose
