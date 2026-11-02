@@ -13,12 +13,17 @@ describe('LegacyCaBanner probe classification', () => {
   it.each([
     // Why: only a listener that is up and a completed fetch prove trust.
     // Regression: a failure read as trust, or trust read as a failure.
-    [{ hasProbeUrl: true, listenerUp: true, fetchOk: true }, 'trusted'],
-    [{ hasProbeUrl: true, listenerUp: true, fetchOk: false }, 'rejected'],
+    [{ hasProbeUrl: true, listenerUp: true, outcome: 'passed' }, 'trusted'],
+    [{ hasProbeUrl: true, listenerUp: true, outcome: 'failed' }, 'rejected'],
     // Why: with no probe URL or no listener the failure proves nothing.
     // Regression: 'rejected', which would hide every warning.
-    [{ hasProbeUrl: false, listenerUp: true, fetchOk: false }, 'unavailable'],
-    [{ hasProbeUrl: true, listenerUp: false, fetchOk: false }, 'unavailable'],
+    [{ hasProbeUrl: false, listenerUp: true, outcome: 'failed' }, 'unavailable'],
+    [{ hasProbeUrl: true, listenerUp: false, outcome: 'failed' }, 'unavailable'],
+    // Why: a check that never finished says nothing about trust; a browser
+    // rejects an untrusted certificate at once, so only a fast failure means
+    // rejected. Regression: 'rejected', which hides the general notice from a
+    // browser that may still trust the root.
+    [{ hasProbeUrl: true, listenerUp: true, outcome: 'timed-out' }, 'unavailable'],
   ] as const)('classifies %o as %s', (observed, expected) => {
     expect(classifyProbe(observed)).toBe(expected);
   });
@@ -32,22 +37,27 @@ describe('legacy CA bridge readiness', () => {
   it.each([
     // Why: once the switch happened there is nothing to get ready for.
     // Regression: switch controls shown after the switch.
-    [{ bridgeActive: false, hasReadyUrl: true, fetchOk: true }, 'inactive'],
+    [{ bridgeActive: false, hasReadyUrl: true, outcome: 'passed' }, 'inactive'],
     // Why: only a completed fetch to the new leaf proves this browser trusts it.
     // Regression: a browser that would be stranded is offered the switch.
-    [{ bridgeActive: true, hasReadyUrl: true, fetchOk: true }, 'ready'],
-    [{ bridgeActive: true, hasReadyUrl: true, fetchOk: false }, 'not-ready'],
+    [{ bridgeActive: true, hasReadyUrl: true, outcome: 'passed' }, 'ready'],
+    [{ bridgeActive: true, hasReadyUrl: true, outcome: 'failed' }, 'not-ready'],
     // Why: with no readiness URL (the page was opened by an address the leaf
     // does not cover) trust cannot be shown, so the switch must stay closed.
     // Regression: 'ready' without a successful fetch.
-    [{ bridgeActive: true, hasReadyUrl: false, fetchOk: false }, 'not-ready'],
+    [{ bridgeActive: true, hasReadyUrl: false, outcome: 'failed' }, 'not-ready'],
+    // Why: a readiness check that never finished proves neither trust nor
+    // rejection; after a switch back it told a browser that trusts the new
+    // leaf to install it. Regression: 'not-ready' (the orange install banner)
+    // or 'ready' (the switch offered without proof).
+    [{ bridgeActive: true, hasReadyUrl: true, outcome: 'timed-out' }, 'unknown'],
   ] as const)('classifies %o as %s', (observed, expected) => {
     expect(classifyBridge(observed)).toBe(expected);
   });
 });
 
 const PROBES = ['trusted', 'rejected', 'unavailable'] as const;
-const BRIDGES = ['inactive', 'ready', 'not-ready'] as const;
+const BRIDGES = ['inactive', 'ready', 'not-ready', 'unknown'] as const;
 const DISMISSED = [false, true] as const;
 const EVERY_INPUT = PROBES.flatMap((probe) =>
   BRIDGES.flatMap((bridge) => DISMISSED.map((noticeDismissed) => ({ probe, bridge, noticeDismissed }))),
@@ -71,6 +81,7 @@ describe('legacy CA banners', () => {
     // switch already happened.
     ['ready', 'danger-bridge'],
     ['not-ready', 'danger-bridge'],
+    ['unknown', 'danger-bridge'],
     ['inactive', 'danger'],
   ] as const)('a trusting browser with bridge %s gets the %s warning', (bridge, expected) => {
     expect(legacyCaBanners({ probe: 'trusted', bridge, noticeDismissed: false }).warning).toBe(expected);
@@ -81,6 +92,7 @@ describe('legacy CA banners', () => {
       DISMISSED.flatMap((noticeDismissed) => [
         [probe, noticeDismissed, 'ready', 'bridge-ready'] as const,
         [probe, noticeDismissed, 'not-ready', 'bridge-install'] as const,
+        [probe, noticeDismissed, 'unknown', 'none'] as const,
       ]),
     ),
   )(
@@ -88,8 +100,10 @@ describe('legacy CA banners', () => {
     (probe, noticeDismissed, bridge, expected) => {
       // Why: the green or orange banner carries the next step (install, or
       // switch), so the red warning sits above it and never replaces it.
+      // With readiness unknown neither step is proven, so neither shows.
       // Regression: the status banner dropped when the probe proves trust,
-      // or hidden by a dismissal.
+      // hidden by a dismissal, or an install or switch banner shown on a
+      // readiness check that never finished.
       expect(legacyCaBanners({ probe, bridge, noticeDismissed }).status).toBe(expected);
     },
   );

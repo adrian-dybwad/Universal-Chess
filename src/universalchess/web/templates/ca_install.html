@@ -375,27 +375,44 @@ sudo update-ca-trust</pre>
         var banner = document.getElementById('legacy-ca-banner');
         if (!banner || banner.getAttribute('data-has-removed') !== 'true') return;
 
+        // Mirrors web-app/src/utils/legacyCaProbe.ts and trustCheck.ts; this
+        // page is served over plain HTTP and cannot load the app bundle.
+        // Outcomes are 'passed', 'failed' (a prompt failure, which is how a
+        // browser refuses an untrusted certificate) or 'timed-out' (no evidence).
         function classifyProbe(observed) {
             if (!observed.hasProbeUrl || !observed.listenerUp) return 'unavailable';
-            return observed.fetchOk ? 'trusted' : 'rejected';
+            return { passed: 'trusted', failed: 'rejected', 'timed-out': 'unavailable' }[observed.outcome];
         }
-        // Mirrors web-app/src/utils/legacyCaProbe.ts; this page is served over
-        // plain HTTP and cannot load the app bundle.
         function classifyBridge(observed) {
             if (!observed.bridgeActive) return 'inactive';
-            return observed.hasReadyUrl && observed.fetchOk ? 'ready' : 'not-ready';
+            if (!observed.hasReadyUrl) return 'not-ready';
+            return { passed: 'ready', failed: 'not-ready', 'timed-out': 'unknown' }[observed.outcome];
         }
+        var BRIDGE_STATUS = { ready: 'bridge-ready', 'not-ready': 'bridge-install', unknown: 'none' };
         function legacyCaBanners(input) {
             var trusted = input.probe === 'trusted';
             if (input.bridge !== 'inactive') {
-                return {
-                    warning: trusted ? 'danger-bridge' : 'none',
-                    status: input.bridge === 'ready' ? 'bridge-ready' : 'bridge-install'
-                };
+                return { warning: trusted ? 'danger-bridge' : 'none', status: BRIDGE_STATUS[input.bridge] };
             }
             if (trusted) return { warning: 'danger', status: 'none' };
             var showNotice = input.probe === 'unavailable' && !input.noticeDismissed;
             return { warning: 'none', status: showNotice ? 'notice' : 'none' };
+        }
+        // Resolves to { outcome: 'answered', response } or { outcome: 'failed' }
+        // or { outcome: 'timed-out' }. A stalled attempt is retried once: after
+        // the board switches certificates the first connection to a check
+        // port has stalled past the timeout and passed on the next attempt.
+        function trustCheck(url, mode, attemptsLeft) {
+            var controller = new AbortController();
+            var timer = setTimeout(function() { controller.abort(); }, FETCH_TIMEOUT_MS);
+            return fetch(url, { mode: mode, cache: 'no-store', credentials: 'omit', signal: controller.signal })
+                .then(function(response) { return { outcome: 'answered', response: response }; })
+                .catch(function() { return { outcome: controller.signal.aborted ? 'timed-out' : 'failed' }; })
+                .finally(function() { clearTimeout(timer); })
+                .then(function(result) {
+                    var left = attemptsLeft === undefined ? 1 : attemptsLeft;
+                    return result.outcome === 'timed-out' && left > 0 ? trustCheck(url, mode, left - 1) : result;
+                });
         }
         function fetchWithTimeout(url, options) {
             var controller = new AbortController();
@@ -421,35 +438,36 @@ sudo update-ca-trust</pre>
         // no-cors: only whether the handshake completes matters, and the
         // empty 204 needs no CORS headers to be read as success.
         var readyCheck = bridgeActive && readyUrl
-            ? fetchWithTimeout(readyUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' })
-                .then(function() { return true; })
-                .catch(function() { return false; })
-            : Promise.resolve(false);
+            ? trustCheck(readyUrl, 'no-cors').then(function(result) {
+                return result.outcome === 'answered' ? 'passed' : result.outcome;
+            })
+            : Promise.resolve('failed');
 
         var probeCheck = fetchWithTimeout(statusUrl, { cache: 'no-store', headers: { Accept: 'application/json' } })
             .then(function(resp) { return resp.ok ? resp.json() : { probe_listening: false }; })
             .then(function(data) {
                 var listenerUp = data.probe_listening === true;
                 if (!probeUrl || !listenerUp) {
-                    return { listenerUp: listenerUp, fetchOk: false };
+                    return { listenerUp: listenerUp, outcome: 'failed' };
                 }
-                return fetchWithTimeout(probeUrl, { mode: 'cors', cache: 'no-store', credentials: 'omit' })
-                    .then(function(resp) { return { listenerUp: true, fetchOk: resp.status === 204 }; })
-                    .catch(function() { return { listenerUp: true, fetchOk: false }; });
+                return trustCheck(probeUrl, 'cors').then(function(result) {
+                    if (result.outcome !== 'answered') return { listenerUp: true, outcome: result.outcome };
+                    return { listenerUp: true, outcome: result.response.status === 204 ? 'passed' : 'failed' };
+                });
             })
-            .catch(function() { return { listenerUp: false, fetchOk: false }; });
+            .catch(function() { return { listenerUp: false, outcome: 'failed' }; });
 
         Promise.all([readyCheck, probeCheck]).then(function(results) {
             var banners = legacyCaBanners({
                 bridge: classifyBridge({
                     bridgeActive: bridgeActive,
                     hasReadyUrl: Boolean(readyUrl),
-                    fetchOk: results[0]
+                    outcome: results[0]
                 }),
                 probe: classifyProbe({
                     hasProbeUrl: Boolean(probeUrl),
                     listenerUp: results[1].listenerUp,
-                    fetchOk: results[1].fetchOk
+                    outcome: results[1].outcome
                 }),
                 noticeDismissed: noticeDismissed
             });

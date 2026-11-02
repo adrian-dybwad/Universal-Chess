@@ -14,9 +14,11 @@ import {
   classifyBridge,
   classifyProbe,
   legacyCaBanners,
+  type CheckOutcome,
   type StatusBanner,
   type TrustWarning,
 } from '../utils/legacyCaProbe';
+import { runTrustCheck, type TrustCheckResult } from '../utils/trustCheck';
 import { useAuthedAction } from './useAuthedAction';
 import './LegacyCaBanner.css';
 
@@ -36,7 +38,6 @@ type LegacyState = {
 type SwitchTarget = 'new' | 'old';
 type SwitchPhase = 'idle' | 'switching' | 'stalled';
 
-const FETCH_TIMEOUT_MS = 5000;
 const SWITCH_POLL_INTERVAL_MS = 1000;
 const SWITCH_TIMEOUT_MS = 30000;
 
@@ -55,18 +56,18 @@ const SWITCH_REQUEST = {
   },
 } satisfies Record<SwitchTarget, { path: string; confirm: string }>;
 
-/** The response when the fetch completes before the timeout; null on any failure. */
-async function fetchCompletes(url: string, mode: RequestMode): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    return await fetch(url, { mode, cache: 'no-store', credentials: 'omit', signal: controller.signal });
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
+/** Any answer proves the readiness handshake completed; no-cors hides its status. */
+function readinessOutcome(result: TrustCheckResult): CheckOutcome {
+  return result.outcome === 'answered' ? 'passed' : result.outcome;
 }
+
+/** Only the probe's own 204 proves trust; any other answer came from something else. */
+function probeOutcome(result: TrustCheckResult): CheckOutcome {
+  if (result.outcome !== 'answered') return result.outcome;
+  return result.response.status === 204 ? 'passed' : 'failed';
+}
+
+const NOT_RUN: TrustCheckResult = { outcome: 'failed' };
 
 async function loadState(): Promise<LegacyState | null> {
   const resp = await apiFetch('/api/tls/legacy');
@@ -108,9 +109,9 @@ export function LegacyCaBanner() {
 
         // no-cors: only whether the handshake completes matters for the
         // readiness check, and its empty 204 carries no CORS headers.
-        const [readyResp, probeResp] = await Promise.all([
-          data.bridge_active && data.ready_url ? fetchCompletes(data.ready_url, 'no-cors') : null,
-          data.probe_url && data.probe_listening ? fetchCompletes(data.probe_url, 'cors') : null,
+        const [readyResult, probeResult] = await Promise.all([
+          data.bridge_active && data.ready_url ? runTrustCheck(data.ready_url, 'no-cors') : NOT_RUN,
+          data.probe_url && data.probe_listening ? runTrustCheck(data.probe_url, 'cors') : NOT_RUN,
         ]);
         if (cancelled) return;
 
@@ -120,12 +121,12 @@ export function LegacyCaBanner() {
             bridge: classifyBridge({
               bridgeActive: data.bridge_active,
               hasReadyUrl: Boolean(data.ready_url),
-              fetchOk: readyResp !== null,
+              outcome: readinessOutcome(readyResult),
             }),
             probe: classifyProbe({
               hasProbeUrl: Boolean(data.probe_url),
               listenerUp: data.probe_listening,
-              fetchOk: probeResp?.status === 204,
+              outcome: probeOutcome(probeResult),
             }),
             noticeDismissed: data.notice_dismissed,
           }),

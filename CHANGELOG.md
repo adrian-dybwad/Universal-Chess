@@ -63,6 +63,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   board with a permission error. `deploy-to-pi.sh` runs the oneshot before
   testing the nginx site and exits 6 if it fails.
 
+- **A switch back could tell a ready browser to install the new certificate**:
+  the banner's two trust checks (`:8444/tls-ready` and `:8443/legacy-ca-probe`)
+  gave up after 5 seconds, and a check that gave up was read the same as one
+  the browser refused. After a switch back, the first connection to those ports
+  sometimes outlasted the 5 seconds, so a browser that trusts the new leaf got
+  the orange "Install the new certificate" banner, and the red warning was
+  missing, until a refresh. A check that times out is now retried once, and a
+  second timeout counts as no evidence: a stalled readiness check shows neither
+  the install banner nor the switch, and a stalled probe never shows the red
+  warning. A prompt failure, which is how a browser refuses an untrusted
+  certificate, still counts as a refusal. `/ca-install` applies the same rules.
+
 - **An unreachable board looked like a working app with nothing in it**: the
   service worker answered page loads network-first and fell back to its
   stored `index.html`, so a board that was off, or whose certificate the
