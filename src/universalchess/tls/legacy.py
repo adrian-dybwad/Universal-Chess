@@ -164,15 +164,16 @@ def delete_probe(ssl_dir: Path) -> None:
 
 @dataclass(frozen=True)
 class LegacyCaRemoval:
-    """The removed root and the owner's decisions about it.
+    """The removed root and the owner's decision about it.
 
     ``bridge_ended`` is False until the owner switches 443 to the new leaf.
     Records written before the bridge existed have no such key and load as
     False, which starts the bridge on boards that had already switched.
+    Records from builds with a board-wide notice dismissal also carry
+    ``notice_dismissed``; it is ignored on load and not written back.
     """
 
     record: LegacyCaRecord
-    notice_dismissed: bool
     bridge_ended: bool
 
 
@@ -184,7 +185,6 @@ def save_record(ssl_dir: Path, removal: LegacyCaRemoval) -> None:
                 "common_name": record.common_name,
                 "sha256": record.sha256,
                 "sha1": record.sha1,
-                "notice_dismissed": removal.notice_dismissed,
                 "bridge_ended": removal.bridge_ended,
             }
         )
@@ -204,7 +204,6 @@ def load_record(ssl_dir: Path) -> LegacyCaRemoval | None:
     )
     return LegacyCaRemoval(
         record=record,
-        notice_dismissed=bool(data["notice_dismissed"]),
         bridge_ended=bool(data.get("bridge_ended", False)),
     )
 

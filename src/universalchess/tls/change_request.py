@@ -32,7 +32,6 @@ class TlsChange(enum.Enum):
 
     END_BRIDGE = "end_bridge"
     RESUME_BRIDGE = "resume_bridge"
-    DISMISS_NOTICE = "dismiss_notice"
 
 
 def request_tls_change(config_dir: Path, change: TlsChange) -> None:

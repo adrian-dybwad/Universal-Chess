@@ -147,31 +147,24 @@
             font-size: 0.9rem;
             line-height: 1.5;
         }
-        .banner[data-variant="danger"],
-        .banner[data-variant="danger-bridge"] {
-            background: var(--danger-bg);
-            border: 1px solid var(--danger);
-            color: var(--text);
+        .banner { color: var(--text); }
+        .banner[data-variant="install"] {
+            background: var(--surface);
+            border: 1px solid var(--primary);
         }
-        .banner[data-variant="notice"],
-        .banner[data-variant="bridge-install"] {
+        .banner[data-variant="migrate"] {
             background: var(--notice-bg);
             border: 1px solid var(--notice);
-            color: var(--text);
         }
-        .banner[data-variant="bridge-ready"] {
+        .banner[data-variant="ready-to-switch"] {
             background: var(--surface);
             border: 1px solid var(--success);
-            color: var(--text);
+        }
+        .banner[data-variant="remove-old"] {
+            background: var(--danger-bg);
+            border: 1px solid var(--danger);
         }
         .banner a { color: inherit; font-weight: 600; }
-        /* The colon-separated SHA-256 has no break points; inline it overflowed. */
-        .legacy-fingerprint {
-            display: block;
-            margin-top: 0.5rem;
-            font-size: 0.8rem;
-            overflow-wrap: anywhere;
-        }
     </style>
 </head>
 <body>
@@ -188,51 +181,31 @@
              hidden
              data-probe-url="{{ legacy_probe_url }}"
              data-status-url="{{ legacy_status_url }}"
-             data-notice-dismissed="{{ 'true' if legacy_notice_dismissed else 'false' }}"
-             data-has-removed="{{ 'true' if legacy_removed else 'false' }}"
              data-bridge-active="{{ 'true' if bridge_active else 'false' }}"
              data-ready-url="{{ ready_url }}">
-            <div class="banner" data-variant="danger-bridge" role="alert" hidden>
-                <strong>This browser still trusts {% if legacy_common_name %}the old root certificate "{{ legacy_common_name }}"{% else %}the old root certificate this board used{% endif %}.</strong>
-                The board deleted that root and its private key when it upgraded.
-                The key was stored only on the board, so it could be misused only
-                by someone who had access to the board and copied it before then.
-                Until the board switches to its new certificate, it still uses a
-                certificate from that root, so remove the root from this browser
-                after the board switches. Removing it before then stops this
-                browser reaching the board.
-                <a href="/cert-cleanup">How to remove it</a>.
-                {% if legacy_sha256_display %}<span class="legacy-fingerprint">Fingerprint (SHA-256): <code>{{ legacy_sha256_display }}</code></span>{% endif %}
+            <div class="banner" data-variant="install" role="status" hidden>
+                <strong>This browser does not trust the board's certificate.</strong>
+                Install it with the steps below so the browser stops warning
+                about the connection to the board.
             </div>
-            <div class="banner" data-variant="bridge-install" hidden>
-                <strong>This board is moving to a new certificate.</strong>
-                Until it switches, it keeps using a certificate from its old root
-                so that browsers which trust only that root keep working.
-                Install the new certificate on this device with the steps below.
-                When every phone and computer that uses the board has it, switch
-                the board over from the banner on the board's web page.
+            <div class="banner" data-variant="migrate" role="status" hidden>
+                <strong>Install the board's new certificate.</strong>
+                This browser has only the board's old certificate, which the
+                board is replacing. Install the new one with the steps below to
+                keep a secure connection to the board.
             </div>
-            <div class="banner" data-variant="bridge-ready" hidden>
-                <strong>This browser trusts the board's new certificate.</strong>
-                It will keep working after the board switches. Install the
-                certificate on every other phone and computer that uses the board,
-                then switch the board over from the banner on the board's web page.
+            <div class="banner" data-variant="ready-to-switch" role="status" hidden>
+                <strong>This browser trusts the new certificate.</strong>
+                After the board switches, browsers without the new certificate
+                will be unable to connect until it is installed from this page.
+                Switch the board from the banner in Universal Chess.
             </div>
-            <div class="banner" data-variant="danger" role="alert" hidden>
-                <strong>This browser still trusts {% if legacy_common_name %}the old root certificate "{{ legacy_common_name }}"{% else %}the old root certificate this board used{% endif %}.</strong>
-                The board deleted that root and its private key when it upgraded.
-                The key was stored only on the board, so it could be misused only
-                by someone who had access to the board and copied it before then.
-                Remove the root from this browser so that a copy can never be
-                used to impersonate websites here.
-                <a href="/cert-cleanup">Remove it now</a>.
-                {% if legacy_sha256_display %}<span class="legacy-fingerprint">Fingerprint (SHA-256): <code>{{ legacy_sha256_display }}</code></span>{% endif %}
-            </div>
-            <div class="banner" data-variant="notice" hidden>
-                <strong>This board used to have {% if legacy_common_name %}the old root certificate "{{ legacy_common_name }}"{% else %}the old root certificate this board used{% endif %}.</strong>
-                If you installed it on any phone or computer, remove it there.
-                <a href="/cert-cleanup">How to remove it</a>.
-                {% if legacy_sha256_display %}<span class="legacy-fingerprint">Fingerprint (SHA-256): <code>{{ legacy_sha256_display }}</code></span>{% endif %}
+            <div class="banner" data-variant="remove-old" role="alert" hidden>
+                <strong>Remove an old certificate from this device.</strong>
+                {% if legacy_common_name %}Before its update, the board used a certificate called "{{ legacy_common_name }}", and this device still trusts it.{% else %}Before its update, the board used a certificate that this device still trusts.{% endif %}
+                Anyone who copied it from the board could use it to make fake
+                websites look genuine on this device.
+                <a href="/cert-cleanup">Remove it</a>
             </div>
         </div>
 
@@ -373,7 +346,7 @@ sudo update-ca-trust</pre>
     (function legacyCaBanner() {
         var FETCH_TIMEOUT_MS = 5000;
         var banner = document.getElementById('legacy-ca-banner');
-        if (!banner || banner.getAttribute('data-has-removed') !== 'true') return;
+        if (!banner) return;
 
         // Mirrors web-app/src/utils/legacyCaProbe.ts and trustCheck.ts; this
         // page is served over plain HTTP and cannot load the app bundle.
@@ -383,20 +356,15 @@ sudo update-ca-trust</pre>
             if (!observed.hasProbeUrl || !observed.listenerUp) return 'unavailable';
             return { passed: 'trusted', failed: 'rejected', 'timed-out': 'unavailable' }[observed.outcome];
         }
-        function classifyBridge(observed) {
-            if (!observed.bridgeActive) return 'inactive';
-            if (!observed.hasReadyUrl) return 'not-ready';
-            return { passed: 'ready', failed: 'not-ready', 'timed-out': 'unknown' }[observed.outcome];
+        function classifyNewLeaf(observed) {
+            if (!observed.hasReadyUrl) return 'unknown';
+            return { passed: 'trusted', failed: 'rejected', 'timed-out': 'unknown' }[observed.outcome];
         }
-        var BRIDGE_STATUS = { ready: 'bridge-ready', 'not-ready': 'bridge-install', unknown: 'none' };
-        function legacyCaBanners(input) {
-            var trusted = input.probe === 'trusted';
-            if (input.bridge !== 'inactive') {
-                return { warning: trusted ? 'danger-bridge' : 'none', status: BRIDGE_STATUS[input.bridge] };
-            }
-            if (trusted) return { warning: 'danger', status: 'none' };
-            var showNotice = input.probe === 'unavailable' && !input.noticeDismissed;
-            return { warning: 'none', status: showNotice ? 'notice' : 'none' };
+        function certificateBanner(input) {
+            var trustsOldRoot = input.oldRoot === 'trusted';
+            if (input.newLeaf === 'rejected') return trustsOldRoot ? 'migrate' : 'install';
+            if (input.bridgeActive) return input.newLeaf === 'trusted' ? 'ready-to-switch' : 'none';
+            return trustsOldRoot ? 'remove-old' : 'none';
         }
         // Resolves to { outcome: 'answered', response } or { outcome: 'failed' }
         // or { outcome: 'timed-out' }. A stalled attempt is retried once: after
@@ -430,14 +398,13 @@ sudo update-ca-trust</pre>
         }
 
         var probeUrl = banner.getAttribute('data-probe-url');
-        var noticeDismissed = banner.getAttribute('data-notice-dismissed') === 'true';
         var statusUrl = banner.getAttribute('data-status-url');
         var bridgeActive = banner.getAttribute('data-bridge-active') === 'true';
         var readyUrl = banner.getAttribute('data-ready-url');
 
         // no-cors: only whether the handshake completes matters, and the
         // empty 204 needs no CORS headers to be read as success.
-        var readyCheck = bridgeActive && readyUrl
+        var readyCheck = readyUrl
             ? trustCheck(readyUrl, 'no-cors').then(function(result) {
                 return result.outcome === 'answered' ? 'passed' : result.outcome;
             })
@@ -458,21 +425,15 @@ sudo update-ca-trust</pre>
             .catch(function() { return { listenerUp: false, outcome: 'failed' }; });
 
         Promise.all([readyCheck, probeCheck]).then(function(results) {
-            var banners = legacyCaBanners({
-                bridge: classifyBridge({
-                    bridgeActive: bridgeActive,
-                    hasReadyUrl: Boolean(readyUrl),
-                    outcome: results[0]
-                }),
-                probe: classifyProbe({
+            show(certificateBanner({
+                oldRoot: classifyProbe({
                     hasProbeUrl: Boolean(probeUrl),
                     listenerUp: results[1].listenerUp,
                     outcome: results[1].outcome
                 }),
-                noticeDismissed: noticeDismissed
-            });
-            show(banners.warning);
-            show(banners.status);
+                newLeaf: classifyNewLeaf({ hasReadyUrl: Boolean(readyUrl), outcome: results[0] }),
+                bridgeActive: bridgeActive
+            }));
         });
     })();
     </script>

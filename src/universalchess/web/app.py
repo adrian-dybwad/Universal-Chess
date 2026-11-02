@@ -7656,9 +7656,14 @@ def _legacy_status(manager):
     """Return ``(state, probe_url, ready_url)`` for the name this request used.
 
     ``probe_url`` is None when no live probe covers the request's Host, and
-    ``ready_url`` is None outside the bridge or when the leaf does not cover
-    it; a check against an uncovered name always fails, which would read as
-    "not trusted".
+    ``ready_url`` is None when the leaf does not cover it; a check against an
+    uncovered name always fails, which would read as "not trusted".
+
+    ``ready_url`` is reported in every state, not only during the bridge:
+    after the switch, a page loaded over 443 does not prove the browser trusts
+    the leaf (the user may have clicked through the warning), and the banner
+    needs that answer to tell an install or migrate case from a finished one.
+    The install page gates its own readiness check on ``bridge_active``.
     """
     from universalchess.tls import DEFAULT_PROBE_PORT, probe_url_for, ready_url_for
 
@@ -7670,7 +7675,7 @@ def _legacy_status(manager):
             manager.legacy_probe_names(),
             port=DEFAULT_PROBE_PORT,
         )
-    ready_url = ready_url_for(request.host, manager.leaf_names()) if state.bridge_active else None
+    ready_url = ready_url_for(request.host, manager.leaf_names())
     return state, probe_url, ready_url
 
 
@@ -7684,7 +7689,6 @@ def _legacy_page_context():
         "legacy_removed": removed is not None,
         "legacy_common_name": removed.common_name if removed else None,
         "legacy_sha256_display": removed.sha256_display if removed else None,
-        "legacy_notice_dismissed": state.legacy_notice_dismissed,
         "legacy_probe_url": probe_url or "",
         "legacy_status_url": "/api/tls/legacy",
         "legacy_probe_listening": is_probe_listening(),
@@ -7798,8 +7802,9 @@ def api_tls_legacy_state():
     the probe fetch itself proves whether the old root is still trusted.
 
     If the probe certificate is on disk but the listener is not up (e.g. TLS
-    oneshot finished after this process started), start it here so the danger
-    banner can actually test trust instead of falling back to the amber notice.
+    oneshot finished after this process started), start it here so the banner
+    can actually test trust; without a listener the probe proves nothing, and a
+    browser that still trusts the old root is never told to remove it.
     """
     from universalchess.tls import is_probe_listening, start_legacy_probe_server
 
@@ -7820,7 +7825,6 @@ def api_tls_legacy_state():
             "sha256": removed.sha256 if removed else None,
             "sha256_display": removed.sha256_display if removed else None,
             "sha1": removed.sha1 if removed else None,
-            "notice_dismissed": state.legacy_notice_dismissed,
             "probe_url": probe_url,
             "probe_listening": is_probe_listening(),
             "bridge_active": state.bridge_active,
@@ -7915,22 +7919,9 @@ def api_tls_legacy_switch_back():
     return _queue_tls_change(TlsChange.RESUME_BRIDGE)
 
 
-@app.route("/api/tls/legacy/dismiss", methods=["POST"])
-@requires_auth
-def api_tls_legacy_dismiss():
-    """Dismiss the general 'remove the old CA' notice for every visitor.
-
-    Authenticated because it silences a device-wide security notice. The danger
-    banner (probe proves this browser still trusts the root) ignores dismissal.
-    """
-    from universalchess.tls import TlsChange
-
-    return _queue_tls_change(TlsChange.DISMISS_NOTICE)
-
-
 # Start the legacy-CA probe listener when a probe certificate is on disk. Failures
 # must not block the app, but an unreadable probe key is a real misconfiguration
-# (danger banner becomes the soft "if you installed" notice), so log a warning.
+# (the "remove the old certificate" warning can never show), so log a warning.
 try:
     from universalchess.tls import CertManager as _TlsCertManager
     from universalchess.tls import start_legacy_probe_server as _start_legacy_probe

@@ -132,7 +132,7 @@ server {
     }
 
     # Read-only only: plain HTTP has no integrity, so nothing here may change
-    # device state (dismissing the legacy notice is HTTPS + login).
+    # device state (switching certificates is HTTPS + login).
     location = /api/tls/legacy {
         proxy_pass http://127.0.0.1:5000;
         proxy_set_header Host $host;

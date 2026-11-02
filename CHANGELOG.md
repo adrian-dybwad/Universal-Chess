@@ -26,13 +26,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   banner warn browsers that still trust the retired root and give per-OS
   removal steps. mkcert is no longer a package dependency. The probe key is
   owned by the config user so the web process can listen on `:8443`; a
-  root-only key left `probe_listening` false and showed the soft "if you
-  installed it" notice instead of proving trust. The TLS oneshot also
-  reloads nginx with `--no-block` so `Before=nginx` cannot deadlock
-  `ExecStartPost`. Port 80 serves only read-only bootstrap paths
-  (`/ca-install`, `/cert-cleanup`, `/ca.pem`, `/api/tls/legacy`); dismissing
-  the general notice is HTTPS-only and requires a login, because it hides a
-  device-wide security notice.
+  root-only key left `probe_listening` false, so trust could never be
+  proven. The TLS oneshot also reloads nginx with `--no-block` so
+  `Before=nginx` cannot deadlock `ExecStartPost`. Port 80 serves only
+  read-only bootstrap paths (`/ca-install`, `/cert-cleanup`, `/ca.pem`,
+  `/api/tls/legacy`).
 
 - **Browsers that trusted only the old root stopped reaching an upgraded
   board**: once 443 served the new leaf, such a browser failed the TLS
@@ -43,25 +41,45 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   certificate that root signed until the owner switches. nginx loads
   `ssl/served.pem` / `served-key.pem`, links the TLS oneshot points at the
   probe during this bridge and at `server.pem` afterwards. The new leaf is
-  served on `:8444` (`/tls-ready`, an empty 204) so the banner can show
-  whether this browser already trusts it: "install the new certificate"
-  until it does, then a confirmed, logged-in "Switch to the new certificate",
-  after which the page reloads. The old-root trust probe runs during the
-  bridge too, and a browser it reaches gets a red warning above that banner;
-  the warning says to remove the root after the switch, because removing it
-  sooner would cut that browser off from the board. After the switch a
-  trusting browser sees only the red "Remove it now" warning. A
-  switch made before every device was ready can be undone with "Switch back"
-  while the probe is valid. The bridge also ends when the probe expires or a
-  rename leaves its names behind; the probe is kept until it expires, so the
-  trust check keeps warning. Boards upgraded by earlier 2.0 nightlies start
-  the bridge, which reconnects their stranded browsers. Fresh installs never
-  had the root and serve the new leaf from the start. Switching, switching
-  back and dismissing are queued as `config/tls-request.json` and applied by
-  the root oneshot, which `universal-chess-tls.path` starts; the web process
-  previously wrote the root-owned record directly, so dismissing failed on a
-  board with a permission error. `deploy-to-pi.sh` runs the oneshot before
-  testing the nginx site and exits 6 if it fails.
+  served on `:8444` (`/tls-ready`, an empty 204) so the certificate banner
+  can show whether this browser already trusts it; switching is confirmed,
+  needs a login, and reloads the page. A switch made before every device was
+  ready can be undone, marked not recommended, while the probe is valid. The
+  bridge also ends when the probe expires or a rename leaves its names
+  behind; the probe is kept until it expires, so the trust check keeps
+  warning. Boards upgraded by earlier 2.0 nightlies start the bridge, which
+  reconnects their stranded browsers. Fresh installs never had the root and
+  serve the new leaf from the start. Switching and switching back are queued
+  as `config/tls-request.json` and applied by the root oneshot, which
+  `universal-chess-tls.path` starts; the web process previously wrote the
+  root-owned record directly, which failed on a board with a permission
+  error. `deploy-to-pi.sh` runs the oneshot before testing the nginx site and
+  exits 6 if it fails.
+
+- **The certificate banners were hard to follow**: the app showed up to two
+  banners at once, a red warning above a green or orange one, and led with
+  "This browser still trusts the old root certificate", two sentences about
+  private keys, and a 64-character fingerprint before saying what to do.
+  "Switch back" sat beside the red warning as if it were its answer, and an
+  amber "if you installed it" notice, which a login could dismiss for every
+  visitor, appeared whenever the probe proved nothing. The app and
+  `/ca-install` now show one banner, chosen from whether this browser trusts
+  the old root (`:8443`) and the new certificate (`:8444`), and whether the
+  board still serves the old certificate. A browser that trusts neither gets
+  "Install the certificate", linking to the board's plain-HTTP install page,
+  which it can dismiss for itself; this applies on fresh boards too. One with
+  only the old root gets an orange "Install the new certificate". One that
+  trusts the new certificate while the board still serves the old one gets a
+  green banner saying that browsers without the new certificate will be
+  unable to connect after the switch, with the switch button. After the
+  switch, one that still trusts the old root gets a red "Remove an old
+  certificate from this device", naming it, with a "Remove it" button to the
+  removal steps and a "Switch back to the old certificate (not recommended)"
+  link. The fingerprint is on the removal page only. `/api/tls/legacy` now
+  reports the `:8444` address after the switch too, because a page that
+  loaded over 443 does not prove trust: the browser's warning may have been
+  clicked through. The board-wide dismissal, `POST /api/tls/legacy/dismiss`,
+  is removed; a dismissal queued by an earlier build is discarded.
 
 - **A switch back could tell a ready browser to install the new certificate**:
   the banner's two trust checks (`:8444/tls-ready` and `:8443/legacy-ca-probe`)
@@ -86,7 +104,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   idle connection is closed after 30 seconds.
 
 - **The page reloaded before the board had switched certificates**: after
-  "Switch to the new certificate" or "Switch back", the banner reloaded the
+  switching to the new certificate or back, the banner reloaded the
   page as soon as `/api/tls/legacy` reported the new state. The TLS oneshot
   writes that state about half a second before nginx finishes reloading, so
   the reloaded page could still get the certificate being left. A new

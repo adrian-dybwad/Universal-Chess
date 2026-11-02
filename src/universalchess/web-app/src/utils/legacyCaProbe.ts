@@ -1,31 +1,31 @@
 /**
- * Decide which legacy-CA banners a browser sees from the trust checks' outcomes.
+ * Decide which certificate banner a browser sees from its two trust checks.
  *
- * A failed probe fetch is ambiguous: the browser rejected the old root's
- * certificate, or nothing was listening. Only a listener that is up and a probe
- * URL that covers this host make a failure mean "rejected"; anything else is
- * "unavailable", which shows the general notice instead of an all-clear.
+ * The old-root probe (:8443) serves a certificate signed by the board's old
+ * mkcert root; the readiness check (:8444) always serves the new leaf. With
+ * whether the board still serves the old root's certificate on 443 (the
+ * bridge), they select one of four cases:
  *
- * There are two slots. The red warning appears whenever the probe proves this
- * browser trusts the old root, during the bridge too, and is never hidden by
- * dismissal. The status banner carries the next step. During the bridge the
- * board serves the old root's certificate on 443, so the red warning says to
- * remove the root after the switch (removing it first cuts this browser off),
- * and the status banner guides installing the new certificate and switching.
- * After the bridge a trusting browser sees only the red warning. A check that
- * timed out is not evidence either way, so it never produces a red warning,
- * an install banner, or the switch.
- * ca_install.html mirrors this logic, because it is served over plain HTTP and
- * cannot load the app bundle.
+ *   install          trusts neither: install the certificate (dismissable)
+ *   migrate          old root only: install the new certificate
+ *   ready-to-switch  new certificate trusted during the bridge: switch
+ *   remove-old       switched, old root still trusted: remove it
+ *
+ * "Remove the old root" is never shown during the bridge, where removing it
+ * cuts this browser off, nor to a browser without the new certificate, which
+ * it would leave trusting nothing.
+ *
+ * A failed probe fetch is ambiguous: the browser rejected the certificate, or
+ * nothing was listening. Only a listener that is up and a probe URL that
+ * covers this host make a failure mean "rejected". A check that timed out is
+ * not evidence either way.
  */
 
 export type ProbeResult = 'trusted' | 'rejected' | 'unavailable';
 
-export type BridgeReadiness = 'inactive' | 'ready' | 'not-ready' | 'unknown';
+export type NewLeafTrust = 'trusted' | 'rejected' | 'unknown';
 
-export type TrustWarning = 'danger' | 'danger-bridge' | 'none';
-
-export type StatusBanner = 'bridge-ready' | 'bridge-install' | 'notice' | 'none';
+export type CertificateBanner = 'install' | 'migrate' | 'ready-to-switch' | 'remove-old' | 'none';
 
 /**
  * How a trust check ended. ``failed`` is a prompt failure, which is how a
@@ -49,41 +49,27 @@ export function classifyProbe(observed: {
 }
 
 /**
- * Only a completed fetch of the new leaf's readiness URL shows this browser is
- * ready; one that timed out leaves readiness ``unknown``, so neither the
- * install banner nor the switch is shown on it.
+ * Only a completed fetch of the new leaf's readiness URL proves trust. Without
+ * a URL nothing was checked, and a timed-out check proves nothing, so both
+ * are ``unknown``.
  */
-export function classifyBridge(observed: {
-  bridgeActive: boolean;
-  hasReadyUrl: boolean;
-  outcome: CheckOutcome;
-}): BridgeReadiness {
-  if (!observed.bridgeActive) return 'inactive';
-  if (!observed.hasReadyUrl) return 'not-ready';
+export function classifyNewLeaf(observed: { hasReadyUrl: boolean; outcome: CheckOutcome }): NewLeafTrust {
+  if (!observed.hasReadyUrl) return 'unknown';
   const byOutcome = {
-    passed: 'ready',
-    failed: 'not-ready',
+    passed: 'trusted',
+    failed: 'rejected',
     'timed-out': 'unknown',
-  } satisfies Record<CheckOutcome, BridgeReadiness>;
+  } satisfies Record<CheckOutcome, NewLeafTrust>;
   return byOutcome[observed.outcome];
 }
 
-const BRIDGE_STATUS = {
-  ready: 'bridge-ready',
-  'not-ready': 'bridge-install',
-  unknown: 'none',
-} satisfies Record<Exclude<BridgeReadiness, 'inactive'>, StatusBanner>;
-
-export function legacyCaBanners(input: {
-  probe: ProbeResult;
-  noticeDismissed: boolean;
-  bridge: BridgeReadiness;
-}): { warning: TrustWarning; status: StatusBanner } {
-  const trusted = input.probe === 'trusted';
-  if (input.bridge !== 'inactive') {
-    return { warning: trusted ? 'danger-bridge' : 'none', status: BRIDGE_STATUS[input.bridge] };
-  }
-  if (trusted) return { warning: 'danger', status: 'none' };
-  const showNotice = input.probe === 'unavailable' && !input.noticeDismissed;
-  return { warning: 'none', status: showNotice ? 'notice' : 'none' };
+export function certificateBanner(input: {
+  oldRoot: ProbeResult;
+  newLeaf: NewLeafTrust;
+  bridgeActive: boolean;
+}): CertificateBanner {
+  const trustsOldRoot = input.oldRoot === 'trusted';
+  if (input.newLeaf === 'rejected') return trustsOldRoot ? 'migrate' : 'install';
+  if (input.bridgeActive) return input.newLeaf === 'trusted' ? 'ready-to-switch' : 'none';
+  return trustsOldRoot ? 'remove-old' : 'none';
 }

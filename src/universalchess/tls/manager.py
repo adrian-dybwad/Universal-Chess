@@ -51,7 +51,6 @@ SERVED_KEY_FILENAME = "served-key.pem"
 _CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
     TlsChange.END_BRIDGE: {"bridge_ended": True},
     TlsChange.RESUME_BRIDGE: {"bridge_ended": False},
-    TlsChange.DISMISS_NOTICE: {"notice_dismissed": True},
 }
 SIGNER_VERSION = "self-signed-leaf-v3"
 MARKER_FILENAME = ".signer-version"
@@ -87,7 +86,6 @@ class CertState:
     not_after: datetime.datetime | None
     removed_legacy_ca: LegacyCaRecord | None
     legacy_probe_not_after: datetime.datetime | None
-    legacy_notice_dismissed: bool
     bridge_active: bool
     # The owner switched, and a switch back would serve the probe again.
     bridge_resumable: bool
@@ -162,7 +160,6 @@ class CertManager:
             not_after=cert.not_valid_after_utc if cert else None,
             removed_legacy_ca=removal.record if removal else None,
             legacy_probe_not_after=probe.not_valid_after_utc if probe else None,
-            legacy_notice_dismissed=removal.notice_dismissed if removal else False,
             bridge_active=self._bridge_active(now),
             bridge_resumable=self._bridge_resumable(now),
         )
@@ -283,7 +280,7 @@ class CertManager:
         if legacy.load_record(ssl_dir) is None:
             legacy.save_record(
                 ssl_dir,
-                LegacyCaRemoval(record=root.record, notice_dismissed=False, bridge_ended=False),
+                LegacyCaRemoval(record=root.record, bridge_ended=False),
             )
             if root.can_sign_probe(now):
                 legacy.write_probe(ssl_dir, root, self._san(), now=now)

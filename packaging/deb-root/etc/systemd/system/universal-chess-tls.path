@@ -7,8 +7,8 @@ Description=Rerun the Universal Chess TLS oneshot on a rename or an owner's requ
 # which reissues the certificate for the new <hostname>.local and reloads
 # nginx -- so a rename takes effect immediately, without waiting for a reboot.
 PathChanged=/etc/hostname
-# The web process (unprivileged) writes this file to switch certificates or
-# dismiss the legacy notice; the root oneshot applies and deletes it.
+# The web process (unprivileged) writes this file to switch certificates;
+# the root oneshot applies and deletes it.
 # PathExists retriggers while the file exists, so a request written while the
 # oneshot is already running is still applied.
 PathExists=/opt/universalchess/config/tls-request.json

@@ -399,20 +399,23 @@ class TestLegacyBridge:
         assert CertManager(upgraded_board).state().bridge_active is True
         assert _record_json(ssl_dir)["bridge_ended"] is False
 
-    def test_dismiss_request_is_applied_by_the_oneshot(self, upgraded_board):
-        """A dismiss request sets notice_dismissed in the root-owned record.
+    def test_record_from_a_build_with_the_board_wide_dismissal_still_loads(self, upgraded_board):
+        """A record that still carries ``notice_dismissed`` loads, and the flag is dropped.
 
-        Why: the record lives in root-owned ssl/, which the web process (the
-        config owner) cannot write, so dismissing directly failed on a board.
-        Regression: the flag stays false, or the bridge state changes with it.
+        Why: upgraded boards hold records written while the board-wide
+        dismissal existed. Failure: a KeyError or TypeError that stops the
+        oneshot (nginx keeps a stale link), or the flag written back.
         """
-        tls.request_tls_change(upgraded_board, tls.TlsChange.DISMISS_NOTICE)
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        record = _record_json(ssl_dir)
+        record["notice_dismissed"] = True
+        (ssl_dir / tls_legacy.LEGACY_CA_RECORD_FILENAME).write_text(json.dumps(record))
+
+        tls.request_tls_change(upgraded_board, tls.TlsChange.END_BRIDGE)
         tls.ensure_certificates(upgraded_board)
 
-        state = CertManager(upgraded_board).state()
-        assert state.legacy_notice_dismissed is True
-        assert state.bridge_active is True
-        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
+        assert CertManager(upgraded_board).state().bridge_active is False
+        assert "notice_dismissed" not in _record_json(ssl_dir)
 
     def test_hostname_change_ends_the_bridge_and_keeps_the_warning(
         self, upgraded_board, monkeypatch
@@ -476,25 +479,33 @@ class TestLegacyBridge:
 
     @pytest.mark.parametrize(
         "content",
-        ["not json", '{"action": "delete_everything"}', "[]", '{"action": 7}'],
-        ids=["not-json", "unknown-action", "not-an-object", "action-not-a-string"],
+        [
+            "not json",
+            '{"action": "delete_everything"}',
+            "[]",
+            '{"action": 7}',
+            '{"action": "dismiss_notice"}',
+        ],
+        ids=["not-json", "unknown-action", "not-an-object", "action-not-a-string", "retired-dismiss"],
     )
     def test_malformed_request_is_discarded_without_effect(self, upgraded_board, content):
         """A request the oneshot cannot read changes nothing and is removed.
 
         Why: the file is writable by the unprivileged config owner and read
-        by root, so only the three known actions may have any effect; leaving
-        it would retrigger the path unit indefinitely. Regression: an
-        exception (the oneshot fails and nginx keeps a stale link), a state
+        by root, so only the two known actions may have any effect; leaving
+        it would retrigger the path unit indefinitely. ``dismiss_notice`` is
+        what an earlier build queued for the board-wide dismissal. Regression:
+        an exception (the oneshot fails and nginx keeps a stale link), a state
         change, or the file still present.
         """
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        record_before = _record_json(ssl_dir)
         (upgraded_board / tls.TLS_REQUEST_FILENAME).write_text(content)
 
         tls.ensure_certificates(upgraded_board)
 
-        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
         assert _served(ssl_dir) == PROBE_FILES
-        assert CertManager(upgraded_board).state().legacy_notice_dismissed is False
+        assert _record_json(ssl_dir) == record_before
         assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
 
     def test_request_symlink_is_not_followed(self, upgraded_board, tmp_path_factory):

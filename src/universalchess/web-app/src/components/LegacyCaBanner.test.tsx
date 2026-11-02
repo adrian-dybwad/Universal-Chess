@@ -4,20 +4,20 @@ import { act, fireEvent, render, screen, cleanup } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest';
 
 /**
- * Guards which legacy-CA banners the app shows from the board's state and the
- * browser's two trust checks.
+ * Guards which certificate banner the app shows, from the board's state and
+ * the browser's two trust checks: the old root (probe on :8443) and the new
+ * certificate (readiness check on :8444).
  *
- * A browser that trusts the board's old root must always get the red warning.
- * The banner used to skip the trust probe during the bridge and show only the
- * green or orange bridge banner, so a browser that trusted the old root was
- * never told so until after the switch. How a regression manifests: no red
- * alert mid-bridge for a browser the probe reaches, a second red alert after
- * the bridge, or the red alert below the bridge banner.
+ * One banner at a time, for one of four cases:
+ *   1. trusts neither: install the certificate (dismissable, this browser);
+ *   2. old root only: migrate to the new certificate (orange);
+ *   3. both, board still on the old certificate: ready to switch (green);
+ *   4. switched, old root still trusted: remove it (red), with a
+ *      "not recommended" way back.
  *
- * A check that times out proves nothing. After a switch back, the first
+ * A check that times out proves nothing: after a switch back, the first
  * connections to the check ports sometimes outlasted the timeout, and the
- * banner read that as "this browser does not trust the new certificate" and
- * showed the orange install banner to a browser that trusts it.
+ * banner told a browser that trusts the new certificate to install it.
  *
  * After a switch the page must reload only once 443 presents the target
  * certificate; reloading on the record change raced nginx's reload.
@@ -25,6 +25,7 @@ import '@testing-library/jest-dom/vitest';
 
 const PROBE_URL = 'https://dgt.local:8443/legacy-ca-probe';
 const READY_URL = 'https://dgt.local:8444/tls-ready';
+const HTTP_INDEX = `http://${window.location.hostname}/`;
 
 const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
@@ -44,7 +45,8 @@ import { SWITCH_POLL_INTERVAL_MS } from '../utils/tlsSwitch';
  */
 type CheckBehaviour = 'pass' | 'fail' | 'hang' | 'hang-once';
 
-type Checks = { bridgeActive: boolean; probe: CheckBehaviour; ready: CheckBehaviour };
+type Board = { bridgeActive: boolean; hadOldRoot?: boolean; bridgeResumable?: boolean };
+type Checks = Board & { probe: CheckBehaviour; ready: CheckBehaviour };
 
 const PASSING_RESPONSE = {
   [PROBE_URL]: () => new Response(null, { status: 204 }),
@@ -58,26 +60,24 @@ function hangUntilAborted(signal: AbortSignal | null | undefined): Promise<Respo
   });
 }
 
-function boardState(bridgeActive: boolean) {
+/** ``/api/tls/legacy`` for a board; a board that never had the old root has no probe. */
+function boardState({ bridgeActive, hadOldRoot = true, bridgeResumable = !bridgeActive }: Board) {
   return {
-    removed: true,
-    common_name: 'mkcert root@DGT-64-ZERO-2W',
-    sha256_display: 'AA:BB',
-    notice_dismissed: false,
-    probe_url: PROBE_URL,
-    probe_listening: true,
+    removed: hadOldRoot,
+    common_name: hadOldRoot ? 'mkcert root@DGT-64-ZERO-2W' : null,
+    sha256_display: hadOldRoot ? 'AA:BB' : null,
+    probe_url: hadOldRoot ? PROBE_URL : null,
+    probe_listening: hadOldRoot,
     bridge_active: bridgeActive,
-    bridge_resumable: false,
-    ready_url: bridgeActive ? READY_URL : null,
+    bridge_resumable: hadOldRoot && bridgeResumable,
+    ready_url: READY_URL,
     cleanup_path: '/cert-cleanup',
   };
 }
 
 /** Answer the state request and the two trust checks the way ``checks`` describes. */
 function arrange(checks: Checks): void {
-  apiFetchMock.mockResolvedValue(
-    new Response(JSON.stringify(boardState(checks.bridgeActive)), { status: 200 }),
-  );
+  apiFetchMock.mockResolvedValue(new Response(JSON.stringify(boardState(checks)), { status: 200 }));
   stubTrustChecks(checks);
 }
 
@@ -106,8 +106,14 @@ async function runChecksPastEveryTimeout(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(TRUST_CHECK_TIMEOUT_MS * ATTEMPTS_PER_CHECK));
 }
 
+/** Every banner on screen; the four cases use ``alert`` (red) or ``status``. */
+function banners(): HTMLElement[] {
+  return [...screen.queryAllByRole('alert'), ...screen.queryAllByRole('status')];
+}
+
 beforeEach(() => {
   apiFetchMock.mockReset();
+  window.localStorage.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
@@ -119,91 +125,127 @@ afterEach(() => {
 
 describe('LegacyCaBanner', () => {
   it.each([
-    ['pass', /switch to the new certificate/i],
-    ['fail', /install the new certificate/i],
-  ] as const)(
-    'mid-bridge (ready=%s), puts the red warning above the bridge banner for a trusting browser',
-    async (ready, statusText) => {
-      // Why: the exact gap reported, where the bridge banner was the only one.
-      // Failure: no alert (the probe was not run mid-bridge), the alert says
-      // "Remove it now" (which would cut this browser off before the switch),
-      // or the alert comes after the bridge banner.
-      arrange({ bridgeActive: true, probe: 'pass', ready });
-      render(<LegacyCaBanner />);
-
-      const status = await screen.findByRole('status');
-      expect(status).toHaveTextContent(statusText);
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0]).toHaveTextContent(/still trusts the old root certificate "mkcert root@DGT-64-ZERO-2W"/i);
-      expect(alerts[0]).toHaveTextContent(/after the board switches/i);
-      expect(alerts[0]).not.toHaveTextContent(/remove it now/i);
-      expect(alerts[0].compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    },
-  );
-
-  it('mid-bridge, shows only the bridge banner for a browser that rejects the old root', async () => {
-    // Why: the red warning must follow the probe, not the bridge. Failure: a
-    // red alert for a browser that no longer trusts the root.
-    arrange({ bridgeActive: true, probe: 'fail', ready: 'pass' });
+    ['an upgraded board', { hadOldRoot: true }],
+    ['a board that never had the old root', { hadOldRoot: false }],
+  ] as const)('on %s, tells a browser that trusts neither to install the certificate', async (_board, board) => {
+    // Why: case 1. Fresh boards included, because the browser's situation is
+    // the same. Failure: no banner, a red one, or an install link that is
+    // not the board's plain-HTTP index, the only page such a browser can open.
+    arrange({ bridgeActive: false, ...board, probe: 'fail', ready: 'fail' });
     render(<LegacyCaBanner />);
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/switch to the new certificate/i);
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent(/does not trust the board's certificate/i);
+    expect(screen.getByRole('link', { name: /install the certificate/i })).toHaveAttribute('href', HTTP_INDEX);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('after the bridge, shows one red warning and nothing else for a trusting browser', async () => {
-    // Why: "not when the other red one is present": the post-switch warning
-    // is the only banner. Failure: two alerts, or an orange notice beside it.
-    arrange({ bridgeActive: false, probe: 'pass', ready: 'fail' });
+  it('keeps the install banner dismissed in this browser', async () => {
+    // Why: case 1 is dismissable, and the choice concerns only this browser,
+    // so it needs no login and must hold across reloads. Failure: the banner
+    // stays after Dismiss, or returns on the next page load.
+    arrange({ bridgeActive: false, probe: 'fail', ready: 'fail' });
+    render(<LegacyCaBanner />);
+    fireEvent.click(await screen.findByRole('button', { name: /dismiss/i }));
+    expect(banners()).toHaveLength(0);
+
+    cleanup();
+    render(<LegacyCaBanner />);
+    await runChecksPastEveryTimeout();
+    expect(banners()).toHaveLength(0);
+    expect(apiFetchMock).not.toHaveBeenCalledWith('/api/tls/legacy/dismiss', expect.anything());
+  });
+
+  it.each([true, false])('tells a browser with only the old root to migrate (bridge active: %s)', async (bridgeActive) => {
+    // Why: case 2, before and after the switch. Failure: the red "remove"
+    // warning, which would leave this browser with no trusted certificate, or
+    // an install link that is not the plain-HTTP index.
+    arrange({ bridgeActive, probe: 'pass', ready: 'fail' });
+    render(<LegacyCaBanner />);
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveClass('legacy-ca-banner--migrate');
+    expect(screen.getByRole('link', { name: /install the new certificate/i })).toHaveAttribute('href', HTTP_INDEX);
+    expect(banner).not.toHaveTextContent(/dismiss/i);
+    expect(banners()).toHaveLength(1);
+  });
+
+  it('offers the switch to a browser that trusts both while the board is on the old certificate', async () => {
+    // Why: case 3. Failure: no switch button, or the red "remove" warning
+    // during the bridge, where removing the root cuts this browser off.
+    arrange({ bridgeActive: true, probe: 'pass', ready: 'pass' });
+    render(<LegacyCaBanner />);
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveClass('legacy-ca-banner--ready-to-switch');
+    const installAddress = `http://${window.location.hostname}`;
+    expect(banner).toHaveTextContent(
+      `This browser trusts the new certificate. After the board switches, browsers without the new ` +
+        `certificate will be unable to connect until it is installed from ${installAddress}.`,
+    );
+    const installLink = screen.getByRole('link', { name: installAddress });
+    expect(installLink).toHaveAttribute('href', HTTP_INDEX);
+    expect(installLink.querySelector('strong')).toHaveTextContent(installAddress);
+    expect(screen.getByRole('button', { name: /switch to the new certificate/i })).toBeInTheDocument();
+    expect(banners()).toHaveLength(1);
+  });
+
+  it('after the switch, tells a browser that still trusts the old root to remove it', async () => {
+    // Why: case 4. The way back stays available but is marked not
+    // recommended. Failure: no red alert, a link that is not the removal
+    // instructions, the way back missing or unmarked, or a second banner.
+    arrange({ bridgeActive: false, probe: 'pass', ready: 'pass' });
     render(<LegacyCaBanner />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/remove it now/i);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(alert).toHaveTextContent(/remove an old certificate from this device/i);
+    expect(alert).toHaveTextContent(/"mkcert root@DGT-64-ZERO-2W"/);
+    expect(alert).not.toHaveTextContent(/AA:BB|fingerprint|private key|root certificate/i);
+    expect(screen.getByRole('link', { name: /^remove it$/i })).toHaveAttribute('href', '/cert-cleanup');
+    expect(alert).toContainElement(
+      screen.getByRole('button', { name: /switch back to the old certificate \(not recommended\)/i }),
+    );
+    expect(banners()).toHaveLength(1);
+  });
+
+  it('shows nothing to a browser that trusts only the new certificate after the switch', async () => {
+    // Why: the finished state. Failure: any banner.
+    arrange({ bridgeActive: false, probe: 'fail', ready: 'pass' });
+    render(<LegacyCaBanner />);
+    await runChecksPastEveryTimeout();
+
+    expect(banners()).toHaveLength(0);
   });
 
   it.each([
-    ['readiness', { probe: 'pass', ready: 'hang-once' }],
-    ['probe', { probe: 'hang-once', ready: 'pass' }],
-  ] as const)(
-    'mid-bridge, retries a %s check that timed out and shows the red and green banners',
-    async (_check, behaviours) => {
-      // Why: the reported switch-back case, where both checks outlasted the
-      // timeout once and a refresh then passed. Failure without the retry:
-      // the orange install banner in place of green, or no red alert.
-      arrange({ bridgeActive: true, ...behaviours });
-      render(<LegacyCaBanner />);
-      await runChecksPastEveryTimeout();
+    ['new-certificate', { probe: 'pass', ready: 'hang-once' }],
+    ['old-root', { probe: 'hang-once', ready: 'pass' }],
+  ] as const)('retries a %s check that timed out once', async (_check, behaviours) => {
+    // Why: the reported switch-back case, where both checks outlasted the
+    // timeout once and a refresh then passed. Failure without the retry: the
+    // switch banner missing, or an install banner in its place.
+    arrange({ bridgeActive: true, ...behaviours });
+    render(<LegacyCaBanner />);
+    await runChecksPastEveryTimeout();
 
-      expect(screen.getByRole('status')).toHaveTextContent(/switch to the new certificate/i);
-      expect(screen.getAllByRole('alert')).toHaveLength(1);
-      expect(screen.getByRole('alert')).toHaveTextContent(/after the board switches/i);
-    },
-  );
+    expect(screen.getByRole('button', { name: /switch to the new certificate/i })).toBeInTheDocument();
+    expect(banners()).toHaveLength(1);
+  });
 
-  it('mid-bridge, shows no install or switch banner when the readiness check times out twice', async () => {
+  it('shows nothing when the new-certificate check times out twice', async () => {
     // Why: a check that never finished proves neither trust nor rejection,
-    // so the banner must not tell this browser to install a certificate it
-    // may already trust, nor offer the switch. Failure: the orange "install
-    // the new certificate" banner, or the green switch button.
+    // so neither the switch nor an install is justified. Failure: any banner.
     arrange({ bridgeActive: true, probe: 'pass', ready: 'hang' });
     render(<LegacyCaBanner />);
     await runChecksPastEveryTimeout();
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByText(/install the new certificate/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /switch to the new certificate/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(/after the board switches/i);
+    expect(banners()).toHaveLength(0);
   });
 
   it.each([
     {
       target: 'new',
       startsBridged: true,
-      probe: 'fail',
       button: /switch to the new certificate/i,
       before: 'probe',
       after: 'leaf',
@@ -211,14 +253,13 @@ describe('LegacyCaBanner', () => {
     {
       target: 'old',
       startsBridged: false,
-      probe: 'pass',
-      button: /switch back/i,
+      button: /switch back to the old certificate/i,
       before: 'leaf',
       after: 'probe',
     },
   ] as const)(
     'switching to the $target certificate reloads only once 443 presents it',
-    async ({ startsBridged, probe, button, before, after }) => {
+    async ({ startsBridged, button, before, after }) => {
       // Why: the page reloaded as soon as the board's record changed, about
       // half a second before nginx served the new certificate, so the
       // reloaded page could still get the old one. Failure: reload() runs
@@ -230,10 +271,7 @@ describe('LegacyCaBanner', () => {
       apiFetchMock.mockImplementation(async (path: string) => {
         if (path === '/api/tls/legacy') {
           const bridgeActive = switched ? !startsBridged : startsBridged;
-          return new Response(
-            JSON.stringify({ ...boardState(bridgeActive), bridge_resumable: !bridgeActive }),
-            { status: 200 },
-          );
+          return new Response(JSON.stringify(boardState({ bridgeActive })), { status: 200 });
         }
         if (path === '/api/tls/legacy/switch' || path === '/api/tls/legacy/switch-back') {
           switched = true;
@@ -246,9 +284,9 @@ describe('LegacyCaBanner', () => {
         }
         throw new Error(`unexpected apiFetch ${path}`);
       });
-      stubTrustChecks({ probe, ready: 'pass' });
+      stubTrustChecks({ probe: 'pass', ready: 'pass' });
       const reload = vi.fn();
-      vi.stubGlobal('location', { reload });
+      vi.stubGlobal('location', { reload, hostname: window.location.hostname });
       vi.stubGlobal('confirm', () => true);
 
       render(<LegacyCaBanner />);
@@ -261,16 +299,4 @@ describe('LegacyCaBanner', () => {
       expect(reload).toHaveBeenCalledTimes(1);
     },
   );
-
-  it('mid-bridge, shows no red warning when the probe times out twice', async () => {
-    // Why: only a completed probe proves trust; a stalled one must not be
-    // read as trust. Failure: a red alert for a browser the probe never
-    // reached, or the green banner missing.
-    arrange({ bridgeActive: true, probe: 'hang', ready: 'pass' });
-    render(<LegacyCaBanner />);
-    await runChecksPastEveryTimeout();
-
-    expect(screen.getByRole('status')).toHaveTextContent(/switch to the new certificate/i);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
 });

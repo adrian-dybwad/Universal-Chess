@@ -8,6 +8,7 @@ leaf (and remove a retired CA) before HTTPS is available.
 import datetime
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -40,6 +41,12 @@ finally:
 @pytest.fixture
 def client():
     return make_test_client(webapp)
+
+
+def _banner(body: str, variant: str) -> str:
+    """The markup of the install page's ``variant`` banner, up to its closing tag."""
+    start = body.index(f'<div class="banner" data-variant="{variant}"')
+    return body[start : body.index("</div>", start)]
 
 
 @pytest.fixture
@@ -75,7 +82,6 @@ def legacy_record_dir(leaf_cert_dir):
                 "common_name": "Universal Chess Test CA",
                 "sha256": "a" * 64,
                 "sha1": "b" * 40,
-                "notice_dismissed": False,
             }
         )
     )
@@ -181,46 +187,73 @@ class TestCertCleanupAndLegacyApi:
         assert b"Universal Chess Test CA" in resp.data
         assert b"platform-ios" in resp.data or b'data-platform="ios"' in resp.data
 
-    def test_install_page_danger_copy_states_root_was_deleted(
+    def test_install_page_carries_the_four_banner_variants(
         self, client, legacy_record_dir, monkeypatch
     ):
-        """The trust warning must say the root was deleted and who could misuse it.
+        """/ca-install renders the same four cases as the app's banner, and only those.
 
-        Why: the earlier copy ("anyone who obtained its key can impersonate any
-        website") read as an active, open-ended threat. The facts are narrower:
-        the upgrade deleted the root and its key from the board, and the key
-        was only ever on the board, so misuse needs a copy taken by someone
-        with access to the board beforehand. Regression: the deletion or the
-        board-access condition is dropped, or the old sentence returns.
+        Why: the page is the plain-HTTP landing page and kept its own copy of
+        the earlier two-banner logic, so it disagreed with the app. Failure: a
+        variant is missing, or an old one (the board-wide notice, or the red
+        "remove after the switch" warning) is back.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         body = client.get("/ca-install").data.decode()
-        danger = body[
-            body.index('<div class="banner" data-variant="danger"'):
-            body.index('<div class="banner" data-variant="notice"')
-        ]
-        assert "deleted" in danger
-        assert "access to the board" in danger
-        assert "anyone who obtained its key" not in body
 
-    def test_install_page_fingerprint_is_in_a_wrapping_block(
+        variants = set(re.findall(r'<div class="banner" data-variant="([a-z-]+)"', body))
+        assert variants == {"install", "migrate", "ready-to-switch", "remove-old"}
+
+    def test_install_page_removal_warning_names_the_certificate_in_plain_words(
         self, client, legacy_record_dir, monkeypatch
     ):
-        """Each banner's fingerprint sits in its own wrapping element.
+        """The red warning names the old certificate and links to the removal steps.
 
-        Why: the 95-character colon-separated SHA-256 has no break points, so
-        inline in a sentence it overflowed the banner box. Regression: the
-        fingerprint is back inline (no ``legacy-fingerprint`` wrapper), or the
-        wrapper's CSS no longer allows breaking anywhere.
+        Why: the earlier copy led with "trusts the old root certificate",
+        explained private keys, and showed a fingerprint, and was called
+        confusing. The fingerprint is on the removal page. Failure: the
+        jargon or the fingerprint is back, the name is gone, or the link does
+        not go to /cert-cleanup.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         body = client.get("/ca-install").data.decode()
-        wrapped = body.count('<span class="legacy-fingerprint">Fingerprint (SHA-256)')
-        assert wrapped > 0
-        assert wrapped == body.count("Fingerprint (SHA-256)")
-        rule = body[body.index(".legacy-fingerprint {"):]
-        rule = rule[: rule.index("}")]
-        assert "overflow-wrap: anywhere" in rule
+        warning = _banner(body, "remove-old")
+
+        assert "Remove an old certificate from this device." in warning
+        assert '"Universal Chess Test CA"' in warning
+        assert 'href="/cert-cleanup"' in warning
+        for jargon in ("Fingerprint", "SHA-256", "private key", "root certificate"):
+            assert jargon not in warning
+
+    def test_install_page_ready_banner_says_who_loses_access_at_the_switch(
+        self, client, legacy_record_dir, monkeypatch
+    ):
+        """The green banner says only browsers without the new certificate lose access.
+
+        Why: "other browsers will be unable to connect" read as every browser,
+        including ones already set up. Failure: the sentence is reworded back
+        to all browsers, or the switch is not pointed to.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
+        body = client.get("/ca-install").data.decode()
+        ready = " ".join(_banner(body, "ready-to-switch").split())
+
+        assert "This browser trusts the new certificate." in ready
+        assert "browsers without the new certificate will be unable to connect" in ready
+
+    def test_install_page_runs_the_checks_on_a_board_that_never_had_the_old_root(
+        self, client, leaf_cert_dir, monkeypatch
+    ):
+        """The banner script is not limited to upgraded boards.
+
+        Why: "trusts neither" applies to a fresh board too. The script used to
+        stop at once unless the board had removed an old root. Failure: the
+        ``data-has-removed`` gate is back, or no readiness URL reaches the page.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(leaf_cert_dir))
+        body = client.get("/ca-install", headers={"Host": "localhost"}).data.decode()
+
+        assert "data-has-removed" not in body
+        assert 'data-ready-url="https://localhost:8444/tls-ready"' in body
 
     def test_legacy_api_reports_removed_root(self, client, legacy_record_dir, monkeypatch):
         """GET /api/tls/legacy must expose the removed CA for the warning banner."""
@@ -232,6 +265,7 @@ class TestCertCleanupAndLegacyApi:
         assert data["common_name"] == "Universal Chess Test CA"
         assert data["sha256"] == "a" * 64
         assert data["cleanup_path"] == "/cert-cleanup"
+        assert "notice_dismissed" not in data
 
 BOARD_HOST = "dgtcentaur.local"
 
@@ -239,7 +273,6 @@ BOARD_HOST = "dgtcentaur.local"
 LEGACY_CHANGE_ENDPOINTS = [
     ("/api/tls/legacy/switch", "end_bridge"),
     ("/api/tls/legacy/switch-back", "resume_bridge"),
-    ("/api/tls/legacy/dismiss", "dismiss_notice"),
 ]
 
 
@@ -270,7 +303,7 @@ class TestLegacyChangeRequests:
         """An authenticated POST writes the request file and answers 202.
 
         Why: the TLS state lives in root-owned ssl/, which the web process
-        cannot write; dismissing directly failed on a board with a
+        cannot write; a direct write failed on a board with a
         PermissionError. The web queues the request and the root oneshot,
         started by the path unit, applies it. Regression: a 500 from a direct
         write, a 200 claiming it is already applied, or the wrong action.
@@ -289,15 +322,28 @@ class TestLegacyChangeRequests:
     ):
         """Without a login each change endpoint returns 401 and writes no request.
 
-        Why: switching changes the certificate every visitor gets, and
-        dismissing hides a device-wide security notice; any LAN client could
-        do either. Regression: a 2xx status or a request file.
+        Why: switching changes the certificate every visitor gets; any LAN
+        client could do it. Regression: a 2xx status or a request file.
         """
         monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
 
         resp = client.post(path)
 
         assert resp.status_code == 401
+        assert not _request_file(bridged_board).exists()
+
+    def test_the_board_wide_dismiss_endpoint_is_gone(self, client, bridged_board, monkeypatch):
+        """POST /api/tls/legacy/dismiss no longer exists, even with a login.
+
+        Why: it hid the old amber notice for every visitor, and that notice no
+        longer exists; the install banner is dismissed per browser. Failure:
+        a 2xx status, or a request file the root oneshot would act on.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+        resp = client.post("/api/tls/legacy/dismiss")
+
+        assert resp.status_code in (404, 405)
         assert not _request_file(bridged_board).exists()
 
     def test_state_reports_the_bridge_and_its_readiness_url(self, client, bridged_board):
@@ -313,13 +359,17 @@ class TestLegacyChangeRequests:
         assert data["bridge_active"] is True
         assert data["ready_url"] == f"https://{BOARD_HOST}:8444/tls-ready"
 
-    def test_state_has_no_readiness_url_after_the_switch(self, client, bridged_board):
-        """After the switch, bridge_active is false, ready_url null, and switching back offered.
+    def test_state_after_the_switch_offers_the_way_back_and_the_readiness_url(
+        self, client, bridged_board
+    ):
+        """After the switch, bridge_active is false, switching back offered, and ready_url kept.
 
-        Why: the new leaf is then on 443 itself; offering a readiness check
-        would show switch controls for a switch that already happened, while a
-        device that stopped connecting needs the way back. Regression:
-        bridge_active true, a ready_url, or bridge_resumable not true.
+        Why: a device that stopped connecting needs the way back, and the
+        banner still has to tell "trusts the new certificate" from "trusts
+        neither" (install banner) and "old root only" (migrate banner). A page
+        that loaded over 443 proves nothing, because the user may have clicked
+        through the browser's warning. Regression: bridge_active true,
+        bridge_resumable not true, or no ready_url.
         """
         import universalchess.tls as tls
 
@@ -330,7 +380,30 @@ class TestLegacyChangeRequests:
 
         assert data["bridge_active"] is False
         assert data["bridge_resumable"] is True
-        assert data["ready_url"] is None
+        assert data["ready_url"] == f"https://{BOARD_HOST}:8444/tls-ready"
+
+    def test_state_on_a_board_that_never_had_the_old_root_has_the_readiness_url(
+        self, client, tmp_path, monkeypatch
+    ):
+        """A fresh board reports no old root, no probe, and where to check the certificate.
+
+        Why: the install banner is for any browser that trusts neither
+        certificate, fresh boards included. Regression: no ready_url, so the
+        banner can never tell this browser to install the certificate; or a
+        probe URL for a root that never existed.
+        """
+        import universalchess.tls as tls
+
+        monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
+        tls.ensure_certificates(tmp_path)
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(tmp_path))
+
+        data = client.get("/api/tls/legacy", headers={"Host": BOARD_HOST}).get_json()
+
+        assert data["removed"] is False
+        assert data["probe_url"] is None
+        assert data["bridge_active"] is False
+        assert data["ready_url"] == f"https://{BOARD_HOST}:8444/tls-ready"
 
     def test_csp_allows_the_readiness_and_probe_origins(self, client, bridged_board):
         """Pages may fetch both the :8443 trust probe and the :8444 readiness check.
@@ -394,39 +467,26 @@ class TestLegacyChangeRequests:
         assert resp.get_json() == {"serving": expected}
         assert connections == [("127.0.0.1", 443)]
 
-    def test_install_page_carries_the_bridge_variants(self, client, bridged_board):
-        """During the bridge, /ca-install renders both bridge variants and the readiness URL.
+    @pytest.mark.parametrize("switched", [False, True], ids=["bridge", "switched"])
+    def test_install_page_carries_both_check_urls(self, client, bridged_board, switched):
+        """/ca-install has the probe and readiness URLs and the bridge state, before and after the switch.
 
-        Why: the install page is the plain-HTTP landing page and must guide
-        the same order as the app: install the new certificate, then switch.
-        Regression: the bridge variants or the readiness URL missing, so the
-        page falls back to "remove the old root" mid-bridge.
+        Why: the script needs all three to pick a case, and after the switch it
+        still has to tell "old root only" (migrate) from "both" (remove the
+        old root). Failure: a URL missing, so a check never runs and the page
+        shows nothing; or the wrong bridge state, so the switch is offered
+        after it happened.
         """
+        import universalchess.tls as tls
+
+        if switched:
+            tls.request_tls_change(bridged_board, tls.TlsChange.END_BRIDGE)
+            tls.ensure_certificates(bridged_board)
+
         body = client.get("/ca-install", headers={"Host": BOARD_HOST}).data.decode()
 
-        assert 'data-bridge-active="true"' in body
+        assert f'data-bridge-active="{"false" if switched else "true"}"' in body
         assert f'data-ready-url="https://{BOARD_HOST}:8444/tls-ready"' in body
-        assert 'data-variant="bridge-install"' in body
-        assert 'data-variant="bridge-ready"' in body
-
-    def test_install_page_warns_a_trusting_browser_during_the_bridge(self, client, bridged_board):
-        """Mid-bridge, /ca-install carries a red warning that says to remove the root after the switch.
-
-        Why: a browser that trusts the old root must always see the red
-        warning, and the bridge banner alone never said so. During the bridge
-        443 serves the old root's certificate, so the warning must tell the
-        user to remove the root after the switch, not now. The probe URL
-        must be on the page for the script to run the check. Regression: no
-        mid-bridge warning, a warning that says "Remove it now", or an empty
-        probe URL, so the check never runs.
-        """
-        body = client.get("/ca-install", headers={"Host": BOARD_HOST}).data.decode()
-        start = body.index('<div class="banner" data-variant="danger-bridge"')
-        warning = body[start:body.index("</div>", start)]
-
-        assert "still trusts" in warning
-        assert "after the board switches" in warning
-        assert "Remove it now" not in warning
         assert f'data-probe-url="https://{BOARD_HOST}:8443/' in body
 
 

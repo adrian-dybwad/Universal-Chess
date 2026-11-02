@@ -1,42 +1,33 @@
 .legacy-ca-banner {
+  --banner-accent: #64748b;
   padding: 0.75rem 1rem;
   font-size: 0.9rem;
   line-height: 1.45;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--banner-accent);
 }
 
-.legacy-ca-banner--danger,
-.legacy-ca-banner--danger-bridge {
-  background: #450a0a;
-  color: #fecaca;
-  border-bottom-color: #b91c1c;
+.legacy-ca-banner--install {
+  --banner-accent: #2563eb;
+  background: #172554;
+  color: #bfdbfe;
 }
 
-.legacy-ca-banner--notice,
-.legacy-ca-banner--bridge-install {
+.legacy-ca-banner--migrate {
+  --banner-accent: #b45309;
   background: #451a03;
   color: #fde68a;
-  border-bottom-color: #b45309;
 }
 
-.legacy-ca-banner--bridge-ready {
+.legacy-ca-banner--ready-to-switch {
+  --banner-accent: #16a34a;
   background: #052e16;
   color: #bbf7d0;
-  border-bottom-color: #16a34a;
 }
 
-.legacy-ca-banner a {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-/* The colon-separated SHA-256 has no break points; inline it overflowed. */
-.legacy-ca-banner__fingerprint {
-  display: block;
-  margin-top: 0.4rem;
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
+.legacy-ca-banner--remove-old {
+  --banner-accent: #b91c1c;
+  background: #450a0a;
+  color: #fecaca;
 }
 
 .legacy-ca-banner__row {
@@ -47,29 +38,54 @@
   justify-content: space-between;
 }
 
-.legacy-ca-banner__primary,
+.legacy-ca-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The one primary action in each banner, filled in the banner's colour. */
+.legacy-ca-banner__action {
+  flex-shrink: 0;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--banner-accent);
+  border-radius: 6px;
+  background: var(--banner-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .legacy-ca-banner__secondary {
+  padding: 0.4rem 0.75rem;
   border: 1px solid currentColor;
   border-radius: 6px;
-  padding: 0.35rem 0.75rem;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.legacy-ca-banner__primary {
-  background: #16a34a;
-  border-color: #16a34a;
-  color: #fff;
-  font-weight: 600;
-}
-
-.legacy-ca-banner__secondary {
   background: transparent;
   color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.legacy-ca-banner__primary:disabled,
-.legacy-ca-banner__secondary:disabled {
+.legacy-ca-banner__aside {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.legacy-ca-banner__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.legacy-ca-banner__action:disabled,
+.legacy-ca-banner__link:disabled {
   opacity: 0.6;
   cursor: progress;
 }
@@ -80,23 +96,23 @@
 }
 
 @media (prefers-color-scheme: light) {
-  .legacy-ca-banner--danger,
-  .legacy-ca-banner--danger-bridge {
-    background: #fee2e2;
-    color: #7f1d1d;
-    border-bottom-color: #991b1b;
+  .legacy-ca-banner--install {
+    background: #dbeafe;
+    color: #1e3a8a;
   }
 
-  .legacy-ca-banner--notice,
-  .legacy-ca-banner--bridge-install {
+  .legacy-ca-banner--migrate {
     background: #ffedd5;
     color: #92400e;
-    border-bottom-color: #b45309;
   }
 
-  .legacy-ca-banner--bridge-ready {
+  .legacy-ca-banner--ready-to-switch {
     background: #dcfce7;
     color: #14532d;
-    border-bottom-color: #15803d;
+  }
+
+  .legacy-ca-banner--remove-old {
+    background: #fee2e2;
+    color: #7f1d1d;
   }
 }
