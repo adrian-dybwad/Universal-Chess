@@ -47,6 +47,23 @@ def evenly_spaced_line_ys(section_y: int, section_height: int, line_count: int) 
     return [section_y + i * slot for i in range(line_count)]
 
 
+def identity_text_width(
+    widget_width: int,
+    *,
+    identity_x: int = 20,
+    time_column_width: int = 64,
+    gutter: int = 2,
+) -> int:
+    """Pixel width for color/name/Elo so they stay left of the time column.
+
+    Seven-segment times are drawn after the identity lines and right-aligned in
+    ``time_column_width``. An identity box that ran into that column (the old
+    60px name/Elo width from x=20) was painted over on the right, which cut off
+    the last digit of ``ELO: xxxx``.
+    """
+    return max(24, widget_width - time_column_width - identity_x - gutter)
+
+
 def format_increment_delay(time_control: TimeControl, color: str) -> str:
     """Compact per-side increment/delay annotation for the clock display.
 
@@ -152,19 +169,22 @@ class ChessClockWidget(Widget):
         
         self._on_flag_callback: Optional[callable] = None
         
-        # Create TextWidgets for timed mode - use parent handler for child updates
+        # Create TextWidgets for timed mode - use parent handler for child updates.
+        # Name/Elo width stops before the time column so later seven-segment
+        # digits cannot paint over the last character of ``ELO: xxxx``.
+        identity_w = identity_text_width(width)
         # White label (left aligned, after indicator)
         self._white_label = TextWidget(20, 0, 40, label_font + 6, self._handle_child_update,
                                         text=t("chess.color.white"), font_size=label_font,
                                         justify=Justify.LEFT, transparent=True,
                                         overflow=Overflow.FIT, min_font_size=8)
         # White player name (smaller, under the color label)
-        self._white_name_text = TextWidget(20, 0, 60, name_font + 4, self._handle_child_update,
+        self._white_name_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
                                            text="", font_size=name_font,
                                            justify=Justify.LEFT, transparent=True,
                                            overflow=Overflow.FIT, min_font_size=6)
         # White Elo (third line when a rating is present)
-        self._white_elo_text = TextWidget(20, 0, 60, name_font + 4, self._handle_child_update,
+        self._white_elo_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
                                           text="", font_size=name_font,
                                           justify=Justify.LEFT, transparent=True,
                                           overflow=Overflow.FIT, min_font_size=6)
@@ -179,12 +199,12 @@ class ChessClockWidget(Widget):
                                        justify=Justify.LEFT, transparent=True,
                                        overflow=Overflow.FIT, min_font_size=8)
         # Black player name (smaller, under the color label)
-        self._black_name_text = TextWidget(20, 0, 60, name_font + 4, self._handle_child_update,
+        self._black_name_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
                                            text="", font_size=name_font,
                                            justify=Justify.LEFT, transparent=True,
                                            overflow=Overflow.FIT, min_font_size=6)
         # Black Elo (third line when a rating is present)
-        self._black_elo_text = TextWidget(20, 0, 60, name_font + 4, self._handle_child_update,
+        self._black_elo_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
                                           text="", font_size=name_font,
                                           justify=Justify.LEFT, transparent=True,
                                           overflow=Overflow.FIT, min_font_size=6)

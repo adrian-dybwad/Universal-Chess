@@ -5,7 +5,7 @@ e-paper clock was a round-trip that truncated Elo. Names and ratings are
 stored apart; the clock only lays out the lines.
 """
 
-from universalchess.epaper.chess_clock import evenly_spaced_line_ys
+from universalchess.epaper.chess_clock import evenly_spaced_line_ys, identity_text_width
 from universalchess.state.players import (
     format_player_label,
     normalize_rating,
@@ -62,3 +62,12 @@ def test_evenly_spaced_line_ys_two_and_one():
     assert evenly_spaced_line_ys(0, 30, 1) == [0]
     assert evenly_spaced_line_ys(5, 30, 2) == [5, 5 + 30 // 2]
     assert evenly_spaced_line_ys(0, 40, 0) == []
+
+
+def test_identity_text_width_stays_left_of_time_column():
+    # Name/Elo must end before the reserved time column so later digit drawing
+    # cannot cover the last rating digit. How a regression manifests: width 60
+    # from x=20 again (ends at 80, inside the 64px time band).
+    width = identity_text_width(128, identity_x=20, time_column_width=64, gutter=2)
+    assert width == 42
+    assert 20 + width + 2 <= 128 - 64

@@ -1741,6 +1741,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   present. LiveBoard still joins at the SSE edge for its single-line header.
   Compact turn mode shows the bare username only. The name/Elo column also
   stops before the seven-segment time column: drawing time after a 60px-wide
+  Elo line had painted over the last digit of the rating. The name/Elo column also
+  stops before the seven-segment time column: drawing time after a 60px-wide
   Elo line had painted over the last digit of the rating.
 
 - **Original Centaur no longer says it cannot start when only
