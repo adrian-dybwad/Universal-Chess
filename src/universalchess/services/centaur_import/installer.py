@@ -15,7 +15,7 @@ import zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional
 
 from universalchess.paths import CENTAUR_HOME, SCRIPTS_DIR, TMP_DIR
 from universalchess.services.centaur_import.detection import (
@@ -94,6 +94,9 @@ _FACTORY_MARKER_RELPATH = ("settings", "factory.info")
 # gzip-of-ext4 upload (the previous capture format) has no tar members.
 _BUNDLE_ROOT_MEMBER = "centaur-root.img.gz"
 _BUNDLE_DATA_MEMBER = "centaur-data.img.gz"
+# Where each member is decompressed to under the import tmp dir.
+_ROOT_IMAGE_NAME = "centaur-root.img"
+_DATA_IMAGE_NAME = "centaur-data.img"
 
 # Files that identify original DGT's persistent settings volume. factory.info
 # alone is not enough: the importer seeds that marker itself, and the app
@@ -110,6 +113,12 @@ INVALID_EPAPER_DEFINITION = "Invalid epaper definition file"
 # Direct Mode boards) can still run; createEPaper only fails some launches.
 # Names the file, the risk, the recapture, and why re-importing an older
 # app-only image cannot fix it.
+MISSING_APP_PARTITION_EVENT = (
+    "The uploaded image has no Centaur application partition "
+    "(centaur-root.img.gz). Importing anyway: the partitions it does contain "
+    "are searched for the Centaur program."
+)
+
 EPAPER_SETTINGS_INCOMPLETE_EVENT = (
     "Original Centaur is missing settings/epaper.info from the DGT SD data "
     "partition. Some launches can fail with Invalid epaper definition file; "
@@ -333,16 +342,21 @@ def _restore_snapshot(dest: Path, snapshot: Dict[str, bytes], *, overwrite: bool
         target.write_bytes(data)
 
 
-def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Path]]:
-    """Return ``(root_ext4, extra_ext4_images)`` for a capture file.
+def _partition_images(raw_image: Path, tmp_dir: Path) -> List[Path]:
+    """Return the ext4 images in a capture file, the app partition first.
 
     Older captures are a gzip of a single ext4 (already decompressed into
     ``raw_image``). Current captures are a gzip of a tar holding
     ``centaur-root.img.gz`` (app) and ``centaur-data.img.gz`` (settings).
     Unknown tar members are refused so the unpack cannot write arbitrary paths.
+
+    A bundle without the app partition is imported from what it has, with a
+    warning in the Event Log: the program may sit on the partition that was
+    captured, and the caller searches every image for it. Only a bundle with
+    no partition at all is refused, since there is nothing to search.
     """
     if not tarfile.is_tarfile(raw_image):
-        return raw_image, []
+        return [raw_image]
     extract_dir = tmp_dir / "centaur-bundle"
     extract_dir.mkdir(parents=True, exist_ok=True)
     allowed = {_BUNDLE_ROOT_MEMBER, _BUNDLE_DATA_MEMBER}
@@ -361,19 +375,21 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Pa
             except TypeError:
                 tar.extract(member, path=extract_dir)
     root_gz = extract_dir / _BUNDLE_ROOT_MEMBER
-    if not root_gz.is_file():
-        raise CentaurImportError(
-            "The uploaded image is missing the Centaur application partition."
-        )
-    root_img = tmp_dir / "centaur-root.img"
-    _gunzip_to(root_gz, root_img)
-    extras: List[Path] = []
     data_gz = extract_dir / _BUNDLE_DATA_MEMBER
+    if not root_gz.is_file() and not data_gz.is_file():
+        raise CentaurImportError("The uploaded image contains no SD card partitions.")
+    images: List[Path] = []
+    if root_gz.is_file():
+        root_img = tmp_dir / _ROOT_IMAGE_NAME
+        _gunzip_to(root_gz, root_img)
+        images.append(root_img)
+    else:
+        log_import_event(MISSING_APP_PARTITION_EVENT, level="warning")
     if data_gz.is_file():
-        data_img = tmp_dir / "centaur-data.img"
+        data_img = tmp_dir / _DATA_IMAGE_NAME
         _gunzip_to(data_gz, data_img)
-        extras.append(data_img)
-    return root_img, extras
+        images.append(data_img)
+    return images
 
 
 def ensure_armhf_support(runner: Callable = subprocess.run) -> None:
@@ -429,6 +445,37 @@ def ensure_armhf_support(runner: Callable = subprocess.run) -> None:
             stderr=getattr(result, "stderr", None),
         )
         raise CentaurImportError(ARMHF_SUPPORT_FAILED_MSG)
+
+
+def _stage_app_if_present(
+    mount_root: Path, staging: Path, runner: Callable, report: Callable
+) -> Optional[Path]:
+    """Stage the Centaur app from the mounted image; None if it holds none.
+
+    Detection and validation only need to *see* the centaur file and stat
+    engines/fonts (search on the parent), which the service user can do off
+    the mount; reading *into* the restricted dirs is what needs root, so the
+    copy is the helper's ``stage``. An app with files missing raises: it is
+    the program the user meant to import, so searching on would hide why.
+    """
+    report(ImportStage.VALIDATING, "Validating Centaur files...")
+    app_dir = detect_app_dir(mount_root)
+    if app_dir is None:
+        log_import_event(f"No Centaur program found anywhere under {mount_root}")
+        return None
+    validation = validate_app_dir(app_dir)
+    if not validation.ok:
+        log_import_event(
+            f"Centaur app at {app_dir} is missing: " + ", ".join(validation.missing),
+            level="error",
+        )
+        raise CentaurImportError(
+            "The uploaded image is missing required Centaur files: "
+            + ", ".join(validation.missing)
+        )
+    report(ImportStage.STAGING, "Reading image contents...")
+    _run_helper(runner, "stage", str(app_dir), str(staging))
+    return app_dir
 
 
 def install_from_image(
@@ -516,7 +563,7 @@ def install_from_image(
     ):
         decompress(image_path, raw_image)
 
-    extra_images: List[Path] = []
+    partition_images: List[Path] = []
     settings_staging = tmp_dir / "centaur-settings-stage"
     data_settings: Dict[str, bytes] = {}
     try:
@@ -528,62 +575,49 @@ def install_from_image(
             errors=(OSError, EOFError, zlib.error, tarfile.TarError),
             free_space_dir=tmp_dir,
         ):
-            root_image, extra_images = _split_uploaded_image(raw_image, tmp_dir)
-        # The helper pins its own read-only mountpoint (its security boundary),
-        # so it takes only the image: `mount <image>`. ``mount_root`` here must
-        # equal the helper's fixed MNT (both default to TMP_DIR/centaur-mnt); it
-        # is where this process reads the mounted tree from, not an argument to
-        # the helper. Passing it to the helper pushes its token count past the
-        # `$# -eq 2` check and the mount silently fails.
-        report(ImportStage.MOUNTING, "Mounting SD image...")
-        _run_helper(runner, "mount", str(root_image))
-        try:
-            # Detection/validation only need to *see* the centaur file and stat
-            # engines/fonts (search on the parent), which the service user can do
-            # off the mount; reading *into* the restricted dirs is what needs root.
-            report(ImportStage.VALIDATING, "Validating Centaur files...")
-            app_dir = detect_app_dir(mount_root)
+            partition_images = _partition_images(raw_image, tmp_dir)
+        # The helper has one mountpoint, so the images are mounted one at a
+        # time. The app comes from the first image holding it (the app
+        # partition when the capture has one); official DGT stores
+        # settings/epaper.info on the smaller data partition, so every image is
+        # also searched for settings.
+        app_dir = None
+        for image in partition_images:
+            # The helper pins its own read-only mountpoint (its security
+            # boundary), so it takes only the image: `mount <image>`.
+            # ``mount_root`` here must equal the helper's fixed MNT (both
+            # default to TMP_DIR/centaur-mnt); it is where this process reads
+            # the mounted tree from, not an argument to the helper. Passing it
+            # to the helper pushes its token count past the `$# -eq 2` check
+            # and the mount silently fails.
             if app_dir is None:
-                # Records that the image really was searched and really was
-                # empty, which is what separates a wrongly-imaged SD card (the
-                # boot partition captured instead of the root one) from a bug in
-                # detection. The user-facing message below stays path-free.
-                log_import_event(
-                    f"No Centaur program found anywhere under {mount_root}",
-                    level="error",
-                )
-                raise CentaurImportError(
-                    "Could not find the Centaur software in the uploaded image "
-                    "(no 'centaur' program next to 'engines' and 'fonts')."
-                )
-            validation = validate_app_dir(app_dir)
-            if not validation.ok:
-                log_import_event(
-                    f"Centaur app at {app_dir} is missing: " + ", ".join(validation.missing),
-                    level="error",
-                )
-                raise CentaurImportError(
-                    "The uploaded image is missing required Centaur files: "
-                    + ", ".join(validation.missing)
-                )
-            report(ImportStage.STAGING, "Reading image contents...")
-            _run_helper(runner, "stage", str(app_dir), str(staging))
-        finally:
-            # umount takes no argument -- the helper unmounts its fixed MNT.
-            _run_helper(runner, "umount")
-
-        # Official DGT stores settings/epaper.info on the smaller data partition.
-        # The helper has one mountpoint, so this is a second mount after the app
-        # tree has been staged. A root-only (legacy) upload has no extra images.
-        for data_img in extra_images:
-            _run_helper(runner, "mount", str(data_img))
+                report(ImportStage.MOUNTING, "Mounting SD image...")
+            _run_helper(runner, "mount", str(image))
             try:
+                if app_dir is None:
+                    app_dir = _stage_app_if_present(mount_root, staging, runner, report)
                 settings_src = find_settings_dir(mount_root)
                 if settings_src is not None:
                     _run_helper(runner, "stage", str(settings_src), str(settings_staging))
-                    data_settings = _snapshot_dir(settings_staging)
+                    for rel, data in _snapshot_dir(settings_staging).items():
+                        data_settings.setdefault(rel, data)
             finally:
+                # umount takes no argument -- the helper unmounts its fixed MNT.
                 _run_helper(runner, "umount")
+        if app_dir is None:
+            # Records that the image really was searched and really was empty,
+            # which is what separates a wrongly-imaged SD card (the boot
+            # partition captured instead of the root one) from a bug in
+            # detection. The user-facing message below stays path-free.
+            log_import_event(
+                f"No Centaur program found in any of the {len(partition_images)} "
+                f"partition image(s) mounted at {mount_root}",
+                level="error",
+            )
+            raise CentaurImportError(
+                "Could not find the Centaur software in the uploaded image "
+                "(no 'centaur' program next to 'engines' and 'fonts')."
+            )
 
         # The mount is released; the staged copy is service-readable. Apply the
         # cruft-stripping / shim-preserving copy from staging into the install dir.
@@ -602,12 +636,11 @@ def install_from_image(
     finally:
         if raw_image.exists():
             raw_image.unlink()
-        root_extracted = tmp_dir / "centaur-root.img"
-        if root_extracted.exists() and root_extracted != raw_image:
-            root_extracted.unlink()
-        for extra in extra_images:
-            if extra.exists():
-                extra.unlink()
+        # By name, not from partition_images: an unpack that fails partway has
+        # already written some of these but returned no list.
+        for image in (tmp_dir / _ROOT_IMAGE_NAME, tmp_dir / _DATA_IMAGE_NAME):
+            if image.exists():
+                image.unlink()
         bundle_dir = tmp_dir / "centaur-bundle"
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir, ignore_errors=True)

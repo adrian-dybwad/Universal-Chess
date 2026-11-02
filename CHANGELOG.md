@@ -2459,6 +2459,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   engines, fonts and books the import copies; the option only removes a write,
   so the image is still never modified.
 
+- **Original Centaur import refused a capture without its application
+  partition**: an uploaded bundle with no `centaur-root.img.gz` stopped with
+  "The uploaded image is missing the Centaur application partition." even
+  when the Centaur program was on the partition that was captured. The
+  missing partition is now a warning in the Event Log and the import
+  continues, searching every captured partition for the program and for the
+  `epaper.info` settings. The import still fails, naming the missing
+  program, when no partition holds it, and a bundle with no partition at all
+  is refused as containing no SD card partitions.
+
 - **A failed Original Centaur import left almost nothing to diagnose it with**:
   the privileged mount, stage, unmount and armhf helpers all ran with their
   output captured and then discarded once the exit code was read, so a missing
