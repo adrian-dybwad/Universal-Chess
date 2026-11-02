@@ -75,6 +75,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   warning. A prompt failure, which is how a browser refuses an untrusted
   certificate, still counts as a refusal. `/ca-install` applies the same rules.
 
+- **One slow client held up every old-root trust probe**: the `:8443` probe
+  listener wrapped its listening socket in TLS, so each handshake ran inside
+  `accept()` on its single serving thread, and a client that connected
+  without finishing its handshake stopped every later probe until it went
+  away. It also answered HTTP/1.0 and closed each connection, so every probe
+  paid for a new connection and handshake. Each connection's handshake now
+  runs on that connection's own thread with a 10-second limit, and answers
+  are HTTP/1.1, so a browser reuses one connection for repeated probes; an
+  idle connection is closed after 30 seconds.
+
+- **The page reloaded before the board had switched certificates**: after
+  "Switch to the new certificate" or "Switch back", the banner reloaded the
+  page as soon as `/api/tls/legacy` reported the new state. The TLS oneshot
+  writes that state about half a second before nginx finishes reloading, so
+  the reloaded page could still get the certificate being left. A new
+  `GET /api/tls/served` opens a fresh connection to the board's own 443 and
+  reports which certificate it presents (`leaf`, `probe`, or `unknown` when
+  the connection fails or the certificate is neither), and the banner now
+  reloads only once that names the switch's target.
+
 - **An unreachable board looked like a working app with nothing in it**: the
   service worker answered page loads network-first and fell back to its
   stored `index.html`, so a board that was off, or whose certificate the

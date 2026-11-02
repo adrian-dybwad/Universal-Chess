@@ -7831,6 +7831,49 @@ def api_tls_legacy_state():
     )
 
 
+_SERVED_CHECK_HOST = "127.0.0.1"
+_SERVED_CHECK_PORT = 443
+_SERVED_CHECK_TIMEOUT_SECONDS = 3
+
+
+def _certificate_der(path):
+    """DER bytes of the PEM certificate at ``path``, or None when it is absent."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+
+    if not path.exists():
+        return None
+    return x509.load_pem_x509_certificate(path.read_bytes()).public_bytes(Encoding.DER)
+
+
+@app.route("/api/tls/served", methods=["GET"])
+def api_tls_served():
+    """Which certificate nginx on 443 presents to a new connection right now.
+
+    The page reloads after a switch only once this names the target. The
+    record changes about half a second before nginx finishes reloading, so a
+    reload on the record could still get the certificate being left. A failed
+    connection, or a certificate the board does not hold, is ``unknown``.
+    """
+    from universalchess.tls import served as tls_served
+
+    manager = _tls_manager()
+    probe_paths = manager.legacy_probe_paths()
+    try:
+        presented = tls_served.fetch_presented_der(
+            _SERVED_CHECK_HOST, _SERVED_CHECK_PORT, timeout_seconds=_SERVED_CHECK_TIMEOUT_SECONDS
+        )
+    except OSError as exc:
+        app.logger.info("Served-certificate check could not reach 443: %s", exc)
+        presented = None
+    serving = tls_served.classify_presented(
+        presented,
+        leaf_der=_certificate_der(manager.trust_anchor_path()),
+        probe_der=_certificate_der(probe_paths[0]) if probe_paths else None,
+    )
+    return jsonify({"serving": serving.value})
+
+
 def _queue_tls_change(change):
     """Queue ``change`` for the root TLS oneshot and answer 202.
 

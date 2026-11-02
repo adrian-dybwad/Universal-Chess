@@ -19,6 +19,7 @@ import {
   type TrustWarning,
 } from '../utils/legacyCaProbe';
 import { runTrustCheck, type TrustCheckResult } from '../utils/trustCheck';
+import { waitForServed, type ServedCertificate, type SwitchTarget } from '../utils/tlsSwitch';
 import { useAuthedAction } from './useAuthedAction';
 import './LegacyCaBanner.css';
 
@@ -35,11 +36,7 @@ type LegacyState = {
   cleanup_path: string;
 };
 
-type SwitchTarget = 'new' | 'old';
 type SwitchPhase = 'idle' | 'switching' | 'stalled';
-
-const SWITCH_POLL_INTERVAL_MS = 1000;
-const SWITCH_TIMEOUT_MS = 30000;
 
 const SWITCH_REQUEST = {
   new: {
@@ -74,19 +71,9 @@ async function loadState(): Promise<LegacyState | null> {
   return resp.ok ? ((await resp.json()) as LegacyState) : null;
 }
 
-/** Poll until the board serves ``target`` (the oneshot applies the request), or give up. */
-async function waitForSwitch(target: SwitchTarget): Promise<boolean> {
-  const deadline = Date.now() + SWITCH_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => window.setTimeout(resolve, SWITCH_POLL_INTERVAL_MS));
-    try {
-      const state = await loadState();
-      if (state && state.bridge_active === (target === 'old')) return true;
-    } catch {
-      // The board reloads nginx while switching; a dropped poll is retried.
-    }
-  }
-  return false;
+async function readServing(): Promise<ServedCertificate | null> {
+  const resp = await apiFetch('/api/tls/served');
+  return resp.ok ? ((await resp.json()) as { serving: ServedCertificate }).serving : null;
 }
 
 type Banners = { warning: TrustWarning; status: StatusBanner };
@@ -182,7 +169,7 @@ export function LegacyCaBanner() {
       return;
     }
     setPhase('switching');
-    if (await waitForSwitch(target)) {
+    if (await waitForServed(target, readServing)) {
       window.location.reload();
     } else {
       setPhase('stalled');

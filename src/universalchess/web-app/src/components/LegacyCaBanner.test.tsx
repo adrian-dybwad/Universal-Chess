@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 /**
@@ -18,6 +18,9 @@ import '@testing-library/jest-dom/vitest';
  * connections to the check ports sometimes outlasted the timeout, and the
  * banner read that as "this browser does not trust the new certificate" and
  * showed the orange install banner to a browser that trusts it.
+ *
+ * After a switch the page must reload only once 443 presents the target
+ * certificate; reloading on the record change raced nginx's reload.
  */
 
 const PROBE_URL = 'https://dgt.local:8443/legacy-ca-probe';
@@ -32,6 +35,7 @@ vi.mock('./LoginDialog', () => ({ LoginDialog: () => null }));
 
 import { LegacyCaBanner } from './LegacyCaBanner';
 import { TRUST_CHECK_TIMEOUT_MS } from '../utils/trustCheck';
+import { SWITCH_POLL_INTERVAL_MS } from '../utils/tlsSwitch';
 
 /**
  * How a trust check's fetch behaves. ``fail`` is a fast rejection (the browser
@@ -74,6 +78,11 @@ function arrange(checks: Checks): void {
   apiFetchMock.mockResolvedValue(
     new Response(JSON.stringify(boardState(checks.bridgeActive)), { status: 200 }),
   );
+  stubTrustChecks(checks);
+}
+
+/** Make the probe and readiness fetches behave as ``checks`` describes. */
+function stubTrustChecks(checks: Pick<Checks, 'probe' | 'ready'>): void {
   const behaviours = { [PROBE_URL]: checks.probe, [READY_URL]: checks.ready };
   const attempts = { [PROBE_URL]: 0, [READY_URL]: 0 };
   vi.stubGlobal(
@@ -189,6 +198,69 @@ describe('LegacyCaBanner', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.getByRole('alert')).toHaveTextContent(/after the board switches/i);
   });
+
+  it.each([
+    {
+      target: 'new',
+      startsBridged: true,
+      probe: 'fail',
+      button: /switch to the new certificate/i,
+      before: 'probe',
+      after: 'leaf',
+    },
+    {
+      target: 'old',
+      startsBridged: false,
+      probe: 'pass',
+      button: /switch back/i,
+      before: 'leaf',
+      after: 'probe',
+    },
+  ] as const)(
+    'switching to the $target certificate reloads only once 443 presents it',
+    async ({ startsBridged, probe, button, before, after }) => {
+      // Why: the page reloaded as soon as the board's record changed, about
+      // half a second before nginx served the new certificate, so the
+      // reloaded page could still get the old one. Failure: reload() runs
+      // while /api/tls/served still names the certificate being left, or
+      // never runs once it names the target.
+      const POLLS_BEFORE_NGINX_RELOADS = 1;
+      let switched = false;
+      let servedPolls = 0;
+      apiFetchMock.mockImplementation(async (path: string) => {
+        if (path === '/api/tls/legacy') {
+          const bridgeActive = switched ? !startsBridged : startsBridged;
+          return new Response(
+            JSON.stringify({ ...boardState(bridgeActive), bridge_resumable: !bridgeActive }),
+            { status: 200 },
+          );
+        }
+        if (path === '/api/tls/legacy/switch' || path === '/api/tls/legacy/switch-back') {
+          switched = true;
+          return new Response(JSON.stringify({ success: true }), { status: 202 });
+        }
+        if (path === '/api/tls/served') {
+          servedPolls += 1;
+          const serving = servedPolls > POLLS_BEFORE_NGINX_RELOADS ? after : before;
+          return new Response(JSON.stringify({ serving }), { status: 200 });
+        }
+        throw new Error(`unexpected apiFetch ${path}`);
+      });
+      stubTrustChecks({ probe, ready: 'pass' });
+      const reload = vi.fn();
+      vi.stubGlobal('location', { reload });
+      vi.stubGlobal('confirm', () => true);
+
+      render(<LegacyCaBanner />);
+      fireEvent.click(await screen.findByRole('button', { name: button }));
+
+      await act(() => vi.advanceTimersByTimeAsync(SWITCH_POLL_INTERVAL_MS * POLLS_BEFORE_NGINX_RELOADS));
+      expect(reload).not.toHaveBeenCalled();
+
+      await act(() => vi.advanceTimersByTimeAsync(SWITCH_POLL_INTERVAL_MS));
+      expect(reload).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('mid-bridge, shows no red warning when the probe times out twice', async () => {
     // Why: only a completed probe proves trust; a stalled one must not be

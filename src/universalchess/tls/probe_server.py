@@ -6,6 +6,12 @@ the "remove the old CA" warning. CORS is restricted to the device's own
 origins, which keeps other sites from reading the response. It does not hide
 whether the handshake succeeded: a ``no-cors`` fetch from any site that knows
 the board's name resolves or fails the same way.
+
+Each connection's TLS handshake runs on that connection's own thread, with a
+time limit. Wrapping the listening socket instead ran every handshake inside
+``accept()`` on the one serving thread, so a client that never finished its
+handshake held up every other browser's probe. Responses are HTTP/1.1 so a
+browser reuses one connection for repeated probes.
 """
 
 from __future__ import annotations
@@ -27,6 +33,9 @@ PROBE_PATH = "/legacy-ca-probe"
 # listener presents the probe certificate signed by the retired root.
 DEFAULT_PROBE_PORT = 8443
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+HANDSHAKE_TIMEOUT_SECONDS = 10
+# How long an idle kept-alive connection holds its thread before it is closed.
+IDLE_CONNECTION_TIMEOUT_SECONDS = 30
 
 _lock = threading.Lock()
 _server: Optional[ThreadingHTTPServer] = None
@@ -71,6 +80,30 @@ def is_probe_listening() -> bool:
     return _listening
 
 
+class _PerConnectionTlsServer(ThreadingHTTPServer):
+    """Accepts plain TCP and does each TLS handshake on the connection's own thread."""
+
+    daemon_threads = True
+
+    def __init__(self, server_address, handler_class, tls_context: ssl.SSLContext):
+        self._tls_context = tls_context
+        super().__init__(server_address, handler_class)
+
+    def finish_request(self, request, client_address):
+        request.settimeout(HANDSHAKE_TIMEOUT_SECONDS)
+        try:
+            tls_socket = self._tls_context.wrap_socket(request, server_side=True)
+        except OSError as exc:
+            # ssl.SSLError and TimeoutError are OSErrors: an untrusting browser
+            # aborts the handshake, which is the probe working as intended.
+            logger.debug("legacy-ca-probe: handshake with %s ended: %s", client_address, exc)
+            return
+        try:
+            super().finish_request(tls_socket, client_address)
+        finally:
+            tls_socket.close()
+
+
 def start_legacy_probe_server(
     manager: CertManager,
     *,
@@ -97,6 +130,9 @@ def start_legacy_probe_server(
         )
 
         class _Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            timeout = IDLE_CONNECTION_TIMEOUT_SECONDS
+
             def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler API
                 if self.path.split("?", 1)[0] != PROBE_PATH:
                     self.send_error(404)
@@ -113,11 +149,10 @@ def start_legacy_probe_server(
             def log_message(self, format, *args):  # noqa: A003
                 logger.debug("legacy-ca-probe: " + format, *args)
 
-        httpd = ThreadingHTTPServer((bind_host, port), _Handler)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(str(cert_path), str(key_path))
-        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        httpd = _PerConnectionTlsServer((bind_host, port), _Handler, ctx)
 
         thread = threading.Thread(
             target=httpd.serve_forever,

@@ -347,6 +347,53 @@ class TestLegacyChangeRequests:
         assert f"https://{BOARD_HOST}:8443" in connect_src.split()
         assert f"https://{BOARD_HOST}:8444" in connect_src.split()
 
+    @pytest.mark.parametrize(
+        "presented,expected",
+        [("leaf", "leaf"), ("probe", "probe"), ("other", "unknown"), ("refused", "unknown")],
+    )
+    def test_served_reports_the_certificate_443_presents(
+        self, client, bridged_board, monkeypatch, presented, expected
+    ):
+        """GET /api/tls/served names the certificate a fresh connection to 443 gets.
+
+        Why: after a switch the page reloaded when the record changed, about
+        half a second before nginx served the new certificate, so the reloaded
+        page could still get the old one. Only what 443 presents shows the
+        switch finished. Regression: the answer follows the record or the
+        files (``probe`` mid-bridge whatever 443 presents), a refused or
+        unrecognised connection is named as a certificate, or the check
+        connects somewhere other than the board's own 443.
+        """
+        import universalchess.tls as tls
+        from cryptography import x509
+
+        ssl_dir = bridged_board / tls.SSL_DIR_NAME
+
+        def der_of(filename):
+            pem = (ssl_dir / filename).read_bytes()
+            return x509.load_pem_x509_certificate(pem).public_bytes(serialization.Encoding.DER)
+
+        presented_der = {
+            "leaf": der_of(tls.SERVER_CERT_FILENAME),
+            "probe": der_of(tls.legacy.LEGACY_PROBE_CERT_FILENAME),
+            "other": b"not a certificate this board holds",
+        }
+        connections = []
+
+        def fake_fetch(host, port, *, timeout_seconds):
+            connections.append((host, port))
+            if presented == "refused":
+                raise ConnectionRefusedError
+            return presented_der[presented]
+
+        monkeypatch.setattr("universalchess.tls.served.fetch_presented_der", fake_fetch)
+
+        resp = client.get("/api/tls/served", headers={"Host": BOARD_HOST})
+
+        assert resp.status_code == 200
+        assert resp.get_json() == {"serving": expected}
+        assert connections == [("127.0.0.1", 443)]
+
     def test_install_page_carries_the_bridge_variants(self, client, bridged_board):
         """During the bridge, /ca-install renders both bridge variants and the readiness URL.
 
