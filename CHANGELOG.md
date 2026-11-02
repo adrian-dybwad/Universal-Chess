@@ -112,6 +112,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   they load after the update; a browser that cannot reach the board keeps the
   stored copy until it can.
 
+- **Pages and API calls stalled for seconds over Wi-Fi**: the board left the
+  Wi-Fi driver's power management on, so the radio dozed between packets and
+  missed some. On a Pi Zero 2 W, 5.4% of TCP segments were resent and 661
+  resends waited out a full retransmission timeout; API calls the app answers
+  in milliseconds reached the browser after up to 13.8 s, and the app bundle
+  took up to 15.5 s instead of 0.6 s. Power management is now switched with
+  the power source: off while the charger is connected, on while the board
+  runs on battery, and left as the driver set it until the baseboard first
+  reports a power source. It changes within one battery poll of plugging in
+  or unplugging, and is checked every 60 seconds because the driver turns it
+  back on when the Wi-Fi link reconnects. The root Wi-Fi helper gains a
+  `power-save on|off` verb for this, covered by its existing grant.
+
 - **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
   each game's `id` as a JSON string (`"42"`), the Games page posted those
   values back unchanged, and `POST /api/games/delete` accepts only positive

@@ -771,3 +771,78 @@ def test_postinst_enables_the_wifi_radio_restore_unit():
     """
     text = POSTINST.read_text()
     assert f"systemctl enable {WIFI_RADIO_UNIT_NAME}" in text
+
+
+def _bin_with(tmp_path, tools):
+    """A bin dir holding only the given fake tools, plus the recording log path."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for tool in tools:
+        path = bindir / tool
+        path.write_text(_FAKE_TOOL.format(name=tool, upper=tool.upper()))
+        path.chmod(0o755)
+    return bindir, tmp_path / "calls.log"
+
+
+@pytest.mark.parametrize(
+    ("tools", "setting", "expected_call"),
+    [
+        # Why: iw is the nl80211 tool Armbian ships; when present it is used.
+        (("iw", "iwconfig"), "on", f"iw dev {INTERFACE} set power_save on"),
+        (("iw", "iwconfig"), "off", f"iw dev {INTERFACE} set power_save off"),
+        # Why: Raspberry Pi OS ships wireless-tools without iw, which is where
+        # the stalls were measured; without this branch the verb would fail
+        # on exactly the boards that need it.
+        (("iwconfig",), "on", f"iwconfig {INTERFACE} power on"),
+        (("iwconfig",), "off", f"iwconfig {INTERFACE} power off"),
+    ],
+)
+def test_power_save_sets_the_wlan_power_management(tmp_path, tools, setting, expected_call):
+    """power-save on|off sets Wi-Fi power management on wlan0 with the tool present.
+
+    Why this test exists: with power management on, the radio dozes between
+    packets, and the board lost 5.4% of its TCP segments; API calls waited up
+    to 13.8 s for resends. The service turns it off on the charger and back on
+    on battery through this verb. Failure: the wrong interface, a swapped
+    on/off, or ``not found`` (exit 127) on a board that has only iwconfig.
+    """
+    proc, calls = _run(_bin_with(tmp_path, tools), "power-save", setting, path_only=True)
+
+    assert proc.returncode == 0, proc.stderr
+    assert calls == [expected_call]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("power-save",),
+        ("power-save", "maybe"),
+        ("power-save", "-on"),
+        ("power-save", "on", "extra"),
+    ],
+)
+def test_power_save_rejects_anything_but_on_or_off(tmp_path, argv):
+    """Only ``on`` and ``off`` reach the tool; anything else exits 2 and runs nothing.
+
+    Why this test exists: the verb runs as root through the passwordless grant,
+    so the value it forwards is the security boundary. Failure: a non-2 exit
+    or any recorded tool call, meaning caller text reached iw or iwconfig.
+    """
+    proc, calls = _run(_bin_with(tmp_path, ("iw", "iwconfig")), *argv, path_only=True)
+
+    assert proc.returncode == 2
+    assert calls == []
+
+
+def test_power_save_reports_the_tool_failure(tmp_path):
+    """A failing tool's exit status reaches the caller.
+
+    Why this test exists: the service retries a setting that did not apply; a
+    helper that exits 0 over a failure would leave power saving wrong with
+    nothing retrying it. Failure: exit 0 while iwconfig exited 3.
+    """
+    proc, _ = _run(
+        _bin_with(tmp_path, ("iwconfig",)), "power-save", "off", failing="iwconfig", path_only=True
+    )
+
+    assert proc.returncode == 3

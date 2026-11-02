@@ -233,6 +233,7 @@ bluez_pairing_manager = None  # BluezPairingManager for host-side keyboard pairi
 rfcomm_server: Optional[RfcommServer] = None  # RFCOMM server for classic Bluetooth
 ble_manager = None  # BleManager for BLE GATT services
 relay_manager = None  # RelayManager for shadow target connections
+wifi_power_save = None  # WifiPowerSaveController; None on a board without Wi-Fi
 _connection_manager: Optional[ConnectionManager] = None  # Initialized in main()
 
 # Menu state - managed by MenuManager singleton
@@ -6725,6 +6726,7 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
             ("controller manager", released_by(_game.controller, "cleanup")),
             ("protocol manager", released_by(_game.protocol, "cleanup")),
             ("system polling service", _stop_system_polling),
+            ("Wi-Fi power saving", released_by(wifi_power_save, "stop")),
             ("engine registry", _shutdown_engine_registry),
             ("BLE manager", released_by(ble_manager, "stop")),
             ("GLib mainloop", released_by(mainloop, "quit")),
@@ -7472,6 +7474,24 @@ def main():
         _system_service = get_system_service()
         _system_service.start()
         log.info("[Main] SystemPollingService started")
+
+        # Wi-Fi power saving off on the charger, on on battery. Skipped on a
+        # board without Wi-Fi, where every apply would fail and be logged.
+        from universalchess.board.wireless_capability import get_wireless_capability
+        if get_wireless_capability().has_wifi:
+            global wifi_power_save
+            from universalchess.connectivity.radio import power_save_enabled
+            from universalchess.services.wifi_power_save import (
+                WifiPowerSaveController, set_wifi_power_save,
+            )
+            from universalchess.state import get_system
+            wifi_power_save = WifiPowerSaveController(
+                get_system(),
+                read_power_save=power_save_enabled,
+                apply_power_save=set_wifi_power_save,
+            )
+            wifi_power_save.start()
+            log.info("[Main] Wi-Fi power saving follows the power source")
         
         # Initialize chess game service (registers for position change callbacks)
         from universalchess.services import get_chess_game_service

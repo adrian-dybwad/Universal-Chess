@@ -49,7 +49,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 usage() {
-	echo "usage: uc-wifi-admin {scan|enable|disable|restore|forget <uuid>|forget-ssid <ssid>|saved|connect <ssid>|connect-wpa2 <ssid>}" >&2
+	echo "usage: uc-wifi-admin {scan|enable|disable|restore|power-save on|off|forget <uuid>|forget-ssid <ssid>|saved|connect <ssid>|connect-wpa2 <ssid>}" >&2
 	exit 2
 }
 
@@ -193,6 +193,24 @@ case "$1" in
 		nmcli_radio off
 		rfkill block wifi || true
 		exit 0
+		;;
+	power-save)
+		# Wi-Fi power management, switched with the power source by the main
+		# app: off on the charger, where the radio's doze between packets
+		# only costs dropped segments, on on battery. Not persisted; the app
+		# reapplies it whenever the driver resets it. Only on/off reach the
+		# tool. sudo's secure_path supplies /sbin, where both tools live.
+		[ "$#" -eq 2 ] || usage
+		case "$2" in
+			on|off) ;;
+			*) usage ;;
+		esac
+		if command -v iw >/dev/null 2>&1; then
+			exec iw dev "$INTERFACE" set power_save "$2"
+		fi
+		command -v iwconfig >/dev/null 2>&1 ||
+			{ echo "uc-wifi-admin: need iw or iwconfig" >&2; exit 1; }
+		exec iwconfig "$INTERFACE" power "$2"
 		;;
 	forget)
 		[ "$#" -eq 2 ] || usage

@@ -281,6 +281,32 @@ def _merge_link(primary: dict, secondary: dict) -> dict:
     return merged
 
 
+_POWER_SAVE_LINE = re.compile(r"(?:Power Management|Power save)\s*:\s*(on|off)\b", re.IGNORECASE)
+
+
+def parse_power_save(text: str) -> Optional[bool]:
+    """Power management from ``iw dev <iface> get power_save`` or ``iwconfig <iface>``.
+
+    None when neither line is present: a missing tool or an interface without
+    wireless extensions is no reading, and must not pass for "off".
+    """
+    match = _POWER_SAVE_LINE.search(text or "")
+    if not match:
+        return None
+    return match.group(1).lower() == "on"
+
+
+def power_save_enabled(iface: str = WLAN_IFACE) -> Optional[bool]:
+    """Whether Wi-Fi power management is on for ``iface``; None if no tool answers.
+
+    Reading needs no privilege; only setting it goes through the root helper.
+    """
+    reading = parse_power_save(_tool_stdout("iw", "dev", iface, "get", "power_save"))
+    if reading is None:
+        reading = parse_power_save(iwconfig_text(iface))
+    return reading
+
+
 def link_status(iface: str = WLAN_IFACE) -> dict:
     """Association state for ``iface`` from whichever tool the image ships.
 
