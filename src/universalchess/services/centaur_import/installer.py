@@ -94,6 +94,11 @@ _FACTORY_MARKER_RELPATH = ("settings", "factory.info")
 # gzip-of-ext4 upload (the previous capture format) has no tar members.
 _BUNDLE_ROOT_MEMBER = "centaur-root.img.gz"
 _BUNDLE_DATA_MEMBER = "centaur-data.img.gz"
+# A tar header is 512 bytes with its format magic at offset 257: "ustar\0" for
+# POSIX ustar/pax, "ustar " for GNU tar.
+_TAR_HEADER_BYTES = 512
+_TAR_MAGIC_OFFSET = 257
+_TAR_MAGIC = b"ustar"
 
 # Files that identify original DGT's persistent settings volume. factory.info
 # alone is not enough: the importer seeds that marker itself, and the app
@@ -333,6 +338,20 @@ def _restore_snapshot(dest: Path, snapshot: Dict[str, bytes], *, overwrite: bool
         target.write_bytes(data)
 
 
+def _is_capture_bundle(raw_image: Path) -> bool:
+    """True when the decompressed upload is a tar bundle, not a bare ext4.
+
+    Checks the first header's ``ustar`` magic, which both capture scripts
+    write (``tar --format=ustar``). ``tarfile.is_tarfile`` cannot be used:
+    ext4 begins with 1 KiB of zeros, which it reads as the end-of-archive
+    block of an empty tar, so every one-partition image was taken for a
+    bundle with no members and refused.
+    """
+    with open(raw_image, "rb") as fh:
+        header = fh.read(_TAR_HEADER_BYTES)
+    return header[_TAR_MAGIC_OFFSET:_TAR_MAGIC_OFFSET + len(_TAR_MAGIC)] == _TAR_MAGIC
+
+
 def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Path]]:
     """Return ``(root_ext4, extra_ext4_images)`` for a capture file.
 
@@ -341,7 +360,7 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Pa
     ``centaur-root.img.gz`` (app) and ``centaur-data.img.gz`` (settings).
     Unknown tar members are refused so the unpack cannot write arbitrary paths.
     """
-    if not tarfile.is_tarfile(raw_image):
+    if not _is_capture_bundle(raw_image):
         return raw_image, []
     extract_dir = tmp_dir / "centaur-bundle"
     extract_dir.mkdir(parents=True, exist_ok=True)

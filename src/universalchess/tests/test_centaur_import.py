@@ -754,6 +754,36 @@ def test_install_from_image_copies_epaper_info_from_the_data_partition(tmp_path)
     assert runner.calls == ["mount", "stage", "umount", "mount", "stage", "umount"]
 
 
+def _ext4_shaped(dst: Path) -> None:
+    """Write the first blocks of an ext4 filesystem: 1 KiB of zeros, then the
+    superblock with its 0xEF53 magic at offset 56."""
+    superblock = bytearray(1024)
+    superblock[56:58] = b"\x53\xef"
+    Path(dst).write_bytes(b"\x00" * 1024 + bytes(superblock) + b"\x00" * 2048)
+
+
+def test_a_one_partition_capture_imports_as_a_single_ext4(tmp_path, recorded_events):
+    """An image of only the app partition must import as before bundles existed.
+
+    Why this test exists: the capture scripts write a bare gzip of one ext4
+    when the card has one Linux partition, and older script versions always
+    did. ext4 starts with 1 KiB of zeros, which tarfile.is_tarfile reads as the
+    end-of-archive block of an empty tar, so the image was taken for a bundle
+    and refused as "missing the Centaur application partition".
+
+    How the regression manifests: CentaurImportError is raised, or the helper
+    is asked to mount a centaur-root.img that the upload never contained.
+    """
+    runner, result = _install(tmp_path, decompress=lambda _src, dst: _ext4_shaped(dst))
+
+    assert runner.calls == ["mount", "stage", "umount"]
+    assert Path(runner.commands[0][-1]).name == "centaur-sd.img"
+    assert (Path(result.installed_path) / "centaur").is_file()
+    assert EPAPER_SETTINGS_INCOMPLETE_EVENT in [
+        e["message"] for e in recorded_events() if e["level"] == "warning"
+    ]
+
+
 def test_needs_epaper_settings_recapture_when_installed_without_epaper_info(tmp_path):
     """An installed tree without settings/epaper.info must request a recapture.
 

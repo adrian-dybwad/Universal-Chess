@@ -2459,6 +2459,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   engines, fonts and books the import copies; the option only removes a write,
   so the image is still never modified.
 
+- **Original Centaur import refused every one-partition SD image**: an image
+  of only the application partition, which older versions of the capture
+  script always made and the current one makes for a card with one Linux
+  partition, stopped with "The uploaded image is missing the Centaur
+  application partition." The importer told a two-partition bundle from a
+  bare ext4 with `tarfile.is_tarfile`, and ext4 begins with 1 KiB of zeros,
+  which tar reads as the end of an empty archive. A bundle is now recognised
+  by the `ustar` magic in its first header, so a one-partition image imports
+  as before, with the existing warning that `settings/epaper.info` is
+  missing.
+
 - **A failed Original Centaur import left almost nothing to diagnose it with**:
   the privileged mount, stage, unmount and armhf helpers all ran with their
   output captured and then discarded once the exit code was read, so a missing
