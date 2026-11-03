@@ -33,6 +33,7 @@ from universalchess.services.centaur_import import (
 from universalchess.services.centaur_import.events import EVENT_CATEGORY
 from universalchess.services.centaur_import.installer import (
     ARMHF_SETUP_HELPER,
+    DAMAGED_FILESYSTEM_MSG,
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
     MOUNT_HELPER,
     SETTINGS_PARTITION_UNREADABLE_EVENT,
@@ -1156,6 +1157,54 @@ def test_helper_failure_records_argv_exit_code_and_output(
     assert f"sudo -n {MOUNT_HELPER} {verb}" in message
     assert f"exit code {returncode}" in message
     assert stderr.decode().strip() in message
+
+
+_STAGE_PATH = "/opt/universalchess/tmp/centaur-mnt/home/pi/centaur/./fonts"
+
+
+@pytest.mark.parametrize(
+    "stderr, expected_message",
+    [
+        # The board's report: ext4 returns EBADMSG when a directory block fails
+        # its metadata checksum.
+        (
+            f"cp: cannot access '{_STAGE_PATH}': Bad message\nstage copy failed\n",
+            DAMAGED_FILESYSTEM_MSG,
+        ),
+        # EUCLEAN is ext4's other corruption errno (EFSCORRUPTED).
+        (
+            f"cp: cannot access '{_STAGE_PATH}': Structure needs cleaning\nstage copy failed\n",
+            DAMAGED_FILESYSTEM_MSG,
+        ),
+        # A permission problem is not damage and keeps the generic message.
+        (
+            f"cp: cannot open '{_STAGE_PATH}/a.bmp' for reading: Permission denied\n"
+            "stage copy failed\n",
+            "Failed to stage the uploaded image.",
+        ),
+    ],
+)
+def test_a_stage_failure_names_a_damaged_filesystem(
+    tmp_path, recorded_events, stderr, expected_message
+):
+    """A stage copy stopped by filesystem corruption must say the image is damaged.
+
+    Why this test exists: an image whose fonts directory failed its ext4
+    checksum reported only "Failed to stage the uploaded image.", which reads
+    as a fault of the board or the importer. The cause is the image, and the
+    remedy is a new capture, possibly with another card reader.
+
+    How the regression manifests: the raised message is the generic stage
+    failure for a Bad message or Structure needs cleaning error, or a
+    permission error is reported as damage.
+    """
+    runner = _FailingHelper(tmp_path / "mnt", "stage", returncode=5, stderr=stderr.encode())
+
+    with pytest.raises(CentaurImportError) as excinfo:
+        _install(tmp_path, runner=runner)
+
+    assert str(excinfo.value) == expected_message
+    assert stderr.splitlines()[0] in _only_error(recorded_events())
 
 
 def test_helper_timeout_records_the_limit_it_exceeded(tmp_path, recorded_events):

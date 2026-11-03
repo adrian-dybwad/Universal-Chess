@@ -62,6 +62,7 @@ DEFAULT_MOUNT_ROOT = os.path.join(TMP_DIR, "centaur-mnt")
 # bounded so a wedged helper fails the import instead of pinning the worker
 # thread forever, and both limits are named so a timeout can say what it was.
 _HELPER_TIMEOUT_SECONDS = 120
+_FILESYSTEM_DAMAGE_MARKERS = ("Bad message", "Structure needs cleaning")
 _ARMHF_TIMEOUT_SECONDS = 600
 
 # Step-level messages surfaced to the client. Author-written and path-free
@@ -76,6 +77,12 @@ DECOMPRESS_FAILED_MSG = (
 COPY_FAILED_MSG = (
     "Could not write the Centaur software to the board. Check free disk space "
     "in Settings > System, then try the import again."
+)
+DAMAGED_FILESYSTEM_MSG = (
+    "The uploaded image has a damaged filesystem, so the Centaur software in it "
+    "cannot be read. Create the image again from the original SD card, if "
+    "possible with a different card reader. If the new image fails the same "
+    "way, the SD card itself is damaged."
 )
 EXEC_BITS_FAILED_MSG = "Could not make the imported Centaur program executable."
 ENGINE_HOOK_FAILED_MSG = "Could not install the engine proxy into the imported Centaur."
@@ -223,13 +230,26 @@ def _run_helper(runner: Callable, verb: str, *helper_args) -> None:
 
     returncode = getattr(result, "returncode", 0)
     if returncode != 0:
-        log_command_failure(
-            step, cmd,
-            returncode=returncode,
-            stdout=getattr(result, "stdout", None),
-            stderr=getattr(result, "stderr", None),
-        )
+        stdout = getattr(result, "stdout", None)
+        stderr = getattr(result, "stderr", None)
+        log_command_failure(step, cmd, returncode=returncode, stdout=stdout, stderr=stderr)
+        if _reports_filesystem_damage(stdout, stderr):
+            raise CentaurImportError(DAMAGED_FILESYSTEM_MSG)
         raise CentaurImportError(f"Failed to {verb} the uploaded image.")
+
+
+def _reports_filesystem_damage(*streams) -> bool:
+    """True when helper output carries ext4's corruption errors.
+
+    ext4 returns EBADMSG for a metadata checksum mismatch and EUCLEAN
+    (EFSCORRUPTED) for inconsistent metadata; cp prints their C-locale
+    strerror text, which the helper forces with LC_ALL=C. Either means the
+    image's filesystem is damaged, not that the board or the importer failed.
+    """
+    text = " ".join(
+        s.decode("utf-8", "replace") if isinstance(s, bytes) else (s or "") for s in streams
+    )
+    return any(marker in text for marker in _FILESYSTEM_DAMAGE_MARKERS)
 
 
 def _apply_exec_bits(dest: Path) -> None:

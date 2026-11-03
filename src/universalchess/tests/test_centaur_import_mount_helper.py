@@ -164,6 +164,35 @@ def test_stage_copies_app_subtree_and_makes_it_readable(env_and_log):
     assert os.stat(staging / "engines").st_mode & 0o005 == 0o005
 
 
+_FAKE_LOCALE_CP = """#!/bin/sh
+echo "cp LC_ALL=${LC_ALL:-} LANG=${LANG:-}" >> "$CENTAUR_MOUNT_TEST_LOG"
+exit 1
+"""
+
+
+def test_stage_reports_cp_errors_in_the_c_locale(env_and_log):
+    # Why: the importer recognises a damaged image filesystem from cp's
+    # strerror text ("Bad message", "Structure needs cleaning"), and sudo
+    # keeps the caller's LANG and LC_* variables. On a board set to another
+    # language cp translates those words and a damaged image falls back to the
+    # generic stage failure. The fake cp records the locale it ran under; if
+    # the helper stops forcing LC_ALL=C the logged value is the caller's
+    # de_DE.UTF-8 instead.
+    env, _log, _img_dir, mnt = env_and_log
+    fake_cp = Path(env["PATH"].split(":")[0]) / "cp"
+    fake_cp.write_text(_FAKE_LOCALE_CP)
+    fake_cp.chmod(0o755)
+    env["LANG"] = "de_DE.UTF-8"
+    env["LC_ALL"] = "de_DE.UTF-8"
+    src = mnt / "home" / "pi" / "centaur"
+    src.mkdir(parents=True)
+
+    proc, calls = _run(env, "stage", str(src), str(Path(env["CENTAUR_IMPORT_IMG_DIR"]) / "stage"))
+
+    assert proc.returncode == 5
+    assert calls == ["cp LC_ALL=C LANG=de_DE.UTF-8"]
+
+
 def test_stage_allows_the_mount_root_as_source(env_and_log):
     # Official DGT's data partition has settings files at the volume root, so
     # the importer must stage the mountpoint itself, not only a subdirectory.

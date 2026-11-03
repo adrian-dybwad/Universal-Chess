@@ -97,8 +97,10 @@ case "$1" in
 		mkdir -p -- "$dst"
 		# -a preserves the tree; the chmod then grants read+search to all so the
 		# unprivileged copy can recurse in. Ownership is left as root: the staged
-		# copy is a throwaway the service reads once and deletes.
-		cp -a "$src/." "$dst/" || { echo "stage copy failed" >&2; exit 5; }
+		# copy is a throwaway the service reads once and deletes. LC_ALL=C keeps
+		# cp's errors untranslated: the importer recognises a damaged image from
+		# "Bad message" / "Structure needs cleaning", and sudo keeps LANG/LC_*.
+		LC_ALL=C cp -a "$src/." "$dst/" || { echo "stage copy failed" >&2; exit 5; }
 		chmod -R a+rX "$dst" || { echo "stage chmod failed" >&2; exit 5; }
 		exit 0
 		;;

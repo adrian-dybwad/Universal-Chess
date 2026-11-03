@@ -2493,6 +2493,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   because the mount helper's single mountpoint would stay busy and the next
   import could not mount.
 
+- **Original Centaur import blamed the board for an image with a damaged
+  filesystem**: a capture whose `fonts` directory failed its ext4 metadata
+  checksum stopped at the stage copy with `cp: ... Bad message`, and the
+  import said only "Failed to stage the uploaded image." A stage or mount
+  failure whose output carries ext4's corruption errors ("Bad message" or
+  "Structure needs cleaning") now says the uploaded image has a damaged
+  filesystem and asks for a new capture, if possible with a different card
+  reader, since a second identical failure means the card itself is
+  damaged. The mount helper runs that copy with `LC_ALL=C`, because sudo
+  keeps the caller's locale and a translated error would not be recognised.
+
 - **A failed Original Centaur import left almost nothing to diagnose it with**:
   the privileged mount, stage, unmount and armhf helpers all ran with their
   output captured and then discarded once the exit code was read, so a missing
