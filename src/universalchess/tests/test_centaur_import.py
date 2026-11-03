@@ -35,6 +35,7 @@ from universalchess.services.centaur_import.installer import (
     ARMHF_SETUP_HELPER,
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
     MOUNT_HELPER,
+    SETTINGS_PARTITION_UNREADABLE_EVENT,
     _gunzip_to,
     ensure_armhf_support,
     find_settings_dir,
@@ -703,14 +704,47 @@ class _BundleMounter(_FakeMounter):
         return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
 
-def _write_settings_bundle(path: Path) -> None:
-    """Gzip-of-tar capture: centaur-root.img.gz + centaur-data.img.gz."""
+class _DataPartitionFailingMounter(_BundleMounter):
+    """A bundle mounter whose helper fails one verb on the data image only.
+
+    The root image mounts, stages and unmounts normally, so a failure lands on
+    the settings partition and nowhere else.
+    """
+
+    def __init__(self, mount_root, verb):
+        super().__init__(mount_root)
+        self.failing_verb = verb
+        self.mounted_image = None
+
+    def __call__(self, cmd, *args, **kwargs):
+        verb = next((c for c in cmd if c in ("mount", "stage", "umount")), None)
+        if verb == "mount":
+            self.mounted_image = Path(cmd[cmd.index("mount") + 1]).name
+        on_data = self.mounted_image == "centaur-data.img"
+        if on_data and verb == self.failing_verb:
+            self.commands.append(list(cmd))
+            self.calls.append(verb)
+            return types.SimpleNamespace(
+                returncode=1, stdout=b"", stderr=f"{verb} failed\n".encode()
+            )
+        return super().__call__(cmd, *args, **kwargs)
+
+
+def _write_settings_bundle(path: Path, *, data_member: bytes = None) -> None:
+    """Gzip-of-tar capture: centaur-root.img.gz + centaur-data.img.gz.
+
+    ``data_member`` replaces the gzip of the data ext4 with raw bytes, for a
+    bundle whose settings member is corrupt.
+    """
     work = path.parent / "bundle-work"
     work.mkdir()
     with gzip.open(work / "centaur-root.img.gz", "wb") as fh:
         fh.write(b"ROOT-EXT4")
-    with gzip.open(work / "centaur-data.img.gz", "wb") as fh:
-        fh.write(b"DATA-EXT4")
+    if data_member is None:
+        with gzip.open(work / "centaur-data.img.gz", "wb") as fh:
+            fh.write(b"DATA-EXT4")
+    else:
+        (work / "centaur-data.img.gz").write_bytes(data_member)
     tar_path = work / "bundle.tar"
     with tarfile.open(tar_path, "w") as tar:
         tar.add(work / "centaur-root.img.gz", arcname="centaur-root.img.gz")
@@ -752,6 +786,108 @@ def test_install_from_image_copies_epaper_info_from_the_data_partition(tmp_path)
     assert (dest / "centaur").is_file()
     assert not (dest / "settings" / "lost+found").exists()
     assert runner.calls == ["mount", "stage", "umount", "mount", "stage", "umount"]
+
+
+def _install_bundle(tmp_path, *, runner=None, data_member=None):
+    """Import a two-partition bundle through the real gunzip and tar unpack."""
+    image = tmp_path / "centaur-sd.img.gz"
+    _write_settings_bundle(image, data_member=data_member)
+    mount_root = tmp_path / "mnt"
+    runner = runner or _BundleMounter(mount_root)
+    return runner, install_from_image(
+        image,
+        tmp_path / "dest" / "centaur",
+        tmp_dir=tmp_path / "tmp",
+        mount_root=mount_root,
+        runner=runner,
+        decompress=_gunzip_to,
+        ensure_runtime=lambda _runner: True,
+    )
+
+
+def _warnings(events):
+    """The messages of every warning-level record, newest first."""
+    return [e["message"] for e in events if e["level"] == "warning"]
+
+
+@pytest.mark.parametrize(
+    "failing_verb, data_partition_calls",
+    [
+        ("mount", ["mount"]),
+        ("stage", ["mount", "stage", "umount"]),
+    ],
+)
+def test_an_unreadable_settings_partition_imports_the_app_with_a_warning(
+    tmp_path, recorded_events, failing_verb, data_partition_calls
+):
+    """A data partition that cannot be mounted or staged must not stop the import.
+
+    Why this test exists: the settings partition only supplies epaper.info,
+    and an install without that file is already accepted with a warning (a
+    one-partition capture has none). A damaged or unexpected filesystem on the
+    data member, or an unreadable settings directory on it, failed the whole
+    import with "Failed to mount the uploaded image." although the app
+    partition had been read in full.
+
+    How the regression manifests: CentaurImportError is raised, or the import
+    succeeds silently without SETTINGS_PARTITION_UNREADABLE_EVENT, so nothing
+    tells the user the settings were skipped. A failed mount that is still
+    followed by an umount shows up as an extra entry in the call sequence.
+    """
+    runner = _DataPartitionFailingMounter(tmp_path / "mnt", failing_verb)
+
+    _runner, result = _install_bundle(tmp_path, runner=runner)
+
+    dest = Path(result.installed_path)
+    assert (dest / "centaur").is_file()
+    assert not (dest / "settings" / "epaper.info").exists()
+    assert runner.calls == ["mount", "stage", "umount", *data_partition_calls]
+    assert _warnings(recorded_events()) == [
+        EPAPER_SETTINGS_INCOMPLETE_EVENT,
+        SETTINGS_PARTITION_UNREADABLE_EVENT,
+    ]
+
+
+def test_a_corrupt_settings_member_imports_the_app_with_a_warning(tmp_path, recorded_events):
+    """A settings member that is not valid gzip must not stop the import.
+
+    Why this test exists: the bundle's data member was gunzipped while the
+    bundle was unpacked, so a truncated or corrupt settings member failed the
+    import as "could not be decompressed" although the app member was intact.
+
+    How the regression manifests: CentaurImportError is raised, or the helper
+    is asked to mount a data image that was never written, which adds a second
+    mount to the call sequence.
+    """
+    runner, result = _install_bundle(tmp_path, data_member=b"not gzip")
+
+    assert (Path(result.installed_path) / "centaur").is_file()
+    assert runner.calls == ["mount", "stage", "umount"]
+    assert _warnings(recorded_events()) == [
+        EPAPER_SETTINGS_INCOMPLETE_EVENT,
+        SETTINGS_PARTITION_UNREADABLE_EVENT,
+    ]
+
+
+def test_a_settings_partition_that_cannot_be_unmounted_still_fails_the_import(
+    tmp_path, recorded_events
+):
+    """A failed umount of the data partition must stay fatal.
+
+    Why this test exists: the helper has one fixed mountpoint. Left mounted,
+    it makes the next import's mount fail, so a warning here would report a
+    successful import over a board that can no longer import.
+
+    How the regression manifests: install_from_image returns normally and the
+    unmount failure is only a warning.
+    """
+    runner = _DataPartitionFailingMounter(tmp_path / "mnt", "umount")
+
+    with pytest.raises(CentaurImportError, match="Failed to umount the uploaded image."):
+        _install_bundle(tmp_path, runner=runner)
+
+    assert runner.calls == ["mount", "stage", "umount", "mount", "stage", "umount"]
+    assert SETTINGS_PARTITION_UNREADABLE_EVENT not in _warnings(recorded_events())
 
 
 def _ext4_shaped(dst: Path) -> None:

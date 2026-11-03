@@ -2470,6 +2470,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   as before, with the existing warning that `settings/epaper.info` is
   missing.
 
+- **Original Centaur import failed when only the settings partition was
+  unreadable**: in a two-partition image, a data partition that could not be
+  decompressed, mounted or copied stopped the whole import, although the
+  application partition had already been read in full and the data partition
+  only supplies `settings/epaper.info`. The import now installs the
+  application, records the failure, and adds an Event Log warning that the
+  settings were not imported beside the existing missing `epaper.info`
+  warning. A data partition that cannot be unmounted still fails the import,
+  because the mount helper's single mountpoint would stay busy and the next
+  import could not mount.
+
 - **A failed Original Centaur import left almost nothing to diagnose it with**:
   the privileged mount, stage, unmount and armhf helpers all ran with their
   output captured and then discarded once the exit code was read, so a missing

@@ -15,7 +15,7 @@ import zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 from universalchess.paths import CENTAUR_HOME, SCRIPTS_DIR, TMP_DIR
 from universalchess.services.centaur_import.detection import (
@@ -120,6 +120,15 @@ EPAPER_SETTINGS_INCOMPLETE_EVENT = (
     "partition. Some launches can fail with Invalid epaper definition file; "
     "recapture the original SD with the current image script and import that "
     "new image. Re-importing an older app-only image cannot create the file."
+)
+
+# Event Log copy when a bundle's data partition could not be decompressed,
+# mounted or read. The app partition is what makes the install; the settings
+# only supply epaper.info, whose absence is warned about on its own.
+SETTINGS_PARTITION_UNREADABLE_EVENT = (
+    "The DGT SD data partition in the uploaded image could not be read, so "
+    "its settings were not imported. The Centaur software was imported "
+    "without them."
 )
 
 # Event Log copy when a handoff actually exited with Invalid epaper definition
@@ -352,16 +361,19 @@ def _is_capture_bundle(raw_image: Path) -> bool:
     return header[_TAR_MAGIC_OFFSET:_TAR_MAGIC_OFFSET + len(_TAR_MAGIC)] == _TAR_MAGIC
 
 
-def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Path]]:
-    """Return ``(root_ext4, extra_ext4_images)`` for a capture file.
+def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optional[Path]]:
+    """Return ``(root_ext4, data_member_gz)`` for a capture file.
 
     Older captures are a gzip of a single ext4 (already decompressed into
-    ``raw_image``). Current captures are a gzip of a tar holding
-    ``centaur-root.img.gz`` (app) and ``centaur-data.img.gz`` (settings).
-    Unknown tar members are refused so the unpack cannot write arbitrary paths.
+    ``raw_image``) and have no data member. Current captures are a gzip of a
+    tar holding ``centaur-root.img.gz`` (app) and ``centaur-data.img.gz``
+    (settings). Unknown tar members are refused so the unpack cannot write
+    arbitrary paths. The data member is returned still compressed: it is
+    optional, so its decompression belongs to ``_read_settings_partition``,
+    where a failure is a warning instead of a failed import.
     """
     if not _is_capture_bundle(raw_image):
-        return raw_image, []
+        return raw_image, None
     extract_dir = tmp_dir / "centaur-bundle"
     extract_dir.mkdir(parents=True, exist_ok=True)
     allowed = {_BUNDLE_ROOT_MEMBER, _BUNDLE_DATA_MEMBER}
@@ -386,13 +398,55 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, List[Pa
         )
     root_img = tmp_dir / "centaur-root.img"
     _gunzip_to(root_gz, root_img)
-    extras: List[Path] = []
     data_gz = extract_dir / _BUNDLE_DATA_MEMBER
-    if data_gz.is_file():
-        data_img = tmp_dir / "centaur-data.img"
+    return root_img, data_gz if data_gz.is_file() else None
+
+
+def _skip_settings_partition() -> Dict[str, bytes]:
+    log_import_event(SETTINGS_PARTITION_UNREADABLE_EVENT, level="warning")
+    return {}
+
+
+def _read_settings_partition(
+    runner: Callable, data_gz: Path, data_img: Path, mount_root: Path, staging: Path
+) -> Dict[str, bytes]:
+    """Return the settings files on a bundle's data partition, or ``{}``.
+
+    The data partition only supplies ``epaper.info`` and its siblings; an
+    install without them is accepted with EPAPER_SETTINGS_INCOMPLETE_EVENT, as
+    a one-partition capture always has been. So a member that cannot be
+    decompressed, mounted or staged is skipped with
+    SETTINGS_PARTITION_UNREADABLE_EVENT instead of failing an import whose app
+    partition was read in full. The failure itself is still recorded by
+    ``_run_helper`` or ``log_step_failure``.
+
+    A failed ``umount`` still raises: the helper has one fixed mountpoint, and
+    leaving it mounted makes the next import's mount fail.
+    """
+    try:
         _gunzip_to(data_gz, data_img)
-        extras.append(data_img)
-    return root_img, extras
+    except (OSError, EOFError, zlib.error) as exc:
+        log_step_failure("Decompress settings partition", exc, free_space_dir=data_img.parent)
+        return _skip_settings_partition()
+    try:
+        _run_helper(runner, "mount", str(data_img))
+    except CentaurImportError:
+        return _skip_settings_partition()
+    try:
+        settings_src = find_settings_dir(mount_root)
+        if settings_src is None:
+            return {}
+        try:
+            _run_helper(runner, "stage", str(settings_src), str(staging))
+        except CentaurImportError:
+            return _skip_settings_partition()
+        try:
+            return _snapshot_dir(staging)
+        except OSError as exc:
+            log_step_failure("Read settings partition", exc)
+            return _skip_settings_partition()
+    finally:
+        _run_helper(runner, "umount")
 
 
 def ensure_armhf_support(runner: Callable = subprocess.run) -> None:
@@ -535,7 +589,7 @@ def install_from_image(
     ):
         decompress(image_path, raw_image)
 
-    extra_images: List[Path] = []
+    data_image = tmp_dir / "centaur-data.img"
     settings_staging = tmp_dir / "centaur-settings-stage"
     data_settings: Dict[str, bytes] = {}
     try:
@@ -547,7 +601,7 @@ def install_from_image(
             errors=(OSError, EOFError, zlib.error, tarfile.TarError),
             free_space_dir=tmp_dir,
         ):
-            root_image, extra_images = _split_uploaded_image(raw_image, tmp_dir)
+            root_image, data_member = _split_uploaded_image(raw_image, tmp_dir)
         # The helper pins its own read-only mountpoint (its security boundary),
         # so it takes only the image: `mount <image>`. ``mount_root`` here must
         # equal the helper's fixed MNT (both default to TMP_DIR/centaur-mnt); it
@@ -593,16 +647,11 @@ def install_from_image(
 
         # Official DGT stores settings/epaper.info on the smaller data partition.
         # The helper has one mountpoint, so this is a second mount after the app
-        # tree has been staged. A root-only (legacy) upload has no extra images.
-        for data_img in extra_images:
-            _run_helper(runner, "mount", str(data_img))
-            try:
-                settings_src = find_settings_dir(mount_root)
-                if settings_src is not None:
-                    _run_helper(runner, "stage", str(settings_src), str(settings_staging))
-                    data_settings = _snapshot_dir(settings_staging)
-            finally:
-                _run_helper(runner, "umount")
+        # tree has been staged. A root-only (legacy) upload has no data member.
+        if data_member is not None:
+            data_settings = _read_settings_partition(
+                runner, data_member, data_image, mount_root, settings_staging
+            )
 
         # The mount is released; the staged copy is service-readable. Apply the
         # cruft-stripping / shim-preserving copy from staging into the install dir.
@@ -624,9 +673,8 @@ def install_from_image(
         root_extracted = tmp_dir / "centaur-root.img"
         if root_extracted.exists() and root_extracted != raw_image:
             root_extracted.unlink()
-        for extra in extra_images:
-            if extra.exists():
-                extra.unlink()
+        if data_image.exists():
+            data_image.unlink()
         bundle_dir = tmp_dir / "centaur-bundle"
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir, ignore_errors=True)
