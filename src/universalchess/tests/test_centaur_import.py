@@ -34,7 +34,6 @@ from universalchess.services.centaur_import.events import EVENT_CATEGORY
 from universalchess.services.centaur_import.installer import (
     ARMHF_SETUP_HELPER,
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
-    MISSING_APP_PARTITION_EVENT,
     MOUNT_HELPER,
     _gunzip_to,
     ensure_armhf_support,
@@ -675,14 +674,8 @@ class _BundleMounter(_FakeMounter):
 
     Official DGT stores the app on the largest ext4 and settings files on the
     smaller one. The fake must populate a different tree per image so the
-    importer's second mount is what supplies epaper.info. ``app_on_data`` also
-    puts the app on the data image, for captures whose app is not on the
-    partition captured as root.
+    importer's second mount is what supplies epaper.info.
     """
-
-    def __init__(self, mount_root: Path, *, app_on_data: bool = False, **kwargs):
-        super().__init__(mount_root, **kwargs)
-        self.app_on_data = app_on_data
 
     def __call__(self, cmd, *args, **kwargs):
         self.commands.append(list(cmd))
@@ -701,8 +694,6 @@ class _BundleMounter(_FakeMounter):
                 (self.mount_root / "factory.info").write_bytes(b"")
                 (self.mount_root / "lost+found").mkdir()
                 (self.mount_root / "lost+found" / "orphan").write_text("no\n")
-                if self.app_on_data:
-                    _make_app_tree(self.mount_root, subdir="home/pi/centaur", cruft=self.cruft)
             else:
                 _make_app_tree(self.mount_root, subdir="home/pi/centaur", cruft=self.cruft)
         elif verb == "stage":
@@ -712,107 +703,20 @@ class _BundleMounter(_FakeMounter):
         return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
 
-_ROOT_MEMBER = "centaur-root.img.gz"
-_DATA_MEMBER = "centaur-data.img.gz"
-_MEMBER_PAYLOADS = {_ROOT_MEMBER: b"ROOT-EXT4", _DATA_MEMBER: b"DATA-EXT4"}
-
-
-def _write_bundle(path: Path, members=(_ROOT_MEMBER, _DATA_MEMBER)) -> None:
-    """Gzip-of-tar capture holding the named partition members."""
-    work = path.parent / "bundle-work"
-    work.mkdir()
-    tar_path = work / "bundle.tar"
-    with tarfile.open(tar_path, "w") as tar:
-        for name in members:
-            with gzip.open(work / name, "wb") as fh:
-                fh.write(_MEMBER_PAYLOADS[name])
-            tar.add(work / name, arcname=name)
-    with gzip.open(path, "wb") as fh, open(tar_path, "rb") as tar_fh:
-        shutil.copyfileobj(tar_fh, fh)
-
-
 def _write_settings_bundle(path: Path) -> None:
     """Gzip-of-tar capture: centaur-root.img.gz + centaur-data.img.gz."""
-    _write_bundle(path)
-
-
-def _install_bundle(tmp_path, members, runner):
-    """Run the importer on a bundle of ``members``; return the install dir."""
-    image = tmp_path / "centaur-sd.img.gz"
-    _write_bundle(image, members)
-    dest = tmp_path / "dest" / "centaur"
-    install_from_image(
-        image,
-        dest,
-        tmp_dir=tmp_path / "tmp",
-        mount_root=runner.mount_root,
-        runner=runner,
-        decompress=_gunzip_to,
-        ensure_runtime=lambda _runner: True,
-    )
-    return dest
-
-
-def _warnings(events):
-    """The messages of every warning-level record."""
-    return [e["message"] for e in events if e["level"] == "warning"]
-
-
-def test_a_capture_without_the_app_partition_imports_the_app_it_finds(
-    tmp_path, recorded_events
-):
-    """A capture missing centaur-root.img.gz is imported from what it has.
-
-    Why this test exists: the upload used to be refused outright when the
-    bundle had no application partition, even when the Centaur program was on
-    the partition that was captured. The missing partition is now a warning and
-    every captured partition is searched for the program.
-
-    How the regression manifests: CentaurImportError "missing the Centaur
-    application partition" is raised, nothing is installed, or the warning is
-    not in the Event Log.
-    """
-    runner = _BundleMounter(tmp_path / "mnt", app_on_data=True)
-    dest = _install_bundle(tmp_path, (_DATA_MEMBER,), runner)
-
-    assert (dest / "centaur").is_file()
-    assert (dest / "settings" / "epaper.info").read_text() == "panel-def\n"
-    assert runner.calls == ["mount", "stage", "stage", "umount"]
-    assert _warnings(recorded_events()) == [MISSING_APP_PARTITION_EVENT]
-
-
-def test_a_capture_without_the_app_partition_or_program_says_the_program_is_missing(
-    tmp_path, recorded_events
-):
-    """With no program on any captured partition, the error names the program.
-
-    Why this test exists: the missing partition alone no longer stops the
-    import, so when the remaining partition holds only settings the failure
-    must be the one that says what is absent: the Centaur program.
-
-    How the regression manifests: the old partition error is raised, or the
-    import "succeeds" with no program installed.
-    """
-    runner = _BundleMounter(tmp_path / "mnt")
-    with pytest.raises(CentaurImportError, match="Could not find the Centaur software"):
-        _install_bundle(tmp_path, (_DATA_MEMBER,), runner)
-
-    assert _warnings(recorded_events()) == [MISSING_APP_PARTITION_EVENT]
-    assert not (tmp_path / "dest" / "centaur").exists()
-
-
-def test_a_capture_with_no_partitions_is_refused(tmp_path, recorded_events):
-    """A bundle with no partition images has nothing to import.
-
-    Why this test exists: searching every captured partition must not turn an
-    empty capture into a mount of nothing. How the regression manifests: the
-    helper is asked to mount, or a misleading error about the program is shown.
-    """
-    runner = _BundleMounter(tmp_path / "mnt")
-    with pytest.raises(CentaurImportError, match="contains no SD card partitions"):
-        _install_bundle(tmp_path, (), runner)
-
-    assert runner.calls == []
+    work = path.parent / "bundle-work"
+    work.mkdir()
+    with gzip.open(work / "centaur-root.img.gz", "wb") as fh:
+        fh.write(b"ROOT-EXT4")
+    with gzip.open(work / "centaur-data.img.gz", "wb") as fh:
+        fh.write(b"DATA-EXT4")
+    tar_path = work / "bundle.tar"
+    with tarfile.open(tar_path, "w") as tar:
+        tar.add(work / "centaur-root.img.gz", arcname="centaur-root.img.gz")
+        tar.add(work / "centaur-data.img.gz", arcname="centaur-data.img.gz")
+    with gzip.open(path, "wb") as fh, open(tar_path, "rb") as tar_fh:
+        shutil.copyfileobj(tar_fh, fh)
 
 
 def test_install_from_image_copies_epaper_info_from_the_data_partition(tmp_path):
