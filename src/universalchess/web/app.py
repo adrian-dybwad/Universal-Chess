@@ -3902,10 +3902,11 @@ def api_system_info():
     complete install (executable + engines/ + fonts/), not just the executable --
     a partial import is not launchable.
 
-    ``centaur_needs_epaper_recapture`` is true when that install is complete but
-    ``settings/epaper.info`` is missing -- some launches then fail with Invalid
-    epaper definition file (others, notably Translate Mode, may still run). The
-    Original Centaur tab shows a non-fatal recapture notice.
+    ``centaur_needs_epaper_recapture`` is true when that install is complete,
+    its DGT build reads ``settings/epaper.info``, and the file is missing --
+    some launches then fail with Invalid epaper definition file (others,
+    notably Translate Mode, may still run). The Original Centaur tab shows a
+    non-fatal recapture notice.
 
     ``has_wifi`` / ``has_bluetooth`` report which radios the board physically has,
     read from the same module that gates the on-board Connectivity rows, so a

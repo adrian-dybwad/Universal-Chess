@@ -36,6 +36,7 @@ from universalchess.services.centaur_import.installer import (
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
     MOUNT_HELPER,
     SETTINGS_PARTITION_UNREADABLE_EVENT,
+    _BINARY_SCAN_CHUNK_BYTES,
     _gunzip_to,
     ensure_armhf_support,
     find_settings_dir,
@@ -45,18 +46,33 @@ from universalchess.services.centaur_import.installer import (
 _CRUFT = ("core.1234", "engine-in.log", "_trace", "_dbg_run.sh")
 
 
-def _make_app_tree(base: Path, subdir: str = "home/pi/centaur", *, cruft: bool = False) -> Path:
+# What the frozen ``centaur`` binary carries of its settings file names. The
+# build from the September launch report opens settings/epaper.info; the build
+# on the test board names only epaper_vcom.info and compiles its panel
+# definition in.
+_BINARY_READING_EPAPER_INFO = "#!fake centaur\nsettings/epaper.info\nepaper_vcom.info\n"
+_BINARY_WITHOUT_EPAPER_INFO = "#!fake centaur\nepaper_vcom.info\n"
+
+
+def _make_app_tree(
+    base: Path,
+    subdir: str = "home/pi/centaur",
+    *,
+    cruft: bool = False,
+    binary_text: str = _BINARY_READING_EPAPER_INFO,
+) -> Path:
     """Create a realistic Centaur app directory under ``base``.
 
     Mirrors the official DGT Buildroot layout: an executable ``centaur`` next to
     ``engines/`` and ``fonts/``. ``cruft=True`` adds the debug files the import
-    is expected to strip.
+    is expected to strip. ``binary_text`` selects which DGT build the binary
+    stands for.
     """
     app = base / subdir
     (app / "engines").mkdir(parents=True)
     (app / "fonts").mkdir(parents=True)
     binary = app / "centaur"
-    binary.write_text("#!fake centaur\n")
+    binary.write_text(binary_text)
     binary.chmod(0o755)
     (app / "engines" / "stockfish_pi").write_text("#!engine\n")
     (app / "engines" / "stockfish_pi").chmod(0o755)
@@ -213,10 +229,18 @@ class _FakeMounter:
     assert mount-before-stage-before-umount.
     """
 
-    def __init__(self, mount_root: Path, *, cruft: bool = True, populate: bool = True):
+    def __init__(
+        self,
+        mount_root: Path,
+        *,
+        cruft: bool = True,
+        populate: bool = True,
+        binary_text: str = _BINARY_READING_EPAPER_INFO,
+    ):
         self.mount_root = Path(mount_root)
         self.cruft = cruft
         self.populate = populate
+        self.binary_text = binary_text
         self.calls: list[str] = []
         self.commands: list[list] = []
 
@@ -226,7 +250,12 @@ class _FakeMounter:
         self.calls.append(verb)
         if verb == "mount" and self.populate:
             self.mount_root.mkdir(parents=True, exist_ok=True)
-            _make_app_tree(self.mount_root, subdir="home/pi/centaur", cruft=self.cruft)
+            _make_app_tree(
+                self.mount_root,
+                subdir="home/pi/centaur",
+                cruft=self.cruft,
+                binary_text=self.binary_text,
+            )
         elif verb == "stage":
             # `stage <src> <dst>`: copy the detected app dir to the staging dir,
             # the way the privileged helper does before the unprivileged copy.
@@ -936,6 +965,70 @@ def test_needs_epaper_settings_recapture_when_installed_without_epaper_info(tmp_
     (app / "settings").mkdir()
     (app / "settings" / "factory.info").write_bytes(b"")
     assert needs_epaper_settings_recapture(app) is True
+
+
+def test_needs_epaper_settings_recapture_is_false_for_a_build_that_never_reads_it(tmp_path):
+    """A DGT build that does not open settings/epaper.info must not be told to recapture.
+
+    Why this test exists: the build on the test board names only
+    epaper_vcom.info and compiles its panel definition in. Its data partition
+    has no epaper.info, so the notice told the owner to recapture a card whose
+    settings had all been imported, and the recapture changes nothing.
+
+    How the regression manifests: the function returns True for an install
+    without settings/epaper.info regardless of which build it is.
+    """
+    app = _make_app_tree(tmp_path, subdir="centaur", binary_text=_BINARY_WITHOUT_EPAPER_INFO)
+    (app / "settings").mkdir()
+    (app / "settings" / "epaper_vcom.info").write_text("20")
+    assert needs_epaper_settings_recapture(app) is False
+
+
+@pytest.mark.parametrize(
+    "offset_from_chunk_end",
+    [
+        len(b"epaper.info") // 2,  # the name is split across two reads
+        len(b"epaper.info"),  # the name ends exactly on the chunk boundary
+        0,  # the name starts exactly on the next chunk
+    ],
+)
+def test_needs_epaper_settings_recapture_finds_a_reference_across_a_read_boundary(
+    tmp_path, offset_from_chunk_end
+):
+    """The binary scan must find epaper.info wherever it sits in the file.
+
+    Why this test exists: the binary is about 17 MB and is read in chunks so a
+    Settings request does not hold it in memory. A name split by a chunk
+    boundary is in neither chunk on its own.
+
+    How the regression manifests: the function returns False for the build
+    that reads epaper.info, and the recapture notice is lost for the board it
+    was written for.
+    """
+    padding = b"\x00" * (_BINARY_SCAN_CHUNK_BYTES - offset_from_chunk_end)
+    app = _make_app_tree(tmp_path, subdir="centaur")
+    (app / "centaur").write_bytes(padding + b"epaper.info" + b"\x00" * 64)
+    assert needs_epaper_settings_recapture(app) is True
+
+
+def test_importing_a_build_that_never_reads_epaper_info_logs_no_epaper_warning(
+    tmp_path, recorded_events
+):
+    """The import must not warn about epaper.info for a build that never opens it.
+
+    Why this test exists: the import's Event Log warning used the file's
+    presence alone, so every import of the test board's build reported missing
+    settings and pointed at a recapture that cannot add the file.
+
+    How the regression manifests: EPAPER_SETTINGS_INCOMPLETE_EVENT appears
+    among the warnings although the imported binary never names epaper.info.
+    """
+    runner = _FakeMounter(tmp_path / "mnt", binary_text=_BINARY_WITHOUT_EPAPER_INFO)
+
+    _runner, result = _install(tmp_path, runner=runner)
+
+    assert (Path(result.installed_path) / "centaur").is_file()
+    assert _warnings(recorded_events()) == []
 
 
 def test_needs_epaper_settings_recapture_is_false_when_epaper_info_exists(tmp_path):

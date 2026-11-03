@@ -14,6 +14,7 @@ import time
 import zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 
@@ -105,6 +106,13 @@ _TAR_MAGIC = b"ustar"
 # partition can carry an empty settings/ mountpoint with the same name.
 _SETTINGS_MARKERS = ("epaper.info", "epaper_vcom.info")
 _EPAPER_INFO_RELPATH = ("settings", "epaper.info")
+# DGT builds differ: the one in a September launch report opens
+# settings/epaper.info from dgt_epaper.createEPaper; the one on the test board
+# names only epaper_vcom.info and compiles its panel definition in. The frozen
+# binary keeps its module strings uncompressed, so the name in it tells them
+# apart. epaper_vcom.info does not contain this substring.
+_EPAPER_INFO_REFERENCE = b"epaper.info"
+_BINARY_SCAN_CHUNK_BYTES = 1024 * 1024
 
 # Substring original dgt_epaper.createEPaper writes to centaur.log (and raises
 # as SystemError) when settings/epaper.info is missing or unreadable.
@@ -271,22 +279,51 @@ def ensure_factory_marker(app_dir=CENTAUR_HOME) -> bool:
     return True
 
 
-def needs_epaper_settings_recapture(app_dir=CENTAUR_HOME) -> bool:
-    """True when Original Centaur is installed but ``settings/epaper.info`` is absent.
+@lru_cache(maxsize=4)
+def _binary_references(binary: Path, size: int, mtime_ns: int, needle: bytes) -> bool:
+    """True when ``needle`` occurs in ``binary``, read in bounded chunks.
 
-    Official DGT's ``dgt_epaper.createEPaper`` opens that file relative to cwd
-    and can raise ``SystemError: Invalid epaper definition file`` when it is
-    missing. The install is incomplete either way: some launches still succeed
-    (notably Translate Mode on a UC-driven panel). The import warns in the
-    Event Log; the Original Centaur tab uses this flag for a non-fatal
-    recapture notice, not a hard "cannot start". An incomplete tree (no
-    executable/engines/fonts) is the not-installed importer, not a recapture.
+    ``size`` and ``mtime_ns`` are part of the cache key only, so a re-import
+    is scanned afresh while Settings requests for the same file are not. Each
+    read keeps the last ``len(needle) - 1`` bytes of the previous one, so a
+    name split by a chunk boundary is still found.
+    """
+    overlap = len(needle) - 1
+    tail = b""
+    with open(binary, "rb") as fh:
+        while chunk := fh.read(_BINARY_SCAN_CHUNK_BYTES):
+            if needle in tail + chunk:
+                return True
+            tail = chunk[-overlap:]
+    return False
+
+
+def needs_epaper_settings_recapture(app_dir=CENTAUR_HOME) -> bool:
+    """True when the installed Centaur build reads ``settings/epaper.info`` and it is absent.
+
+    The build in a September launch report has ``dgt_epaper.createEPaper``
+    open that file relative to cwd and raise ``SystemError: Invalid epaper
+    definition file`` when it is missing; some launches still succeed (notably
+    Translate Mode on a UC-driven panel). The import warns in the Event Log;
+    the Original Centaur tab uses this flag for a non-fatal recapture notice,
+    not a hard "cannot start". An incomplete tree (no executable/engines/fonts)
+    is the not-installed importer, not a recapture.
+
+    A build whose binary never names the file (the test board's, which names
+    only ``epaper_vcom.info``) is not missing anything, so presence alone must
+    not decide: that told owners to recapture a card whose settings had all
+    been imported.
 
     ``app_dir`` is injected in tests; production uses ``CENTAUR_HOME``.
     """
+    app_dir = Path(app_dir)
     if not validate_app_dir(app_dir).ok:
         return False
-    return not Path(app_dir).joinpath(*_EPAPER_INFO_RELPATH).is_file()
+    if app_dir.joinpath(*_EPAPER_INFO_RELPATH).is_file():
+        return False
+    binary = app_dir / "centaur"
+    stat = binary.stat()
+    return _binary_references(binary, stat.st_size, stat.st_mtime_ns, _EPAPER_INFO_REFERENCE)
 
 
 def find_settings_dir(root) -> Optional[Path]:
@@ -704,10 +741,9 @@ def install_from_image(
     report(ImportStage.FINALIZING, "Finalizing...")
     with _step("Create factory marker", FINALIZE_FAILED_MSG):
         ensure_factory_marker(dest)
-    if not (dest / "settings" / "epaper.info").is_file():
-        # A root-only (legacy) capture never had the data partition, which is
-        # the usual reason this file is absent. Warn as incomplete settings --
-        # not "cannot start" -- because some launches still succeed without it.
+    if needs_epaper_settings_recapture(dest):
+        # Warn as incomplete settings -- not "cannot start" -- because some
+        # launches still succeed without the file.
         log_import_event(EPAPER_SETTINGS_INCOMPLETE_EVENT, level="warning")
     file_count = sum(1 for p in dest.rglob("*") if p.is_file())
     # The completion record is the baseline a slow import is measured against and

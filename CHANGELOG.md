@@ -1777,6 +1777,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   exit diagnosis. The notice is no longer a red alert that implies Switch
   will not work.
 
+- **The missing `settings/epaper.info` notice appeared for a DGT build that
+  never reads that file**: DGT builds differ. The build in the launch report
+  behind the notice opens `settings/epaper.info`; the build on the test board
+  names only `epaper_vcom.info` and compiles its panel definition in, so its
+  data partition has no `epaper.info` and its launches never fail for lack
+  of it. The Settings notice and the import's Event Log warning keyed on the
+  file's absence alone, and told the owner of such a board to recapture a
+  card whose settings had all been imported. Both now also require the
+  installed `centaur` binary to name `epaper.info`; the binary is read in
+  1 MiB chunks and the result is cached per file size and modification time,
+  so Settings requests do not rescan it.
+
 
 - **Engine-list checkboxes painted through the button border and over the
   teaser**: each Chess Engines row is a horizontal icon button with a
