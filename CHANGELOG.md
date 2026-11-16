@@ -2126,16 +2126,30 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 - **A connected DGT/Millennium/Chessnut app fought the board's own game**:
   occupancy went to the app and to GameManager, so two clocks ran, every
   move entered correction then left it, and LEDs from the app were blanked
-  by the board. Once the app's protocol is recognised, the board still
-  records legal physical moves (so play continues when the app leaves) but
-  it pauses the e-paper clock, skips correction, and does not drive LEDs. A
-  client that connects without speaking Millennium, Pegasus, or Chessnut
-  leaves the board refereeing its own game. On disconnect the original
-  engine is restored before the next move is requested, and correction runs
-  only if the pieces no longer match the recorded position. A timed clock in
-  an unfinished game resumes from the frozen remainder, with no increment
-  credited for the moves the app played; a finished or untimed game's clock
-  stays stopped.
+  by the board. Once the app's protocol is recognised, the board pauses the
+  e-paper clock, skips correction, and does not drive LEDs. A client that
+  connects without speaking Millennium, Pegasus, or Chessnut leaves the
+  board refereeing its own game. On disconnect the original engine is
+  restored before the next move is requested (when the session mutated the
+  game), and correction runs only if the pieces no longer match. A timed
+  clock in an unfinished game resumes from the frozen remainder, with no
+  increment credited for plies past the connect cursor; a finished or
+  untimed game's clock stays stopped.
+
+- **UC accepted physical moves the connected app never played**: while
+  HIARCS (or another Millennium/Pegasus/Chessnut app) was connected, a bump
+  that looked legal to python-chess (for example Kd2 after c6) was pushed
+  into the Centaur's own game, shown on the e-paper, and sent back to the
+  app as piece letters in Millennium ``s`` replies -- even though the app's
+  game tree never had that move. Correction was also suppressed for the
+  session, so the board looked stuck with no guidance. Physical moves are
+  no longer applied to UC's game while the app is connected; Millennium
+  ``s`` letters follow a relocation tracker seeded at connect and updated
+  on lift/place. Web-led play still mutates the game. On disconnect after a
+  tracker-only session the tracker placement is adopted and the engine is
+  not asked for an automatic move (side-to-move is unreliable); after
+  web/indicate play the continuous game is kept and the engine may be asked
+  as before.
 
 - **The e-paper and web clocks showed the board's frozen times while a
   DGT/Millennium/Chessnut app kept the game's clock**: the board's clock is

@@ -300,12 +300,16 @@ class ControllerManager:
 
         self._game_manager.set_remote_app_session(False)
         self.activate_local()
-        
-        # Request move from current player after restoring local control
-        # This triggers the engine to compute if it's the engine's turn
-        if self._local:
+
+        # Request a move only when the session mutated UC's game (web/indicate).
+        # A tracker-only session leaves side-to-move unreliable after adopting
+        # physical placement; asking the engine would fire on the wrong turn.
+        if (
+            self._local
+            and self._game_manager.should_request_move_after_remote_session()
+        ):
             self._local._request_current_player_move()
-        
+
         log.info("[ControllerManager] Bluetooth disconnected, activated local")
     
     # =========================================================================
