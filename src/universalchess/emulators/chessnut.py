@@ -42,6 +42,7 @@ from universalchess.utils.led import (
     get_led_intensity_from_settings,
 )
 
+from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
 from universalchess.board.setup_tracker import SetupTracker, STANDARD_START_PLACEMENT
 from universalchess.board.setup_mode import (
     classify_led_matrix,
@@ -133,6 +134,7 @@ class Chessnut:
         """
         self.sendMessage = sendMessage_callback
         self.manager = manager
+        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
         self.buffer = []
         self.reporting_enabled = False
         self.last_fen = None
@@ -201,6 +203,8 @@ class Chessnut:
         """
         try:
             log.debug(f"[Chessnut] handle_manager_event: event={event}, reporting_enabled={self.reporting_enabled}")
+            if event in (EVENT_LIFT_PIECE, EVENT_PLACE_PIECE):
+                self._app_leds.resume()
             if not self.reporting_enabled:
                 log.debug("[Chessnut] Skipping event - reporting not enabled")
                 return
@@ -474,6 +478,13 @@ class Chessnut:
                 )
 
         # Normal move indicator (or all-off) - existing behavior.
+        self._app_leds.paint(lambda: self._paint_move_indicator(squares_to_light))
+        if squares_to_light and self.manager is not None:
+            self.manager.indicate_app_move(squares_to_light)
+
+    @staticmethod
+    def _paint_move_indicator(squares_to_light) -> None:
+        """Light the app's move indicator squares; none turns all LEDs off."""
         if squares_to_light:
             try:
                 # Use ledArray with repeat=0 so LEDs stay on until next command
@@ -484,8 +495,6 @@ class Chessnut:
                                repeat=0)
             except Exception as e:
                 log.error(f"[Chessnut] Error setting LEDs: {e}")
-            if self.manager is not None:
-                self.manager.indicate_app_move(squares_to_light)
         else:
             log.debug("[Chessnut] LED command: turning off all LEDs")
             try:

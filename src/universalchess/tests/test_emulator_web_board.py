@@ -82,6 +82,7 @@ def game_manager():
     manager = MagicMock()
     manager.get_fen.return_value = AFTER_E4_FEN
     manager.reported_occupancy.return_value = _occupancy_after_e4()
+    manager.is_guiding_physical_board = False
     manager.order = []
     manager.indicate_app_move.side_effect = lambda squares: manager.order.append(
         ("indicate", set(squares))

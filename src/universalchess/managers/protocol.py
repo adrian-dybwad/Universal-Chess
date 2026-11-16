@@ -272,15 +272,15 @@ class ProtocolManager:
     def on_protocol_detected(self, client_type: str):
         """Called when a BLE protocol is detected.
         
-        Swaps the engine player with a HumanPlayer named after the remote
-        client type (Millennium, Pegasus, Chessnut). This allows the remote
-        app to control the game - any legal move made on the board is accepted.
+        Swaps the engine player with a RemoteAppPlayer named after the remote
+        client type (Millennium, Pegasus, Chessnut). On that seat's turn only
+        the move the app lit is accepted, so UC's game cannot take a move the
+        app never played.
         
         Args:
             client_type: The detected protocol type (CLIENT_MILLENNIUM, etc.)
         """
-        from universalchess.players import HumanPlayer, EnginePlayer
-        from universalchess.players.human import HumanPlayerConfig
+        from universalchess.players import EnginePlayer, PlayerConfig, RemoteAppPlayer
         
         # Map client type to display name
         client_names = {
@@ -302,14 +302,12 @@ class ProtocolManager:
             log.warning("[ProtocolManager] No player manager - cannot swap player")
             return
         
-        # Find engine player and swap with human player
+        # Find engine player and swap with the app's seat
         # Remote apps typically control the engine side (Black in Human vs Engine games)
         for color in [chess.BLACK, chess.WHITE]:
             player = self._player_manager.get_player(color)
             if isinstance(player, EnginePlayer):
-                # Create a HumanPlayer with the remote client's name
-                config = HumanPlayerConfig(name=client_name)
-                remote_player = HumanPlayer(config)
+                remote_player = RemoteAppPlayer(PlayerConfig(name=client_name))
                 
                 # Swap the player
                 original_player = self._player_manager.set_player(color, remote_player)

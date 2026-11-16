@@ -31,6 +31,7 @@ from universalchess.utils.led import (
 import chess
 
 from universalchess.board.move_indication import find_moves_lighting
+from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
 
 # LED commands -> Patterns seen from Android chess with an original millennium:
 # AA = slow flash - used to indicate the start of a game on two bottom corner LEDS.
@@ -242,6 +243,7 @@ class Millennium:
         self.packet_parser = PacketParser()
         self.sendMessage = sendMessage_callback
         self.manager = manager
+        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
     
     def getOccupancy(self, eone_fen: str, state: list[int]) -> str:
         """Get the occupancy of the board from the FEN string and state list.
@@ -287,6 +289,7 @@ class Millennium:
         """
         log.info(f"[Millennium] handle_manager_event called: event={event}, piece_event={piece_event}, field={field}, time_in_seconds={time_in_seconds}")
         if event == EVENT_LIFT_PIECE or event == EVENT_PLACE_PIECE:
+            self._app_leds.resume()
             if self.manager is not None:
                 eone_fen = self.fen_to_eone(self.manager.get_fen())
                 # Occupancy of the board that leads: the game's while the web
@@ -637,19 +640,7 @@ class Millennium:
             lit_squares = self.fully_lit_squares_from_led_array(led)
             chess_indexes = [self.square_to_index(square) for square in lit_squares]
             log.info(f"[Millennium] L packet: chess_indexes={chess_indexes}")
-            intensity = get_led_intensity_from_settings()
-            if len(chess_indexes) == 2:
-                board.ledFromTo(chess_indexes[0], chess_indexes[1],
-                                intensity=intensity,
-                                speed=LED_SPEED_NORMAL,
-                                repeat=0)
-            elif len(chess_indexes) > 2:
-                board.ledArray(chess_indexes,
-                               intensity=intensity,
-                               speed=LED_SPEED_NORMAL,
-                               repeat=0)
-            else:
-                board.ledsOff()
+            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes))
 
         else:
             log.warning(f"[Millennium] L packet: payload too short for LED codes ({len(payload)} bytes), expected at least {2 + expected_led_bytes}")
@@ -659,6 +650,23 @@ class Millennium:
         # which must not arrive as the reply to this LED command.
         if lit_leds and self.manager is not None:
             self._indicate_app_move(lit_leds)
+
+    @staticmethod
+    def _paint_lit_squares(chess_indexes: list) -> None:
+        """Light the fully lit squares of an L packet (none: all off)."""
+        intensity = get_led_intensity_from_settings()
+        if len(chess_indexes) == 2:
+            board.ledFromTo(chess_indexes[0], chess_indexes[1],
+                            intensity=intensity,
+                            speed=LED_SPEED_NORMAL,
+                            repeat=0)
+        elif len(chess_indexes) > 2:
+            board.ledArray(chess_indexes,
+                           intensity=intensity,
+                           speed=LED_SPEED_NORMAL,
+                           repeat=0)
+        else:
+            board.ledsOff()
 
     def _indicate_app_move(self, lit_leds: set) -> None:
         """Hand the from/to of the move the app lit to the game manager.
@@ -689,7 +697,7 @@ class Millennium:
             payload: List of ASCII character values in the payload
         """
         #log.info(f"[Millennium] Handling X packet: payload={payload}")
-        board.ledsOff()
+        self._app_leds.paint(board.ledsOff)
         self.encode_millennium_command("x")
     
     def handle_t(self, payload):

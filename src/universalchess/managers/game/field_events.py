@@ -138,15 +138,9 @@ class FieldEventContext:
     # setup (relocations), so this module must NOT interpret them as chess moves.
     setup_mode_active_fn: Callable[[], bool] = lambda: False
 
-    # When False the board is shadowing a connected chess app and must not
-    # beep or enter correction mode for physical mismatches.
-    physical_referee_fn: Callable[[], bool] = lambda: True
-
 
 def _enter_physical_correction(ctx: FieldEventContext) -> None:
-    """Beep and enter correction mode, unless a connected app is the referee."""
-    if not ctx.physical_referee_fn():
-        return
+    """Beep and enter correction mode with guidance toward the game position."""
     ctx.board_module.beep(ctx.board_module.SOUND_WRONG_MOVE, event_type="error")
     ctx.enter_correction_mode_fn()
     current_state = ctx.board_module.getChessState()
@@ -422,10 +416,9 @@ def process_field_event(
                 ctx.move_state.king_lifted_color = None
                 if ctx.on_king_lift_resign_cancel_fn:
                     ctx.on_king_lift_resign_cancel_fn()
-            if ctx.physical_referee_fn():
-                ctx.enter_correction_mode_fn()
-                if current_state is not None and expected_state is not None:
-                    ctx.provide_correction_guidance_fn(current_state, expected_state)
+            ctx.enter_correction_mode_fn()
+            if current_state is not None and expected_state is not None:
+                ctx.provide_correction_guidance_fn(current_state, expected_state)
             return
 
         return  # Skip all other processing while menu is active (PLACE events)

@@ -1,18 +1,19 @@
-"""Remote-app session: shadow the game, do not referee.
+"""Remote-app session: follow the game, leave clock and lights to the app.
 
 Why these tests exist
 ---------------------
 While a Pegasus/Millennium/Chessnut app is connected, GameManager still
-records legal physical moves so play can continue when the app leaves.
-It must not run a second clock, enter correction mode, or drive LEDs --
-those belong to the app. These tests pin that split at GameManager.
+records the moves played so play can continue when the app leaves. It must
+not run a second clock or drive LEDs outside correction -- those belong to
+the app. Correction itself still runs: a move the app never asked for has to
+be guided back. These tests pin that split at GameManager.
 
 How a regression manifests
 --------------------------
 Post-move validation re-enters correction after every accepted move;
-_enter_correction_mode lights guidance squares; LedCallbacks blank the
-app's lights; a legal shadow move is skipped so disconnect resumes from
-the wrong position.
+correction is muted for the session; LedCallbacks blank the app's lights
+outside correction; a legal move is skipped so disconnect resumes from the
+wrong position.
 """
 
 from types import SimpleNamespace
@@ -194,33 +195,34 @@ def test_legal_move_still_updates_board_while_remote_session_on(gm):
     assert gm.correction_mode.is_active is False
 
 
-def test_enter_correction_mode_is_noop_while_remote_session_on(gm):
-    """Correction mode must not activate while the app is the referee.
+def test_correction_mode_runs_and_guides_while_remote_session_on(gm):
+    """Correction must work during an app session, and say it is guiding the pieces.
 
-    _enter_correction_mode is the backstop every error path funnels through.
-    If it still entered, the board would light "put it back" squares against
-    the app's LEDs after every rejected or lagged scan.
+    A move the app never asked for has to be put back, and nothing else tells
+    the user which piece is wrong. ``is_guiding_physical_board`` is what the
+    emulators read to hold the app's lights off the guidance.
 
-    Regression: correction_mode.is_active is True after the call.
+    Regression: correction_mode.is_active is False after the call (correction
+    muted for the session), or is_guiding_physical_board does not follow it.
     """
     gm.set_remote_app_session(True)
+    assert gm.is_guiding_physical_board is False
+
     gm._enter_correction_mode()
 
-    assert gm.correction_mode.is_active is False
-
-    gm.set_remote_app_session(False)
-    gm._enter_correction_mode()
     assert gm.correction_mode.is_active is True
+    assert gm.is_guiding_physical_board is True
 
 
-def test_led_callbacks_are_noop_while_remote_session_on(gm):
-    """GameManager must not write LEDs while the app owns the lights.
+def test_led_callbacks_write_only_during_correction_while_remote_session_on(gm):
+    """GameManager writes LEDs during a session only while it is correcting.
 
-    LedCallbacks.off would blank the squares the DGT/Millennium/Chessnut app
-    just lit. The session flag swaps in a no-op set; turning the session off
-    restores the real callbacks.
+    Outside correction, LedCallbacks.off would blank the squares the app just
+    lit, so the session swaps in a no-op set. Correction guidance must reach
+    the board. Turning the session off restores the real callbacks.
 
-    Regression: calls is non-empty while the session is on.
+    Regression: calls is non-empty while the session is on and not correcting,
+    or empty while correcting.
     """
     calls = []
     gm.set_led_callbacks(_recording_led(calls))
@@ -231,9 +233,14 @@ def test_led_callbacks_are_noop_while_remote_session_on(gm):
     gm.led.from_to(chess.E2, chess.E4, repeat=0)
     assert calls == []
 
+    gm._enter_correction_mode()
+    gm.led.array([chess.E4])
+    assert calls == ["array"]
+
+    gm.correction_mode.exit()
     gm.set_remote_app_session(False)
     gm.led.off()
-    assert calls == ["off"]
+    assert calls == ["array", "off"]
 
 
 def test_remote_session_pauses_clock_on_enter_and_resumes_on_exit(gm):

@@ -2127,15 +2127,32 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   occupancy went to the app and to GameManager, so two clocks ran, every
   move entered correction then left it, and LEDs from the app were blanked
   by the board. Once the app's protocol is recognised, the board still
-  records legal physical moves (so play continues when the app leaves) but
-  it pauses the e-paper clock, skips correction, and does not drive LEDs. A
-  client that connects without speaking Millennium, Pegasus, or Chessnut
-  leaves the board refereeing its own game. On disconnect the original
+  records the moves played (so play continues when the app leaves) but it
+  pauses the e-paper clock, skips the post-move occupancy check, and drives
+  no LEDs outside correction. A client that connects without speaking
+  Millennium, Pegasus, or Chessnut leaves the board refereeing its own game. On disconnect the original
   engine is restored before the next move is requested, and correction runs
   only if the pieces no longer match the recorded position. A timed clock in
   an unfinished game resumes from the frozen remainder, with no increment
   credited for the moves the app played; a finished or untimed game's clock
   stays stopped.
+
+- **The board recorded moves the connected app never played, and nothing
+  guided the pieces back**: the app's seat took any legal move made on the
+  board, so moving HIARCS's pawn c7c6 where HIARCS had lit c7c5 entered the
+  board's game, HIARCS never played it, and the two games went apart.
+  Correction was switched off for the whole session, so no LEDs showed which
+  piece was wrong. The app's seat now takes its move from the app's lights,
+  as an engine seat takes its engine's move: the move the app lights is the
+  one waited for, transcribing it plays it, and a different move, or a move
+  made before the app has lit one, enters correction with its guidance LEDs.
+  The first move lit in a ply is kept until that ply is played, so HIARCS
+  echoing a lifted square or blinking a refused destination does not replace
+  it. A lit promotion carries no piece, so playing it asks for the piece on
+  the e-paper. The user's own legal moves are recorded as before. While the
+  board's guidance is showing, the Millennium, Pegasus and Chessnut
+  emulators hold the app's LED commands and paint the latest one with the
+  first piece event after correction ends.
 
 - **The e-paper and web clocks showed the board's frozen times while a
   DGT/Millennium/Chessnut app kept the game's clock**: the board's clock is

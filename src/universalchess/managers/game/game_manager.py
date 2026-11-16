@@ -161,13 +161,14 @@ class GameManager:
         self._web_move_mode = False
 
         # Remote-app session: a Pegasus/Millennium/Chessnut app is connected.
-        # Legal physical moves are still recorded (so disconnect can continue),
-        # but this manager must not referee -- no UC clock flag, no correction
-        # mode, no LED writes. The emulator still drives LEDs from app packets.
+        # The game follows the session: the user's legal moves, and on the
+        # app's seat only the move the app lit (RemoteAppPlayer). The app owns
+        # the clock and the lights: no UC clock flag, and no LED writes except
+        # correction guidance, during which the emulators hold the app's lights.
         self._remote_app_session = False
 
         # Colour the connected app plays, when it replaced an engine; None when
-        # unknown. Only a reply lit for this seat is played for the app.
+        # unknown. Only a move lit for this seat is taken as the app's move.
         self._remote_app_color: Optional[chess.Color] = None
 
         # Set when the first physical touch after web play, during a remote-app
@@ -718,16 +719,11 @@ class GameManager:
         Uses logical chess board state (self.chess_board) as the authority.
         The physical board must conform to the logical board state.
 
-        No-op while a remote chess app is connected: that app is the referee,
-        and correction lights would fight its LED commands. The exception is
-        the resync after web play, where the game is the authority.
+        Runs during a remote-app session too: the game holds only moves the
+        app played or accepted, so pieces that disagree with it are a move the
+        app never made. While correcting, this manager's LEDs are live and the
+        emulators hold the app's lights (``is_guiding_physical_board``).
         """
-        if not self._referees_physical_board():
-            log.info(
-                "[GameManager._enter_correction_mode] Skipping correction - "
-                "remote app session is active"
-            )
-            return
         expected_state = self._chess_board_to_state(self.chess_board)
         
         if expected_state is None:
@@ -745,11 +741,11 @@ class GameManager:
         the board is about to reset: firing a turn event here asked the engine
         to move in the leftover position.
         """
+        # Turn off correction LEDs while still correcting: during a session the
+        # LED callbacks go quiet the moment correction ends.
+        self.led.off()
         self.correction_mode.exit()
         log.warning("[GameManager._exit_correction_mode] Exited correction mode")
-        
-        # Turn off correction LEDs first
-        self.led.off()
         # The pieces match the game again: during a session the app regains the
         # board and its lights, so everything below writes no LEDs.
         self._resyncing_physical_board = False
@@ -1123,7 +1119,6 @@ class GameManager:
             on_king_lift_resign_cancel_fn=self.on_king_lift_resign_cancel,
             chess_board_to_state_fn=self._chess_board_to_state,
             setup_mode_active_fn=lambda: self._setup_mode_active,
-            physical_referee_fn=self._referees_physical_board,
         )
         process_field_event(ctx, piece_event, field, time_in_seconds)
     
@@ -1307,22 +1302,26 @@ class GameManager:
 
         While a remote chess app is connected, GameManager must not write
         LEDs (including off, which would blank the app's lights). The
-        emulator still drives board.led* from app packets. Correction after
-        web play is the exception: its guidance must reach the board.
+        emulator still drives board.led* from app packets. Correction is the
+        exception: its guidance must reach the board.
         """
         if self._led is None:
             raise RuntimeError("LED callbacks not set. Call set_led_callbacks() before starting game.")
-        if not self._referees_physical_board():
+        if self._remote_app_session and not self.is_guiding_physical_board:
             return NOOP_LED_CALLBACKS
         return self._led
 
-    def _referees_physical_board(self) -> bool:
-        """Whether this manager referees the physical board (correction, beeps, LEDs).
+    @property
+    def is_guiding_physical_board(self) -> bool:
+        """Whether correction guidance owns the board LEDs during an app session.
 
-        False while a connected app is the referee, except during the resync
-        after web play: then the game is the authority and the pieces lag it.
+        True while correcting, or while the pieces are being put back after web
+        play. Emulators hold the app's LED commands meanwhile and paint the
+        latest once this turns False. Always False outside a session.
         """
-        return not self._remote_app_session or self._resyncing_physical_board
+        return self._remote_app_session and (
+            self.correction_mode.is_active or self._resyncing_physical_board
+        )
 
     @property
     def is_withholding_physical_board(self) -> bool:
@@ -1357,10 +1356,11 @@ class GameManager:
     def set_remote_app_session(self, active: bool) -> None:
         """Start or end a remote chess-app session.
 
-        While active, this manager records legal physical moves (shadow game)
-        but does not referee: the UC clock is paused, correction mode is
-        suppressed, and GameManager LED callbacks no-op. The connected app
-        owns clock, rules display, and lights.
+        While active, the game follows the session: the user's legal moves,
+        and on the app's seat only the move the app lit. The UC clock is
+        paused and GameManager LED callbacks no-op outside correction; the
+        connected app owns clock, rules display, and lights. Correction still
+        runs for pieces that disagree with the game.
 
         On enter and exit, one ``ledsOff`` clears leftover UC or app lights.
         On exit, if the physical occupancy no longer matches the shadow
@@ -1430,12 +1430,16 @@ class GameManager:
         
         Clears the player's pending move and lifted squares state before
         executing to ensure clean state.
+
+        A promotion pending without a piece (a connected app's lights carry
+        none) asks the user for the piece before it is played.
         
         Args:
             move: The pending move to execute.
         """
         log.info(f"[GameManager._execute_pending_move_directly] Executing move {move.uci()} based on board state")
-        
+        if move.promotion is None:
+            move = self._check_and_handle_promotion(move) or move
         # Clear player's pending state to prevent double-execution
         if self._player_manager:
             current_player = self._player_manager.get_current_player(self.chess_board)
@@ -1530,27 +1534,36 @@ class GameManager:
                 log.error(f"[GameManager._play_on_web_board] on_web_piece_event: {e}")
 
     def indicate_app_move(self, lit_squares: Iterable[int]) -> None:
-        """Act on the squares a connected app lit for its move, while the web board leads.
+        """Act on the squares a connected app lit for its move.
 
-        With the physical board in charge the user transcribes the app's move, so
-        this does nothing outside a remote-app session in web-move mode. Inside
-        it the lights are read back into legal moves:
+        Only during a remote-app session. The lights are read back into legal
+        moves; anything but a single from/to is ignored.
+
+        With the physical board in charge, a from/to lit while the app's
+        recorded seat is to move becomes that seat's pending move (see
+        RemoteAppPlayer): the user must transcribe exactly it. A promotion
+        stays without a piece, which the user picks when it is played. Lights
+        on the user's turn, or with no recorded seat, are not the app's move.
+
+        While the web board leads:
 
         - one move, for the app's recorded seat: played at once, as an engine
           reply is in local web play;
         - one from/to that is not the app's to play (a hint for the user's own
           move, or no recorded seat), or a promotion (the lights carry no piece):
           posted as the web's pending arrow without a piece letter, so the user
-          drags it and the web board's picker chooses the piece;
-        - anything else: ignored.
+          drags it and the web board's picker chooses the piece.
         """
-        if not (self._remote_app_session and self._web_move_mode):
+        if not self._remote_app_session:
             return
         if self._game_state.is_game_over:
             return
         candidates = find_indicated_moves(lit_squares, self.chess_board.fen())
         squares = {(move.from_square, move.to_square) for move in candidates}
         if len(squares) != 1:
+            return
+        if not self._web_move_mode:
+            self._hand_app_move_to_its_seat(candidates)
             return
         if len(candidates) == 1 and self.chess_board.turn == self._remote_app_color:
             log.info(f"[GameManager.indicate_app_move] Playing the app's {candidates[0].uci()}")
@@ -1561,6 +1574,19 @@ class GameManager:
         log.info(f"[GameManager.indicate_app_move] Offering {arrow} on the web board")
         set_pending_move(arrow)
         self._game_state.notify_position_change()
+
+    def _hand_app_move_to_its_seat(self, candidates: list) -> None:
+        """Make the lit move the pending move of the app's seat, when that seat is to move.
+
+        ``candidates`` share one from/to. Several of them are the promotion
+        pieces, which the lights cannot tell apart, so the move is handed over
+        without one.
+        """
+        if self._player_manager is None or self.chess_board.turn != self._remote_app_color:
+            return
+        first = candidates[0]
+        move = first if len(candidates) == 1 else chess.Move(first.from_square, first.to_square)
+        self._player_manager.get_player(self._remote_app_color).indicate_move(move)
     
     def _complete_destination_only_move(self, destination: int) -> Optional[chess.Move]:
         """Complete a destination-only move by finding the source square (delegates to player_moves)."""
@@ -1588,7 +1614,6 @@ class GameManager:
             provide_correction_guidance_fn=self._provide_correction_guidance,
             set_is_showing_promotion_fn=lambda v: setattr(self, "is_showing_promotion", v),
             on_promotion_needed_fn=self.on_promotion_needed,
-            physical_referee=self._referees_physical_board(),
         )
     
     def _on_player_error(self, error_type: str) -> None:
@@ -1648,9 +1673,6 @@ class GameManager:
             
             # Not starting position or takeback - extra piece, enter correction mode
             log.warning("[GameManager._on_player_error] Extra piece on board - entering correction mode")
-            if not self._referees_physical_board():
-                self.move_state.reset()
-                return
             board.beep(board.SOUND_WRONG_MOVE, event_type='error')
             self._enter_correction_mode()
             # Provide correction guidance (current_state already fetched above)
@@ -1661,9 +1683,6 @@ class GameManager:
         
         # Other errors (move_mismatch, unknown) - correction mode
         log.warning(f"[GameManager._on_player_error] Error: {error_type} - entering correction mode")
-        if not self._referees_physical_board():
-            self.move_state.reset()
-            return
         board.beep(board.SOUND_WRONG_MOVE, event_type='error')
         self._enter_correction_mode()
         

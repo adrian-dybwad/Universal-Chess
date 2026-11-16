@@ -14,8 +14,8 @@ from universalchess.board.logging import log
 from types import SimpleNamespace
 from dataclasses import dataclass
 from typing import Dict, Optional
-import time
 
+from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
 from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
 from universalchess.utils.led import (
     get_led_intensity_from_settings,
@@ -103,6 +103,7 @@ class Pegasus:
         self.state = "WAITING_FOR_INITIAL"
         self.sendMessage = sendMessage_callback
         self.manager = manager
+        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
     
     def handle_manager_event(self, event, piece_event, field, time_in_seconds):
         """Handle game events from the manager.
@@ -114,6 +115,7 @@ class Pegasus:
             time_in_seconds: Time in seconds since the start of the game
         """
         if event == EVENT_LIFT_PIECE or event == EVENT_PLACE_PIECE:
+            self._app_leds.resume()
             field_hex = board.rotateFieldHex(field)
             log.info(f"[Pegasus] handle_manager_event called: event={event} piece_event={piece_event}, field={field}, field_hex={field_hex}, time_in_seconds={time_in_seconds}")
             self.send_packet(FIELD_UPDATE_RESP, [field_hex, piece_event])
@@ -163,11 +165,11 @@ class Pegasus:
         if payload[0] == 0:
             # Mode 0: Turn LEDs off (single byte payload 0x00)
             # Received from DGT app as: 60 02 00 00 (LED_CONTROL, length=2, mode=0, terminator)
-            board.ledsOff()
+            self._app_leds.paint(board.ledsOff)
             log.info("[Pegasus board] ledsOff() mode=0 (LED off command)")
         elif payload[0] == 2:
             if payload[1] == 0 and payload[2] == 0:
-                board.ledsOff()
+                self._app_leds.paint(board.ledsOff)
                 log.info("[Pegasus board] ledsOff() because mode==2")
             else:
                 log.info("[Pegasus board] unsupported mode==2 but payload 1, 2 is not 00 00")
@@ -192,26 +194,27 @@ class Pegasus:
             )
             ledspeed = max(1, min(100, ledspeed_in))
             log.info(f"[Pegasus LED packet] speed={ledspeed} mode={mode} intensity={intensity} hw={fields_hw} -> board={fields_board}")
-            try:
-                if len(fields_board) == 0:
-                    board.ledsOff()
-                    log.info("[Pegasus board] ledsOff()")
-                elif len(fields_board) == 1:
-                    board.led(fields_board[0], intensity=intensity, speed=ledspeed, repeat=0)
-                    log.info(f"[Pegasus board] led({fields_board[0]})")
-                else:
-                    board.ledArray(fields_board, intensity=intensity, speed=ledspeed, repeat=0)
-                    log.info(f"[Pegasus board] ledArray({fields_board}, intensity={intensity}) mode={mode}")
-                    # if mode == 1:
-                    #     time.sleep(0.5)
-                    #     log.info("[Pegasus board] ledsOff() because mode==1")
-                    #     board.ledsOff()
-            except Exception as e:
-                log.info(f"[Pegasus LED packet] error driving LEDs: {e}")
+            self._app_leds.paint(lambda: self._paint_fields(fields_board, intensity, ledspeed, mode))
             if fields_board and self.manager is not None:
                 self.manager.indicate_app_move(fields_board)
         else:
             log.info(f"[Pegasus LED packet] unsupported mode={payload[0]}")
+
+    @staticmethod
+    def _paint_fields(fields_board, intensity, ledspeed, mode) -> None:
+        """Light a mode-5 LED packet's fields (chess order); none turns all off."""
+        try:
+            if len(fields_board) == 0:
+                board.ledsOff()
+                log.info("[Pegasus board] ledsOff()")
+            elif len(fields_board) == 1:
+                board.led(fields_board[0], intensity=intensity, speed=ledspeed, repeat=0)
+                log.info(f"[Pegasus board] led({fields_board[0]})")
+            else:
+                board.ledArray(fields_board, intensity=intensity, speed=ledspeed, repeat=0)
+                log.info(f"[Pegasus board] ledArray({fields_board}, intensity={intensity}) mode={mode}")
+        except Exception as e:
+            log.info(f"[Pegasus LED packet] error driving LEDs: {e}")
 
         # Only return True is we sent anything back. Otherwise, let the caller handle it.
         return

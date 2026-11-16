@@ -93,20 +93,23 @@ def test_is_app_connected_is_only_board_protocols():
     assert protocol.is_app_connected() is True
 
 
-def test_pegasus_detect_swaps_engine_for_named_human_and_restores_on_disconnect():
-    """Pegasus detect must seat a Human named Pegasus, then restore the engine.
+def test_pegasus_detect_swaps_engine_for_the_named_app_seat_and_restores_on_disconnect():
+    """Pegasus detect must seat the app's player named Pegasus, then restore the engine.
 
-    Why: the app plays both sides on the physical board, so the local engine
-    must not compute replies while connected. On disconnect the original
-    engine has to come back or local take-over has no opponent.
+    Why: the app plays the engine's side, so the local engine must not compute
+    replies while connected, and that seat must take only the moves the app
+    lights. On disconnect the original engine has to come back or local
+    take-over has no opponent.
 
-    How the regression manifests: black stays an EnginePlayer after detect,
-    or on_app_disconnected does not put the original engine back.
+    How the regression manifests: black stays an EnginePlayer after detect, is
+    a HumanPlayer that records any legal move for the app, or
+    on_app_disconnected does not put the original engine back.
 
     Engine start/stop are stubbed so this does not launch Stockfish.
     """
     from universalchess.players.engine import EnginePlayer
     from universalchess.players.human import HumanPlayer
+    from universalchess.players.remote_app import RemoteAppPlayer
 
     game_manager = MagicMock()
     protocol = ProtocolManager(game_manager=game_manager)
@@ -118,7 +121,7 @@ def test_pegasus_detect_swaps_engine_for_named_human_and_restores_on_disconnect(
     protocol.on_protocol_detected(ProtocolManager.CLIENT_PEGASUS)
 
     black = protocol.player_manager.get_player(chess.BLACK)
-    assert isinstance(black, HumanPlayer)
+    assert isinstance(black, RemoteAppPlayer)
     assert black.name == "Pegasus"
 
     protocol.on_app_disconnected()

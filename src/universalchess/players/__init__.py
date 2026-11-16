@@ -8,11 +8,13 @@
 # - Human: moves come from the physical board
 # - Engine: moves come from a UCI engine
 # - Lichess: moves come from the Lichess server
+# - Remote app: moves come from a connected chess app's lights
 #
 # All players receive piece events and submit moves via callback:
 # - HumanPlayer: Forms move from lift/place, submits any move
 # - EnginePlayer: Computes move, only submits if piece events match
 # - LichessPlayer: Receives move from server, only submits if piece events match
+# - RemoteAppPlayer: Takes the move the app lit, only submits if piece events match
 #
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
@@ -25,6 +27,7 @@ from .hand_brain import (
     HandBrainPlayer, HandBrainConfig, HandBrainMode, HandBrainPhase,
     create_hand_brain_player
 )
+from .remote_app import RemoteAppPlayer
 from .manager import PlayerManager
 from .settings import PlayerSettings, GameSettings, AllSettings
 
@@ -48,6 +51,8 @@ __all__ = [
     'HandBrainMode',
     'HandBrainPhase',
     'create_hand_brain_player',
+    # Connected chess app's seat
+    'RemoteAppPlayer',
     # Manager
     'PlayerManager',
     # Settings

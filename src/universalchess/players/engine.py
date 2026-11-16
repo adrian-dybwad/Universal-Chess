@@ -486,38 +486,23 @@ class EnginePlayer(Player):
             self._report_error("move_mismatch")
             return
         
-        # Handle destination-only move (missed lift event)
-        # If from_square == to_square and matches pending move's to_square, trust it
+        if self._submit_if_transcribes(move, pending):
+            return
+
         if move.from_square == move.to_square:
-            if move.to_square == pending.to_square:
-                log.warning(f"[EnginePlayer] MISSED LIFT RECOVERY: Destination-only move to {chess.square_name(move.to_square)} matches pending move's destination")
-                if self._move_callback:
-                    self._move_callback(pending)
-                return
-            else:
-                log.warning(f"[EnginePlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {pending.uci()}")
-                self._report_error("move_mismatch")
-                return
-        
-        # Check if move matches (ignoring promotion - use pending move's promotion)
-        if move.from_square == pending.from_square and \
-           move.to_square == pending.to_square:
-            # Match! Submit the pending move (includes promotion if any)
-            log.info(f"[EnginePlayer] Move matches pending: {pending.uci()}")
-            if self._move_callback:
-                self._move_callback(pending)
-            else:
-                log.warning("[EnginePlayer] No move callback set, cannot submit move")
-        else:
-            # Move doesn't match pending - likely a fumble or bump.
-            # Instead of immediately entering correction mode, reset lifted_squares
-            # and wait for the board state check to validate the move.
-            # The field_events.py "board state as source of truth" check will
-            # execute the move when the physical board matches the expected state.
-            log.warning(f"[EnginePlayer] Move {move.uci()} does not match pending {pending.uci()} - "
-                       "resetting and waiting for correct placement")
-            self._lifted_squares = []
-            # Don't report error - let the board state check handle it
+            log.warning(f"[EnginePlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {pending.uci()}")
+            self._report_error("move_mismatch")
+            return
+
+        # Move doesn't match pending - likely a fumble or bump.
+        # Instead of immediately entering correction mode, reset lifted_squares
+        # and wait for the board state check to validate the move.
+        # The field_events.py "board state as source of truth" check will
+        # execute the move when the physical board matches the expected state.
+        log.warning(f"[EnginePlayer] Move {move.uci()} does not match pending {pending.uci()} - "
+                   "resetting and waiting for correct placement")
+        self._lifted_squares = []
+        # Don't report error - let the board state check handle it
     
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made.

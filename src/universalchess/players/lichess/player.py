@@ -675,32 +675,12 @@ class LichessPlayer(Player):
             self._report_error("move_mismatch")
             return
         
-        # Handle destination-only move (missed lift event)
-        # If from_square == to_square and matches pending move's to_square, trust it
-        if move.from_square == move.to_square:
-            if move.to_square == self._pending_move.to_square:
-                log.warning(f"[LichessPlayer] MISSED LIFT RECOVERY: Destination-only move to {chess.square_name(move.to_square)} matches pending move's destination")
-                if self._move_callback:
-                    self._move_callback(self._pending_move)
-                return
-            else:
-                log.warning(f"[LichessPlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {self._pending_move.uci()}")
-                self._report_error("move_mismatch")
-                return
-        
-        # Check if move matches (ignoring promotion - use pending move's promotion)
-        if move.from_square == self._pending_move.from_square and \
-           move.to_square == self._pending_move.to_square:
-            # Match! Submit the pending move (includes promotion if any)
-            log.info(f"[LichessPlayer] Move matches server: {self._pending_move.uci()}")
-            if self._move_callback:
-                self._move_callback(self._pending_move)
-            else:
-                log.warning("[LichessPlayer] No move callback set, cannot submit move")
-        else:
-            # Doesn't match - board needs correction
-            log.warning(f"[LichessPlayer] Move {move.uci()} does not match server {self._pending_move.uci()}")
-            self._report_error("move_mismatch")
+        if self._submit_if_transcribes(move, self._pending_move):
+            return
+
+        # Doesn't match - board needs correction
+        log.warning(f"[LichessPlayer] Move {move.uci()} does not match server {self._pending_move.uci()}")
+        self._report_error("move_mismatch")
     
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made on the board.

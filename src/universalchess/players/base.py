@@ -591,6 +591,39 @@ class Player(ABC):
         """
         if self._move_callback:
             self._move_callback(move)
+
+    def _submit_if_transcribes(self, move: chess.Move, pending: chess.Move) -> bool:
+        """Submit ``pending`` when the formed ``move`` is its transcription.
+
+        The from/to must match; the promotion piece is taken from ``pending``
+        (the board cannot sense it). A destination-only move (from == to, a
+        missed lift) matches on the destination alone.
+
+        Returns:
+            True when ``move`` transcribes ``pending`` (it was submitted),
+            False when it is some other move.
+        """
+        from universalchess.board.logging import log
+        if move.from_square == move.to_square:
+            matches = move.to_square == pending.to_square
+        else:
+            matches = (move.from_square, move.to_square) == (pending.from_square, pending.to_square)
+        if not matches:
+            return False
+        log.info(f"[Player] {self.name}: {move.uci()} transcribes pending {pending.uci()}")
+        if self._move_callback:
+            self._move_callback(pending)
+        else:
+            log.warning(f"[Player] {self.name}: no move callback set, cannot submit move")
+        return True
+
+    def indicate_move(self, move: chess.Move) -> None:
+        """Take ``move`` as the move this side wants transcribed on the board.
+
+        No-op for players that decide or compute their own moves. A seat played
+        by a connected chess app overrides this: the app's lights are its only
+        way to say which move it played.
+        """
     
     @abstractmethod
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
