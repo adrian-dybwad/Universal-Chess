@@ -37,8 +37,7 @@ from universalchess.paths import (
 )
 from universalchess.board.logging import log
 from universalchess.board.move_indication import find_indicated_moves
-from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE, piece_events_for_move
-from universalchess.board.setup_tracker import SetupTracker
+from universalchess.board.piece_events import piece_events_for_move
 from universalchess.state import get_chess_game
 from universalchess.state.chess_game import ChessGameState
 from universalchess.services import get_chess_clock_service
@@ -123,9 +122,6 @@ class GameManager:
     # still see a False session when the ``led`` property is read.
     _remote_app_session = False
     _resyncing_physical_board = False
-    _remote_session_game_mutated = False
-    _skip_engine_request_after_remote = False
-    _remote_piece_tracker = None
     
     def __init__(self, save_to_database: bool = True):
         """Initialize GameManager.
@@ -165,20 +161,10 @@ class GameManager:
         self._web_move_mode = False
 
         # Remote-app session: a Pegasus/Millennium/Chessnut app is connected.
-        # The app is the sole referee for physical play: this manager must not
-        # apply physical moves to chess_board, run the UC clock, enter
-        # correction, or write LEDs. Web-led play may still mutate the game.
-        # The emulator still drives LEDs from app packets.
+        # Legal physical moves are still recorded (so disconnect can continue),
+        # but this manager must not referee -- no UC clock flag, no correction
+        # mode, no LED writes. The emulator still drives LEDs from app packets.
         self._remote_app_session = False
-        # Relocation tracker for piece letters reported to the app (Millennium
-        # ``s``). Seeded on session start; updated on physical lift/place.
-        self._remote_piece_tracker: Optional[SetupTracker] = None
-        # True when a web/indicate move mutated the game during this session.
-        self._remote_session_game_mutated = False
-        # Set on session exit: skip the automatic engine request after a
-        # tracker-only session (side-to-move unreliable). False by default so a
-        # disconnect that never opened a session still requests a move.
-        self._skip_engine_request_after_remote = False
 
         # Colour the connected app plays, when it replaced an engine; None when
         # unknown. Only a reply lit for this seat is played for the app.
@@ -1045,16 +1031,11 @@ class GameManager:
         With a chess app connected, the session would otherwise suppress that
         correction, so the pieces are compared with the game here and a
         mismatch starts the resync (see _begin_physical_resync).
-
-        During a remote-app session, lift/place also updates the relocation
-        tracker used for Millennium piece letters -- without applying a chess
-        move to ``chess_board``.
         """
         if self._web_move_mode:
             log.info("[GameManager.receive_field] Physical piece activity - exiting web-move mode")
             self._web_move_mode = False
             if self._remote_app_session:
-                self._seed_remote_piece_tracker()
                 self._begin_physical_resync()
 
         # Queue events if not ready
@@ -1063,8 +1044,7 @@ class GameManager:
                 log.info(f"[GameManager.receive_field] Not ready, queuing event: piece_event={piece_event}, field={field}")
                 self._pending_field_events.append((piece_event, field, time_in_seconds))
                 return
-
-        self._track_remote_piece_event(piece_event, field)
+        
         self._process_field_event(piece_event, field, time_in_seconds)
     
     def _begin_physical_resync(self) -> None:
@@ -1075,7 +1055,7 @@ class GameManager:
         mirrored by hand needs no correction. Unreadable occupancy starts nothing:
         without it there is no mismatch to guide.
 
-        Home ranks mean the app started a new game: reset the game to start
+        Home ranks mean the app started a new game: align the shadow to start
         instead of guiding back to the leftover midgame (see
         ``_align_physical_board_after_app_authority``).
         """
@@ -1085,7 +1065,7 @@ class GameManager:
         """After the app stops owning the pieces, match UC to occupancy.
 
         Matching occupancy needs nothing. Home ranks mean a new opening (HIARCS
-        new game, or pieces already rebuilt): reset the game instead of
+        new game, or pieces already rebuilt): reset the shadow instead of
         entering correction toward a leftover midgame -- that correction kept
         the Centaur off the opening the pieces already showed. Any other
         mismatch enters correction as before.
@@ -1377,25 +1357,21 @@ class GameManager:
     def set_remote_app_session(self, active: bool) -> None:
         """Start or end a remote chess-app session.
 
-        While active, the connected app is the sole referee for physical play:
-        this manager does not apply physical moves to ``chess_board``, pauses
-        the UC clock, suppresses correction mode, and no-ops LED callbacks.
-        Web-led play may still mutate the game. Piece letters reported to
-        Millennium come from a relocation tracker, not from the frozen game
-        FEN.
+        While active, this manager records legal physical moves (shadow game)
+        but does not referee: the UC clock is paused, correction mode is
+        suppressed, and GameManager LED callbacks no-op. The connected app
+        owns clock, rules display, and lights.
 
         On enter and exit, one ``ledsOff`` clears leftover UC or app lights.
-        On exit, tracker placement is adopted into the game (when present),
-        then if physical occupancy no longer matches, correction mode starts
-        so local take-over has an authority.
+        On exit, if the physical occupancy no longer matches the shadow
+        board, correction mode starts so local take-over has an authority.
 
         This manager is the only owner of the clock across a session. On exit
-        the clock's move counters are re-baselined to the game position before
-        it resumes: the turn handler credits no increment while the app plays,
-        so without the baseline the first local turn would credit one increment
-        for every pre-session move past the connect cursor. Only a timed clock
-        in an unfinished game resumes, because resume() on a stopped clock
-        starts it.
+        the clock's move counters are re-baselined to the shadow position
+        before it resumes: the turn handler credits no increment while the app
+        plays, so without the baseline the first local turn would credit one
+        increment for every session move. Only a timed clock in an unfinished
+        game resumes, because resume() on a stopped clock starts it.
 
         The clock is also marked as kept by the app for the session. No
         supported protocol carries the app's clock, so the e-paper and the web
@@ -1416,9 +1392,6 @@ class GameManager:
 
         self._clock_service.set_kept_by_app(active)
         if active:
-            self._remote_session_game_mutated = False
-            self._skip_engine_request_after_remote = False
-            self._seed_remote_piece_tracker()
             if self.correction_mode.is_active:
                 self.correction_mode.exit()
                 self.move_state.reset()
@@ -1427,11 +1400,6 @@ class GameManager:
             except Exception as e:
                 log.debug(f"[GameManager.set_remote_app_session] clock pause failed: {e}")
         else:
-            self._skip_engine_request_after_remote = (
-                not self._remote_session_game_mutated
-            )
-            self._adopt_remote_piece_tracker_into_game()
-            self._remote_piece_tracker = None
             self._clock_service.sync_move_counters_to_position()
             try:
                 if not self._game_state.is_game_over and self._clock_service.timed_mode:
@@ -1447,74 +1415,6 @@ class GameManager:
                 log.error(f"[GameManager.set_remote_app_session] on_remote_app_session: {e}")
 
         log.info(f"[GameManager] remote_app_session = {active}")
-
-    def _seed_remote_piece_tracker(self) -> None:
-        """Reset the relocation tracker to the current game placement."""
-        self._remote_piece_tracker = SetupTracker(self.get_fen())
-
-    def _track_remote_piece_event(self, piece_event: int, field: int) -> None:
-        """Update the relocation tracker for a physical lift/place during a session."""
-        if self._remote_piece_tracker is None or self._resyncing_physical_board:
-            return
-        if piece_event == PIECE_LIFT:
-            self._remote_piece_tracker.lift(field)
-        elif piece_event == PIECE_PLACE:
-            self._remote_piece_tracker.place(field)
-
-    def _adopt_remote_piece_tracker_into_game(self) -> None:
-        """Write tracker placement into the game before disconnect align.
-
-        Physical moves are not pushed during the session. Without this, align
-        would compare a frozen pre-session FEN to midgame pieces and guide the
-        player back to the wrong position. Web/indicate play already mutated
-        the game with a full FEN, so the tracker is not applied over it.
-        """
-        if self._remote_piece_tracker is None or self._remote_session_game_mutated:
-            return
-        # set_position clears an external result (resignation / flag). A game
-        # that ended during the session must keep that ending.
-        if self._game_state.is_game_over:
-            return
-        placement = self._remote_piece_tracker.board_fen()
-        if placement == chess.Board().board_fen():
-            # Standard start placement: adopt the full starting FEN.
-            self._game_state.set_position(chess.STARTING_FEN)
-            return
-        turn = "w" if self.chess_board.turn == chess.WHITE else "b"
-        self._game_state.set_position(f"{placement} {turn} - - 0 1")
-
-    def piece_report_fen(self) -> str:
-        """FEN whose piece letters should be reported to a connected app.
-
-        While the web board leads or pieces are being resynced after web play,
-        the game FEN is authoritative. Otherwise during a remote session the
-        relocation tracker supplies letters so a bump UC did not accept as a
-        move cannot rewrite the app's board through Millennium ``s``.
-        """
-        if self._web_move_mode or self._resyncing_physical_board:
-            return self.get_fen()
-        if self._remote_piece_tracker is not None:
-            return self._remote_piece_tracker.board_fen()
-        return self.get_fen()
-
-    def mark_remote_session_game_mutated(self) -> None:
-        """Record that web/indicate play mutated the game during this session.
-
-        Reseeds the relocation tracker from the new game placement so a later
-        disconnect adopts the web-played position, not the pre-session board.
-        """
-        if self._remote_app_session:
-            self._remote_session_game_mutated = True
-            self._seed_remote_piece_tracker()
-
-    def should_request_move_after_remote_session(self) -> bool:
-        """Whether disconnect may ask the restored engine for a move.
-
-        False after a tracker-only session: side-to-move is unreliable when
-        physical pieces moved under the app without mutating UC's game. True
-        when no app session just ended, or when web/indicate mutated the game.
-        """
-        return not self._skip_engine_request_after_remote
     
     def _execute_complete_move(self, move: chess.Move) -> None:
         """Execute a complete move submitted by a player (delegates to player_moves)."""
@@ -1689,9 +1589,6 @@ class GameManager:
             set_is_showing_promotion_fn=lambda v: setattr(self, "is_showing_promotion", v),
             on_promotion_needed_fn=self.on_promotion_needed,
             physical_referee=self._referees_physical_board(),
-            remote_app_session=self._remote_app_session,
-            web_move_mode=self._web_move_mode,
-            mark_remote_session_game_mutated_fn=self.mark_remote_session_game_mutated,
         )
     
     def _on_player_error(self, error_type: str) -> None:
@@ -2037,10 +1934,6 @@ class GameManager:
             # apart). reset() would restore a leftover correspondence start_fen.
             self._game_state.reset_after_physical_start()
             self.cached_result = None  # Clear cached game result
-            # HIARCS new-game at home ranks during a session: keep Millennium
-            # letters on the opening, not the abandoned midgame.
-            if self._remote_app_session:
-                self._seed_remote_piece_tracker()
 
             # Step 5: Reset UI state
             self.is_showing_promotion = False  # Clear promotion state

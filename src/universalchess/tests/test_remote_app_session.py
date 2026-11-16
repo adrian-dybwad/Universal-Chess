@@ -1,19 +1,18 @@
-"""Remote-app session: the app is the referee; UC does not own the game.
+"""Remote-app session: shadow the game, do not referee.
 
 Why these tests exist
 ---------------------
-While a Pegasus/Millennium/Chessnut app is connected, GameManager must not
-apply physical moves to its own chess.Board -- the app alone decides which
-gestures are moves. It must not run a second clock, enter correction mode,
-or drive LEDs. Web-led play still mutates the board. These tests pin that
-split at GameManager.
+While a Pegasus/Millennium/Chessnut app is connected, GameManager still
+records legal physical moves so play can continue when the app leaves.
+It must not run a second clock, enter correction mode, or drive LEDs --
+those belong to the app. These tests pin that split at GameManager.
 
 How a regression manifests
 --------------------------
 Post-move validation re-enters correction after every accepted move;
 _enter_correction_mode lights guidance squares; LedCallbacks blank the
-app's lights; a physical bump that looks legal to python-chess is pushed
-into UC's game while the app never accepted it.
+app's lights; a legal shadow move is skipped so disconnect resumes from
+the wrong position.
 """
 
 from types import SimpleNamespace
@@ -177,107 +176,20 @@ def test_post_move_validation_skipped_while_remote_session_on(gm, monkeypatch):
     assert validations == ["e2e4"]
 
 
-def test_indicate_app_move_still_updates_board_while_web_leads(gm):
-    """An app reply lit while the web board leads must still be played.
+def test_legal_move_still_updates_board_while_remote_session_on(gm):
+    """A legal move must still be recorded so disconnect can continue.
 
-    Regression: indicate_app_move leaves the board at the web-played e4
-    position instead of applying e7e5.
+    If the session flag also suppressed move application, the in-memory
+    chess.Board would lag the physical pieces and take-over on disconnect
+    would resume from the wrong position.
+
+    Regression: chess_board still at the start FEN after e2e4.
     """
     gm.set_remote_app_session(True)
-    gm.set_remote_app_color(chess.BLACK)
-    assert gm.submit_web_move("e2e4") is True
-
-    gm.indicate_app_move({chess.E7, chess.E5})
-
-    assert gm.chess_board.peek().uci() == "e7e5"
-
-
-def test_session_exit_adopts_tracker_placement_before_align(gm, monkeypatch):
-    """Disconnect must take the relocation tracker's pieces as the game position.
-
-    Physical moves are not pushed into the game during the session. Without
-    adopting the tracker on exit, align would compare start-FEN to midgame
-    pieces and enter correction toward the wrong position.
-
-    Regression: after e2->e4 on the tracker, disconnect leaves the game at
-    STARTING_FEN or enters correction for e2/e4.
-    """
-    from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE
-
-    gm._is_ready = True
-    gm.set_remote_app_session(True)
-    occupancy = bytearray(START_OCCUPANCY)
-    occupancy[chess.E2] = 0
-    occupancy[chess.E4] = 1
-    monkeypatch.setattr(
-        "universalchess.managers.game.game_manager.board.getChessState",
-        lambda: occupancy,
-    )
-    gm.receive_field(PIECE_LIFT, chess.E2, 0.0)
-    gm.receive_field(PIECE_PLACE, chess.E4, 0.0)
-
-    gm.set_remote_app_session(False)
-
-    assert gm.correction_mode.is_active is False
-    assert gm.chess_board.piece_at(chess.E4) == chess.Piece.from_symbol("P")
-    assert gm.chess_board.piece_at(chess.E2) is None
-
-
-def test_physical_move_does_not_update_board_while_remote_session_on(gm):
-    """A physical move must not be applied while the app owns the game.
-
-    HIARCS (and the other apps) alone decide which gestures are moves. UC
-    accepting a legal-looking bump (e.g. Kd2) desynced the Centaur from the
-    app and then fed that false position back through Millennium ``s``.
-
-    Regression: accepted is True, or the move stack contains e2e4.
-    """
-    gm.set_remote_app_session(True)
-    fen_before = gm.chess_board.fen()
 
     accepted = gm._on_player_move(chess.Move.from_uci("e2e4"))
 
-    assert accepted is False
-    assert gm.chess_board.fen() == fen_before
-    assert gm.chess_board.move_stack == []
-    assert gm.correction_mode.is_active is False
-
-
-def test_destination_only_physical_move_does_not_open_promotion_while_remote_session_on(
-    gm, monkeypatch
-):
-    """Missed-lift recovery must not invent promotions during an app session.
-
-    A place on the wrong square was completed as c6d1, which opened the
-    promotion menu for a minute even though the app never saw that move.
-
-    Regression: on_promotion_needed is called, or the board fen changes.
-    """
-    promotions = []
-    gm.on_promotion_needed = lambda _is_white: promotions.append("q") or "q"
-    gm.set_remote_app_session(True)
-    fen_before = gm.chess_board.fen()
-    # Same shape as the live failure: destination-only place invented a move.
-    monkeypatch.setattr(
-        "universalchess.managers.game.player_moves.complete_destination_only_move",
-        lambda _ctx, _dest: chess.Move.from_uci("c7c8"),
-    )
-
-    accepted = gm._on_player_move(chess.Move(chess.C8, chess.C8))
-
-    assert accepted is False
-    assert promotions == []
-    assert gm.chess_board.fen() == fen_before
-
-
-def test_web_move_still_updates_board_while_remote_session_on(gm):
-    """Web-led play is UC authority and must still mutate the game.
-
-    Regression: submit_web_move returns False, or the board stays at start.
-    """
-    gm.set_remote_app_session(True)
-
-    assert gm.submit_web_move("e2e4") is True
+    assert accepted is True
     assert gm.chess_board.peek().uci() == "e2e4"
     assert gm.correction_mode.is_active is False
 
@@ -408,17 +320,17 @@ def test_session_exit_resets_when_physical_board_is_already_at_start(gm, monkeyp
     """Disconnect with pieces at home ranks must open a local start, not midgame correction.
 
     Why: HIARCS (or another app) starts a new game and the pieces are set to
-    start while the Centaur game is still midgame (e.g. from earlier local
-    play). Disconnect hand-back entered correction toward that midgame, so
-    the board never started the opening the pieces already showed.
+    start while the Centaur shadow is still midgame. Disconnect hand-back
+    entered correction toward that midgame, so the board never started the
+    opening the pieces already showed.
 
     How the regression manifests: correction_mode.is_active is True and fen is
     still the midgame position after disconnect.
     """
+    gm.set_remote_app_session(True)
     assert gm._on_player_move(chess.Move.from_uci("e2e4")) is True
     assert gm.chess_board.peek().uci() == "e2e4"
-    gm.set_remote_app_session(True)
-    # Pieces already rebuilt for the app's new game (start), game still e2e4.
+    # Pieces already rebuilt for the app's new game (start), shadow still e2e4.
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.getChessState",
         lambda: bytearray(START_OCCUPANCY),
@@ -434,7 +346,7 @@ def test_resync_after_web_play_resets_when_physical_board_is_at_start(gm, monkey
     """First physical touch after web play must follow an app new-game at start.
 
     Why: with the app connected, a web move arms resync. HIARCS then starts a
-    new game and the pieces are at start while the game is still midgame.
+    new game and the pieces are at start while the shadow is still midgame.
     Resync entered correction toward that midgame, so the Centaur never
     aligned with the app's opening.
 
@@ -442,7 +354,7 @@ def test_resync_after_web_play_resets_when_physical_board_is_at_start(gm, monkey
     ``_resyncing_physical_board`` stays True after ``_begin_physical_resync``.
     """
     gm.set_remote_app_session(True)
-    assert gm.submit_web_move("e2e4") is True
+    assert gm._on_player_move(chess.Move.from_uci("e2e4")) is True
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.getChessState",
         lambda: bytearray(START_OCCUPANCY),
@@ -459,9 +371,9 @@ def test_resync_after_web_play_resets_when_physical_board_is_at_start(gm, monkey
 def test_session_exit_skips_correction_when_physical_board_matches(gm):
     """Matching occupancy on disconnect must not enter correction.
 
-    The game already agrees with the pieces, so take-over should play on
-    immediately. Entering correction here would flash guidance for a board
-    that is already right.
+    The shadow game already agrees with the pieces, so take-over should
+    play on immediately. Entering correction here would flash guidance
+    for a board that is already right.
 
     Regression: correction_mode.is_active is True at start occupancy.
     """
@@ -474,26 +386,25 @@ def test_session_exit_skips_correction_when_physical_board_matches(gm):
     )
 
 
-def test_moves_made_before_the_session_earn_no_phantom_increment_after_disconnect(
-    gm, clock, monkeypatch
-):
-    """Local moves before the app connects must not earn a double increment later.
+def test_moves_made_during_the_session_earn_no_increment_after_disconnect(gm, clock, monkeypatch):
+    """Session moves were the app's: the board must not credit their increment.
 
-    The clock's applied-ply cursor is re-baselined on disconnect. Without that
-    baseline, the first local turn after the app leaves credits an increment for
-    every ply past the connect position.
+    While the app is connected the turn handler skips apply_clock_move, so the
+    clock's applied-ply cursor stops at the connect position. The first local
+    turn event after disconnect runs notify_move_completed, which credits an
+    increment for every ply past that cursor -- one per session move.
 
-    Regression: white or black reads BASE_SECONDS + INCREMENT_SECONDS before
-    any post-disconnect move, or the first local move earns more than one
-    increment.
+    Regression: white or black reads BASE_SECONDS + INCREMENT_SECONDS after
+    disconnect (one session move each), and the first local move then still
+    earns exactly one increment, proving crediting resumed rather than stopped.
     """
     clock.configure(TIMED_CONTROL)
     clock.start()
-    _play(gm, SESSION_MOVES)
 
     gm.set_remote_app_session(True)
-    # Occupancy must match the game: the fixture defaults to start, which would
-    # reset on disconnect instead of continuing this game.
+    _play(gm, SESSION_MOVES)
+    # Occupancy must match the shadow midgame: the fixture defaults to start,
+    # which would reset on disconnect instead of continuing this game.
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.getChessState",
         lambda: gm._chess_board_to_state(gm.chess_board),
@@ -584,10 +495,10 @@ def test_disconnect_returns_the_panel_to_clock_driven_refresh_for_a_resumed_cloc
 
 
 # Recorded on the board: Stockfish had computed d7d5 for Black when HIARCS
-# connected over Millennium. Physical session moves are no longer applied to
-# UC's game; disconnect must still drop the pre-session pending reply.
+# connected over Millennium; the app then played g8f6 and, later, d7d5 itself.
 MOVE_BEFORE_SESSION = "d2d4"
 ENGINE_REPLY_BEFORE_SESSION = "d7d5"
+SESSION_MOVES_AFTER_ENGINE_REPLY = ("g8f6", "c2c3", "d7d5", "a2a4")
 
 
 def _occupancy(chess_board, lifted_square=None):
@@ -631,7 +542,8 @@ def engine_with_reply_pending_at_connect(gm, physical_board):
 
     Engine start is stubbed so no Stockfish process is launched; the computed
     reply is set directly, as the engine's think thread would. Yields
-    ``(protocol, engine)`` after the app has connected and disconnected.
+    ``(protocol, engine)`` after the app has connected, played the session
+    moves, and disconnected.
     """
     from universalchess.managers.protocol import ProtocolManager
     from universalchess.players.engine import EnginePlayer
@@ -647,6 +559,7 @@ def engine_with_reply_pending_at_connect(gm, physical_board):
 
     protocol.on_protocol_detected(ProtocolManager.CLIENT_MILLENNIUM)
     gm.set_remote_app_session(True)
+    _play(gm, SESSION_MOVES_AFTER_ENGINE_REPLY)
     protocol.on_app_disconnected()
     gm.set_remote_app_session(False)
     yield protocol, engine
@@ -677,21 +590,21 @@ def test_lifting_and_replacing_a_piece_after_disconnect_leaves_correction(
 ):
     """Putting a lifted piece back after an app session must end correction.
 
-    With d7d5 still pending, lifting a piece entered correction as a "wrong
-    piece lifted" for d7d5, and replacing it ran the pending-move
-    transcription, which pushed d7d5 onto a board where it is illegal. The
-    error aborted the place handler before correction could exit, so every
-    later touch re-entered guidance and the game never left correction.
+    With d7d5 still pending, lifting a4 entered correction as a "wrong piece
+    lifted" for d7d5, and replacing it ran the pending-move transcription,
+    which pushed d7d5 onto a board where it is illegal. The error aborted the
+    place handler before correction could exit, so every later touch re-entered
+    guidance and the game never left correction.
 
     Regression: correction_mode.is_active is True after the place, or the
     place raises "push() expects move to be pseudo-legal ... d7d5".
     """
     from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE
 
-    physical_board.lifted_square = chess.D4
-    gm.receive_field(PIECE_LIFT, chess.D4, None)
+    physical_board.lifted_square = chess.A4
+    gm.receive_field(PIECE_LIFT, chess.A4, None)
     physical_board.lifted_square = None
-    gm.receive_field(PIECE_PLACE, chess.D4, None)
+    gm.receive_field(PIECE_PLACE, chess.A4, None)
 
     assert gm.correction_mode.is_active is False
 
@@ -785,68 +698,6 @@ def _connect_and_disconnect_app(controllers):
     with patch.object(controllers.remote_controller, "_create_emulators"):
         controllers.activate_remote()
         controllers.on_bluetooth_disconnected()
-
-
-def test_disconnect_after_tracker_only_session_asks_for_no_engine_move(
-    gm, resumable_board_app, monkeypatch
-):
-    """A session that never mutated UC's game must not auto-request an engine move.
-
-    Physical pieces may have moved under the app while the Centaur game stayed
-    frozen. Adopting tracker placement leaves side-to-move unreliable; asking
-    the engine immediately would fire a move on the wrong turn.
-
-    Regression: requested_fens is non-empty after disconnect.
-    """
-    from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE
-
-    _board_app, controllers, players = resumable_board_app
-    occupancy = bytearray(START_OCCUPANCY)
-    occupancy[chess.E2] = 0
-    occupancy[chess.E4] = 1
-    monkeypatch.setattr(
-        "universalchess.managers.game.game_manager.board.getChessState",
-        lambda: occupancy,
-    )
-    with patch.object(controllers.remote_controller, "_create_emulators"):
-        controllers.activate_remote()
-        from universalchess.managers.protocol import ProtocolManager
-
-        controllers.remote_controller._set_detected_protocol(
-            ProtocolManager.CLIENT_MILLENNIUM
-        )
-        gm.receive_field(PIECE_LIFT, chess.E2, 0.0)
-        gm.receive_field(PIECE_PLACE, chess.E4, 0.0)
-        players.requested_fens.clear()
-        controllers.on_bluetooth_disconnected()
-
-    assert players.requested_fens == []
-
-
-def test_disconnect_after_web_mutated_session_still_asks_for_the_next_move(
-    gm, resumable_board_app, monkeypatch
-):
-    """Web play during the session keeps a continuous game; disconnect may ask.
-
-    Regression: requested_fens is empty after a web-mutated session ends.
-    """
-    _board_app, controllers, players = resumable_board_app
-    with patch.object(controllers.remote_controller, "_create_emulators"):
-        controllers.activate_remote()
-        from universalchess.managers.protocol import ProtocolManager
-
-        controllers.remote_controller._set_detected_protocol(
-            ProtocolManager.CLIENT_MILLENNIUM
-        )
-        assert gm.submit_web_move("e2e4") is True
-        monkeypatch.setattr(
-            "universalchess.managers.game.game_manager.board.getChessState",
-            lambda: gm._chess_board_to_state(gm.chess_board),
-        )
-        players.requested_fens.clear()
-        controllers.on_bluetooth_disconnected()
-
-    assert players.requested_fens == [gm.chess_board.fen()]
 
 
 def test_local_play_keeps_one_game_thread_across_an_app_session(gm, resumable_board_app):

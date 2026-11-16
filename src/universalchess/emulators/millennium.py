@@ -288,7 +288,7 @@ class Millennium:
         log.info(f"[Millennium] handle_manager_event called: event={event}, piece_event={piece_event}, field={field}, time_in_seconds={time_in_seconds}")
         if event == EVENT_LIFT_PIECE or event == EVENT_PLACE_PIECE:
             if self.manager is not None:
-                eone_fen = self.fen_to_eone(self._piece_report_fen())
+                eone_fen = self.fen_to_eone(self.manager.get_fen())
                 # Occupancy of the board that leads: the game's while the web
                 # board is in charge, the physical pieces otherwise.
                 try:
@@ -314,15 +314,6 @@ class Millennium:
                     self.encode_millennium_command("s" + eone_fen)
             else:
                 log.error("[Millennium] No manager available for EVENT_LIFT_PIECE")
-
-    def _piece_report_fen(self) -> str:
-        """Piece letters for ``s``: tracker during a remote session, else game FEN."""
-        if self.manager is None:
-            return chess.STARTING_FEN
-        report = getattr(self.manager, "piece_report_fen", None)
-        if callable(report):
-            return report()
-        return self.manager.get_fen()
     
     def handle_manager_move(self, move):
         """Handle moves from the manager.
@@ -332,7 +323,7 @@ class Millennium:
         """
         log.info(f"[Millennium] handle_manager_move called: move={move}")
         if self.manager is not None:
-            self.encode_millennium_command("s" + self.fen_to_eone(self._piece_report_fen()))
+            self.encode_millennium_command("s" + self.fen_to_eone(self.manager.get_fen()))
         else:
             log.error("[Millennium] No manager available for getFEN")
     
@@ -598,9 +589,8 @@ class Millennium:
         """
         #log.info(f"[Millennium] Handling S packet: payload={payload}")
         if self.manager is not None:
-            self.encode_millennium_command(
-                "s" + self.fen_to_eone(self._piece_report_fen())
-            )
+            fen = self.manager.get_fen()
+            self.encode_millennium_command("s" + self.fen_to_eone(fen))
         else:
             log.warning("[Millennium] No manager available for getFEN")
             self.encode_millennium_command("s")

@@ -123,13 +123,6 @@ class PlayerMoveContext:
     # When False the board is shadowing a connected chess app: reject cleanup
     # still resets move_state, but must not beep or enter correction mode.
     physical_referee: bool = True
-    # Remote-app session: the connected app is the referee. Physical moves must
-    # not mutate UC's game; web-led play (web_move_mode) still may.
-    remote_app_session: bool = False
-    web_move_mode: bool = False
-    # Called after a move is successfully pushed while a remote session is on
-    # (web / indicate paths), so disconnect knows the game was mutated.
-    mark_remote_session_game_mutated_fn: Optional[Callable[[], None]] = None
 
 
 def _abort_move_attempt(ctx: PlayerMoveContext) -> None:
@@ -164,18 +157,7 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
     None); a board-only check let moves and engine replies continue after the flag
     fell. Once the game is over the only permitted behaviour is correction mode
     insisting on the final position, which ``_abort_move_attempt`` provides.
-
-    While a remote chess app is connected and the web board is not leading,
-    physical-led callers must not push into UC's game -- the app is the referee.
     """
-    if ctx.remote_app_session and not ctx.web_move_mode:
-        log.info(
-            "[GameManager._execute_complete_move] Skipping move "
-            f"{move.uci()} - remote app session is active"
-        )
-        ctx.move_state.reset()
-        return
-
     if ctx.game_state.is_game_over:
         log.warning(
             "[GameManager._execute_complete_move] Attempted to execute move after game ended. "
@@ -200,9 +182,6 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
         log.error(f"[GameManager._execute_complete_move] Chess engine push failed: {move_uci}. Error: {e}")
         _abort_move_attempt(ctx)
         return
-
-    if ctx.remote_app_session and ctx.mark_remote_session_game_mutated_fn is not None:
-        ctx.mark_remote_session_game_mutated_fn()
 
     ctx.led.off()
     # Move/place confirmation beep: fires with the place-confirmation flash on the
@@ -348,16 +327,6 @@ def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> Opti
 def on_player_move(ctx: PlayerMoveContext, move: chess.Move) -> bool:
     """Handle a player-submitted move; return True if accepted and executed."""
     log.info(f"[GameManager._on_player_move] Received move: {move.uci()}")
-
-    if ctx.remote_app_session and not ctx.web_move_mode:
-        # The connected app is the referee. Do not invent destination-only
-        # recoveries or open promotion for a bump the app did not accept.
-        log.info(
-            "[GameManager._on_player_move] Ignoring physical move "
-            f"{move.uci()} - remote app session is active"
-        )
-        ctx.move_state.reset()
-        return False
 
     if move.from_square == move.to_square:
         completed_move = complete_destination_only_move(ctx, move.to_square)

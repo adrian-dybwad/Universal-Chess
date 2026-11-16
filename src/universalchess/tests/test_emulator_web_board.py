@@ -81,7 +81,6 @@ def game_manager():
     """GameManager stand-in after White's web move e2e4, recording indications."""
     manager = MagicMock()
     manager.get_fen.return_value = AFTER_E4_FEN
-    manager.piece_report_fen.return_value = AFTER_E4_FEN
     manager.reported_occupancy.return_value = _occupancy_after_e4()
     manager.order = []
     manager.indicate_app_move.side_effect = lambda squares: manager.order.append(
@@ -146,28 +145,6 @@ def test_millennium_status_uses_the_reported_occupancy(game_manager, monkeypatch
 
     assert sent == ["s" + emulator.fen_to_eone(AFTER_E4_FEN)]
     game_manager.reported_occupancy.assert_called_once_with()
-    game_manager.piece_report_fen.assert_called()
-
-
-def test_millennium_status_uses_piece_report_fen_not_game_fen(game_manager, monkeypatch):
-    """``s`` letters come from piece_report_fen, not a diverged get_fen().
-
-    A false Kd2 on UC's game FEN was pushed to HIARCS through ``s``. Regression:
-    the status equals fen_to_eone(get_fen()) while piece_report_fen differs.
-    """
-    tracker_fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR"
-    game_fen_with_false_kd2 = "rnbqkbnr/pppppppp/8/8/8/3P4/PPPKPPPP/RNBQ1BNR w kq - 1 1"
-    game_manager.piece_report_fen.return_value = tracker_fen
-    game_manager.get_fen.return_value = game_fen_with_false_kd2
-    game_manager.reported_occupancy.return_value = _occupancy_after_e4()
-    emulator = Millennium(sendMessage_callback=MagicMock(), manager=game_manager)
-    sent = []
-    monkeypatch.setattr(emulator, "encode_millennium_command", sent.append)
-
-    emulator.handle_manager_event(EVENT_LIFT_PIECE, 0, chess.E2, None)
-
-    assert sent == ["s" + emulator.fen_to_eone(tracker_fen)]
-    game_manager.get_fen.assert_not_called()
 
 
 def test_pegasus_board_dump_reports_the_reported_occupancy_in_hardware_order(
