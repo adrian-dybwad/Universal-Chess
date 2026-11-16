@@ -2154,6 +2154,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   emulators hold the app's LED commands and paint the latest one with the
   first piece event after correction ends.
 
+- **After castling against a connected app, the app's reply never showed on
+  the board**: the board records a castle as soon as the king lands, so a
+  Chessnut reply lit before the rook moved found the rook out of place and
+  entered correction, whose guidance replaced the reply's lights. Placing
+  the rook ended correction, but nothing repainted the reply, because only
+  commands that arrived during correction were held, and Chessnut sends a
+  steady indication once. When the rook completed the castle without a
+  stray placement first, the castle path also returned before correction
+  could see the board matched, so correction stayed on until a later move.
+  Placing the castling rook during correction now ends correction once the
+  pieces match, and the Millennium, Pegasus and Chessnut emulators repaint
+  the app's latest lights after any correction that started since they
+  were painted.
+
 - **The e-paper and web clocks showed the board's frozen times while a
   DGT/Millennium/Chessnut app kept the game's clock**: the board's clock is
   paused for the session, and none of the three protocols carries a clock

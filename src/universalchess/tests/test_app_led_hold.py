@@ -12,11 +12,19 @@ While the manager reports it is guiding the pieces, an emulator keeps the app's
 latest command instead of painting it, and paints it with the first piece event
 it forwards after guidance has ended.
 
+Guidance can also begin after the app's lights were painted: in a Chessnut game
+the user castled, the app lit its reply before the rook had moved, and that
+reply entered correction, whose guidance replaced the reply on the board. The
+app sends a steady indication once, so the emulator repaints its latest command
+whenever the manager's guidance count shows guidance has run since that command
+was painted.
+
 How a regression manifests
 --------------------------
 Board LED calls are recorded while guiding (the app overwrote the guidance); the
-app's lights never return after correction; a command painted at once is painted
-again on the next piece event.
+app's lights never return after correction, whether they arrived during it or
+before it began; a command painted at once is painted again on the next piece
+event.
 """
 
 from unittest.mock import MagicMock
@@ -83,7 +91,14 @@ def manager():
     stub.get_fen.return_value = AFTER_E4_FEN
     stub.reported_occupancy.return_value = list(OCCUPANCY_AFTER_E4)
     stub.is_guiding_physical_board = False
+    stub.board_guidance_count = 0
     return stub
+
+
+def _start_guidance(manager):
+    """Correction begins: the manager counts it and guides the pieces."""
+    manager.board_guidance_count += 1
+    manager.is_guiding_physical_board = True
 
 
 def _hardware_index(square):
@@ -144,7 +159,7 @@ def test_app_lights_wait_while_uc_guides_the_pieces(
     Regression: board_stub.calls is not empty.
     """
     emulator = emulator_class(sendMessage_callback=MagicMock(), manager=manager)
-    manager.is_guiding_physical_board = True
+    _start_guidance(manager)
 
     send_lights(emulator, squares)
 
@@ -164,12 +179,41 @@ def test_held_app_lights_are_painted_when_guidance_ends(
     """
     expected = _painted_unguided(emulator_class, send_lights, squares, manager, board_stub)
     emulator = emulator_class(sendMessage_callback=MagicMock(), manager=manager)
-    manager.is_guiding_physical_board = True
+    _start_guidance(manager)
     send_lights(emulator, squares)
     board_stub.calls.clear()
 
     manager.is_guiding_physical_board = False
     emulator.handle_manager_event(EVENT_PLACE_PIECE, PIECE_PLACE, chess.E7, None)
+
+    assert expected
+    assert board_stub.calls == expected
+
+
+@pytest.mark.parametrize("squares", COMMANDS)
+@pytest.mark.parametrize("emulator_class,send_lights", EMULATORS)
+def test_lights_painted_before_guidance_began_are_repainted_when_it_ends(
+    emulator_class, send_lights, squares, manager, board_stub
+):
+    """Guidance that replaced the app's lights gives them back when it ends.
+
+    The Chessnut castle: the reply was painted, then correction guided the rook
+    over it. Nothing was held, so nothing came back and the board stayed dark.
+    The piece event during guidance must not paint (it would cover the guidance).
+    Regression: calls after the final piece event are empty instead of matching
+    an unguided paint, or calls appear during guidance.
+    """
+    expected = _painted_unguided(emulator_class, send_lights, squares, manager, board_stub)
+    emulator = emulator_class(sendMessage_callback=MagicMock(), manager=manager)
+    send_lights(emulator, squares)
+    board_stub.calls.clear()
+    _start_guidance(manager)
+
+    emulator.handle_manager_event(EVENT_PLACE_PIECE, PIECE_PLACE, chess.G1, None)
+    assert board_stub.calls == []
+
+    manager.is_guiding_physical_board = False
+    emulator.handle_manager_event(EVENT_PLACE_PIECE, PIECE_PLACE, chess.F1, None)
 
     assert expected
     assert board_stub.calls == expected

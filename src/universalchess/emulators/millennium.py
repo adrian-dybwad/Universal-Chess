@@ -31,7 +31,11 @@ from universalchess.utils.led import (
 import chess
 
 from universalchess.board.move_indication import find_moves_lighting
-from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
+from universalchess.emulators.app_leds import (
+    AppLedPainter,
+    manager_guidance_count,
+    manager_guides_board,
+)
 
 # LED commands -> Patterns seen from Android chess with an original millennium:
 # AA = slow flash - used to indicate the start of a game on two bottom corner LEDS.
@@ -243,7 +247,10 @@ class Millennium:
         self.packet_parser = PacketParser()
         self.sendMessage = sendMessage_callback
         self.manager = manager
-        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
+        self._app_leds = AppLedPainter(
+            lambda: manager_guides_board(self.manager),
+            lambda: manager_guidance_count(self.manager),
+        )
     
     def getOccupancy(self, eone_fen: str, state: list[int]) -> str:
         """Get the occupancy of the board from the FEN string and state list.

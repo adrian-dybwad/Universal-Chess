@@ -122,6 +122,7 @@ class GameManager:
     # still see a False session when the ``led`` property is read.
     _remote_app_session = False
     _resyncing_physical_board = False
+    _board_guidance_count = 0
     
     def __init__(self, save_to_database: bool = True):
         """Initialize GameManager.
@@ -176,6 +177,8 @@ class GameManager:
         # this manager referees the physical board despite the session and the
         # app is shown none of the physical events (is_withholding_physical_board).
         self._resyncing_physical_board = False
+        # Times correction guidance has started; see board_guidance_count.
+        self._board_guidance_count = 0
 
         # Optional UI handler driven during setup mode. Injected via
         # set_setup_display_handler() so game logic stays decoupled from the
@@ -731,6 +734,7 @@ class GameManager:
             return
         
         self.correction_mode.enter(expected_state)
+        self._board_guidance_count += 1
         log.warning(f"[GameManager._enter_correction_mode] Entered correction mode - physical board must match logical board (FEN: {self.chess_board.fen()})")
     
     def _exit_correction_mode(self, *, resume_play: bool = True):
@@ -747,7 +751,8 @@ class GameManager:
         self.correction_mode.exit()
         log.warning("[GameManager._exit_correction_mode] Exited correction mode")
         # The pieces match the game again: during a session the app regains the
-        # board and its lights, so everything below writes no LEDs.
+        # board and the emulators repaint its lights (board_guidance_count), so
+        # everything below writes no LEDs.
         self._resyncing_physical_board = False
         
         # Reset move state variables
@@ -1322,6 +1327,17 @@ class GameManager:
         return self._remote_app_session and (
             self.correction_mode.is_active or self._resyncing_physical_board
         )
+
+    @property
+    def board_guidance_count(self) -> int:
+        """How many times correction guidance has started on this manager.
+
+        Guidance can begin after an app's lights were painted (its reply to a
+        castle finds the rook still on h1) and covers them. Emulators compare
+        this count with the one seen at their last paint and repaint the app's
+        latest lights once guidance ends; apps send a steady indication once.
+        """
+        return self._board_guidance_count
 
     @property
     def is_withholding_physical_board(self) -> bool:

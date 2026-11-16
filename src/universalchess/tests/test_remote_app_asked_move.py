@@ -13,12 +13,22 @@ seat takes it from its engine or server: the lit move is the seat's pending
 move, transcribing it plays it, and anything else on the app's turn enters
 correction. The user's own legal moves are still followed.
 
+The app may answer a castle before its rook has moved (UC records the castle as
+soon as the king lands). The reply then enters correction for the rook, and both
+the end of that correction and the app's lights must come back once the rook is
+on its square: in a Chessnut game correction stayed on, or the reply it had
+covered never returned, and the board showed no opponent move.
+
 How a regression manifests
 --------------------------
 A move the app never asked for appears in ``chess_board.move_stack``; the
 pending move is missing or replaced mid-ply; a wrong move leaves correction
-inactive or writes no guidance LEDs; a lit promotion cannot be played.
+inactive or writes no guidance LEDs; a lit promotion cannot be played;
+correction stays active after the castle's rook is placed, or the app's reply
+is not painted again.
 """
+
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -27,6 +37,9 @@ pytest.importorskip("chess")
 import chess
 
 from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE
+from universalchess.emulators import chessnut as chessnut_module
+from universalchess.emulators.chessnut import Chessnut
+from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.managers.protocol import ProtocolManager
 from universalchess.players.engine import EnginePlayer
@@ -44,10 +57,23 @@ OTHER_APP_MOVE = chess.Move.from_uci("g8f6")
 PROMOTION_FEN = "4k3/8/8/8/8/8/1p6/4K3 b - - 0 1"
 APP_PROMOTION_SQUARES = (chess.B2, chess.B1)
 CHOSEN_PROMOTION = "n"
+CASTLE_READY_FEN = "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPBPPP/RNBQK2R w KQkq - 0 1"
+KING_CASTLES = chess.Move.from_uci("e1g1")
+CASTLING_ROOK = chess.Move.from_uci("h1f1")
+REPLY_TO_CASTLE = chess.Move.from_uci("e7e6")
+LED_INTENSITY = 5
 
 
 def _lit(move):
     return {move.from_square, move.to_square}
+
+
+def _chessnut_lights(move):
+    """The Chessnut LED matrix lighting ``move``: byte 0 is rank 8, bit 7 file a."""
+    rows = [0] * 8
+    for square in (move.from_square, move.to_square):
+        rows[7 - chess.square_rank(square)] |= 1 << (7 - chess.square_file(square))
+    return rows
 
 
 class _Pieces:
@@ -132,6 +158,16 @@ def app_seat(gm):
     protocol.on_protocol_detected(ProtocolManager.CLIENT_MILLENNIUM)
     gm.set_remote_app_session(True)
     return protocol.player_manager.get_player(chess.BLACK)
+
+
+@pytest.fixture
+def king_castled(gm, pieces, app_seat):
+    """The user has put the king on g1; UC has recorded e1g1, the rook is on h1."""
+    gm._game_state.set_position(CASTLE_READY_FEN)
+    pieces.board = chess.Board(CASTLE_READY_FEN)
+    _slide(gm, pieces, KING_CASTLES)
+    assert gm.chess_board.move_stack == [KING_CASTLES]
+    return app_seat
 
 
 @pytest.fixture
@@ -298,3 +334,61 @@ def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces, app
     expected = chess.Move(from_square, to_square, promotion=chess.KNIGHT)
     assert asked == [False]
     assert gm.chess_board.move_stack == [expected]
+
+
+def test_placing_the_castles_rook_after_the_app_replied_ends_correction(
+    gm, pieces, king_castled
+):
+    """The app's reply to a castle, lit before the rook moved, is still playable after.
+
+    The reply finds the rook on h1 and enters correction; placing the rook on f1
+    completes the castle, and the board then matches the game. The castle path
+    returned before correction could see that, so correction stayed on until a
+    later move. Regression: correction is still active after the rook is placed,
+    the castle is recorded twice, or the app's reply is no longer pending.
+    """
+    gm.indicate_app_move(_lit(REPLY_TO_CASTLE))
+    assert gm.correction_mode.is_active is True
+
+    _slide(gm, pieces, CASTLING_ROOK)
+
+    assert gm.correction_mode.is_active is False
+    assert gm.chess_board.move_stack == [KING_CASTLES]
+    assert king_castled.pending_move == REPLY_TO_CASTLE
+
+
+def test_chessnut_shows_its_reply_again_once_the_castle_is_complete(
+    gm, pieces, king_castled, monkeypatch
+):
+    """The Chessnut game: the opponent's reply returns to the board after the rook.
+
+    Chessnut lit e7e6 while the rook was on h1.     The reply entered correction,
+    whose guidance replaced the lights, and Chessnut does not send a steady
+    indication twice. Each event reaches the emulator after the game manager has
+    handled it, as the controller forwards it. Regression: the board's LEDs after the rook is placed are
+    not the reply Chessnut painted (empty: the board stays dark), or the reply
+    is painted during correction, covering the rook's guidance.
+    """
+    board_leds = []
+    monkeypatch.setattr(
+        chessnut_module.board, "ledArray", lambda squares, **_: board_leds.append(tuple(squares))
+    )
+    monkeypatch.setattr(chessnut_module, "get_led_intensity_from_settings", lambda: LED_INTENSITY)
+    app = Chessnut(sendMessage_callback=MagicMock(), manager=gm)
+
+    app._handle_led_command(_chessnut_lights(REPLY_TO_CASTLE))
+    reply_lights = list(board_leds)
+    board_leds.clear()
+    assert gm.correction_mode.is_active is True
+
+    piece = pieces.board.remove_piece_at(CASTLING_ROOK.from_square)
+    gm.receive_field(PIECE_LIFT, CASTLING_ROOK.from_square, None)
+    app.handle_manager_event(EVENT_LIFT_PIECE, PIECE_LIFT, CASTLING_ROOK.from_square, None)
+    assert board_leds == []
+
+    pieces.board.set_piece_at(CASTLING_ROOK.to_square, piece)
+    gm.receive_field(PIECE_PLACE, CASTLING_ROOK.to_square, None)
+    app.handle_manager_event(EVENT_PLACE_PIECE, PIECE_PLACE, CASTLING_ROOK.to_square, None)
+
+    assert reply_lights
+    assert board_leds == reply_lights

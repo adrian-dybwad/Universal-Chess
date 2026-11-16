@@ -4,7 +4,7 @@
 # ( https://github.com/adrian-dybwad/Universal-Chess )
 #
 # Paints a connected app's LED commands, holding them while UC's correction
-# guidance owns the board LEDs.
+# guidance owns the board LEDs and repainting them once it ends.
 #
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
@@ -17,32 +17,47 @@ def manager_guides_board(manager) -> bool:
     return manager is not None and bool(manager.is_guiding_physical_board)
 
 
+def manager_guidance_count(manager) -> int:
+    """How many times ``manager`` (a GameManager, or None) has started guidance."""
+    return 0 if manager is None else manager.board_guidance_count
+
+
 class AppLedPainter:
-    """Paints an app's LED commands unless the board's own guidance is showing.
+    """Paints an app's LED commands, keeping them clear of the board's own guidance.
 
     Apps keep sending LED commands during correction (HIARCS blinks the
     destination of a refused move several times a second); painted, each one
-    erases the guidance the user is following. While ``is_held()`` is True the
-    latest command is kept instead, and :meth:`resume` paints it once
-    ``is_held()`` is False again. Commands are zero-argument callables that
-    drive the board.
+    erases the guidance the user is following. While ``is_held()`` is True a
+    command is kept instead of painted.
+
+    Guidance also covers lights painted before it began, and an app sends a
+    steady indication once. So the latest command is always kept, and
+    :meth:`resume` paints it again whenever ``guidance_count()`` has changed
+    since it was last painted and ``is_held()`` is False. Commands are
+    zero-argument callables that drive the board.
     """
 
-    def __init__(self, is_held: Callable[[], bool]):
+    def __init__(self, is_held: Callable[[], bool], guidance_count: Callable[[], int]):
         self._is_held = is_held
-        self._held: Optional[Callable[[], None]] = None
+        self._guidance_count = guidance_count
+        self._latest: Optional[Callable[[], None]] = None
+        # guidance_count() when _latest was last painted; None while unpainted.
+        self._painted_at: Optional[int] = None
 
     def paint(self, command: Callable[[], None]) -> None:
-        """Run ``command`` now, or keep it as the latest held one."""
-        if self._is_held():
-            self._held = command
-            return
-        self._held = None
-        command()
+        """Run ``command`` now, or keep it until guidance ends."""
+        self._latest = command
+        self._painted_at = None
+        self._paint_latest_unless_held()
 
     def resume(self) -> None:
-        """Paint the latest held command if the hold has ended; otherwise do nothing."""
-        if self._held is None or self._is_held():
+        """Paint the latest command if guidance has hidden it and has now ended."""
+        if self._latest is None or self._painted_at == self._guidance_count():
             return
-        command, self._held = self._held, None
-        command()
+        self._paint_latest_unless_held()
+
+    def _paint_latest_unless_held(self) -> None:
+        if self._is_held():
+            return
+        self._painted_at = self._guidance_count()
+        self._latest()

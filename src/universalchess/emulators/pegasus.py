@@ -15,7 +15,11 @@ from types import SimpleNamespace
 from dataclasses import dataclass
 from typing import Dict, Optional
 
-from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
+from universalchess.emulators.app_leds import (
+    AppLedPainter,
+    manager_guidance_count,
+    manager_guides_board,
+)
 from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
 from universalchess.utils.led import (
     get_led_intensity_from_settings,
@@ -103,7 +107,10 @@ class Pegasus:
         self.state = "WAITING_FOR_INITIAL"
         self.sendMessage = sendMessage_callback
         self.manager = manager
-        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
+        self._app_leds = AppLedPainter(
+            lambda: manager_guides_board(self.manager),
+            lambda: manager_guidance_count(self.manager),
+        )
     
     def handle_manager_event(self, event, piece_event, field, time_in_seconds):
         """Handle game events from the manager.

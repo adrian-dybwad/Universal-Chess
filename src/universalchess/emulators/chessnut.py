@@ -42,7 +42,11 @@ from universalchess.utils.led import (
     get_led_intensity_from_settings,
 )
 
-from universalchess.emulators.app_leds import AppLedPainter, manager_guides_board
+from universalchess.emulators.app_leds import (
+    AppLedPainter,
+    manager_guidance_count,
+    manager_guides_board,
+)
 from universalchess.board.setup_tracker import SetupTracker, STANDARD_START_PLACEMENT
 from universalchess.board.setup_mode import (
     classify_led_matrix,
@@ -134,7 +138,10 @@ class Chessnut:
         """
         self.sendMessage = sendMessage_callback
         self.manager = manager
-        self._app_leds = AppLedPainter(lambda: manager_guides_board(self.manager))
+        self._app_leds = AppLedPainter(
+            lambda: manager_guides_board(self.manager),
+            lambda: manager_guidance_count(self.manager),
+        )
         self.buffer = []
         self.reporting_enabled = False
         self.last_fen = None

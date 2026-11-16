@@ -269,6 +269,11 @@ def process_field_event(
             log.info(
                 f"[process_field_event] Castling completed: rook placed on {chess.square_name(rook_to)}"
             )
+            if ctx.correction_mode.is_active:
+                # The opponent's reply arrived before the rook moved and found
+                # it out of place; the placed rook may be all correction awaits.
+                ctx.handle_field_event_in_correction_mode_fn(piece_event, field, time_in_seconds)
+                return
             ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
             ctx.led.off()
             ctx.led.single_fast(rook_to, repeat=1)
