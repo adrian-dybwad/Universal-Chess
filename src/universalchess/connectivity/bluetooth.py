@@ -44,6 +44,7 @@ def is_enabled(log: Optional[logging.Logger] = None) -> bool:
             capture_output=True,
             text=True,
             timeout=_RFKILL_TIMEOUT_SECONDS,
+            check=False,
         )
         return "Soft blocked: no" in result.stdout
     except Exception as e:  # noqa: BLE001
@@ -68,6 +69,7 @@ def set_enabled(enabled: bool, log: Optional[logging.Logger] = None) -> bool:
             capture_output=True,
             text=True,
             timeout=_RFKILL_TIMEOUT_SECONDS,
+            check=False,
         )
         if result.returncode != 0:
             err = (result.stderr or result.stdout or "").strip() or "unknown error"

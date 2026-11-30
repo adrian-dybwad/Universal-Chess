@@ -63,6 +63,7 @@ def _run(subcmd, fake_bin, *extra):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     calls = log.read_text().splitlines() if log.exists() else []
     return proc, calls
@@ -137,6 +138,7 @@ def test_configure_reports_failure_when_a_btmgmt_call_fails(tmp_path):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     calls = log.read_text().splitlines()
     assert proc.returncode == 1

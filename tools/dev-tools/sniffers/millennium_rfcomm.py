@@ -96,6 +96,7 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: Optional[str] = N
             capture_output=True,
             text=True,
             timeout=timeout + 5,
+            check=False,
         )
 
         if result.returncode != 0:
@@ -138,6 +139,7 @@ def find_rfcomm_channel(address: str) -> Optional[int]:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
 
         if result.returncode == 0 and "Channel:" in result.stdout:

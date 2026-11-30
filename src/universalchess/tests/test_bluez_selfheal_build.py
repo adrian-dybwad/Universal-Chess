@@ -38,6 +38,7 @@ def _build_jobs(mem_mb=None, cores=None, override=None):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     jobs = int(proc.stdout.strip()) if proc.stdout.strip().isdigit() else None
     return jobs, proc

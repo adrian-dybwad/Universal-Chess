@@ -72,6 +72,7 @@ def _run_helper(*args) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
 
 

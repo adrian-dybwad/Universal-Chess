@@ -185,6 +185,7 @@ def test_importing_the_entry_point_starts_nothing():
         text=True,
         timeout=60,
         cwd=SRC,
+        check=False,
     )
 
     assert result.returncode == 0, result.stderr

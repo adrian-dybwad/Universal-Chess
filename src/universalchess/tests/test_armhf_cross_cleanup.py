@@ -147,6 +147,7 @@ def _run(env):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     log = Path(env["UC_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []

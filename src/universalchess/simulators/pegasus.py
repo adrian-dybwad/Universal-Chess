@@ -123,7 +123,7 @@ def configure_adapter_security():
 
     for cmd in commands:
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)  # noqa: S603  # nosec B603 - fixed btmgmt argv from the list above, no shell
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5, check=False)  # noqa: S603  # nosec B603 - fixed btmgmt argv from the list above, no shell
             cmd_str = " ".join(cmd[1:])
             if result.returncode == 0:
                 stdout = result.stdout.strip()

@@ -2561,6 +2561,7 @@ class EngineManager:
                 ["dpkg-query", "-W", "-f=${Status}", pkg],  # noqa: S607
                 capture_output=True,
                 text=True,
+                check=False,
             )
             if result.returncode != 0 or "install ok installed" not in result.stdout:
                 missing.append(pkg)
@@ -3548,6 +3549,7 @@ class EngineManager:
                 capture_output=True,
                 text=True,
                 timeout=120,
+                check=False,
             )
             if result.returncode != 0:
                 log.warning(
@@ -3567,6 +3569,7 @@ class EngineManager:
                     capture_output=True,
                     text=True,
                     timeout=300,
+                    check=False,
                 )
                 if result.returncode != 0:
                     log.warning(
@@ -3591,7 +3594,9 @@ class EngineManager:
 
             log.info(f"[EngineManager] _install_from_source: Clone command: {' '.join(clone_cmd)}")
             # Longer timeout (600s) accommodates submodule checkouts.
-            result = subprocess.run(clone_cmd, capture_output=True, text=True, timeout=600)  # noqa: S603  # nosec B603 B607
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607
+                clone_cmd, capture_output=True, text=True, timeout=600, check=False
+            )
             if result.returncode != 0:
                 self._install_error = f"Clone failed: {result.stderr.strip()}"
                 log.error(

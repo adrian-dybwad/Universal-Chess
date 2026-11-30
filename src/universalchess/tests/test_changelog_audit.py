@@ -265,6 +265,7 @@ def test_runs_under_the_system_bash(repo):
         text=True,
         stdin=subprocess.DEVNULL,
         timeout=60,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert "Change how a game is scored." in undescribed_section(result.stdout), (

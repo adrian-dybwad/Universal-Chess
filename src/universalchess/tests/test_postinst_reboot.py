@@ -171,6 +171,7 @@ def _run_reboot_command(postinst_text, env):
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     calls = log.read_text().splitlines() if log.exists() else []
     return proc, calls

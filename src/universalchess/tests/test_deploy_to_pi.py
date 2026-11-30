@@ -165,6 +165,7 @@ def deploy(tmp_path):
             # DEVNULL so the shims' stdin capture cannot block on an inherited
             # stdin, which would hang the suite rather than fail it.
             stdin=subprocess.DEVNULL,
+            check=False,
         )
         return proc, _calls(rsync_log), _calls(ssh_log)
 

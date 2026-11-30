@@ -169,6 +169,7 @@ def wifi_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.returncode == 0 and result.stdout.strip():
                 lowered = result.stdout.lower()
@@ -218,6 +219,7 @@ def _tool_stdout(name: str, *args: str) -> str:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return ""

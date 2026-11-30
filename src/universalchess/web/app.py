@@ -4837,6 +4837,7 @@ def _centaur_is_running() -> bool:
         ["pgrep", "-x", "centaur"],  # noqa: S607
         capture_output=True,
         timeout=5,
+        check=False,
     )
     return result.returncode == 0
 
@@ -8355,6 +8356,7 @@ def api_change_password():
         capture_output=True,
         text=True,
         timeout=10,
+        check=False,
     )
 
     if proc.returncode != 0:

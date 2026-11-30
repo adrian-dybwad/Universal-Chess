@@ -83,6 +83,7 @@ def get_wifi_status() -> dict:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.returncode == 0:
                 # Parse output like: "3: wlan0    inet 192.168.1.100/24 brd 192.168.1.255 scope global wlan0"
@@ -113,6 +114,7 @@ def get_wifi_status() -> dict:
                     capture_output=True,
                     text=True,
                     timeout=5,
+                    check=False,
                 )
                 ips = result.stdout.strip().split()
                 if ips:
@@ -127,6 +129,7 @@ def get_wifi_status() -> dict:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             # Parse output like: "default via 192.168.1.1 dev wlan0"
@@ -145,6 +148,7 @@ def get_wifi_status() -> dict:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             status["mac_address"] = result.stdout.strip().upper()
@@ -206,6 +210,7 @@ def _wifi_admin(action: str) -> bool:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode != 0:
             err = (result.stderr or result.stdout or "").strip() or "unknown error"

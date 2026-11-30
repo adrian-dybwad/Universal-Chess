@@ -54,6 +54,7 @@ def _run(*args, sysfs_bluetooth=None, device_tree_model=None):
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
 
 

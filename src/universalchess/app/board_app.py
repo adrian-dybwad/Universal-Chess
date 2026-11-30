@@ -4345,7 +4345,13 @@ def _get_installed_version() -> str:
     import subprocess  # nosec B404 - fixed, trusted 'dpkg' query below
 
     try:
-        result = subprocess.run(["dpkg", "-l"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
+        result = subprocess.run(
+            ["dpkg", "-l"],  # noqa: S607  # nosec B603 B607
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
         if result.returncode == 0:
             for line in result.stdout.split("\n"):
                 if "universal-chess" in line:

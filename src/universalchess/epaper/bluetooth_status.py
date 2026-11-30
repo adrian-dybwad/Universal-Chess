@@ -74,6 +74,7 @@ def get_bluetooth_status(
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         # If "Soft blocked: no" is in output, Bluetooth is enabled
         status["enabled"] = "Soft blocked: no" in result.stdout
@@ -87,6 +88,7 @@ def get_bluetooth_status(
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             # Parse output for BD Address
@@ -144,6 +146,7 @@ def _bt_admin(action: str) -> bool:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode != 0:
             err = (result.stderr or result.stdout or "").strip() or "unknown error"

@@ -70,7 +70,7 @@ def audit_previous_shutdown() -> bool:
     try:
         # dmesg is a fixed, trusted system tool and the service runs with a
         # controlled PATH; the partial-path / no-shell findings are accepted.
-        result = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
+        result = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=5, check=False)  # noqa: S607  # nosec B603 B607
         if result.returncode == 0:
             error_indicators = []
             for line in result.stdout.split("\n"):
@@ -104,6 +104,7 @@ def audit_previous_shutdown() -> bool:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             log.info("[Startup] JOURNALCTL: Recent boots:")
@@ -120,6 +121,7 @@ def audit_previous_shutdown() -> bool:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             log.info("[Startup] LAST -x: Recent shutdown/reboot entries:")
@@ -140,6 +142,7 @@ def audit_previous_shutdown() -> bool:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
         if result.returncode == 0 and result.stdout.strip():
             log.info("[Startup] JOURNALCTL: Last 20 messages from PREVIOUS boot:")

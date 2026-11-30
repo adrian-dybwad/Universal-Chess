@@ -67,6 +67,7 @@ def _run(env, *args):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     log = Path(env["CENTAUR_MOUNT_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []

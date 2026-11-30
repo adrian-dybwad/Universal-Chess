@@ -123,6 +123,7 @@ def board(tmp_path):
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
+            check=False,
         )
         systemctl_calls = systemctl_log.read_text().splitlines() if systemctl_log.exists() else []
         nginx_calls = nginx_log.read_text().splitlines() if nginx_log.exists() else []

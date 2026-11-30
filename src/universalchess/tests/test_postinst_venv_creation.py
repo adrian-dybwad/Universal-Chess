@@ -114,6 +114,7 @@ def _run_creation_block(postinst_text, env):
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
     log = Path(env["UC_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []

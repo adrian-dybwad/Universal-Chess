@@ -154,6 +154,7 @@ def test_cli_emits_event_by_file_path(tmp_path, monkeypatch):
         ],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
 

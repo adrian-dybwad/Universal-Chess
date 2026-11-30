@@ -356,6 +356,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.returncode == 0 and result.stdout.strip():
                 return result.stdout.strip()
@@ -585,6 +586,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                check=False,
             )
 
             if result.returncode != 0:
@@ -790,6 +792,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=600,
+                check=False,
             )
 
             if result.returncode != 0 or not deb_path.exists():
@@ -888,6 +891,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=60,
+                check=False,
             )
         except (subprocess.SubprocessError, OSError) as exc:
             log.error(f"[UpdateService] Checksum fetch failed: {exc}")
@@ -1096,6 +1100,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                check=False,
             )
 
             if result.returncode != 0:
@@ -1188,6 +1193,7 @@ class UpdateService:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.stdout.strip() == "active":
                 return True

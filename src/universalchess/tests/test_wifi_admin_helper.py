@@ -128,6 +128,7 @@ def _run(fake_bin, *argv, stdin="", failing=None, stdout="", path_only=False):
         input=stdin,
         capture_output=True,
         text=True,
+        check=False,
     )
     calls = log.read_text().splitlines() if log.exists() else []
     return proc, calls

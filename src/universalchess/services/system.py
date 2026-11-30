@@ -309,6 +309,7 @@ class SystemPollingService:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.returncode == 0:
                 return "blocked: yes" not in result.stdout.lower()
@@ -329,6 +330,7 @@ class SystemPollingService:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if result.returncode == 0:
                 output = result.stdout.strip()

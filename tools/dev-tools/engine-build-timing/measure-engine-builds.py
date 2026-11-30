@@ -64,6 +64,7 @@ def ssh(host: str, command: str, timeout: Optional[float] = 60.0) -> subprocess.
         capture_output=True,
         text=True,
         timeout=timeout,
+        check=False,
     )
 
 
@@ -103,6 +104,7 @@ def stage_timer(host: str) -> None:
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     if proc.returncode != 0:
         raise SystemExit(f"could not copy the timer to {host}: {proc.stderr.strip()}")

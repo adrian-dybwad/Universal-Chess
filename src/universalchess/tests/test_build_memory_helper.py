@@ -74,6 +74,7 @@ def _run(
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     lines = action_log.read_text().splitlines() if action_log.exists() else []
     return proc, lines
@@ -91,6 +92,7 @@ def _status(state_dir, **kw):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
 
 
@@ -133,6 +135,7 @@ def test_sd_backstop_fills_gap_to_target_on_low_ram_board(tmp_path):
         },
         capture_output=True,
         text=True,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     f = _parse_status(proc.stdout)
@@ -156,6 +159,7 @@ def test_no_sd_backstop_when_ram_meets_target(tmp_path):
         },
         capture_output=True,
         text=True,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert _parse_status(proc.stdout)["planned_sd_swap_mb"] == "0"
@@ -184,6 +188,7 @@ def test_no_tiers_planned_when_existing_swap_meets_target(tmp_path):
         },
         capture_output=True,
         text=True,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     f = _parse_status(proc.stdout)

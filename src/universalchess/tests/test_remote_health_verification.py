@@ -159,6 +159,7 @@ exit 7
             text=True,
             stdin=subprocess.DEVNULL,
             timeout=60,
+            check=False,
         )
         return (
             proc,

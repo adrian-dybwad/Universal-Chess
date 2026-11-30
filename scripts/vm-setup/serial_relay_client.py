@@ -40,7 +40,7 @@ def signal_handler(sig, frame):
 def setup_virtual_serial():
     """Create virtual serial port using socat"""
     # Kill any existing socat processes
-    subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL)  # noqa: S607  # nosec B603 B607
+    subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
     time.sleep(0.5)
 
     # Create virtual serial port pair. Popen (no .wait()) returns immediately,
@@ -144,8 +144,9 @@ def main():
             subprocess.run(  # nosec B603 B607
                 ["sudo", "mv", "/dev/serial0", "/dev/serial0.backup"],  # noqa: S607
                 stderr=subprocess.DEVNULL,
+                check=False,
             )
-        subprocess.run(["sudo", "ln", "-sf", virtual_port, "/dev/serial0"])  # noqa: S603, S607  # nosec B603 B607
+        subprocess.run(["sudo", "ln", "-sf", virtual_port, "/dev/serial0"], check=False)  # noqa: S603, S607  # nosec B603 B607
         print("Created /dev/serial0 symlink")
     except Exception as e:
         print(f"Warning: Could not create /dev/serial0 symlink: {e}")
@@ -175,7 +176,7 @@ def main():
         server_socket.close()
     if serial_conn:
         serial_conn.close()
-    subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL)  # noqa: S607  # nosec B603 B607
+    subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
 
     print("Serial relay client stopped.")
     return 0

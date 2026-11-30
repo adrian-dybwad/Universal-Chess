@@ -209,6 +209,7 @@ def _run(env):
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
     log = Path(env["UC_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []
@@ -508,6 +509,7 @@ def test_closed_package_set_does_not_take_arguments(helper_env):
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
     log_path = Path(env["UC_TEST_LOG"])
     calls = log_path.read_text().splitlines() if log_path.exists() else []

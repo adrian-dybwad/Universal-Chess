@@ -64,6 +64,7 @@ def set_wifi_power_save(enabled: bool) -> bool:
             capture_output=True,
             text=True,
             timeout=_HELPER_TIMEOUT_SECONDS,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         log.warning("[WifiPowerSave] Could not run %s power-save %s: %s", WIFI_ADMIN, value, exc)

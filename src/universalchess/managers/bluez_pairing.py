@@ -339,6 +339,7 @@ class BluezPairingManager:
                 capture_output=True,
                 text=True,
                 timeout=2,
+                check=False,
             )
         except (subprocess.SubprocessError, OSError) as exc:
             log.debug(f"[BluezPairing] Could not inspect bluetoothd log: {exc}")

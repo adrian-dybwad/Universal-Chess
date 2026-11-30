@@ -80,6 +80,7 @@ def strip_console(tmp_path):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
         assert proc.returncode == 0, proc.stderr
         return target.read_text()

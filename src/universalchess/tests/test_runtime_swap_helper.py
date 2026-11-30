@@ -54,6 +54,7 @@ def _run(action, action_log=None, **overrides):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     lines = (
         Path(action_log).read_text().splitlines()
