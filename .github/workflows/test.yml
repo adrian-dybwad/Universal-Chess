@@ -13,6 +13,11 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    # Each version runs in the official Python image, not through setup-python:
+    # setup-python only offers the versions built for the runner's image, and
+    # when ubuntu-latest became 26.04 the 3.9 job failed at setup without
+    # running a test, while code that only runs on 3.10+ reached main.
+    container: python:${{ matrix.python-version }}-slim
     
     strategy:
       fail-fast: false
@@ -20,18 +25,17 @@ jobs:
         python-version: ['3.9', '3.11', '3.13']
     
     steps:
-      - name: Checkout code
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
-      
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: ${{ matrix.python-version }}
-      
+      # git first, so checkout clones a repository instead of downloading a
+      # tarball without .git. rsync is what deploy-to-pi.sh's remote step runs.
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libbluetooth-dev
+          apt-get update
+          apt-get install -y --no-install-recommends git libbluetooth-dev rsync
+        env:
+          DEBIAN_FRONTEND: noninteractive
+      
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       
       - name: Install dependencies
         run: |
@@ -64,9 +68,12 @@ jobs:
           # Install mock packages for RPi hardware (tests mock these anyway)
           pip install fake-rpi || true
       
+      # As an unprivileged user, as the service runs: root ignores file modes,
+      # so a test that makes a directory read-only to provoke a write failure
+      # would see the write succeed. $GITHUB_WORKSPACE is the checkout as the
+      # container sees it; github.workspace is the runner's path.
       - name: Run tests
         run: |
-          pytest -v --tb=short
-        env:
-          PYTEST_CURRENT_TEST: "true"
-          PYTHONPATH: ${{ github.workspace }}/src
+          useradd --create-home tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          runuser -u tester -- env PYTHONPATH="$GITHUB_WORKSPACE/src" PYTEST_CURRENT_TEST=true pytest -v --tb=short
