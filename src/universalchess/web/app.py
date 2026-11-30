@@ -4681,24 +4681,27 @@ def api_system_return_to_universal():
     run-centaur, which routes through the board -- this runs entirely in the
     independent web process:
 
-    1. Signal the centaur main process to exit. It is a child in the
-       universal-chess.service control group in both translate and direct modes.
+    1. Signal the centaur main process to exit through the pinned
+       ``uc-centaur-launch stop`` helper. Direct mode runs centaur as root, so a
+       plain ``pkill`` from this service user is refused with EPERM; the helper
+       is the same stop the on-board held-BACK chord uses, in both modes.
     2. Let the blocked board service finish its own teardown: it restores any
        intercepted UART node and schedules its own restart after Centaur exits.
 
     A restart forced directly from the web process could interrupt the UART
     restore, leaving /dev/ttyS0 pointed at an obsolete pseudo-terminal. The
     endpoint sends only the stop request; the board process owns the restart.
-    ``pkill`` is a fixed command with no user input, behind ``@requires_auth``.
+    The stop is a fixed argv with no user input, behind ``@requires_auth``.
     """
     try:
         import subprocess  # nosec B404 - fixed, trusted commands below, no user input
+        from universalchess.services.power import CENTAUR_STOP_CMD
         # Centaur is a child of universal-chess.service. Once it exits, the
-        # main process runs perform_centaur_translate_handoff's finally block,
-        # closes SerialTap and restores /dev/ttyS0 *before* restarting itself.
-        # Do not restart the service from this separate web process: doing so
-        # after a fixed delay can kill the main process mid UART restore.
-        subprocess.run(["pkill", "-x", "centaur"], check=False, timeout=5)  # noqa: S607  # nosec B603 B607
+        # main process runs the handoff's teardown, closes SerialTap and
+        # restores /dev/ttyS0 *before* restarting itself. Do not restart the
+        # service from this separate web process: doing so after a fixed delay
+        # can kill the main process mid UART restore.
+        subprocess.run(CENTAUR_STOP_CMD, check=False, timeout=5)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
         return jsonify({"success": True})
     except Exception as e:
         return _internal_error(e)

@@ -42,7 +42,9 @@ RESTART_UNIVERSAL_CHESS_CMD = [
     "universal-chess.service",
 ]
 
-# Direct-mode launch and the translate-mode exit chord. Both used to invoke
+# Direct-mode launch, and the stop shared by the translate-mode exit chord and
+# the web return endpoint (direct-mode centaur is root, so an unprivileged
+# pkill cannot signal it). Both used to invoke
 # system binaries the package could not grant (`sudo ./centaur`, `sudo pkill
 # centaur`); they now go through the pinned helper. ``-n`` so a missing grant
 # fails with "a password is required" instead of stalling on a prompt the

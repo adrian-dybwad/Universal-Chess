@@ -53,8 +53,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   second, and restarted `universal-chess.service` from the separate web
   process. That restart could kill the main process while SerialTap was still
   restoring `/dev/ttyS0`, leaving the node as a stale PTY link. The endpoint
-  now only `pkill -x centaur`; the blocked board process finishes UART
-  restore and restarts itself, matching the on-board held-BACK path.
+  now only stops Centaur, through the same pinned `uc-centaur-launch stop` the
+  on-board held-BACK chord uses; the blocked board process finishes UART
+  restore and restarts itself. The stop goes through the helper because direct
+  mode runs Centaur as root, where a plain `pkill` from the web service user
+  is refused and Centaur would keep running while the page reported success.
 
 - **Translate-mode Centaur logs on 64-bit boards filled with
   `wrong ELF class: ELFCLASS32`**: the display shim is armhf because Centaur

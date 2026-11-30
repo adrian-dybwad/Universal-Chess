@@ -26,7 +26,10 @@ from PIL import Image
 # Mirror test_board_command_endpoints: the app module builds a DB engine against
 # /opt and opens a packaged logo at import time, neither present in a checkout.
 import universalchess.db.uri as _uri  # noqa: E402
-from universalchess.services.power import RESTART_UNIVERSAL_CHESS_CMD  # noqa: E402
+from universalchess.services.power import (  # noqa: E402
+    CENTAUR_STOP_CMD,
+    RESTART_UNIVERSAL_CHESS_CMD,
+)
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -447,18 +450,21 @@ def test_centaur_status_reflects_process_presence(client, monkeypatch, returncod
     assert calls == [["pgrep", "-x", "centaur"]]
 
 
-def test_return_to_universal_only_kills_centaur(client, monkeypatch):
-    """return-to-universal must signal centaur and must not restart the UC service.
+def test_return_to_universal_only_stops_centaur_through_the_pinned_helper(client, monkeypatch):
+    """return-to-universal must stop centaur via the root helper, and must not restart UC.
 
-    Why this test exists: while centaur runs, the UC main process is blocked in
-    its handoff and owns SerialTap teardown. A web-side ``systemctl restart``
-    after a fixed delay can kill that process mid UART restore, leaving
-    ``/dev/ttyS0`` as a stale PTY link and the board stuck on "Board retry N".
-    The endpoint only stops centaur; the board process restores the port and
-    restarts itself.
+    Why this test exists: two separate failures. A web-side ``systemctl
+    restart`` after a fixed delay can kill the blocked board process mid UART
+    restore, leaving ``/dev/ttyS0`` as a stale PTY link and the board stuck on
+    "Board retry N" -- so the endpoint only stops centaur and the board process
+    restores the port and restarts itself. And direct mode runs centaur as root
+    (``uc-centaur-launch launch``), so a plain ``pkill`` from the web service
+    user is refused with EPERM; only the pinned ``uc-centaur-launch stop`` can
+    signal it in both modes.
 
-    How a regression manifests: a restart argv appears beside the pkill, or the
-    kill is missing so centaur keeps running.
+    How a regression manifests: a restart argv appears beside the stop (UART
+    restore race), or the stop reverts to a bare ``pkill`` (direct-mode centaur
+    keeps running while the endpoint reports success).
     """
     calls = []
     monkeypatch.setattr("subprocess.run", _recording_run(calls))
@@ -467,7 +473,7 @@ def test_return_to_universal_only_kills_centaur(client, monkeypatch):
 
     assert resp.status_code == 200
     assert json.loads(resp.data)["success"] is True
-    assert calls == [["pkill", "-x", "centaur"]]
+    assert calls == [CENTAUR_STOP_CMD]
     assert RESTART_UNIVERSAL_CHESS_CMD not in calls
 
 
