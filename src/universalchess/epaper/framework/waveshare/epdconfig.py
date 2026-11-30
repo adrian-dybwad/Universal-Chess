@@ -29,13 +29,9 @@
 
 import contextlib
 import logging
-import os
-import struct
 import sys
 import time
 from pathlib import Path
-
-from ctypes import *
 
 from universalchess.board.profile import (
     GPIO_BACKEND_LIBGPIOD,
@@ -121,58 +117,20 @@ class RaspberryPi:
     def spi_writebyte2(self, data):
         self.SPI.writebytes2(data)
 
-    def DEV_SPI_write(self, data):
-        self.DEV_SPI.DEV_SPI_SendData(data)
-
-    def DEV_SPI_nwrite(self, data):
-        self.DEV_SPI.DEV_SPI_SendnData(data)
-
-    def DEV_SPI_read(self):
-        return self.DEV_SPI.DEV_SPI_ReadData()
-
-    def module_init(self, cleanup=False):
-        # self.GPIO_PWR_PIN.on()
-        
-        if cleanup:
-            find_dirs = [
-                os.path.dirname(os.path.realpath(__file__)),
-                '/usr/local/lib',
-                '/usr/lib',
-            ]
-            self.DEV_SPI = None
-            for find_dir in find_dirs:
-                # Pointer width of the running interpreter selects the matching
-                # native lib. This is more correct than shelling to `getconf
-                # LONG_BIT` (the OS default), which can mismatch a 32-bit Python
-                # running on a 64-bit OS, and avoids a shell subprocess entirely.
-                val = struct.calcsize("P") * 8
-                logging.debug("System is %d bit"%val)
-                if val == 64:
-                    so_filename = os.path.join(find_dir, 'DEV_Config_64.so')
-                else:
-                    so_filename = os.path.join(find_dir, 'DEV_Config_32.so')
-                if os.path.exists(so_filename):
-                    self.DEV_SPI = CDLL(so_filename)
-                    break
-            if self.DEV_SPI is None:
-                RuntimeError('Cannot find DEV_Config.so')
-
-            self.DEV_SPI.DEV_Module_Init()
-
-        else:
-            # SPI device, bus = 0, device = 0.
-            # Close any handle left open by a previous module_init() before
-            # re-opening. spidev.open() does not release the prior fd, so calling
-            # module_init() repeatedly (every live profile/mode switch and every
-            # partial->full re-init) leaked a /dev/spidev fd each time and
-            # eventually failed with OSError [Errno 24] Too many open files,
-            # wedging the panel until the process/board was power-cycled. close()
-            # on a not-open handle is a no-op-or-raises, so it is guarded.
-            with contextlib.suppress(Exception):
-                self.SPI.close()
-            self.SPI.open(1, 0)
-            self.SPI.max_speed_hz = 4000000
-            self.SPI.mode = 0b00
+    def module_init(self):
+        # SPI bus 1, device 0.
+        # Close any handle left open by a previous module_init() before
+        # re-opening. spidev.open() does not release the prior fd, so calling
+        # module_init() repeatedly (every live profile/mode switch and every
+        # partial->full re-init) leaked a /dev/spidev fd each time and
+        # eventually failed with OSError [Errno 24] Too many open files,
+        # wedging the panel until the process/board was power-cycled. close()
+        # on a not-open handle is a no-op-or-raises, so it is guarded.
+        with contextlib.suppress(Exception):
+            self.SPI.close()
+        self.SPI.open(1, 0)
+        self.SPI.max_speed_hz = 4000000
+        self.SPI.mode = 0b00
         return 0
 
     def module_exit(self, cleanup=False):
@@ -235,7 +193,7 @@ class UnconfiguredEpaper:
     def spi_writebyte2(self, data):
         self._refuse()
 
-    def module_init(self, cleanup=False):
+    def module_init(self):
         self._refuse()
 
     def module_exit(self, cleanup=False):
@@ -340,7 +298,7 @@ class LibgpiodEpaper:
     def spi_writebyte2(self, data):
         self.SPI.writebytes2(data)
 
-    def module_init(self, cleanup=False):
+    def module_init(self):
         found = find_spi_gpio_bus()
         if found is None:
             raise RuntimeError(
