@@ -251,15 +251,23 @@ def _safe_call(fn: Callable, *args) -> None:
 
 
 def _default_run_cmd(cmd: List[str]) -> None:
-    """Run a privileged device-node command (best-effort).
+    """Run a privileged device-node step through the pinned serial-admin helper.
 
-    The port swap needs root (stty/mv/ln on /dev), so commands are run via sudo
-    exactly as the reference proxy does; injected so tests assert the sequence
+    The port swap needs root (stty/mv/ln on /dev). Call sites pass the bare
+    tool argv (no ``sudo``); this runner prefixes the granted helper so a stock
+    board without blanket NOPASSWD can still perform the tap. ``check=True`` so
+    a missing grant or refused operation surfaces immediately rather than
+    leaving ``/dev/ttyS0.real`` absent. Injected so tests assert the sequence
     without touching /dev.
     """
     import subprocess  # nosec B404 - fixed device-node maintenance commands only
 
-    subprocess.run(cmd, check=False)  # noqa: S603  # nosec B603
+    from universalchess.paths import CENTAUR_SERIAL_ADMIN
+
+    subprocess.run(  # noqa: S603  # nosec B603 B607
+        ["sudo", "-n", CENTAUR_SERIAL_ADMIN, *cmd],  # noqa: S607
+        check=True,
+    )
 
 
 def _default_configure_pty(master_fd: int, slave_fd: int) -> None:
@@ -337,7 +345,7 @@ def heal_swapped_serial_node(
             device,
             real,
         )
-        run_cmd(["sudo", "mv", real, device])
+        run_cmd(["mv", real, device])
         return True
     return False
 
@@ -398,26 +406,26 @@ class SerialTap:
         ``/dev/ttyS0`` at it, and open the real device.
         """
         basename = os.path.basename(self._device)
-        self._run_cmd(["sudo", "systemctl", "stop", f"serial-getty@{basename}.service"])
-        self._run_cmd(["sudo", "fuser", "-k", self._device])
-        self._run_cmd(["sudo", "fuser", "-k", self._real])
+        self._run_cmd(["systemctl", "stop", f"serial-getty@{basename}.service"])
+        self._run_cmd(["fuser", "-k", self._device])
+        self._run_cmd(["fuser", "-k", self._real])
 
         # Move the real node aside only if it has not already been moved. If
         # ``.real`` already exists, a prior run crashed before restoring; reuse it
         # (self-heal) instead of moving the now-symlinked /dev/ttyS0 over it.
         if not self._exists_fn(self._real):
-            self._run_cmd(["sudo", "mv", self._device, self._real])
+            self._run_cmd(["mv", self._device, self._real])
 
-        self._run_cmd(["sudo", "chmod", "666", self._real])
-        self._run_cmd(["sudo", "stty", "-F", self._real, str(self._baud)])
+        self._run_cmd(["chmod", "666", self._real])
+        self._run_cmd(["stty", "-F", self._real, str(self._baud)])
 
         master_fd, slave_fd = self._openpty_fn()
         self._master_fd, self._slave_fd = master_fd, slave_fd
         self._configure_pty_fn(master_fd, slave_fd)
         slave_name = self._ttyname_fn(slave_fd)
 
-        self._run_cmd(["sudo", "ln", "-sf", slave_name, self._device])
-        self._run_cmd(["sudo", "chmod", "666", slave_name])
+        self._run_cmd(["ln", "-sf", slave_name, self._device])
+        self._run_cmd(["chmod", "666", slave_name])
 
         self._serial = self._serial_open_fn(self._real, self._baud)
 
@@ -461,8 +469,8 @@ class SerialTap:
         # not skip the (more important) move-back.
         if self._exists_fn(self._real):
             if self._islink_fn(self._device):
-                self._run_node_cmd(["sudo", "rm", "-f", self._device])
-            self._run_node_cmd(["sudo", "mv", self._real, self._device])
+                self._run_node_cmd(["rm", "-f", self._device])
+            self._run_node_cmd(["mv", self._real, self._device])
 
     def _run_node_cmd(self, cmd: List[str]) -> None:
         """Run a device-node command during restore, logging any failure.

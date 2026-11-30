@@ -79,19 +79,6 @@ UNENFORCED: dict[tuple[str, str], str] = {
     ("services/apt_recovery.py", "dpkg"): "no grant by design -- root-equivalent",
     ("services/apt_recovery.py", "apt-get"): "no grant by design -- root-equivalent",
     ("services/apt_recovery.py", "systemd-run"): "no grant by design -- root-equivalent",
-    # The translate-mode serial tap parks the real serial node behind a PTY so the
-    # original Centaur binary can be watched. Ten privileged steps on /dev, none
-    # granted; they want one pinned helper (the bt-admin pattern) that performs
-    # exactly this swap, which is not written yet. Reached from
-    # board/sync_centaur.py via heal_swapped_serial_node and from the tap's own
-    # setup/restore, so this is a live path, not dead code.
-    ("services/centaur_serial/relay.py", "mv"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "chmod"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "fuser"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "stty"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "ln"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "rm"): "owed a pinned relay helper",
-    ("services/centaur_serial/relay.py", "systemctl"): "owed a pinned relay helper",
 }
 
 

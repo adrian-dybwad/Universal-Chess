@@ -1,0 +1,197 @@
+#!/usr/bin/python3
+"""Restricted root helper for the translate-mode serial tap on /dev/ttyS0.
+
+Invoked by the board through a single pinned, passwordless sudo grant the
+package postinst installs:
+
+  <service-user> ALL=(root) NOPASSWD: /opt/universalchess/scripts/uc-centaur-serial-admin
+
+Why a fixed helper instead of NOPASSWD on mv/stty/ln/fuser: those tools can
+reshape any device node on the machine. This helper accepts only the exact
+privileged steps SerialTap uses to park the real UART behind a PTY and restore
+it afterwards, and refuses anything else. The whitelist (and the restore
+reconciliation below) is the security boundary; do not add a passthrough.
+
+Restore also handles a rare race: between SerialTap removing its PTY link and
+renaming /dev/ttyS0.real back, devtmpfs/udev may recreate the real UART name.
+A duplicate identical device node (same st_rdev) is safe to reconcile; an
+unexpected node is not -- fail closed.
+
+Callers use ``sudo -n`` so a missing grant fails fast rather than hanging on a
+password prompt the service has no terminal to answer.
+"""
+from __future__ import annotations
+
+import os
+import re
+import stat
+import subprocess
+import sys
+
+UART = "/dev/ttyS0"
+REAL = UART + ".real"
+PTY_RE = re.compile(r"/dev/pts/[0-9]+\Z")
+COMMANDS = {
+    ("systemctl", "stop", "serial-getty@ttyS0.service"),
+    ("fuser", "-k", UART),
+    ("fuser", "-k", REAL),
+    ("mv", UART, REAL),
+    ("mv", REAL, UART),
+    ("chmod", "666", REAL),
+    ("stty", "-F", REAL, "1000000"),
+    ("rm", "-f", UART),
+}
+BIN = {
+    name: "/usr/bin/" + name
+    for name in ("systemctl", "fuser", "mv", "chmod", "stty", "ln", "rm")
+}
+
+
+def _node(path: str):
+    """Return lstat, not stat: never follow an untrusted /dev symlink."""
+    try:
+        return os.lstat(path)
+    except FileNotFoundError:
+        return None
+
+
+def _is_uart(node) -> bool:
+    return node is not None and stat.S_ISCHR(node.st_mode)
+
+
+def _tap_link(path: str, node) -> bool:
+    """Recognize *only* the root-created PTY link used by this serial tap."""
+    if node is None or not stat.S_ISLNK(node.st_mode) or node.st_uid != 0:
+        return False
+    target = os.readlink(path)
+    if not PTY_RE.fullmatch(target):
+        return False
+    try:
+        item = os.lstat(target)
+        caller = int(os.environ["SUDO_UID"])
+    except FileNotFoundError:
+        # The tap closed its PTY during teardown; a dangling link is normal.
+        return True
+    except (KeyError, ValueError):
+        return False
+    return stat.S_ISCHR(item.st_mode) and item.st_uid == caller
+
+
+def valid_caller_pty(path: str) -> bool:
+    if not PTY_RE.fullmatch(path):
+        return False
+    try:
+        item = os.lstat(path)
+        caller = int(os.environ["SUDO_UID"])
+    except (OSError, KeyError, ValueError):
+        return False
+    return stat.S_ISCHR(item.st_mode) and item.st_uid == caller
+
+
+def _refuse(message: str) -> int:
+    print("Refused: " + message, file=sys.stderr)
+    return 4
+
+
+def _restore_uart() -> int:
+    """Restore UART without overwriting an unrelated node.
+
+    The caller may have removed /dev/ttyS0's PTY link a few milliseconds ago.
+    If the real name reappeared in the meantime, only remove .real when both
+    names are character devices for exactly the same kernel device (st_rdev).
+    If a known, root-owned tap PTY symlink remains, atomically replace it.
+    Fail closed on unknown symlinks, mismatched device numbers or regular files.
+    """
+    real = _node(REAL)
+    dest = _node(UART)
+    if real is None:
+        # Another restore may already have finished; don't report a false error.
+        return 0 if _is_uart(dest) else _refuse(
+            "parked UART missing and original UART not restored"
+        )
+    if not _is_uart(real):
+        return _refuse("parked UART is not a character device")
+    if dest is None:
+        os.replace(REAL, UART)
+        return 0
+    if _is_uart(dest):
+        if real.st_rdev != dest.st_rdev:
+            return _refuse(
+                "UART collision: existing device number differs from parked UART"
+            )
+        # Same kernel UART, now present under both names (udev re-creation).
+        # Preserve the normal /dev/ttyS0 and remove only the redundant alias.
+        os.unlink(REAL)
+        print(
+            "[SerialTap] Reconciled duplicate UART device; normal /dev/ttyS0 preserved",
+            file=sys.stderr,
+        )
+        return 0
+    if _tap_link(UART, dest):
+        # Another thread/step left the *known* PTY link behind. os.replace is an
+        # atomic rename onto the link itself, and does not follow its target.
+        os.replace(REAL, UART)
+        print(
+            "[SerialTap] Replaced stale tap PTY link with real UART",
+            file=sys.stderr,
+        )
+        return 0
+    return _refuse("serial port cannot be safely restored (unknown node at /dev/ttyS0)")
+
+
+def _remove_tap_link() -> int:
+    current = _node(UART)
+    if current is None:
+        return 0
+    if not _is_uart(_node(REAL)):
+        return _refuse("will not remove serial link without parked real UART")
+    if not _tap_link(UART, current):
+        return _refuse("will not remove a non-tap device or symlink")
+    os.unlink(UART)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if os.geteuid() != 0 or not os.environ.get("SUDO_USER"):
+        print("Refused: use through sudo as the UC service user", file=sys.stderr)
+        return 3
+    args = tuple(argv)
+    dynamic = False
+    if len(args) == 4 and args[:2] == ("ln", "-sf") and args[3] == UART:
+        dynamic = valid_caller_pty(args[2])
+    elif len(args) == 3 and args[:2] == ("chmod", "666"):
+        dynamic = valid_caller_pty(args[2])
+    if args not in COMMANDS and not dynamic:
+        print("Refused: non-whitelisted serial operation", file=sys.stderr)
+        return 2
+    try:
+        if args == ("mv", REAL, UART):
+            return _restore_uart()
+        if args == ("rm", "-f", UART):
+            return _remove_tap_link()
+        if args == ("mv", UART, REAL):
+            if not _is_uart(_node(UART)) or _node(REAL) is not None:
+                return _refuse("serial port not in initial state")
+        if args == ("chmod", "666", REAL) or args == ("stty", "-F", REAL, "1000000"):
+            if not _is_uart(_node(REAL)):
+                return _refuse("parked UART is not a character device")
+        if args[:2] == ("ln", "-sf"):
+            if not _is_uart(_node(REAL)):
+                return _refuse("cannot install PTY link without parked UART")
+            existing = _node(UART)
+            if existing is not None and not _tap_link(UART, existing):
+                return _refuse("cannot overwrite an unrelated serial node")
+        code = subprocess.run(  # noqa: S603 - argv is whitelist-checked above
+            [BIN[args[0]], *args[1:]], check=False
+        ).returncode
+    except OSError as exc:
+        print("Serial helper failed: " + str(exc), file=sys.stderr)
+        return 5
+    # fuser code 1 means no opener. A missing serial-getty unit is harmless.
+    if args[0] in ("fuser", "systemctl"):
+        return 0
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

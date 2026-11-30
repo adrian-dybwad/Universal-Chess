@@ -8,7 +8,8 @@ which handed the service user write access to the *entire* install tree. That
 tree contains ``scripts/``, and every helper in it is the target of a
 passwordless sudo grant (``install-update``, ``bt-admin``, ``uc-set-timezone``,
 ``centaur-import-mount``, ``uc-engine-deps``, ``uc-build-memory``,
-``centaur-armhf-setup``, ``uc-centaur-launch``). Write access to a file that
+``centaur-armhf-setup``, ``uc-centaur-launch``, ``uc-centaur-serial-admin``).
+Write access to a file that
 root will execute on demand is equivalent to root: a compromised web process
 could rewrite ``bt-admin`` and invoke its own code as root through the
 existing grant. The same applied to the Python sources the root-run units

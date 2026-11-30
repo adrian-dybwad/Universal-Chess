@@ -80,6 +80,12 @@ OS_UPGRADE_ADMIN = f"{SCRIPTS_DIR}/uc-os-upgrade"
 # straight back to Universal Chess.
 CENTAUR_LAUNCH = f"{SCRIPTS_DIR}/uc-centaur-launch"
 
+# uc-centaur-serial-admin: parks /dev/ttyS0 behind a PTY for the translate-mode
+# serial tap and restores it afterwards. Without this grant, bare `sudo mv` /
+# `stty` / `ln` on the device node die with "a password is required", the tap
+# never starts, and held-BACK cannot return to Universal Chess.
+CENTAUR_SERIAL_ADMIN = f"{SCRIPTS_DIR}/uc-centaur-serial-admin"
+
 # Resources directory relative to this file (works in both installed and dev environments)
 # This file is at: <base>/paths.py, so resources is at: <base>/resources
 RESOURCES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")

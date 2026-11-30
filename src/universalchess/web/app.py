@@ -4673,32 +4673,32 @@ def api_get_centaur_status():
 @app.route("/api/system/return-to-universal", methods=["POST"])
 @requires_auth
 def api_system_return_to_universal():
-    """Stop the original Centaur software and bring Universal Chess back up.
+    """Stop the original Centaur software so Universal Chess can reclaim the board.
 
     Requires authentication. Counterpart to run-centaur, used when centaur is
     running. While centaur runs, the Universal Chess main process is blocked
-    inside its ``subprocess.run(centaur)`` handoff and cannot service board
-    actions, so -- unlike run-centaur, which routes through the board -- this runs
-    entirely in the independent web process:
+    inside its handoff and cannot service board actions, so -- unlike
+    run-centaur, which routes through the board -- this runs entirely in the
+    independent web process:
 
     1. Signal the centaur main process to exit. It is a child in the
        universal-chess.service control group in both translate and direct modes.
-    2. Restart universal-chess.service. The restart's control-group stop reaps any
-       stragglers (e.g. centaur's engine subprocess), and the fresh start has
-       Universal Chess reclaim the serial board and the e-paper panel.
+    2. Let the blocked board service finish its own teardown: it restores any
+       intercepted UART node and schedules its own restart after Centaur exits.
 
-    The brief pause lets centaur exit on the signal so the restart is prompt
-    instead of waiting on systemd's stop timeout. ``pkill``/``systemctl`` are
-    fixed commands with no user input, behind ``@requires_auth``.
+    A restart forced directly from the web process could interrupt the UART
+    restore, leaving /dev/ttyS0 pointed at an obsolete pseudo-terminal. The
+    endpoint sends only the stop request; the board process owns the restart.
+    ``pkill`` is a fixed command with no user input, behind ``@requires_auth``.
     """
     try:
         import subprocess  # nosec B404 - fixed, trusted commands below, no user input
-        from universalchess.services.power import RESTART_UNIVERSAL_CHESS_CMD
+        # Centaur is a child of universal-chess.service. Once it exits, the
+        # main process runs perform_centaur_translate_handoff's finally block,
+        # closes SerialTap and restores /dev/ttyS0 *before* restarting itself.
+        # Do not restart the service from this separate web process: doing so
+        # after a fixed delay can kill the main process mid UART restore.
         subprocess.run(["pkill", "-x", "centaur"], check=False, timeout=5)  # noqa: S607  # nosec B603 B607
-        time.sleep(1)
-        # Shared restart command so this web path and the two on-board handoffs
-        # cannot drift (the drift that left the board dead: board used `stop`).
-        subprocess.run(RESTART_UNIVERSAL_CHESS_CMD, check=False, timeout=30)  # noqa: S603 S607  # nosec B603 B607
         return jsonify({"success": True})
     except Exception as e:
         return _internal_error(e)

@@ -15,6 +15,28 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Fixed
 
+- **Held BACK in Original Centaur translate mode did nothing on a stock
+  board**: the serial tap that watches for the gesture parks `/dev/ttyS0`
+  behind a PTY with bare `sudo mv` / `stty` / `ln` / `fuser`, and the package
+  granted none of those. On a Trixie image with no blanket NOPASSWD rule,
+  sudo died with "a terminal is required to read the password", the move
+  never created `/dev/ttyS0.real`, the tap logged "could not open port", and
+  BACK was never observed. The project's own sudo-grant audit already listed
+  those call sites as owed a pinned helper. The tap now routes every
+  privileged step through `scripts/uc-centaur-serial-admin`, which the
+  package grants passwordless sudo on and which accepts only that whitelist
+  (including a restore that reconciles a udev-recreated duplicate UART
+  instead of overwriting an unrelated node). Callers use `sudo -n` and
+  surface failures instead of swallowing them.
+
+- **Web "Return to Universal Chess" left the board on "Board retry N"**:
+  after the serial tap worked, the web endpoint signalled Centaur, slept one
+  second, and restarted `universal-chess.service` from the separate web
+  process. That restart could kill the main process while SerialTap was still
+  restoring `/dev/ttyS0`, leaving the node as a stale PTY link. The endpoint
+  now only `pkill -x centaur`; the blocked board process finishes UART
+  restore and restarts itself, matching the on-board held-BACK path.
+
 - **On-device TLS Certificate Authority replaced by a pinned device leaf**:
   Clients were asked to install a board-local CA (`rootCA.pem`). That CA's
   private key lived on the board, so a compromised board could mint a

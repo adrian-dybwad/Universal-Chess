@@ -109,14 +109,14 @@ def test_setup_performs_full_swap_sequence():
     tap.setup()
 
     assert run_log == [
-        ["sudo", "systemctl", "stop", "serial-getty@ttyS0.service"],
-        ["sudo", "fuser", "-k", "/dev/ttyS0"],
-        ["sudo", "fuser", "-k", "/dev/ttyS0.real"],
-        ["sudo", "mv", "/dev/ttyS0", "/dev/ttyS0.real"],
-        ["sudo", "chmod", "666", "/dev/ttyS0.real"],
-        ["sudo", "stty", "-F", "/dev/ttyS0.real", "1000000"],
-        ["sudo", "ln", "-sf", "/dev/pts/7", "/dev/ttyS0"],
-        ["sudo", "chmod", "666", "/dev/pts/7"],
+        ["systemctl", "stop", "serial-getty@ttyS0.service"],
+        ["fuser", "-k", "/dev/ttyS0"],
+        ["fuser", "-k", "/dev/ttyS0.real"],
+        ["mv", "/dev/ttyS0", "/dev/ttyS0.real"],
+        ["chmod", "666", "/dev/ttyS0.real"],
+        ["stty", "-F", "/dev/ttyS0.real", "1000000"],
+        ["ln", "-sf", "/dev/pts/7", "/dev/ttyS0"],
+        ["chmod", "666", "/dev/pts/7"],
     ]
     assert tap.master_fd == 9001
     assert tap.serial is serial
@@ -133,7 +133,7 @@ def test_setup_self_heals_stale_real_node():
     tap, run_log, _ = make_tap(real_exists=True)
     tap.setup()
 
-    assert ["sudo", "mv", "/dev/ttyS0", "/dev/ttyS0.real"] not in run_log
+    assert ["mv", "/dev/ttyS0", "/dev/ttyS0.real"] not in run_log
 
 
 def test_restore_removes_symlink_and_moves_real_back():
@@ -151,8 +151,8 @@ def test_restore_removes_symlink_and_moves_real_back():
 
     assert serial.closed is True
     assert run_log == [
-        ["sudo", "rm", "-f", "/dev/ttyS0"],
-        ["sudo", "mv", "/dev/ttyS0.real", "/dev/ttyS0"],
+        ["rm", "-f", "/dev/ttyS0"],
+        ["mv", "/dev/ttyS0.real", "/dev/ttyS0"],
     ]
 
 
@@ -189,7 +189,7 @@ def test_restore_heals_when_device_missing_but_real_present():
 
     tap.restore()
 
-    assert run_log == [["sudo", "mv", "/dev/ttyS0.real", "/dev/ttyS0"]]
+    assert run_log == [["mv", "/dev/ttyS0.real", "/dev/ttyS0"]]
 
 
 def test_restore_moves_real_back_even_if_symlink_removal_raises():
@@ -204,7 +204,7 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
 
     def flaky_run(cmd: List[str]) -> None:
         calls.append(cmd)
-        if cmd[:2] == ["sudo", "rm"]:
+        if cmd[:2] == ["rm", "-f"]:
             raise RuntimeError("rm failed")
 
     tap = SerialTap(
@@ -221,7 +221,7 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
 
     tap.restore()  # must not raise
 
-    assert ["sudo", "mv", "/dev/ttyS0.real", "/dev/ttyS0"] in calls
+    assert ["mv", "/dev/ttyS0.real", "/dev/ttyS0"] in calls
 
 
 # ---------------------------------------------------------------------------
@@ -280,7 +280,7 @@ def test_heal_moves_real_back_when_device_missing():
         run_cmd=calls.append,
     )
     assert healed is True
-    assert calls == [["sudo", "mv", "/dev/serial0.real", "/dev/serial0"]]
+    assert calls == [["mv", "/dev/serial0.real", "/dev/serial0"]]
 
 
 def test_heal_is_noop_when_device_present():

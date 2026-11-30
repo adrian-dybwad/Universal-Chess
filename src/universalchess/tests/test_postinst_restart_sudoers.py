@@ -4,13 +4,13 @@ These guard the stock-board regression where the board never came back after
 returning from the original Centaur software.
 
 Root cause: coming back from Original Centaur restarts the ``universal-chess``
-unit -- ``services/power.py``'s ``RESTART_UNIVERSAL_CHESS_CMD`` (the on-board
-return path) and the web ``/api/system/return-to-universal`` endpoint both run
-``sudo systemctl restart universal-chess.service``. On a stock board no
-passwordless sudo is configured, so that command is denied (``sudo: a password
-is required``) and Universal Chess stays dead. The deb wires passwordless sudo
-for every other privileged action (chpasswd, bt-admin, the updater, ...) but was
-missing the one for restarting the service.
+unit via ``services/power.py``'s ``RESTART_UNIVERSAL_CHESS_CMD`` (the on-board
+return path after Centaur exits). On a stock board no passwordless sudo is
+configured, so that command is denied (``sudo: a password is required``) and
+Universal Chess stays dead. The deb wires passwordless sudo for every other
+privileged action (chpasswd, bt-admin, the updater, ...) but was missing the
+one for restarting the service. The web return endpoint only signals Centaur;
+it does not restart the unit itself.
 
 The tests read the actual shipped postinst so the grant cannot silently drift
 from the script that runs on the board, and pin that the command matches the

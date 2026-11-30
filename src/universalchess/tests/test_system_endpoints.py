@@ -447,35 +447,28 @@ def test_centaur_status_reflects_process_presence(client, monkeypatch, returncod
     assert calls == [["pgrep", "-x", "centaur"]]
 
 
-def test_return_to_universal_kills_centaur_then_restarts_in_order(client, monkeypatch):
-    """return-to-universal must signal centaur, then restart the UC service, in order.
+def test_return_to_universal_only_kills_centaur(client, monkeypatch):
+    """return-to-universal must signal centaur and must not restart the UC service.
 
     Why this test exists: while centaur runs, the UC main process is blocked in
-    its subprocess.run(centaur) handoff and cannot service board actions, so the
-    return must run in the web process. Ordering is load-bearing: centaur is
-    signalled to exit and given a moment to release the board *before* the service
-    restart (whose control-group stop reaps stragglers and whose start reclaims
-    the board/panel). Restarting first would race the still-running centaur for
-    the serial port and e-paper.
+    its handoff and owns SerialTap teardown. A web-side ``systemctl restart``
+    after a fixed delay can kill that process mid UART restore, leaving
+    ``/dev/ttyS0`` as a stale PTY link and the board stuck on "Board retry N".
+    The endpoint only stops centaur; the board process restores the port and
+    restarts itself.
 
-    How a regression manifests: the kill or restart is missing, or reordered so
-    the restart precedes the kill -- centaur survives or the board is contended.
+    How a regression manifests: a restart argv appears beside the pkill, or the
+    kill is missing so centaur keeps running.
     """
     calls = []
     monkeypatch.setattr("subprocess.run", _recording_run(calls))
-    monkeypatch.setattr(webapp.time, "sleep", lambda *_a, **_k: None)
 
     resp = client.post("/api/system/return-to-universal")
 
     assert resp.status_code == 200
     assert json.loads(resp.data)["success"] is True
-    # The restart is asserted through the shared constant rather than a copy of
-    # its argv, so the two cannot drift apart -- the exact command is pinned to
-    # the sudoers grant in test_postinst_restart_sudoers.
-    assert calls == [
-        ["pkill", "-x", "centaur"],
-        RESTART_UNIVERSAL_CHESS_CMD,
-    ]
+    assert calls == [["pkill", "-x", "centaur"]]
+    assert RESTART_UNIVERSAL_CHESS_CMD not in calls
 
 
 def test_return_to_universal_requires_auth(monkeypatch):

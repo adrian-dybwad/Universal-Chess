@@ -24,10 +24,12 @@ from universalchess.services.centaur_import.installer import (
 from universalchess.utils.led import LED_INTENSITY_DEFAULT, LED_SPEED_NORMAL
 
 # The single command that brings Universal Chess back after the original Centaur
-# software exits. Defined once so every return path -- the two on-board handoffs
-# and the web /api/system/return-to-universal endpoint -- issue the identical
-# command and cannot drift (the drift that caused the board to stay dead: the
-# board paths used ``stop`` while the web path used ``restart``).
+# software exits. Defined once so both on-board handoffs (direct and translate)
+# issue the identical restart and cannot drift (the drift that caused the board
+# to stay dead: those paths used ``stop`` while a restart was required). The web
+# /api/system/return-to-universal endpoint only signals Centaur; this command
+# runs from the board process after Centaur exits and SerialTap has restored
+# the UART.
 #
 # ``-n`` because there is no terminal here to answer a password prompt: a board
 # missing the grant reports "a password is required" instead of stalling on a
@@ -115,8 +117,9 @@ def return_to_universal_chess(
     which is exactly why the board previously went dark and never returned. A
     ``restart`` instead enqueues a stop+start job that systemd owns, so the fresh
     Universal Chess instance starts (reclaiming the serial board and the e-paper
-    panel) even though this caller is killed during the stop phase. This mirrors
-    the web ``/api/system/return-to-universal`` path, which restarts the service.
+    panel) even though this caller is killed during the stop phase. The web
+    return endpoint only kills Centaur so this function -- not the web process --
+    still owns the restart after UART restore.
 
     The settle pause lets a just-exited centaur fully release the board before the
     restart. If the restart returns at all -- i.e. it did NOT replace this process
