@@ -37,6 +37,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   now only `pkill -x centaur`; the blocked board process finishes UART
   restore and restarts itself, matching the on-board held-BACK path.
 
+- **Translate-mode Centaur logs on 64-bit boards filled with
+  `wrong ELF class: ELFCLASS32`**: the display shim is armhf because Centaur
+  is armhf, and `LD_PRELOAD` was left in the environment after the shim
+  loaded, so every 64-bit child Centaur spawned tried to preload it and
+  ld.so logged a line per child. The shim now `unsetenv("LD_PRELOAD")` in
+  its constructor once it is mapped, so interposition stays in the Centaur
+  process and children inherit a clean environ. Language, display, and sound
+  settings that reset on each launch are a separate capture issue: they live
+  on the DGT SD data partition, and a board imported from an app-only image
+  must recapture and re-import so `settings/` is present (already handled by
+  the settings-partition import).
+
 - **On-device TLS Certificate Authority replaced by a pinned device leaf**:
   Clients were asked to install a board-local CA (`rootCA.pem`). That CA's
   private key lived on the board, so a compromised board could mint a

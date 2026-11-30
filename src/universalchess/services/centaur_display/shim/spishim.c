@@ -59,6 +59,9 @@
  *   UC_CENTAUR_DISPLAY_SOCK  gateway socket path (default below)
  *   UC_CENTAUR_BUSY_IDLE_HIGH 1 if BUSY idle is logic HIGH (UC8151D, default),
  *                             0 if idle is LOW (SSD1680). Tuned per controller.
+ *   LD_PRELOAD               cleared in the constructor after this .so is
+ *                             mapped, so Centaur's 64-bit children do not
+ *                             inherit the armhf shim path.
  *
  * STATUS: the SPI swallow + socket forwarding and the gpiomem shadow / BUSY
  * seeding are straightforward. The DC write-trap relies on decoding the faulting
@@ -792,6 +795,14 @@ static void shim_init(void) {
      * gpiomem substitute: needed only where the legacy device is absent (RP1). */
     spoof_cpuinfo = real_cpuinfo_lacks_hardware_line();
     spoof_gpiomem = (access("/dev/gpiomem", F_OK) != 0);
+
+    /* Drop LD_PRELOAD from the environment now that this library is mapped
+     * into the current (armhf) process. Centaur's 64-bit children otherwise
+     * inherit the 32-bit shim path and ld.so logs
+     * "wrong ELF class: ELFCLASS32" for every one of them; unsetting here
+     * keeps the interposition in *this* process while giving children a
+     * clean environ. */
+    unsetenv("LD_PRELOAD");
 
     page_size = sysconf(_SC_PAGESIZE);
     if (page_size <= 0) page_size = 4096;
