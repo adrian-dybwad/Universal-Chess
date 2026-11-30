@@ -3311,6 +3311,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   gets the same DER `.crt` as Android (`/ca.pem?format=der`, filename
   `UniversalChess-CA.crt`).
 
+- The CPU temperature on the About screen and the System card could read
+  -273 °C. The first sensor reading psutil returned was reported as is, and a
+  driver that cannot read its sensor reports a value at or below absolute zero
+  (Linux's `THERMAL_TEMP_INVALID` is -274 °C; the GitHub Actions runner exposes
+  a sensor reading -273.15 °C). Such readings are now skipped in favour of the
+  next sensor, still preferring the SoC's `cpu_thermal`, and the temperature
+  shows a dash when no sensor has a real reading.
+
 - The System card's Bluetooth advertising row treated BCM43430B0 on kernel
   6.18 as a known fault regardless of BlueZ. That combination only breaks
   advertising when BlueZ still sends the over-long extended-advertising

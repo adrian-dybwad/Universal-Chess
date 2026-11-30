@@ -17,6 +17,9 @@ Why these tests exist:
   pure, deterministic unit tests that need neither a Raspberry Pi nor psutil.
 """
 
+from dataclasses import dataclass
+from typing import Optional
+
 import pytest
 
 from universalchess.board.system_info import (
@@ -29,9 +32,21 @@ from universalchess.board.system_info import (
     format_percent,
     format_temperature_celsius,
     format_uptime,
+    select_cpu_temperature_celsius,
 )
 
 GIB = 1024**3
+
+ABSOLUTE_ZERO_CELSIUS = -273.15
+KERNEL_INVALID_TEMPERATURE_CELSIUS = -274.0
+"""Linux's ``THERMAL_TEMP_INVALID`` (-274000 millidegrees), below absolute zero."""
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """The one field of psutil's ``shwtemp`` that the selection reads."""
+
+    current: Optional[float]
 
 
 def _fake_source(
@@ -99,6 +114,60 @@ class TestCollectSystemInfo:
 
         assert info.cpu_temperature_celsius is None
         assert info.load_average_1m is None
+
+
+class TestSelectCpuTemperatureCelsius:
+    """Which psutil sensor reading becomes the reported CPU temperature.
+
+    Why this exists: the GitHub Actions runner exposes a sensor that reads
+    -273.15 C, and the selection returned it, so the About screen and the web
+    System card would show absolute zero on any host with such a sensor. A
+    reading at or below absolute zero is not a temperature and must be treated
+    like an absent sensor, without hiding a real reading from another sensor.
+
+    Regression manifestation: the impossible-reading cases return -273.15 or
+    -274.0 instead of the next real reading or None; the preference cases
+    return a non-SoC sensor's value when the SoC sensor has a real one.
+    """
+
+    @pytest.mark.parametrize(
+        ("sensors", "expected"),
+        [
+            pytest.param({}, None, id="no-sensors"),
+            pytest.param({"acpitz": [_Reading(None)]}, None, id="no-current-value"),
+            pytest.param(
+                {"acpitz": [_Reading(ABSOLUTE_ZERO_CELSIUS)]}, None, id="only-absolute-zero"
+            ),
+            pytest.param(
+                {"acpitz": [_Reading(KERNEL_INVALID_TEMPERATURE_CELSIUS)]},
+                None,
+                id="only-kernel-invalid",
+            ),
+            pytest.param(
+                {"acpitz": [_Reading(ABSOLUTE_ZERO_CELSIUS), _Reading(41.0)]},
+                41.0,
+                id="skips-absolute-zero-to-next-reading",
+            ),
+            pytest.param(
+                {"acpitz": [_Reading(39.0)], "cpu_thermal": [_Reading(52.5)]},
+                52.5,
+                id="prefers-pi-soc-sensor",
+            ),
+            pytest.param(
+                {"acpitz": [_Reading(39.0)], "coretemp": [_Reading(47.0)]},
+                47.0,
+                id="prefers-coretemp",
+            ),
+            pytest.param(
+                {"cpu_thermal": [_Reading(ABSOLUTE_ZERO_CELSIUS)], "acpitz": [_Reading(39.0)]},
+                39.0,
+                id="falls-back-when-preferred-sensor-is-impossible",
+            ),
+            pytest.param({"acpitz": [_Reading(-5.0)]}, -5.0, id="keeps-real-sub-zero-reading"),
+        ],
+    )
+    def test_selects_the_first_real_reading(self, sensors, expected):
+        assert select_cpu_temperature_celsius(sensors) == expected
 
 
 class TestToDict:

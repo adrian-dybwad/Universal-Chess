@@ -36,6 +36,8 @@ from typing import Callable, Optional
 # it is on the e-paper render path.
 _CPU_SAMPLE_INTERVAL_SECONDS = 0.2
 
+_ABSOLUTE_ZERO_CELSIUS = -273.15
+
 _EM_DASH = "\u2014"
 _DEGREE = "\u00b0"
 _BYTES_PER_GIB = 1024**3
@@ -143,22 +145,11 @@ def default_source(root_path: str = "/") -> SystemInfoSource:
     def read_cpu_temperature_celsius() -> Optional[float]:
         # psutil.sensors_temperatures() is missing on some platforms (macOS,
         # Windows) and returns an empty/uninteresting dict on others. Treat any
-        # of those as "no sensor" -> None rather than guessing a value.
+        # of those as "no sensor" -> None.
         read_sensors = getattr(psutil, "sensors_temperatures", None)
         if read_sensors is None:
             return None
-        sensors = read_sensors()
-        if not sensors:
-            return None
-        # Prefer the Raspberry Pi SoC sensor; otherwise the first reading that
-        # reports a current temperature.
-        preferred = sensors.get("cpu_thermal") or sensors.get("coretemp")
-        candidates = preferred or _flatten(sensors)
-        for reading in candidates:
-            current = getattr(reading, "current", None)
-            if current is not None:
-                return float(current)
-        return None
+        return select_cpu_temperature_celsius(read_sensors())
 
     def read_load_average_1m() -> Optional[float]:
         # os.getloadavg() is unavailable on some platforms; absence -> None.
@@ -194,6 +185,24 @@ def default_source(root_path: str = "/") -> SystemInfoSource:
 def get_system_info(root_path: str = "/") -> SystemInfo:
     """Collect current system telemetry using the production psutil source."""
     return collect_system_info(default_source(root_path))
+
+
+def select_cpu_temperature_celsius(sensors: dict) -> Optional[float]:
+    """The CPU temperature from psutil's ``{label: [readings]}`` sensor map.
+
+    Prefers the Raspberry Pi SoC sensor (``cpu_thermal``), then ``coretemp``,
+    then any other sensor. A reading at or below absolute zero is skipped: a
+    driver reports that for a sensor it cannot read (Linux's
+    ``THERMAL_TEMP_INVALID`` is -274 C, and the GitHub Actions runner exposes a
+    sensor reading -273.15 C), so returning it would show absolute zero on the
+    About screen. ``None`` when no sensor has a real reading.
+    """
+    preferred = sensors.get("cpu_thermal") or sensors.get("coretemp") or []
+    for reading in [*preferred, *_flatten(sensors)]:
+        current = getattr(reading, "current", None)
+        if current is not None and current > _ABSOLUTE_ZERO_CELSIUS:
+            return float(current)
+    return None
 
 
 def _flatten(sensors: dict) -> list:
