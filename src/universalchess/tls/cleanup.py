@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 
 from .legacy import LegacyCaRecord, colon_fingerprint
 
@@ -46,7 +46,7 @@ Translate = Callable[..., str]
 """``translate(key, **placeholders)`` returning the string in the page's language."""
 
 
-class Platform(StrEnum):
+class Platform(Enum):
     """Install-page platform tabs; values match the tabs' data-platform."""
 
     IOS = "ios"

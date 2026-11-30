@@ -2101,6 +2101,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   annotation Python 3.9 would reject, so the mistake fails on the newer
   interpreters developers run.
 
+- **The timed clock and the certificate pages failed on Python 3.9**: the
+  timed clock spaced its colour, name and Elo lines with `zip(..., strict=True)`,
+  and the certificate module defined its platform tabs as a `StrEnum`; both
+  arrived in Python 3.10 and 3.11. On a Bullseye board every timed-clock
+  redraw raised `TypeError`, and importing `universalchess.tls` raised
+  `ImportError`, so the CA install, certificate cleanup and HTTPS settings
+  requests failed, as did the USB network mode descriptions that name the
+  board's `.local` address, and the legacy-CA probe listener never started
+  (logged only as a warning). The clock uses a plain `zip` (its line positions
+  are computed from the line count) and the tabs are a plain `Enum` (the page
+  reads `.value`). Neither was caught because the CI job for Python 3.9 had
+  stopped running: `ubuntu-latest` moved to Ubuntu 26.04, which has no Python
+  3.9 build, and the job failed at setup. Each version now runs in the
+  official `python:<version>-slim` image, as an unprivileged user.
+
 - **A leftover player name no longer replaces the engine in the PGN**:
   The Name field is only shown for Human, but a name set there stayed on
   the slot after Type switched to Engine or Hand+Brain and overrode the
