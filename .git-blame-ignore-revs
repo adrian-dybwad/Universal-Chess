@@ -5,3 +5,6 @@
 
 # Format the Python tree with ruff and apply its behaviour-preserving safe fixes.
 235c584dcccdf8259f0f3413632ab68503273201
+
+# Sort imports across the Python tree with ruff's safe isort fixes.
+1177822d846ac9cb9c01b9a45cf2aa85ca8684bf

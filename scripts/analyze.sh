@@ -193,7 +193,7 @@ for tool in "${TOOLS[@]}"; do
             ;;
         ruff-format)
             echo "============================================================"
-            echo ">>> ruff format --check (BLOCKING)"
+            echo ">>> ruff format --check + import order (BLOCKING)"
             echo "============================================================"
             if [[ ${#PY_TARGETS[@]} -eq 0 ]]; then
                 echo "(no Python files to check; skipped)"
@@ -202,7 +202,10 @@ for tool in "${TOOLS[@]}"; do
                 # --force-exclude applies extend-exclude to files named on the
                 # command line too, as CI's changed-files list names them.
                 "${RUFF}" format --check --force-exclude "${PY_TARGETS[@]}"
-                _record_block "ruff-format" "$?"
+                format_rc=$?
+                "${RUFF}" check --select I --force-exclude "${PY_TARGETS[@]}"
+                import_rc=$?
+                _record_block "ruff-format" "$(( format_rc || import_rc ))"
             fi
             ;;
         ruff-all)
