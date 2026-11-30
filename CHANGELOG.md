@@ -15,6 +15,25 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Fixed
 
+- **`minimatch` 10.x in the web-app lockfile was flagged for a DoS via
+  globparts amplification**: `@typescript-eslint/typescript-estree` pulled
+  `minimatch` 10.2.5 (`CVE-2026-118764` / Dependabot alert 86). An npm
+  override pins `minimatch@10` to `^11.0.1` so the lock resolves 11.0.9;
+  the separate 3.x copies used by other tools are outside the advisory
+  range and unchanged.
+
+- **CodeQL flagged the legacy-CA probe CORS header as HTTP response
+  splitting**: `Access-Control-Allow-Origin` was set from the request
+  `Origin` after an allowlist check. The probe now returns the matching
+  member of the board-built allowlist (and refuses CR/LF) so the response
+  never echoes raw request header bytes.
+
+- **CodeQL flagged the served-certificate TLS client for allowing TLS 1.0
+  / 1.1**: `fetch_presented_der` used `PROTOCOL_TLS_CLIENT` without a
+  floor. The client context now sets `minimum_version` to TLS 1.2 (the
+  handshake still only reads peer certificate bytes for an exact DER
+  match).
+
 - **Held BACK in Original Centaur translate mode did nothing on a stock
   board**: the serial tap that watches for the gesture parks `/dev/ttyS0`
   behind a PTY with bare `sudo mv` / `stty` / `ln` / `fuser`, and the package

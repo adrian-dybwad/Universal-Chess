@@ -24,7 +24,13 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from universalchess.tls import probe_server
 from universalchess.tls.leaf import issue_self_signed_leaf
-from universalchess.tls.served import ServedCertificate, classify_presented, fetch_presented_der
+from universalchess.tls.probe_server import cors_allow_origin, probe_allowed_origins
+from universalchess.tls.served import (
+    ServedCertificate,
+    classify_presented,
+    fetch_presented_der,
+    presented_der_client_context,
+)
 
 LOOPBACK = "127.0.0.1"
 CLIENT_TIMEOUT_SECONDS = 3
@@ -154,6 +160,65 @@ class TestProbeListener:
 LEAF_DER = b"leaf certificate"
 PROBE_DER = b"probe certificate"
 OTHER_DER = b"some other certificate"
+
+
+class TestCorsAllowOrigin:
+    """CORS must echo an allowlisted origin string, never raw request bytes."""
+
+    def test_returns_the_allowlist_member_for_a_matching_origin(self):
+        """A device origin must be allowed, using the frozenset's own string.
+
+        Why this test exists: Access-Control-Allow-Origin has to match the
+        browser's Origin exactly, but writing the request header into the
+        response is CodeQL py/http-response-splitting. Returning the
+        allowlist member keeps the bytes board-constructed.
+
+        How the regression manifests: None for a valid origin, or the header
+        value is a different object than the frozenset member.
+        """
+        allowed = probe_allowed_origins(["dgtcentaur.local"])
+        origin = "https://dgtcentaur.local"
+        assert origin in allowed
+        matched = cors_allow_origin(origin, allowed)
+        assert matched == origin
+        assert matched is next(o for o in allowed if o == origin)
+
+    def test_rejects_an_unknown_origin(self):
+        """Origins outside the device set must not get the CORS header.
+
+        How the regression manifests: a foreign origin is returned.
+        """
+        allowed = probe_allowed_origins(["dgtcentaur.local"])
+        assert cors_allow_origin("https://evil.example", allowed) is None
+
+    def test_rejects_crlf_even_when_otherwise_equal(self):
+        """CR/LF in Origin must be refused before any header is written.
+
+        Why this test exists: response splitting injects headers via CR/LF in
+        a reflected value. Membership in ``allowed`` already excludes these
+        (SAN-built strings have none), but the explicit check is what CodeQL
+        and a future allowlist bug both need.
+
+        How the regression manifests: a value containing \\r or \\n is returned.
+        """
+        allowed = frozenset({"https://dgtcentaur.local"})
+        assert cors_allow_origin("https://dgtcentaur.local\r\nX-Injected: 1", allowed) is None
+        assert cors_allow_origin(None, allowed) is None
+
+
+class TestPresentedDerClientContext:
+    def test_floors_tls_at_1_2(self):
+        """The served-certificate probe must not negotiate TLS 1.0 or 1.1.
+
+        Why this test exists: ``PROTOCOL_TLS_CLIENT`` without a floor lets
+        CodeQL py/insecure-protocol flag TLSv1 / TLSv1_1. The handshake only
+        reads peer certificate bytes, but the floor still belongs here.
+
+        How the regression manifests: minimum_version below TLSv1_2.
+        """
+        ctx = presented_der_client_context()
+        assert ctx.minimum_version == ssl.TLSVersion.TLSv1_2
+
 
 
 class TestClassifyPresented:

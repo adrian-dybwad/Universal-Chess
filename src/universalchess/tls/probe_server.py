@@ -66,6 +66,24 @@ def probe_allowed_origins(
     return frozenset(origins)
 
 
+def cors_allow_origin(origin: str | None, allowed: frozenset[str]) -> str | None:
+    """Return an allowlisted origin for ``Access-Control-Allow-Origin``, or None.
+
+    The probe reflects CORS only for the device's own pages. Writing a request
+    header into a response header is flagged as HTTP response splitting
+    (CWE-113): a crafted ``Origin`` with CR/LF could inject headers if it were
+    echoed verbatim. This returns the matching member of ``allowed`` (a string
+    this process built from certificate SANs), never the raw header bytes, and
+    refuses any value that contains CR or LF before the lookup.
+    """
+    if origin is None or "\r" in origin or "\n" in origin:
+        return None
+    for candidate in allowed:
+        if candidate == origin:
+            return candidate
+    return None
+
+
 def probe_url_for(host: str, names: frozenset[str], *, port: int = DEFAULT_PROBE_PORT) -> str | None:
     """Return a probe URL when ``host`` is covered by the probe certificate.
 
@@ -138,9 +156,9 @@ def start_legacy_probe_server(
                     self.send_error(404)
                     return
                 headers = {"Vary": "Origin", "Cache-Control": "no-store"}
-                origin = self.headers.get("Origin")
-                if origin in allowed:
-                    headers["Access-Control-Allow-Origin"] = origin
+                allow = cors_allow_origin(self.headers.get("Origin"), allowed)
+                if allow is not None:
+                    headers["Access-Control-Allow-Origin"] = allow
                 self.send_response(204)
                 for key, value in headers.items():
                     self.send_header(key, value)

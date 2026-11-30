@@ -43,18 +43,29 @@ def classify_presented(
     return ServedCertificate.UNKNOWN
 
 
+def presented_der_client_context() -> ssl.SSLContext:
+    """TLS client context used only to read the peer certificate bytes.
+
+    Verification is off because only the presented bytes are read and compared
+    with files the board holds; nothing received is trusted or acted on, and
+    the probe chains to a root that no longer exists. ``minimum_version`` is
+    TLS 1.2 so the default ``PROTOCOL_TLS_CLIENT`` floor cannot negotiate
+    TLS 1.0 / 1.1 (CodeQL ``py/insecure-protocol``).
+    """
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE  # nosec B501 - identifies the presented certificate by exact DER match; see comment above
+    return ctx
+
+
 def fetch_presented_der(host: str, port: int, *, timeout_seconds: float) -> bytes:
     """Return the DER certificate a new TLS connection to ``host:port`` is given.
 
     Raises ``OSError`` (including ``ssl.SSLError`` and ``TimeoutError``) when
     the connection or handshake fails.
     """
-    # Verification is off because only the presented bytes are read and
-    # compared with files the board holds; nothing received is trusted or
-    # acted on, and the probe chains to a root that no longer exists.
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE  # nosec B501 - identifies the presented certificate by exact DER match; see comment above
+    ctx = presented_der_client_context()
     with (
         socket.create_connection((host, port), timeout=timeout_seconds) as raw,
         ctx.wrap_socket(raw) as tls_socket,
