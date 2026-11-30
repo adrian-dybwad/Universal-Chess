@@ -12,6 +12,7 @@ nothing else, which is the only way to prove it stands alone.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,7 @@ SOURCE_DIR = Path(__file__).resolve().parents[1]
 CONFIG_TXT = "dtparam=audio=on\n"
 CMDLINE_TXT = "console=serial0,115200 console=tty1 root=PARTUUID=041bba91-02 rootwait\n"
 USER_DATA = "#cloud-config\nhostname: dgtcentaur\nusers:\n- name: pa\n"
+FREE_SPACE = re.compile(r"^(  Size\s+[\d.]+ [MG]B, )[\d.]+ [MG]B free$", re.MULTILINE)
 
 
 @pytest.fixture(scope="module")
@@ -51,6 +53,17 @@ def card(tmp_path) -> Path:
     (tmp_path / "overlays").mkdir()
     (tmp_path / "start.elf").write_bytes(b"\x00")
     return tmp_path
+
+
+def _mask_free_space(stdout: str) -> str:
+    """``stdout`` with the Size row's free-space figure replaced by a marker.
+
+    Asserts the row occurs exactly once, so masking cannot hide a missing or
+    duplicated Size row.
+    """
+    masked, count = FREE_SPACE.subn(r"\1<free> free", stdout)
+    assert count == 1, stdout
+    return masked
 
 
 def _run(tool: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -129,7 +142,10 @@ class TestBuiltFileStandsAlone:
 
         How the regression manifests: the identity block differing between the
         two. Both run under the same interpreter so PyYAML availability, which
-        legitimately changes this output, is held constant.
+        legitimately changes this output, is held constant. The free space is
+        masked: it is a live reading of the filesystem holding ``tmp_path``, and
+        anything writing there between the two runs changed it, which failed
+        this test intermittently on a busy runner.
         """
         modular = subprocess.run(  # noqa: S603
             [
@@ -145,7 +161,7 @@ class TestBuiltFileStandsAlone:
         )
         built = _run(built_tool, "--boot", str(card), "--dry-run")
 
-        assert built.stdout == modular.stdout
+        assert _mask_free_space(built.stdout) == _mask_free_space(modular.stdout)
 
 
 class TestBuildRefusesToProduceABrokenFile:
