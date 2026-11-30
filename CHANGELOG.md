@@ -1782,7 +1782,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   error.
 
 - **Deprecated Engines**: Fire, Laser (x86-only, incompatible with ARM)
-- **Legacy CI**: Docker-based cron CI system (moved to `.github/legacy-ci/`)
+- **Legacy CI**: the Docker-based cron release system, kept in
+  `.github/legacy-ci/` for reference, is deleted. Its `release-dgtcm.sh` read
+  `DGTCentaurMods/DEBIAN/versions`, `../build.sh` and `CI/`, none of which
+  exist, so it could not run, and its release notes still pointed users at
+  the removed card-setup tool. GitHub Actions builds and releases the package.
+- **DGTCentaurMods bootstrap installers**: `tools/bootstrap/setup.sh` and
+  `setup.ps1` downloaded the DGTCentaurMods 1.x `.deb` from the
+  `EdNekebno/DGTCentaurMods` releases with no checksum, so they installed the
+  pre-rename project, not Universal Chess.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
