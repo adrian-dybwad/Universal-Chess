@@ -1,7 +1,7 @@
 # Static analysis: the same local toolchain (ruff, bandit, semgrep) run as a
 # PR/branch gate so security findings - especially path-injection ("Uncontrolled
-# data used in a path expression") - and unformatted Python are caught before
-# merge.
+# data used in a path expression") - correctness findings (ruff F, B, PLE,
+# PLW1510) and unformatted Python are caught before merge.
 name: Static Analysis
 
 on:
@@ -58,7 +58,7 @@ jobs:
           echo "files=$files" >> "$GITHUB_OUTPUT"
 
       # Blocking gate: scoped to the files changed in this push/PR so a NEW
-      # security finding or unformatted file fails the build, while the
+      # security or correctness finding or unformatted file fails the build, while the
       # pre-existing whole-tree backlog does not. (Editing a legacy file surfaces
       # that file's existing findings too - "clean up what you touch" - matching
       # the pre-commit hooks.)

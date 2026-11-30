@@ -9,7 +9,8 @@
 #
 # The Python gate blocks a commit on security findings -- ruff --select S,
 # bandit, and semgrep (local path-injection rules plus the registry packs) --
-# and on files that are not ruff-formatted.
+# on correctness findings (ruff --select F,B,PLE,PLW1510), and on files that
+# are not ruff-formatted.
 #
 # It runs `scripts/analyze.sh blocking`, the same blocking tools the Static
 # Analysis workflow runs, scoped the same way, with tool versions pinned in
@@ -33,7 +34,7 @@ repos:
   - repo: local
     hooks:
       - id: static-analysis
-        name: ruff + bandit + semgrep + ruff format (same as CI)
+        name: ruff (security, correctness) + bandit + semgrep + ruff format (same as CI)
         # bash -c ... -- puts the committed filenames in "$@", which ANALYZE_FILES
         # takes as the scan scope, mirroring how the workflow passes the files
         # changed in the push. Without the trailing --, the first filename would

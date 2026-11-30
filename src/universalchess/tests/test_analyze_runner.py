@@ -1,8 +1,9 @@
 """Tests for ``scripts/analyze.sh``, the runner both static-analysis gates call.
 
-The runner decides what a gate checks. These tests pin down the two things the
-gates rely on: which tools ``blocking`` expands to, and that the formatting check
-fails on an unformatted file and passes a formatted one.
+The runner decides what a gate checks. These tests pin down what the gates rely
+on: which tools ``blocking`` expands to, that the formatting check fails on an
+unformatted file and passes a formatted one, and that the correctness check
+fails on each rule family it selects and passes clean code.
 """
 
 import os
@@ -16,9 +17,17 @@ import universalchess
 
 REPO_ROOT = Path(universalchess.__file__).resolve().parent.parent.parent
 ANALYZE = REPO_ROOT / "scripts" / "analyze.sh"
-BLOCKING_TOOLS = ("ruff-sec", "bandit", "semgrep", "ruff-format")
+BLOCKING_TOOLS = ("ruff-sec", "ruff-correctness", "bandit", "semgrep", "ruff-format")
 UNFORMATTED_SOURCE = "x = ( 1,2 )\n"
 FORMATTED_SOURCE = "x = (1, 2)\n"
+# One sample per rule family the correctness gate selects, each formatted and
+# free of every other family's findings so only the named rule can fail it.
+CORRECTNESS_FINDINGS = {
+    "F401-unused-import": "import os\n",
+    "B006-mutable-default": "def f(x=[]):\n    return x\n",
+    "PLE0101-return-in-init": "class A:\n    def __init__(self):\n        return 1\n",
+    "PLW1510-run-without-check": 'import subprocess\n\nsubprocess.run(["true"])\n',
+}
 
 
 def _run(tools, analyze_files):
@@ -88,6 +97,42 @@ def test_ruff_format_gate_judges_the_scanned_file(tmp_path, source, expected_rc,
     target.write_text(source)
 
     result = _run(["ruff-format"], analyze_files=str(target))
+
+    assert result.returncode == expected_rc, result.stdout + result.stderr
+    assert _summary_lines(result.stdout) == [expected_line]
+    assert target.read_text() == source, "the gate must check, never rewrite"
+
+
+@pytest.mark.skipif(not _ruff_available(), reason="ruff is not installed in this environment")
+@pytest.mark.parametrize(
+    ("source", "expected_rc", "expected_line"),
+    [
+        *(
+            pytest.param(source, 1, "FAIL    ruff-correctness (exit 1)", id=finding)
+            for finding, source in CORRECTNESS_FINDINGS.items()
+        ),
+        pytest.param(FORMATTED_SOURCE, 0, "PASS    ruff-correctness", id="clean-passes"),
+    ],
+)
+def test_ruff_correctness_gate_judges_each_selected_rule_family(
+    tmp_path, source, expected_rc, expected_line
+):
+    """The correctness gate fails on each rule family it selects and passes clean code.
+
+    Why this test exists: the tree was cleared of pyflakes (F), bugbear (B),
+    pylint errors (PLE) and implicit ``check=`` on ``subprocess.run`` (PLW1510)
+    so that the gate could keep it clear. A family dropped from ``--select``
+    would let that class of bug back in unnoticed, and a gate that rewrites the
+    file (``--fix``) would change code behind the committer's back.
+
+    How a regression manifests: the case for the dropped family passes instead
+    of failing, the clean case fails, the summary lacks a ``ruff-correctness``
+    line, or the file on disk differs from what was written.
+    """
+    target = tmp_path / "sample.py"
+    target.write_text(source)
+
+    result = _run(["ruff-correctness"], analyze_files=str(target))
 
     assert result.returncode == expected_rc, result.stdout + result.stderr
     assert _summary_lines(result.stdout) == [expected_line]

@@ -10,13 +10,15 @@
 # BLOCKING (these decide the exit code - the CI gate / pre-commit fails on them;
 # `blocking` names exactly this set):
 #   1. ruff --select S  - security lint subset (flake8-bandit rules)
-#   2. bandit           - dedicated Python security linter (all severities)
-#   3. semgrep          - taint-aware analysis: path-injection ("Uncontrolled
+#   2. ruff correctness - pyflakes (F), bugbear (B), pylint errors (PLE) and
+#                         subprocess.run without an explicit check= (PLW1510)
+#   3. bandit           - dedicated Python security linter (all severities)
+#   4. semgrep          - taint-aware analysis: path-injection ("Uncontrolled
 #                         data used in a path expression") + security rule packs
-#   4. ruff format      - the tree is ruff-formatted; this keeps it that way
+#   5. ruff format      - the tree is ruff-formatted; this keeps it that way
 #
 # REPORT-ONLY (printed for awareness, never fails the build):
-#   5. ruff (ALL rules) - full lint incl. style; the legacy tree has tens of
+#   6. ruff (ALL rules) - full lint incl. style; the legacy tree has tens of
 #                         thousands of mostly-stylistic findings, so this is
 #                         informational until a baseline is cleaned up.
 #
@@ -26,6 +28,7 @@
 #   ./scripts/analyze.sh                 # blocking set + report-only ruff
 #   ./scripts/analyze.sh blocking        # every blocking tool (the pre-commit hook)
 #   ./scripts/analyze.sh ruff-sec        # only the blocking ruff security subset
+#   ./scripts/analyze.sh ruff-correctness  # only the blocking ruff correctness subset
 #   ./scripts/analyze.sh ruff-format     # only the formatting check
 #   ./scripts/analyze.sh bandit semgrep  # a subset of the blocking tools
 #   ./scripts/analyze.sh ruff-all        # only the report-only full ruff
@@ -62,9 +65,8 @@ SRC="src/universalchess"
 SCAN_PATHS=("${SRC}" "scripts" "tools")
 
 # Optional changed-files mode. When ANALYZE_FILES is set to a whitespace-
-# separated list of paths (CI exports the files changed in the push/PR), all
-# blocking linters - ruff (security subset), bandit, and semgrep - scan ONLY
-# those files. This gates NEW findings without being blocked by the large
+# separated list of paths (CI exports the files changed in the push/PR), every
+# blocking tool scans ONLY those files. This gates NEW findings without being blocked by the large
 # pre-existing whole-tree backlog. Unset/empty ANALYZE_FILES preserves the
 # whole-tree behaviour (used by on-demand local runs and the report-only job).
 # Detect whether ANALYZE_FILES is *set at all* (even to an empty string), not
@@ -97,7 +99,7 @@ SEMGREP_PACKS=(
     --config "p/command-injection"
 )
 
-BLOCKING_TOOLS=(ruff-sec bandit semgrep ruff-format)
+BLOCKING_TOOLS=(ruff-sec ruff-correctness bandit semgrep ruff-format)
 TOOLS=()
 for arg in "$@"; do
     if [[ "${arg}" == "blocking" ]]; then
@@ -153,6 +155,18 @@ for tool in "${TOOLS[@]}"; do
                 _record_block "ruff-sec" "$?"
             fi
             ;;
+        ruff-correctness)
+            echo "============================================================"
+            echo ">>> ruff --select F,B,PLE,PLW1510 (correctness, BLOCKING)"
+            echo "============================================================"
+            if [[ ${#PY_TARGETS[@]} -eq 0 ]]; then
+                echo "(no Python files to scan; skipped)"
+                _record_block "ruff-correctness" 0
+            else
+                "${RUFF}" check --select F,B,PLE,PLW1510 "${PY_TARGETS[@]}"
+                _record_block "ruff-correctness" "$?"
+            fi
+            ;;
         bandit)
             echo "============================================================"
             echo ">>> bandit (all severities, BLOCKING)"
@@ -201,7 +215,7 @@ for tool in "${TOOLS[@]}"; do
             ;;
         *)
             echo "Unknown tool: ${tool}" >&2
-            echo "Expected one of: blocking ruff-sec bandit semgrep ruff-format ruff-all" >&2
+            echo "Expected one of: blocking ruff-sec ruff-correctness bandit semgrep ruff-format ruff-all" >&2
             exit 2
             ;;
     esac
