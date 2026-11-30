@@ -112,6 +112,22 @@ def _web_play_with_app(gm, *, app_color=chess.BLACK, web_move="e2e4"):
     gm.web_events.clear()
 
 
+# Played on the board and mirrored by the pieces before the web move, so the
+# pieces then lag the game in a midgame. Pieces still at the opening after web
+# play mean the app started a new game, which resets instead of correcting
+# (covered in test_remote_app_session).
+MIRRORED_OPENING = ("e2e4", "e7e5")
+WEB_MOVE_AFTER_OPENING = "g1f3"
+
+
+def _web_play_with_app_from_midgame(gm, physical):
+    """Play ``MIRRORED_OPENING`` on both boards, then one web move with an app."""
+    for uci in MIRRORED_OPENING:
+        assert gm._on_player_move(chess.Move.from_uci(uci)) is True
+    physical["state"] = gm._chess_board_to_state(gm.chess_board)
+    _web_play_with_app(gm, web_move=WEB_MOVE_AFTER_OPENING)
+
+
 def _stack(gm):
     return [move.uci() for move in gm.chess_board.move_stack]
 
@@ -295,7 +311,9 @@ def test_reported_occupancy_follows_the_board_that_leads(gm, physical, web_leads
 # ---------------------------------------------------------------------------
 
 
-def test_first_touch_after_web_play_enters_correction_during_the_session(gm, monkeypatch):
+def test_first_touch_after_web_play_enters_correction_during_the_session(
+    gm, physical, monkeypatch
+):
     """Touching a real piece after web play reconciles the board, app or not.
 
     The session suppresses correction because the app is the referee of physical
@@ -304,10 +322,10 @@ def test_first_touch_after_web_play_enters_correction_during_the_session(gm, mon
     or it is active but led_calls stays empty because session LEDs are muted.
     """
     monkeypatch.setattr(gm, "_process_field_event", lambda *args: None)
-    _web_play_with_app(gm)
+    _web_play_with_app_from_midgame(gm, physical)
     gm.led_calls.clear()
 
-    gm.receive_field(PIECE_LIFT, chess.E2, TOUCH_TIME_SECONDS)
+    gm.receive_field(PIECE_LIFT, chess.G1, TOUCH_TIME_SECONDS)
 
     assert gm.correction_mode.is_active is True
     assert gm.is_withholding_physical_board is True
@@ -350,15 +368,15 @@ def test_completed_correction_returns_the_lights_to_the_app(gm, monkeypatch):
     assert gm.led_calls == []
 
 
-def test_app_disconnect_during_correction_keeps_correcting_locally(gm, monkeypatch):
+def test_app_disconnect_during_correction_keeps_correcting_locally(gm, physical, monkeypatch):
     """Disconnecting mid-correction ends withholding; local correction continues.
 
     Regression: withholding survives the session (a later app sees nothing), or
     correction is dropped although the pieces still do not match the game.
     """
     monkeypatch.setattr(gm, "_process_field_event", lambda *args: None)
-    _web_play_with_app(gm)
-    gm.receive_field(PIECE_LIFT, chess.E2, TOUCH_TIME_SECONDS)
+    _web_play_with_app_from_midgame(gm, physical)
+    gm.receive_field(PIECE_LIFT, chess.G1, TOUCH_TIME_SECONDS)
 
     gm.set_remote_app_session(False)
 
