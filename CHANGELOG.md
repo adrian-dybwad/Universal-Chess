@@ -666,6 +666,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   named only the coach text and the move list, which had been the whole of it,
   and now names everything the setting reaches.
 
+- **Windows ``make-centaur-image.ps1`` wrote the archive to System32**: an
+  elevated PowerShell session often has the .NET process working directory at
+  ``C:\Windows\System32`` while ``$PWD`` is the caller's folder. A relative
+  ``-Output`` (the default ``centaur-sd.img.gz``) was passed to
+  ``System.IO.FileStream``, which created the file under System32, then
+  ``Get-Item`` looked under ``$PWD`` and failed. The script now resolves
+  ``-Output`` once with PowerShell's location API before any imaging, so the
+  write and the size check agree; absolute paths are unchanged.
+
 - **Windows PowerShell troubleshooting on Original Centaur**: Importing from an
   SD card on Windows is blocked by two PowerShell errors that the download
   buttons did not mention: the shell refuses a bare `make-centaur-image.ps1` in

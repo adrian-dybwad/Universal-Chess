@@ -194,6 +194,15 @@ function Read-PartitionToGzip([int] $disk, [uint64] $offset, [uint64] $size, [st
 
 Assert-Administrator
 
+# Elevated PowerShell often has [IO.Directory]::GetCurrentDirectory() at
+# C:\Windows\System32 while $PWD is the caller's folder (Downloads, etc.).
+# .NET FileStream resolves relative paths against the former; Get-Item against
+# the latter -- so a relative -Output wrote the archive to System32 and then
+# failed the size check looking under $PWD (GitHub issue #7). Resolve once
+# against PowerShell's location so every imaging path writes where the user
+# expects; absolute -Output values are preserved.
+$Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+
 if ($DiskNumber -lt 0) {
     Note "Auto-detecting the Centaur SD card..."
     $found = Find-CandidateDisks
