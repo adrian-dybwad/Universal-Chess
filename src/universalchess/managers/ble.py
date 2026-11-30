@@ -427,7 +427,7 @@ class BleManager:
                 pass
             stdout, stderr = process.communicate()
             raise subprocess.TimeoutExpired(
-                cmd, timeout_seconds, output=stdout, stderr=stderr)
+                cmd, timeout_seconds, output=stdout, stderr=stderr) from None
 
     def configure_adapter_security(self):
         """Configure the controller for connectable LE advertising.

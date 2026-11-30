@@ -35,9 +35,10 @@ Usage:
         manager.start_pairing_thread()
         # Bluetooth automatically enabled and cleaned up
 """
+import contextlib
 import time
 import select
-import subprocess
+import subprocess  # nosec B404 - fixed bluetoothctl / bt-agent argv lists only, never shell or untrusted input
 import threading
 import re
 import shutil
@@ -185,7 +186,7 @@ class RfcommManager:
         """
         bluetoothctl_path = cls._find_bluetoothctl_path()
         try:
-            return subprocess.Popen(
+            return subprocess.Popen(  # noqa: S603 # nosec B603 - argv is the bluetoothctl binary alone, no shell, no untrusted input
                 [bluetoothctl_path],
                 stdout=subprocess.PIPE,
                 stdin=subprocess.PIPE,
@@ -193,8 +194,8 @@ class RfcommManager:
                 universal_newlines=True,
                 shell=False  # Security: avoid shell injection
             )
-        except FileNotFoundError:
-            raise FileNotFoundError(f"bluetoothctl not found at {bluetoothctl_path}")
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(f"bluetoothctl not found at {bluetoothctl_path}") from exc
     
     @staticmethod
     def _send_bluetoothctl_commands(process: subprocess.Popen, commands: List[str], wait_time: float = 2.0):
@@ -416,49 +417,28 @@ class RfcommManager:
         """
         if p is None:
             return
-        
-        try:
-            # Close stdin if it exists and isn't already closed
-            if p.stdin and not p.stdin.closed:
-                try:
-                    p.stdin.close()
-                except (BrokenPipeError, OSError):
-                    pass
-            
-            # Close stdout if it exists and isn't already closed
-            if p.stdout and not p.stdout.closed:
-                try:
-                    p.stdout.close()
-                except (BrokenPipeError, OSError):
-                    pass
-            
-            # Close stderr if it exists and isn't already closed
-            if p.stderr and not p.stderr.closed:
-                try:
-                    p.stderr.close()
-                except (BrokenPipeError, OSError):
-                    pass
-            
-            # Terminate the process gracefully
+
+        # Process already terminated, or a pipe already invalid: nothing left to do.
+        with contextlib.suppress(ProcessLookupError, ValueError):
+            for stream in (p.stdin, p.stdout, p.stderr):
+                if stream and not stream.closed:
+                    # BrokenPipeError is an OSError: the reader is already gone.
+                    with contextlib.suppress(OSError):
+                        stream.close()
+
             try:
                 p.terminate()
             except ProcessLookupError:
-                # Process already terminated
                 return
-            
-            # Wait for process to exit (with timeout)
+
             try:
                 p.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                # Force kill if it doesn't terminate gracefully
-                try:
+                # Force kill if it does not terminate gracefully; a process that
+                # still will not exit is abandoned, not waited on forever.
+                with contextlib.suppress(subprocess.TimeoutExpired, ProcessLookupError):
                     p.kill()
                     p.wait(timeout=1)
-                except (subprocess.TimeoutExpired, ProcessLookupError):
-                    pass
-        except (ProcessLookupError, ValueError):
-            # Process already terminated or invalid
-            pass
 
     @staticmethod
     def kill_bt_agent():
@@ -622,7 +602,7 @@ class RfcommManager:
             cmd = ['/usr/bin/bt-agent', '--capability=NoInputNoOutput', '-p', pin_conf]
         
         try:
-            p = subprocess.Popen(
+            p = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed bt-agent argv; pin.conf comes from PIN_CONF_PATHS, no shell
                 cmd,
                 stdout=subprocess.PIPE,
                 stdin=subprocess.PIPE,

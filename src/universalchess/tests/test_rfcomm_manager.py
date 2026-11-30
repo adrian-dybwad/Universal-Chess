@@ -215,6 +215,119 @@ class TestRfcommManager(unittest.TestCase):
         mock_kill.assert_called()
 
 
+class _FakeStream:
+    """A process pipe that records its close and can fail it."""
+
+    def __init__(self, close_error=None):
+        self.closed = False
+        self._close_error = close_error
+
+    def close(self):
+        if self._close_error is not None:
+            raise self._close_error
+        self.closed = True
+
+
+class _FakeProcess:
+    """A Popen stand-in whose terminate/wait/kill outcomes are scripted.
+
+    ``wait_outcomes`` is consumed one per ``wait()`` call: an exception
+    instance is raised, anything else is returned.
+    """
+
+    def __init__(self, *, stdin=None, terminate_error=None, wait_outcomes=()):
+        self.stdin = stdin
+        self.stdout = _FakeStream()
+        self.stderr = _FakeStream()
+        self._terminate_error = terminate_error
+        self._wait_outcomes = list(wait_outcomes)
+        self.calls = []
+
+    def terminate(self):
+        self.calls.append("terminate")
+        if self._terminate_error is not None:
+            raise self._terminate_error
+
+    def wait(self, timeout=None):
+        self.calls.append(f"wait({timeout})")
+        outcome = self._wait_outcomes.pop(0) if self._wait_outcomes else 0
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    def kill(self):
+        self.calls.append("kill")
+
+
+_STILL_RUNNING = subprocess.TimeoutExpired("bt-agent", 2)
+
+
+class TestSafeTerminate(unittest.TestCase):
+    """_safe_terminate closes pipes, then stops the process, and never raises.
+
+    Why: it is the cleanup path for every bluetoothctl / bt-agent process, run
+    from finally blocks and teardown, so an escaping exception would abort the
+    rest of that teardown. How a regression manifests: an exception escapes, a
+    pipe is left open, or ``calls`` shows a kill skipped (or issued) for the
+    wrong outcome.
+    """
+
+    def _terminate(self, process):
+        from universalchess.managers.rfcomm import RfcommManager
+
+        RfcommManager._safe_terminate(process)
+
+    def test_none_is_ignored(self):
+        """Regression: AttributeError on a process that was never started."""
+        self._terminate(None)
+
+    def test_clean_exit_closes_pipes_then_terminates_and_waits(self):
+        """Regression: an open pipe after teardown, or a kill on a clean exit."""
+        process = _FakeProcess(stdin=_FakeStream())
+
+        self._terminate(process)
+
+        assert (process.stdin.closed, process.stdout.closed, process.stderr.closed) == (
+            True,
+            True,
+            True,
+        )
+        assert process.calls == ["terminate", "wait(2)"]
+
+    def test_broken_pipe_on_close_still_terminates(self):
+        """Regression: the close error escapes or skips terminate."""
+        process = _FakeProcess(stdin=_FakeStream(close_error=BrokenPipeError()))
+
+        self._terminate(process)
+
+        assert process.stdout.closed is True
+        assert process.calls == ["terminate", "wait(2)"]
+
+    def test_already_exited_process_is_not_waited_on(self):
+        """Regression: ProcessLookupError escapes, or wait/kill run after it."""
+        process = _FakeProcess(terminate_error=ProcessLookupError())
+
+        self._terminate(process)
+
+        assert process.calls == ["terminate"]
+
+    def test_process_ignoring_terminate_is_killed(self):
+        """Regression: a hung process is left running because kill is skipped."""
+        process = _FakeProcess(wait_outcomes=[_STILL_RUNNING])
+
+        self._terminate(process)
+
+        assert process.calls == ["terminate", "wait(2)", "kill", "wait(1)"]
+
+    def test_process_surviving_kill_is_abandoned_without_raising(self):
+        """Regression: the second TimeoutExpired escapes into the caller's teardown."""
+        process = _FakeProcess(wait_outcomes=[_STILL_RUNNING, _STILL_RUNNING])
+
+        self._terminate(process)
+
+        assert process.calls == ["terminate", "wait(2)", "kill", "wait(1)"]
+
+
 if __name__ == '__main__':
     unittest.main()
 
