@@ -113,6 +113,39 @@ def test_clamp_spin_raises_hash_to_the_engine_advertised_min():
     assert untouched["Hash"] == "64"
 
 
+@pytest.mark.parametrize(
+    "given,expected",
+    [
+        pytest.param(3190, 3190, id="in-range-int-passes-through"),
+        pytest.param(4000, 3190, id="above-max-int-clamped-as-int"),
+        pytest.param(1000, 1320, id="below-min-int-clamped-as-int"),
+    ],
+)
+def test_clamp_spin_keeps_an_int_value_an_int(given, expected):
+    """An int spin keeps its type, whether or not it needed clamping.
+
+    Why: ``full_strength_options()`` hands analysis the advertised maxima as
+    ints (``UCI_Elo=3190``), and the clamp sits on every path to python-chess.
+    It rewrote every spin as a string, including values already in range,
+    contrary to its own "not moved" contract, so the options in force at
+    search time no longer equalled what the caller asked for.
+
+    How a regression manifests: ``"3190"`` comes back for ``3190`` (type
+    changed though the value was in range), or an out-of-range int comes back
+    as a string.
+    """
+    import chess.engine
+
+    advertised = chess.engine.UciOptionMap(
+        [("UCI_Elo", chess.engine.Option("UCI_Elo", "spin", 1320, 1320, 3190, None))]
+    )
+
+    clamped = ed.clamp_spins_to_advertised({"UCI_Elo": given}, advertised)
+
+    assert clamped == {"UCI_Elo": expected}
+    assert type(clamped["UCI_Elo"]) is int
+
+
 def test_merge_applies_shared_hash_and_threads(shared_values):
     """Play options pick up the app-wide Hash/Threads when Use shared is on.
 

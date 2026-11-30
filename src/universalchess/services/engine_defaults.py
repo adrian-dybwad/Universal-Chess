@@ -164,7 +164,10 @@ def clamp_spins_to_advertised(
     Shared Hash can sit below an engine's spin min (Claudia advertises min 32
     while the shared default is 16). python-chess rejects out-of-range spins,
     which aborts configure. Non-spin options and spins without bounds are left
-    unchanged. Values already inside the range are not moved.
+    unchanged. Values already inside the range are returned as given, and a
+    clamped value keeps the caller's type: profile values arrive as decimal
+    strings, while ``full_strength_options()`` passes the advertised maxima as
+    ints, and the options in force must equal what the caller asked for.
     """
     out: Dict[str, object] = dict(options)
     for name, value in list(out.items()):
@@ -179,11 +182,13 @@ def clamp_spins_to_advertised(
         if number is None:
             # Leave non-decimal values for the engine; only clamp known spins.
             continue
+        clamped = number
         if lo is not None:
-            number = max(int(lo), number)
+            clamped = max(int(lo), clamped)
         if hi is not None:
-            number = min(int(hi), number)
-        out[name] = str(number)
+            clamped = min(int(hi), clamped)
+        if clamped != number:
+            out[name] = clamped if isinstance(value, int) else str(clamped)
     return out
 
 
