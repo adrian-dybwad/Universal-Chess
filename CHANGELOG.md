@@ -72,6 +72,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   must recapture and re-import so `settings/` is present (already handled by
   the settings-partition import).
 
+- **The board UART no longer depends on the OS putting the service user in
+  `dialout`**: `/dev/ttyS0` is `root:dialout`, and the postinst added the
+  service user to `gpio`, `spi`, `kmem`, `bluetooth` and `input`
+  but not `dialout`. Raspberry Pi OS puts its first user there, so stock
+  boards worked, but an account created another way could not open the board.
+  The postinst now adds the service user to `dialout` before starting the
+  service.
+
 - **On-device TLS Certificate Authority replaced by a pinned device leaf**:
   Clients were asked to install a board-local CA (`rootCA.pem`). That CA's
   private key lived on the board, so a compromised board could mint a

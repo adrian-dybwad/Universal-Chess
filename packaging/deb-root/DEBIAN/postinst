@@ -453,6 +453,11 @@ add_primary_user_to_group_if_present bluetooth
 # service runs as the primary user, so it must be in the 'input' group.
 add_primary_user_to_group_if_present input
 
+# The board UART (/dev/ttyS0, behind /dev/serial0) is root:dialout. Raspberry
+# Pi OS puts its first user in dialout, but a UID 1000 account created another
+# way may not be, and the service cannot reach the board without it.
+add_primary_user_to_group_if_present dialout
+
 
 ##### Patch systemd services and tmpfiles to use the detected primary user.
 echo -e "::: Configuring services for user: $PRIMARY_USER"

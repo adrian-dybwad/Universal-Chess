@@ -19,6 +19,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 import universalchess.services.update_service as um
 
 POSTINST = (
@@ -74,6 +76,31 @@ def test_missing_gpio_group_is_skipped_without_failing(tmp_path):
     proc, log = _run_helper(tmp_path, present={"input"}, group="gpio")
     assert proc.returncode == 0, proc.stderr
     assert not log.exists() or "gpio" not in log.read_text()
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        pytest.param("gpio", id="gpio-epaper"),
+        pytest.param("spi", id="spi-epaper"),
+        pytest.param("kmem", id="kmem-epaper"),
+        pytest.param("bluetooth", id="bluetooth-advertise"),
+        pytest.param("input", id="input-hid-keyboard"),
+        pytest.param("dialout", id="dialout-board-uart"),
+    ],
+)
+def test_postinst_grants_the_service_user_each_device_group(group):
+    """The service user joins every group that owns a device it opens.
+
+    Why this test exists: the board UART (``/dev/ttyS0``) is ``root:dialout``.
+    The postinst never added the service user to ``dialout``, relying on
+    Raspberry Pi OS putting its first user there, so a UID 1000 account
+    outside ``dialout`` could not open the board at all.
+
+    How a regression manifests: the group's grant line is missing from
+    postinst, so the service cannot open that group's devices.
+    """
+    assert re.search(rf"(?m)^{HELPER} {group}$", POSTINST.read_text())
 
 
 def test_present_group_still_adds_the_primary_user(tmp_path):
