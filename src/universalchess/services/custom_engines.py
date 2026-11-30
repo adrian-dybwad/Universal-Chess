@@ -208,7 +208,8 @@ def install_binary_payload(
     into place. For a ``.tar.gz``, it is extracted with the injected
     path-traversal-safe extractor, the single matching-arch binary is located,
     and that file is copied into place. The installed file is made executable
-    (0o755) so the engine can be launched.
+    by its owner only (0o700): both services that launch engines run as the
+    uploading user, and root launches it through the owner bit.
     """
     if is_archive:
         return _install_archive(source_path, dest_path, expected_arch, safe_extract)
@@ -244,9 +245,8 @@ def _place_binary(source_path, dest_path) -> Optional[str]:
     try:
         os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
         shutil.copyfile(source_path, dest_path)
-        # A UCI engine must be executable to be launched; 0o755 matches the
-        # web upload path: group/other may read and execute, never write.
-        os.chmod(dest_path, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine binary must be executable
+        # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions - owner-only; the rule flags any execute bit
+        os.chmod(dest_path, 0o700)
     except OSError as e:
         # OSError can carry filesystem paths; log the detail and return a generic
         # message so it is not exposed to the HTTP client.

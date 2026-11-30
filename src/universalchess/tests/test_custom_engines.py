@@ -25,6 +25,7 @@ fabricated ELF headers and temp dirs, without touching /opt or the network.
 import gzip
 import io
 import os
+import stat
 import tarfile
 from pathlib import Path
 
@@ -36,6 +37,10 @@ from universalchess.services.custom_engine_registry import (
     CustomEngineRegistry,
 )
 from universalchess.managers.engine_manager import _safe_extract_tar
+
+# Both services that launch engines run as the uploading user, so no other
+# account needs to read or execute an uploaded binary.
+OWNER_ONLY_EXECUTABLE = 0o700
 
 
 # Real ENGINES ids collide with these; a couple are referenced explicitly.
@@ -345,9 +350,10 @@ def test_locate_engine_binary_in_dir_rejects_none(tmp_path):
 def test_install_binary_payload_raw(tmp_path):
     """A raw binary of the right arch is placed at dest and made executable.
 
-    Asserts the full success shape: file exists at dest, is executable (0o755),
-    and the bytes match the source. Manifestation if chmod is dropped: the
-    engine is installed but not launchable.
+    Asserts the full success shape: file exists at dest, is executable by its
+    owner only (0o700), and the bytes match the source. Manifestation if chmod
+    is dropped: the engine is installed but not launchable. If the mode widens
+    again, other local accounts can read and run the uploaded binary.
     """
     src = _write_binary(tmp_path / "upload.bin", "arm64")
     dest = tmp_path / "engines" / "mine"
@@ -362,6 +368,7 @@ def test_install_binary_payload_raw(tmp_path):
     assert err is None
     assert dest.exists()
     assert os.access(dest, os.X_OK)
+    assert stat.S_IMODE(dest.stat().st_mode) == OWNER_ONLY_EXECUTABLE
     assert dest.read_bytes() == src.read_bytes()
 
 
@@ -389,6 +396,8 @@ def test_install_binary_payload_targz_single_binary(tmp_path):
 
     Exercises the archive path end-to-end using the project's safe extractor.
     Manifestation if extraction/locate regressed: dest is missing or not exec.
+    A mode other than 0o700 means the archive path widened permissions that the
+    raw-binary path keeps owner-only.
     """
     archive = _make_targz(
         tmp_path / "engine.tar.gz",
@@ -405,6 +414,7 @@ def test_install_binary_payload_targz_single_binary(tmp_path):
     )
     assert err is None
     assert dest.exists() and os.access(dest, os.X_OK)
+    assert stat.S_IMODE(dest.stat().st_mode) == OWNER_ONLY_EXECUTABLE
 
 
 def test_install_binary_payload_targz_multiple_binaries_rejected(tmp_path):

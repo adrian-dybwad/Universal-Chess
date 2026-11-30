@@ -3963,6 +3963,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   device to its own user with mode 600 while it runs and restores the original
   owner, group and mode on exit. The PTY keeps the mode it is created with,
   since it already belongs to the user that runs both the proxy and `centaur`.
+- **Uploaded and downloaded custom engines are executable by their owner
+  only**: they were installed with mode 0755, so every local account could read
+  and run them. Both services that launch engines run as the account that
+  installs them, and root launches them through the owner bit, so they are now
+  installed with mode 0700. Engines installed before this change keep their mode
+  until they are installed again.
 - **Password handling hardened**: WebDAV password hashes are compared in constant
   time, and the minimum password length is raised from 4 to 6.
 - **Supply chain**: all GitHub Actions are pinned to immutable commit SHAs rather
