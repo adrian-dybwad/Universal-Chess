@@ -21,6 +21,7 @@ Usage:
     relay_manager.send_to_target(data)
 """
 
+import contextlib
 import threading
 import time
 import bluetooth
@@ -147,6 +148,7 @@ class RelayManager:
             if port is None:
                 log.info("[RelayManager] Trying common RFCOMM ports...")
                 for common_port in [1, 2, 3, 4, 5]:
+                    sock = None
                     try:
                         log.info(f"[RelayManager] Attempting connection on port {common_port}...")
                         sock = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
@@ -159,10 +161,9 @@ class RelayManager:
                         return True
                     except Exception as e:
                         log.debug(f"[RelayManager] Failed on port {common_port}: {e}")
-                        try:
-                            sock.close()
-                        except:
-                            pass
+                        if sock is not None:
+                            with contextlib.suppress(OSError):
+                                sock.close()
                 log.error(f"[RelayManager] Could not connect to {device_addr} on any common port")
                 return False
             

@@ -63,17 +63,13 @@ def decode_time(payload: bytes) -> float:
     header_marker = b"\x7c\x03"
     result = 0.0
     
-    if len(time_bytes) >= 2:
-        # Find the header marker in the time bytes
-        try:
-            marker_pos = time_bytes.index(header_marker)
-            # Take bytes after the marker
-            time_bytes = time_bytes[marker_pos + len(header_marker):]
-            # Add 1 second if header marker is present
-            result = 1.0
-        except ValueError:
-            # Header marker not found, use entire time bytes as-is
-            pass
+    # Without the header marker the entire time bytes are used as-is
+    marker_pos = time_bytes.find(header_marker)
+    if marker_pos != -1:
+        # Take bytes after the marker
+        time_bytes = time_bytes[marker_pos + len(header_marker):]
+        # Add 1 second if header marker is present
+        result = 1.0
 
     # Pull fields if present
     b0 = time_bytes[0] if len(time_bytes) > 0 else 0

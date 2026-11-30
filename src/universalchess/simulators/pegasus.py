@@ -33,8 +33,9 @@ import argparse
 import sys
 import logging
 import signal
+import contextlib
 import time
-import subprocess
+import subprocess  # nosec B404 - fixed sudo btmgmt argv lists only
 import dbus
 import dbus.service
 import dbus.mainloop.glib
@@ -123,7 +124,7 @@ def configure_adapter_security():
     
     for cmd in commands:
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)  # noqa: S603  # nosec B603 - fixed btmgmt argv from the list above, no shell
             cmd_str = ' '.join(cmd[1:])
             if result.returncode == 0:
                 stdout = result.stdout.strip()
@@ -705,11 +706,10 @@ def main():
         bus.get_object(BLUEZ_SERVICE_NAME, '/org/bluez'),
         AGENT_MANAGER_IFACE)
     
-    try:
+    # No agent registered yet is the normal case, reported as a DBusException.
+    with contextlib.suppress(dbus.exceptions.DBusException):
         agent_manager.UnregisterAgent(agent.AGENT_PATH)
         logger.info("Unregistered existing agent")
-    except dbus.exceptions.DBusException:
-        pass
     
     try:
         agent_manager.RegisterAgent(agent.AGENT_PATH, agent.CAPABILITY)

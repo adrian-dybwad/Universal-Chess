@@ -3958,6 +3958,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   3.3.20, plus `vitest` / `@vitest/mocker` 4.1.11 and
   `baseline-browser-mapping` 2.11.21). Those packages are test and build tools;
   they are not in the bundle the board serves.
+- **The security scanners pass across the whole tree, not only on changed
+  files**: CI blocks on ruff's security rules, bandit and semgrep only for the
+  files a push touches, so 31 ruff, 27 bandit and 3 semgrep findings sat in
+  files nobody had edited (the `analyze.sh` usage text also claimed semgrep
+  always scanned the whole tree, which it did not). Each was resolved on its
+  merits. The Centaur display shim refuses a socket path too long for
+  `sun_path` instead of truncating it to one that names a different socket. The
+  Millennium simulator stops `rfcomm` through argument lists instead of
+  `os.system` shell strings. The relay's port probe no longer re-closes the
+  previous port's socket, behind a bare `except`, when creating a socket fails.
+  Cleanup that discarded every exception now suppresses only the error the call
+  can raise, or logs it at debug level. The remaining fixed-argument subprocess
+  calls carry their justification on the line.
 
 ### Notes
 

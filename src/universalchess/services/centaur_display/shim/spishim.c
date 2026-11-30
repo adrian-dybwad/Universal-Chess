@@ -238,12 +238,16 @@ static void gw_connect_locked(void) {
     const char *path = getenv("UC_CENTAUR_DISPLAY_SOCK");
     if (!path || !*path) path = DEFAULT_SOCK;
 
+    struct sockaddr_un addr;
+    size_t path_len = strlen(path);
+    /* A truncated path would name a different socket. */
+    if (path_len >= sizeof(addr.sun_path)) return;
+
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return;
-    struct sockaddr_un addr;
     memset(&addr, 0, sizeof(addr));
     addr.sun_family = AF_UNIX;
-    strncpy(addr.sun_path, path, sizeof(addr.sun_path) - 1);
+    memcpy(addr.sun_path, path, path_len);
     if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
         close(fd);
         return;

@@ -330,10 +330,7 @@ class BluetoothKeyboardManager:
             log.error(f"[BTKeyboard] Reader loop error: {e}", exc_info=True)
         finally:
             for device in open_devices.values():
-                try:
-                    device.close()
-                except Exception:
-                    pass
+                _close_device(device)
 
     def _refresh_devices(self, evdev, ecodes, open_devices: dict) -> None:
         """Open any newly-appeared keyboard devices; drop vanished ones."""
@@ -346,10 +343,7 @@ class BluetoothKeyboardManager:
         # Remove devices that have disappeared (keyboard disconnected).
         for path in list(open_devices.keys()):
             if path not in current_paths:
-                try:
-                    open_devices[path].close()
-                except Exception:
-                    pass
+                _close_device(open_devices[path])
                 del open_devices[path]
                 log.info(f"[BTKeyboard] Keyboard removed: {path}")
 
@@ -373,10 +367,7 @@ class BluetoothKeyboardManager:
                     except Exception as e:  # noqa: BLE001
                         log.error(f"[BTKeyboard] on_keyboard_connected failed: {e}")
             else:
-                try:
-                    device.close()
-                except Exception:
-                    pass
+                _close_device(device)
 
     def _drain_device(self, device, ecodes, open_devices: dict) -> None:
         """Read all pending key events from one device and route them."""
@@ -389,11 +380,20 @@ class BluetoothKeyboardManager:
             log.info(f"[BTKeyboard] Device read error, dropping: {e}")
             path = getattr(device, "path", None)
             if path in open_devices:
-                try:
-                    device.close()
-                except Exception:
-                    pass
+                _close_device(device)
                 del open_devices[path]
+
+
+def _close_device(device) -> None:
+    """Close an input device, logging instead of raising.
+
+    Called on devices that may already be gone (keyboard unplugged or powered
+    off), where close can fail; a failure must not stop the reader thread.
+    """
+    try:
+        device.close()
+    except Exception as e:  # noqa: BLE001 - closing a vanished device is best-effort
+        log.debug(f"[BTKeyboard] Closing {getattr(device, 'path', device)} failed: {e}")
 
 
 def _is_keyboard(device, ecodes) -> bool:

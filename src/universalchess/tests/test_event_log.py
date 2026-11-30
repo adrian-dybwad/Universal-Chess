@@ -136,7 +136,7 @@ def test_cli_emits_event_by_file_path(tmp_path, monkeypatch):
     log_path = tmp_path / "events.jsonl"
     monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
 
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: S603 - runs the module under test with a fixed argv
         [sys.executable, event_log.__file__,
          "--category", "bluez_selfheal", "--level", "info", "--duration-ms", "152000",
          "--", "Self-heal complete: patched bluetoothd"],

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - launches the operator's command, see main()
 import sys
 
 DEFAULT_PROXY_PORT = 8889
@@ -39,7 +39,9 @@ def main() -> int:
     print(f"Running command: {' '.join(args.command)}")
 
     try:
-        result = subprocess.run(args.command, env=env, check=False)
+        # The operator's own command line is the input by design: this is a
+        # developer launcher, run by the person who typed the command.
+        result = subprocess.run(args.command, env=env, check=False)  # noqa: S603  # nosec B603  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         return result.returncode
     except KeyboardInterrupt:
         return 130

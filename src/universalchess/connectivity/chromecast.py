@@ -92,8 +92,8 @@ def discover(timeout: int = 10, log: Optional[logging.Logger] = None) -> List[st
         if browser is not None:
             try:
                 browser.stop_discovery()
-            except Exception:
-                pass
+            except Exception as e:  # noqa: BLE001 - cleanup must not mask the result
+                log.debug(f"[Chromecast] stop_discovery failed: {e}")
 
 
 def status_payload(chromecast_state) -> dict:

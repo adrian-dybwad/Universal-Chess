@@ -28,9 +28,9 @@ import argparse
 import sys
 import logging
 import signal
+import contextlib
 import time
-import subprocess
-import os
+import subprocess  # nosec B404 - fixed sudo btmgmt/sdptool/service argv lists only
 import socket
 import threading
 import dbus
@@ -130,7 +130,7 @@ def configure_adapter_security():
     
     for cmd in commands:
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)  # noqa: S603  # nosec B603 - fixed btmgmt argv from the list above, no shell
             cmd_str = ' '.join(cmd[1:])  # Skip 'sudo' in log output
             if result.returncode == 0:
                 stdout = result.stdout.strip()
@@ -221,16 +221,12 @@ class RFCOMMServer:
         """Stop the RFCOMM server."""
         self.running = False
         for client in self.clients:
-            try:
+            with contextlib.suppress(OSError):
                 client.close()
-            except Exception:
-                pass
         self.clients.clear()
         if self.server_socket:
-            try:
+            with contextlib.suppress(OSError):
                 self.server_socket.close()
-            except Exception:
-                pass
         if self.thread:
             self.thread.join(timeout=2.0)
         logger.info("RFCOMM server stopped")
@@ -314,10 +310,8 @@ class RFCOMMServer:
                     break
         finally:
             logger.info(f"RFCOMM client disconnected: {client_info}")
-            try:
+            with contextlib.suppress(OSError):
                 client_socket.close()
-            except Exception:
-                pass
             if client_socket in self.clients:
                 self.clients.remove(client_socket)
     
@@ -384,8 +378,8 @@ def register_sdp_service(bus, adapter_path):
     try:
         # Use bluetoothctl or sdptool to register the service
         # This is done via subprocess since D-Bus SDP registration is complex
-        result = subprocess.run(
-            ['sudo', 'sdptool', 'add', '--channel', str(RFCOMM_CHANNEL), 'SP'],
+        result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed sdptool argv, no shell
+            ['sudo', 'sdptool', 'add', '--channel', str(RFCOMM_CHANNEL), 'SP'],  # noqa: S607
             capture_output=True, text=True, timeout=5)
         if result.returncode == 0:
             logger.info(f"SDP Serial Port service registered on channel {RFCOMM_CHANNEL}")
@@ -988,7 +982,8 @@ def main():
             # Stop any existing rfcomm service/process that might be using the channel
             # (same approach as main.py)
             logger.info("Stopping any existing rfcomm processes...")
-            os.system('sudo service rfcomm stop 2>/dev/null')
+            subprocess.run(['sudo', 'service', 'rfcomm', 'stop'],  # noqa: S603, S607  # nosec B603 B607 - fixed argv, no shell
+                           stderr=subprocess.DEVNULL, check=False)
             time.sleep(1)
             
             if HAS_PSUTIL:
@@ -998,8 +993,8 @@ def main():
                         try:
                             p.kill()
                             logger.info(f"  Killed rfcomm process (PID {p.info['pid']})")
-                        except Exception:
-                            pass
+                        except psutil.Error as e:
+                            logger.debug(f"  Could not kill rfcomm process (PID {p.info['pid']}): {e}")
                 
                 # Wait for processes to die
                 for _ in range(20):  # Wait up to 2 seconds
@@ -1013,7 +1008,8 @@ def main():
                     time.sleep(0.1)
             else:
                 # Fallback: use killall
-                os.system('sudo killall rfcomm 2>/dev/null')
+                subprocess.run(['sudo', 'killall', 'rfcomm'],  # noqa: S603, S607  # nosec B603 B607 - fixed argv, no shell
+                               stderr=subprocess.DEVNULL, check=False)
                 time.sleep(1)
             
             rfcomm_server = RFCOMMServer(channel=args.rfcomm_channel, service_name=device_name)
@@ -1081,11 +1077,10 @@ def main():
         AGENT_MANAGER_IFACE)
     
     # First, try to unregister any existing agent to avoid conflicts
-    try:
+    # No agent registered yet is the normal case, reported as a DBusException.
+    with contextlib.suppress(dbus.exceptions.DBusException):
         agent_manager.UnregisterAgent(agent.AGENT_PATH)
         logger.info("Unregistered existing agent")
-    except dbus.exceptions.DBusException:
-        pass  # No existing agent, that's fine
     
     try:
         agent_manager.RegisterAgent(agent.AGENT_PATH, agent.CAPABILITY)

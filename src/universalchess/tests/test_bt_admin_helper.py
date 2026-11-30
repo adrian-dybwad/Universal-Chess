@@ -58,7 +58,7 @@ def _run(subcmd, fake_bin, *extra):
     env = dict(os.environ)
     env["PATH"] = f"{bindir}:{env['PATH']}"
     env["BT_ADMIN_TEST_LOG"] = str(log)
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603 - runs the helper under test with a fixed argv
         ["/bin/sh", str(_HELPER), subcmd, *extra],
         env=env, capture_output=True, text=True,
     )
@@ -130,7 +130,7 @@ def test_configure_reports_failure_when_a_btmgmt_call_fails(tmp_path):
     env = dict(os.environ)
     env["PATH"] = f"{bindir}:{env['PATH']}"
     env["BT_ADMIN_TEST_LOG"] = str(log)
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603 - runs the helper under test with a fixed argv
         ["/bin/sh", str(_HELPER), "configure"],
         env=env, capture_output=True, text=True,
     )

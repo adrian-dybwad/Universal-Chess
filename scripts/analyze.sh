@@ -28,9 +28,9 @@
 # Environment:
 #   SEMGREP_OFFLINE=1   Skip the registry rule packs (network); run only the
 #                       local rules in .semgrep/. Useful with no internet.
-#   ANALYZE_FILES=...   Whitespace-separated list of files. When set, ruff-sec
-#                       and bandit scan only those (CI changed-files gate);
-#                       semgrep still runs whole-tree. Empty = whole tree.
+#   ANALYZE_FILES=...   Whitespace-separated list of files. When set, ruff-sec,
+#                       bandit and semgrep scan only the .py files among them
+#                       (CI changed-files gate). Empty = whole tree.
 #
 # Setup (once):
 #   .venv/bin/python -m pip install -r requirements-dev.txt

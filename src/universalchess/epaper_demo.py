@@ -258,7 +258,7 @@ class EPaperDemo:
                 
                 time.sleep(0.1)
                 
-        except KeyboardInterrupt:
+        except KeyboardInterrupt:  # noqa: S110 - Ctrl-C is how the demo is stopped
             pass
         except Exception as e:
             print(f"Error in demo: {e}")
@@ -378,9 +378,9 @@ class EPaperDemo:
         
         # Simulate score changes
         import random
-        score = random.uniform(-2.0, 2.0)
+        score = random.uniform(-2.0, 2.0)  # noqa: S311  # nosec B311 - simulated display value
         score_text = f"{score:+.1f}"
-        turn = "white" if random.random() > 0.5 else "black"
+        turn = "white" if random.random() > 0.5 else "black"  # noqa: S311  # nosec B311 - simulated display value
         
         # Widgets trigger their own updates
         self.game_analysis.set_score(score, score_text)

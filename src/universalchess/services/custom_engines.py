@@ -247,9 +247,9 @@ def _place_binary(source_path, dest_path) -> Optional[str]:
     try:
         os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
         shutil.copyfile(source_path, dest_path)
-        # A UCI engine must be executable to be launched; 0o755 (no group/other
-        # write) is the least-permissive mode that allows exec for the service.
-        os.chmod(dest_path, 0o755)  # noqa: S103  # nosec B103 - engine binary must be executable
+        # A UCI engine must be executable to be launched; 0o755 matches the
+        # web upload path: group/other may read and execute, never write.
+        os.chmod(dest_path, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine binary must be executable
     except OSError as e:
         # OSError can carry filesystem paths; log the detail and return a generic
         # message so it is not exposed to the HTTP client.

@@ -36,7 +36,7 @@ class GameTaskWorker:
                 try:
                     try:
                         task = self._queue.get(timeout=0.1)
-                    except queue.Empty:
+                    except queue.Empty:  # noqa: S112 - the timeout is the idle poll that rechecks the stop event
                         continue
 
                     try:

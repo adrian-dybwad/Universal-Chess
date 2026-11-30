@@ -20,7 +20,7 @@ install because of a memory-management problem.
 
 import logging
 import os
-import subprocess
+import subprocess  # nosec B404 - runs only the pinned uc-build-memory helper
 from contextlib import contextmanager
 from typing import Callable, Iterator, Optional, Sequence
 
@@ -39,7 +39,7 @@ CommandRunner = Callable[[Sequence[str], float], "subprocess.CompletedProcess"]
 
 
 def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.CompletedProcess":
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)  # noqa: S603  # nosec B603 - argv built in this module around HELPER_PATH, no shell
 
 
 @contextmanager
