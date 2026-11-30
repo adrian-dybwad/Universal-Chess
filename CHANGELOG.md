@@ -17,10 +17,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 - **`minimatch` 10.x in the web-app lockfile was flagged for a DoS via
   globparts amplification**: `@typescript-eslint/typescript-estree` pulled
-  `minimatch` 10.2.5 (`CVE-2026-118764` / Dependabot alert 86). An npm
-  override pins `minimatch@10` to `^11.0.1` so the lock resolves 11.0.9;
-  the separate 3.x copies used by other tools are outside the advisory
-  range and unchanged.
+  `minimatch` 10.2.5 (`CVE-2026-118764` / Dependabot alert 86).
+  `typescript-eslint` is raised to `^8.74.0`, whose `typescript-estree`
+  depends on `minimatch ^11.0.1` itself, so the lock resolves 11.0.9 with no
+  npm override to keep in step with later upgrades. The separate 3.x copies
+  used by other tools are outside the advisory range and unchanged.
 
 - **CodeQL flagged the legacy-CA probe CORS header as HTTP response
   splitting**: `Access-Control-Allow-Origin` was set from the request
