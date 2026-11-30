@@ -24,7 +24,7 @@ Requirements:
 import argparse
 import socket
 import logging
-import subprocess
+import subprocess  # nosec B404 - fixed hcitool/sdptool argv lists only
 import sys
 import time
 from dataclasses import dataclass, field
@@ -90,8 +90,8 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: Optional[str] = N
     devices = []
     try:
         # Use hcitool scan for Classic Bluetooth discovery
-        result = subprocess.run(
-            ['hcitool', 'scan', '--flush'],
+        result = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+            ['hcitool', 'scan', '--flush'],  # noqa: S607
             capture_output=True, text=True, timeout=timeout + 5)
         
         if result.returncode != 0:
@@ -129,8 +129,8 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: Optional[str] = N
 def find_rfcomm_channel(address: str) -> Optional[int]:
     """Find the RFCOMM channel for SPP service using sdptool."""
     try:
-        result = subprocess.run(
-            ['sdptool', 'search', '--bdaddr', address, 'SP'],
+        result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv, no shell
+            ['sdptool', 'search', '--bdaddr', address, 'SP'],  # noqa: S607
             capture_output=True, text=True, timeout=10)
         
         if result.returncode == 0 and 'Channel:' in result.stdout:

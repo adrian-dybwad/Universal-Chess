@@ -24,6 +24,7 @@ Requirements:
     pip install bleak
 """
 
+import contextlib
 import asyncio
 import argparse
 import sys
@@ -617,15 +618,13 @@ class MillenniumAnalyzer:
         if analysis.version_response:
             print(f"\n--- Protocol Responses ---")
             print(f"  Version Response (hex): {analysis.version_response.hex()}")
-            try:
+            with contextlib.suppress(Exception):
                 decoded = analysis.version_response.decode('utf-8', errors='replace')
                 print(f"  Version Response (ascii): {decoded}")
-            except:
-                pass
         
         if analysis.board_response:
             print(f"  Board Response (hex): {analysis.board_response.hex()}")
-            try:
+            with contextlib.suppress(Exception):
                 decoded = analysis.board_response.decode('utf-8', errors='replace')
                 print(f"  Board Response (ascii): {decoded}")
                 # Try to parse board state
@@ -635,8 +634,6 @@ class MillenniumAnalyzer:
                     for rank in range(8):
                         rank_str = board_str[rank*8:(rank+1)*8]
                         print(f"    {8-rank}: {' '.join(rank_str)}")
-            except:
-                pass
         
         if analysis.protocol_errors:
             print(f"\n--- Protocol Errors ---")

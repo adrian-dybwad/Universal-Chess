@@ -52,7 +52,9 @@ SRC="src/universalchess"
 # Python lives in two trees: the application source and the standalone helper
 # scripts under scripts/ (VM-setup relays/proxies). Both are scanned so findings
 # like B104 "binding to all interfaces" in scripts/ are gated, not just in src/.
-SCAN_PATHS=("${SRC}" "scripts")
+# Whole-tree scope must cover every directory whose .py files CI's changed-files
+# list can contain, or a clean whole-tree run does not mean a file passes the gate.
+SCAN_PATHS=("${SRC}" "scripts" "tools")
 
 # Optional changed-files mode. When ANALYZE_FILES is set to a whitespace-
 # separated list of paths (CI exports the files changed in the push/PR), all

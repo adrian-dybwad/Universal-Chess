@@ -37,9 +37,10 @@ To restore the ttyS0 port, do the following:
         sudo mv /dev/ttyS0.real /dev/ttyS0
 """
 
+import contextlib
 import os
 import sys
-import subprocess
+import subprocess  # nosec B404 - fixed sudo argv lists from this script only
 import signal
 import time
 import threading
@@ -49,12 +50,10 @@ import serial
 from datetime import datetime
 
 # Prefer repo's opt path
-try:
+with contextlib.suppress(Exception):
     REPO_OPT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'DGTCentaurMods', 'opt'))
     if REPO_OPT not in sys.path:
         sys.path.insert(0, REPO_OPT)
-except Exception:
-    pass
 
 DEV = "/dev/ttyS0"
 REAL = f"{DEV}.real"
@@ -66,10 +65,10 @@ real_ser = None
 
 def run_command(cmd, ignore_errors=False, capture_output=False):
     """
-    Run a shell command.
+    Run a command given as an argv list (no shell).
     
     Args:
-        cmd: Command to run (list or string)
+        cmd: Command to run, as an argv list
         ignore_errors: If True, ignore non-zero exit codes
         capture_output: If True, capture and return stdout/stderr
     
@@ -77,9 +76,7 @@ def run_command(cmd, ignore_errors=False, capture_output=False):
         subprocess.CompletedProcess or None
     """
     try:
-        if isinstance(cmd, str):
-            cmd = cmd.split()
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603  # nosec B603 - callers pass fixed argv lists
             cmd,
             stdout=subprocess.PIPE if capture_output else None,
             stderr=subprocess.PIPE if capture_output else None,
@@ -161,23 +158,17 @@ def cleanup():
     
     # Close serial connection
     if real_ser is not None:
-        try:
+        with contextlib.suppress(Exception):
             real_ser.close()
-        except Exception:
-            pass
     
     # Close file descriptors
     if master_fd is not None:
-        try:
+        with contextlib.suppress(Exception):
             os.close(master_fd)
-        except Exception:
-            pass
     
     if slave_fd is not None:
-        try:
+        with contextlib.suppress(Exception):
             os.close(slave_fd)
-        except Exception:
-            pass
     
     # Remove symlink if it exists
     if os.path.islink(DEV):
@@ -275,7 +266,7 @@ def main():
         except KeyboardInterrupt:
             print("\nInterrupted by user")
         
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:  # noqa: S110  # nosec B110 - Ctrl-C is how the proxy is stopped
         pass
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

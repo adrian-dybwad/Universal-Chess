@@ -3978,6 +3978,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Cleanup that discarded every exception now suppresses only the error the call
   can raise, or logs it at debug level. The remaining fixed-argument subprocess
   calls carry their justification on the line.
+  - The whole-tree scan also covers `tools/` now. The changed-files gate
+    already scanned any `.py` file a push touched there, so a clean whole-tree
+    run did not mean an edited tool would pass. Among its findings, the
+    Millennium BLE proxy firmware copied its scan-name filter onto itself on
+    every rescan, an overlapping `strncpy`, which is undefined behaviour.
 
 ### Notes
 

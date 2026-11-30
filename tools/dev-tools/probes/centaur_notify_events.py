@@ -19,6 +19,7 @@ Notes:
   where length is 14-bit: ((len_hi & 0x7F) << 7) | (len_lo & 0x7F)
 """
 
+import contextlib
 import argparse
 import sys
 import time
@@ -64,17 +65,13 @@ def decode_time(packet: bytes) -> float:
     time_bytes = packet
     has_header = False
     result = 0.0
-    if len(packet) >= 2:
-        # Find the header marker in the packet
-        try:
-            marker_pos = packet.index(header_marker)
-            # Take bytes after the marker
-            time_bytes = packet[marker_pos + len(header_marker):]
-            # Add 1 second if header marker is present
-            result = 1.0
-        except ValueError:
-            # Header marker not found, use entire packet as time bytes
-            pass
+    # Without the header marker the entire packet is used as time bytes
+    marker_pos = packet.find(header_marker)
+    if marker_pos != -1:
+        # Take bytes after the marker
+        time_bytes = packet[marker_pos + len(header_marker):]
+        # Add 1 second if header marker is present
+        result = 1.0
 
     # Pull fields if present
     b0 = time_bytes[0] if len(time_bytes) > 0 else 0
@@ -93,10 +90,8 @@ def _ts() -> str:
 
 
 def out(msg: str):
-    try:
+    with contextlib.suppress(Exception):
         print(f"{_ts()} {msg}", flush=True)
-    except Exception:
-        pass
 
 
 class PacketReader:
@@ -146,10 +141,8 @@ class PacketReader:
                 with self._lock:
                     pos = self._calculate_position()
                 annotation = self._format_byte_annotation(byte_val, pos)
-                try:
+                with contextlib.suppress(Exception):
                     out(f"raw byte: {byte_val:02x} {annotation}")
-                except Exception:
-                    pass
                 self._append(b[0])
             except Exception:
                 time.sleep(0.01)
@@ -236,7 +229,7 @@ class PacketReader:
                 self.log.append((ts, pkt))
                 self._inbox.append((ts, pkt))
                 self._cv.notify_all()
-            try:
+            with contextlib.suppress(Exception):
                 label = "BAD_CSUM" if bad_csum else "OK"
                 # For valid packets, decode time from payload and append to header line
                 time_str = ""
@@ -259,13 +252,9 @@ class PacketReader:
                 
                 if pkt and pkt[0] in (0x8E, 0xA3) and self._notice_handler is not None:
                     def _dispatch(p=pkt):
-                        try:
+                        with contextlib.suppress(Exception):
                             self._notice_handler(p)
-                        except Exception:
-                            pass
                     threading.Thread(target=_dispatch, daemon=True).start()
-            except Exception:
-                pass
             del self._buf[:end]
             i = 0
 
@@ -415,10 +404,8 @@ def drain_serial(ser: serial.Serial):
             if n:
                 ser.read(n)
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 ser.read(8192)
-            except Exception:
-                pass
 
 
 def build_short(cmd: int, addr1: int, addr2: int, data: bytes = b"") -> bytes:
@@ -544,14 +531,10 @@ def main():
 
         out("done listening.")
     finally:
-        try:
+        with contextlib.suppress(Exception):
             reader.stop()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             ser.close()
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":

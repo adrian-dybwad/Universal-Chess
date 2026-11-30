@@ -87,7 +87,7 @@ def tb_lookup(fen):
     req = urllib.request.Request(url, headers={"User-Agent": "universalchess-endgame-verify"})  # noqa: S310
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310  # nosec B310 - https-only, guarded above
+            with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected - https-only, guarded above
                 return json.load(resp)
         except Exception as exc:
             if attempt == 3:

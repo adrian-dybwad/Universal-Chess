@@ -16,6 +16,7 @@ Notes:
 - No discovery is performed; you must set the address via 'addr' if needed.
 """
 
+import contextlib
 import sys
 import time
 import threading
@@ -30,12 +31,10 @@ except Exception:
     raise
 
 # Ensure we import the repo package first (not a system-installed copy)
-try:
+with contextlib.suppress(Exception):
     REPO_OPT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'DGTCentaurMods', 'opt'))
     if REPO_OPT not in sys.path:
         sys.path.insert(0, REPO_OPT)
-except Exception:
-    pass
 
 # Optional import of command registry from async controller for named sends
 try:
@@ -86,14 +85,12 @@ class PacketReader:
                 b = self.ser.read(1)
                 if not b:
                     continue
-                try:
+                with contextlib.suppress(Exception):
                     v = b[0]
                     if 32 <= v < 127:
                         print(f"{v:02x} {chr(v)}")
                     else:
                         print(f"{v:02x}")
-                except Exception:
-                    pass
                 self._append(b[0])
             except Exception:
                 time.sleep(0.01)
@@ -123,7 +120,7 @@ class PacketReader:
             if valid:
                 ts = time.monotonic()
                 self.log.append((ts, pkt))
-                try:
+                with contextlib.suppress(Exception):
                     # Labeled raw byte dump: add ASCII only for payload bytes
                     type_b = pkt[0]
                     len_hi_b = pkt[1] if len(pkt) > 1 else 0
@@ -151,8 +148,6 @@ class PacketReader:
                             print(f"{x:02x} (payload)")
                     if cs_present and cs_b is not None:
                         print(f"{cs_b:02x} (cs)")
-                except Exception:
-                    pass
             # drop this frame regardless (valid or not), advance
             del self._buf[:end]
             i = 0
@@ -306,14 +301,10 @@ def main():
         except Exception as e:
             print(f"send error: {e}")
 
-    try:
+    with contextlib.suppress(Exception):
         reader.stop()
-    except Exception:
-        pass
-    try:
+    with contextlib.suppress(Exception):
         ser.close()
-    except Exception:
-        pass
 
 
 if __name__ == "__main__":

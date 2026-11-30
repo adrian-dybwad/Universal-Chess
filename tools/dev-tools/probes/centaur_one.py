@@ -15,6 +15,7 @@ Notes:
     only if --listen is provided (to catch notice-triggered polls).
 """
 
+import contextlib
 import argparse
 import sys
 import time
@@ -75,10 +76,8 @@ class PacketReader:
                 if not b:
                     continue
                 # Raw byte
-                try:
+                with contextlib.suppress(Exception):
                     print(f"raw byte: {b[0]:02x}")
-                except Exception:
-                    pass
                 self._append(b[0])
             except Exception:
                 time.sleep(0.01)
@@ -107,20 +106,16 @@ class PacketReader:
                 self.log.append((ts, pkt))
                 self._inbox.append((ts, pkt))
                 self._cv.notify_all()
-            try:
+            with contextlib.suppress(Exception):
                 if bad:
                     print(f"raw packet (BAD_CSUM): {hexrow(pkt)}")
                 else:
                     print(f"raw packet: {hexrow(pkt)}")
                 if pkt and pkt[0] == 0x8E and self._notice_handler is not None:
                     def _dispatch(p=pkt):
-                        try:
+                        with contextlib.suppress(Exception):
                             self._notice_handler(p)
-                        except Exception:
-                            pass
                     threading.Thread(target=_dispatch, daemon=True).start()
-            except Exception:
-                pass
             del self._buf[:end]
             i = 0
 
@@ -147,29 +142,23 @@ def drain_serial(ser: serial.Serial):
             if n:
                 ser.read(n)
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 ser.read(8192)
-            except Exception:
-                pass
 
 
 def discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0):
     drain_serial(ser)
     # Step 1: Send 0x4d 0x4e (ignore whether 0x93 is fully framed/valid)
-    try:
+    with contextlib.suppress(Exception):
         ser.write(b"\x4d\x4e")
-    except Exception:
-        pass
     # Wait a short time for any 0x93 to arrive, but proceed regardless
     reader.wait_for_type(0x93, max(0.1, timeout * 0.3))
 
     # Step 2: Repeatedly send 0x87 00 00 07 until we receive 0x87 with addr
     end = time.time() + timeout
     while time.time() < end:
-        try:
+        with contextlib.suppress(Exception):
             ser.write(b"\x87\x00\x00\x07")
-        except Exception:
-            pass
         pkt87 = reader.wait_for_type(0x87, 0.3)
         if pkt87 is not None and len(pkt87) >= 5:
             # Some boards may send minimal frames; guard indexing
@@ -310,14 +299,10 @@ def main():
                     time.sleep(0.05)
 
     finally:
-        try:
+        with contextlib.suppress(Exception):
             reader.stop()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             ser.close()
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":

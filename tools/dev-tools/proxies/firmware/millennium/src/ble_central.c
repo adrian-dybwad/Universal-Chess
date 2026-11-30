@@ -17,6 +17,7 @@
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/logging/log.h>
 
+#include <stdio.h>
 #include <string.h>
 #include <ctype.h>
 
@@ -342,10 +343,11 @@ int ble_central_start_scan(const char *target_name)
         return 0;
     }
     
-    if (target_name) {
-        strncpy(target_name_filter, target_name, sizeof(target_name_filter) - 1);
-    } else {
+    if (!target_name) {
         target_name_filter[0] = '\0';
+    } else if (target_name != target_name_filter) {
+        /* Rescans pass the stored filter back in; copying it onto itself overlaps. */
+        snprintf(target_name_filter, sizeof(target_name_filter), "%s", target_name);
     }
     
     struct bt_le_scan_param scan_param = {

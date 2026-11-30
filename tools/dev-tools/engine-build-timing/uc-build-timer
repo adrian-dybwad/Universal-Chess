@@ -633,7 +633,7 @@ def run_measurement(args: argparse.Namespace) -> int:
     build_started = time.monotonic()
     proc = subprocess.Popen(  # noqa: S602  # nosec B602  # build command comes from the engine catalog, not user input; shell is required for its &&/case constructs
         args.build_command,
-        shell=True,
+        shell=True,  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
         cwd=str(repo_dir),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

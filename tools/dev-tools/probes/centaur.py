@@ -24,6 +24,7 @@ Notes:
     any packets arrive without polling.
 """
 
+import contextlib
 import argparse
 import sys
 import time
@@ -168,10 +169,8 @@ class PacketReader:
                 if not b:
                     continue
                 # Print every byte as it is received
-                try:
+                with contextlib.suppress(Exception):
                     print(f"raw byte: {b[0]:02x}")
-                except Exception:
-                    pass
                 self._append_byte(b[0])
             except Exception:
                 # Keep trying unless asked to stop
@@ -209,7 +208,7 @@ class PacketReader:
                 self._inbox.append((ts, pkt))
                 self._cv.notify_all()
             # Print raw packet bytes (label if checksum mismatch)
-            try:
+            with contextlib.suppress(Exception):
                 if bad_csum:
                     print(f"raw packet (BAD_CSUM): {hexrow(pkt)}")
                 else:
@@ -217,13 +216,9 @@ class PacketReader:
                 # If a NOTICE is observed and a handler is set, invoke asynchronously
                 if pkt and pkt[0] == 0x8E and self._notice_handler is not None:
                     def _dispatch_notice(p=pkt):
-                        try:
+                        with contextlib.suppress(Exception):
                             self._notice_handler(p)
-                        except Exception:
-                            pass
                     threading.Thread(target=_dispatch_notice, daemon=True).start()
-            except Exception:
-                pass
             # Drop consumed bytes up to total_needed and restart from buffer head
             del self._buf[:total_needed]
             i = 0
@@ -278,10 +273,8 @@ def drain_serial(ser: serial.Serial):
                 ser.read(n)
         except Exception:
             # best-effort drain
-            try:
+            with contextlib.suppress(Exception):
                 ser.read(8192)
-            except Exception:
-                pass
 
 
 def send_discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0) -> Tuple[int, int]:
@@ -299,7 +292,8 @@ def send_discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.
     drain_serial(ser)
 
     # Attempt standard discovery sequence
-    try:
+    # Fall through to fallback
+    with contextlib.suppress(Exception):
         # Step 1: discovery request
         ser.write(DGT_DISCOVERY_REQ)
         time.sleep(0.01)
@@ -310,17 +304,12 @@ def send_discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.
             pkt87 = reader.wait_for_type(0x87, max(0.1, timeout * 0.5))
             if pkt87 is not None and len(pkt87) >= 6:
                 return (pkt87[3], pkt87[4])
-    except Exception:
-        # Fall through to fallback
-        pass
 
     # Fallback: spam 0x87 00 00 07 and look for 0x87 address frame
     end = time.time() + timeout
     while time.time() < end:
-        try:
+        with contextlib.suppress(Exception):
             ser.write(b"\x87\x00\x00\x07")
-        except Exception:
-            pass
         pkt87 = reader.wait_for_type(0x87, 0.3)
         if pkt87 is not None and len(pkt87) >= 6:
             return (pkt87[3], pkt87[4])
@@ -604,20 +593,14 @@ def main():
             idle_listen(reader, args.idle)
             iterate_commands(ser, reader, addr1, addr2, per_cmd_timeout=args.timeout, ack_wait=args.ack_wait, post_wait=args.post_wait, include_disruptive=args.include_disruptive)
             # Convenience: give an option to immediately test update-brd push
-            try:
+            with contextlib.suppress(Exception):
                 send_update_brd_and_listen(ser, reader, addr1, addr2, seconds=max(args.post_wait, 1.0))
-            except Exception:
-                pass
         print("\nDone.")
     finally:
-        try:
+        with contextlib.suppress(Exception):
             reader.stop()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             ser.close()
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":

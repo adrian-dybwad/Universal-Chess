@@ -24,6 +24,7 @@ Requirements:
     pip install bleak
 """
 
+import contextlib
 import asyncio
 import argparse
 import sys
@@ -518,13 +519,11 @@ class ChessnutAnalyzer:
             await asyncio.sleep(0.1)
         
         # Stop notifications
-        try:
+        with contextlib.suppress(Exception):
             if analysis.has_fen_characteristic:
                 await client.stop_notify(CHESSNUT_FEN_RX_UUID)
             if analysis.has_op_rx_characteristic:
                 await client.stop_notify(CHESSNUT_OP_RX_UUID)
-        except Exception:
-            pass
     
     def _parse_fen_response(self, data: bytes):
         """Parse and display FEN response."""

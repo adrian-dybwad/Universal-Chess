@@ -23,6 +23,7 @@ Requirements:
     pip install bleak
 """
 
+import contextlib
 import asyncio
 import argparse
 import sys
@@ -513,7 +514,7 @@ class PegasusAnalyzer:
         print(f"        {name}: type=0x{msg_type:02x}, length={length}, payload_len={len(payload)}")
         
         # Try to decode payload as ASCII
-        try:
+        with contextlib.suppress(Exception):
             decoded = payload.decode('utf-8', errors='replace')
             if decoded.isprintable() or '\r' in decoded or '\n' in decoded:
                 # Truncate long strings
@@ -521,8 +522,6 @@ class PegasusAnalyzer:
                     print(f"        {name} (ascii): {decoded[:80]}...")
                 else:
                     print(f"        {name} (ascii): {decoded}")
-        except:
-            pass
     
     def _parse_board_response(self, response: bytes):
         """Parse and display board state response."""
@@ -723,19 +722,15 @@ class PegasusAnalyzer:
         
         if analysis.trademark_response:
             print(f"  Trademark Response (hex): {analysis.trademark_response.hex()}")
-            try:
+            with contextlib.suppress(Exception):
                 decoded = analysis.trademark_response[3:].decode('utf-8', errors='replace')
                 print(f"  Trademark Response (ascii): {decoded[:100]}...")
-            except:
-                pass
         
         if analysis.serial_response:
             print(f"  Serial Response (hex): {analysis.serial_response.hex()}")
-            try:
+            with contextlib.suppress(Exception):
                 decoded = analysis.serial_response[3:].decode('utf-8', errors='replace')
                 print(f"  Serial Response (ascii): {decoded}")
-            except:
-                pass
         
         if analysis.board_response:
             print(f"  Board Response (hex): {analysis.board_response.hex()}")

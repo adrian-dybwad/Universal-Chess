@@ -51,7 +51,7 @@ def run_validation(build_command: str, cwd: Path, stall_seconds: int) -> dict:
     process = subprocess.Popen(  # noqa: S602  # nosec B602  # a shell is required: engine build commands are shell snippets with cd/case/&&, exactly as the installer runs them
         build_command,
         cwd=str(cwd),
-        shell=True,
+        shell=True,  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

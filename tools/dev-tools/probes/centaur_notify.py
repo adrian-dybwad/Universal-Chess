@@ -16,6 +16,7 @@ Notes:
   where length is 14-bit: ((len_hi & 0x7F) << 7) | (len_lo & 0x7F)
 """
 
+import contextlib
 import argparse
 import sys
 import time
@@ -47,10 +48,8 @@ def _ts() -> str:
 
 
 def out(msg: str):
-    try:
+    with contextlib.suppress(Exception):
         print(f"{_ts()} {msg}", flush=True)
-    except Exception:
-        pass
 
 
 class PacketReader:
@@ -94,10 +93,8 @@ class PacketReader:
                 b = self.ser.read(1)
                 if not b:
                     continue
-                try:
+                with contextlib.suppress(Exception):
                     out(f"raw byte: {b[0]:02x}")
-                except Exception:
-                    pass
                 self._append(b[0])
             except Exception:
                 time.sleep(0.01)
@@ -128,18 +125,14 @@ class PacketReader:
                 self.log.append((ts, pkt))
                 self._inbox.append((ts, pkt))
                 self._cv.notify_all()
-            try:
+            with contextlib.suppress(Exception):
                 label = "BAD_CSUM" if bad_csum else "OK"
                 out(f"raw packet ({label}): {hexrow(pkt)}")
                 if pkt and pkt[0] in (0x8E, 0xA3) and self._notice_handler is not None:
                     def _dispatch(p=pkt):
-                        try:
+                        with contextlib.suppress(Exception):
                             self._notice_handler(p)
-                        except Exception:
-                            pass
                     threading.Thread(target=_dispatch, daemon=True).start()
-            except Exception:
-                pass
             del self._buf[:end]
             i = 0
 
@@ -166,10 +159,8 @@ def drain_serial(ser: serial.Serial):
             if n:
                 ser.read(n)
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 ser.read(8192)
-            except Exception:
-                pass
 
 
 def build_short(cmd: int, addr1: int, addr2: int, data: bytes = b"") -> bytes:
@@ -285,14 +276,10 @@ def main():
 
         out("done listening.")
     finally:
-        try:
+        with contextlib.suppress(Exception):
             reader.stop()
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             ser.close()
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":
