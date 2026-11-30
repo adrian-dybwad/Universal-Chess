@@ -118,6 +118,7 @@ class TestSuggestion(unittest.TestCase):
         Failure: Move hints won't be created correctly.
         """
         import chess
+
         from universalchess.assistants.base import Suggestion, SuggestionType
 
         move = chess.Move.from_uci("e2e4")
@@ -425,6 +426,7 @@ class TestAssistantLifecycle(unittest.TestCase):
         Failure: Takeback causes assistant errors.
         """
         import chess
+
         from universalchess.assistants.hand_brain import HandBrainAssistant, HandBrainConfig
 
         config = HandBrainConfig()

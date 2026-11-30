@@ -21,17 +21,17 @@ import pytest
 from PIL import Image, ImageChops
 
 from universalchess.epaper.framework.waveshare.epd2in9d import pack_image_to_buffer
-from universalchess.services.centaur_display import PANEL_WIDTH, PANEL_HEIGHT
+from universalchess.services.centaur_display import PANEL_HEIGHT, PANEL_WIDTH
+from universalchess.services.centaur_display.gateway import (
+    CentaurDisplayGateway,
+    ThreadedGatewayServer,
+    render_and_signal,
+)
 from universalchess.services.centaur_display.protocol import (
     encode_gpio_pins,
     encode_record,
     encode_spi_path,
     read_record,
-)
-from universalchess.services.centaur_display.gateway import (
-    CentaurDisplayGateway,
-    ThreadedGatewayServer,
-    render_and_signal,
 )
 
 DC_COMMAND = 0

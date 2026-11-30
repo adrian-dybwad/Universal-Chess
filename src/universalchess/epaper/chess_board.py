@@ -3,13 +3,16 @@
 Subscribes to ChessGameState and updates automatically when position changes.
 """
 
-import chess
 from dataclasses import dataclass
 from enum import Enum
-from PIL import Image, ImageDraw, ImageChops, ImageFilter
-from .framework.widget import Widget, DITHER_PATTERNS
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
+
+import chess
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
 from universalchess.state.alerts import resolve_alert
+
+from .framework.widget import DITHER_PATTERNS, Widget
 
 if TYPE_CHECKING:
     from universalchess.state.chess_game import ChessGameState

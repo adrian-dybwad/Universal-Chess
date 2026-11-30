@@ -14,7 +14,7 @@ import os
 import pathlib
 import threading
 from dataclasses import dataclass
-from typing import Optional, Dict, List, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 import chess
 import chess.engine
@@ -22,6 +22,7 @@ import chess.engine
 from universalchess.board.logging import log
 from universalchess.services import engine_profiles
 from universalchess.services.engine_registry import get_engine_registry
+
 from .base import Assistant, AssistantConfig, Suggestion
 
 if TYPE_CHECKING:

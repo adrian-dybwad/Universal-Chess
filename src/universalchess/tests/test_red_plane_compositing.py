@@ -21,15 +21,14 @@ How a regression manifests:
 """
 
 import unittest
-from unittest.mock import MagicMock
 from concurrent.futures import Future
-
+from unittest.mock import MagicMock
 
 from PIL import Image
 
-from universalchess.epaper.framework.widget import Widget
 from universalchess.epaper.framework.manager import Manager
 from universalchess.epaper.framework.waveshare.panel_models import PanelDriver
+from universalchess.epaper.framework.widget import Widget
 
 
 def _count_red(image):

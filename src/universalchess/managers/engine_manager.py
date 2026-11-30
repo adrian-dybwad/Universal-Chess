@@ -31,21 +31,21 @@ Specialty Engines:
 """
 
 import os
+import platform
 import re
+import shutil
 import signal
 import subprocess  # nosec B404  # subprocess use is intentional; individual calls are justified/suppressed below
-import shutil
-import threading
-import platform
 import tarfile
-from collections import deque
-from dataclasses import dataclass, field
-from typing import Optional, Callable, List, Dict, FrozenSet, Tuple, Union
-from collections.abc import Mapping, Sequence
-from pathlib import Path
-from queue import Queue, Empty
-from enum import Enum
+import threading
 import time
+from collections import deque
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from queue import Empty, Queue
+from typing import Callable, Dict, FrozenSet, List, Optional, Tuple, Union
 
 try:
     import requests
@@ -61,20 +61,8 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
-from universalchess.services.engine_install_state import (
-    InstallStage,
-    STORE as INSTALL_STATE_STORE,
-)
-from universalchess.services.engine_install_record import (
-    DEFAULT_REF,
-    STORE as INSTALL_RECORD_STORE,
-    EngineInstallRecordStore,
-)
-from universalchess.services.github_tag_cache import (
-    STORE as TAG_CACHE_STORE,
-    GitHubTagCacheStore,
-)
 from universalchess.services import apt_recovery
+from universalchess.services.apt_progress import AptPhase, AptProgressReader
 from universalchess.services.apt_recovery import RecoveryOutcome
 from universalchess.services.build_memory import build_memory
 from universalchess.services.build_progress import (
@@ -86,12 +74,30 @@ from universalchess.services.build_progress import (
     ReportedBuildProgress,
     read_process_table,
 )
-from universalchess.services.apt_progress import AptPhase, AptProgressReader
 from universalchess.services.download_progress import (
     DownloadProgress,
     DownloadProgressReader,
 )
+from universalchess.services.engine_install_record import (
+    DEFAULT_REF,
+    EngineInstallRecordStore,
+)
+from universalchess.services.engine_install_record import (
+    STORE as INSTALL_RECORD_STORE,
+)
+from universalchess.services.engine_install_state import (
+    STORE as INSTALL_STATE_STORE,
+)
+from universalchess.services.engine_install_state import (
+    InstallStage,
+)
 from universalchess.services.event_log import log_event
+from universalchess.services.github_tag_cache import (
+    STORE as TAG_CACHE_STORE,
+)
+from universalchess.services.github_tag_cache import (
+    GitHubTagCacheStore,
+)
 from universalchess.services.profile_labels import ProfileLabel
 from universalchess.utils.safe_path import safe_under_base
 

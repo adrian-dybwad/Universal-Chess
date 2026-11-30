@@ -35,7 +35,6 @@ import chess
 
 from universalchess.board.setup_tracker import SetupTracker
 
-
 START_PLACEMENT = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
 
 # Chessnut puzzle #2293323 placement (read off the app screenshot). Used to prove

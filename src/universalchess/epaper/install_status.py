@@ -7,7 +7,9 @@ Displays engine installation progress in the status bar:
 """
 
 import contextlib
+
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:

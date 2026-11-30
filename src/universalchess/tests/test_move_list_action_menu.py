@@ -15,7 +15,6 @@ moves through the highlighted ply rather than starting from a bare FEN.
 
 from unittest.mock import MagicMock
 
-
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.display import DisplayManager
 from universalchess.menus.move_list_menu import (

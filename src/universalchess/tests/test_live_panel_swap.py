@@ -20,7 +20,6 @@ import unittest
 from concurrent.futures import Future
 from unittest.mock import MagicMock, patch
 
-
 from PIL import Image
 
 from universalchess.app import display_boot

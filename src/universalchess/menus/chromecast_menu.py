@@ -7,12 +7,12 @@ add does not stop the others.
 """
 
 import time
-from typing import List, Callable, Optional
+from typing import Callable, List, Optional
 
-from universalchess.epaper.icon_menu import IconMenuEntry
-from universalchess.managers.menu import MenuSelection, is_break_result
 from universalchess.epaper import SplashScreen
+from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
+from universalchess.managers.menu import MenuSelection, is_break_result
 
 # Key prefix for a per-device Stop entry; the device name follows the colon.
 _STOP_PREFIX = "STOP:"

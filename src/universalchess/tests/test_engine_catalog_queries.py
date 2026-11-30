@@ -61,8 +61,8 @@ def test_a_custom_engine_with_a_binary_is_playable(one_available_catalog_engine,
     selectable. How a regression manifests: an engine the operator installed by
     hand never appears in the picker.
     """
-    from universalchess.services import custom_engine_registry
     from universalchess import paths
+    from universalchess.services import custom_engine_registry
 
     custom = type("Custom", (), {"id": "myengine", "display_name": "My Engine"})()
     monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", lambda: [custom])
@@ -80,8 +80,8 @@ def test_a_custom_engine_without_a_binary_is_not_playable(
     the engine can play. How a regression manifests: a removed engine stays in
     the picker and the game it starts never moves.
     """
-    from universalchess.services import custom_engine_registry
     from universalchess import paths
+    from universalchess.services import custom_engine_registry
 
     custom = type("Custom", (), {"id": "ghost", "display_name": "Ghost"})()
     monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", lambda: [custom])

@@ -31,13 +31,14 @@ https://github.com/chessnutech/Chessnut_eBoards
 """
 
 import argparse
-import sys
 import logging
 import signal
+import sys
 import time
+
 import dbus
-import dbus.service
 import dbus.mainloop.glib
+import dbus.service
 from gi.repository import GLib
 
 try:

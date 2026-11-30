@@ -4,11 +4,13 @@ A single button with an icon and label, designed for large touch-friendly
 button menus on the small e-paper display.
 """
 
-from PIL import Image, ImageDraw, ImageFilter
-from .framework.widget import Widget, DITHER_PATTERNS
-from .text import TextWidget, Justify, Overflow
-from typing import Tuple, Dict
 import math
+from typing import Dict, Tuple
+
+from PIL import Image, ImageDraw, ImageFilter
+
+from .framework.widget import DITHER_PATTERNS, Widget
+from .text import Justify, Overflow, TextWidget
 
 try:
     from universalchess.board.logging import log

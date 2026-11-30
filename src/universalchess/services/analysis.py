@@ -14,7 +14,7 @@ import queue
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Callable, List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, List, Optional
 
 import chess
 import chess.engine
@@ -27,7 +27,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_chess_game
-from universalchess.state.analysis import get_analysis, AnalysisState
+from universalchess.state.analysis import AnalysisState, get_analysis
 from universalchess.state.chess_game import ChessGameState
 
 if TYPE_CHECKING:

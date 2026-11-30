@@ -35,7 +35,6 @@ from universalchess.services.analysis import (
 from universalchess.state.analysis import reset_analysis
 from universalchess.state.chess_game import reset_chess_game
 
-
 START_FEN = chess.STARTING_FEN
 
 

@@ -19,9 +19,8 @@ lookup reads an org account's range; engine ELO leaks into rating_range.
 
 from types import SimpleNamespace
 
-import pytest
-
 import chess
+import pytest
 
 from universalchess.players.lichess import LichessGameMode, lichess_player_from_seek
 from universalchess.players.lichess.match import (
@@ -31,8 +30,8 @@ from universalchess.players.lichess.match import (
     LichessSeek,
     LichessSeekError,
     lichess_base_url,
-    lichess_seek_from_settings,
     lichess_cancelling_message,
+    lichess_seek_from_settings,
     lichess_started_message,
     lichess_waiting_message,
     player1_is_white,

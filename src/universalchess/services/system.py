@@ -31,16 +31,15 @@ from universalchess.board.wireless_capability import (
 from universalchess.connectivity import radio as wifi_radio
 from universalchess.state import get_system
 from universalchess.state.system import (
-    WIFI_ABSENT,
-    WIFI_DISABLED,
-    WIFI_DISCONNECTED,
-    WIFI_CONNECTED,
     BT_ABSENT,
+    BT_CONNECTED,
     BT_DISABLED,
     BT_DISCONNECTED,
-    BT_CONNECTED,
+    WIFI_ABSENT,
+    WIFI_CONNECTED,
+    WIFI_DISABLED,
+    WIFI_DISCONNECTED,
 )
-
 
 # Polling intervals in seconds
 BATTERY_POLL_INTERVAL = 5
@@ -174,8 +173,8 @@ class SystemPollingService:
     def _poll_battery(self) -> None:
         """Poll battery status from board controller."""
         try:
-            from universalchess.board.sync_centaur import command
             from universalchess.board import board
+            from universalchess.board.sync_centaur import command
 
             if board.controller is None:
                 return

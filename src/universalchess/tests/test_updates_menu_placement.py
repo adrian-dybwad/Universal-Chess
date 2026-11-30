@@ -26,7 +26,6 @@ from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import build_rows, dispatch, resolve_icon
 from universalchess.tests.app_source import function_node
 
-
 UPDATES_NODE = "system.updates"
 SYSTEM_CONTEXT = "_build_system_context"
 ABOUT_CONTEXT = "_build_about_context"

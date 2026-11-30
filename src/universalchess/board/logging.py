@@ -9,10 +9,10 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
+import io
 import logging
 import os
 import sys
-import io
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 

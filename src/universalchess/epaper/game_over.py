@@ -12,14 +12,17 @@ This is the observer pattern - each widget manages its own visibility based on
 game state, rather than being externally managed by other widgets.
 """
 
-from PIL import Image, ImageDraw, ImageChops
-from .framework.widget import Widget
-from universalchess.clock_format import format_clock_time
-from universalchess.i18n import t
-from .text import TextWidget, Justify, Overflow
-from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 import logging
 from typing import Optional, Tuple
+
+from PIL import Image, ImageChops, ImageDraw
+
+from universalchess.clock_format import format_clock_time
+from universalchess.i18n import t
+
+from .framework.widget import Widget
+from .text import Justify, Overflow, TextWidget
+from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
 log = logging.getLogger(__name__)
 

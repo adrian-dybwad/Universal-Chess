@@ -13,7 +13,7 @@ more than one (the web UI and the board's Chromecast menu).
 """
 
 import logging
-from typing import Optional, Callable, List, Dict
+from typing import Callable, Dict, List, Optional
 
 log = logging.getLogger(__name__)
 

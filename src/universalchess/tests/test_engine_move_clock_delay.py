@@ -30,9 +30,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from universalchess.players.settings import GameSettings
 from universalchess.state.chess_clock import ChessClockState, reset_chess_clock
 from universalchess.state.time_control import TimeControl
-from universalchess.players.settings import GameSettings
 from universalchess.tests.fake_clock import FakeMonotonic
 
 

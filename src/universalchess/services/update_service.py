@@ -24,10 +24,10 @@ import json
 import os
 import subprocess  # nosec B404 - only runs fixed, trusted argv lists (dpkg-query/curl/wget/systemctl and the pinned install helper); no shell, no user input
 import threading
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
 try:
     from universalchess.board.logging import log
@@ -38,7 +38,6 @@ except ImportError:
 
 from universalchess.services.event_log import log_event
 from universalchess.utils.timeutils import utcnow_iso
-
 
 # Configuration
 GITHUB_OWNER = "adrian-dybwad"

@@ -19,7 +19,7 @@ import pathlib
 
 from PIL import Image, ImageDraw, ImageFont
 
-from universalchess.epaper.text import TextWidget, Justify
+from universalchess.epaper.text import Justify, TextWidget
 
 FONT_PATH = str(pathlib.Path(__file__).resolve().parents[1] / "resources" / "Font.ttc")
 

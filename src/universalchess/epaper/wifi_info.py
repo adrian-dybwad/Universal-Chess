@@ -6,14 +6,14 @@ WiFi information for display in menus.
 Supports subscribing to WiFi status changes via callbacks.
 """
 
+import os
 import subprocess  # nosec B404  # trusted, fixed-arg network tool invocations below
 import threading
-import os
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
-from universalchess.paths import WIFI_ADMIN
 from universalchess.connectivity import radio as wifi_radio
 from universalchess.i18n import t
+from universalchess.paths import WIFI_ADMIN
 
 try:
     from universalchess.board.logging import log

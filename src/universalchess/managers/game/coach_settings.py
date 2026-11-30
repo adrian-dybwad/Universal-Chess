@@ -28,8 +28,8 @@ No I/O lives here; callers own persistence.
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
 from collections.abc import Mapping
+from typing import Dict, Tuple
 
 # Effective field base names. ``coach_base_url`` is only meaningful for agents that
 # have no fixed endpoint (they require a base URL), so it is stored per agent only

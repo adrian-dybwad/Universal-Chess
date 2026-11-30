@@ -55,8 +55,8 @@ class RaspberryPi:
     ROTATION = 180
 
     def __init__(self):
-        import spidev
         import gpiozero
+        import spidev
 
         self.SPI = spidev.SpiDev()
         self.GPIO_RST_PIN = gpiozero.LED(self.RST_PIN)

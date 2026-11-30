@@ -21,8 +21,8 @@ Includes:
 
 """
 
-import time as _t
 import logging as _log
+import time as _t
 
 _logger = _log.getLogger(__name__)
 _s = _t.time()

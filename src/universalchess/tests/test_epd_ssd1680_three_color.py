@@ -38,15 +38,14 @@ tuned constants.
 import unittest
 from unittest.mock import MagicMock, patch
 
-
 from PIL import Image
 
 from universalchess.epaper.framework.waveshare import epd2in9_ssd1680
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import (
     EPD,
-    EPD_WIDTH,
     EPD_HEIGHT,
+    EPD_WIDTH,
 )
 from universalchess.epaper.framework.waveshare.epd2in9d import pack_image_to_buffer
 

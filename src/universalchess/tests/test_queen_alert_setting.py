@@ -35,8 +35,6 @@ from unittest.mock import MagicMock
 
 import chess
 import pytest
-
-
 from PIL import Image
 
 from universalchess.state.alerts import (

@@ -5,12 +5,13 @@ Runs on Raspberry Pi, forwards serial data between hardware and VM client.
 
 import contextlib
 import os
-import serial
+import signal
 import socket
+import sys
 import threading
 import time
-import sys
-import signal
+
+import serial
 
 # Configuration
 REAL_SERIAL_PORT = "/dev/ttyS0"

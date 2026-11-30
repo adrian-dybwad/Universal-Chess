@@ -9,12 +9,12 @@ deterministically without compiling an engine or hitting the network.
 from universalchess.managers.engine_manager import (
     EngineDefinition,
     canonical_ref,
+    expand_extra_files,
     git_ref_for_label,
     merge_ref_list,
     parse_github_repo,
     prebuilt_allowed_for_ref,
     resolve_requested_ref,
-    expand_extra_files,
 )
 from universalchess.services.engine_install_record import DEFAULT_REF
 

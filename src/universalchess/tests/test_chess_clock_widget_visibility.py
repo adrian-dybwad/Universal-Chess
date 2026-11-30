@@ -31,8 +31,8 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures with fresh game and clock state."""
-        from universalchess.state.chess_game import reset_chess_game
         from universalchess.state.chess_clock import reset_chess_clock
+        from universalchess.state.chess_game import reset_chess_game
 
         self.game_state = reset_chess_game()
         self.clock_state = reset_chess_clock()
@@ -257,6 +257,7 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         normal layout.
         """
         from PIL import Image
+
         from universalchess.state.players import get_players_state
 
         get_players_state().set_player_names("Alice", "Bob")

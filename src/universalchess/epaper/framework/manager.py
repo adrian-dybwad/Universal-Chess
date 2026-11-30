@@ -1,20 +1,21 @@
 """Main display manager coordinating widgets and refresh scheduling."""
 
 import functools
+import logging
 import threading
 import time
-from typing import List, Optional
 from concurrent.futures import Future
+from typing import List, Optional
+
 from PIL import Image
-from .waveshare.epd2in9d import EPD
+
+from ..status_bar import StatusBarWidget
 from .framebuffer import FrameBuffer
 from .refresh_policy import RefreshAction, decide_refresh_action
 from .scheduler import Scheduler
-from .widget import Widget
 from .waveshare import epdconfig
-from ..status_bar import StatusBarWidget
-
-import logging
+from .waveshare.epd2in9d import EPD
+from .widget import Widget
 
 log = logging.getLogger(__name__)
 # log.setLevel(logging.INFO)

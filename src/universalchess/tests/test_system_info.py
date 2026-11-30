@@ -31,7 +31,6 @@ from universalchess.board.system_info import (
     format_uptime,
 )
 
-
 GIB = 1024**3
 
 

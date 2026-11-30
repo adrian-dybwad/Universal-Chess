@@ -16,8 +16,8 @@ can double as the enable/disable toggle.
 
 from typing import List, Optional
 
-from universalchess.managers.ble_advertising_status import failure_label
 from universalchess.i18n import t
+from universalchess.managers.ble_advertising_status import failure_label
 from universalchess.managers.bluetooth_status_state import (
     ADV_ADVERTISING,
     ADV_FAILED,

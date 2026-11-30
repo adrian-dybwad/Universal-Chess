@@ -31,12 +31,12 @@ from pathlib import Path
 
 import pytest
 
+from universalchess.managers.engine_manager import _safe_extract_tar
 from universalchess.services import custom_engines as ce
 from universalchess.services.custom_engine_registry import (
     CustomEngine,
     CustomEngineRegistry,
 )
-from universalchess.managers.engine_manager import _safe_extract_tar
 
 # Both services that launch engines run as the uploading user, so no other
 # account needs to read or execute an uploaded binary.

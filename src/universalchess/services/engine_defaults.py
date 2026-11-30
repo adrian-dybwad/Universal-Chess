@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import configparser
 import os
-from typing import Dict, Optional
 from collections.abc import Iterable, Mapping
+from typing import Dict, Optional
 
 from universalchess.utils.settings_persistence import load_bool, load_int, save_setting
 

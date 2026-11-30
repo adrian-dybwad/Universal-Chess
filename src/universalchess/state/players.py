@@ -8,7 +8,7 @@ this state object provides an observable interface for the UI layer.
 """
 
 import logging
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
 log = logging.getLogger(__name__)
 

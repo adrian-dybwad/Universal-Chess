@@ -18,7 +18,6 @@ How a regression manifests:
 
 from unittest.mock import MagicMock, patch
 
-
 import pytest
 
 from universalchess.app import display_boot

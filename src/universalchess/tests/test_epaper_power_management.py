@@ -33,8 +33,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from universalchess.epaper.framework.waveshare.epd2in9d import EPD
 from universalchess.epaper.framework.scheduler import Scheduler
+from universalchess.epaper.framework.waveshare.epd2in9d import EPD
 
 # Panel framebuffer length in bytes: 128 * 296 / 8.
 BUF_LEN = int(128 * 296 / 8)

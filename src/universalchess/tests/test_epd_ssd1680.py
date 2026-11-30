@@ -21,11 +21,10 @@ import time
 import unittest
 from unittest.mock import MagicMock
 
-
 from PIL import Image
 
-from universalchess.epaper.framework.waveshare import epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare import epd2in9_ssd1680 as ssd
+from universalchess.epaper.framework.waveshare import epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import EPD
 

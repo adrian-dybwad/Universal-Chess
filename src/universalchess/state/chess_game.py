@@ -11,9 +11,9 @@ state.alerts policy) to keep imports fast for widgets.
 """
 
 import time
+from typing import Callable, List, Optional, Tuple
 
 import chess
-from typing import Optional, Callable, List, Tuple
 
 from universalchess.state import alerts
 from universalchess.utils.observers import notify_observers

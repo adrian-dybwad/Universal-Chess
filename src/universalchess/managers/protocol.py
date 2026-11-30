@@ -16,8 +16,8 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-import time as _t
 import logging as _log_temp
+import time as _t
 
 _logger = _log_temp.getLogger(__name__)
 _s = _t.time()
@@ -33,14 +33,15 @@ log.debug(f"[protocol import] game: {(_t.time() - _s) * 1000:.0f}ms")
 _s = _t.time()
 
 # Import Player and Assistant managers
-from universalchess.players import PlayerManager
 from universalchess.managers.assistant import AssistantManager
+from universalchess.players import PlayerManager
 
 log.debug(f"[protocol import] players/assistant managers: {(_t.time() - _s) * 1000:.0f}ms")
 _s = _t.time()
 
-import chess
 from typing import Optional
+
+import chess
 
 log.debug(f"[protocol import] stdlib: {(_t.time() - _s) * 1000:.0f}ms")
 

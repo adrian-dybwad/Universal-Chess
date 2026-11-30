@@ -17,7 +17,6 @@ import configparser
 import pytest
 
 from universalchess.board.settings import Settings
-from universalchess.services.account_store import ResolvedIdentity, get_account, list_accounts
 from universalchess.players.lichess.accounts import (
     add_lichess_credential,
     default_lichess_credential,
@@ -27,6 +26,7 @@ from universalchess.players.lichess.accounts import (
     migrate_lichess_layout,
 )
 from universalchess.players.lichess.hosts import HOST_DEV, HOST_ORG
+from universalchess.services.account_store import ResolvedIdentity, get_account, list_accounts
 
 
 @pytest.fixture

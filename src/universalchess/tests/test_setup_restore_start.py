@@ -27,8 +27,8 @@ guidance squares or refusing to honor a new target because of an identity-only
 import chess
 
 from universalchess.board.setup_mode import (
-    squares_to_restore_start,
     is_at_start_occupancy,
+    squares_to_restore_start,
 )
 
 START_PLACEMENT = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"

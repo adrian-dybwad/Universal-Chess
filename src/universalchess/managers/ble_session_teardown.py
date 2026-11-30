@@ -12,8 +12,8 @@ calls the same ``_notify_disconnected`` path ``StopNotify`` uses.
 
 from __future__ import annotations
 
-from typing import Optional
 from collections.abc import Iterable, Mapping, Sequence
+from typing import Optional
 
 from universalchess.managers.bluetooth_status_state import TRANSPORT_BLE
 

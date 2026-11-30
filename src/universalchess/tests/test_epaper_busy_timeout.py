@@ -28,10 +28,8 @@ import time
 import unittest
 from unittest.mock import MagicMock
 
-
 from universalchess.epaper.framework.waveshare import epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare.epd2in9d import EPD, EPDTimeoutError
-
 
 # A timeout small enough to keep tests fast but large enough to allow several
 # poll iterations, so the loop exercises its body rather than tripping on the

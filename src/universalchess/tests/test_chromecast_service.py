@@ -10,12 +10,12 @@ Each test documents the regression it guards and how a failure manifests.
 
 import pytest
 
-from universalchess.state.chromecast import reset_chromecast
 from universalchess.services.chromecast import (
     ChromecastService,
     media_state_action,
     stream_path_for_source,
 )
+from universalchess.state.chromecast import reset_chromecast
 
 
 def test_stream_path_uses_live_board_source_when_enabled():

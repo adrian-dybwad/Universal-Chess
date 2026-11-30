@@ -1,6 +1,7 @@
 """Checkerboard widget displaying an 8x8 pixel checkerboard pattern."""
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:

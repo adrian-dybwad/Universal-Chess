@@ -5,10 +5,11 @@ Runs on Raspberry Pi, receives display updates from VM and forwards to hardware.
 
 import contextlib
 import os
-import socket
-import sys
 import signal
+import socket
 import struct
+import sys
+
 from PIL import Image
 
 # Import ePaper service from DGTCentaurMods

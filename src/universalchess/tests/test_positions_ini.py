@@ -10,6 +10,7 @@ Tests validate:
 """
 
 import unittest
+
 import chess
 
 

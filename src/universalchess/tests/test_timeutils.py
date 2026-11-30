@@ -7,8 +7,7 @@ viewer's local timezone. These helpers are the single place that convention
 lives, so they are tested directly.
 """
 
-from datetime import datetime, timezone, timedelta
-
+from datetime import datetime, timedelta, timezone
 
 from universalchess.utils.timeutils import to_utc_iso, utcnow_iso, utcnow_naive
 

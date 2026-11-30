@@ -9,8 +9,8 @@ board-specific presentation: splash screens, beeps, and on-board keyboard entry.
 import time
 from typing import Callable, List, Optional
 
-from universalchess.epaper import SplashScreen
 from universalchess.connectivity import wifi as wifi_core
+from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
 
 

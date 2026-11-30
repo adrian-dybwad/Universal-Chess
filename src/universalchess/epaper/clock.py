@@ -1,12 +1,14 @@
 """Clock widget displaying current time."""
 
-from PIL import Image, ImageDraw, ImageFont
-from datetime import datetime
-from .framework.widget import Widget
 import threading
+from datetime import datetime
 from typing import Optional
 
+from PIL import Image, ImageDraw, ImageFont
+
 from universalchess.resources import get_font
+
+from .framework.widget import Widget
 
 try:
     from universalchess.board.logging import log

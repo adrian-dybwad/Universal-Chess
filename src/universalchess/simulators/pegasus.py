@@ -29,15 +29,16 @@ Protocol:
 """
 
 import argparse
-import sys
+import contextlib
 import logging
 import signal
-import contextlib
-import time
 import subprocess  # nosec B404 - fixed sudo btmgmt argv lists only
+import sys
+import time
+
 import dbus
-import dbus.service
 import dbus.mainloop.glib
+import dbus.service
 from gi.repository import GLib
 
 # BlueZ D-Bus constants

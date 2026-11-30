@@ -13,13 +13,14 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 import chess
 
 from universalchess.board import centaur
 from universalchess.board.logging import log
 from universalchess.i18n import t
+
 from ..base import Player, PlayerConfig, PlayerState, PlayerType
 
 

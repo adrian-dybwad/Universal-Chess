@@ -50,9 +50,9 @@ def _piece_glyph_image(sheet, letter: str, size: int) -> Optional[Image.Image]:
         return None
     from .chess_board import (
         TILE,
+        composite_piece,
         detect_sheet_layout,
         image_has_alpha,
-        composite_piece,
     )
 
     layout = detect_sheet_layout(sheet.width, sheet.height, has_alpha=image_has_alpha(sheet))

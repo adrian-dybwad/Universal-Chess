@@ -1,10 +1,12 @@
 """Text display widget."""
 
-from PIL import Image, ImageDraw, ImageFont
-from .framework.widget import Widget
 from enum import Enum
 
+from PIL import Image, ImageDraw, ImageFont
+
 from universalchess.resources import get_font
+
+from .framework.widget import Widget
 
 
 class Justify(Enum):

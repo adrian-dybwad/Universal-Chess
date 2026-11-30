@@ -17,8 +17,8 @@ import time
 from typing import List, Tuple
 
 from universalchess.epaper import SplashScreen
-from universalchess.services.update_service import get_update_service
 from universalchess.i18n import t
+from universalchess.services.update_service import get_update_service
 
 
 def updates_row_state_and_label(status: dict) -> Tuple[str, str]:

@@ -28,7 +28,6 @@ import pytest
 
 from universalchess.app import board_app
 
-
 LAUNCH_TRANSLATE = "translate"
 LAUNCH_DIRECT = "direct"
 

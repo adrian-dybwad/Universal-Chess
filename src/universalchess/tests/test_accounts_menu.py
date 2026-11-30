@@ -29,7 +29,6 @@ from universalchess.menus.accounts_menu import (
 )
 from universalchess.utils.token_display import mask_token
 
-
 TOKEN = "lip_secrettoken1234"
 
 LICHESS = AccountView(

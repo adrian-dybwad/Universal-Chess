@@ -34,7 +34,6 @@ import pytest
 from universalchess.board.settings import Settings
 from universalchess.utils.settings_persistence import load_section
 
-
 # Live config: deliberately holds only SOME of the keys the tests ask for, so
 # every arm of the resolution chain (live / defaults file / caller default) is
 # exercised by a single fixture.

@@ -9,12 +9,14 @@ Turn indicator comes from ChessGameState (single source of truth for whose turn)
 Time comes from ChessClockState (manages countdown).
 """
 
-from PIL import Image, ImageDraw
-from .framework.widget import Widget
-from .text import TextWidget, Justify, Overflow
-from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
-from . import clock_digits
 from typing import Optional
+
+from PIL import Image, ImageDraw
+
+from . import clock_digits
+from .framework.widget import Widget
+from .text import Justify, Overflow, TextWidget
+from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
 try:
     from universalchess.board.logging import log
@@ -24,10 +26,10 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.clock_format import format_clock_time
+from universalchess.i18n import t
 from universalchess.state import get_chess_clock as get_clock_state
 from universalchess.state import get_chess_game as get_game_state
 from universalchess.state.players import get_players_state
-from universalchess.i18n import t
 from universalchess.state.time_control import DelayMode, TimeControl
 
 

@@ -17,7 +17,6 @@ from universalchess.utils.accuracy import (
     win_percent,
 )
 
-
 # --- win_percent -----------------------------------------------------------
 
 

@@ -15,8 +15,8 @@ provider wiring the deleted scaffold used to guarantee, and that the
 """
 
 from universalchess.managers.bluetooth_status_state import BluetoothStatusState
-from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.bluetooth_status_view import bluetooth_status_menu_rows
+from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import (
     MenuRow,

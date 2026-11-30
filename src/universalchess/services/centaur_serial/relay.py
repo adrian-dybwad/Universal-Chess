@@ -28,6 +28,7 @@ so the whole flow is unit-testable without real serial hardware or root.
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -43,8 +44,6 @@ from universalchess.services.centaur_serial.decoder import (
     KeyEvent,
     PieceEvent,
 )
-
-import logging
 
 log = logging.getLogger(__name__)
 

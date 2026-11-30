@@ -10,7 +10,6 @@ import sys
 import types
 from unittest.mock import MagicMock
 
-
 from universalchess.menus.chromecast_menu import handle_chromecast_menu
 
 

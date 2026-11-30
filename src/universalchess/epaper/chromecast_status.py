@@ -8,6 +8,7 @@ Displays the Chromecast streaming status in the status bar:
 """
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:
@@ -19,10 +20,10 @@ except ImportError:
 
 from universalchess.state import get_chromecast as get_chromecast_state
 from universalchess.state.chromecast import (
-    STATE_STREAMING,
     STATE_CONNECTING,
-    STATE_RECONNECTING,
     STATE_ERROR,
+    STATE_RECONNECTING,
+    STATE_STREAMING,
 )
 
 

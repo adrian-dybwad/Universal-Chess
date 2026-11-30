@@ -13,6 +13,8 @@ How a regression manifests
 parsed as org; or lichess.dev is no longer in the host list.
 """
 
+import pytest
+
 from universalchess.players.lichess import hosts as lichess_hosts
 from universalchess.players.lichess.hosts import (
     HOST_DEV,
@@ -23,7 +25,6 @@ from universalchess.players.lichess.hosts import (
     get_host,
     parse_credential_id,
 )
-import pytest
 
 
 def test_shipped_hosts_are_org_and_dev():

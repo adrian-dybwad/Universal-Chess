@@ -22,7 +22,6 @@ import universalchess.players.settings as settings_mod
 from universalchess.players.settings import GameSettings
 from universalchess.state.time_control import DelayMode, build_time_control
 
-
 # Each row: (attribute, default) -- the fresh-install defaults. The empty preset
 # means build_time_control falls back to the legacy minutes, and time_control
 # now defaults to 5 (a real timed clock) rather than 0/untimed: untimed is

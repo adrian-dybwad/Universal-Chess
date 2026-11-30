@@ -21,12 +21,11 @@ How a regression manifests:
 import unittest
 from concurrent.futures import Future
 
-
 from PIL import Image
 
-from universalchess.services.chromecast import compose_epaper_rgb
 from universalchess.epaper.framework.manager import Manager
 from universalchess.epaper.framework.waveshare.panel_models import PanelDriver
+from universalchess.services.chromecast import compose_epaper_rgb
 
 RED = (220, 0, 0)
 BLACK = (0, 0, 0)

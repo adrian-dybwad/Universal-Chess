@@ -5,11 +5,13 @@ and an updateable message at the bottom.
 """
 
 import threading
-from PIL import Image
-from .framework.widget import Widget
-from .text import TextWidget, Justify, Overflow
-from .status_bar import STATUS_BAR_HEIGHT
 from typing import Callable, Optional, Tuple
+
+from PIL import Image
+
+from .framework.widget import Widget
+from .status_bar import STATUS_BAR_HEIGHT
+from .text import Justify, Overflow, TextWidget
 
 try:
     from universalchess.board.logging import log
@@ -320,6 +322,7 @@ class SplashScreen(Widget):
         are tearing down, so the last polled value is what should be shown.
         """
         from universalchess.state import get_system
+
         from .battery import render_battery
 
         state = get_system()

@@ -8,9 +8,11 @@ it once pairing completes or is cancelled.
 """
 
 from PIL import Image, ImageDraw
-from .framework.widget import Widget
+
 from universalchess.i18n import t
 from universalchess.resources import get_font
+
+from .framework.widget import Widget
 
 try:
     from universalchess.board.logging import log

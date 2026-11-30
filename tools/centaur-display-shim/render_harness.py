@@ -21,12 +21,12 @@ import sys
 import time
 
 from universalchess.epaper.framework.manager import Manager
-from universalchess.epaper.framework.waveshare.epd2in9d import EPD
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
+from universalchess.epaper.framework.waveshare.epd2in9d import EPD
 from universalchess.services.centaur_display import (
+    DEFAULT_SOCKET_PATH,
     CentaurDisplayGateway,
     ThreadedGatewayServer,
-    DEFAULT_SOCKET_PATH,
 )
 
 CENTAUR_DIR = "/home/pi/centaur"

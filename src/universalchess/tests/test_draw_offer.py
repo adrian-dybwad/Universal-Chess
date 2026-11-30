@@ -20,9 +20,9 @@ from types import SimpleNamespace
 import chess
 import chess.engine
 
-from universalchess.players.engine import EnginePlayer
-from universalchess.players import PlayerType
 from universalchess.managers.game.draw_offer import opponent_accepts_draw
+from universalchess.players import PlayerType
+from universalchess.players.engine import EnginePlayer
 
 
 class _AnalyseHandle:

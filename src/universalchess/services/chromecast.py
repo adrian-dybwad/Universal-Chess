@@ -227,6 +227,7 @@ class _DeviceStream:
         """Connect to this device and keep the stream alive until stopped."""
         try:
             import pychromecast
+
             from universalchess.board import network
         except ImportError as e:
             log.error(f"[ChromecastService] Missing dependency: {e}")

@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import sys
 import threading
-from typing import Callable, Optional
 from collections.abc import Iterable
+from typing import Callable, Optional
 
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,

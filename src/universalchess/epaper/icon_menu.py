@@ -4,13 +4,15 @@ A menu composed of IconButtonWidget items with keyboard navigation.
 Supports callbacks for selection and external key event routing.
 """
 
+import threading
+from dataclasses import dataclass
+from typing import Callable, List, Optional
+
 from PIL import Image
+
 from .framework.widget import Widget
 from .icon_button import IconButtonWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
-from typing import Optional, Callable, List
-from dataclasses import dataclass
-import threading
 
 try:
     from universalchess.board.logging import log

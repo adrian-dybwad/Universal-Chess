@@ -8,11 +8,11 @@ panel, a needless regeneration, or a missing corrective note).
 
 import pytest
 
-from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
 from universalchess.managers.game.coach_generation import (
     _FALLBACK_STATEMENT,
     generate_validated_statement,
 )
+from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
 
 # After 1.e4 c5, white to move; d4 is empty so "cxd4" is illegal here and after d3.
 FEN_AFTER_1E4_C5 = "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2"

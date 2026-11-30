@@ -13,9 +13,7 @@ would spam the AI service (cost/latency), coach the wrong move, or block the
 display thread.
 """
 
-from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
 from universalchess.managers.game.coach_coordinator import (
-    CoachCoordinator,
     AUTH_TEXT,
     ERROR_TEXT,
     LOADING_TEXT,
@@ -23,8 +21,9 @@ from universalchess.managers.game.coach_coordinator import (
     QUOTA_TEXT,
     RATE_LIMIT_TEXT,
     UNAVAILABLE_TEXT,
+    CoachCoordinator,
 )
-
+from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
 
 GAME_ID = 7
 CONFIGURED = CoachConfig(provider="openai", api_key="k")

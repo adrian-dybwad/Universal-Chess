@@ -22,7 +22,6 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-
 from universalchess.epaper.framework.waveshare import epdconfig
 
 

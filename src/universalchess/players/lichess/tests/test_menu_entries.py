@@ -13,8 +13,8 @@ activated.
 
 from unittest.mock import MagicMock
 
-from universalchess.menus.catalog.loader import load_catalog
 from universalchess.managers.menu import MenuSelection
+from universalchess.menus.catalog.loader import load_catalog
 from universalchess.players.lichess.lobby import (
     ACCOUNTS_MENU_KEY,
     DEFAULT_ACCOUNT_MENU_KEY,

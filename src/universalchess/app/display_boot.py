@@ -236,8 +236,8 @@ def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
     shows no screen until this boot draws one, never an earlier one.
 
     """
-    from universalchess.board import hardware_info
     from universalchess.board import display_selection as ds
+    from universalchess.board import hardware_info
     from universalchess.services.chromecast import discard_epaper_jpg
 
     discard_epaper_jpg()

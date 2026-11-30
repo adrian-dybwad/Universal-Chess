@@ -21,13 +21,12 @@ Requirements:
 """
 
 import argparse
-import socket
 import logging
+import socket
 import subprocess  # nosec B404 - fixed hcitool/sdptool argv lists only
 import time
 from dataclasses import dataclass, field
 from typing import Optional
-
 
 # RFCOMM constants
 DEFAULT_CHANNEL = 1

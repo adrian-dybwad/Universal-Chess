@@ -33,8 +33,8 @@ import importlib
 import importlib.util
 import os
 import pkgutil
-from typing import Callable, Dict, List, Optional, Tuple
 from collections.abc import Mapping
+from typing import Callable, Dict, List, Optional, Tuple
 
 from universalchess.coaches.base import Coach, CoachingSituation, MoveContext
 

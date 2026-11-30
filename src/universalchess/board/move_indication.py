@@ -14,8 +14,8 @@ say which piece a pawn promotes to. Pure functions only; callers decide what to 
 with the result.
 """
 
-from typing import Callable, List, Set
 from collections.abc import Hashable, Iterable
+from typing import Callable, List, Set
 
 import chess
 

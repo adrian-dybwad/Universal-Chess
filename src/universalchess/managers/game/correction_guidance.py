@@ -11,15 +11,15 @@ It is intentionally independent from GameManager so it can be tested in isolatio
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional, Tuple
 from collections.abc import Sequence
+from typing import Callable, List, Optional, Tuple
 
 import chess
 
 from universalchess.board.logging import log
 from universalchess.utils.led import LedCallbacks
 
-from .move_state import CENTER_SQUARES, BOARD_WIDTH
+from .move_state import BOARD_WIDTH, CENTER_SQUARES
 
 
 def compute_state_deltas(

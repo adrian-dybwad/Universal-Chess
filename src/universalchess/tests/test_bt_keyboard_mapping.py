@@ -18,9 +18,9 @@ whose mapping drifted, isolating it from unrelated breakage.
 import pytest
 
 from universalchess.managers.bt_keyboard import (
-    map_button_keycode,
-    keycode_to_char,
     format_passkey,
+    keycode_to_char,
+    map_button_keycode,
 )
 
 # Linux input-event keycodes (from <linux/input-event-codes.h>). Hard-coded

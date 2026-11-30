@@ -8,7 +8,7 @@ just tracks time remaining for the countdown.
 """
 
 import time
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
 from universalchess.state.time_control import DelayMode, TimeControl
 from universalchess.utils.observers import notify_observers

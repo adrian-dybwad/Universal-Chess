@@ -8,10 +8,8 @@ formatting it reuses. The board's ``system_telemetry`` provider returns
 rows" so the menu never crashes.
 """
 
-from typing import Optional, List
+from typing import List, Optional
 
-from universalchess.menus.engine import MenuRow
-from universalchess.i18n import t
 from universalchess.board.system_info import (
     SystemInfo,
     format_gibibytes,
@@ -19,6 +17,8 @@ from universalchess.board.system_info import (
     format_temperature_celsius,
     format_uptime,
 )
+from universalchess.i18n import t
+from universalchess.menus.engine import MenuRow
 
 
 def build_system_info_entries(system_info: Optional[SystemInfo]) -> List[MenuRow]:

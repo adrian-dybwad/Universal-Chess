@@ -793,8 +793,8 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(monkeypatch):
     from types import SimpleNamespace
 
     from universalchess.managers.menu import MenuSelection
-    from universalchess.players.lichess import lobby as lobby_mod
     from universalchess.menus.catalog.loader import load_catalog
+    from universalchess.players.lichess import lobby as lobby_mod
     from universalchess.players.lichess.lobby import handle_lichess_menu
 
     helps = []

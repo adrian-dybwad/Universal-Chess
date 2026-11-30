@@ -4,7 +4,7 @@ Manages switching between LocalController and RemoteController.
 Only one controller is active at a time.
 """
 
-from typing import TYPE_CHECKING, Optional, Callable
+from typing import TYPE_CHECKING, Callable, Optional
 
 try:
     from universalchess.board.logging import log

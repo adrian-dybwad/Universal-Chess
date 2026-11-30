@@ -10,13 +10,15 @@ Usage:
     result = keyboard.wait_for_input()  # Returns password string or None
 """
 
-from PIL import Image, ImageDraw
-from .framework.widget import Widget
-from typing import Optional, Callable
 import threading
+from typing import Callable, Optional
+
+from PIL import Image, ImageDraw
 
 from universalchess.i18n import t
 from universalchess.resources import get_font
+
+from .framework.widget import Widget
 
 try:
     from universalchess.board.logging import log

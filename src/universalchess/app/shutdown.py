@@ -12,8 +12,8 @@ from __future__ import annotations
 import functools
 import logging
 import time
-from typing import Any, Callable, List, Optional, Tuple
 from collections.abc import Sequence
+from typing import Any, Callable, List, Optional, Tuple
 
 log = logging.getLogger(__name__)
 

@@ -5,8 +5,9 @@ chess engine, or Lichess opponent). The physical board is the primary
 input for human moves.
 """
 
+from typing import TYPE_CHECKING, Callable, Optional
+
 import chess
-from typing import TYPE_CHECKING, Optional, Callable
 
 try:
     from universalchess.board.logging import log
@@ -18,10 +19,10 @@ except ImportError:
 from .base import GameController
 
 if TYPE_CHECKING:
+    from universalchess.assistants import Suggestion
+    from universalchess.managers.assistant import AssistantManager
     from universalchess.managers.game import GameManager
     from universalchess.players import PlayerManager
-    from universalchess.managers.assistant import AssistantManager
-    from universalchess.assistants import Suggestion
 
 
 class LocalController(GameController):
@@ -311,13 +312,13 @@ class LocalController(GameController):
         DisplayManager - no manual update calls needed here.
         """
         try:
+            from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
             from universalchess.managers.game import (
+                EVENT_BLACK_TURN,
                 EVENT_NEW_GAME,
                 EVENT_WHITE_TURN,
-                EVENT_BLACK_TURN,
             )
-            from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
-            from universalchess.players.hand_brain import HandBrainPlayer, HandBrainMode
+            from universalchess.players.hand_brain import HandBrainMode, HandBrainPlayer
 
             log.debug(f"[LocalController] _on_game_event: {event}")
 

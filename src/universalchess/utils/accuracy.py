@@ -23,9 +23,9 @@ White-perspective eval down) is credited to Black rather than penalised.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
-from collections.abc import Sequence
 
 # Logistic win-probability model over centipawns and the accuracy curve fitted
 # to it (Lichess' published constants). ``win_percent`` maps a centipawn eval to

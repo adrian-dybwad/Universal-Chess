@@ -27,11 +27,11 @@ from PIL import Image, ImageChops
 
 from universalchess.epaper.framework.waveshare.epd2in9d import pack_image_to_buffer
 from universalchess.services.centaur_display import (
-    CentaurDisplayDecoder,
-    UC8151D_PROFILE,
-    SSD1680_PROFILE,
-    PANEL_WIDTH,
     PANEL_HEIGHT,
+    PANEL_WIDTH,
+    SSD1680_PROFILE,
+    UC8151D_PROFILE,
+    CentaurDisplayDecoder,
 )
 
 # DC line semantics on the SPI bus: low = command byte, high = data byte.

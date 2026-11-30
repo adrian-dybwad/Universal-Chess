@@ -1,6 +1,7 @@
 """Bouncing ball widget for demo purposes."""
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 

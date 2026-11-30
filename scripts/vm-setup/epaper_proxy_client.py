@@ -4,12 +4,12 @@ Runs on VM, intercepts epaper display calls and forwards to Pi server.
 This replaces the epaper driver in the VM environment.
 """
 
-import contextlib
-import socket
-import sys
-import signal
-import struct
 import argparse
+import contextlib
+import signal
+import socket
+import struct
+import sys
 import time
 
 PROXY_PORT = 8889

@@ -13,15 +13,14 @@ import time
 import pytest
 from PIL import Image
 
-
 from universalchess.epaper.help_dialog import (
     HelpDialogWidget,
 )
-from universalchess.i18n import t
 from universalchess.epaper.icon_menu import (
     IconMenuEntry,
     IconMenuWidget,
 )
+from universalchess.i18n import t
 from universalchess.managers.menu import MenuManager
 from universalchess.menus.catalog.loader import (
     get_localized_catalog,

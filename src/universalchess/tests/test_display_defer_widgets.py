@@ -14,8 +14,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.services.chess_clock import ChessClockService
+from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.time_control import TimeControl
 
 

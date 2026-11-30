@@ -16,13 +16,13 @@ Notes:
 
 """
 
-import contextlib
 import argparse
+import contextlib
 import sys
-import time
 import threading
-from typing import Optional, Tuple, List
+import time
 from datetime import datetime
+from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial

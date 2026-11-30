@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import unittest
-from unittest.mock import patch, MagicMock
 import subprocess
+import unittest
+from unittest.mock import MagicMock, patch
 
 
 class TestRfcommManager(unittest.TestCase):

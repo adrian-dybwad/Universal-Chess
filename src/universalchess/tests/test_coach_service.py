@@ -27,7 +27,6 @@ from universalchess.services.coach import (
     list_models,
 )
 
-
 REQUEST = CoachRequest(
     fen_before="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
     move_text="e4",

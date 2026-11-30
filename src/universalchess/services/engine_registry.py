@@ -19,7 +19,7 @@ import re
 import shutil
 import threading
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Callable
+from typing import Callable, Dict, List, Optional
 
 import chess
 import chess.engine

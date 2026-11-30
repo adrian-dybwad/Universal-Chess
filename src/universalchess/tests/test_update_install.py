@@ -33,11 +33,11 @@ import pytest
 
 import universalchess.services.update_service as us
 from universalchess.services.update_service import (
-    UpdateService,
-    UpdateChannel,
-    ReleaseInfo,
-    INSTALL_UNIT,
     INSTALL_HELPER,
+    INSTALL_UNIT,
+    ReleaseInfo,
+    UpdateChannel,
+    UpdateService,
 )
 
 # The pinned root helper, located relative to the update_service module so the

@@ -21,9 +21,9 @@ install because of a memory-management problem.
 import logging
 import os
 import subprocess  # nosec B404 - runs only the pinned uc-build-memory helper
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Callable, Optional
-from collections.abc import Iterator, Sequence
 
 log = logging.getLogger(__name__)
 

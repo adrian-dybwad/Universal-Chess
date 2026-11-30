@@ -37,9 +37,9 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
-from collections.abc import Iterable, Mapping, Sequence
 
 __all__ = [
     "TERM_SEPARATOR",

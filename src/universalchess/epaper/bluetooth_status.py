@@ -5,10 +5,12 @@ Provides:
 - Widget for displaying Bluetooth connection state in the status bar
 """
 
-from PIL import Image, ImageDraw
-from .framework.widget import Widget
 import subprocess  # nosec B404 - fixed, trusted argv lists (rfkill/hciconfig/bt-admin); no shell, no user input
 from typing import Optional
+
+from PIL import Image, ImageDraw
+
+from .framework.widget import Widget
 
 try:
     from universalchess.board.logging import log
@@ -17,10 +19,9 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
-from universalchess.state import get_system
-from universalchess.state.system import BT_DISABLED, BT_CONNECTED
 from universalchess.paths import BT_ADMIN
-
+from universalchess.state import get_system
+from universalchess.state.system import BT_CONNECTED, BT_DISABLED
 
 # Advertised service names for different protocols
 ADVERTISED_NAMES = {

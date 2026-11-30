@@ -49,11 +49,11 @@ def initialize_resources() -> None:
     for the rest of the session.
     """
     try:
-        from universalchess.resources import ResourceLoader
-        from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
         from universalchess.epaper import chess_board as chess_board_module
-        from universalchess.epaper import splash_screen as splash_screen_module
         from universalchess.epaper import icon_button as icon_button_module
+        from universalchess.epaper import splash_screen as splash_screen_module
+        from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
+        from universalchess.resources import ResourceLoader
 
         # Create resource loader using paths (supports both installed and dev environments)
         loader = ResourceLoader(RESOURCES_DIR, USER_RESOURCES_DIR)

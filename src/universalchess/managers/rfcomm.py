@@ -37,14 +37,15 @@ Usage:
 """
 
 import contextlib
-import time
+import pathlib
+import re
 import select
+import shutil
 import subprocess  # nosec B404 - fixed bluetoothctl / bt-agent argv lists only, never shell or untrusted input
 import threading
-import re
-import shutil
-from typing import Optional, Callable, List, Dict
-import pathlib
+import time
+from typing import Callable, Dict, List, Optional
+
 from universalchess.board.logging import log
 
 try:

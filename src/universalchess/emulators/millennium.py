@@ -9,8 +9,8 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-import time as _t
 import logging as _log_temp
+import time as _t
 
 _logger = _log_temp.getLogger(__name__)
 _s = _t.time()
@@ -29,11 +29,6 @@ from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
 
 _logger.debug(f"[millennium import] events: {(_t.time() - _s) * 1000:.0f}ms")
 
-from universalchess.utils.led import (
-    LED_SPEED_NORMAL,
-    get_led_intensity_from_settings,
-)
-
 import chess
 
 from universalchess.board.move_indication import find_moves_lighting
@@ -41,6 +36,10 @@ from universalchess.emulators.app_leds import (
     AppLedPainter,
     manager_guidance_count,
     manager_guides_board,
+)
+from universalchess.utils.led import (
+    LED_SPEED_NORMAL,
+    get_led_intensity_from_settings,
 )
 
 # LED commands -> Patterns seen from Android chess with an original millennium:

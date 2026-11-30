@@ -20,7 +20,6 @@ import chess
 
 from universalchess.players.lichess.player import LichessPlayer
 
-
 ONGOING = "e2e4 e7e5 g1f3 b8c6"
 
 

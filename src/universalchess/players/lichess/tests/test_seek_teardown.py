@@ -24,6 +24,7 @@ import pytest
 pytest.importorskip("requests")
 berserk = pytest.importorskip("berserk")
 
+from universalchess.players.base import PlayerState  # noqa: E402
 from universalchess.players.lichess.http_session import (  # noqa: E402
     LichessConnection,
     abortable_token_session_class,
@@ -32,7 +33,6 @@ from universalchess.players.lichess.player import (  # noqa: E402
     LichessPlayer,
     LichessPlayerConfig,
 )
-from universalchess.players.base import PlayerState  # noqa: E402
 
 # Measured teardown is ~3 ms; generous enough for a loaded CI box.
 TEARDOWN_DEADLINE_SECONDS = 3.0

@@ -52,7 +52,7 @@ class TestEngineRegistry:
         Expected: Helper function returns same instance as get_instance().
         Reason: Convenience function should behave identically.
         """
-        from universalchess.services.engine_registry import get_engine_registry, EngineRegistry
+        from universalchess.services.engine_registry import EngineRegistry, get_engine_registry
 
         r1 = get_engine_registry()
         r2 = EngineRegistry.get_instance()
@@ -179,6 +179,7 @@ class TestEngineRegistry:
         Reason: UCI engines are stateful, concurrent access would corrupt state.
         """
         import chess
+
         from universalchess.services.engine_registry import get_engine_registry
 
         mock_engine = MagicMock()
@@ -213,6 +214,7 @@ class TestEngineRegistry:
         Reason: Analysis must not run concurrently with other operations.
         """
         import chess
+
         from universalchess.services.engine_registry import get_engine_registry
 
         mock_engine = MagicMock()
@@ -255,6 +257,7 @@ class TestEngineRegistry:
         python-chess would hand callers a list instead of a dict.
         """
         import chess
+
         from universalchess.services.engine_registry import get_engine_registry
 
         mock_engine = MagicMock()
@@ -466,6 +469,7 @@ class TestEngineRegistry:
         (or ponder is False), so the engine never runs a background search.
         """
         import chess
+
         from universalchess.services.engine_registry import get_engine_registry
 
         mock_engine = MagicMock()
@@ -498,6 +502,7 @@ class TestEngineRegistry:
         engine pondering after each move even when the toggle is off.
         """
         import chess
+
         from universalchess.services.engine_registry import get_engine_registry
 
         mock_engine = MagicMock()
@@ -871,8 +876,8 @@ class TestEngineRegistry:
 
         import chess.engine
 
-        from universalchess.services.engine_registry import EngineHandle
         from universalchess.services import syzygy as syzygy_service
+        from universalchess.services.engine_registry import EngineHandle
 
         monkeypatch.setattr(syzygy_service, "is_enabled", lambda: True)
         monkeypatch.setattr(syzygy_service, "is_ready", lambda directory=None: True)

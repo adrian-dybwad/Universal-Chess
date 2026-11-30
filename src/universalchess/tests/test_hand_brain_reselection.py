@@ -12,22 +12,22 @@ Test Scenarios:
 
 from __future__ import annotations
 
+import time
 import unittest
 from unittest.mock import MagicMock
-import time
 
 import chess
 
+from universalchess.players.base import PlayerState
 
 # Import directly from the module file to avoid package __init__ import chain
 # which tries to import LichessPlayer and other modules with hardware dependencies
 from universalchess.players.hand_brain import (
-    HandBrainPlayer,
     HandBrainConfig,
     HandBrainMode,
     HandBrainPhase,
+    HandBrainPlayer,
 )
-from universalchess.players.base import PlayerState
 
 
 class MockEngine:
@@ -128,9 +128,9 @@ class TestReverseModeReselection(unittest.TestCase):
     def _create_player(self):
         """Create a HandBrainPlayer in REVERSE mode with mock engine."""
         from universalchess.players.hand_brain import (
-            HandBrainPlayer,
             HandBrainConfig,
             HandBrainMode,
+            HandBrainPlayer,
         )
 
         config = HandBrainConfig(
@@ -326,9 +326,9 @@ class TestReverseModeReselectionEdgeCases(unittest.TestCase):
     def _create_player(self):
         """Create a HandBrainPlayer in REVERSE mode with mock engine."""
         from universalchess.players.hand_brain import (
-            HandBrainPlayer,
             HandBrainConfig,
             HandBrainMode,
+            HandBrainPlayer,
         )
 
         config = HandBrainConfig(

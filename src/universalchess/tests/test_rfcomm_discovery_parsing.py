@@ -19,7 +19,6 @@ import unittest
 
 from universalchess.managers.rfcomm import RfcommManager
 
-
 # Real capture from `bluetoothctl scan on` on the board (ANSI codes included).
 NEW_LINE = "[\x1b[0;92mNEW\x1b[0m] Device 49:71:2D:41:07:E3 Logi K380\n"
 CHG_RSSI = "[\x1b[0;93mCHG\x1b[0m] Device D7:80:03:90:7D:96 RSSI: 0xffffffab (-85)\n"

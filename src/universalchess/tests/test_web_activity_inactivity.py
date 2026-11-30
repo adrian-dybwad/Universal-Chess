@@ -30,7 +30,6 @@ import pytest
 
 from universalchess.tests.webapp_fixture import configure_for_testing
 
-
 # ---------------------------------------------------------------------------
 # Boundary 1: board.signal_web_activity() sets the event
 # ---------------------------------------------------------------------------

@@ -8,11 +8,14 @@ The widget also triggers LED flashing from the attacking piece to the threatened
 Uses TextWidget for all text rendering.
 """
 
+from typing import TYPE_CHECKING, Callable, Optional
+
 from PIL import Image, ImageDraw
-from .framework.widget import Widget
-from .text import TextWidget, Justify
+
 from universalchess.i18n import t
-from typing import Callable, Optional, TYPE_CHECKING
+
+from .framework.widget import Widget
+from .text import Justify, TextWidget
 
 if TYPE_CHECKING:
     from universalchess.state.chess_game import ChessGameState
@@ -327,6 +330,7 @@ class AlertWidget(Widget):
         as plain centered text.
         """
         from universalchess.resources import get_font
+
         from . import move_render
 
         text = self._hint_text_value

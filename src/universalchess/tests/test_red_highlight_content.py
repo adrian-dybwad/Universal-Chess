@@ -20,9 +20,8 @@ How a regression manifests:
 """
 
 import unittest
-from unittest.mock import MagicMock
 from concurrent.futures import Future
-
+from unittest.mock import MagicMock
 
 from PIL import Image
 
@@ -48,8 +47,8 @@ class ChessBoardRedTests(unittest.TestCase):
     START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
     def _widget(self, fen, flip=False):
-        from universalchess.state.chess_game import reset_chess_game
         from universalchess.epaper.chess_board import ChessBoardWidget
+        from universalchess.state.chess_game import reset_chess_game
 
         # All-white synthetic sprite sheet: piece glyphs are blank, so red shows
         # purely as the per-square cell outline -> deterministic geometry checks.
@@ -102,8 +101,8 @@ class GameOverRedTests(unittest.TestCase):
     """The game-over widget reddens the winner line only once a result is set."""
 
     def _widget(self):
-        from universalchess.state.chess_game import reset_chess_game
         from universalchess.epaper.game_over import GameOverWidget
+        from universalchess.state.chess_game import reset_chess_game
 
         return GameOverWidget(
             0,

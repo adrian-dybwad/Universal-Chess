@@ -25,7 +25,6 @@ from unittest.mock import MagicMock, patch
 from universalchess.connectivity import radio as wifi_radio
 from universalchess.connectivity import wifi
 
-
 IW_LINK_CONNECTED = """Connected to 8a:8c:b5:69:97:82 (on wlan0)
 	SSID: DISPLAY
 	freq: 5745.0

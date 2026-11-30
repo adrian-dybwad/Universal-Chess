@@ -3,16 +3,17 @@
 Runs on VM, creates virtual serial port and forwards to Pi server.
 """
 
+import argparse
 import contextlib
-import serial
+import os
+import signal
 import socket
 import subprocess  # nosec B404  # rewritten from os.system to shell-free subprocess calls below
+import sys
 import threading
 import time
-import sys
-import signal
-import argparse
-import os
+
+import serial
 
 # Configuration
 VIRTUAL_SERIAL_PORT = "/tmp/vm_serial"  # noqa: S108  # nosec B108  # fixed, well-known path the /dev/serial0 symlink and centaur must agree on; not a tempfile

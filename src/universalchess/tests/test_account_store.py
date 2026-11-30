@@ -28,7 +28,6 @@ from universalchess.services.account_store import (
     section_name,
 )
 
-
 LICHESS_TYPE = load_catalog().account_type("lichess")
 
 

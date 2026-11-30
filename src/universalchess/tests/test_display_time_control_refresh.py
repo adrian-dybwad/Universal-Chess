@@ -26,8 +26,8 @@ from unittest.mock import patch
 
 import pytest
 
-from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.services.chess_clock import ChessClockService
+from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.time_control import DelayMode, Stage, TimeControl
 
 

@@ -7,7 +7,7 @@ Widgets observe this state to display status indicators in the status bar.
 """
 
 import logging
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
 log = logging.getLogger(__name__)
 

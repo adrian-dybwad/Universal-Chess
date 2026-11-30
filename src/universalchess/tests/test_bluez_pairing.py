@@ -25,8 +25,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from universalchess.managers.bluez_pairing import (
-    BluezPairingManager,
     _KEYBOARD_PAIR_TIMEOUT_SECONDS,
+    BluezPairingManager,
 )
 
 ADDRESS = "B8:27:EB:67:A8:0E"

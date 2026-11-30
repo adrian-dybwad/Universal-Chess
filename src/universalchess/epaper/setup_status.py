@@ -8,8 +8,9 @@ arranging pieces; the board widget above shows the position as it evolves.
 from PIL import Image, ImageDraw
 
 from universalchess.i18n import t
+
 from .framework.widget import Widget
-from .text import TextWidget, Justify, Overflow
+from .text import Justify, Overflow, TextWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
 

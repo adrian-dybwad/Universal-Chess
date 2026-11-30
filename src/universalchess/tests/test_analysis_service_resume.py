@@ -22,7 +22,6 @@ from universalchess.services.analysis import AnalysisService
 from universalchess.state.analysis import reset_analysis
 from universalchess.state.chess_game import reset_chess_game
 
-
 # Index of the add_to_history flag inside a queued analysis request tuple:
 # (board_copy, fen, add_to_history, time_limit, generation).
 _ADD_TO_HISTORY_INDEX = 2

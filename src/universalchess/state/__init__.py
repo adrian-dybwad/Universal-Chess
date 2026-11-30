@@ -3,12 +3,12 @@
 State objects hold application data with observer patterns for change notifications.
 """
 
-from .chess_game import ChessGameState, get_chess_game
-from .chess_clock import ChessClockState, get_chess_clock
-from .chromecast import ChromecastState, get_chromecast
-from .system import SystemState, get_system
 from .analysis import AnalysisState, get_analysis
+from .chess_clock import ChessClockState, get_chess_clock
+from .chess_game import ChessGameState, get_chess_game
+from .chromecast import ChromecastState, get_chromecast
 from .players import PlayersState, get_players_state
+from .system import SystemState, get_system
 
 __all__ = [
     "AnalysisState",

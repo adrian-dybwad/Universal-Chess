@@ -32,6 +32,9 @@
 import logging
 import time
 from typing import Optional
+
+import numpy as np
+
 from . import epdconfig
 from .frame_codec import Gray4Frame, bw_partial_keeps_gray, gray4_frame, gray4_frame_from_mono
 from .panel_models import PanelDriver, PanelModel
@@ -40,7 +43,6 @@ from .waveform_profiles import (
     WaveformProfile,
     get_profile,
 )
-import numpy as np
 
 log = logging.getLogger(__name__)
 

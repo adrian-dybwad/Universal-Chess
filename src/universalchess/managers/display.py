@@ -17,23 +17,24 @@ Responsibilities:
 
 import threading
 import time
+
 import chess
 import chess.engine
 
 from universalchess.board import board
 from universalchess.board.logging import log
+from universalchess.epaper.text_scale import DEFAULT_TEXT_SIZE, read_text_size
 from universalchess.i18n import t
-from universalchess.services import get_chess_clock_service
-from universalchess.services.engine_registry import get_engine_registry, EngineHandle
-from universalchess.state import get_chess_clock as get_clock_state
-from universalchess.state import get_chess_game
-from universalchess.state.time_control import TimeControl
 from universalchess.managers.game_layout import (
     clock_widget_visible,
     compute_clock_analysis_layout,
 )
+from universalchess.services import get_chess_clock_service
+from universalchess.services.engine_registry import EngineHandle, get_engine_registry
+from universalchess.state import get_chess_clock as get_clock_state
+from universalchess.state import get_chess_game
+from universalchess.state.time_control import TimeControl
 from universalchess.utils.chess_notation import format_move
-from universalchess.epaper.text_scale import DEFAULT_TEXT_SIZE, read_text_size
 
 # Lazy imports for widgets to avoid loading all epaper modules at startup
 _widgets_loaded = False
@@ -61,18 +62,18 @@ def _load_widgets():
         return
 
     from universalchess.epaper import (
-        ChessBoardWidget,
-        GameAnalysisWidget,
-        MoveListWidget,
-        ChessClockWidget,
-        IconMenuWidget,
-        IconMenuEntry,
-        SplashScreen,
         AlertWidget,
+        ChessBoardWidget,
+        ChessClockWidget,
+        GameAnalysisWidget,
+        IconMenuEntry,
+        IconMenuWidget,
+        MoveListWidget,
         SetupStatusWidget,
+        SplashScreen,
     )
-    from universalchess.epaper.game_over import GameOverWidget
     from universalchess.epaper.coach_text import CoachTextWidget
+    from universalchess.epaper.game_over import GameOverWidget
 
     _ChessBoardWidget = ChessBoardWidget
     _GameAnalysisWidget = GameAnalysisWidget
@@ -396,8 +397,8 @@ class DisplayManager:
         No-op if the resource loader is unavailable or the selected sheet cannot
         be loaded (the previously set sprites remain in effect).
         """
-        from universalchess.board.settings import Settings
         from universalchess import resources as resources_module
+        from universalchess.board.settings import Settings
         from universalchess.epaper import chess_board as chess_board_module
 
         loader = resources_module.get_resource_loader()

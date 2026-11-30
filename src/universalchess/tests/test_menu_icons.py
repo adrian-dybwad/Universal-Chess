@@ -13,7 +13,6 @@ from PIL import Image, ImageDraw
 from universalchess.epaper.icon_button import IconButtonWidget
 from universalchess.menus.catalog import load_catalog
 
-
 _ICON_SIZE = 36
 _CANVAS = 48
 

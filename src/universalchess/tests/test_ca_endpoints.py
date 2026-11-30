@@ -20,9 +20,9 @@ pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
 pytest.importorskip("cryptography")
 
-from PIL import Image
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from PIL import Image
 
 import universalchess.db.uri as _uri
 
@@ -595,8 +595,9 @@ class TestLegacyChangeRequests:
         unrecognised connection is named as a certificate, or the check
         connects somewhere other than the board's own 443.
         """
-        from universalchess import tls
         from cryptography import x509
+
+        from universalchess import tls
 
         ssl_dir = bridged_board / tls.SSL_DIR_NAME
 

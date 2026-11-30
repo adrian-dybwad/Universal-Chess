@@ -4,8 +4,9 @@ Tests queue operations, progress callbacks, and queue state management.
 Does not test actual installation (that requires hardware/network).
 """
 
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from universalchess.managers.engine_manager import (
     EngineManager,

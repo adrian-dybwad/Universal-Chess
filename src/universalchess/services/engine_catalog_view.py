@@ -22,9 +22,9 @@ would trade one real problem for another. The endpoint adds them on top of these
 rows. The boundary is what both render, not everything either renders.
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Protocol
-from collections.abc import Mapping, Sequence
 
 from universalchess.managers.engine_manager import (
     arch_unsupported_reason,

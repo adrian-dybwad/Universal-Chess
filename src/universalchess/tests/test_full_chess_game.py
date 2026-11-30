@@ -454,10 +454,9 @@ class TestGameOverWidgetIntegration(unittest.TestCase):
         Expected: Game over observers are notified with correct result.
         Failure: Observers not notified.
         """
-        from universalchess.managers.display import DisplayManager
-
         # Create display manager with mocked init
         import universalchess.managers.display as display_module
+        from universalchess.managers.display import DisplayManager
 
         with (
             patch.object(DisplayManager, "_init_widgets"),

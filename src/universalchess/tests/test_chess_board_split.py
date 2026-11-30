@@ -24,7 +24,6 @@ from unittest.mock import MagicMock
 
 from PIL import Image, ImageDraw
 
-
 TILE = 16
 
 
@@ -84,8 +83,8 @@ def _colorway_sheet():
 
 
 def _widget(fen, sheet, flip=False):
-    from universalchess.state.chess_game import reset_chess_game
     from universalchess.epaper.chess_board import ChessBoardWidget
+    from universalchess.state.chess_game import reset_chess_game
 
     w = ChessBoardWidget(
         0, 0, MagicMock(return_value=Future()), reset_chess_game(), flip=flip, sprites=sheet
@@ -125,7 +124,7 @@ class TestDetectSheetLayout:
     def test_legacy_208x32(self):
         # 13 columns (empty-square + 12 pieces) is the historical baked sheet.
         # Regression: mis-detecting it as SPLIT would draw squares over the art.
-        from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+        from universalchess.epaper.chess_board import SheetMode, detect_sheet_layout
 
         layout = detect_sheet_layout(208, 32)
         assert layout.mode is SheetMode.LEGACY
@@ -136,7 +135,7 @@ class TestDetectSheetLayout:
         # Exactly 12 columns over 2 rows is the split ink/mask sheet.
         # Regression: mis-detecting it as LEGACY would crop a non-existent
         # empty-square column and shift every piece one column left.
-        from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+        from universalchess.epaper.chess_board import SheetMode, detect_sheet_layout
 
         layout = detect_sheet_layout(192, 32)
         assert layout.mode is SheetMode.SPLIT
@@ -146,7 +145,7 @@ class TestDetectSheetLayout:
     def test_single_row_192x16_is_not_split(self):
         # A split sheet needs the mask row; one 16px row cannot be split.
         # Regression: treating it as split would crop the mask past the image.
-        from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+        from universalchess.epaper.chess_board import SheetMode, detect_sheet_layout
 
         assert detect_sheet_layout(192, 16).mode is SheetMode.LEGACY
 
@@ -371,7 +370,7 @@ class TestColorwayLayout:
         # 96x32 WITH alpha is COLORWAY; without alpha it cannot supply a mask, so
         # it falls back to LEGACY. Regression: detecting COLORWAY without alpha
         # would later crash trying to read a non-existent alpha channel.
-        from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+        from universalchess.epaper.chess_board import SheetMode, detect_sheet_layout
 
         assert detect_sheet_layout(96, 32, has_alpha=True).mode is SheetMode.COLORWAY
         assert detect_sheet_layout(96, 32, has_alpha=False).mode is SheetMode.LEGACY
@@ -379,7 +378,7 @@ class TestColorwayLayout:
     def test_colorway_does_not_shadow_split(self):
         # A 12-column sheet stays SPLIT even if it has alpha (only 6 columns is
         # COLORWAY). Regression: over-broad alpha detection would hijack SPLIT.
-        from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+        from universalchess.epaper.chess_board import SheetMode, detect_sheet_layout
 
         assert detect_sheet_layout(192, 32, has_alpha=True).mode is SheetMode.SPLIT
 

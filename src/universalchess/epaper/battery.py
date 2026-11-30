@@ -4,6 +4,7 @@ Observes SystemState for battery level and charger status.
 """
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:

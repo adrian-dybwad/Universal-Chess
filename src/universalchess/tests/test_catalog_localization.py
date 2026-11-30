@@ -17,8 +17,8 @@ from universalchess.menus.catalog import loader
 from universalchess.menus.catalog.loader import (
     get_localized_catalog,
     load_catalog,
-    localize_catalog,
     load_overlay,
+    localize_catalog,
 )
 
 

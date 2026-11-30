@@ -19,8 +19,9 @@
 # This and any other notices must remain intact and unaltered in any
 # distribution, modification, variant, or derivative of this software.
 
-from universalchess.board.settings import Settings
 import pathlib
+
+from universalchess.board.settings import Settings
 
 
 def get_lichess_api():

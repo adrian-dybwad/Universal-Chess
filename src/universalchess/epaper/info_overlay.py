@@ -5,12 +5,14 @@ typically over the analysis widget area. Auto-hides after a
 specified duration or on the next move.
 """
 
-from PIL import Image, ImageDraw
-from .framework.widget import Widget
-from .text import TextWidget, Justify, Overflow
-from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
-import threading
 import logging
+import threading
+
+from PIL import Image, ImageDraw
+
+from .framework.widget import Widget
+from .text import Justify, Overflow, TextWidget
+from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
 log = logging.getLogger(__name__)
 

@@ -17,8 +17,8 @@ from typing import List
 
 from universalchess.board.logging import log
 from universalchess.epaper import SplashScreen
-from universalchess.menus.engine import MenuRow
 from universalchess.i18n import t
+from universalchess.menus.engine import MenuRow
 
 
 def _has_friendly_name(device: dict) -> bool:

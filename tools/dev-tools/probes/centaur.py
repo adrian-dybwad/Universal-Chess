@@ -24,13 +24,13 @@ Notes:
 
 """
 
-import contextlib
 import argparse
+import contextlib
 import sys
-import time
 import threading
+import time
 from dataclasses import dataclass
-from typing import Optional, List, Tuple
+from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial

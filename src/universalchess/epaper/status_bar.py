@@ -1,16 +1,18 @@
 """Status bar widget displaying time, Chromecast, WiFi, Bluetooth, and battery icons."""
 
-from PIL import Image
-from .framework.widget import Widget
-from .clock import ClockWidget
-from .wifi_status import WiFiStatusWidget
-from .bluetooth_status import BluetoothStatusWidget
-from .battery import BatteryWidget
-from .chromecast_status import ChromecastStatusWidget
-from .install_status import InstallStatusWidget
-from .update_status import UpdateStatusWidget
 import os
 from typing import List
+
+from PIL import Image
+
+from .battery import BatteryWidget
+from .bluetooth_status import BluetoothStatusWidget
+from .chromecast_status import ChromecastStatusWidget
+from .clock import ClockWidget
+from .framework.widget import Widget
+from .install_status import InstallStatusWidget
+from .update_status import UpdateStatusWidget
+from .wifi_status import WiFiStatusWidget
 
 # Status bar height constant
 STATUS_BAR_HEIGHT = 16

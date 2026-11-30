@@ -26,16 +26,16 @@ import shlex
 import subprocess  # nosec B404  # subprocess use is intentional; each call runs a fixed ssh/scp argv list with a developer-supplied host, never shell=True
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Dict, List, Optional
-from collections.abc import Sequence
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
 
 from universalchess.managers.engine_manager import (  # noqa: E402
-    ENGINES,
     _BUILD_JOB_MB,
+    ENGINES,
     engine_supports_arch,
 )
 

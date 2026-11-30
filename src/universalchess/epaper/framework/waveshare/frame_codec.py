@@ -16,9 +16,9 @@ Pixel conventions match the drivers that already ship:
   no yellow plane.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Optional, Tuple
-from collections.abc import Sequence
 
 import numpy as np
 

@@ -15,6 +15,7 @@ adapters over these helpers.
 """
 
 from typing import Callable, List, Optional
+
 from universalchess.i18n import t
 
 try:

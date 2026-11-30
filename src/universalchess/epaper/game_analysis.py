@@ -19,11 +19,13 @@ Analysis layout:
   for the quality bar).
 """
 
+from typing import TYPE_CHECKING, Optional, Tuple
+
 from PIL import Image, ImageDraw
-from .framework.widget import Widget
-from typing import Optional, Tuple, TYPE_CHECKING
 
 from universalchess.i18n import t
+
+from .framework.widget import Widget
 
 if TYPE_CHECKING:
     from universalchess.state.analysis import AnalysisState

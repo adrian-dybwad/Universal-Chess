@@ -7,6 +7,7 @@ Displays WiFi signal strength in the status bar:
 """
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:
@@ -17,7 +18,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_system
-from universalchess.state.system import WIFI_DISABLED, WIFI_CONNECTED
+from universalchess.state.system import WIFI_CONNECTED, WIFI_DISABLED
 
 
 class WiFiStatusWidget(Widget):

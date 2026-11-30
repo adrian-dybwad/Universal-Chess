@@ -21,7 +21,6 @@ from PIL import Image, ImageChops
 
 from universalchess.epaper.keyboard import KeyboardWidget
 
-
 # Field index 56 maps to 'a' on page 1 (grid_row 0, grid_col 0 -> rank 8, file a).
 FIELD_LETTER_A = 56
 DISPLAY_SIZE = (128, 296)

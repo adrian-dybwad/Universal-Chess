@@ -315,7 +315,7 @@ class TestRemoteController(unittest.TestCase):
         Expected: client_type should be 'unknown' initially.
         Failure: Wrong initial client type.
         """
-        from universalchess.controllers.remote import RemoteController, CLIENT_UNKNOWN
+        from universalchess.controllers.remote import CLIENT_UNKNOWN, RemoteController
 
         mock_game_manager = MagicMock()
         controller = RemoteController(mock_game_manager)
@@ -341,7 +341,7 @@ class TestRemoteController(unittest.TestCase):
         Expected: Hint should be stored for protocol detection priority.
         Failure: Hint not stored correctly.
         """
-        from universalchess.controllers.remote import RemoteController, CLIENT_MILLENNIUM
+        from universalchess.controllers.remote import CLIENT_MILLENNIUM, RemoteController
 
         mock_game_manager = MagicMock()
         controller = RemoteController(mock_game_manager)
@@ -375,8 +375,8 @@ class TestControllerManager(unittest.TestCase):
         Expected: local_controller should be set after creation.
         Failure: Controller not created correctly.
         """
-        from universalchess.controllers.manager import ControllerManager
         from universalchess.controllers.local import LocalController
+        from universalchess.controllers.manager import ControllerManager
 
         mock_game_manager = MagicMock()
         manager = ControllerManager(mock_game_manager)

@@ -26,63 +26,70 @@
 # Bullseye). Matches the convention used across the rest of the package.
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from flask import (
-    Flask,
-    render_template,
-    Response,
-    request,
-    redirect,
-    send_file,
-    send_from_directory,
-    abort,
-    stream_with_context,
-    url_for,
-    jsonify,
-    current_app,
-)
-from werkzeug.exceptions import NotFound
-from werkzeug.utils import secure_filename
-from universalchess.board import display_settings
-from universalchess.utils.safe_path import safe_under_base
-from universalchess.utils.timeutils import to_utc_iso
-from universalchess.db import models
-from universalchess.paths import get_current_fen, get_current_placement, get_resource_path
-from universalchess.services.game_broadcast import get_subscriber, GameState
-from universalchess.paths import EPAPER_STATIC_JPG, CONFIG_DIR
-from PIL import Image, ImageDraw, UnidentifiedImageError
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select
-from sqlalchemy import delete
-from typing import Callable, Optional
-import hashlib
-import os
-import re
-import time
-import pathlib
-import io
-import functools
-import threading
-import tempfile
+import base64
 import datetime
+import functools
+import hashlib
+import hmac
+import io
+import json
+import os
+import pathlib
+import pwd
+import re
+import subprocess  # nosec B404 - subprocess is only ever invoked with fixed argv lists, never shell=True
+import tempfile
+import threading
+import time
+import urllib.parse
+from dataclasses import asdict, dataclass
+from typing import Callable, Optional
+from xml.sax.saxutils import (
+    escape,  # nosec B406  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml  # saxutils.escape performs output encoding (escaping), not XML parsing
+)
+
 import chess
 import chess.pgn
-from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
-import json
-import urllib.parse
-import base64
-import hmac
-import pwd
-import subprocess  # nosec B404 - subprocess is only ever invoked with fixed argv lists, never shell=True
-from xml.sax.saxutils import escape  # nosec B406  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml  # saxutils.escape performs output encoding (escaping), not XML parsing
+from flask import (
+    Flask,
+    Response,
+    abort,
+    current_app,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    send_from_directory,
+    stream_with_context,
+    url_for,
+)
+from PIL import Image, ImageDraw, UnidentifiedImageError
+from sqlalchemy import delete, select
+from sqlalchemy.orm import sessionmaker
+from werkzeug.exceptions import NotFound
+from werkzeug.utils import secure_filename
 
-from universalchess.web.piece_svg import (
-    get_piece_images,
+from universalchess.board import display_settings
+from universalchess.db import models
+from universalchess.paths import (
+    CONFIG_DIR,
+    EPAPER_STATIC_JPG,
+    get_current_fen,
+    get_current_placement,
+    get_resource_path,
 )
 
 # Shared with the import service so the upload endpoint, the background worker
 # and the installer all stamp the same Event Log category (Settings > System).
 from universalchess.services.centaur_import.events import format_bytes, log_import_event
+from universalchess.services.game_broadcast import GameState, get_subscriber
+from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
+from universalchess.utils.safe_path import safe_under_base
+from universalchess.utils.timeutils import to_utc_iso
+from universalchess.web.piece_svg import (
+    get_piece_images,
+)
 
 # Conditionally import crypt (removed in Python 3.13+, may not be available)
 try:
@@ -2612,8 +2619,9 @@ def getgif(gameid):
 
 def get_all_settings():
     """Read all settings from centaur.ini as a nested dictionary."""
-    from universalchess.board.settings import Settings
     import configparser
+
+    from universalchess.board.settings import Settings
 
     config = configparser.ConfigParser()
     config.read(Settings.configfile)
@@ -2824,8 +2832,9 @@ def save_all_settings(settings_dict, *, broadcast: bool = True):
                    and notify the main process to reload settings.
 
     """
-    from universalchess.board.settings import Settings
     import configparser
+
+    from universalchess.board.settings import Settings
 
     config = configparser.ConfigParser()
     config.read(Settings.configfile)
@@ -2935,10 +2944,9 @@ def _read_coach_config():
     provider.
     """
     from universalchess.board.settings import Settings
+    from universalchess.coaches import registry as coaches
     from universalchess.managers.game import coach_settings
     from universalchess.services.coach import CoachConfig
-
-    from universalchess.coaches import registry as coaches
 
     # Coach credentials are stored per provider (namespaced keys); resolve the
     # active provider's effective key/model/base_url the same way the board does so
@@ -3622,8 +3630,8 @@ def api_get_sprites():
     until the file changes.
     """
     try:
-        from universalchess.resources import ResourceLoader
         from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
+        from universalchess.resources import ResourceLoader
 
         loader = ResourceLoader(RESOURCES_DIR, USER_RESOURCES_DIR)
         return jsonify(sprite_catalog(loader))
@@ -4021,8 +4029,8 @@ def _system_board_action(
 
     """
     try:
-        from universalchess.services.game_broadcast import send_board_command
         from universalchess.services.event_log import log_event
+        from universalchess.services.game_broadcast import send_board_command
 
         sent = send_board_command(command)
         if sent:
@@ -4791,12 +4799,12 @@ def api_set_centaur_engine():
     """
     try:
         from universalchess.services.centaur_engine_proxy.config import (
+            CONFIG_SECTION,
             DEFAULT_ENGINE,
             DEFAULT_LEVEL,
             ENGINE_KEY,
             LEVEL_KEY,
             OPTIONS_KEY,
-            CONFIG_SECTION,
         )
 
         body = request.get_json(silent=True) or {}
@@ -4882,6 +4890,7 @@ def api_system_return_to_universal():
     """
     try:
         import subprocess  # nosec B404 - fixed, trusted commands below, no user input
+
         from universalchess.services.power import CENTAUR_STOP_CMD
 
         # Centaur is a child of universal-chess.service. Once it exits, the
@@ -5220,7 +5229,7 @@ def api_wifi_enable():
     Body: {"enabled": bool}.
     """
     try:
-        from universalchess.epaper.wifi_info import enable_wifi, disable_wifi
+        from universalchess.epaper.wifi_info import disable_wifi, enable_wifi
 
         body = request.get_json(silent=True) or {}
         enabled = bool(body.get("enabled"))
@@ -5527,13 +5536,13 @@ def api_get_sprite_image(sheet):
     be used for path traversal.
     """
     try:
-        from universalchess.resources import ResourceLoader
-        from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
         from universalchess.epaper.chess_board import (
+            compose_preview_strip,
             detect_sheet_layout,
             image_has_alpha,
-            compose_preview_strip,
         )
+        from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
+        from universalchess.resources import ResourceLoader
 
         loader = ResourceLoader(RESOURCES_DIR, USER_RESOURCES_DIR)
         if sheet not in loader.list_chess_sprite_sheets():
@@ -6130,11 +6139,11 @@ def api_get_all_engines():
     """Get full details of all engines for management UI."""
     try:
         from universalchess.managers.engine_manager import (
-            EngineManager,
             ENGINES,
-            get_current_arch,
+            EngineManager,
             canonical_ref,
             documentation_url,
+            get_current_arch,
             host_has_neon,
         )
         from universalchess.services.engine_catalog_view import build_engine_rows
@@ -6354,11 +6363,13 @@ _log_interrupted_centaur_import(_centaur_import_store.reconcile_interrupted())
 # them identically. The engine_manager helpers (arch detection / safe tar
 # extraction) are reused. The names below are module globals so tests can point
 # them at temp locations (mirroring _engine_install_store / CONFIG_DIR).
-from universalchess.managers.engine_manager import get_current_arch, _safe_extract_tar
+from universalchess.managers.engine_manager import _safe_extract_tar, get_current_arch
 from universalchess.services import custom_engines as _custom_engines
 from universalchess.services.custom_engine_registry import (
-    CustomEngine,
     CUSTOM_ENGINE_STORE as _custom_engine_store,
+)
+from universalchess.services.custom_engine_registry import (
+    CustomEngine,
 )
 
 _ENGINES_DIR = ENGINES_DIR
@@ -6411,8 +6422,8 @@ def _download_capped(url: str, cap: int, on_fraction=None):
     oversize. The URL is assumed already validated by
     ``custom_engines.validate_download_url`` (HTTPS, non-private target).
     """
-    import urllib.request
     import urllib.error
+    import urllib.request
 
     fd, tmp_path = tempfile.mkstemp(prefix="engine_dl_")
     out = os.fdopen(fd, "wb")
@@ -6744,7 +6755,7 @@ def api_get_engine_refs(engine_name):
     ``source_installable`` is False.
     """
     try:
-        from universalchess.managers.engine_manager import EngineManager, ENGINES
+        from universalchess.managers.engine_manager import ENGINES, EngineManager
 
         if engine_name not in ENGINES:
             return jsonify({"error": f"Unknown engine: {engine_name}"}), 404
@@ -6952,7 +6963,7 @@ def api_uninstall_engine():
         if not engine_name:
             return jsonify({"success": False, "error": "No engine specified"}), 400
 
-        from universalchess.managers.engine_manager import EngineManager, ENGINES
+        from universalchess.managers.engine_manager import ENGINES, EngineManager
 
         # Custom (operator-added) engines are not in the catalog: remove the
         # binary and the registry entry directly. Checked before the catalog
@@ -7550,7 +7561,7 @@ def api_update_channel_set():
         {"channel": "stable" | "nightly"}
     """
     try:
-        from universalchess.services.update_service import get_update_service, UpdateChannel
+        from universalchess.services.update_service import UpdateChannel, get_update_service
 
         service = get_update_service()
 
@@ -8123,8 +8134,8 @@ def ca_download():
         )
 
     if fmt == "der":
-        from cryptography.x509 import load_pem_x509_certificate
         from cryptography.hazmat.primitives.serialization import Encoding
+        from cryptography.x509 import load_pem_x509_certificate
 
         cert = load_pem_x509_certificate(cert_path.read_bytes())
         cert_der = cert.public_bytes(Encoding.DER)

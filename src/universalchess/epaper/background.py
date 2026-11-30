@@ -5,6 +5,7 @@ This widget provides a full-screen background with configurable shade.
 """
 
 from PIL import Image
+
 from .framework.widget import Widget
 
 try:

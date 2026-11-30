@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Optional
 from collections.abc import Sequence
+from typing import Optional
 
 from universalchess.board.logging import log, setup_logging
 

@@ -9,17 +9,17 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-import serial
-import time
-import queue
+import logging
 import os
+import queue
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Dict, Optional
 from types import SimpleNamespace
+from typing import Dict, Optional
 
-import logging
+import serial
 
 log = logging.getLogger(__name__)
 # log.setLevel(logging.INFO)

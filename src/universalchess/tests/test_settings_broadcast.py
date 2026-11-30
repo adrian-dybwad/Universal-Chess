@@ -35,8 +35,8 @@ try:
 finally:
     Image.open = _orig_image_open
 
-from universalchess.services import game_broadcast  # noqa: E402
 from universalchess.board.settings import Settings  # noqa: E402
+from universalchess.services import game_broadcast  # noqa: E402
 
 
 @pytest.fixture

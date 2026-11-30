@@ -43,11 +43,12 @@ import os
 import signal
 import subprocess  # nosec B404 - used only for fixed btmgmt management commands, never shell/untrusted input
 import threading
+from typing import Callable, Optional
+
 import dbus
-import dbus.service
 import dbus.mainloop.glib
+import dbus.service
 from gi.repository import GLib
-from typing import Optional, Callable
 
 from universalchess.board.logging import log
 from universalchess.paths import BT_ADMIN

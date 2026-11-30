@@ -30,9 +30,9 @@ import logging
 import math
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Callable, Optional
-from collections.abc import Sequence
 
 log = logging.getLogger(__name__)
 

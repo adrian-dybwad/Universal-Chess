@@ -25,28 +25,27 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from universalchess.epaper import Manager
-from universalchess.board.sync_centaur import (
-    SyncCentaur,
-    command,
-    Key,
-    INJECTABLE_KEY_NAMES,
-    DISCOVERY_RETRY_SECONDS,
-    derived_long_press_key,
-    is_key_down_event,
-    wait_for_matching_release,
-    dispatchable_after_poll,
-    WAIT_ABORTED,
-    RELEASE_ALREADY_CONSUMED,
-)
-from pathlib import Path
-from universalchess.board.settings import Settings
-from universalchess.board import centaur
+import threading
 import time
+from pathlib import Path
 from typing import Optional
 
-import threading
-
+from universalchess.board import centaur
 from universalchess.board.logging import log, logging
+from universalchess.board.settings import Settings
+from universalchess.board.sync_centaur import (
+    DISCOVERY_RETRY_SECONDS,
+    INJECTABLE_KEY_NAMES,
+    RELEASE_ALREADY_CONSUMED,
+    WAIT_ABORTED,
+    Key,
+    SyncCentaur,
+    command,
+    derived_long_press_key,
+    dispatchable_after_poll,
+    is_key_down_event,
+    wait_for_matching_release,
+)
 from universalchess.i18n import t
 
 # Inactivity timeout configuration
@@ -405,7 +404,7 @@ def beep(beeptype, event_type: str = None):
 
     """
     try:
-        from universalchess.epaper.sound_settings import should_beep_for, is_sound_enabled
+        from universalchess.epaper.sound_settings import is_sound_enabled, should_beep_for
 
         if event_type:
             # Check both master enable and specific event setting

@@ -10,9 +10,9 @@ and provides a clean API for showing menus and handling results.
 """
 
 import logging
-from enum import Enum, auto
-from typing import List, Callable, Optional, Any, Union
 from dataclasses import dataclass
+from enum import Enum, auto
+from typing import Any, Callable, List, Optional, Union
 
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 from universalchess.epaper.text_scale import read_text_size

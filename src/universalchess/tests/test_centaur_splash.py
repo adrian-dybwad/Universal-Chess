@@ -28,7 +28,6 @@ are asserted to show different messages.
 """
 
 import inspect
-
 from unittest.mock import MagicMock
 
 import pytest
@@ -41,7 +40,6 @@ from universalchess.tests.centaur_translate_fixture import (
     SPLASH,
     fake_translate_handoff,
 )
-
 
 RETURNING_KEY = "splash.returning"
 # The translate-mode start splash, which names the exit gesture, and the plain

@@ -16,9 +16,9 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Callable, Optional
-from collections.abc import Mapping, Sequence
 
 import chess
 import chess.engine

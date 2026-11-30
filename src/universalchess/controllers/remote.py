@@ -5,7 +5,7 @@ controls the game. The physical board becomes a sensor that reports piece
 positions to the app.
 """
 
-from typing import TYPE_CHECKING, Optional, Callable
+from typing import TYPE_CHECKING, Callable, Optional
 
 try:
     from universalchess.board.logging import log
@@ -109,9 +109,9 @@ class RemoteController(GameController):
             force: If True, recreate all emulators even if they exist.
 
         """
+        from universalchess.emulators.chessnut import Chessnut
         from universalchess.emulators.millennium import Millennium
         from universalchess.emulators.pegasus import Pegasus
-        from universalchess.emulators.chessnut import Chessnut
 
         if force or self._millennium is None:
             self._millennium = Millennium(
@@ -189,7 +189,7 @@ class RemoteController(GameController):
         pm = getattr(self._game_manager, "_player_manager", None)
         if pm is not None:
             current = pm.get_player(self._game_manager.chess_board.turn)
-            from universalchess.players.hand_brain import HandBrainPlayer, HandBrainMode
+            from universalchess.players.hand_brain import HandBrainMode, HandBrainPlayer
 
             if isinstance(current, HandBrainPlayer) and current.mode == HandBrainMode.REVERSE:
                 return

@@ -47,8 +47,8 @@ class _DisplayManagerTestBase(unittest.TestCase):
 
         self.game_state = reset_chess_game()
 
-        from universalchess.managers.display import DisplayManager
         import universalchess.managers.display as display_module
+        from universalchess.managers.display import DisplayManager
 
         # _init_widgets touches the e-paper hardware; stub it during construction
         # so the manager builds without a real display. Individual tests install

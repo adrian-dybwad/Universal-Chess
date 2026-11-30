@@ -30,7 +30,6 @@ from universalchess.services.engine_registry import EngineHandle
 from universalchess.state.analysis import reset_analysis
 from universalchess.state.chess_game import reset_chess_game
 
-
 # Mirrors the fields of chess.engine.Option that the derivation reads. A real
 # Option carries more, but only these drive the full-strength values.
 FakeOption = namedtuple("FakeOption", "name type default min max var")

@@ -43,7 +43,6 @@ from universalchess.services.centaur_engine_proxy.options import (
 )
 from universalchess.services.centaur_engine_proxy.tracker import START_FEN
 
-
 # ---------------------------------------------------------------------------
 # Option rewriting (memory-safety floor)
 # ---------------------------------------------------------------------------

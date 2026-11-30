@@ -23,13 +23,13 @@ Requirements:
     pip install bleak
 """
 
-import contextlib
-import asyncio
 import argparse
+import asyncio
+import contextlib
 import sys
 from dataclasses import dataclass, field
-from typing import Optional
 from datetime import datetime
+from typing import Optional
 
 try:
     from bleak import BleakClient, BleakScanner

@@ -17,9 +17,9 @@ How a regression manifests:
 """
 
 import ast
+from collections.abc import Iterator
 from pathlib import Path
 from typing import List
-from collections.abc import Iterator
 
 import pytest
 

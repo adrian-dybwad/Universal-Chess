@@ -2,7 +2,7 @@
 
 import copy
 import re
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
@@ -120,6 +120,7 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
     nothing, so holding its socket open past the answer serves no one.
     """
     from universalchess.services.account_store import ResolvedIdentity
+
     from .hosts import HOST_BY_ID
 
     if not token or token == "tokenhere":  # noqa: S105 # nosec B105 - placeholder sentinel, not a secret
@@ -216,6 +217,7 @@ def build_lichess_seek_menu_entries(rated: bool = False, clock: str = "", color:
     belong with the action they govern. Seek is last and posts the seek.
     """
     from universalchess.menus.catalog.loader import get_catalog
+
     from .match import DEFAULT_LICHESS_CLOCK, DEFAULT_LICHESS_COLOR
 
     clock_key = clock or DEFAULT_LICHESS_CLOCK
@@ -332,6 +334,7 @@ def build_lichess_clock_picker_entries(selected: str):
     Board API clocks plus None for correspondence. Blitz is not listed.
     """
     from universalchess.menus.catalog.loader import get_catalog
+
     from .match import DEFAULT_LICHESS_CLOCK
 
     current = selected or DEFAULT_LICHESS_CLOCK
@@ -377,6 +380,7 @@ def build_lichess_color_picker_entries(selected: str):
     Choices come from the catalog ``lichess_color`` set: Random, White, Black.
     """
     from universalchess.menus.catalog.loader import get_catalog
+
     from .match import DEFAULT_LICHESS_COLOR
 
     current = selected or DEFAULT_LICHESS_COLOR
@@ -457,6 +461,7 @@ def show_lichess_cancelling_splash(panel_manager, timeout: float = 5.0) -> bool:
     """
     from universalchess.board.logging import log
     from universalchess.epaper.splash_screen import SplashScreen, show_fullscreen_splash
+
     from .match import lichess_cancelling_message
 
     message = lichess_cancelling_message()
@@ -481,6 +486,7 @@ def show_lichess_started_splash(panel_manager, human_is_white: bool) -> bool:
     to an empty board between waiting and started. Falls back to a new splash.
     """
     from universalchess.epaper.splash_screen import SplashScreen, show_fullscreen_splash
+
     from .match import lichess_started_message
 
     message = lichess_started_message(human_is_white)
@@ -1122,8 +1128,10 @@ def handle_lichess_menu(
         None otherwise.
 
     """
-    from .player import LichessPlayerConfig as LichessConfig, LichessGameMode
     from universalchess.managers.menu import MenuSelection
+
+    from .player import LichessGameMode
+    from .player import LichessPlayerConfig as LichessConfig
 
     def _player1_color() -> str:
         if player1_color_fn is None:

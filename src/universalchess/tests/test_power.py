@@ -9,7 +9,7 @@ the data-driven System/Power menus that invoke these helpers as actions.
 """
 
 from universalchess.services import power
-from universalchess.services.power import perform_shutdown, perform_reboot
+from universalchess.services.power import perform_reboot, perform_shutdown
 
 
 class _RecordingBoard:

@@ -7,7 +7,7 @@ Widgets observe this state to display evaluation bar and history graph.
 """
 
 import logging
-from typing import Optional, Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from universalchess.utils.accuracy import AccuracySummary, summarize
 

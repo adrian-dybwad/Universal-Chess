@@ -10,7 +10,7 @@ Guards that:
 import base64
 import importlib
 import sys
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 

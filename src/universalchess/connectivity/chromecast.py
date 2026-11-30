@@ -17,11 +17,11 @@ import logging
 from typing import List, Optional
 
 from universalchess.state.chromecast import (
-    STATE_IDLE,
     STATE_CONNECTING,
-    STATE_STREAMING,
-    STATE_RECONNECTING,
     STATE_ERROR,
+    STATE_IDLE,
+    STATE_RECONNECTING,
+    STATE_STREAMING,
 )
 
 _DEFAULT_LOG = logging.getLogger(__name__)

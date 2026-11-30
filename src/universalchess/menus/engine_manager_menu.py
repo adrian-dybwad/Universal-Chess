@@ -22,11 +22,11 @@ compiler still holds open races the build instead of reclaiming finished work.
 import os
 import time
 from concurrent.futures import TimeoutError as RenderTimeoutError
-from typing import Any, Callable, Optional, List, Dict, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from universalchess.epaper import SplashScreen
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
-from universalchess.epaper import SplashScreen
 from universalchess.managers.menu import MenuSelection, is_break_result
 from universalchess.services import install_resume
 from universalchess.services.install_control import get_install_control

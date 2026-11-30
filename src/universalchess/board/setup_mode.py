@@ -18,8 +18,8 @@ using only the squares and the current game FEN. Keeping this pure (no hardware,
 no emulator state) makes the emulator glue thin and the decision unit-testable.
 """
 
-from typing import Set
 from collections.abc import Iterable
+from typing import Set
 
 import chess
 

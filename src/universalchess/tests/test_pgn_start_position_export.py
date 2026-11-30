@@ -12,9 +12,8 @@ The positions endpoint (``/api/games/<id>/positions``) already replays from
 correct while the PGN for the same game was not.
 """
 
-import io
-
 import importlib
+import io
 import sys
 
 import pytest

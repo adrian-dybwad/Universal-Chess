@@ -14,16 +14,16 @@ import os
 import pathlib
 import threading
 from dataclasses import dataclass, field
-from typing import Optional, Dict
+from typing import Dict, Optional
 
 import chess
 import chess.engine
 
 from universalchess.board.logging import log
 from universalchess.services import engine_profiles
-from universalchess.services.engine_registry import get_engine_registry, EngineHandle
-from .base import Player, PlayerConfig, PlayerState, PlayerType
+from universalchess.services.engine_registry import EngineHandle, get_engine_registry
 
+from .base import Player, PlayerConfig, PlayerState, PlayerType
 
 # How many times a failed engine load is retried before the player stays in
 # error. The budget covers one episode of failure and is restored by a

@@ -32,12 +32,12 @@ from universalchess.services.centaur_import import (
 )
 from universalchess.services.centaur_import.events import EVENT_CATEGORY
 from universalchess.services.centaur_import.installer import (
+    _BINARY_SCAN_CHUNK_BYTES,
     ARMHF_SETUP_HELPER,
     DAMAGED_FILESYSTEM_MSG,
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
     MOUNT_HELPER,
     SETTINGS_PARTITION_UNREADABLE_EVENT,
-    _BINARY_SCAN_CHUNK_BYTES,
     _gunzip_to,
     ensure_armhf_support,
     find_settings_dir,

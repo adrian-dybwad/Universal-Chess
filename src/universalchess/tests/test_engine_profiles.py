@@ -29,7 +29,6 @@ import pytest
 from universalchess.services import engine_profiles as ep
 from universalchess.services import profile_labels as pl
 
-
 # A representative probed-style schema: strength controls plus a few advanced
 # options spanning every field type (bool, bounded int, string combo, file combo
 # with a free-text escape hatch, and free text). Mirrors what uci_schema.build_groups

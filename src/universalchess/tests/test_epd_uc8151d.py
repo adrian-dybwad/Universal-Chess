@@ -24,7 +24,6 @@ How a regression manifests:
 import unittest
 from unittest.mock import MagicMock
 
-
 from universalchess.epaper.framework.waveshare import epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 from universalchess.epaper.framework.waveshare.epd2in9d import EPD, RefreshInterrupted

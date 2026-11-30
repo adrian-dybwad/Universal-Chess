@@ -32,14 +32,13 @@ feature correct regardless of those tuned constants.
 import unittest
 from unittest.mock import patch
 
-
 from PIL import Image
 
 from universalchess.epaper.framework.waveshare import epd2in9d
 from universalchess.epaper.framework.waveshare.epd2in9d import (
     EPD,
-    EPD_WIDTH,
     EPD_HEIGHT,
+    EPD_WIDTH,
     UC8151D_BWR_PANEL_SETTING,
     pack_image_to_buffer,
 )

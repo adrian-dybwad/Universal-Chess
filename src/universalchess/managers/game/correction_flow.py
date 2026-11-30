@@ -8,11 +8,12 @@ make the correction subsystem more testable.
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional
 from collections.abc import Sequence
+from typing import Callable, Optional
 
 from universalchess.board.logging import log
 from universalchess.state.chess_game import ChessGameState
+
 from .starting_position import interpret_physical_start
 
 

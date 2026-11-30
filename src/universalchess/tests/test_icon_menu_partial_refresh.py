@@ -17,8 +17,7 @@ This test asserts the update is requested with full=False.
 
 from unittest.mock import MagicMock
 
-
-from universalchess.epaper.icon_menu import IconMenuWidget, IconMenuEntry
+from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 
 
 def _make_menu(update_callback):

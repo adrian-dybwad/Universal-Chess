@@ -13,10 +13,10 @@ Requirements:
     pip install bleak pyobjc-framework-CoreBluetooth
 """
 
-import asyncio
 import argparse
-import sys
+import asyncio
 import logging
+import sys
 from typing import Optional
 
 try:
@@ -27,21 +27,21 @@ except ImportError:
 
 try:
     import objc
-    from Foundation import NSObject, NSRunLoop, NSDate, NSDefaultRunLoopMode, NSData
     from CoreBluetooth import (
-        CBPeripheralManager,
-        CBMutableService,
-        CBMutableCharacteristic,
+        CBUUID,
+        CBAdvertisementDataLocalNameKey,
+        CBAdvertisementDataServiceUUIDsKey,
+        CBAttributePermissionsReadable,
+        CBAttributePermissionsWriteable,
         CBCharacteristicPropertyNotify,
         CBCharacteristicPropertyWrite,
         CBCharacteristicPropertyWriteWithoutResponse,
-        CBAttributePermissionsReadable,
-        CBAttributePermissionsWriteable,
-        CBAdvertisementDataLocalNameKey,
-        CBAdvertisementDataServiceUUIDsKey,
         CBManagerStatePoweredOn,
-        CBUUID,
+        CBMutableCharacteristic,
+        CBMutableService,
+        CBPeripheralManager,
     )
+    from Foundation import NSData, NSDate, NSDefaultRunLoopMode, NSObject, NSRunLoop
 except ImportError:
     print("Error: pyobjc not installed. Run: pip install pyobjc-framework-CoreBluetooth")
     sys.exit(1)

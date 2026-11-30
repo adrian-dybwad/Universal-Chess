@@ -17,6 +17,7 @@ from typing import Optional, Tuple
 import chess
 
 from universalchess.board.logging import log
+
 from .base import Assistant, AssistantConfig, Suggestion
 
 

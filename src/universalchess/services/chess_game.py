@@ -9,6 +9,7 @@ game tree.
 """
 
 from typing import Optional
+
 import chess
 import chess.pgn
 
@@ -19,17 +20,17 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
-from universalchess.state import get_chess_game as get_game_state
-from universalchess.state import get_players_state
-from universalchess.state.players import format_player_label
 from universalchess.paths import write_fen_log
-from universalchess.services.game_broadcast import broadcast_game_state
 from universalchess.services.chess_clock import get_chess_clock_service
+from universalchess.services.game_broadcast import broadcast_game_state
 from universalchess.services.pgn_time import (
     annotate_node_times,
     pgn_time_control_headers,
     pgn_time_control_tag,
 )
+from universalchess.state import get_chess_game as get_game_state
+from universalchess.state import get_players_state
+from universalchess.state.players import format_player_label
 
 
 class ChessGameService:

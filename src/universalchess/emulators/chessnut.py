@@ -18,8 +18,8 @@ Protocol based on official Chessnut eBoards API documentation:
 https://github.com/chessnutech/Chessnut_eBoards
 """
 
-import time as _t
 import logging as _log_temp
+import time as _t
 
 import chess
 
@@ -40,25 +40,23 @@ from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
 
 _logger.debug(f"[chessnut import] events: {(_t.time() - _s) * 1000:.0f}ms")
 
-from universalchess.utils.led import (
-    LED_SPEED_NORMAL,
-    LED_SPEED_FAST,
-    get_led_intensity_from_settings,
+from universalchess.board.setup_mode import (
+    CLASS_SETUP,
+    classify_led_matrix,
+    infer_side_to_move,
+    squares_to_restore_start,
 )
-
+from universalchess.board.setup_tracker import STANDARD_START_PLACEMENT, SetupTracker
 from universalchess.emulators.app_leds import (
     AppLedPainter,
     manager_guidance_count,
     manager_guides_board,
 )
-from universalchess.board.setup_tracker import SetupTracker, STANDARD_START_PLACEMENT
-from universalchess.board.setup_mode import (
-    classify_led_matrix,
-    squares_to_restore_start,
-    infer_side_to_move,
-    CLASS_SETUP,
+from universalchess.utils.led import (
+    LED_SPEED_FAST,
+    LED_SPEED_NORMAL,
+    get_led_intensity_from_settings,
 )
-
 
 # Chessnut Air command bytes
 CMD_INIT = 0x0B  # Init/config (no response)
@@ -995,6 +993,7 @@ class Chessnut:
         This enables seamless handover from standalone play to app-based play.
         """
         import time
+
         import chess
 
         if not self.manager or not hasattr(self.manager, "chess_board"):

@@ -42,18 +42,19 @@ To restore the ttyS0 port, do the following:
 """
 
 import contextlib
-import os
-import stat
-import sys
-import subprocess  # nosec B404 - fixed sudo argv lists from this script only
-import signal
-import time
-import threading
-import pty
 import fcntl
-import serial
+import os
+import pty
+import signal
+import stat
+import subprocess  # nosec B404 - fixed sudo argv lists from this script only
+import sys
+import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime
+
+import serial
 
 DEV = "/dev/ttyS0"
 REAL = f"{DEV}.real"

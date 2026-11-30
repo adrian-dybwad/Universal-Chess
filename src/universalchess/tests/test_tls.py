@@ -24,10 +24,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from universalchess import tls
+from universalchess.tests.tls_fixtures import write_legacy_ca as _write_legacy_ca
 from universalchess.tls import legacy as tls_legacy
 from universalchess.tls.leaf import issue_self_signed_leaf
-from universalchess.tls.manager import CertManager, SIGNER_VERSION
-from universalchess.tests.tls_fixtures import write_legacy_ca as _write_legacy_ca
+from universalchess.tls.manager import SIGNER_VERSION, CertManager
 
 
 def _utc_now():

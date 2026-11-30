@@ -20,8 +20,9 @@ from typing import TYPE_CHECKING, Callable
 
 from PIL import Image
 
-from .framework.widget import Widget
 from universalchess.i18n import t
+
+from .framework.widget import Widget
 from .paged_text import NavigationHint, PagedTextWidget
 from .text import Justify, Overflow, TextWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font

@@ -7,6 +7,7 @@ Displays update availability in the status bar:
 """
 
 from PIL import Image, ImageDraw
+
 from .framework.widget import Widget
 
 try:

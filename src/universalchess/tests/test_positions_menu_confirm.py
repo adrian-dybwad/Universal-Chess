@@ -10,11 +10,10 @@ branches and break propagation are covered without the e-paper or a real game.
 import pytest
 
 from universalchess.menus.positions_menu import (
-    position_unavailable_message,
     handle_positions_menu,
+    position_unavailable_message,
     position_unavailable_with_lichess,
 )
-
 
 POSITIONS = {
     "test": {

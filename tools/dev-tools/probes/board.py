@@ -16,8 +16,8 @@ Usage examples:
 """
 
 import argparse
-import sys
 import os
+import sys
 
 # Import this checkout's package from src/, not an installed copy.
 REPO_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))

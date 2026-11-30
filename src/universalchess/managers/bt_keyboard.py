@@ -44,7 +44,6 @@ from typing import Callable, Optional, Protocol
 
 from universalchess.board.logging import log
 
-
 # ---------------------------------------------------------------------------
 # Pure translation tables (Linux input-event keycodes -> board / characters)
 # ---------------------------------------------------------------------------
@@ -343,9 +342,10 @@ class BluetoothKeyboardManager:
         keyboard paired after startup is picked up without a restart.
         """
         try:
+            from select import select
+
             import evdev
             from evdev import ecodes
-            from select import select
         except ImportError:
             log.warning(
                 "[BTKeyboard] python-evdev not available; Bluetooth keyboard input disabled"

@@ -32,9 +32,9 @@ import os
 import re
 import secrets
 import tempfile
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple, Union
-from collections.abc import Iterable, Mapping
 
 log = logging.getLogger(__name__)
 

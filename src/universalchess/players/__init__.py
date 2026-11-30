@@ -20,19 +20,19 @@
 # See LICENSE.md for details.
 
 from .base import Player, PlayerConfig, PlayerState, PlayerType
-from .human import HumanPlayer, HumanPlayerConfig
 from .engine import EnginePlayer, EnginePlayerConfig, create_engine_player
-from .policy_engine import PolicyEnginePlayer
 from .hand_brain import (
-    HandBrainPlayer,
     HandBrainConfig,
     HandBrainMode,
     HandBrainPhase,
+    HandBrainPlayer,
     create_hand_brain_player,
 )
-from .remote_app import RemoteAppPlayer
+from .human import HumanPlayer, HumanPlayerConfig
 from .manager import PlayerManager
-from .settings import PlayerSettings, GameSettings, AllSettings
+from .policy_engine import PolicyEnginePlayer
+from .remote_app import RemoteAppPlayer
+from .settings import AllSettings, GameSettings, PlayerSettings
 
 __all__ = [
     # Base classes

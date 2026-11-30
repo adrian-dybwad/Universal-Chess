@@ -21,7 +21,6 @@ How a regression manifests:
 import unittest
 from unittest.mock import MagicMock
 
-
 from PIL import Image
 
 from universalchess.app import display_boot
@@ -30,11 +29,9 @@ from universalchess.board.display_selection import DisplayAttempt
 from universalchess.epaper.framework.scheduler import Scheduler
 from universalchess.epaper.framework.waveshare import epd2in9_jd7966x as jd
 from universalchess.epaper.framework.waveshare import epd2in9_ssd1685 as ssd1685
-from universalchess.epaper.framework.waveshare import epdconfig
-from universalchess.epaper.framework.waveshare import frame_codec
+from universalchess.epaper.framework.waveshare import epdconfig, frame_codec
 from universalchess.epaper.framework.waveshare import panel_models as panels
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
-
 
 LOGICAL_BYTES = 128 * 296 // 8
 

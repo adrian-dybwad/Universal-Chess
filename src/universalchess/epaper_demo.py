@@ -3,11 +3,11 @@
 Demonstrates all available widgets including greyscale backgrounds.
 """
 
-import time
+import logging
+import os
 import signal
 import sys
-import os
-import logging
+import time
 
 # Configure logging to show INFO level and above
 logging.basicConfig(
@@ -19,15 +19,15 @@ logging.basicConfig(
 # Add current directory to path to import epaper package
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from epaper import (
-    Manager,
-    StatusBarWidget,
-    TextWidget,
     BallWidget,
+    CheckerboardWidget,
     ChessBoardWidget,
     GameAnalysisWidget,
-    CheckerboardWidget,
-    SplashScreen,
     GameOverWidget,
+    Manager,
+    SplashScreen,
+    StatusBarWidget,
+    TextWidget,
 )
 
 

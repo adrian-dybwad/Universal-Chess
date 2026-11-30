@@ -9,9 +9,8 @@ card, and the PGN, where a wrong label misstates how strong the opponent is.
 
 import pytest
 
-from universalchess.services.engine_profiles import ProfileField
 from universalchess.services import profile_labels as pl
-
+from universalchess.services.engine_profiles import ProfileField
 
 # The schema a UCI_Elo engine (Stockfish-like) probes into: the cap gate, the
 # capped Elo declaring its gate and its unit, a bool, and a display-only option.

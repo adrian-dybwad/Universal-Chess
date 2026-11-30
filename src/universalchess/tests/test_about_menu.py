@@ -19,7 +19,6 @@ from universalchess.board.system_info import (
 )
 from universalchess.menus import about_menu
 
-
 GIB = 1024**3
 
 _SAMPLE_INFO = SystemInfo(

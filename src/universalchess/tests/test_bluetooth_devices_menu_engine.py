@@ -20,8 +20,8 @@ and stale-pairing paths route to their handlers, and the empty list degrades to 
 single non-selectable row.
 """
 
-from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.bluetooth_menu import paired_device_rows
+from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import build_rows, dispatch, dispatch_row
 

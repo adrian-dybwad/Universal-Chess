@@ -13,7 +13,6 @@ import pytest
 
 from universalchess.menus.catalog import CatalogError, MenuCatalog, load_catalog
 
-
 # Minimal valid icon registry reused by the synthetic-catalog tests below.
 _MIN_ICONS = {"version": 1, "icons": {"settings": {"description": "gear"}}}
 

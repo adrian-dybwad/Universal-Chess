@@ -11,17 +11,18 @@ Analysis is off -- those settings only control the eval panel.
 """
 
 import math
-from typing import List, Optional, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from PIL import Image, ImageDraw
 
-from .framework.widget import Widget
-from .text_scale import DEFAULT_TEXT_SIZE, scale_font
 from universalchess.i18n import t
 from universalchess.utils.chess_notation import (
     format_move_history,
     normalize_notation,
 )
+
+from .framework.widget import Widget
+from .text_scale import DEFAULT_TEXT_SIZE, scale_font
 
 if TYPE_CHECKING:
     from universalchess.state.chess_game import ChessGameState

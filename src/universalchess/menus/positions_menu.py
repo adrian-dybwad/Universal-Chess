@@ -1,6 +1,6 @@
 """Positions menu helpers."""
 
-from typing import Dict, List, Callable, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t

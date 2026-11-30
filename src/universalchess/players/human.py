@@ -15,6 +15,7 @@ from typing import Optional
 import chess
 
 from universalchess.board.logging import log
+
 from .base import Player, PlayerConfig, PlayerState, PlayerType
 
 

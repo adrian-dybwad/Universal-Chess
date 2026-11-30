@@ -17,8 +17,8 @@ pure, network-only module with no chess dependency.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
 from collections.abc import Iterable
+from typing import Optional, Tuple
 
 from universalchess.services.coach import DEFAULT_LANGUAGE, CoachRequest
 from universalchess.utils.chess_notation import DEFAULT_NOTATION, format_move

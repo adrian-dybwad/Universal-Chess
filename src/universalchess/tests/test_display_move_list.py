@@ -19,7 +19,6 @@ long-press OK cannot open takeback with analysis off.
 
 from unittest.mock import MagicMock
 
-
 from universalchess.managers.display import DisplayManager
 
 

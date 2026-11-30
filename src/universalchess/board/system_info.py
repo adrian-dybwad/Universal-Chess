@@ -30,7 +30,6 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-
 # psutil.cpu_percent(interval=None) returns 0.0 until it has two samples to
 # compare. A single About-screen / API call must produce a real number, so the
 # default source blocks briefly to take an immediate sample. Kept small because

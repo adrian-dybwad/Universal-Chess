@@ -16,57 +16,62 @@
 # moveCallback feeds back the chess moves made on the board
 # keyCallback feeds back key presses from keys under the display
 
+import inspect
+import sys
 import threading
 import time
-import chess
-import sys
-import inspect
-from typing import Optional
 from collections.abc import Iterable, Sequence
+from typing import Optional
+
+import chess
 
 from universalchess.board import board
 from universalchess.board.logging import log
 from universalchess.board.move_indication import find_indicated_moves
 from universalchess.board.piece_events import piece_events_for_move
+
+# Event constants - used throughout game logic
+from universalchess.managers.events import (
+    EVENT_BLACK_TURN,
+    EVENT_NEW_GAME,
+    EVENT_WHITE_TURN,
+)
+from universalchess.players.base import PlayerType
+from universalchess.services import get_chess_clock_service
+from universalchess.services.analysis import get_analysis_service
+from universalchess.services.game_broadcast import set_pending_move
+from universalchess.services.pgn_time import pgn_time_control_tag
 from universalchess.state import get_chess_game
 from universalchess.state.chess_game import ChessGameState
-from universalchess.services import get_chess_clock_service
-from universalchess.services.game_broadcast import set_pending_move
-from universalchess.players.base import PlayerType
+from universalchess.utils.led import NOOP_LED_CALLBACKS, LedCallbacks
 
+from .correction_flow import handle_field_event_in_correction_mode
+from .correction_guidance import provide_correction_guidance
 from .correction_mode import CorrectionMode
-from universalchess.utils.led import LedCallbacks, NOOP_LED_CALLBACKS
+from .database import (
+    clear_game_result,
+    close_game_db_context,
+    create_game_db_context_if_enabled,
+    delete_last_move,
+    update_game_result,
+)
 from .deferred_imports import (
     _get_linear_sum_assignment,
     _get_models,
     _get_sqlalchemy_select,
 )
-from .correction_guidance import provide_correction_guidance
-from .move_state import (
-    INVALID_SQUARE,
-    MIN_UCI_MOVE_LENGTH,
-    MoveState,
-    BOARD_WIDTH,
-)
-from .task_worker import GameTaskWorker
-from .database import (
-    close_game_db_context,
-    clear_game_result,
-    create_game_db_context_if_enabled,
-    delete_last_move,
-    update_game_result,
-)
+from .field_events import FieldEventContext, process_field_event
 from .move_persistence import (
     persist_move_and_maybe_create_game,
     update_live_clocks,
     update_move_analysis,
 )
-from universalchess.services.analysis import get_analysis_service
-from universalchess.services.pgn_time import pgn_time_control_tag
-from .post_move import handle_game_end, validate_physical_board_after_move
-from .correction_flow import handle_field_event_in_correction_mode
-from .starting_position import interpret_physical_start, is_starting_position_state
-from .field_events import FieldEventContext, process_field_event
+from .move_state import (
+    BOARD_WIDTH,
+    INVALID_SQUARE,
+    MIN_UCI_MOVE_LENGTH,
+    MoveState,
+)
 from .player_moves import (
     PlayerMoveContext,
     check_and_handle_promotion,
@@ -74,14 +79,9 @@ from .player_moves import (
     execute_complete_move,
     on_player_move,
 )
-
-
-# Event constants - used throughout game logic
-from universalchess.managers.events import (
-    EVENT_NEW_GAME,
-    EVENT_BLACK_TURN,
-    EVENT_WHITE_TURN,
-)
+from .post_move import handle_game_end, validate_physical_board_after_move
+from .starting_position import interpret_physical_start, is_starting_position_state
+from .task_worker import GameTaskWorker
 
 # Board constants
 BOARD_SIZE = 64

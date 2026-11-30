@@ -19,8 +19,8 @@ database row has no result yet, so a finished forfeit/resign stays recorded.
 
 from __future__ import annotations
 
-from typing import Callable, Optional
 from collections.abc import Sequence
+from typing import Callable, Optional
 
 from universalchess.state.chess_game import ChessGameState
 

@@ -23,9 +23,8 @@ These tests pin the two mechanisms that close that gap:
 
 import stat
 
-
 from universalchess import paths
-from universalchess.managers.engine_manager import EngineManager, ENGINES
+from universalchess.managers.engine_manager import ENGINES, EngineManager
 
 
 def _make_executable_at(path):

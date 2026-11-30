@@ -17,8 +17,8 @@ twice. An unpaired bounce TICK after the hold must not appear as a tap either.
 """
 
 from universalchess.board.sync_centaur import (
-    Key,
     WAIT_ABORTED,
+    Key,
     dispatchable_after_poll,
     is_key_down_event,
     wait_for_matching_release,

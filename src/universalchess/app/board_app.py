@@ -27,80 +27,24 @@ Usage:
 """
 
 import argparse
-import sys
 import os
-import time
-import threading
 import signal
-from typing import Any, Dict, Optional, List
+import sys
+import threading
+import time
 
-# Initialize display FIRST, before board module is imported
-# This allows showing a splash screen while the board initializes
-from universalchess.board.logging import log
-from universalchess.board.wireless_capability import get_wireless_capability
-from universalchess.i18n import t
-from universalchess.epaper import (
-    SplashScreen,
-    IconMenuWidget,
-    IconMenuEntry,
-    KeyboardWidget,
-    show_fullscreen_splash,
-)
-from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
-from universalchess.menus import (
-    engine_picker_label,
-    _get_players_summary,
-    player_summary,
-    handle_positions_menu,
-    handle_chromecast_menu,
-    wifi_status_icon,
-    wifi_network_rows,
-    AccountView,
-    handle_accounts_menu,
-    run_add_account_flow,
-    mask_token,
-    handle_engine_manager_menu,
-    handle_engine_detail_menu,
-    show_engine_install_progress,
-    reset_all_settings,
-)
-from universalchess.utils.wifi import (
-    scan_wifi_networks,
-    connect_to_wifi,
-    get_wifi_password_from_board,
-)
-from universalchess.utils.positions import (
-    load_positions_config,
-)
-from universalchess.utils.settings_persistence import (
-    MenuContext,
-)
-from universalchess.utils.session_state import (
-    SESSION_STATE_SECTION,
-    VIEW_GAME,
-    VIEW_MENU,
-    VIEW_NONE,
-    VIEW_SETTINGS,
-    SessionSnapshot,
-    plan_startup,
-)
-from universalchess.managers.game.resume_policy import choose_resume_target
-from universalchess.menus.time_control_presets import preset_label, time_control_label
-from universalchess.players.settings import (
-    PLAYER1_SECTION,
-    PLAYER2_SECTION,
-    AllSettings,
-    default_player_name,
-)
+# Slow imports follow, reported on the startup splash the bootstrap put on the
+# panel. Each note is a no-op when this module is imported without one (tests,
+# tooling), which is the point: nothing here touches hardware.
+import time as _import_time
+from typing import Any, Dict, List, Optional
 
 from universalchess.app import startup_splash
 from universalchess.app.bluetooth_plan import plan_bluetooth
-from universalchess.managers.bluetooth_status_state import (
-    TRANSPORT_BLE,
-    TRANSPORT_RFCOMM,
-)
 from universalchess.app.game_runtime import GameRuntime
 from universalchess.app.game_step import GameAction, claim_game_step
+from universalchess.app.key_recovery import KeyRecovery
+from universalchess.app.lifecycle import Lifecycle
 from universalchess.app.menu_step import (
     POSITIONS_MENU_TOKEN,
     MenuAction,
@@ -108,8 +52,6 @@ from universalchess.app.menu_step import (
     claim_menu_step,
     plan_startup_restore,
 )
-from universalchess.app.key_recovery import KeyRecovery
-from universalchess.app.lifecycle import Lifecycle
 from universalchess.app.modals import Modals
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import AppState, Session
@@ -120,10 +62,68 @@ from universalchess.app.shutdown import (
 )
 from universalchess.board import board, display_settings
 
-# Slow imports follow, reported on the startup splash the bootstrap put on the
-# panel. Each note is a no-op when this module is imported without one (tests,
-# tooling), which is the point: nothing here touches hardware.
-import time as _import_time
+# Initialize display FIRST, before board module is imported
+# This allows showing a splash screen while the board initializes
+from universalchess.board.logging import log
+from universalchess.board.wireless_capability import get_wireless_capability
+from universalchess.epaper import (
+    IconMenuEntry,
+    IconMenuWidget,
+    KeyboardWidget,
+    SplashScreen,
+    show_fullscreen_splash,
+)
+from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
+from universalchess.i18n import t
+from universalchess.managers.bluetooth_status_state import (
+    TRANSPORT_BLE,
+    TRANSPORT_RFCOMM,
+)
+from universalchess.managers.game.resume_policy import choose_resume_target
+from universalchess.menus import (
+    AccountView,
+    _get_players_summary,
+    engine_picker_label,
+    handle_accounts_menu,
+    handle_chromecast_menu,
+    handle_engine_detail_menu,
+    handle_engine_manager_menu,
+    handle_positions_menu,
+    mask_token,
+    player_summary,
+    reset_all_settings,
+    run_add_account_flow,
+    show_engine_install_progress,
+    wifi_network_rows,
+    wifi_status_icon,
+)
+from universalchess.menus.time_control_presets import preset_label, time_control_label
+from universalchess.players.settings import (
+    PLAYER1_SECTION,
+    PLAYER2_SECTION,
+    AllSettings,
+    default_player_name,
+)
+from universalchess.utils.positions import (
+    load_positions_config,
+)
+from universalchess.utils.session_state import (
+    SESSION_STATE_SECTION,
+    VIEW_GAME,
+    VIEW_MENU,
+    VIEW_NONE,
+    VIEW_SETTINGS,
+    SessionSnapshot,
+    plan_startup,
+)
+from universalchess.utils.settings_persistence import (
+    MenuContext,
+)
+from universalchess.utils.wifi import (
+    connect_to_wifi,
+    get_wifi_password_from_board,
+    scan_wifi_networks,
+)
 
 _import_start = _import_time.time()
 
@@ -184,23 +184,23 @@ except Exception as e:
 try:
     startup_splash.note("splash.managers")
     log.info("[Startup] Importing managers...")
+    from universalchess.controllers import ControllerManager
     from universalchess.managers import (
-        RfcommManager,
         BleManager,
-        RelayManager,
-        ProtocolManager,
+        ConnectionManager,
         DisplayManager,
         MenuManager,
+        ProtocolManager,
+        RelayManager,
+        RfcommManager,
         WebCommandInterrupt,
+        find_entry_index,
         is_break_result,
         is_play_start,
-        signal_from,
         is_refresh_result,
-        find_entry_index,
-        ConnectionManager,
+        signal_from,
     )
     from universalchess.managers.rfcomm_server import RfcommServer
-    from universalchess.controllers import ControllerManager
 
     log.debug(f"[Import timing] managers: {(_import_time.time() - _import_start) * 1000:.0f}ms")
 except Exception as e:
@@ -219,7 +219,6 @@ DISPLAY_HEIGHT = 296
 
 # Path to original DGT Centaur software (shared with the web UI via paths.py).
 from universalchess.paths import CENTAUR_SOFTWARE
-
 
 # Global state
 # Whether the board keeps running, how it stops, and the teardown guard. See
@@ -417,12 +416,12 @@ def _confirm_pairing_on_board(passkey) -> bool:
         log.warning("[App] Pairing confirm already active; rejecting new request")
         return False
     try:
+        from universalchess.epaper.text_scale import read_text_size
         from universalchess.menus.pairing_confirm import (
+            REJECT_KEY,
             build_pairing_confirm_entries,
             is_pairing_accepted,
-            REJECT_KEY,
         )
-        from universalchess.epaper.text_scale import read_text_size
 
         def make_entry(key, label, icon_name, selectable):
             return IconMenuEntry(key=key, label=label, icon_name=icon_name, selectable=selectable)
@@ -588,8 +587,8 @@ def _broadcast_chromecast_state() -> None:
     process owns. Best-effort; never raises into the observer notification.
     """
     try:
-        from universalchess.state import get_chromecast
         from universalchess.connectivity import chromecast as cast
+        from universalchess.state import get_chromecast
 
         _broadcast_bt_event("chromecast_state", cast.status_payload(get_chromecast()))
     except Exception as e:  # noqa: BLE001 - web mirror is best-effort
@@ -605,8 +604,8 @@ def _broadcast_battery_status() -> None:
     Best-effort; never raises into the observer notification.
     """
     try:
-        from universalchess.state import get_system
         from universalchess.services.game_broadcast import broadcast_battery_status
+        from universalchess.state import get_system
 
         state = get_system()
         broadcast_battery_status(
@@ -628,8 +627,8 @@ def _broadcast_clock_status() -> None:
     notification (a broadcast failure must not disturb the countdown thread).
     """
     try:
-        from universalchess.state import get_chess_clock
         from universalchess.services.game_broadcast import broadcast_clock_status
+        from universalchess.state import get_chess_clock
 
         clock = get_chess_clock()
         broadcast_clock_status(
@@ -674,6 +673,7 @@ def _persist_gap_fill_result(game_db_id: int, result) -> None:
     """
     from sqlalchemy.exc import SQLAlchemyError
     from sqlalchemy.orm import sessionmaker
+
     from universalchess.db import models
     from universalchess.managers.game.move_persistence import update_move_analysis
     from universalchess.services.game_broadcast import broadcast_position_analysed
@@ -708,6 +708,7 @@ def _handle_web_analyze_game(game_id) -> None:
 
     from sqlalchemy.exc import SQLAlchemyError
     from sqlalchemy.orm import sessionmaker
+
     from universalchess.db import models
     from universalchess.services.analysis import get_analysis_service
     from universalchess.services.game_gapfill import GameGapFiller
@@ -1194,6 +1195,7 @@ def _get_incomplete_game() -> Optional[dict]:
     """
     try:
         from sqlalchemy.orm import sessionmaker
+
         from universalchess.db import models
 
         Session = sessionmaker(bind=models.engine)
@@ -1242,6 +1244,7 @@ def _get_game_by_id(game_id: int) -> Optional[dict]:
         return None
     try:
         from sqlalchemy.orm import sessionmaker
+
         from universalchess.db import models
 
         Session = sessionmaker(bind=models.engine)
@@ -1527,6 +1530,7 @@ def _resume_game_by_id(game_id: int) -> bool:
 
     try:
         from sqlalchemy.orm import sessionmaker
+
         from universalchess.db import models
         from universalchess.managers.game.database import reactivate_game_for_resume
 
@@ -1639,7 +1643,8 @@ def _start_from_position(
 
     try:
         import chess
-        from universalchess.managers import EVENT_WHITE_TURN, EVENT_BLACK_TURN
+
+        from universalchess.managers import EVENT_BLACK_TURN, EVENT_WHITE_TURN
 
         log.info(f"[Positions] Loading position: {position_name}")
         log.info(f"[Positions] FEN: {fen}")
@@ -1742,7 +1747,7 @@ def _start_from_position(
                         log.info(
                             f"[Positions] Showing hint LEDs: {hint_move} ({hint_from_sq} -> {hint_to_sq})"
                         )
-                        from universalchess.utils.led import LED_SPEED_SLOW, LED_INTENSITY_DEFAULT
+                        from universalchess.utils.led import LED_INTENSITY_DEFAULT, LED_SPEED_SLOW
 
                         # Use slow speed (hint-style) and standard intensity for position hints
                         board.ledFromTo(
@@ -1821,6 +1826,7 @@ def _play_from_history(
         return False
 
     from sqlalchemy.orm import sessionmaker
+
     from universalchess.db import models
     from universalchess.managers.game.move_persistence import create_game_from_moves
 
@@ -1934,16 +1940,16 @@ def _start_game_mode(
     from universalchess.players.lichess import (
         LichessGameMode,
     )
-    from universalchess.players.lichess.match import (
-        LichessSeekError,
-        lichess_seek_from_settings,
-        START_PLAYING_SPLASH_SECONDS,
-        player1_is_white,
-    )
     from universalchess.players.lichess.lobby import (
         active_lichess_account,
         effective_lichess_players,
         show_lichess_error,
+    )
+    from universalchess.players.lichess.match import (
+        START_PLAYING_SPLASH_SECONDS,
+        LichessSeekError,
+        lichess_seek_from_settings,
+        player1_is_white,
     )
     from universalchess.players.lichess.session import LichessPlaySession
 
@@ -2067,8 +2073,8 @@ def _start_game_mode(
     # queued (each request captures the current limit), so a game starts analysing
     # at the configured depth/time. "quick" (0.3s) is the historical default.
     if analysis_mode:
-        from universalchess.services.analysis import get_analysis_service
         from universalchess.players.settings import analysis_time_seconds
+        from universalchess.services.analysis import get_analysis_service
 
         seconds = analysis_time_seconds(game.analysis_time_preset)
         get_analysis_service().set_time_limit(seconds)
@@ -2549,7 +2555,7 @@ def _start_game_mode(
     _game.display.set_on_resume(game_manager.restore_pending_move_leds)
 
     # Wire up event callback to handle game events
-    from universalchess.managers import EVENT_NEW_GAME, EVENT_WHITE_TURN, EVENT_BLACK_TURN
+    from universalchess.managers import EVENT_BLACK_TURN, EVENT_NEW_GAME, EVENT_WHITE_TURN
 
     _clock_started = False
     game_manager.on_remote_app_session = _on_remote_app_session
@@ -3887,6 +3893,7 @@ def _build_coach_request(ply: int):
     the AI call.
     """
     import chess
+
     from universalchess.coaches import registry as coaches
     from universalchess.coaches.base import MoveContext
     from universalchess.managers.game.coach_request_builder import describe_placement
@@ -3990,11 +3997,12 @@ def _coach_multipv_lines(fen: str, chess960: bool = False):
     if multipv <= 1:
         return ()
 
-    from universalchess.paths import get_engine_path
-    from universalchess.services.engine_registry import get_engine_registry
-    from universalchess.managers.game.coach_request_builder import format_candidate_lines
     import chess
     import chess.engine
+
+    from universalchess.managers.game.coach_request_builder import format_candidate_lines
+    from universalchess.paths import get_engine_path
+    from universalchess.services.engine_registry import get_engine_registry
 
     engine_path = get_engine_path(game.analysis_engine)
     if not engine_path:
@@ -5030,15 +5038,15 @@ def _build_updates_context():
     the imperative, splash-driven update flows.
     """
     from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
-    from universalchess.services.update_service import get_update_service, UpdateChannel
     from universalchess.menus.update_menu import (
+        _show_update_splash,
         check_for_updates_interactive,
         download_update_interactive,
+        find_local_deb_files,
         install_pending_interactive,
         perform_local_deb_install,
-        find_local_deb_files,
-        _show_update_splash,
     )
+    from universalchess.services.update_service import UpdateChannel, get_update_service
 
     svc = get_update_service()
     # Path of the .deb discovered by the Install-Local action, read back by the
@@ -5173,14 +5181,13 @@ def _build_system_context():
     from universalchess import i18n
     from universalchess.menus.board_context import BoardMenuContext
     from universalchess.menus.catalog import loader as catalog_loader
-    from universalchess.services.power import perform_shutdown, perform_reboot
-
     from universalchess.services import (
         language_service,
         system_time_service,
         timezone_service,
         usb_gadget_service,
     )
+    from universalchess.services.power import perform_reboot, perform_shutdown
 
     def system_get(key):
         if key == "sleep_seconds":
@@ -5296,10 +5303,9 @@ def _wifi_status_rows():
     row keeps it in a predictable place across menus. The node's ``key`` is
     ``"Info"`` so this row maps back to it on selection.
     """
-    from universalchess.menus.engine import MenuRow
-    from universalchess.menus.catalog.loader import get_catalog
-
     from universalchess.epaper import wifi_info
+    from universalchess.menus.catalog.loader import get_catalog
+    from universalchess.menus.engine import MenuRow
 
     status = wifi_info.get_wifi_status()
     enabled = bool(status["enabled"])
@@ -5348,9 +5354,8 @@ def _build_wifi_context():
     runs the password keyboard + connect. The scan stays imperative (a slow side
     effect), but the network *list* and its per-item behavior are catalog-driven.
     """
-    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
-
     from universalchess.epaper import wifi_info
+    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
 
     # Last scan result, keyed for the provider/connect action. Cached so the
     # network list redraws (e.g. after a connect attempt) without re-scanning;
@@ -5424,9 +5429,8 @@ def _run_wifi_settings_menu():
     The status callback injects a non-break ``WIFI_REFRESH`` selection; the engine
     loop finds no row for it and redraws, rebuilding the rows from fresh status.
     """
-    from universalchess.menus.board_context import run_engine_menu
-
     from universalchess.epaper import wifi_info
+    from universalchess.menus.board_context import run_engine_menu
 
     def _on_wifi_status_change(status: dict):
         if _menu_manager.active_widget is not None:
@@ -5468,15 +5472,14 @@ def _bluetooth_status_rows():
     The patched-stack (non-stock bluetoothd) warning is not shown here; it lives
     in the web System Information card (see board.hardware_info).
     """
-    from universalchess.menus.engine import MenuRow
-    from universalchess.menus.catalog.loader import get_catalog
-    from universalchess.menus.bluetooth_status_view import bluetooth_status_menu_rows
+    from universalchess.connectivity import bluetooth as _bt_conn
+    from universalchess.epaper import bluetooth_status as bt_status_mod
     from universalchess.managers.bluetooth_status_state import (
         get_bluetooth_status_state,
     )
-    from universalchess.connectivity import bluetooth as _bt_conn
-
-    from universalchess.epaper import bluetooth_status as bt_status_mod
+    from universalchess.menus.bluetooth_status_view import bluetooth_status_menu_rows
+    from universalchess.menus.catalog.loader import get_catalog
+    from universalchess.menus.engine import MenuRow
 
     device_name = _args.device_name if _args else "DGT PEGASUS"
     bt = bt_status_mod.get_bluetooth_status(
@@ -5526,16 +5529,15 @@ def _build_bluetooth_context():
     stays imperative (a continuous discovery scan with on-board passkey display),
     exposed as the ``bluetooth_pair`` action.
     """
-    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
-    from universalchess.menus.bluetooth_menu import (
-        paired_device_rows,
-        keyboard_rows,
-        show_splash,
-        _has_friendly_name,
-    )
     from universalchess.connectivity import bluetooth as _bt_conn
-
     from universalchess.epaper import bluetooth_status as bt_status_mod
+    from universalchess.menus.bluetooth_menu import (
+        _has_friendly_name,
+        keyboard_rows,
+        paired_device_rows,
+        show_splash,
+    )
+    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
 
     # The device the detail screen acts on, set when a list row is selected and
     # mutated in place as connect/disconnect change its state (the loop redraws,
@@ -5801,10 +5803,10 @@ def _run_bluetooth_settings_menu():
     The observer injects a non-break ``BT_REFRESH`` selection; the engine loop
     finds no row for it and redraws, rebuilding the rows from fresh status.
     """
-    from universalchess.menus.board_context import run_engine_menu
     from universalchess.managers.bluetooth_status_state import (
         get_bluetooth_status_state,
     )
+    from universalchess.menus.board_context import run_engine_menu
 
     state = get_bluetooth_status_state()
 
@@ -6007,9 +6009,8 @@ def _handle_accounts_menu():
     Selecting an account offers a confirm-gated Delete. Identity is persisted per
     account, so painting the list needs no network call.
     """
-    from universalchess.menus.catalog import get_catalog
     from universalchess.menus.accounts_menu import choose_account_type
-    from universalchess.services import account_store
+    from universalchess.menus.catalog import get_catalog
     from universalchess.players.lichess.accounts import (
         add_lichess_credential,
         host_id_of,
@@ -6018,6 +6019,7 @@ def _handle_accounts_menu():
     )
     from universalchess.players.lichess.hosts import LICHESS_HOSTS, get_host
     from universalchess.players.lichess.lobby import resolve_lichess_identity, show_lichess_error
+    from universalchess.services import account_store
 
     catalog = get_catalog()
 
@@ -6137,6 +6139,7 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
     """
     import datetime
     import subprocess  # nosec B404 - fixed centaur command, no shell, no user input
+
     from universalchess.services.event_log import centaur_log_path, log_event
     from universalchess.services.power import classify_centaur_exit
 
@@ -6204,6 +6207,7 @@ def _run_centaur():
     # subprocess launches Centaur and stops this service below without a shell;
     # the launch goes through the pinned helper (NOPASSWD on that one path).
     import subprocess  # nosec B404
+
     from universalchess.services.power import (
         CENTAUR_DIRECT_LAUNCH_CMD,
         perform_centaur_handoff,
@@ -6345,23 +6349,24 @@ def _run_centaur_translate():
     time.sleep(1)
 
     import subprocess  # nosec B404
+
     from universalchess.paths import CENTAUR_DISPLAY_SHIM
+    from universalchess.services.centaur_display import (
+        DEFAULT_SOCKET_PATH,
+        CentaurDisplayGateway,
+        ThreadedGatewayServer,
+        render_and_signal,
+    )
+    from universalchess.services.centaur_serial import (
+        SERIAL_HOLD_TIMEOUT_SECONDS,
+        PieceInHandTracker,
+        SerialTap,
+        ThreadedSerialTap,
+    )
     from universalchess.services.power import (
         CENTAUR_STOP_CMD,
         perform_centaur_translate_handoff,
         return_to_universal_chess,
-    )
-    from universalchess.services.centaur_display import (
-        CentaurDisplayGateway,
-        ThreadedGatewayServer,
-        DEFAULT_SOCKET_PATH,
-        render_and_signal,
-    )
-    from universalchess.services.centaur_serial import (
-        SerialTap,
-        ThreadedSerialTap,
-        PieceInHandTracker,
-        SERIAL_HOLD_TIMEOUT_SECONDS,
     )
 
     centaur_dir = os.path.dirname(CENTAUR_SOFTWARE)
@@ -6397,12 +6402,13 @@ def _run_centaur_translate():
     # It is left off by default until relay latency is validated on hardware (the
     # plan's Phase 1), then can be enabled with UC_CENTAUR_SERIAL_WEB_FEEDBACK=1.
     def _publish_pending(pending: Optional[str]) -> None:
+        import chess
+
+        from universalchess.paths import get_current_fen
         from universalchess.services.game_broadcast import (
             broadcast_game_state,
             set_pending_move,
         )
-        from universalchess.paths import get_current_fen
-        import chess
 
         set_pending_move(pending)
         fen = get_current_fen()

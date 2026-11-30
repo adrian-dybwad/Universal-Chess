@@ -18,7 +18,6 @@ from universalchess.epaper.framework.refresh_policy import (
     decide_refresh_action,
 )
 
-
 # Each row: (priority, defer_to_clock, flush_scheduled, expected, why)
 _CASES = [
     # Priority always renders now, regardless of the other flags -- the clock

@@ -32,9 +32,9 @@ import os
 import socket
 import threading
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
 
 try:
     from universalchess.board.logging import log

@@ -1,15 +1,17 @@
 """Refresh scheduler that uses Waveshare DisplayPartial directly."""
 
 import contextlib
-import threading
 import queue
+import threading
 import time
-from typing import Optional
 from concurrent.futures import Future
+from typing import Optional
+
 from PIL import Image
+
 from .framebuffer import FrameBuffer
-from .waveshare.epd2in9d import EPD, RefreshInterrupted
 from .waveshare import epdconfig
+from .waveshare.epd2in9d import EPD, RefreshInterrupted
 
 try:
     from universalchess.board.logging import log

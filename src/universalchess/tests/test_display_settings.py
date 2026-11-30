@@ -93,8 +93,8 @@ def test_both_processes_read_through_this_module():
     anyone noticing. How a regression manifests: a second copy appears and the
     two surfaces disagree about a stored value.
     """
-    from universalchess.app import display_boot
     import universalchess.web.app as webapp
+    from universalchess.app import display_boot
 
     assert display_boot.read_flag is display_settings.read_flag
     assert "display_settings.read_flag" in _source_of(webapp)

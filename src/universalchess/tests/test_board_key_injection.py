@@ -20,10 +20,10 @@ pytest.importorskip("serial")
 
 from universalchess.board import sync_centaur
 from universalchess.board.sync_centaur import (
-    Key,
-    KEY_DOWN_OFFSET,
-    SyncCentaur,
     INJECTED_LONG_PRESS_RELEASE_SECONDS,
+    KEY_DOWN_OFFSET,
+    Key,
+    SyncCentaur,
 )
 
 

@@ -16,17 +16,17 @@ Modules:
 """
 
 from .decoder import (
+    PANEL_HEIGHT,
+    PANEL_WIDTH,
+    SSD1680_PROFILE,
+    UC8151D_PROFILE,
     CentaurDisplayDecoder,
     ControllerProfile,
-    UC8151D_PROFILE,
-    SSD1680_PROFILE,
-    PANEL_WIDTH,
-    PANEL_HEIGHT,
 )
 from .gateway import (
+    DEFAULT_SOCKET_PATH,
     CentaurDisplayGateway,
     ThreadedGatewayServer,
-    DEFAULT_SOCKET_PATH,
     render_and_signal,
 )
 

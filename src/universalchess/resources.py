@@ -18,10 +18,11 @@ Usage:
     widget = SomeWidget(font=font, sprites=sprites)
 """
 
-from PIL import Image, ImageFont
-from typing import Dict, Optional, Tuple
 import logging
 import os
+from typing import Dict, Optional, Tuple
+
+from PIL import Image, ImageFont
 
 from universalchess.utils.safe_path import safe_under_base
 
@@ -266,9 +267,9 @@ class ResourceLoader:
 
         """
         from universalchess.epaper.chess_board import (
+            SheetMode,
             detect_sheet_layout,
             image_has_alpha,
-            SheetMode,
         )
 
         img = None
@@ -336,12 +337,12 @@ class ResourceLoader:
 
         """
         from universalchess.epaper.chess_board import (
-            TILE,
             _PIECE_INDEX,
-            detect_sheet_layout,
-            image_has_alpha,
-            fill_dither_dark,
+            TILE,
             composite_piece,
+            detect_sheet_layout,
+            fill_dither_dark,
+            image_has_alpha,
         )
 
         if piece not in _PIECE_INDEX:

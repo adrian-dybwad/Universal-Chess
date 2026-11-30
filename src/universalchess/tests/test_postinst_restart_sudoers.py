@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from universalchess.services.power import RESTART_UNIVERSAL_CHESS_CMD
 import universalchess.services.update_service as us
+from universalchess.services.power import RESTART_UNIVERSAL_CHESS_CMD
 
 # Repo layout: .../src/universalchess/services/update_service.py
 # -> repo root is four parents up, then packaging/deb-root/DEBIAN/postinst.

@@ -13,15 +13,15 @@ so the rules are verified independently of either platform's renderer.
 import pytest
 
 from universalchess.menus.engine import (
-    MenuRow,
     DispatchOutcome,
-    resolve_label,
-    resolve_icon,
-    is_visible,
-    is_enabled,
+    MenuRow,
     build_rows,
     dispatch,
     dispatch_row,
+    is_enabled,
+    is_visible,
+    resolve_icon,
+    resolve_label,
 )
 
 

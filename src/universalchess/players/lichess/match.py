@@ -11,8 +11,10 @@ selects the API server; lichess.dev is never chosen by a game-level toggle.
 from __future__ import annotations
 
 from dataclasses import dataclass
+
 from universalchess.epaper.orientation import color_is_black
 from universalchess.i18n import t
+
 from .hosts import (
     ACCOUNT_TYPE_LICHESS,
     HOST_BY_ID,
@@ -222,8 +224,8 @@ def lichess_waiting_message(mode, seek=None, *, awaiting_opponent: bool = False)
     load until the other player accepts, and that wait is open-ended, so it
     must not read as a join already under way.
     """
-    from .player import LichessGameMode
     from .hosts import credential_label, get_host, parse_credential_id
+    from .player import LichessGameMode
 
     if mode == LichessGameMode.ONGOING or mode == LichessGameMode.ATTACH:
         headline = t("lichess.waiting.connecting")

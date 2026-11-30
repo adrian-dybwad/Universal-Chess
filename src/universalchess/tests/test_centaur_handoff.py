@@ -20,21 +20,20 @@ The fix has two parts, each pinned here:
    and does not release (or launch) at all when the binary is absent.
 """
 
+import signal
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from universalchess.epaper.framework.manager import Manager
-import signal
-
 from universalchess.services.power import (
     RESTART_UNIVERSAL_CHESS_CMD,
     centaur_direct_mode_enabled,
     classify_centaur_exit,
     perform_centaur_handoff,
     perform_centaur_translate_handoff,
-    restart_exit_code,
     process_exit_code,
+    restart_exit_code,
     return_to_universal_chess,
 )
 

@@ -10,8 +10,9 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
+from typing import TYPE_CHECKING, List, Optional, Tuple
+
 from universalchess.board.logging import log
-from typing import Optional, List, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from universalchess.controllers import ControllerManager

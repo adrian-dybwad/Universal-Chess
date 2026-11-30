@@ -9,12 +9,12 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from universalchess.board import board
-from universalchess.board.logging import log
-from types import SimpleNamespace
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Dict, Optional
 
+from universalchess.board import board
+from universalchess.board.logging import log
 from universalchess.emulators.app_leds import (
     AppLedPainter,
     manager_guidance_count,

@@ -10,12 +10,12 @@ distinguished from the specific behaviour under test.
 """
 
 from universalchess.state.chromecast import (
-    ChromecastState,
-    STATE_IDLE,
     STATE_CONNECTING,
-    STATE_STREAMING,
-    STATE_RECONNECTING,
     STATE_ERROR,
+    STATE_IDLE,
+    STATE_RECONNECTING,
+    STATE_STREAMING,
+    ChromecastState,
 )
 
 

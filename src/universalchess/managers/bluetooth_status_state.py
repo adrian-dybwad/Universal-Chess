@@ -32,6 +32,8 @@ from universalchess.managers.ble_advertising_status import make_status
 from universalchess.managers.bluez_patch_status import (
     heal_label,
     make_progress,
+)
+from universalchess.managers.bluez_patch_status import (
     unknown_status as stack_unknown_status,
 )
 

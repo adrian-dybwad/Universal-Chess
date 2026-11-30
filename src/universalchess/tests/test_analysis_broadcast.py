@@ -31,7 +31,6 @@ from universalchess.services.analysis import (
 from universalchess.state.analysis import reset_analysis
 from universalchess.state.chess_game import reset_chess_game
 
-
 START = chess.STARTING_FEN
 AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"

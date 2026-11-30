@@ -28,9 +28,9 @@ from __future__ import annotations
 import os
 import re
 import struct
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
-from collections.abc import Iterable
 
 from universalchess.paths import CENTAUR_HOME
 from universalchess.services.centaur_import import centaur_app_installed

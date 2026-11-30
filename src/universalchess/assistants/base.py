@@ -15,7 +15,8 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Optional, Callable, List
+from typing import Callable, List, Optional
+
 import chess
 
 

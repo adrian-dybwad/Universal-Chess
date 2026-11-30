@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple
 
 from universalchess.board.settings import Settings
 from universalchess.i18n import t
+from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 from universalchess.services import account_store
 from universalchess.services.account_store import (
     Account,
@@ -21,6 +22,7 @@ from universalchess.services.account_store import (
     list_accounts,
     save_account,
 )
+
 from .hosts import (
     ACCOUNT_TYPE_LICHESS,
     HOST_BY_ID,
@@ -32,8 +34,6 @@ from .hosts import (
     get_host,
     parse_credential_id,
 )
-
-from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 
 _PLAYER_SECTIONS = (PLAYER1_SECTION, PLAYER2_SECTION)
 _LEGACY_USE_DEV = ("1", "true", "yes", "on")

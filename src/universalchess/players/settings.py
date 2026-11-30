@@ -7,8 +7,8 @@ from dataclasses import MISSING, dataclass, field, fields
 from typing import Any, Dict, Optional
 
 from universalchess.managers.game.coach_settings import (
-    BASE_URL_BASE,
     API_KEY_BASE,
+    BASE_URL_BASE,
     MODEL_BASE,
     default_namespaced_settings,
     migrate_legacy,

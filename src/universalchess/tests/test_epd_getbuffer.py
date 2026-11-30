@@ -21,16 +21,15 @@ How a regression manifests:
 
 import unittest
 
-
 from PIL import Image
 
+from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import EPD as EpdSsd1680
+from universalchess.epaper.framework.waveshare.epd2in9d import EPD as EpdV2
 from universalchess.epaper.framework.waveshare.epd2in9d import (
-    EPD_WIDTH,
     EPD_HEIGHT,
+    EPD_WIDTH,
     pack_image_to_buffer,
 )
-from universalchess.epaper.framework.waveshare.epd2in9d import EPD as EpdV2
-from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import EPD as EpdSsd1680
 
 BUFFER_LEN = (EPD_WIDTH // 8) * EPD_HEIGHT  # 4736 bytes for 128x296 @ 1bpp
 

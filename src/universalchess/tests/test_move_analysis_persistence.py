@@ -38,7 +38,6 @@ from universalchess.managers.game.move_persistence import (
 )
 from universalchess.services.analysis import MATE_SCORE_CP, PositionAnalysis
 
-
 FEN_AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 FEN_AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 

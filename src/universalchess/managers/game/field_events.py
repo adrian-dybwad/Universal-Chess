@@ -13,11 +13,11 @@ import chess
 
 from universalchess.board.logging import log
 from universalchess.managers.events import EVENT_LIFT_PIECE, EVENT_PLACE_PIECE
+from universalchess.players.base import PlayerType
 from universalchess.state.chess_game import ChessGameState
 from universalchess.utils.led import LedCallbacks
 
 from .move_state import INVALID_SQUARE
-from universalchess.players.base import PlayerType
 
 
 def find_legal_move_matching_occupancy(

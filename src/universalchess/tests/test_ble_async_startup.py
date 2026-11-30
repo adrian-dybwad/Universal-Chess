@@ -24,7 +24,6 @@ import subprocess
 import threading
 from unittest.mock import MagicMock, patch
 
-
 from universalchess.managers.ble import BleManager
 
 

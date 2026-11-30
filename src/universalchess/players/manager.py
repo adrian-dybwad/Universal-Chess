@@ -9,12 +9,13 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 import chess
 
 from universalchess.board.logging import log
 from universalchess.state.players import get_players_state
+
 from .base import Player, PlayerState, PlayerType
 
 _STARTED_STATES = frozenset({PlayerState.INITIALIZING, PlayerState.READY, PlayerState.THINKING})

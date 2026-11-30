@@ -16,7 +16,6 @@ import pytest
 from universalchess.managers.game import coach_models
 from universalchess.services.coach import CoachConfig, CoachError
 
-
 OPENAI = CoachConfig(provider="openai", api_key="k")
 ANTHROPIC = CoachConfig(provider="anthropic", api_key="k")
 

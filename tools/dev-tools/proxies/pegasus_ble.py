@@ -14,33 +14,32 @@ Usage:
     python3 tools/dev-tools/proxies/pegasus_ble.py --target-address "81163BE5-F389-1690-FE43-0FD6D51B8C04"
 """
 
-import asyncio
 import argparse
-import signal
+import asyncio
 import logging
+import signal
 import sys
-from typing import Optional
 from queue import Queue
-
-from bleak import BleakClient, BleakScanner
+from typing import Optional
 
 # CoreBluetooth imports
 import objc
-from Foundation import NSObject, NSData
+from bleak import BleakClient, BleakScanner
 from CoreBluetooth import (
     CBUUID,
-    CBPeripheralManager,
-    CBMutableService,
-    CBMutableCharacteristic,
+    CBAdvertisementDataLocalNameKey,
+    CBAdvertisementDataServiceUUIDsKey,
+    CBAttributePermissionsReadable,
+    CBAttributePermissionsWriteable,
     CBCharacteristicPropertyNotify,
     CBCharacteristicPropertyWrite,
     CBCharacteristicPropertyWriteWithoutResponse,
-    CBAttributePermissionsWriteable,
-    CBAttributePermissionsReadable,
     CBManagerStatePoweredOn,
-    CBAdvertisementDataServiceUUIDsKey,
-    CBAdvertisementDataLocalNameKey,
+    CBMutableCharacteristic,
+    CBMutableService,
+    CBPeripheralManager,
 )
+from Foundation import NSData, NSObject
 
 # Nordic UART Service UUIDs
 NORDIC_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -285,7 +284,7 @@ class PegasusProxy:
 
         # Wait for powered on - pump run loop to process callbacks
         logger.info("Waiting for Bluetooth to power on...")
-        from Foundation import NSRunLoop, NSDate, NSDefaultRunLoopMode
+        from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
         for _ in range(100):  # 10 second timeout
             if self.delegate.ready:
@@ -336,7 +335,7 @@ class PegasusProxy:
         self.peripheral_manager.addService_(service)
 
         # Pump run loop to process service addition
-        from Foundation import NSRunLoop, NSDate, NSDefaultRunLoopMode
+        from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
         for _ in range(20):
             NSRunLoop.currentRunLoop().runMode_beforeDate_(
@@ -364,7 +363,7 @@ class PegasusProxy:
 
     async def process_commands(self):
         """Process commands from app and forward to Pegasus."""
-        from Foundation import NSRunLoop, NSDate, NSDefaultRunLoopMode
+        from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
         while self.running:
             try:

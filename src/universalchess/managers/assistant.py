@@ -15,17 +15,17 @@
 
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Optional, Callable
+from typing import Callable, Optional
 
 import chess
 
-from universalchess.board.logging import log
 from universalchess.assistants import (
     Assistant,
     Suggestion,
     create_hand_brain_assistant,
     create_hint_assistant,
 )
+from universalchess.board.logging import log
 
 
 class AssistantType(Enum):

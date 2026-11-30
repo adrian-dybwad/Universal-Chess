@@ -21,7 +21,7 @@ import json
 import threading
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Optional, Dict, List, Callable
+from typing import Callable, Dict, List, Optional
 
 import chess
 import chess.engine
@@ -29,9 +29,9 @@ import chess.engine
 from universalchess.board.logging import log
 from universalchess.board.settings import Settings
 from universalchess.services import engine_profiles
-from universalchess.services.engine_registry import get_engine_registry, EngineHandle
-from .base import HelpKeyResult, Player, PlayerConfig, PlayerState, PlayerType
+from universalchess.services.engine_registry import EngineHandle, get_engine_registry
 
+from .base import HelpKeyResult, Player, PlayerConfig, PlayerState, PlayerType
 
 # Settings section and key for root_moves compatibility statistics
 _ROOT_MOVES_STATS_SECTION = "engine_stats"

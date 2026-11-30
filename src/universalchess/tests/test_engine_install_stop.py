@@ -36,8 +36,8 @@ from universalchess.managers.engine_manager import (
     EngineManager,
     InstallCancelled,
 )
-from universalchess.services.engine_install_record import EngineInstallRecordStore
 from universalchess.services.build_progress import ProcessInfo
+from universalchess.services.engine_install_record import EngineInstallRecordStore
 
 # Arasan is pinned at this tag in the catalog; a resumed install must rebuild the
 # same ref it was stopped at, so the reuse tests turn on matching this exactly.

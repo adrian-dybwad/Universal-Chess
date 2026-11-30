@@ -1,7 +1,8 @@
 """Base widget class for ePaper display."""
 
+from typing import TYPE_CHECKING, Callable, Optional
+
 from PIL import Image, ImageChops
-from typing import Optional, TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from .scheduler import Scheduler

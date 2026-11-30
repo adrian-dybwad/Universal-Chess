@@ -13,8 +13,8 @@ FEN. The mapping from a result back to a particular stored game belongs here.
 
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Tuple
 from collections.abc import Sequence
+from typing import Callable, Dict, List, Tuple
 
 import chess
 
@@ -26,7 +26,6 @@ except ImportError:  # pragma: no cover - board logging is absent off-device
     log = logging.getLogger(__name__)
 
 from universalchess.services.analysis import PositionAnalysis
-
 
 # One stored move row as this module consumes it: (move_uci, fen, eval_score).
 # The initial-position row has an empty move; a NULL eval_score means the

@@ -30,9 +30,10 @@ import chess.engine
 
 from universalchess.board.logging import log
 from universalchess.services.derived_engines.policies import Candidate, SelectionContext
-from universalchess.services.derived_engines.spec import DerivedEngineSpec, SPECS
+from universalchess.services.derived_engines.spec import SPECS, DerivedEngineSpec
 from universalchess.services.derived_engines.stockfish import resolve_stockfish_path
 from universalchess.services.engine_registry import EngineHandle
+
 from .engine import EnginePlayer, EnginePlayerConfig
 
 

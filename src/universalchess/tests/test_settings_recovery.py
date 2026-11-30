@@ -24,7 +24,6 @@ import pytest
 
 from universalchess.board.settings import Settings
 
-
 _VALID_DEFAULTS = (
     "[system]\ninactivity_timeout = 900\n\n[sound]\nsound = on\n\n[update]\nchannel = stable\n"
 )

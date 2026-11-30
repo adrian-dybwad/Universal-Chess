@@ -23,6 +23,7 @@ Usage:
 import contextlib
 import threading
 import time
+
 import bluetooth
 
 from universalchess.board.logging import log

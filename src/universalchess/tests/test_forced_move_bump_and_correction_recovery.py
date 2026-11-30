@@ -1,11 +1,11 @@
 from typing import Optional
-
-import chess
 from unittest.mock import Mock
 
+import chess
+
+from universalchess.managers.game.correction_mode import CorrectionMode
 from universalchess.managers.game.field_events import FieldEventContext, process_field_event
 from universalchess.managers.game.move_state import MoveState
-from universalchess.managers.game.correction_mode import CorrectionMode
 
 
 def _piece_presence_state(board: chess.Board) -> bytearray:

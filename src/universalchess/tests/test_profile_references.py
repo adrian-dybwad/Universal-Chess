@@ -19,14 +19,20 @@ import json
 
 import pytest
 
+from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 from universalchess.services import profile_references as pr
 from universalchess.services.centaur_engine_proxy.config import (
     CONFIG_SECTION as CENTAUR_SECTION,
+)
+from universalchess.services.centaur_engine_proxy.config import (
     ENGINE_KEY as CENTAUR_ENGINE_KEY,
+)
+from universalchess.services.centaur_engine_proxy.config import (
     LEVEL_KEY as CENTAUR_LEVEL_KEY,
+)
+from universalchess.services.centaur_engine_proxy.config import (
     OPTIONS_KEY as CENTAUR_OPTIONS_KEY,
 )
-from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 
 ENGINE = "stockfish"
 OTHER_ENGINE = "maia"

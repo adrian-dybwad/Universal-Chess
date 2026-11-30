@@ -17,8 +17,8 @@ Scanning/No-devices placeholders the deleted loop used to show so the screen is
 never blank while discovery runs or after it ends empty.
 """
 
-from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.bluetooth_menu import keyboard_rows
+from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import build_rows, dispatch_row
 

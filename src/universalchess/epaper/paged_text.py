@@ -26,8 +26,8 @@ from typing import Callable
 
 from PIL import Image, ImageDraw
 
-from universalchess.resources import get_font
 from universalchess.i18n import t
+from universalchess.resources import get_font
 
 from .framework.widget import Widget
 from .text import Justify, TextWidget

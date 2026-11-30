@@ -27,7 +27,6 @@ from universalchess.board import hardware_info as hw
 from universalchess.board import profile
 from universalchess.managers import bluez_patch_status
 
-
 # Real kernel-log fragments (trimmed) from the two boards in the investigation.
 # The B0 board's BT init line carries the stepping; the brcmfmac line carries
 # only the bare family -- the parser must prefer the stepping line.

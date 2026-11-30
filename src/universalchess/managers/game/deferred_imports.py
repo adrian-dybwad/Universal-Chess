@@ -54,7 +54,9 @@ def _load_deferred_imports():
         _deferred_models = _models
 
         # Import SQLAlchemy components (should already be loaded by models)
-        from sqlalchemy import create_engine as _create_engine, func as _func, select as _select
+        from sqlalchemy import create_engine as _create_engine
+        from sqlalchemy import func as _func
+        from sqlalchemy import select as _select
         from sqlalchemy.orm import sessionmaker as _sessionmaker
 
         _deferred_sessionmaker = _sessionmaker

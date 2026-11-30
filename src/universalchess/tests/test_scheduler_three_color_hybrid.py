@@ -22,16 +22,15 @@ How a regression manifests:
 """
 
 import unittest
-from unittest.mock import MagicMock
 from concurrent.futures import Future
-
+from unittest.mock import MagicMock
 
 from PIL import Image
 
 from universalchess.epaper.framework.scheduler import Scheduler
 from universalchess.epaper.framework.waveshare.epd2in9d import (
-    EPD_WIDTH,
     EPD_HEIGHT,
+    EPD_WIDTH,
     RefreshInterrupted,
     pack_image_to_buffer,
 )

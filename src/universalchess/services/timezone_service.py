@@ -20,9 +20,9 @@ import logging
 import os
 import subprocess  # nosec B404 - only ever runs a fixed argv list (sudo + pinned helper + validated zone), never shell=True
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable, List, Optional
-from collections.abc import Sequence
 from zoneinfo import available_timezones
 
 from universalchess.board.settings import Settings
