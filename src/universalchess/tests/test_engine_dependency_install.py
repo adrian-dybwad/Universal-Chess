@@ -20,6 +20,27 @@ from universalchess.managers.engine_manager import (
 from universalchess.services.apt_recovery import RecoveryOutcome
 
 
+@pytest.fixture(autouse=True)
+def _forbid_real_processes(monkeypatch):
+    """Fail any test whose install reaches a real process.
+
+    Why this exists: the dependency install moved from ``subprocess.run`` to a
+    streamed ``Popen``, and two tests kept patching only ``run``. They spawned a
+    real ``sudo -n uc-engine-deps build-essential git``, which fails on a host
+    without the helper (so the tests passed by accident) and, on a board that has
+    the helper and a sudo grant, installs packages as root. ``subprocess.run``
+    builds on ``Popen``, so blocking ``Popen`` covers every seam a test forgets.
+
+    How a regression manifests: AssertionError "test spawned a real process"
+    naming the command, instead of the test passing by accident.
+    """
+
+    def forbid(cmd, *args, **kwargs):
+        raise AssertionError(f"test spawned a real process: {cmd}")
+
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.Popen", forbid)
+
+
 def _stub_recovery(monkeypatch, outcome=RecoveryOutcome.PROCEEDED):
     """Replace the dpkg interrupted-transaction recovery with a fixed outcome.
 
@@ -77,28 +98,36 @@ def _is_apt_install(cmd) -> bool:
     )
 
 
-def _record_commands(monkeypatch, manager):
-    """Record every command the install runs, letting only the deps install through.
+def _route_commands(monkeypatch, manager, handle):
+    """Send every command the install runs, through either seam, to ``handle``.
 
     The dependency install streams through ``_run_monitored_command`` so its output
-    can drive the UI; it is no longer a captured ``subprocess.run``. Both seams are
-    intercepted here so "no other command was reached" still means exactly that --
-    watching only one of them would let a clone slip past unnoticed.
+    can drive the UI; other commands (the clone) use ``subprocess.run``. Both are
+    intercepted so a test sees every command: watching one would let the other
+    slip past unnoticed. ``handle(cmd)`` returns the exit status, or raises.
     """
-    seen = []
 
     def fake_monitored(cmd, cwd, on_line, **kwargs):
-        seen.append(cmd)
-        if _is_apt_install(cmd):
-            return 0, ""
-        raise AssertionError(f"build must not proceed past missing deps; ran: {cmd}")
+        return handle(cmd), ""
 
     def fake_run(cmd, **kwargs):
-        seen.append(cmd)
-        raise AssertionError(f"build must not proceed past missing deps; ran: {cmd}")
+        return _FakeProc(returncode=handle(cmd))
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_monitored)
     monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
+
+
+def _record_commands(monkeypatch, manager):
+    """Record every command the install runs, letting only the deps install through."""
+    seen = []
+
+    def handle(cmd):
+        seen.append(cmd)
+        if _is_apt_install(cmd):
+            return 0
+        raise AssertionError(f"build must not proceed past missing deps; ran: {cmd}")
+
+    _route_commands(monkeypatch, manager, handle)
     return seen
 
 
@@ -287,16 +316,14 @@ def test_install_from_source_continues_when_dependencies_present(monkeypatch, tm
 
     reached_clone = {"value": False}
 
-    def fake_run(cmd, **kwargs):
-        if _is_apt_install(cmd):
-            return _FakeProc(returncode=0, stdout="", stderr="")
+    def handle(cmd):
         if isinstance(cmd, list) and cmd[:2] == ["git", "clone"]:
             reached_clone["value"] = True
             # Stop the test here; we only care that the dependency gate passed.
             raise RuntimeError("stop after reaching clone")
-        return _FakeProc(returncode=0)
+        return 0
 
-    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
+    _route_commands(monkeypatch, manager, handle)
     monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: [])
 
     # The fake clone raises this sentinel to stop the build once the dependency
@@ -319,7 +346,7 @@ def test_install_from_source_aborts_with_friendly_message_on_deferred_restart(
     after the restart -- never a console instruction, and never a half-run apt.
 
     How the regression manifests: if the deferred-restart outcome were ignored,
-    execution would fall through to ``sudo apt-get install`` (the sentinel below
+    execution would fall through to the dependency install (the sentinel below
     raises) -- running apt into a transaction that is about to be killed by the
     restart -- and no actionable message would reach the UI.
     """
@@ -328,10 +355,10 @@ def test_install_from_source_aborts_with_friendly_message_on_deferred_restart(
     manager.build_tmp = Path(tmp_path) / "build"
     engine = _make_engine(["build-essential", "git"])
 
-    def fake_run(cmd, **kwargs):
+    def handle(cmd):
         raise AssertionError(f"apt/clone must not run when a restart is imminent; ran: {cmd}")
 
-    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
+    _route_commands(monkeypatch, manager, handle)
 
     result = manager._install_from_source(engine, lambda *a, **k: None)
 
