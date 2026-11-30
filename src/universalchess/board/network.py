@@ -25,80 +25,21 @@
 # This and any other notices must remain intact and unaltered in any
 # distribution, modification, variant, or derivative of this software.
 
-from subprocess import PIPE, Popen, check_output
-import subprocess
-import re
-import time
-import os
-import shlex
-from universalchess.board.logging import log
+
 import socket
 
-def shell_run(rcmd):
-    cmd = shlex.split(rcmd)
-    executable = cmd[0]
-    executable_options=cmd[1:]
-    proc  = Popen(([executable] + executable_options), stdout=PIPE, stderr=PIPE)
-    response = proc.communicate()
-    response_stdout, response_stderr = response[0], response[1]
-    if response_stderr:
-        log.error(response_stderr)
-        return -1
-    else:
-        # log.debug(response_stdout)
-        return response_stdout
+import psutil
 
-def checkInternetSocket(host="8.8.8.8", port=53, timeout=1):
-    try:
-        socket.setdefaulttimeout(timeout)
-        socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect((host, port))
-        return True
-    except socket.error as ex:
-        log.debug(ex)
-        return False
+WIFI_INTERFACE = "wlan0"
+
 
 def check_network():
-    ret = shell_run("ifconfig wlan0").decode("utf-8")
-    reg = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", ret)
-    if reg is None:
-        return False
-    else:
-        return reg.group(1)
+    """Return the board's IPv4 address on wlan0, or False when it has none.
 
-def wps_detect(i=0):
+    Uses ``psutil`` (a package dependency) instead of ``ifconfig``, which comes
+    from ``net-tools`` and is not installed by the package.
     """
-    In case you need to extract MAC address of the router with WPS button
-    pressed to use with wps_connect()
-    """
-    while i < 10:
-        shell_run("wpa_cli -i wlan0 scan")
-        time.sleep(1)
-        wpa = shell_run("wpa_cli -i wlan0 scan_results").decode("UTF-8")
-        network = re.search(r"(([\da-f]{2}:){5}[\da-f]{2})(.*?)\[WPS-PBC\]", wpa)
-        if not (network is None):
-            if network.group(1):
-                return network.group(1)
-        time.sleep(3)
-        i += 1
-
-def wps_connect(network=""):
-    is_network = check_network()
-    log.info("Press WPS button now")
-    log.info("Waiting to connect...")
-    shell_run("wpa_cli -i wlan0 wps_pbc " + network)
-    time.sleep(60)
-    is_network = check_network()
-    # Sometine network is disabled
-    shell_run("wpa_cli -i wlan0 enable_network 0")
-    # Wait dhcp
-    time.sleep(10)
-    if is_network:
-        log.info("Network is up!")
-        return True
-    else:
-        log.info("Network is down")
-
-def wps_disconnect_all():
-    shell_run("wpa_cli -i wlan0 remove_network all")
-    shell_run("wpa_cli -i wlan0 save_config")
-
+    for address in psutil.net_if_addrs().get(WIFI_INTERFACE, ()):
+        if address.family == socket.AF_INET:
+            return address.address
+    return False

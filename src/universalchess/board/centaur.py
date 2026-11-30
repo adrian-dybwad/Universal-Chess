@@ -20,9 +20,6 @@
 # distribution, modification, variant, or derivative of this software.
 
 from universalchess.board.settings import Settings
-from subprocess import PIPE, Popen, check_output  # nosec B404 - used only for fixed internal commands
-import subprocess  # nosec B404 - used only for fixed internal commands
-import shlex
 import pathlib
 import os, sys
 import time
@@ -133,22 +130,6 @@ def set_menuAbout(val):
 
 def dgtcm_path():
     return str(pathlib.Path(__file__).parent.resolve()) + "/.."
-
-def shell_run(rcmd):
-    cmd = shlex.split(rcmd)
-    executable = cmd[0]
-    executable_options=cmd[1:]
-    # List-form invocation (no shell=True), so the split args cannot be
-    # re-interpreted by a shell; callers pass fixed internal command strings.
-    proc  = Popen(([executable] + executable_options), stdout=PIPE, stderr=PIPE)  # noqa: S603 # nosec B603
-    response = proc.communicate()
-    response_stdout, response_stderr = response[0], response[1]
-    if response_stderr:
-        log.debug(response_stderr)
-        return -1
-    else:
-        log.debug(response_stdout)
-        return response_stdout
 
 
 config = Settings.get_config()

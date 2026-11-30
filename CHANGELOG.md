@@ -2738,6 +2738,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   which is what would have caught this. No string imports remain in the
   application module.
 
+- **Chromecast streaming found the board's address with a tool the package
+  does not install**: the stream URL's host came from parsing `ifconfig wlan0`,
+  and `ifconfig` belongs to `net-tools`, which is not a dependency. Any error
+  output also made the command runner return `-1`, which the caller then tried
+  to `.decode`, so a missing tool or interface surfaced as an exception rather
+  than as "No network". The address now comes from `psutil.net_if_addrs()`, the
+  IPv4 address on wlan0 or "No network" when there is none. The unused WPS
+  helpers, which built `wpa_cli` command lines by concatenating a caller's
+  string, and an unused duplicate command runner in `board/centaur.py` are
+  gone.
+
 - **Engines were named inconsistently, and sometimes not by their name**: the
   Settings > Players row derived an engine's label by capitalising its id, and
   the per-player row showed the id raw, so the same engine read as `Ct800` on
