@@ -10,9 +10,11 @@ Example:
 1) In one ssh session, start this script:
     cd tools/dev-tools/proxies
     python centaur.py
-2) In another ssh session, start the real centaur software:
+2) In another ssh session, as the same user or with sudo, start the real centaur software:
     cd ~/centaur # or wherever the centaur binary is
     ./centaur
+   The proxy's PTY belongs to the user running the proxy, so another non-root
+   user cannot open it.
 3) Monitor the traffic logs in the ssh proxy session as you play the game.
 
 4) To stop the proxy, press Ctrl-C in the ssh proxy session. This will restore the serial ports.
@@ -34,11 +36,14 @@ To restore the ttyS0 port, do the following:
         sudo rm -f /dev/ttyS0
     c) Restore the real device with:
         sudo mv /dev/ttyS0.real /dev/ttyS0
+    d) While the proxy runs, the real device is owned by the proxy's user with
+       mode 600. A reboot restores its usual owner and mode.
 
 """
 
 import contextlib
 import os
+import stat
 import sys
 import subprocess  # nosec B404 - fixed sudo argv lists from this script only
 import signal
@@ -47,6 +52,7 @@ import threading
 import pty
 import fcntl
 import serial
+from dataclasses import dataclass
 from datetime import datetime
 
 # Prefer repo's opt path
@@ -63,6 +69,7 @@ keep_running = True
 master_fd = None
 slave_fd = None
 real_ser = None
+real_permissions = None
 
 
 def run_command(cmd, ignore_errors=False, capture_output=False):
@@ -153,6 +160,35 @@ def relay_real_to_pty(master_fd, real_ser):
             break
 
 
+@dataclass(frozen=True)
+class DevicePermissions:
+    """Owner, group and permission bits of a device node."""
+
+    uid: int
+    gid: int
+    mode: int
+
+
+def take_device(path):
+    """Make ``path`` readable and writable by this process's user only.
+
+    Returns the owner, group and mode the device had, for ``return_device``.
+    Granting this user alone, not ``chmod 666``, keeps the UART closed to every
+    other local user while the proxy holds it.
+    """
+    info = os.stat(path)
+    original = DevicePermissions(info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
+    run_command(["sudo", "chown", str(os.getuid()), path], ignore_errors=True)
+    run_command(["sudo", "chmod", "600", path], ignore_errors=True)
+    return original
+
+
+def return_device(path, original):
+    """Restore the owner, group and mode that ``take_device`` recorded."""
+    run_command(["sudo", "chown", f"{original.uid}:{original.gid}", path], ignore_errors=True)
+    run_command(["sudo", "chmod", f"{original.mode:o}", path], ignore_errors=True)
+
+
 def cleanup():
     """Cleanup function to restore device on exit."""
     global keep_running, real_ser, master_fd, slave_fd
@@ -179,6 +215,8 @@ def cleanup():
     # Restore real device if it exists
     if os.path.exists(REAL):
         run_command(["sudo", "mv", REAL, DEV], ignore_errors=True)
+    if real_permissions is not None:
+        return_device(DEV, real_permissions)
 
 
 def signal_handler(signum, frame):
@@ -190,7 +228,7 @@ def signal_handler(signum, frame):
 
 def main():
     """Main function."""
-    global keep_running
+    global keep_running, real_permissions
 
     # Set up signal handlers
     signal.signal(signal.SIGINT, signal_handler)
@@ -213,8 +251,7 @@ def main():
             print(f"Error moving {DEV} to {REAL}", file=sys.stderr)
             sys.exit(1)
 
-    # Ensure the real device is ready and not locked
-    run_command(["sudo", "chmod", "666", REAL], ignore_errors=True)
+    real_permissions = take_device(REAL)
 
     # Set baud rate explicitly to 1000000 (device requirement)
     run_command(["sudo", "stty", "-F", REAL, "1000000"], ignore_errors=True)
@@ -234,9 +271,6 @@ def main():
         # Create symlink from /dev/ttyS0 to slave PTY
         run_command(["sudo", "ln", "-sf", slave_name, DEV], ignore_errors=False)
         print(f"Symlinked {DEV} -> {slave_name}")
-
-        # Set permissions on slave PTY
-        run_command(["sudo", "chmod", "666", slave_name], ignore_errors=True)
 
         # Open real device
         real_ser = serial.Serial(REAL, baudrate=1000000, timeout=0.2)

@@ -3956,6 +3956,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   installed.
 - **Removed the WebDAV path that made arbitrary files world-writable**: a request
   could set mode 0777 on any path listed in a file at the share root.
+- **The Centaur serial dev proxy no longer leaves the UART world-writable**: it
+  ran `chmod 666` on the real `/dev/ttyS0` and on its own PTY, and never put the
+  device's mode back, so after the proxy exited any local user could read and
+  write the board's serial line until the next reboot. The proxy now gives the
+  device to its own user with mode 600 while it runs and restores the original
+  owner, group and mode on exit. The PTY keeps the mode it is created with,
+  since it already belongs to the user that runs both the proxy and `centaur`.
 - **Password handling hardened**: WebDAV password hashes are compared in constant
   time, and the minimum password length is raised from 4 to 6.
 - **Supply chain**: all GitHub Actions are pinned to immutable commit SHAs rather
