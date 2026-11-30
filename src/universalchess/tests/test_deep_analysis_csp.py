@@ -131,17 +131,20 @@ def test_legacy_probe_origin_is_on_connect_src_for_responses():
     client = make_test_client(webapp)
     resp = client.get("/ca-install", headers={"Host": "dgtcentaur.local"})
     csp = resp.headers.get("Content-Security-Policy") or ""
-    # Tokenise connect-src rather than substring-match the origin inside the
-    # whole header: a bare ``"https://…:8443" in csp`` is flagged as incomplete
-    # URL sanitization (CodeQL py/incomplete-url-substring-sanitization) and
-    # would also pass if the origin appeared under a different directive.
+    # Equality on the token list, not ``"https://…" in …``. CodeQL's
+    # py/incomplete-url-substring-sanitization flags the membership form even
+    # when the right-hand side is already split into origins, and a substring
+    # of the whole header would also pass if the origin sat under another
+    # directive.
     directives = {
         (part.split(" ", 1) + [""])[0]: (part.split(" ", 1) + [""])[1]
         for part in (d.strip() for d in csp.split(";") if d.strip())
     }
     connect_src = directives["connect-src"].split()
-    assert connect_src[0] == "'self'"
-    assert "https://dgtcentaur.local:8443" in connect_src
+    assert connect_src == [
+        "'self'",
+        *webapp.tls_check_connect_origins("dgtcentaur.local"),
+    ]
 
 
 def test_enabled_policy_adds_the_cdn_to_connect_src_only():
