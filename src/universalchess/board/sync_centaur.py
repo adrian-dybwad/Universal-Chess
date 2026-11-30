@@ -28,8 +28,8 @@ log = logging.getLogger(__name__)
 from universalchess.board import time_utils
 from universalchess.board.profile import require_uart_device
 from universalchess.services.centaur_serial.relay import (
+    TAP_DEVICE,
     heal_swapped_serial_node,
-    resolve_tap_device,
 )
 
 
@@ -504,8 +504,8 @@ class SyncCentaur:
         Before opening the board port, self-heal a serial node the Centaur
         translate-mode serial tap may have left swapped aside. The tap parks the
         real device at ``<tap-node>.real`` behind a PTY, where ``<tap-node>`` is
-        the node Centaur opens (``/dev/ttyS0`` on the Zero, see
-        :func:`resolve_tap_device`) -- NOT ``/dev/serial0``. If the tap teardown
+        the node Centaur opens (``TAP_DEVICE``, ``/dev/ttyS0``) -- NOT
+        ``/dev/serial0``. If the tap teardown
         is interrupted (e.g. this service is killed mid-restore on return from
         Centaur), that node is left as a dead PTY symlink; because
         ``/dev/serial0`` chains through it, UC's open below would then fail and
@@ -518,7 +518,7 @@ class SyncCentaur:
             time.sleep(10)
             self.ser = serial.Serial("/dev/pts/2", baudrate=1000000, timeout=5.0)
         else:
-            heal_swapped_serial_node(resolve_tap_device())
+            heal_swapped_serial_node(TAP_DEVICE)
             self.ser = serial.Serial(require_uart_device(), baudrate=1000000, timeout=5.0)
 
     def _listener_thread(self):

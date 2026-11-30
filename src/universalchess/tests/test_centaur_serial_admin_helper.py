@@ -13,8 +13,6 @@ UART name between PTY-link removal and the move-back) and the grant wiring.
 
 from __future__ import annotations
 
-import importlib.machinery
-import importlib.util
 import os
 import stat
 import types
@@ -23,15 +21,12 @@ from unittest import mock
 
 
 from universalchess.paths import CENTAUR_SERIAL_ADMIN, SCRIPTS_DIR
+from universalchess.tests.serial_admin_helper import HELPER_PATH as _HELPER
+from universalchess.tests.serial_admin_helper import load_serial_admin_helper
 
-_HELPER = Path(__file__).resolve().parents[1] / "scripts" / "uc-centaur-serial-admin"
 _POSTINST = Path(__file__).resolve().parents[3] / "packaging" / "deb-root" / "DEBIAN" / "postinst"
 
-_loader = importlib.machinery.SourceFileLoader("uc_centaur_serial_admin", str(_HELPER))
-_spec = importlib.util.spec_from_loader("uc_centaur_serial_admin", _loader)
-helper = importlib.util.module_from_spec(_spec)
-assert _spec.loader is not None
-_spec.loader.exec_module(helper)
+helper = load_serial_admin_helper()
 
 UART = helper.UART
 REAL = helper.REAL

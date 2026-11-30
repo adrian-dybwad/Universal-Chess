@@ -23,13 +23,18 @@ from universalchess.services.centaur_serial.decoder import (
     checksum,
 )
 from universalchess.services.centaur_serial.relay import (
+    TAP_DEVICE,
     SerialTap,
     ThreadedSerialTap,
     heal_swapped_serial_node,
     pump_commands,
     pump_events,
-    resolve_tap_device,
 )
+from universalchess.tests.serial_admin_helper import load_serial_admin_helper
+
+# The eight setup steps in test_setup_performs_full_swap_sequence plus restore's
+# rm and mv.
+SETUP_AND_RESTORE_STEPS = 10
 
 
 def build_frame(frame_type: int, payload: bytes) -> bytes:
@@ -78,8 +83,6 @@ def make_tap(*, real_exists: bool = False, is_link: bool = True, run_log: Option
     serial = FakeSerial()
 
     tap = SerialTap(
-        device="/dev/ttyS0",
-        baud=1000000,
         run_cmd=lambda cmd: log.append(cmd),
         openpty_fn=lambda: (9001, 9002),  # high ints: os.close raises EBADF (caught)
         ttyname_fn=lambda fd: "/dev/pts/7",
@@ -225,33 +228,49 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
 
 
 # ---------------------------------------------------------------------------
-# Tap device selection (must be the node Centaur actually opens)
+# Tap device (must be the node Centaur opens, and the one the helper permits)
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_tap_device_defaults_to_proxy_node(monkeypatch):
-    """Absent an override, the tap targets the reference proxy's /dev/ttyS0.
+def test_tap_targets_the_node_centaur_opens():
+    """The tap swaps /dev/ttyS0, the node the Centaur binary opens.
 
     Why this test exists: the Centaur binary opens /dev/ttyS0 directly on the
     Zero/Zero2W (confirmed by strace, and matching tools/dev-tools/proxies/
     centaur.py). A prior default of /dev/serial0 -- a node Centaur never opens --
     made the tap swap the wrong node: Centaur grabbed the real UART directly while
     the tap also held it, starving Centaur of board replies so it hung before
-    drawing. Regression manifests as a default other than /dev/ttyS0.
+    drawing. Regression manifests as a tap node other than /dev/ttyS0.
     """
-    monkeypatch.delenv("UC_CENTAUR_SERIAL_DEVICE", raising=False)
-    assert resolve_tap_device() == "/dev/ttyS0"
+    assert TAP_DEVICE == "/dev/ttyS0"
 
 
-def test_resolve_tap_device_honors_override(monkeypatch):
-    """UC_CENTAUR_SERIAL_DEVICE overrides the node for other hardware.
+def test_every_tap_command_is_one_the_root_helper_accepts(monkeypatch):
+    """Each privileged step of setup and restore passes the helper's whitelist.
 
-    Why this test exists: on CM5/Pi5 there is no /dev/ttyS0 and Centaur falls back
-    to /dev/ttyAMA0, so the tap must be pointable at a different node without a
-    code change. Regression manifests as the override being ignored.
+    Why this test exists: the tap's device-node steps run only through
+    uc-centaur-serial-admin, which accepts a fixed node and baud. A tap that
+    asks for anything else -- as the retired UC_CENTAUR_SERIAL_DEVICE override
+    did -- has every step refused, and translate mode runs with no exit
+    gesture and no logged cause beyond a refused sudo call.
+
+    How a regression manifests: a changed node, ``.real`` name, getty unit,
+    baud, or command shape on either side lists the refused argv here.
     """
-    monkeypatch.setenv("UC_CENTAUR_SERIAL_DEVICE", "/dev/ttyAMA0")
-    assert resolve_tap_device() == "/dev/ttyAMA0"
+    helper = load_serial_admin_helper()
+    monkeypatch.setattr(
+        helper, "valid_caller_pty", lambda path: helper.PTY_RE.fullmatch(path) is not None
+    )
+    setup_tap, setup_log, _ = make_tap(real_exists=False)
+    setup_tap.setup()
+    restore_tap, restore_log, _ = make_tap(real_exists=True, is_link=True)
+    restore_tap.restore()
+
+    issued = setup_log + restore_log
+    refused = [argv for argv in issued if not helper.is_whitelisted(tuple(argv))]
+
+    assert len(issued) == SETUP_AND_RESTORE_STEPS
+    assert refused == []
 
 
 # ---------------------------------------------------------------------------

@@ -87,7 +87,6 @@ def translate_handoff(monkeypatch):
     monkeypatch.setattr(centaur_display, "render_and_signal", MagicMock())
     monkeypatch.setattr(centaur_serial, "SerialTap", MagicMock())
     monkeypatch.setattr(centaur_serial, "ThreadedSerialTap", MagicMock())
-    monkeypatch.setattr(centaur_serial, "resolve_tap_device", lambda: "/dev/ttyS0")
 
     def _splash(manager, message, **kwargs):
         calls.append((SPLASH, message))

@@ -1799,6 +1799,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
   exists under either package name, so it exited at startup. The `centaur` and
   `centaur_min` probes cover raw serial probing.
+- **`UC_CENTAUR_SERIAL_DEVICE`**: the variable pointed the translate-mode
+  serial tap at a node other than `/dev/ttyS0`, but the root helper the tap
+  runs through accepts only `/dev/ttyS0`, so with it set every tap step was
+  refused and Original Centaur ran without the held-BACK exit. The startup
+  heal also used it, and when a parked `.real` was present for that node,
+  the refused move raised before the board port was opened. The tap and the heal now
+  always use `/dev/ttyS0`. That Centaur opens `/dev/ttyAMA0` on a CM5 or
+  Pi 5, the case the variable was for, was never confirmed on a board.
 
 ### Fixed
 

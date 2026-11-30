@@ -151,17 +151,23 @@ def _remove_tap_link() -> int:
     return 0
 
 
+def is_whitelisted(args: tuple) -> bool:
+    """Whether ``args`` is a fixed command or a PTY step on the caller's own PTY."""
+    if args in COMMANDS:
+        return True
+    if len(args) == 4 and args[:2] == ("ln", "-sf") and args[3] == UART:
+        return valid_caller_pty(args[2])
+    if len(args) == 3 and args[:2] == ("chmod", "666"):
+        return valid_caller_pty(args[2])
+    return False
+
+
 def main(argv: list[str]) -> int:
     if os.geteuid() != 0 or not os.environ.get("SUDO_USER"):
         print("Refused: use through sudo as the UC service user", file=sys.stderr)
         return 3
     args = tuple(argv)
-    dynamic = False
-    if len(args) == 4 and args[:2] == ("ln", "-sf") and args[3] == UART:
-        dynamic = valid_caller_pty(args[2])
-    elif len(args) == 3 and args[:2] == ("chmod", "666"):
-        dynamic = valid_caller_pty(args[2])
-    if args not in COMMANDS and not dynamic:
+    if not is_whitelisted(args):
         print("Refused: non-whitelisted serial operation", file=sys.stderr)
         return 2
     try:

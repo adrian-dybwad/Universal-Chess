@@ -6361,7 +6361,6 @@ def _run_centaur_translate():
         SerialTap,
         ThreadedSerialTap,
         PieceInHandTracker,
-        resolve_tap_device,
         SERIAL_HOLD_TIMEOUT_SECONDS,
     )
 
@@ -6383,8 +6382,7 @@ def _run_centaur_translate():
     # reference proxy tools/dev-tools/proxies/centaur.py. It must NOT be tapped on
     # /dev/serial0 -- centaur never opens serial0, so tapping it left centaur on
     # the real UART while the tap also held it, starving centaur until it hung.
-    # See resolve_tap_device() for the default and the per-hardware override.
-    serial_device = resolve_tap_device()
+    # The node is fixed (relay.TAP_DEVICE) because the root helper permits no other.
 
     def _stop_centaur() -> None:
         # Exit gesture: terminating centaur unblocks the blocking launch_fn, which
@@ -6427,7 +6425,7 @@ def _run_centaur_translate():
             piece_tracker.observe(event)
 
     serial_tap = ThreadedSerialTap(
-        SerialTap(device=serial_device),
+        SerialTap(),
         on_event=_on_serial_event if piece_tracker is not None else None,
         stop_centaur_fn=_stop_centaur,
         release_event=first_frame,

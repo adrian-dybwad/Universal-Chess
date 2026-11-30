@@ -18,20 +18,19 @@ from universalchess.services.centaur_serial.decoder import (
     rotate_field,
 )
 from universalchess.services.centaur_serial.relay import (
-    DEFAULT_DEVICE,
     SERIAL_HOLD_TIMEOUT_SECONDS,
+    TAP_DEVICE,
     SerialTap,
     ThreadedSerialTap,
     heal_swapped_serial_node,
     pump_commands,
     pump_events,
-    resolve_tap_device,
 )
 from universalchess.services.centaur_serial.web_feedback import PieceInHandTracker
 
 __all__ = [
-    "DEFAULT_DEVICE",
     "SERIAL_HOLD_TIMEOUT_SECONDS",
+    "TAP_DEVICE",
     "EventDecoder",
     "HoldToExitDetector",
     "KeyEvent",
@@ -44,6 +43,5 @@ __all__ = [
     "heal_swapped_serial_node",
     "pump_commands",
     "pump_events",
-    "resolve_tap_device",
     "rotate_field",
 ]

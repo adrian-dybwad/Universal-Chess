@@ -48,8 +48,12 @@ import logging
 
 log = logging.getLogger(__name__)
 
-DEFAULT_DEVICE = "/dev/ttyS0"
-DEFAULT_BAUD = 1000000
+# The node the Centaur binary opens on the Zero / Zero 2W (verified by strace,
+# as in tools/dev-tools/proxies/centaur.py), and the board's baud rate. Both
+# are also fixed in uc-centaur-serial-admin's whitelist, which refuses any
+# other node or rate, so they cannot be configured here.
+TAP_DEVICE = "/dev/ttyS0"
+TAP_BAUD = 1000000
 # How long translate mode may hold board->Centaur bytes waiting for the first
 # painted frame. Long enough for shimmed GPIO/SPI init; short enough that a
 # silent gateway cannot deadlock the board link.
@@ -290,27 +294,6 @@ def _default_serial_open(device: str, baud: int) -> SerialLike:
     return serial.Serial(device, baudrate=baud, timeout=0.2)
 
 
-def resolve_tap_device() -> str:
-    """The serial node the Centaur binary opens -- and therefore the node to tap.
-
-    The tap only works if it swaps the *exact* node Centaur opens: Centaur is then
-    handed the PTY and the tap becomes the sole opener of the real UART. Get this
-    wrong and Centaur opens the real UART directly while the tap also holds it,
-    and the two fight over the board's replies (Centaur hangs before it draws).
-
-    Defaults to ``/dev/ttyS0`` -- the mini-UART on the Pi Zero / Zero 2W GPIO
-    header that the Centaur binary opens directly, exactly as the reference proxy
-    ``tools/dev-tools/proxies/centaur.py`` does. Overridable via
-    ``UC_CENTAUR_SERIAL_DEVICE`` for hardware where Centaur opens a different node
-    (verify on-device with strace/lsof first): e.g. the CM5/Pi5 has no
-    ``/dev/ttyS0`` and Centaur falls back to ``/dev/ttyAMA0``.
-
-    Note this is distinct from UC's own board node (``/dev/serial0``); Centaur
-    never opens ``/dev/serial0``, which is why it must not be tapped.
-    """
-    return os.environ.get("UC_CENTAUR_SERIAL_DEVICE", DEFAULT_DEVICE)
-
-
 def heal_swapped_serial_node(
     device: str,
     *,
@@ -330,8 +313,9 @@ def heal_swapped_serial_node(
     This heal detects exactly that state -- ``device`` absent while
     ``{device}.real`` present -- and moves the real node back before the open. It
     is a no-op in the normal case (``device`` present), so it is safe to call
-    unconditionally at startup. Best-effort: any failure surfaces on the
-    subsequent open rather than here. Returns True iff a move was issued.
+    unconditionally at startup. A refused or failed move raises from
+    ``run_cmd`` (the default runner checks the helper's exit status). Returns
+    True iff a move was issued.
 
     Complements (does not replace) :meth:`SerialTap.restore`, which self-heals
     only when it actually gets to run.
@@ -361,8 +345,6 @@ class SerialTap:
     def __init__(
         self,
         *,
-        device: str = DEFAULT_DEVICE,
-        baud: int = DEFAULT_BAUD,
         run_cmd: Callable[[List[str]], None] = _default_run_cmd,
         openpty_fn: Callable[[], Tuple[int, int]] = os.openpty,
         ttyname_fn: Callable[[int], str] = os.ttyname,
@@ -371,9 +353,9 @@ class SerialTap:
         exists_fn: Callable[[str], bool] = os.path.exists,
         islink_fn: Callable[[str], bool] = os.path.islink,
     ) -> None:
-        self._device = device
-        self._real = f"{device}.real"
-        self._baud = baud
+        self._device = TAP_DEVICE
+        self._real = f"{TAP_DEVICE}.real"
+        self._baud = TAP_BAUD
         self._run_cmd = run_cmd
         self._openpty_fn = openpty_fn
         self._ttyname_fn = ttyname_fn
