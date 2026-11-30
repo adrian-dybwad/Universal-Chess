@@ -872,7 +872,7 @@ class BuildProgressTracker:
                     for entry in Path(directory).iterdir()
                     if entry.is_file() and _is_source_path(entry.name)
                 )
-            except OSError:  # noqa: S112  # nosec B112  # an unlistable source dir is expected (a generated or out-of-tree layout); it contributes nothing and the seen-unit floor below keeps the total usable, so logging per poll would flood the log for no decision
+            except OSError:  # noqa: S112  # an unlistable source dir is expected (a generated or out-of-tree layout); it contributes nothing and the seen-unit floor below keeps the total usable, so logging per poll would flood the log for no decision
                 continue
         return max(counted, len(self._seen_units))
 

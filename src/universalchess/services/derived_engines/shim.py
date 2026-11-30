@@ -69,5 +69,5 @@ def install_shim(
     """
     launcher = Path(engines_dir) / name
     launcher.write_text(render_launcher(policy, python_bin, pythonpath))
-    launcher.chmod(0o755)  # nosec B103 - launcher must be executable; 0o755 is least-permissive
+    launcher.chmod(0o755)  # launcher must be executable; 0o755 is least-permissive
     return launcher

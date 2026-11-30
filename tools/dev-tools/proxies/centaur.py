@@ -290,7 +290,7 @@ def main():
         except KeyboardInterrupt:
             print("\nInterrupted by user")
 
-    except KeyboardInterrupt:  # noqa: S110  # nosec B110 - Ctrl-C is how the proxy is stopped
+    except KeyboardInterrupt:  # noqa: S110  # Ctrl-C is how the proxy is stopped
         pass
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

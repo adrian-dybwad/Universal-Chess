@@ -46,9 +46,9 @@ def link_serial0(virtual_port, run=subprocess.run):
     no relay at all, so a failure must stop the client, not be reported as done.
     """
     if os.path.lexists(SERIAL0):
-        run(["sudo", "mv", SERIAL0, SERIAL0_BACKUP], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
-    result = run(  # noqa: S603  # nosec B603 B607
-        ["sudo", "ln", "-sf", virtual_port, SERIAL0],  # noqa: S607
+        run(["sudo", "mv", SERIAL0, SERIAL0_BACKUP], stderr=subprocess.DEVNULL, check=False)
+    result = run(
+        ["sudo", "ln", "-sf", virtual_port, SERIAL0],
         stderr=subprocess.PIPE,
         text=True,
         check=False,
@@ -69,9 +69,9 @@ def restore_serial0(virtual_port, run=subprocess.run):
     than leaving a stale one.
     """
     if os.path.lexists(SERIAL0_BACKUP):
-        run(["sudo", "mv", "-f", SERIAL0_BACKUP, SERIAL0], check=False)  # noqa: S607  # nosec B603 B607
+        run(["sudo", "mv", "-f", SERIAL0_BACKUP, SERIAL0], check=False)
     elif os.path.islink(SERIAL0) and os.readlink(SERIAL0) == virtual_port:
-        run(["sudo", "rm", "-f", SERIAL0], check=False)  # noqa: S607  # nosec B603 B607
+        run(["sudo", "rm", "-f", SERIAL0], check=False)
 
 
 def stop_socat(process):

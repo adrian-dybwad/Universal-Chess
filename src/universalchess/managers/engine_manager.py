@@ -2886,7 +2886,7 @@ class EngineManager:
         # A sequence runs without a shell; only the static build recipes, which
         # need shell operators, are passed as a string.
         use_shell = isinstance(cmd, str)
-        proc = subprocess.Popen(  # noqa: S603  # nosec B603  # cmd is from the static in-module engine registry (build_commands) or the pinned deps helper, never user input
+        proc = subprocess.Popen(  # noqa: S603  # cmd is from the static in-module engine registry (build_commands) or the pinned deps helper, never user input
             cmd,
             # A shell only for the static build recipes, which need &&/pipes/redirects.
             # Package installs pass an argv sequence and so never reach a shell.
@@ -2949,7 +2949,7 @@ class EngineManager:
                     raise subprocess.TimeoutExpired(cmd, stall_seconds, output="\n".join(tail))
             try:
                 item = line_q.get(timeout=0.5)
-            except Empty:  # noqa: S112  # nosec B112  # expected hot path; logging each empty poll slice would flood logs during a multi-minute silent compile
+            except Empty:  # noqa: S112  # expected hot path; logging each empty poll slice would flood logs during a multi-minute silent compile
                 # No build output within this poll slice; re-sample and re-check.
                 continue
             if item is None:
@@ -3594,7 +3594,7 @@ class EngineManager:
 
             log.info(f"[EngineManager] _install_from_source: Clone command: {' '.join(clone_cmd)}")
             # Longer timeout (600s) accommodates submodule checkouts.
-            result = subprocess.run(  # noqa: S603  # nosec B603 B607
+            result = subprocess.run(  # noqa: S603  # nosec B603
                 clone_cmd, capture_output=True, text=True, timeout=600, check=False
             )
             if result.returncode != 0:

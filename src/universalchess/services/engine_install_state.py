@@ -374,7 +374,7 @@ class InstallStateStore:
             self._state = None
             try:
                 self._path.unlink(missing_ok=True)
-            except OSError:  # noqa: S110  # nosec B110  # deliberate: see below
+            except OSError:  # noqa: S110  # deliberate: see below
                 # A leftover file is harmless (overwritten on next start); failing
                 # to delete must not crash a dismiss/cancel action. Nothing is
                 # logged because this module has no logger and the outcome carries

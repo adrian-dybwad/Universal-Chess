@@ -1095,7 +1095,7 @@ class UpdateService:
 
         try:
             log.info(f"[UpdateService] Launching install helper for {deb_path}")
-            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv to a pinned helper path under a locked-down sudo grant, no shell
+            result = subprocess.run(  # noqa: S603  # nosec B603 - fixed argv to a pinned helper path under a locked-down sudo grant, no shell
                 argv,
                 capture_output=True,
                 text=True,

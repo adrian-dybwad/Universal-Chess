@@ -63,7 +63,7 @@ def _zone_name_set() -> frozenset[str]:
 def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.CompletedProcess":
     # argv list (no shell); args is always ["sudo", "-n", <pinned helper>, <zone>]
     # where the zone was validated by is_valid_timezone before reaching here.
-    return subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv list (no shell); validated input
+    return subprocess.run(  # noqa: S603  # nosec B603 - fixed argv list (no shell); validated input
         args,
         capture_output=True,
         text=True,

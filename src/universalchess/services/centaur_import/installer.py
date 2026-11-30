@@ -263,12 +263,12 @@ def _apply_exec_bits(dest: Path) -> None:
     """
     binary = dest / "centaur"
     if binary.is_file():
-        binary.chmod(0o755)  # nosec B103 - executable must carry the exec bit; 0o755 is least-permissive
+        binary.chmod(0o755)  # executable must carry the exec bit; 0o755 is least-permissive
     engines = dest / "engines"
     if engines.is_dir():
         for path in engines.rglob("*"):
             if path.is_file():
-                path.chmod(0o755)  # nosec B103 - engines are executed; 0o755 is least-permissive
+                path.chmod(0o755)  # engines are executed; 0o755 is least-permissive
 
 
 def ensure_factory_marker(app_dir=CENTAUR_HOME) -> bool:
@@ -297,7 +297,7 @@ def ensure_factory_marker(app_dir=CENTAUR_HOME) -> bool:
     marker.touch()
     # Match the reference card's owner-only mode; content is irrelevant (presence
     # is the signal), so an empty 0o700 file is the minimal correct marker.
-    marker.chmod(0o700)  # nosec B103 - owner-only is least-permissive for this flag
+    marker.chmod(0o700)  # owner-only is least-permissive for this flag
     return True
 
 

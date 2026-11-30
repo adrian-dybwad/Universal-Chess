@@ -131,7 +131,7 @@ class BluezPairingManager:
             try:
                 if int(appearance) == _APPEARANCE_KEYBOARD:
                     return True
-            except (TypeError, ValueError):  # noqa: S110  # nosec B110 - a non-numeric Appearance just means "not a keyboard by this signal"
+            except (TypeError, ValueError):  # noqa: S110  # a non-numeric Appearance just means "not a keyboard by this signal"
                 pass
 
         uuids = properties.get("UUIDs")

@@ -411,7 +411,7 @@ class PegasusProxy:
 
         try:
             await self.process_commands()
-        except asyncio.CancelledError:  # noqa: S110  # nosec B110 - cancellation is the normal shutdown
+        except asyncio.CancelledError:  # noqa: S110  # cancellation is the normal shutdown
             pass
         finally:
             self.running = False

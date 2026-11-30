@@ -424,7 +424,7 @@ class BleManager:
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:  # noqa: S110 # nosec B110 - process already gone; nothing to clean up
+            except ProcessLookupError:  # noqa: S110  # process already gone; nothing to clean up
                 pass
             stdout, stderr = process.communicate()
             raise subprocess.TimeoutExpired(

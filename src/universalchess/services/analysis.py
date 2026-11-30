@@ -461,7 +461,7 @@ class AnalysisService:
                 if self._engine_handle is None:
                     try:
                         self._analysis_queue.put_nowait(request)
-                    except queue.Full:  # noqa: S110  # nosec B110 - requeue is best-effort while waiting for the engine; request is re-fetched next loop
+                    except queue.Full:  # noqa: S110  # requeue is best-effort while waiting for the engine; request is re-fetched next loop
                         pass
                     self._analysis_queue.task_done()
                     import time

@@ -1011,7 +1011,7 @@ def show_lichess_challenges(client, menu_manager, log) -> Optional[dict]:
         except AttributeError:
             try:
                 challenges_data = client.challenges.list()
-            except AttributeError:  # noqa: S110 # nosec B110 - berserk API-name fallback; None is handled just below
+            except AttributeError:  # noqa: S110  # berserk API-name fallback; None is handled just below
                 pass
 
         if challenges_data is None:
