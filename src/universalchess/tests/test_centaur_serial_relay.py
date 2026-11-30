@@ -32,9 +32,9 @@ from universalchess.services.centaur_serial.relay import (
 )
 from universalchess.tests.serial_admin_helper import load_serial_admin_helper
 
-# The eight setup steps in test_setup_performs_full_swap_sequence plus restore's
+# The six setup steps in test_setup_performs_full_swap_sequence plus restore's
 # rm and mv.
-SETUP_AND_RESTORE_STEPS = 10
+SETUP_AND_RESTORE_STEPS = 8
 
 
 def build_frame(frame_type: int, payload: bytes) -> bytes:
@@ -107,6 +107,11 @@ def test_setup_performs_full_swap_sequence():
     talking to the wrong endpoint. Asserts the exact command sequence, the PTY
     wiring, and that the real device (``.real``) is what gets opened. Regression
     manifests as a missing/reordered command or the master fd not being captured.
+
+    No step changes a mode: the service user opens the UART as it does outside
+    translate mode, and Centaur runs as that user and so can open the PTY the
+    tap created. A ``chmod 666`` here left the board UART world-writable, and
+    ``mv`` carried that mode back to ``/dev/ttyS0`` until reboot.
     """
     tap, run_log, serial = make_tap(real_exists=False)
     tap.setup()
@@ -116,10 +121,8 @@ def test_setup_performs_full_swap_sequence():
         ["fuser", "-k", "/dev/ttyS0"],
         ["fuser", "-k", "/dev/ttyS0.real"],
         ["mv", "/dev/ttyS0", "/dev/ttyS0.real"],
-        ["chmod", "666", "/dev/ttyS0.real"],
         ["stty", "-F", "/dev/ttyS0.real", "1000000"],
         ["ln", "-sf", "/dev/pts/7", "/dev/ttyS0"],
-        ["chmod", "666", "/dev/pts/7"],
     ]
     assert tap.master_fd == 9001
     assert tap.serial is serial

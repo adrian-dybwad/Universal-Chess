@@ -4005,6 +4005,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   device to its own user with mode 600 while it runs and restores the original
   owner, group and mode on exit. The PTY keeps the mode it is created with,
   since it already belongs to the user that runs both the proxy and `centaur`.
+- **Original Centaur's translate mode no longer leaves the board UART
+  world-writable**: the serial tap ran `chmod 666` on the parked
+  `/dev/ttyS0.real` and on its PTY, and `mv` keeps a node's mode, so after
+  returning to Universal Chess any local user could read and write the
+  board's serial line until the next reboot. The tap no longer changes either
+  mode, and `uc-centaur-serial-admin` no longer accepts `chmod`. The service
+  user already opens the UART outside translate mode, and Centaur runs as that
+  user, which owns the PTY. A board that has used translate mode since its
+  last boot keeps mode 666 on `/dev/ttyS0` until it reboots.
 - **Uploaded and downloaded custom engines are executable by their owner
   only**: they were installed with mode 0755, so every local account could read
   and run them. Both services that launch engines run as the account that

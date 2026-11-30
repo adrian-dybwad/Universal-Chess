@@ -19,6 +19,7 @@ import types
 from pathlib import Path
 from unittest import mock
 
+import pytest
 
 from universalchess.paths import CENTAUR_SERIAL_ADMIN, SCRIPTS_DIR
 from universalchess.tests.serial_admin_helper import HELPER_PATH as _HELPER
@@ -275,6 +276,31 @@ def test_main_rejects_unwhitelisted_operations():
         mock.patch.dict(os.environ, {"SUDO_USER": "pi"}),
     ):
         assert helper.main(["rm", "-rf", "/dev"]) == 2
+
+
+@pytest.mark.parametrize(
+    "path",
+    [pytest.param(REAL, id="parked-uart"), pytest.param("/dev/pts/7", id="caller-pty")],
+)
+def test_main_refuses_to_make_a_serial_node_world_writable(path):
+    """``chmod 666`` is refused on the parked UART and on the caller's own PTY.
+
+    Why this test exists: the tap made both nodes mode 666. ``mv`` keeps the
+    mode, so after restore ``/dev/ttyS0`` stayed world-writable until reboot
+    and any local user could write to the board's MCU link. The tap no longer
+    needs the step, so the root helper must not grant it.
+
+    How the regression manifests: exit code other than 2, or the chmod runs.
+    """
+    with (
+        mock.patch.object(helper.os, "geteuid", return_value=0),
+        mock.patch.dict(os.environ, {"SUDO_USER": "pi", "SUDO_UID": "1000"}),
+        mock.patch.object(helper, "valid_caller_pty", return_value=True),
+        mock.patch.object(helper.os, "lstat", return_value=_node(stat.S_IFCHR)),
+        mock.patch.object(helper.subprocess, "run") as run,
+    ):
+        assert helper.main(["chmod", "666", path]) == 2
+    run.assert_not_called()
 
 
 def test_postinst_grants_passwordless_sudo_to_the_helper():

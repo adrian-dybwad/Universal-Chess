@@ -382,8 +382,13 @@ class SerialTap:
         Sequence (from the reference proxy): stop the login getty, free the port,
         move the real node aside to ``.real`` (only if not already moved -- so a
         stale ``.real`` from a crashed run is reused rather than clobbering the
-        real device with a symlink), fix permissions/baud, create the PTY, point
+        real device with a symlink), set the baud, create the PTY, point
         ``/dev/ttyS0`` at it, and open the real device.
+
+        No mode is changed. The service user opens the UART as it does outside
+        translate mode, and Centaur runs as that user, which owns the PTY. A
+        ``chmod 666`` would outlive the tap: ``mv`` keeps the mode, so the
+        restored ``/dev/ttyS0`` stayed world-writable until reboot.
         """
         basename = os.path.basename(self._device)
         self._run_cmd(["systemctl", "stop", f"serial-getty@{basename}.service"])
@@ -396,7 +401,6 @@ class SerialTap:
         if not self._exists_fn(self._real):
             self._run_cmd(["mv", self._device, self._real])
 
-        self._run_cmd(["chmod", "666", self._real])
         self._run_cmd(["stty", "-F", self._real, str(self._baud)])
 
         master_fd, slave_fd = self._openpty_fn()
@@ -405,7 +409,6 @@ class SerialTap:
         slave_name = self._ttyname_fn(slave_fd)
 
         self._run_cmd(["ln", "-sf", slave_name, self._device])
-        self._run_cmd(["chmod", "666", slave_name])
 
         self._serial = self._serial_open_fn(self._real, self._baud)
 

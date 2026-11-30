@@ -37,13 +37,12 @@ COMMANDS = {
     ("fuser", "-k", REAL),
     ("mv", UART, REAL),
     ("mv", REAL, UART),
-    ("chmod", "666", REAL),
     ("stty", "-F", REAL, "1000000"),
     ("rm", "-f", UART),
 }
 BIN = {
     name: "/usr/bin/" + name
-    for name in ("systemctl", "fuser", "mv", "chmod", "stty", "ln", "rm")
+    for name in ("systemctl", "fuser", "mv", "stty", "ln", "rm")
 }
 
 
@@ -152,12 +151,14 @@ def _remove_tap_link() -> int:
 
 
 def is_whitelisted(args: tuple) -> bool:
-    """Whether ``args`` is a fixed command or a PTY step on the caller's own PTY."""
+    """Whether ``args`` is a fixed command or the link to the caller's own PTY.
+
+    No mode change is offered: ``mv`` keeps a node's mode, so a mode set on
+    the parked UART stays on ``/dev/ttyS0`` after restore.
+    """
     if args in COMMANDS:
         return True
     if len(args) == 4 and args[:2] == ("ln", "-sf") and args[3] == UART:
-        return valid_caller_pty(args[2])
-    if len(args) == 3 and args[:2] == ("chmod", "666"):
         return valid_caller_pty(args[2])
     return False
 
@@ -178,7 +179,7 @@ def main(argv: list[str]) -> int:
         if args == ("mv", UART, REAL):
             if not _is_uart(_node(UART)) or _node(REAL) is not None:
                 return _refuse("serial port not in initial state")
-        if args == ("chmod", "666", REAL) or args == ("stty", "-F", REAL, "1000000"):
+        if args == ("stty", "-F", REAL, "1000000"):
             if not _is_uart(_node(REAL)):
                 return _refuse("parked UART is not a character device")
         if args[:2] == ("ln", "-sf"):
