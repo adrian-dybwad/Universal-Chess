@@ -35,8 +35,12 @@ def _resolver(username):
 
 
 def _seed_two_accounts():
-    add_account(LICHESS_TYPE, {"api_token": "lip_alice", "range": "800-1200"}, resolver=_resolver("Alice"))
-    add_account(LICHESS_TYPE, {"api_token": "lip_bob", "range": "1500-2000"}, resolver=_resolver("Bob"))
+    add_account(
+        LICHESS_TYPE, {"api_token": "lip_alice", "range": "800-1200"}, resolver=_resolver("Alice")
+    )
+    add_account(
+        LICHESS_TYPE, {"api_token": "lip_bob", "range": "1500-2000"}, resolver=_resolver("Bob")
+    )
 
 
 def _seed_legacy(cfg, token):

@@ -38,7 +38,7 @@ def session(monkeypatch):
     builds an engine), mirroring the shared test pattern, then binds a fresh
     in-memory engine so the mapping is exercised in isolation.
     """
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 

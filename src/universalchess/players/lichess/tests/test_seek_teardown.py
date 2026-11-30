@@ -45,7 +45,7 @@ class _LobbyHandler(BaseHTTPRequestHandler):
 
     protocol_version = "HTTP/1.1"
 
-    def do_POST(self):  # noqa: N802 - BaseHTTPRequestHandler's required name
+    def do_POST(self):
         body_length = int(self.headers.get("Content-Length") or 0)
         if body_length:
             self.server.seek_body = self.rfile.read(body_length).decode()
@@ -115,9 +115,7 @@ def _player_seeking_against(
     seek_thread = threading.Thread(target=player._seek_game_thread, daemon=True)
     player._seek_thread = seek_thread
     seek_thread.start()
-    assert lobby_server.seek_open.wait(TEARDOWN_DEADLINE_SECONDS), (
-        "the seek was never posted"
-    )
+    assert lobby_server.seek_open.wait(TEARDOWN_DEADLINE_SECONDS), "the seek was never posted"
     # Let the seek thread settle into its blocking read, so stop() is exercised
     # against the state BACK actually finds.
     time.sleep(0.1)
@@ -189,9 +187,7 @@ def test_the_seek_posted_matches_the_configured_clock(lobby_server):
 
 
 @pytest.mark.parametrize("color_preference", ["random", "white", "black"])
-def test_the_seek_states_its_color_rather_than_omitting_it(
-    lobby_server, color_preference
-):
+def test_the_seek_states_its_color_rather_than_omitting_it(lobby_server, color_preference):
     """Every seek must name its color on the wire, including a random one.
 
     A random seek passed ``color=None``, and ``requests`` drops None form

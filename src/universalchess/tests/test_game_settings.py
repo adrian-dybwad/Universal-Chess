@@ -254,6 +254,7 @@ def test_load_reads_stored_lichess_clock(monkeypatch):
     How a regression manifests: correspondence is saved on the web and the
     board re-reads Rapid on the next boot.
     """
+
     def fake_load_section(section, defaults):
         data = dict(defaults)
         data["lichess_clock"] = "none"
@@ -286,6 +287,7 @@ def test_load_reads_stored_lichess_color(monkeypatch):
     How a regression manifests: White is saved on the web and the board
     re-reads Random on the next boot.
     """
+
     def fake_load_section(section, defaults):
         data = dict(defaults)
         data["lichess_color"] = "white"

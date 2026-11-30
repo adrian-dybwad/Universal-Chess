@@ -50,9 +50,12 @@ def test_reset_action_follows_the_row_that_was_chosen():
         ("Seek", "seek"),
         ("BACK", "cancel"),
     ):
-        assert choose_lichess_reset_action(
-            _ScriptedMenuManager(show_results=[MenuSelection.from_key(key)])
-        ) == expected
+        assert (
+            choose_lichess_reset_action(
+                _ScriptedMenuManager(show_results=[MenuSelection.from_key(key)])
+            )
+            == expected
+        )
 
 
 def test_reset_prompt_lists_lobby_then_seek_and_highlights_lobby():
@@ -146,12 +149,7 @@ def test_physical_start_during_lichess_starts_a_local_game():
     How the regression manifests: show_menu is called, or the action is seek.
     """
     manager = _ScriptedMenuManager(show_results=[MenuSelection.from_key("Seek")])
-    assert (
-        board_reset_rebuild_action(
-            manager, is_lichess=True, start_local=True
-        )
-        == "local"
-    )
+    assert board_reset_rebuild_action(manager, is_lichess=True, start_local=True) == "local"
     assert manager.shown == []
     assert board_reset_rebuild_action(None, is_lichess=True, start_local=True) == "local"
 
@@ -164,9 +162,7 @@ def test_opponent_ended_lichess_game_still_asks_before_seeking():
     """
     manager = _ScriptedMenuManager(show_results=[MenuSelection.from_key("Seek")])
     assert (
-        board_reset_rebuild_action(
-            manager, is_lichess=True, reason="ABORTED", start_local=False
-        )
+        board_reset_rebuild_action(manager, is_lichess=True, reason="ABORTED", start_local=False)
         == "seek"
     )
     assert manager.shown
@@ -228,18 +224,15 @@ def test_skip_unsolicited_lichess_start_only_when_lichess_without_join_or_play()
     How the regression manifests: piece lift with a Lichess slot is not skipped,
     or PLAY / an existing join is skipped and the menu never starts.
     """
-    assert skip_unsolicited_lichess_start(
-        is_lichess=True, join=None, explicit_seek=False
-    ) is True
-    assert skip_unsolicited_lichess_start(
-        is_lichess=True, join=None, explicit_seek=True
-    ) is False
-    assert skip_unsolicited_lichess_start(
-        is_lichess=True, join=explicit_lichess_seek_join(), explicit_seek=False
-    ) is False
-    assert skip_unsolicited_lichess_start(
-        is_lichess=False, join=None, explicit_seek=False
-    ) is False
+    assert skip_unsolicited_lichess_start(is_lichess=True, join=None, explicit_seek=False) is True
+    assert skip_unsolicited_lichess_start(is_lichess=True, join=None, explicit_seek=True) is False
+    assert (
+        skip_unsolicited_lichess_start(
+            is_lichess=True, join=explicit_lichess_seek_join(), explicit_seek=False
+        )
+        is False
+    )
+    assert skip_unsolicited_lichess_start(is_lichess=False, join=None, explicit_seek=False) is False
 
 
 def test_back_cancels_unready_game_start_before_managers_exist():

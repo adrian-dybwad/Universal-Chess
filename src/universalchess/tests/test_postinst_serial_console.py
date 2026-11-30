@@ -76,7 +76,7 @@ def strip_console(tmp_path):
         target = tmp_path / f"cmdline{counter['n']}.txt"
         target.write_text(cmdline)
         proc = subprocess.run(  # noqa: S603 - runs the postinst's own function
-            ["/bin/sh", "-c", f"{function_source}\n{STRIP_FUNCTION} \"$1\"", "sh", str(target)],
+            ["/bin/sh", "-c", f'{function_source}\n{STRIP_FUNCTION} "$1"', "sh", str(target)],
             capture_output=True,
             text=True,
             timeout=60,

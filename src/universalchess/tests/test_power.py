@@ -8,7 +8,7 @@ were moved here when the bespoke ``system_menu`` builder was deleted in favor of
 the data-driven System/Power menus that invoke these helpers as actions.
 """
 
-import universalchess.services.power as power
+from universalchess.services import power
 from universalchess.services.power import perform_shutdown, perform_reboot
 
 

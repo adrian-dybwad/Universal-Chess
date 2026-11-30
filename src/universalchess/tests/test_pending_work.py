@@ -195,9 +195,7 @@ def test_a_request_cannot_interleave_with_a_take():
 
     def request_from_another_thread():
         """Runs inside the take's critical section, so the request races it."""
-        writer = threading.Thread(
-            target=lambda: (slot.request("second"), request_completed.set())
-        )
+        writer = threading.Thread(target=lambda: (slot.request("second"), request_completed.set()))
         writer.start()
         writers.append(writer)
         entered_take.set()
@@ -323,8 +321,11 @@ def test_the_application_keeps_no_deferred_flag_of_its_own():
             targets = [node.target]
         module_level += [t.id for t in targets if isinstance(t, ast.Name)]
 
-    deferred = [name for name in module_level
-                if name.startswith("_pending_") or name == "_cancel_game_start"]
+    deferred = [
+        name
+        for name in module_level
+        if name.startswith("_pending_") or name == "_cancel_game_start"
+    ]
 
     assert deferred == []
 

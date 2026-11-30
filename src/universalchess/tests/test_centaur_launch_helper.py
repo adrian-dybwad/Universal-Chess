@@ -316,11 +316,14 @@ def test_unknown_subcommand_is_refused(tmp_path):
     assert _calls(env) == []
 
 
-@pytest.mark.parametrize("args", [
-    (),
-    ("launch", "extra"),
-    ("stop", "--now"),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        (),
+        ("launch", "extra"),
+        ("stop", "--now"),
+    ],
+)
 def test_wrong_argument_count_is_refused(tmp_path, args):
     """Exactly one argument is allowed; extra args are rejected first.
 

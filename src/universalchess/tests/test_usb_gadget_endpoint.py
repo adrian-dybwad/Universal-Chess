@@ -98,9 +98,7 @@ def test_get_usb_gadget_reports_desired_live_and_flags(client, monkeypatch):
     }
 
 
-def test_get_usb_gadget_reports_the_switcher_state_alongside_live_mode(
-    client, monkeypatch
-):
+def test_get_usb_gadget_reports_the_switcher_state_alongside_live_mode(client, monkeypatch):
     """Auto is reported as the switcher state plus whichever mode it holds.
 
     Why: ``live`` can only ever say Client or Shared, so on an Auto board the

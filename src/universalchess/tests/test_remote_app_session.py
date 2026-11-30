@@ -71,9 +71,7 @@ def gm(monkeypatch):
     """
     reset_chess_game()
     reset_chess_clock()
-    monkeypatch.setattr(
-        "universalchess.managers.game.game_manager.board.ledsOff", lambda: None
-    )
+    monkeypatch.setattr("universalchess.managers.game.game_manager.board.ledsOff", lambda: None)
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.beep", lambda *a, **k: None
     )
@@ -124,15 +122,17 @@ def board_app_display(clock, monkeypatch):
         on_alert_clear=lambda *_a, **_k: None,
         set_position=lambda *_a, **_k: None,
     )
-    with patch.object(DisplayManager, "_init_widgets"), \
-         patch.object(display_module, "_load_widgets"), \
-         patch.object(display_module, "get_chess_game", return_value=fake_game), \
-         patch.object(display_module, "get_chess_clock_service", return_value=clock):
+    with (
+        patch.object(DisplayManager, "_init_widgets"),
+        patch.object(display_module, "_load_widgets"),
+        patch.object(display_module, "get_chess_game", return_value=fake_game),
+        patch.object(display_module, "get_chess_clock_service", return_value=clock),
+    ):
         display = DisplayManager(time_control_spec=TIMED_CONTROL)
     panel = _RecordingPanel()
     monkeypatch.setattr(display_module.board, "display_manager", panel)
     monkeypatch.setattr(board_app._game, "display", display)
-    yield board_app, display, panel
+    return board_app, display, panel
 
 
 def _play(gm, ucis):
@@ -388,9 +388,7 @@ def test_session_exit_skips_correction_when_physical_board_matches(gm):
     gm.set_remote_app_session(False)
 
     assert gm.correction_mode.is_active is False
-    assert ChessGameState.states_match(
-        START_OCCUPANCY, gm._chess_board_to_state(gm.chess_board)
-    )
+    assert ChessGameState.states_match(START_OCCUPANCY, gm._chess_board_to_state(gm.chess_board))
 
 
 def test_moves_made_during_the_session_earn_no_increment_after_disconnect(gm, clock, monkeypatch):
@@ -569,7 +567,7 @@ def engine_with_reply_pending_at_connect(gm, physical_board):
     _play(gm, SESSION_MOVES_AFTER_ENGINE_REPLY)
     protocol.on_app_disconnected()
     gm.set_remote_app_session(False)
-    yield protocol, engine
+    return protocol, engine
 
 
 def test_restored_engine_holds_no_reply_computed_before_the_session(
@@ -698,7 +696,7 @@ def resumable_board_app(gm, physical_board, monkeypatch):
     monkeypatch.setattr(board_app._game, "protocol", SimpleNamespace(game_manager=gm))
     monkeypatch.setattr(board_app._game, "controller", controllers)
     monkeypatch.setattr(board_app._game, "display", None)
-    yield board_app, controllers, players
+    return board_app, controllers, players
 
 
 def _connect_and_disconnect_app(controllers):
@@ -728,7 +726,8 @@ def test_local_play_keeps_one_game_thread_across_an_app_session(gm, resumable_bo
 
     assert gm.game_thread is first_thread
     game_threads = [
-        thread for thread in threading.enumerate()
+        thread
+        for thread in threading.enumerate()
         if thread.is_alive() and getattr(thread, "_target", None) == gm._game_thread
     ]
     assert game_threads == [first_thread]
@@ -740,9 +739,7 @@ def _saved_board():
     return saved
 
 
-def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(
-    gm, resumable_board_app
-):
+def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(gm, resumable_board_app):
     """A finished game must not be played on when an app leaves.
 
     A resignation ends the game without a terminal position, so
@@ -753,10 +750,18 @@ def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(
     """
     board_app, controllers, players = resumable_board_app
     saved = _saved_board()
-    assert board_app._resume_game({
-        "id": 21, "moves": [MOVE_BEFORE_SESSION], "fen": saved.fen(),
-        "result": "1-0", "termination": "resignation",
-    }) is True
+    assert (
+        board_app._resume_game(
+            {
+                "id": 21,
+                "moves": [MOVE_BEFORE_SESSION],
+                "fen": saved.fen(),
+                "result": "1-0",
+                "termination": "resignation",
+            }
+        )
+        is True
+    )
 
     players.requested_fens.clear()
     _connect_and_disconnect_app(controllers)
@@ -783,9 +788,12 @@ def test_disconnect_after_a_resume_that_needed_correction_asks_for_the_next_move
     board_app, controllers, players = resumable_board_app
     saved = _saved_board()
     physical_board.lifted_square = chess.D4
-    assert board_app._resume_game(
-        {"id": 21, "moves": [MOVE_BEFORE_SESSION], "fen": saved.fen(), "result": None}
-    ) is True
+    assert (
+        board_app._resume_game(
+            {"id": 21, "moves": [MOVE_BEFORE_SESSION], "fen": saved.fen(), "result": None}
+        )
+        is True
+    )
     assert gm.correction_mode.is_active is True
 
     physical_board.lifted_square = None

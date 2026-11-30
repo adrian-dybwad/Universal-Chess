@@ -110,7 +110,17 @@ def test_h616_zero2w_does_not_enable_h3_uart3(configure_armbian_spi_gpio):
     assert "uart3" not in result
 
 
-@pytest.mark.parametrize("model", ["Orange Pi 5", "OrangePi-5", "Orange Pi 5 Plus", "OrangePi Zero", "Orange Pi Zero 3", "Orange Pi 3B"])
+@pytest.mark.parametrize(
+    "model",
+    [
+        "Orange Pi 5",
+        "OrangePi-5",
+        "Orange Pi 5 Plus",
+        "OrangePi Zero",
+        "Orange Pi Zero 3",
+        "Orange Pi 3B",
+    ],
+)
 def test_orangepi_without_40pin_map_does_not_add_spi_gpio_overlay(
     configure_armbian_spi_gpio, model
 ):

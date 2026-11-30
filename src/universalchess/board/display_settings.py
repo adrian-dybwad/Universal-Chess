@@ -10,7 +10,7 @@ Kept free of any driver import so the web process can read the settings without
 pulling in the GPIO-dependent driver modules.
 """
 
-TRUE_VALUES = ('1', 'true', 'on', 'yes')
+TRUE_VALUES = ("1", "true", "on", "yes")
 
 
 def read_flag(name: str, default: bool = False) -> bool:
@@ -24,7 +24,8 @@ def read_flag(name: str, default: bool = False) -> bool:
     gets the intended shipped behaviour (e.g. batching on).
     """
     from universalchess.board.settings import Settings
-    value = Settings.read('display', name, 'True' if default else 'False')
+
+    value = Settings.read("display", name, "True" if default else "False")
     return str(value).strip().lower() in TRUE_VALUES
 
 
@@ -38,7 +39,8 @@ def read_waveform_profile_key() -> str:
     working panel is never left without a waveform.
     """
     from universalchess.board.settings import Settings
-    return str(Settings.read('display', 'waveform_profile', '')).strip()
+
+    return str(Settings.read("display", "waveform_profile", "")).strip()
 
 
 def read_panel_key() -> str:
@@ -51,7 +53,8 @@ def read_panel_key() -> str:
     """
     from universalchess.board.settings import Settings
     from universalchess.epaper.framework.waveshare import panel_models
-    stored = str(Settings.read('display', 'panel', panel_models.PANEL_AUTO)).strip()
+
+    stored = str(Settings.read("display", "panel", panel_models.PANEL_AUTO)).strip()
     if panel_models.is_known_panel(stored):
         return stored
     return panel_models.PANEL_AUTO

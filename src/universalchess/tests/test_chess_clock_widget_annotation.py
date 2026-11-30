@@ -16,21 +16,39 @@ from universalchess.epaper.chess_clock import format_increment_delay
 from universalchess.state.time_control import DelayMode, Stage, TimeControl
 
 
-@pytest.mark.parametrize("tc,color,expected", [
-    # Untimed and plain sudden death have nothing to annotate.
-    (TimeControl.sudden_death_minutes(0), "white", ""),
-    (TimeControl.sudden_death_minutes(5), "white", ""),
-    # Fischer increment shows "+N".
-    (TimeControl.fischer_minutes(5, 3), "white", "+3"),
-    # Simple/US and Bronstein delays show "dN"/"bN".
-    (TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3,
-                           delay_mode=DelayMode.SIMPLE), "white", "d3"),
-    (TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=5,
-                           delay_mode=DelayMode.BRONSTEIN), "white", "b5"),
-    # Increment plus a delay are combined.
-    (TimeControl.symmetric((Stage(0, 300, 2),), delay_seconds=3,
-                           delay_mode=DelayMode.SIMPLE), "white", "+2 d3"),
-])
+@pytest.mark.parametrize(
+    "tc,color,expected",
+    [
+        # Untimed and plain sudden death have nothing to annotate.
+        (TimeControl.sudden_death_minutes(0), "white", ""),
+        (TimeControl.sudden_death_minutes(5), "white", ""),
+        # Fischer increment shows "+N".
+        (TimeControl.fischer_minutes(5, 3), "white", "+3"),
+        # Simple/US and Bronstein delays show "dN"/"bN".
+        (
+            TimeControl.symmetric(
+                (Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE
+            ),
+            "white",
+            "d3",
+        ),
+        (
+            TimeControl.symmetric(
+                (Stage(0, 300, 0),), delay_seconds=5, delay_mode=DelayMode.BRONSTEIN
+            ),
+            "white",
+            "b5",
+        ),
+        # Increment plus a delay are combined.
+        (
+            TimeControl.symmetric(
+                (Stage(0, 300, 2),), delay_seconds=3, delay_mode=DelayMode.SIMPLE
+            ),
+            "white",
+            "+2 d3",
+        ),
+    ],
+)
 def test_format_increment_delay(tc, color, expected):
     """The annotation summarizes increment and delay for a side.
 

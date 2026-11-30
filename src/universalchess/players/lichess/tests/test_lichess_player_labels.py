@@ -39,7 +39,10 @@ def _extract_and_connect(*, username, white, black, human_starts_white=True):
         manager = PlayerManager(remote, human)
     remote.set_game_info_callback(
         lambda w, wr, b, br: get_players_state().set_player_names(
-            w, b, white_rating=wr, black_rating=br,
+            w,
+            b,
+            white_rating=wr,
+            black_rating=br,
         )
     )
     session = LichessPlaySession.from_players(human, remote)

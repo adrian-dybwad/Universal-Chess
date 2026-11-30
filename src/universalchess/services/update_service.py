@@ -34,6 +34,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.services.event_log import log_event
@@ -87,6 +88,7 @@ INSTALL_HELPER = "/opt/universalchess/scripts/install-update"
 
 class UpdateChannel(Enum):
     """Update channel selection."""
+
     STABLE = "stable"
     NIGHTLY = "nightly"
 
@@ -117,6 +119,7 @@ class UpdateCheckError(Exception):
 
 class UpdateEvent(Enum):
     """Events emitted by the update service."""
+
     CHECKING = "checking"
     UPDATE_AVAILABLE = "update_available"
     UP_TO_DATE = "up_to_date"
@@ -132,6 +135,7 @@ class UpdateEvent(Enum):
 @dataclass
 class ReleaseInfo:
     """Information about a GitHub release."""
+
     tag: str
     version: str
     name: str
@@ -210,6 +214,7 @@ class UpdateState:
     there is no stored channel that can disagree with the installed build once
     the switch has been carried out. Use :func:`resolve_channel` to read it.
     """
+
     channel: Optional[str] = None
     auto_update: bool = False
     pending_deb: Optional[str] = None
@@ -218,11 +223,11 @@ class UpdateState:
     available_release_tag: Optional[str] = None
     current_version: Optional[str] = None
     state_version: int = STATE_VERSION
-    
+
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
         return asdict(self)
-    
+
     @classmethod
     def from_dict(cls, data: dict) -> "UpdateState":
         """Create from dictionary.
@@ -262,7 +267,7 @@ def resolve_channel(state: UpdateState, installed_version: Optional[str]) -> Upd
 
 class UpdateService:
     """Unified update service."""
-    
+
     def __init__(self):
         self._state: UpdateState = self._load_state()
         self._checking = False
@@ -270,56 +275,58 @@ class UpdateService:
         self._installing = False
         self._listeners: List[Callable[[UpdateEvent, str], None]] = []
         self._lock = threading.Lock()
-        
+
         # Update current version on init
         installed_version = self.get_current_version()
         self._state.current_version = installed_version
         self._reconcile_channel(installed_version)
         self._save_state()
-        
-        log.info(f"[UpdateService] Initialized: channel={self.get_channel().value}, version={self._state.current_version}")
-    
+
+        log.info(
+            f"[UpdateService] Initialized: channel={self.get_channel().value}, version={self._state.current_version}"
+        )
+
     # =========================================================================
     # State Management
     # =========================================================================
-    
+
     def _load_state(self) -> UpdateState:
         """Load state from disk."""
         if STATE_FILE.exists():
             try:
-                with open(STATE_FILE, 'r') as f:
+                with open(STATE_FILE) as f:
                     data = json.load(f)
                     return UpdateState.from_dict(data)
             except Exception as e:
                 log.warning(f"[UpdateService] Failed to load state: {e}")
         return UpdateState()
-    
+
     def _save_state(self) -> None:
         """Save state to disk."""
         try:
             STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with open(STATE_FILE, 'w') as f:
+            with open(STATE_FILE, "w") as f:
                 json.dump(self._state.to_dict(), f, indent=2)
         except Exception as e:
             log.error(f"[UpdateService] Failed to save state: {e}")
-    
+
     def get_state(self) -> UpdateState:
         """Get current update state."""
         return self._state
-    
+
     # =========================================================================
     # Event System
     # =========================================================================
-    
+
     def add_listener(self, callback: Callable[[UpdateEvent, str], None]) -> None:
         """Add event listener."""
         self._listeners.append(callback)
-    
+
     def remove_listener(self, callback: Callable[[UpdateEvent, str], None]) -> None:
         """Remove event listener."""
         if callback in self._listeners:
             self._listeners.remove(callback)
-    
+
     def _notify(self, event: UpdateEvent, message: str) -> None:
         """Notify all listeners."""
         for listener in self._listeners:
@@ -327,11 +334,11 @@ class UpdateService:
                 listener(event, message)
             except Exception as e:
                 log.error(f"[UpdateService] Listener error: {e}")
-    
+
     # =========================================================================
     # Version Information
     # =========================================================================
-    
+
     def get_current_version(self) -> str:
         """Get currently installed version."""
         # Try VERSION file first
@@ -342,21 +349,23 @@ class UpdateService:
                 # Fall through to the dpkg query; log so a persistent read/permission
                 # problem on the VERSION file is diagnosable.
                 log.debug(f"[UpdateService] Could not read {VERSION_FILE}: {e}")
-        
+
         # Fallback to dpkg
         try:
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv, no shell
+            result = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
                 ["dpkg-query", "-W", "-f=${Version}", "universal-chess"],  # noqa: S607
-                capture_output=True, text=True, timeout=5
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if result.returncode == 0 and result.stdout.strip():
                 return result.stdout.strip()
         except (OSError, subprocess.SubprocessError) as e:
             # dpkg-query missing or timed out; version stays "unknown".
             log.debug(f"[UpdateService] dpkg-query for version failed: {e}")
-        
+
         return "unknown"
-    
+
     def get_channel(self) -> UpdateChannel:
         """Get current update channel.
 
@@ -368,7 +377,7 @@ class UpdateService:
         decisions disagree.
         """
         return resolve_channel(self._state, self.get_current_version())
-    
+
     def set_channel(self, channel: UpdateChannel) -> None:
         """Select the update channel.
 
@@ -446,7 +455,7 @@ class UpdateService:
                 f"{before.value} -> {after.value}"
             )
             self._discard_previous_channel_state()
-    
+
     def is_auto_update_enabled(self) -> bool:
         """Check if auto-update is enabled."""
         return self._state.auto_update
@@ -481,16 +490,18 @@ class UpdateService:
         if not self.is_auto_update_enabled():
             return "disabled"
         if self.has_pending_update():
-            log.info("[UpdateService] Auto-update: an update is already staged; awaiting user install")
+            log.info(
+                "[UpdateService] Auto-update: an update is already staged; awaiting user install"
+            )
             return "pending"
         log.info("[UpdateService] Auto-update: checking and downloading in background")
         self.check_and_download_async()
         return "checking"
-    
+
     # =========================================================================
     # Update Checking
     # =========================================================================
-    
+
     def check_for_updates(self) -> Optional[ReleaseInfo]:
         """Check for available updates.
 
@@ -502,36 +513,36 @@ class UpdateService:
                 so availability is unknown. Callers must not treat this as
                 up-to-date: that is what made Settings claim "latest version"
                 on a board that could not reach GitHub.
+
         """
         if self._checking:
             log.warning("[UpdateService] Already checking for updates")
             raise UpdateCheckError("Already checking for updates")
-        
+
         with self._lock:
             self._checking = True
-        
+
         self._notify(UpdateEvent.CHECKING, "Checking for updates...")
-        
+
         try:
             releases = self._fetch_releases()
             if not releases:
                 self._notify(UpdateEvent.ERROR, "Could not fetch releases")
                 raise UpdateCheckError("Could not fetch releases")
-            
+
             current = self.get_current_version()
             channel = self.get_channel()
-            
+
             log.info(f"[UpdateService] Current: {current}, Channel: {channel.value}")
-            
+
             for release in releases:
                 # Filter by channel
                 if channel == UpdateChannel.STABLE:
                     if release.is_prerelease or release.is_nightly:
                         continue
-                else:  # NIGHTLY
-                    if not release.is_nightly:
-                        continue
-                
+                elif not release.is_nightly:
+                    continue
+
                 # Check if newer
                 if self._is_newer(release.version, current):
                     self._state.available_version = release.version
@@ -542,21 +553,21 @@ class UpdateService:
                     # would be read as browser-local, showing the UTC digits.
                     self._state.last_check = utcnow_iso()
                     self._save_state()
-                    
+
                     log.info(f"[UpdateService] Update available: {release.version}")
                     self._notify(UpdateEvent.UPDATE_AVAILABLE, f"v{release.version} available")
                     return release
-            
+
             self._state.available_version = None
             self._state.available_release_tag = None
             # UTC-designated: see the update-available branch above.
             self._state.last_check = utcnow_iso()
             self._save_state()
-            
+
             log.info("[UpdateService] Up to date")
             self._notify(UpdateEvent.UP_TO_DATE, f"Up to date (v{current})")
             return None
-            
+
         except UpdateCheckError:
             raise
         except Exception as e:
@@ -566,25 +577,27 @@ class UpdateService:
         finally:
             with self._lock:
                 self._checking = False
-    
+
     def _fetch_releases(self) -> List[ReleaseInfo]:
         """Fetch releases from GitHub API."""
         try:
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv to a constant GitHub API URL, no shell
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv to a constant GitHub API URL, no shell
                 ["curl", "-s", "-H", "Accept: application/vnd.github+json", GITHUB_API_URL],  # noqa: S607
-                capture_output=True, text=True, timeout=30
+                capture_output=True,
+                text=True,
+                timeout=30,
             )
-            
+
             if result.returncode != 0:
                 log.error(f"[UpdateService] curl failed: {result.stderr}")
                 return []
-            
+
             data = json.loads(result.stdout)
-            
+
             if isinstance(data, dict) and "message" in data:
                 log.error(f"[UpdateService] GitHub API error: {data['message']}")
                 return []
-            
+
             releases = []
             for item in data[:20]:  # Check last 20 releases
                 # Find the .deb asset, the checksum manifest that verifies it, and
@@ -603,47 +616,45 @@ class UpdateService:
                         checksums_asset = asset
                     if name == CHECKSUMS_SIGNATURE_ASSET_NAME:
                         signature_asset = asset
-                
+
                 tag = item.get("tag_name", "")
                 is_nightly = "nightly" in tag.lower()
-                
+
                 # Extract version from tag
                 if is_nightly:
                     # nightly-2024-12-29-abc1234 -> extract base version from .deb name or use tag
                     version = tag
                 else:
                     version = tag.lstrip("v")
-                
-                releases.append(ReleaseInfo(
-                    tag=tag,
-                    version=version,
-                    name=item.get("name", tag),
-                    published_at=item.get("published_at", ""),
-                    is_prerelease=item.get("prerelease", False),
-                    is_nightly=is_nightly,
-                    download_url=deb_asset.get("browser_download_url") if deb_asset else None,
-                    download_size=deb_asset.get("size", 0) if deb_asset else 0,
-                    body=item.get("body", "")[:500],
-                    download_name=deb_asset.get("name") if deb_asset else None,
-                    checksums_url=(
-                        checksums_asset.get("browser_download_url")
-                        if checksums_asset
-                        else None
-                    ),
-                    signature_url=(
-                        signature_asset.get("browser_download_url")
-                        if signature_asset
-                        else None
-                    ),
-                ))
-            
+
+                releases.append(
+                    ReleaseInfo(
+                        tag=tag,
+                        version=version,
+                        name=item.get("name", tag),
+                        published_at=item.get("published_at", ""),
+                        is_prerelease=item.get("prerelease", False),
+                        is_nightly=is_nightly,
+                        download_url=deb_asset.get("browser_download_url") if deb_asset else None,
+                        download_size=deb_asset.get("size", 0) if deb_asset else 0,
+                        body=item.get("body", "")[:500],
+                        download_name=deb_asset.get("name") if deb_asset else None,
+                        checksums_url=(
+                            checksums_asset.get("browser_download_url") if checksums_asset else None
+                        ),
+                        signature_url=(
+                            signature_asset.get("browser_download_url") if signature_asset else None
+                        ),
+                    )
+                )
+
             log.debug(f"[UpdateService] Fetched {len(releases)} releases")
             return releases
-            
+
         except Exception as e:
             log.error(f"[UpdateService] Fetch error: {e}")
             return []
-    
+
     @staticmethod
     def _parse_nightly_tag(tag: str) -> tuple:
         """Split a nightly tag into (timestamp_digits, short_sha).
@@ -666,7 +677,7 @@ class UpdateService:
         day when compared against a date+time tag (see :meth:`_is_newer`, which
         right-pads the shorter stamp with zeros).
         """
-        rest = tag[len("nightly-"):]
+        rest = tag[len("nightly-") :]
         stamp_part, _, short_sha = rest.rpartition("-")
         stamp_digits = "".join(ch for ch in stamp_part if ch.isdigit())
         return stamp_digits, short_sha
@@ -675,7 +686,7 @@ class UpdateService:
         """Compare versions."""
         if current_version == "unknown":
             return True
-        
+
         try:
             # Handle nightly tags like "nightly-20260619-031500-0a6a09c"
             # (and the legacy "nightly-2026-06-19-0a6a09c" form).
@@ -702,44 +713,44 @@ class UpdateService:
                     # whose sha sorted earlier was judged older and no update
                     # was offered.
                     return new_sha != cur_sha
-                else:
-                    # Comparing nightly to stable - nightlies track main and are
-                    # considered newer than any stable for the nightly channel.
-                    return True
-            
+                # Comparing nightly to stable - nightlies track main and are
+                # considered newer than any stable for the nightly channel.
+                return True
+
             # Handle stable versions
             def parse_version(v: str) -> tuple:
                 # Strip 'v' prefix and nightly suffix
                 v = v.lstrip("v").split("-")[0]
                 parts = v.split(".")
                 return tuple(int(p) for p in parts if p.isdigit())
-            
+
             new_parsed = parse_version(new_version)
             current_parsed = parse_version(current_version)
-            
+
             return new_parsed > current_parsed
-            
+
         except Exception as e:
             log.warning(f"[UpdateService] Version comparison error: {e}")
             return False
-    
+
     # =========================================================================
     # Download
     # =========================================================================
-    
+
     def download_update(self, release: Optional[ReleaseInfo] = None) -> Optional[Path]:
         """Download an update.
-        
+
         Args:
             release: Release to download. If None, fetches the latest.
-            
+
         Returns:
             Path to downloaded .deb, or None on failure
+
         """
         if self._downloading:
             log.warning("[UpdateService] Already downloading")
             return None
-        
+
         if release is None:
             try:
                 release = self.check_for_updates()
@@ -747,39 +758,41 @@ class UpdateService:
                 return None
             if release is None:
                 return None
-        
+
         if not release.download_url:
             log.error("[UpdateService] No download URL")
             self._notify(UpdateEvent.ERROR, "No download available")
             return None
-        
+
         with self._lock:
             self._downloading = True
-        
+
         self._notify(UpdateEvent.DOWNLOADING, f"Downloading v{release.version}...")
-        
+
         try:
             # Create pending updates directory
             PENDING_DEB_DIR.mkdir(parents=True, exist_ok=True)
-            
+
             # Clear any existing pending update
             for f in PENDING_DEB_DIR.glob("*.deb"):
                 f.unlink()
-            
+
             # Stage under the published asset name. The signed manifest lists assets
             # under those names, and the root install helper looks up the local
             # file's basename in it -- renaming the file locally would make that
             # lookup miss and every install be refused.
             deb_filename = release.download_name or f"universal-chess_{release.version}_all.deb"
             deb_path = PENDING_DEB_DIR / deb_filename
-            
+
             log.info(f"[UpdateService] Downloading {release.download_url}")
-            
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv; URL comes from the release metadata this service fetched, no shell
+
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv; URL comes from the release metadata this service fetched, no shell
                 ["wget", "-q", "-O", str(deb_path), release.download_url],  # noqa: S607
-                capture_output=True, text=True, timeout=600
+                capture_output=True,
+                text=True,
+                timeout=600,
             )
-            
+
             if result.returncode != 0 or not deb_path.exists():
                 log.error(f"[UpdateService] Download failed: {result.stderr}")
                 self._notify(UpdateEvent.DOWNLOAD_FAILED, "Download failed")
@@ -813,12 +826,12 @@ class UpdateService:
             # Update state
             self._state.pending_deb = str(deb_path)
             self._save_state()
-            
+
             log.info(f"[UpdateService] Downloaded {deb_path.stat().st_size} bytes")
             self._notify(UpdateEvent.DOWNLOAD_COMPLETE, f"Downloaded v{release.version}")
-            
+
             return deb_path
-            
+
         except Exception as e:
             log.error(f"[UpdateService] Download error: {e}")
             self._notify(UpdateEvent.DOWNLOAD_FAILED, str(e))
@@ -826,7 +839,7 @@ class UpdateService:
         finally:
             with self._lock:
                 self._downloading = False
-    
+
     def _stage_verification_material(self, release: ReleaseInfo) -> bool:
         """Place the signed manifest and its signature next to the staged .deb.
 
@@ -871,9 +884,11 @@ class UpdateService:
         without it the body is the redirect page and no digest parses.
         """
         try:
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv; URL comes from the release metadata this service fetched, no shell
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv; URL comes from the release metadata this service fetched, no shell
                 ["curl", "-sSL", url],  # noqa: S607
-                capture_output=True, text=True, timeout=60
+                capture_output=True,
+                text=True,
+                timeout=60,
             )
         except (subprocess.SubprocessError, OSError) as exc:
             log.error(f"[UpdateService] Checksum fetch failed: {exc}")
@@ -933,7 +948,7 @@ class UpdateService:
     # =========================================================================
     # Installation
     # =========================================================================
-    
+
     def has_pending_update(self) -> bool:
         """Whether a downloaded update is staged and ready to install.
 
@@ -959,7 +974,7 @@ class UpdateService:
             if path.exists():
                 return path
         return None
-    
+
     def _clear_pending_update(self) -> None:
         """Clear pending update."""
         if self._state.pending_deb:
@@ -973,7 +988,7 @@ class UpdateService:
                     log.debug(f"[UpdateService] Could not remove staged update {path}: {e}")
         self._state.pending_deb = None
         self._save_state()
-    
+
     def install_pending_update(self) -> bool:
         """Install the pending (already downloaded) update.
 
@@ -985,6 +1000,7 @@ class UpdateService:
             True if the install was launched, False if there is no pending
             update or the launch failed. See ``install_update`` for the
             meaning of "launched".
+
         """
         pending = self.get_pending_update_path()
         if pending is None:
@@ -1018,6 +1034,7 @@ class UpdateService:
 
         Returns:
             True if the install unit was launched, False otherwise.
+
         """
         if not deb_path.exists():
             log.error(f"[UpdateService] .deb not found: {deb_path}")
@@ -1075,9 +1092,11 @@ class UpdateService:
 
         try:
             log.info(f"[UpdateService] Launching install helper for {deb_path}")
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv to a pinned helper path under a locked-down sudo grant, no shell
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv to a pinned helper path under a locked-down sudo grant, no shell
                 argv,
-                capture_output=True, text=True, timeout=30,
+                capture_output=True,
+                text=True,
+                timeout=30,
             )
 
             if result.returncode != 0:
@@ -1098,33 +1117,35 @@ class UpdateService:
 
     def install_local_deb(self, deb_path: str) -> bool:
         """Install a local .deb file.
-        
+
         Args:
             deb_path: Path to local .deb file
-            
+
         Returns:
             True if the install was launched, False otherwise.
+
         """
         path = Path(deb_path)
         if not path.exists():
             log.error(f"[UpdateService] File not found: {deb_path}")
             return False
-        
+
         return self.install_update(path)
-    
+
     # =========================================================================
     # Async Operations
     # =========================================================================
-    
+
     def check_and_download_async(
-        self,
-        callback: Optional[Callable[[bool, Optional[str]], None]] = None
+        self, callback: Optional[Callable[[bool, Optional[str]], None]] = None
     ) -> None:
         """Check for updates and download in background.
-        
+
         Args:
             callback: Called with (success, version) when complete
+
         """
+
         def worker():
             try:
                 release = self.check_for_updates()
@@ -1132,29 +1153,28 @@ class UpdateService:
                     deb_path = self.download_update(release)
                     if callback:
                         callback(deb_path is not None, release.version if deb_path else None)
-                else:
-                    if callback:
-                        callback(False, None)
+                elif callback:
+                    callback(False, None)
             except Exception as e:
                 log.error(f"[UpdateService] Async check error: {e}")
                 if callback:
                     callback(False, None)
-        
+
         thread = threading.Thread(target=worker, name="update-check", daemon=True)
         thread.start()
-    
+
     # =========================================================================
     # Status
     # =========================================================================
-    
+
     def is_checking(self) -> bool:
         """Check if currently checking for updates."""
         return self._checking
-    
+
     def is_downloading(self) -> bool:
         """Check if currently downloading."""
         return self._downloading
-    
+
     def is_installing(self) -> bool:
         """Check if an install is currently in progress.
 
@@ -1164,9 +1184,11 @@ class UpdateService:
         so the systemd unit is the only source of truth shared across both.
         """
         try:
-            result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607 - fixed argv, no shell
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv, no shell
                 ["systemctl", "is-active", INSTALL_UNIT],  # noqa: S607
-                capture_output=True, text=True, timeout=5,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if result.stdout.strip() == "active":
                 return True
@@ -1174,7 +1196,7 @@ class UpdateService:
             # systemctl unavailable/timed out; fall back to the in-process flag.
             log.debug(f"[UpdateService] systemctl is-active check failed: {e}")
         return self._installing
-    
+
     def get_status_dict(self) -> dict:
         """Get status as dictionary (for API/UI).
 
@@ -1225,4 +1247,3 @@ def get_update_service() -> UpdateService:
     if _update_service is None:
         _update_service = UpdateService()
     return _update_service
-

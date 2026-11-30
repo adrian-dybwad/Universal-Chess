@@ -43,12 +43,7 @@ def test_single_button_carries_identity_broadcasting_header_and_names():
     assert row["key"] == "Info"
     assert row["icon"] == "bluetooth"
     assert row["label"] == (
-        "DGT PEGASUS\n"
-        "AA:BB:CC:DD:EE:FF\n"
-        "Broadcasting:\n"
-        "DGT PEGASUS\n"
-        "Chessnut Air\n"
-        "MILLENNIUM CHESS"
+        "DGT PEGASUS\nAA:BB:CC:DD:EE:FF\nBroadcasting:\nDGT PEGASUS\nChessnut Air\nMILLENNIUM CHESS"
     )
 
 
@@ -71,8 +66,7 @@ def test_connected_ble_shows_in_play_and_not_a_broadcasting_header():
     engine = BluetoothStatusState(broadcast=None)
     engine.begin_advertising(1, ["DGT PEGASUS"])
     engine.advertisement_registered()
-    engine.client_connected("ble", emulator="pegasus",
-                            peer={"address": "11:22", "name": "Phone"})
+    engine.client_connected("ble", emulator="pegasus", peer={"address": "11:22", "name": "Phone"})
     row = _row(engine.to_dict())
     assert "In play: Pegasus" in row["label"]
     assert "Phone" in row["label"]

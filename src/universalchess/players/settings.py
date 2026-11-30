@@ -60,6 +60,7 @@ def analysis_time_seconds(preset: str) -> float:
 
     Returns:
         Seconds per position for that preset, or the default preset's seconds.
+
     """
     return ANALYSIS_TIME_PRESETS.get(preset, ANALYSIS_TIME_PRESETS[ANALYSIS_TIME_DEFAULT])
 
@@ -131,6 +132,7 @@ class PlayerSettings:
     derived for that game, which no saved slot describes. Upgraded configs keep
     a legacy ``account`` key in the player section; :meth:`AllSettings.load`
     reads it once to seed the lobby setting and nothing else consults it.
+
     """
 
     section: str
@@ -160,14 +162,14 @@ class PlayerSettings:
 
         Args:
             key: Setting key to save (must be an attribute name)
+
         """
         value = getattr(self, key)
         if save_setting(self.section, key, value):
             if self._log:
                 self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
-        else:
-            if self._log:
-                self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
+        elif self._log:
+            self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
 
     def set(self, key: str, value: Any) -> None:
         """Set a setting value and save to config file.
@@ -185,6 +187,7 @@ class PlayerSettings:
         Args:
             key: Setting key to set
             value: New value
+
         """
         if key == "think_time":
             value = int(value)
@@ -201,6 +204,7 @@ class PlayerSettings:
 
         Returns:
             Dict with all setting values
+
         """
         return {
             "color": self.color,
@@ -234,6 +238,7 @@ class PlayerSettings:
 
         Returns:
             PlayerSettings instance with loaded values
+
         """
         read_defaults = _field_defaults(cls)
         if defaults:
@@ -256,6 +261,7 @@ class PlayerSettings:
 
         Args:
             label: Label for the log message (e.g., 'Player1')
+
         """
         if self._log:
             self._log.info(
@@ -372,6 +378,7 @@ class GameSettings:
         text_size: Display text size ("small", "medium", or "large", default
             "medium") scaling the e-paper coach panel and move-list fonts. Medium
             leaves existing layouts unchanged.
+
     """
 
     section: str
@@ -439,14 +446,14 @@ class GameSettings:
 
         Args:
             key: Setting key to save (must be an attribute name)
+
         """
         value = getattr(self, key)
         if save_setting(self.section, key, value):
             if self._log:
                 self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
-        else:
-            if self._log:
-                self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
+        elif self._log:
+            self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
 
     def set(self, key: str, value: Any) -> None:
         """Set a setting value and save to config file.
@@ -461,6 +468,7 @@ class GameSettings:
         Args:
             key: Setting key to set
             value: New value
+
         """
         if key in _COACH_EFFECTIVE_BASES:
             writes = writes_for_effective(self.coach_provider, key, value)
@@ -481,6 +489,7 @@ class GameSettings:
 
         Returns:
             Dict with all setting values
+
         """
         data = {
             "time_control": self.time_control,
@@ -550,6 +559,7 @@ class GameSettings:
 
         Returns:
             GameSettings instance with loaded values
+
         """
         load_defaults = _field_defaults(cls)
         if defaults:
@@ -665,9 +675,9 @@ def _adopt_legacy_lichess_account(player1, player2, game, game_section: str) -> 
     for player in (player1, player2):
         if player.type != "lichess":
             continue
-        legacy = load_section(
-            player.section, {LEGACY_PLAYER_ACCOUNT_KEY: ""}
-        ).get(LEGACY_PLAYER_ACCOUNT_KEY, "")
+        legacy = load_section(player.section, {LEGACY_PLAYER_ACCOUNT_KEY: ""}).get(
+            LEGACY_PLAYER_ACCOUNT_KEY, ""
+        )
         if legacy:
             game.lichess_account = legacy
             game.save("lichess_account")
@@ -727,6 +737,7 @@ class AllSettings:
 
         Returns:
             AllSettings instance with all loaded values
+
         """
         player1 = PlayerSettings.load(player1_section, player1_defaults, log)
         player2 = PlayerSettings.load(player2_section, player2_defaults, log)
@@ -748,8 +759,18 @@ class AllSettings:
         """
         p1, p2 = self.player1, self.player2
         return (
-            p1.type, p1.color, p1.engine, p1.elo, p1.hand_brain_mode, p1.think_time,
-            p2.type, p2.color, p2.engine, p2.elo, p2.hand_brain_mode, p2.think_time,
+            p1.type,
+            p1.color,
+            p1.engine,
+            p1.elo,
+            p1.hand_brain_mode,
+            p1.think_time,
+            p2.type,
+            p2.color,
+            p2.engine,
+            p2.elo,
+            p2.hand_brain_mode,
+            p2.think_time,
         )
 
     def log_summary(self) -> None:
@@ -778,6 +799,7 @@ class AllSettings:
             player1_defaults: Optional per-key default overrides for player 1
             player2_defaults: Optional per-key default overrides for player 2
             game_defaults: Optional per-key default overrides for game settings
+
         """
         clear_section(player1_section)
         clear_section(player2_section)
@@ -788,4 +810,3 @@ class AllSettings:
         self.player1 = PlayerSettings.load(player1_section, player1_defaults, log)
         self.player2 = PlayerSettings.load(player2_section, player2_defaults, log)
         self.game = GameSettings.load(game_section, game_defaults, log)
-

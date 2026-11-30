@@ -105,10 +105,13 @@ def test_status_reads_properties_by_name_not_by_output_order():
     assert calls[0][0] != "sudo"
 
 
-@pytest.mark.parametrize("scenario,runner", [
-    ("timedatectl missing", _raising_runner(FileNotFoundError("timedatectl"))),
-    ("timedatectl timed out", _raising_runner(subprocess.TimeoutExpired("timedatectl", 5))),
-])
+@pytest.mark.parametrize(
+    "scenario,runner",
+    [
+        ("timedatectl missing", _raising_runner(FileNotFoundError("timedatectl"))),
+        ("timedatectl timed out", _raising_runner(subprocess.TimeoutExpired("timedatectl", 5))),
+    ],
+)
 def test_status_reports_unknown_when_timedatectl_cannot_be_consulted(scenario, runner):
     """An unreadable clock state is None, never a fabricated False.
 
@@ -348,10 +351,13 @@ def test_set_ntp_enabled_invokes_the_pinned_helper_through_sudo(enabled, expecte
     assert calls == [["sudo", "-n", _HELPER, "ntp", expected_state]]
 
 
-@pytest.mark.parametrize("scenario,result_or_exc", [
-    ("helper exits nonzero", _Result(returncode=1, stderr="denied")),
-    ("sudo grant missing", FileNotFoundError("sudo")),
-])
+@pytest.mark.parametrize(
+    "scenario,result_or_exc",
+    [
+        ("helper exits nonzero", _Result(returncode=1, stderr="denied")),
+        ("sudo grant missing", FileNotFoundError("sudo")),
+    ],
+)
 def test_set_ntp_enabled_reports_not_applied_rather_than_raising(scenario, result_or_exc):
     """A failed apply returns False so the caller can say "not applied".
 
@@ -374,9 +380,7 @@ def test_set_clock_invokes_the_pinned_helper_with_whole_seconds():
     while passing here.
     """
     run, calls = _recording_runner(_Result(returncode=0))
-    applied = sts.set_clock(
-        float(_EPOCH_IN_RANGE), helper_path=_HELPER, run=run, ntp_enabled=False
-    )
+    applied = sts.set_clock(float(_EPOCH_IN_RANGE), helper_path=_HELPER, run=run, ntp_enabled=False)
     assert applied is True
     assert calls == [["sudo", "-n", _HELPER, "set-epoch", str(_EPOCH_IN_RANGE)]]
 
@@ -420,14 +424,17 @@ def test_set_clock_refuses_when_the_sync_state_is_unknown():
     assert calls == []
 
 
-@pytest.mark.parametrize("bad_epoch", [
-    sts.EPOCH_MIN_SECONDS - 1,
-    sts.EPOCH_MAX_SECONDS + 1,
-    0,
-    -1,
-    float("nan"),
-    float("inf"),
-])
+@pytest.mark.parametrize(
+    "bad_epoch",
+    [
+        sts.EPOCH_MIN_SECONDS - 1,
+        sts.EPOCH_MAX_SECONDS + 1,
+        0,
+        -1,
+        float("nan"),
+        float("inf"),
+    ],
+)
 def test_set_clock_rejects_epochs_outside_the_supported_range(bad_epoch):
     """Out-of-range or non-finite epochs raise ValueError before any call.
 

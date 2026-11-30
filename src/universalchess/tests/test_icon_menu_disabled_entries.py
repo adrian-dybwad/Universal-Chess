@@ -11,7 +11,6 @@ skipped in navigation, and not activatable. These tests pin that contract so the
 hide-via-enabled anti-pattern cannot creep back.
 """
 
-
 from PIL import Image
 
 from universalchess.epaper.icon_button import IconButtonWidget
@@ -84,8 +83,16 @@ def test_disabled_button_renders_greyed_not_blank():
     The disabled button must have fewer black pixels than the enabled one (faded)
     yet still more than an empty button (content present).
     """
-    common = dict(x=0, y=0, width=128, height=70, update_callback=lambda *a, **k: None,
-                  key="k", label="Label", icon_name="gear")
+    common = dict(
+        x=0,
+        y=0,
+        width=128,
+        height=70,
+        update_callback=lambda *a, **k: None,
+        key="k",
+        label="Label",
+        icon_name="gear",
+    )
     enabled = IconButtonWidget(**common, enabled=True)
     disabled = IconButtonWidget(**common, enabled=False)
     enabled_ink = _black_pixels(enabled)

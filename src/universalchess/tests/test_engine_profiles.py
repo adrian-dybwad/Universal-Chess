@@ -35,30 +35,50 @@ from universalchess.services import profile_labels as pl
 # with a free-text escape hatch, and free text). Mirrors what uci_schema.build_groups
 # emits for a real engine.
 GROUPS = (
-    ep.ProfileGroup("strength", "Strength", (
-        ep.ProfileField("UCI_LimitStrength", "Limit strength", "bool", False),
-        # requires/unit as uci_schema's option registry fills them in: the Elo is
-        # ignored while the cap is off, and a bare number does not say what it
-        # measures.
-        ep.ProfileField(
-            "UCI_Elo", "ELO", "int", 2800, 800, 2800,
-            requires="UCI_LimitStrength", unit="ELO",
+    ep.ProfileGroup(
+        "strength",
+        "Strength",
+        (
+            ep.ProfileField("UCI_LimitStrength", "Limit strength", "bool", False),
+            # requires/unit as uci_schema's option registry fills them in: the Elo is
+            # ignored while the cap is off, and a bare number does not say what it
+            # measures.
+            ep.ProfileField(
+                "UCI_Elo",
+                "ELO",
+                "int",
+                2800,
+                800,
+                2800,
+                requires="UCI_LimitStrength",
+                unit="ELO",
+            ),
         ),
-    )),
-    ep.ProfileGroup("advanced", "Advanced", (
-        ep.ProfileField("OwnAttack", "Own attack", "int", 100, 0, 500),
-        ep.ProfileField("Contempt", "Contempt", "int", 0, -500, 500),
-        ep.ProfileField(
-            "Style", "Style", "select", "Normal",
-            options=(("Solid", "Solid"), ("Normal", "Normal"), ("Aggressive", "Aggressive")),
+    ),
+    ep.ProfileGroup(
+        "advanced",
+        "Advanced",
+        (
+            ep.ProfileField("OwnAttack", "Own attack", "int", 100, 0, 500),
+            ep.ProfileField("Contempt", "Contempt", "int", 0, -500, 500),
+            ep.ProfileField(
+                "Style",
+                "Style",
+                "select",
+                "Normal",
+                options=(("Solid", "Solid"), ("Normal", "Normal"), ("Aggressive", "Aggressive")),
+            ),
+            ep.ProfileField(
+                "WeightsFile",
+                "Weights",
+                "select",
+                "",
+                options=(("/nets/a.pb", "a.pb"), ("/nets/b.pb", "b.pb")),
+                allow_custom=True,
+            ),
+            ep.ProfileField("Description", "Description", "text", ""),
         ),
-        ep.ProfileField(
-            "WeightsFile", "Weights", "select", "",
-            options=(("/nets/a.pb", "a.pb"), ("/nets/b.pb", "b.pb")),
-            allow_custom=True,
-        ),
-        ep.ProfileField("Description", "Description", "text", ""),
-    )),
+    ),
 )
 
 
@@ -210,9 +230,7 @@ def test_read_profile_names_lists_each_profile_once_in_order(uci_file):
 def projection():
     """The projection a UCI_Elo engine with a net selector yields."""
     fields = tuple(field for group in GROUPS for field in group.fields)
-    return pl.LabelProjection(
-        keys=("WeightsFile", "UCI_Elo"), fields=fields, fallback=("UCI_Elo",)
-    )
+    return pl.LabelProjection(keys=("WeightsFile", "UCI_Elo"), fields=fields, fallback=("UCI_Elo",))
 
 
 def test_a_profiles_label_comes_from_its_values(projection):
@@ -324,9 +342,7 @@ def test_the_picker_rows_store_the_id_and_show_the_label(tmp_path, projection):
     ]
 
 
-def test_a_file_selected_default_is_labelled_with_the_file_it_picks(
-    tmp_path, projection
-):
+def test_a_file_selected_default_is_labelled_with_the_file_it_picks(tmp_path, projection):
     """A Default that selects a net is labelled with that net, not "Unlimited".
 
     Why this exists: "Unlimited" is only truthful where the engine has a cap and
@@ -389,14 +405,8 @@ def test_the_card_shows_what_the_stored_strength_resolves_to(uci_file, projectio
     about the strength played) or "Default (Unlimited)" (nested parentheses once
     composed into the name).
     """
-    assert (
-        ep.strength_section_display(str(uci_file), "Default", projection)
-        == ep.UNLIMITED_LABEL
-    )
-    assert (
-        ep.strength_section_display(str(uci_file), "1200 ELO", projection)
-        == "1200 ELO"
-    )
+    assert ep.strength_section_display(str(uci_file), "Default", projection) == ep.UNLIMITED_LABEL
+    assert ep.strength_section_display(str(uci_file), "1200 ELO", projection) == "1200 ELO"
 
 
 def test_a_strength_that_resolves_to_nothing_is_shown_as_stored(tmp_path, projection):
@@ -410,12 +420,9 @@ def test_a_strength_that_resolves_to_nothing_is_shown_as_stored(tmp_path, projec
     How a regression manifests: the card names a rung that no profile defines.
     """
     path = tmp_path / "eng.uci"
-    path.write_text(
-        "[Default]\nUCI_LimitStrength = false\n", encoding="utf-8"
-    )
+    path.write_text("[Default]\nUCI_LimitStrength = false\n", encoding="utf-8")
     assert (
-        ep.strength_section_display(str(path), "Profile-missing", projection)
-        == "Profile-missing"
+        ep.strength_section_display(str(path), "Profile-missing", projection) == "Profile-missing"
     )
 
 
@@ -431,14 +438,17 @@ def test_validate_coerces_each_type(groups):
     string. A wrong coercion (e.g. Python 'True') would be written and misread
     by the engine.
     """
-    out = ep.validate_profile_values(groups, {
-        "UCI_LimitStrength": True,
-        "UCI_Elo": 1500,
-        "Style": "Aggressive",
-        "WeightsFile": "/some/custom/net.pb",  # allow_custom accepts a new path
-        "OwnAttack": "300",
-        "Description": "  My style  ",
-    })
+    out = ep.validate_profile_values(
+        groups,
+        {
+            "UCI_LimitStrength": True,
+            "UCI_Elo": 1500,
+            "Style": "Aggressive",
+            "WeightsFile": "/some/custom/net.pb",  # allow_custom accepts a new path
+            "OwnAttack": "300",
+            "Description": "  My style  ",
+        },
+    )
     assert out == {
         "UCI_LimitStrength": "true",
         "UCI_Elo": "1500",
@@ -459,12 +469,15 @@ def test_validate_rejects_unknown_key(groups):
         ep.validate_profile_values(groups, {"NotAReal": 1})
 
 
-@pytest.mark.parametrize("key,value", [
-    ("UCI_Elo", 799),    # below min 800
-    ("UCI_Elo", 2801),   # above max 2800
-    ("OwnAttack", 501),  # above max 500
-    ("Contempt", -501),  # below min -500
-])
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("UCI_Elo", 799),  # below min 800
+        ("UCI_Elo", 2801),  # above max 2800
+        ("OwnAttack", 501),  # above max 500
+        ("Contempt", -501),  # below min -500
+    ],
+)
 def test_validate_rejects_out_of_range_int(groups, key, value):
     """Out-of-range ints are rejected because the engine does not clamp them.
 
@@ -532,21 +545,30 @@ def test_validate_rejects_multiline_text(groups):
 
 def test_validation_error_returns_none_for_valid_values(groups):
     """validation_error returns None when every value passes the schema."""
-    assert ep.validation_error(groups, {
-        "UCI_Elo": 1500,
-        "UCI_LimitStrength": True,
-        "Description": "  Sharp  ",
-    }) is None
+    assert (
+        ep.validation_error(
+            groups,
+            {
+                "UCI_Elo": 1500,
+                "UCI_LimitStrength": True,
+                "Description": "  Sharp  ",
+            },
+        )
+        is None
+    )
 
 
-@pytest.mark.parametrize("values,needle", [
-    ({"NotAReal": 1}, "NotAReal"),       # unknown key echoed back
-    ({"UCI_Elo": 2801}, "UCI_Elo"),      # above max
-    ({"UCI_Elo": "fast"}, "UCI_Elo"),    # non-numeric
-    ({"Style": "Wild"}, "Style"),        # invalid combo
-    ({"UCI_LimitStrength": "maybe"}, "UCI_LimitStrength"),  # bad bool
-    ("not-a-dict", "object"),            # non-dict payload
-])
+@pytest.mark.parametrize(
+    "values,needle",
+    [
+        ({"NotAReal": 1}, "NotAReal"),  # unknown key echoed back
+        ({"UCI_Elo": 2801}, "UCI_Elo"),  # above max
+        ({"UCI_Elo": "fast"}, "UCI_Elo"),  # non-numeric
+        ({"Style": "Wild"}, "Style"),  # invalid combo
+        ({"UCI_LimitStrength": "maybe"}, "UCI_LimitStrength"),  # bad bool
+        ("not-a-dict", "object"),  # non-dict payload
+    ],
+)
 def test_validation_error_returns_message_naming_the_problem(groups, values, needle):
     """validation_error returns a message (not None) that names the offending field.
 
@@ -574,12 +596,18 @@ def test_info_fields_cannot_be_written():
     shows: validation succeeds and the key appears in the coerced write dict.
     """
     groups = (
-        ep.ProfileGroup("about", "About", (
-            ep.ProfileField(
-                "UCI_EngineAbout", "About", "info",
-                "see https://example.com",
+        ep.ProfileGroup(
+            "about",
+            "About",
+            (
+                ep.ProfileField(
+                    "UCI_EngineAbout",
+                    "About",
+                    "info",
+                    "see https://example.com",
+                ),
             ),
-        )),
+        ),
     )
     err = ep.validation_error(groups, {"UCI_EngineAbout": "changed"})
     assert err is not None
@@ -655,9 +683,7 @@ def test_a_user_name_is_accepted_as_metadata_not_refused_as_an_option(groups):
     How a regression manifests: saving a renamed profile fails with "unknown
     parameter 'Name'", and a profile can no longer be given a name at all.
     """
-    coerced = ep.validate_profile_values(
-        groups, {"Name": "Club Player", "UCI_Elo": 1500}
-    )
+    coerced = ep.validate_profile_values(groups, {"Name": "Club Player", "UCI_Elo": 1500})
     assert coerced == {"Name": "Club Player", "UCI_Elo": "1500"}
 
 
@@ -726,14 +752,12 @@ def test_metadata_keys_are_matched_however_they_are_spelled():
         ("PersonalityFile, UCI_Elo", ("PersonalityFile", "UCI_Elo")),
         ("PersonalityFile,UCI_Elo", ("PersonalityFile", "UCI_Elo")),
         ("  UCI_Elo  ", ("UCI_Elo",)),
-        ("UCI_Elo,,", ("UCI_Elo",)),      # a trailing separator is not a key
+        ("UCI_Elo,,", ("UCI_Elo",)),  # a trailing separator is not a key
         ("", ()),
         ("   ", ()),
     ],
 )
-def test_the_label_key_selection_is_read_from_the_engine_wide_section(
-    tmp_path, stored, expected
-):
+def test_the_label_key_selection_is_read_from_the_engine_wide_section(tmp_path, stored, expected):
     """A per-install label selection lives in ``[DEFAULT] ProfileLabel``.
 
     Why this exists: which options identify a profile is a property of the
@@ -780,18 +804,16 @@ def test_the_label_selection_survives_a_profile_write(uci_file, groups):
 @pytest.mark.parametrize(
     ("reference", "expected"),
     [
-        ("Attacker", "Attacker"),      # the id itself
-        ("attacker", "Attacker"),      # legacy: sole case-insensitive section
-        ("1200 ELO", "1200 ELO"),      # legacy: a name the seeder once wrote
+        ("Attacker", "Attacker"),  # the id itself
+        ("attacker", "Attacker"),  # legacy: sole case-insensitive section
+        ("1200 ELO", "1200 ELO"),  # legacy: a name the seeder once wrote
         ("Default", "Default"),
-        ("Missing", None),             # nothing to resolve to, and none invented
+        ("Missing", None),  # nothing to resolve to, and none invented
         ("", None),
         (None, None),
     ],
 )
-def test_a_stored_reference_resolves_to_the_section_it_names(
-    uci_file, reference, expected
-):
+def test_a_stored_reference_resolves_to_the_section_it_names(uci_file, reference, expected):
     """A player's strength is stored as a section reference and must resolve.
 
     Why this exists: the reference outlives the config it points into. Sections
@@ -886,8 +908,7 @@ def test_a_reference_by_legacy_name_still_reaches_its_section(tmp_path):
     # regression sends the engine the defaults instead, at full strength.
     path = tmp_path / "renamed.uci"
     path.write_text(
-        "[DEFAULT]\nHash = 16\n\n"
-        "[Profile-a1b2c3]\nName = Attacker\nOwnAttack = 125\n",
+        "[DEFAULT]\nHash = 16\n\n[Profile-a1b2c3]\nName = Attacker\nOwnAttack = 125\n",
         encoding="utf-8",
     )
 
@@ -910,17 +931,15 @@ def test_the_options_for_a_missing_file_are_empty(tmp_path):
 @pytest.mark.parametrize(
     ("section", "expected"),
     [
-        ("1200 ELO", 1200),   # capped rung: the Elo it actually plays
-        ("1200 elo", 1200),   # sole case-insensitive match resolves like the writers
-        ("Default", None),    # UCI_LimitStrength=false: no single Elo to report
-        ("Attacker", None),   # sets no Elo at all
-        ("Missing", None),    # absent section
+        ("1200 ELO", 1200),  # capped rung: the Elo it actually plays
+        ("1200 elo", 1200),  # sole case-insensitive match resolves like the writers
+        ("Default", None),  # UCI_LimitStrength=false: no single Elo to report
+        ("Attacker", None),  # sets no Elo at all
+        ("Missing", None),  # absent section
         ("", None),
     ],
 )
-def test_strength_section_elo_reads_the_elo_out_of_the_section(
-    uci_file, section, expected
-):
+def test_strength_section_elo_reads_the_elo_out_of_the_section(uci_file, section, expected):
     """The Elo comes from the section's values, never from its identity.
 
     Why this exists: Auto coach selection needs a number for the opponent, and it
@@ -941,16 +960,19 @@ def test_strength_section_elo_reads_the_elo_out_of_the_section(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", [
-    "1200 ELO",              # seeded rung
-    "Club Player",           # internal space
-    "Tal",
-    "Semi-Slav",             # hyphen
-    "Defender: 1700 ELO",    # colon, for a composed label
-    "Angriff (scharf)",      # parentheses
-    "Verteidiger_2",         # underscore
-    "Zugzwang, spät",        # comma and a non-ASCII letter
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "1200 ELO",  # seeded rung
+        "Club Player",  # internal space
+        "Tal",
+        "Semi-Slav",  # hyphen
+        "Defender: 1700 ELO",  # colon, for a composed label
+        "Angriff (scharf)",  # parentheses
+        "Verteidiger_2",  # underscore
+        "Zugzwang, spät",  # comma and a non-ASCII letter
+    ],
+)
 def test_valid_profile_names_accepted(name):
     """Names real profiles use are accepted by the allowlist.
 
@@ -962,24 +984,27 @@ def test_valid_profile_names_accepted(name):
     assert ep.is_valid_profile_name(name) is True
 
 
-@pytest.mark.parametrize("name", [
-    "",            # empty
-    "  ",          # whitespace only
-    " Tal",        # leading space (would be trimmed by configparser -> mismatch)
-    "DEFAULT",     # reserved engine-wide defaults section
-    "Default",     # reserved seeded strength profile (edit = save-as new name)
-    "default",     # case-insensitive reserved
-    "DeFaUlT",     # case-insensitive reserved
-    "a[b]",        # brackets break the INI header
-    "x\ny",        # newline
-    "x" * 65,      # too long
-    "a/b",         # slash: valid INI, unroutable REST path segment
-    "a\\b",        # backslash: path separator on the import/restore side
-    "50%",         # would become an interpolation token if interpolation returned
-    "a;b",         # INI comment delimiter
-    "a#b",         # INI comment delimiter
-    "a\tb",        # tab, invisible in the picker
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",  # empty
+        "  ",  # whitespace only
+        " Tal",  # leading space (would be trimmed by configparser -> mismatch)
+        "DEFAULT",  # reserved engine-wide defaults section
+        "Default",  # reserved seeded strength profile (edit = save-as new name)
+        "default",  # case-insensitive reserved
+        "DeFaUlT",  # case-insensitive reserved
+        "a[b]",  # brackets break the INI header
+        "x\ny",  # newline
+        "x" * 65,  # too long
+        "a/b",  # slash: valid INI, unroutable REST path segment
+        "a\\b",  # backslash: path separator on the import/restore side
+        "50%",  # would become an interpolation token if interpolation returned
+        "a;b",  # INI comment delimiter
+        "a#b",  # INI comment delimiter
+        "a\tb",  # tab, invisible in the picker
+    ],
+)
 def test_invalid_profile_names_rejected(name):
     """Names outside the allowlist or colliding with reserved sections are rejected.
 
@@ -1094,16 +1119,10 @@ def test_write_exact_twin_does_not_clobber_other_casing(uci_file, groups):
     """
     with open(uci_file, "a", encoding="utf-8") as handle:
         handle.write("\n[attacker]\nOwnAttack = 50\n")
-    before_upper = next(
-        p for p in ep.read_profiles(str(uci_file)) if p["name"] == "Attacker"
-    )
+    before_upper = next(p for p in ep.read_profiles(str(uci_file)) if p["name"] == "Attacker")
     ep.write_profile(str(uci_file), "attacker", {"OwnAttack": 77}, groups)
-    after_upper = next(
-        p for p in ep.read_profiles(str(uci_file)) if p["name"] == "Attacker"
-    )
-    after_lower = next(
-        p for p in ep.read_profiles(str(uci_file)) if p["name"] == "attacker"
-    )
+    after_upper = next(p for p in ep.read_profiles(str(uci_file)) if p["name"] == "Attacker")
+    after_lower = next(p for p in ep.read_profiles(str(uci_file)) if p["name"] == "attacker")
     assert after_upper == before_upper
     assert after_lower["values"]["OwnAttack"] == "77"
 
@@ -1120,11 +1139,16 @@ def test_write_new_profile_preserves_others_and_default(uci_file, groups):
     catalog; asserting the full resulting name set and DEFAULT contents catches
     both deletion of others and corruption of engine-wide settings.
     """
-    ep.write_profile(str(uci_file), "Tactical", {
-        "Description": "Sharp",
-        "OwnAttack": 140,
-        "Style": "Aggressive",
-    }, groups)
+    ep.write_profile(
+        str(uci_file),
+        "Tactical",
+        {
+            "Description": "Sharp",
+            "OwnAttack": 140,
+            "Style": "Aggressive",
+        },
+        groups,
+    )
 
     profiles = {p["name"]: p["values"] for p in ep.read_profiles(str(uci_file))}
     assert set(profiles) == {"Default", "1200 ELO", "Attacker", "Tactical"}
@@ -1154,9 +1178,14 @@ def test_write_replaces_the_options_wholesale(uci_file, groups):
     user removed. Metadata is the exception and is carried over -- see
     ``test_writing_a_profile_keeps_metadata_the_submission_left_out``.
     """
-    ep.write_profile(str(uci_file), "Attacker", {
-        "OwnAttack": 200,
-    }, groups)
+    ep.write_profile(
+        str(uci_file),
+        "Attacker",
+        {
+            "OwnAttack": 200,
+        },
+        groups,
+    )
     profiles = {p["name"]: p["values"] for p in ep.read_profiles(str(uci_file))}
     assert profiles["Attacker"] == {
         "OwnAttack": "200",
@@ -1178,9 +1207,7 @@ def test_write_profile_drops_shared_resource_keys(uci_file):
             (ep.ProfileField("Hash", "Hash", "int", 16, 1, 1024),),
         ),
     )
-    ep.write_profile(
-        str(uci_file), "Attacker", {"OwnAttack": 130, "Hash": 64}, groups
-    )
+    ep.write_profile(str(uci_file), "Attacker", {"OwnAttack": 130, "Hash": 64}, groups)
     profiles = {p["name"]: p["values"] for p in ep.read_profiles(str(uci_file))}
     assert "Hash" not in profiles["Attacker"]
     assert profiles["Attacker"]["OwnAttack"] == "130"
@@ -1200,7 +1227,7 @@ def test_written_file_is_loadable_by_runtime_with_default_inheritance(uci_file, 
     runtime.read(str(uci_file))
     merged = dict(runtime.items("Tactical"))
     assert merged["OwnAttack"] == "140"
-    assert merged["Hash"] == "16"      # inherited from [DEFAULT]
+    assert merged["Hash"] == "16"  # inherited from [DEFAULT]
     assert merged["Threads"] == "2"
 
 
@@ -1215,8 +1242,9 @@ def test_write_seeds_from_defaults_when_config_absent(tmp_path, groups):
     defaults.parent.mkdir(parents=True)
     defaults.write_text(SAMPLE_UCI, encoding="utf-8")
 
-    ep.write_profile(str(config), "Tactical", {"OwnAttack": 140}, groups,
-                     defaults_path=str(defaults))
+    ep.write_profile(
+        str(config), "Tactical", {"OwnAttack": 140}, groups, defaults_path=str(defaults)
+    )
 
     profiles = {p["name"] for p in ep.read_profiles(str(config))}
     assert profiles == {"Default", "1200 ELO", "Attacker", "Tactical"}

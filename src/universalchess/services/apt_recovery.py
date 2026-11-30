@@ -122,10 +122,7 @@ def _launch_detached_configure(
     pre-delay gives the caller time to persist its user-facing warning before the
     restart lands. Returns True if the unit launched.
     """
-    cmd = (
-        f"sleep {_REPAIR_PRE_DELAY_SECONDS}; "
-        "dpkg --configure -a"
-    )
+    cmd = f"sleep {_REPAIR_PRE_DELAY_SECONDS}; dpkg --configure -a"
     try:
         result = run(
             [
@@ -179,6 +176,7 @@ def _run_guarded_repair(
         in_process_argv: the argv to run when it is safe to repair in-process.
         timeout_seconds: bound for the in-process run.
         label: human-readable command name for log messages.
+
     """
     state = _own_package_state(run)
     if state in _PENDING_CONFIGURE_STATES:
@@ -204,10 +202,7 @@ def _run_guarded_repair(
         # recover, let the caller proceed.
         return RecoveryOutcome.PROCEEDED
     if result.returncode != 0:
-        log.warning(
-            f"[apt_recovery] {label} returned {result.returncode}: "
-            f"{result.stderr.strip()}"
-        )
+        log.warning(f"[apt_recovery] {label} returned {result.returncode}: {result.stderr.strip()}")
         return RecoveryOutcome.FAILED
     return RecoveryOutcome.PROCEEDED
 
@@ -232,6 +227,7 @@ def recover_interrupted_dpkg(
         A :class:`RecoveryOutcome`. See its members for how each must be handled.
         Only :data:`RecoveryOutcome.DEFERRED_RESTART` requires the caller to
         abort (and warn); PROCEEDED and FAILED both mean "continue with apt".
+
     """
     if launch_detached is None:
         launch_detached = _launch_detached_configure
@@ -273,6 +269,7 @@ def attempt_fix_broken(
         A :class:`RecoveryOutcome`. DEFERRED_RESTART requires the caller to abort
         (and warn); PROCEEDED means "retry the install"; FAILED means "surface the
         original apt error".
+
     """
     if launch_detached is None:
         launch_detached = _launch_detached_configure
@@ -318,6 +315,7 @@ def summarize_apt_error(stderr: str, stdout: str, limit: int = 500) -> str:
         stderr: the failing apt command's captured stderr.
         stdout: the failing apt command's captured stdout.
         limit: maximum length of the returned string.
+
     """
     salient: list = []
     for source in (stderr, stdout):

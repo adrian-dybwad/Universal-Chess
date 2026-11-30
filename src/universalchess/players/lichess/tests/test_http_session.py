@@ -47,7 +47,7 @@ class _SeekHandler(BaseHTTPRequestHandler):
 
     protocol_version = "HTTP/1.1"
 
-    def do_POST(self):  # noqa: N802 - BaseHTTPRequestHandler's required name
+    def do_POST(self):
         body_length = int(self.headers.get("Content-Length") or 0)
         if body_length:
             self.rfile.read(body_length)
@@ -70,7 +70,7 @@ class _SeekHandler(BaseHTTPRequestHandler):
                 self.server.ledger.record_close()
                 return
 
-    def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler's required name
+    def do_GET(self):
         """Answer the non-stream polling requests with an empty JSON list."""
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

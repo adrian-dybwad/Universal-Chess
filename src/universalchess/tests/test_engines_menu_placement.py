@@ -25,6 +25,7 @@ from pathlib import Path
 import universalchess
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.tests.app_source import BOARD_APP_PY, function_node
+
 CATALOG_JSON = Path(universalchess.__file__).resolve().parent / "menus" / "catalog" / "menu.json"
 
 ENGINES_NODE = "settings.engines"
@@ -35,8 +36,6 @@ ENGINE_MANAGER_ACTION = "engine_manager"
 
 def _catalog():
     return load_catalog()
-
-
 
 
 def _compared_strings(function_name):

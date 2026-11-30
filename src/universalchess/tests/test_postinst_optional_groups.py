@@ -44,9 +44,7 @@ def _run_helper(
     present_list = " ".join(sorted(present))
     getent = bindir / "getent"
     getent.write_text(
-        "#!/bin/sh\n"
-        f'for g in {present_list}; do [ "$2" = "$g" ] && exit 0; done\n'
-        "exit 2\n"
+        f'#!/bin/sh\nfor g in {present_list}; do [ "$2" = "$g" ] && exit 0; done\nexit 2\n'
     )
     getent.chmod(0o755)
     usermod = bindir / "usermod"

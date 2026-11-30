@@ -21,9 +21,7 @@ def reset_i18n(monkeypatch):
     """Reset the i18n locale cache around each test and default to English."""
     i18n._active_locale = None
     i18n._bundles.clear()
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "en"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
     i18n._active_locale = None
     i18n._bundles.clear()
@@ -31,14 +29,13 @@ def reset_i18n(monkeypatch):
 
 def _widget():
     """A GameOverWidget wired to a stub game state (no real subscriptions)."""
-    return GameOverWidget(0, 144, 128, 72, update_callback=lambda *a, **k: None,
-                          game_state=MagicMock())
+    return GameOverWidget(
+        0, 144, 128, 72, update_callback=lambda *a, **k: None, game_state=MagicMock()
+    )
 
 
 def _set_locale(monkeypatch, code):
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: code
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: code)
     i18n.refresh_active_language()
 
 

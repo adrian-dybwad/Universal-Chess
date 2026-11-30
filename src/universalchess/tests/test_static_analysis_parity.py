@@ -125,11 +125,7 @@ def test_pre_commit_scopes_analysis_to_the_files_being_committed():
         f"committed, matching how CI scopes the gate: {unscoped}"
     )
 
-    unfed = [
-        hook["id"]
-        for hook in _python_analysis_hooks()
-        if hook.get("pass_filenames") is False
-    ]
+    unfed = [hook["id"] for hook in _python_analysis_hooks() if hook.get("pass_filenames") is False]
     assert not unfed, (
         "hooks calling the runner must receive the committed filenames; with "
         f"pass_filenames disabled there is nothing to put in ANALYZE_FILES: {unfed}"

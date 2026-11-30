@@ -28,9 +28,13 @@ Schema (``make_status``)::
 from typing import List, Optional
 
 
-def make_status(expected: int, registered: int, failed: int,
-                error: Optional[str] = None,
-                names: Optional[List[str]] = None) -> dict:
+def make_status(
+    expected: int,
+    registered: int,
+    failed: int,
+    error: Optional[str] = None,
+    names: Optional[List[str]] = None,
+) -> dict:
     """Build a normalized advertisement-status dict.
 
     ``ok`` is defined purely as ``failed == 0`` so that the still-pending startup

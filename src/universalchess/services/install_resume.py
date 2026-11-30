@@ -74,6 +74,7 @@ class ResumePoint:
         stopped_at: Unix time the install stopped.
         reason: ``"stopped"`` (the user asked) or ``"interrupted"`` (the board
             restarted under it).
+
     """
 
     engine: str
@@ -149,7 +150,7 @@ class ResumePointStore:
         if not path.is_file():
             return None
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             return ResumePoint(**data)
         except (OSError, ValueError, TypeError) as e:

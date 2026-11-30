@@ -23,7 +23,7 @@ class GameTaskWorker:
 
     def __init__(self, stop_event: threading.Event):
         self._stop_event = stop_event
-        self._queue: "queue.Queue[Callable[[], None]]" = queue.Queue()
+        self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
@@ -57,5 +57,3 @@ class GameTaskWorker:
 
 
 __all__ = ["GameTaskWorker"]
-
-

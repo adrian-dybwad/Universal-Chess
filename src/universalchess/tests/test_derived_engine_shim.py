@@ -27,9 +27,7 @@ def test_render_launcher_invokes_wrapper_module_with_policy():
     Drawfish. How it manifests: a missing/incorrect policy arg or module path would
     launch the wrong engine (or fail to import), which this pins exactly.
     """
-    script = render_launcher(
-        "worstfish", python_bin="/opt/uc/.venv/bin/python", pythonpath="/opt"
-    )
+    script = render_launcher("worstfish", python_bin="/opt/uc/.venv/bin/python", pythonpath="/opt")
 
     assert script.startswith("#!/bin/sh\n")
     assert "exec " in script

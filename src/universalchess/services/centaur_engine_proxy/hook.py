@@ -24,7 +24,9 @@ DEFAULT_PYTHONPATH = os.path.dirname(BASE_DIR)
 PROXY_MODULE = "universalchess.services.centaur_engine_proxy"
 
 
-def render_launcher(python_bin: str = DEFAULT_PYTHON_BIN, pythonpath: str = DEFAULT_PYTHONPATH) -> str:
+def render_launcher(
+    python_bin: str = DEFAULT_PYTHON_BIN, pythonpath: str = DEFAULT_PYTHONPATH
+) -> str:
     """Render the ``stockfish_pi`` launcher shell script.
 
     ``exec`` so the proxy replaces the shell (Centaur's signals reach it

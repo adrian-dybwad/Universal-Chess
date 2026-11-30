@@ -98,15 +98,15 @@ def test_validate_engine_id_accepts_safe_ids(engine_id):
 @pytest.mark.parametrize(
     "engine_id",
     [
-        "",                # empty
-        "Upper",           # uppercase (filesystem case pitfalls)
-        "../evil",         # path traversal
-        "a/b",             # separator
-        "a.b",             # dot (could mask extensions)
-        "-leading",        # leading dash (could read as a CLI flag downstream)
-        " spaced ",        # whitespace
-        "a" * 33,          # too long
-        "x\x00y",          # NUL injection
+        "",  # empty
+        "Upper",  # uppercase (filesystem case pitfalls)
+        "../evil",  # path traversal
+        "a/b",  # separator
+        "a.b",  # dot (could mask extensions)
+        "-leading",  # leading dash (could read as a CLI flag downstream)
+        " spaced ",  # whitespace
+        "a" * 33,  # too long
+        "x\x00y",  # NUL injection
     ],
 )
 def test_validate_engine_id_rejects_unsafe_ids(engine_id):
@@ -127,7 +127,9 @@ def test_validate_engine_id_rejects_builtin_collision():
     catalog engine. Manifestation if dropped: the custom binary overwrites the
     catalog engine's slot.
     """
-    assert ce.validate_engine_id("stockfish", builtin_ids=BUILTIN_IDS, existing_ids=set()) is not None
+    assert (
+        ce.validate_engine_id("stockfish", builtin_ids=BUILTIN_IDS, existing_ids=set()) is not None
+    )
 
 
 def test_validate_engine_id_rejects_existing_custom_collision():
@@ -183,8 +185,8 @@ def test_detect_elf_arch_reads_supported_arm_machines(arch):
 @pytest.mark.parametrize(
     "data",
     [
-        b"",                       # empty
-        b"not an elf file at all", # no magic
+        b"",  # empty
+        b"not an elf file at all",  # no magic
         b"\x7fELF" + b"\x00" * 4,  # magic only, too short to read e_machine
     ],
 )
@@ -242,20 +244,27 @@ def test_validate_binary_arch_rejects_non_elf(tmp_path):
 
 def _resolver_to(ip):
     """Fake getaddrinfo that resolves any host to a single fixed IP."""
+
     def _resolve(host, port, *args, **kwargs):
         family = 10 if ":" in ip else 2  # AF_INET6 / AF_INET
         return [(family, 1, 6, "", (ip, 0))]
+
     return _resolve
 
 
 def test_validate_download_url_accepts_public_https():
     """A public HTTPS URL resolving to a public IP is accepted (returns None)."""
-    assert ce.validate_download_url(
-        "https://example.com/engine.tar.gz", resolver=_resolver_to("93.184.216.34")
-    ) is None
+    assert (
+        ce.validate_download_url(
+            "https://example.com/engine.tar.gz", resolver=_resolver_to("93.184.216.34")
+        )
+        is None
+    )
 
 
-@pytest.mark.parametrize("url", ["http://example.com/x", "ftp://example.com/x", "file:///etc/passwd", "https://"])
+@pytest.mark.parametrize(
+    "url", ["http://example.com/x", "ftp://example.com/x", "file:///etc/passwd", "https://"]
+)
 def test_validate_download_url_rejects_non_https_or_hostless(url):
     """Non-HTTPS schemes and host-less URLs are rejected.
 
@@ -269,13 +278,13 @@ def test_validate_download_url_rejects_non_https_or_hostless(url):
 @pytest.mark.parametrize(
     "ip",
     [
-        "127.0.0.1",     # loopback
-        "10.0.0.5",      # private
+        "127.0.0.1",  # loopback
+        "10.0.0.5",  # private
         "192.168.1.10",  # private
-        "172.16.0.1",    # private
-        "169.254.0.1",   # link-local
-        "::1",           # loopback v6
-        "fd00::1",       # unique-local v6
+        "172.16.0.1",  # private
+        "169.254.0.1",  # link-local
+        "::1",  # loopback v6
+        "fd00::1",  # unique-local v6
     ],
 )
 def test_validate_download_url_rejects_private_targets(ip):
@@ -344,8 +353,11 @@ def test_install_binary_payload_raw(tmp_path):
     dest = tmp_path / "engines" / "mine"
     dest.parent.mkdir()
     err = ce.install_binary_payload(
-        source_path=str(src), is_archive=False, dest_path=str(dest),
-        expected_arch="arm64", safe_extract=_safe_extract_tar,
+        source_path=str(src),
+        is_archive=False,
+        dest_path=str(dest),
+        expected_arch="arm64",
+        safe_extract=_safe_extract_tar,
     )
     assert err is None
     assert dest.exists()
@@ -362,8 +374,11 @@ def test_install_binary_payload_raw_wrong_arch_rejected(tmp_path):
     dest = tmp_path / "engines" / "mine"
     dest.parent.mkdir()
     err = ce.install_binary_payload(
-        source_path=str(src), is_archive=False, dest_path=str(dest),
-        expected_arch="arm64", safe_extract=_safe_extract_tar,
+        source_path=str(src),
+        is_archive=False,
+        dest_path=str(dest),
+        expected_arch="arm64",
+        safe_extract=_safe_extract_tar,
     )
     assert err is not None
     assert not dest.exists()
@@ -382,8 +397,11 @@ def test_install_binary_payload_targz_single_binary(tmp_path):
     dest = tmp_path / "engines" / "mine"
     dest.parent.mkdir()
     err = ce.install_binary_payload(
-        source_path=str(archive), is_archive=True, dest_path=str(dest),
-        expected_arch="arm64", safe_extract=_safe_extract_tar,
+        source_path=str(archive),
+        is_archive=True,
+        dest_path=str(dest),
+        expected_arch="arm64",
+        safe_extract=_safe_extract_tar,
     )
     assert err is None
     assert dest.exists() and os.access(dest, os.X_OK)
@@ -401,8 +419,11 @@ def test_install_binary_payload_targz_multiple_binaries_rejected(tmp_path):
     dest = tmp_path / "engines" / "mine"
     dest.parent.mkdir()
     err = ce.install_binary_payload(
-        source_path=str(archive), is_archive=True, dest_path=str(dest),
-        expected_arch="arm64", safe_extract=_safe_extract_tar,
+        source_path=str(archive),
+        is_archive=True,
+        dest_path=str(dest),
+        expected_arch="arm64",
+        safe_extract=_safe_extract_tar,
     )
     assert err is not None
     assert not dest.exists()

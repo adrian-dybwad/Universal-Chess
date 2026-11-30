@@ -95,11 +95,7 @@ def test_draw_pastes_trimmed_glyphs_with_gaps(sheet: Image.Image) -> None:
     pixels = canvas.load()
     # Ink must appear inside the first glyph's 12×24 box, not in the 2 px gap
     # after it (x = 2+12 .. 2+12+1).
-    assert any(
-        pixels[x, y] == 0
-        for x in range(2, 2 + 12)
-        for y in range(3, 3 + 24)
-    )
+    assert any(pixels[x, y] == 0 for x in range(2, 2 + 12) for y in range(3, 3 + 24))
     gap_x0 = 2 + 12
     assert all(pixels[gap_x0, y] == 255 for y in range(3, 3 + 24))
     assert all(pixels[gap_x0 + 1, y] == 255 for y in range(3, 3 + 24))
@@ -157,9 +153,7 @@ def test_chess_clock_widget_stamps_seven_segment_times() -> None:
         clock.set_times(295, 218)  # 4:55 and 3:38
         get_chess_game().push_uci("e2e4")
 
-        widget = ChessClockWidget(
-            0, 144, 128, 72, update_callback=MagicMock(), timed_mode=True
-        )
+        widget = ChessClockWidget(0, 144, 128, 72, update_callback=MagicMock(), timed_mode=True)
         img = Image.new("1", (widget.width, widget.height), 255)
         widget.render(img)
         widget.stop()
@@ -172,9 +166,7 @@ def test_chess_clock_widget_stamps_seven_segment_times() -> None:
             for x in range(widget.width - 64, widget.width)
             if pixels[x, y] == 0
         )
-        assert right_ink > 50, (
-            f"expected seven-segment ink in time column, got {right_ink}"
-        )
+        assert right_ink > 50, f"expected seven-segment ink in time column, got {right_ink}"
     finally:
         clock_digits.reset_sheet_cache()
         set_resource_loader(previous)

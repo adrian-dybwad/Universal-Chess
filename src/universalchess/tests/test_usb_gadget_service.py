@@ -36,10 +36,7 @@ UNPREPARED_CONFIG = """\
 arm_64bit=1
 """
 
-PREPARED_CMDLINE = (
-    "console=serial0,115200 root=PARTUUID=x rootwait "
-    "modules-load=dwc2,g_ether\n"
-)
+PREPARED_CMDLINE = "console=serial0,115200 root=PARTUUID=x rootwait modules-load=dwc2,g_ether\n"
 
 UNPREPARED_CMDLINE = "console=serial0,115200 root=PARTUUID=x rootwait\n"
 
@@ -126,7 +123,6 @@ def test_is_prepared_true_when_g_ether_comes_from_modules_load_d():
         )
         is False
     )
-
 
 
 def test_is_prepared_on_sunxi_musb_does_not_require_the_dwc2_overlay():
@@ -321,8 +317,7 @@ def test_detect_live_shared_from_fixed_address():
     Failure: shared boards read as client and the expected-state line lies.
     """
     assert (
-        ugs.detect_live_mode(usb0_exists=True, usb0_ipv4="10.12.194.1", nm_active=None)
-        == "shared"
+        ugs.detect_live_mode(usb0_exists=True, usb0_ipv4="10.12.194.1", nm_active=None) == "shared"
     )
 
 
@@ -332,8 +327,7 @@ def test_detect_live_client_when_usb0_has_other_address():
     Failure: client link reported as shared or off.
     """
     assert (
-        ugs.detect_live_mode(usb0_exists=True, usb0_ipv4="192.168.2.3", nm_active=None)
-        == "client"
+        ugs.detect_live_mode(usb0_exists=True, usb0_ipv4="192.168.2.3", nm_active=None) == "client"
     )
 
 
@@ -447,8 +441,7 @@ def test_format_epaper_status_connected_and_ip(attachment, ipv4, expected):
         ("# comment only\n", 0),
         ("1234 aa:bb:cc:dd:ee:ff 10.12.194.3 host *\n", 1),
         (
-            "1 aa:bb:cc:dd:ee:ff 10.12.194.3 a *\n"
-            "2 11:22:33:44:55:66 10.12.194.4 b *\n",
+            "1 aa:bb:cc:dd:ee:ff 10.12.194.3 a *\n2 11:22:33:44:55:66 10.12.194.4 b *\n",
             2,
         ),
     ],
@@ -491,9 +484,7 @@ def test_lease_count_is_read_through_the_granted_helper():
         (_Result(returncode=0, stdout=""), "no lease file yet"),
     ],
 )
-def test_lease_count_reports_unknown_rather_than_zero_when_it_cannot_tell(
-    result, reason
-):
+def test_lease_count_reports_unknown_rather_than_zero_when_it_cannot_tell(result, reason):
     """A helper that fails reads as unknown; an empty file reads as zero.
 
     Why: those are different facts. "No host has taken an address" is a Shared
@@ -594,9 +585,10 @@ def test_get_status_attachment_follows_client_ipv4_when_udc_lies(tmp_path):
     )
     assert status.ipv4 == "192.168.2.35"
     assert status.attachment == "attached"
-    assert ugs.format_epaper_status(
-        attachment=status.attachment, ipv4=status.ipv4
-    ) == "Connected\n192.168.2.35"
+    assert (
+        ugs.format_epaper_status(attachment=status.attachment, ipv4=status.ipv4)
+        == "Connected\n192.168.2.35"
+    )
 
 
 def test_get_status_shared_ipv4_does_not_force_attached(tmp_path):
@@ -685,14 +677,8 @@ def test_in_expected_state_auto_is_false_while_the_switcher_is_disabled():
     alone reports a match for a board pinned to Client with nothing switching.
     Failure: Match reads Yes on a board that can no longer change mode.
     """
-    assert (
-        ugs.in_expected_state(desired="auto", live="client", auto_switching=False)
-        is False
-    )
-    assert (
-        ugs.in_expected_state(desired="auto", live="client", auto_switching=True)
-        is True
-    )
+    assert ugs.in_expected_state(desired="auto", live="client", auto_switching=False) is False
+    assert ugs.in_expected_state(desired="auto", live="client", auto_switching=True) is True
 
 
 def test_in_expected_state_pinned_mode_is_false_while_the_switcher_runs():
@@ -702,15 +688,9 @@ def test_in_expected_state_pinned_mode_is_false_while_the_switcher_runs():
     means the apply did not complete and the mode is about to change underneath
     the user. Failure: Match reads Yes and the mode silently flips later.
     """
-    assert (
-        ugs.in_expected_state(desired="client", live="client", auto_switching=True)
-        is False
-    )
+    assert ugs.in_expected_state(desired="client", live="client", auto_switching=True) is False
     # Unknown (probe failed / unit is static) must not flip a healthy pin to No.
-    assert (
-        ugs.in_expected_state(desired="client", live="client", auto_switching=None)
-        is True
-    )
+    assert ugs.in_expected_state(desired="client", live="client", auto_switching=None) is True
 
 
 @pytest.mark.parametrize(

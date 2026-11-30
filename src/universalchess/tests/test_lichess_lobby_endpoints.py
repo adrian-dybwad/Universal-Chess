@@ -19,7 +19,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -28,7 +28,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -134,9 +134,7 @@ def test_challenges_returns_incoming_then_outgoing(client, lichess_connections):
 
 
 @pytest.mark.parametrize("endpoint", ["/api/lichess/ongoing", "/api/lichess/challenges"])
-def test_lobby_endpoints_close_the_connection_they_opened(
-    client, lichess_connections, endpoint
-):
+def test_lobby_endpoints_close_the_connection_they_opened(client, lichess_connections, endpoint):
     """Each request must release its Lichess connection before responding.
 
     The lobby cards poll these endpoints, so a connection left to the garbage
@@ -148,9 +146,7 @@ def test_lobby_endpoints_close_the_connection_they_opened(
     assert [connection.closes for connection in lichess_connections] == [1]
 
 
-def test_a_lichess_failure_still_closes_the_connection(
-    client, lichess_connections, monkeypatch
-):
+def test_a_lichess_failure_still_closes_the_connection(client, lichess_connections, monkeypatch):
     """A 502 must not keep the connection the failed request opened.
 
     Lichess being unreachable is exactly when polling retries most, so the
@@ -197,9 +193,8 @@ def test_start_new_forwards_lichess_start(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     resp = client.post(
         "/api/lichess/start",
@@ -230,9 +225,8 @@ def test_start_ongoing_forwards_game_id(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     resp = client.post(
         "/api/lichess/start",
@@ -254,9 +248,8 @@ def test_start_ongoing_without_game_id_is_400(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     resp = client.post(
         "/api/lichess/start",
@@ -296,8 +289,11 @@ def test_lichess_lobby_endpoints_require_auth(monkeypatch):
     unauth = webapp.app.test_client()
     assert unauth.get("/api/lichess/ongoing").status_code == 401
     assert unauth.get("/api/lichess/challenges").status_code == 401
-    assert unauth.post(
-        "/api/lichess/start",
-        data=json.dumps({"mode": "new"}),
-        content_type="application/json",
-    ).status_code == 401
+    assert (
+        unauth.post(
+            "/api/lichess/start",
+            data=json.dumps({"mode": "new"}),
+            content_type="application/json",
+        ).status_code
+        == 401
+    )

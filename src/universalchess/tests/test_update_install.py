@@ -224,12 +224,15 @@ class TestBuildRefusesUnsignablePackage:
             keyring.write_bytes(keyring_bytes)
 
         harness = f'DEB_ROOT="{tmp_path}"\n{function_source}\nrequireSigningKeyring\n'
-        # noqa/nosec: the script text comes from this repo's own build.sh and the
+        # Suppressions below: the script text comes from this repo's own build.sh and the
         # only interpolation is a pytest tmp_path, so there is no untrusted input.
         # Running it in bash is the point -- a reimplementation in Python would not
         # test the guard that actually executes during a build.
-        return subprocess.run(  # noqa: S603, S607  # nosec B603 B607
-            ["bash", "-c", harness], capture_output=True, text=True, check=False  # noqa: S607
+        return subprocess.run(  # noqa: S603  # nosec B603 B607
+            ["bash", "-c", harness],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     def test_build_fails_when_the_keyring_is_missing(self, tmp_path):
@@ -308,7 +311,10 @@ class TestHelperScriptContract:
         """
         assert "--keyring" in helper_text
         # The keyring must live in the root-owned tree, not beside the download.
-        assert "/opt/universalchess/pending-updates" not in helper_text.split("--keyring", 1)[1].split("\n", 1)[0]
+        assert (
+            "/opt/universalchess/pending-updates"
+            not in helper_text.split("--keyring", 1)[1].split("\n", 1)[0]
+        )
 
     def test_supports_the_verifier_present_on_each_debian_release(self, helper_text):
         """The helper must accept either sqv or gpgv.
@@ -385,11 +391,11 @@ class TestHelperScriptContract:
             f'KEYRING="{tmp_path}/keyring"\n'
             f'MANIFEST="{tmp_path}/SHA256SUMS.txt"\n'
             f'SIGNATURE="{tmp_path}/SHA256SUMS.txt.asc"\n'
-            'date() { echo TIMESTAMP; }\n'
+            "date() { echo TIMESTAMP; }\n"
             f"{function_source}\n"
             "verify_manifest_signature\n"
         )
-        result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607
+        result = subprocess.run(  # noqa: S603  # nosec B603 B607
             ["/bin/sh", "-c", harness], capture_output=True, text=True, check=False
         )
 
@@ -505,10 +511,10 @@ class TestHelperScriptContract:
             "ccc333  *binary-mode.deb\n"
         )
 
-        # noqa/nosec: fixed argv with no shell. The awk program is read from the
+        # Suppressions below: fixed argv with no shell. The awk program is read from the
         # shipped helper and the filename is a test parameter, so nothing untrusted
         # reaches the process.
-        result = subprocess.run(  # noqa: S603, S607  # nosec B603 B607
+        result = subprocess.run(  # noqa: S603  # nosec B603 B607
             ["awk", "-v", f"name={deb_name}", awk_expression, str(manifest)],  # noqa: S607
             capture_output=True,
             text=True,
@@ -525,7 +531,7 @@ class TestHelperScriptContract:
         hand-copied duplicate would keep passing after the helper changed.
         """
         text = HELPER_SCRIPT.read_text()
-        marker = "EXPECTED_SHA=\"$(awk -v name=\"$DEB_NAME\" '"
+        marker = 'EXPECTED_SHA="$(awk -v name="$DEB_NAME" \''
         assert marker in text, "checksum lookup not found in helper"
         start = text.index(marker) + len(marker)
         return text[start : text.index("'", start)]
@@ -577,9 +583,7 @@ class TestHelperScriptContract:
         assert "dpkg --configure -a" in helper_text
         configure_pos = helper_text.index("dpkg --configure -a")
         install_pos = helper_text.index("apt-get install")
-        assert configure_pos < install_pos, (
-            "dpkg --configure -a must run before apt-get install"
-        )
+        assert configure_pos < install_pos, "dpkg --configure -a must run before apt-get install"
 
     def test_validates_deb_lives_in_pending_dir(self, helper_text):
         """The helper must refuse a .deb outside the managed pending-updates
@@ -615,9 +619,7 @@ class TestHelperScriptContract:
         call sudo internally. Regression: sudo inside a non-interactive root
         context can fail or hang waiting for a tty, aborting the install.
         """
-        assert not any(
-            line.strip().startswith("sudo ") for line in helper_text.splitlines()
-        )
+        assert not any(line.strip().startswith("sudo ") for line in helper_text.splitlines())
 
 
 class TestInstallGuards:
@@ -777,8 +779,10 @@ class TestStartupUpdateCheck:
         stage updates the user never asked to auto-manage.
         """
         service._state.auto_update = False
-        with patch.object(service, "check_and_download_async") as mock_dl, \
-             patch.object(service, "install_pending_update") as mock_install:
+        with (
+            patch.object(service, "check_and_download_async") as mock_dl,
+            patch.object(service, "install_pending_update") as mock_install,
+        ):
             assert service.run_startup_update_check() == "disabled"
             mock_dl.assert_not_called()
             mock_install.assert_not_called()
@@ -791,8 +795,10 @@ class TestStartupUpdateCheck:
         """
         service._state.auto_update = True
         service._state.pending_deb = None
-        with patch.object(service, "check_and_download_async") as mock_dl, \
-             patch.object(service, "install_pending_update") as mock_install:
+        with (
+            patch.object(service, "check_and_download_async") as mock_dl,
+            patch.object(service, "install_pending_update") as mock_install,
+        ):
             assert service.run_startup_update_check() == "checking"
             mock_dl.assert_called_once()
             mock_install.assert_not_called()
@@ -808,8 +814,10 @@ class TestStartupUpdateCheck:
         deb = _make_deb(tmp_path)
         service._state.pending_deb = str(deb)
         service._save_state()  # pending is resolved from disk (cross-process truth)
-        with patch.object(service, "check_and_download_async") as mock_dl, \
-             patch.object(service, "install_pending_update") as mock_install:
+        with (
+            patch.object(service, "check_and_download_async") as mock_dl,
+            patch.object(service, "install_pending_update") as mock_install,
+        ):
             assert service.run_startup_update_check() == "pending"
             mock_dl.assert_not_called()
             mock_install.assert_not_called()
@@ -838,9 +846,7 @@ class TestNightlyVersionComparison:
         """A later-dated nightly tag must compare as newer. Regression: if this
         returns False, real nightly updates are never offered.
         """
-        assert service._is_newer(
-            "nightly-2026-06-18-aaaaaaa", "nightly-2026-06-17-f0e809a"
-        ) is True
+        assert service._is_newer("nightly-2026-06-18-aaaaaaa", "nightly-2026-06-17-f0e809a") is True
 
     def test_same_date_different_sha_is_newer(self, service):
         """A same-day rebuild (same date, different commit sha) must compare as
@@ -856,18 +862,16 @@ class TestNightlyVersionComparison:
         before the installed one ('0a6a09c' < '23a8f85') was judged OLDER and no
         update was offered.
         """
-        assert service._is_newer(
-            "nightly-2026-06-19-0a6a09c", "nightly-2026-06-19-23a8f85"
-        ) is True
+        assert service._is_newer("nightly-2026-06-19-0a6a09c", "nightly-2026-06-19-23a8f85") is True
 
     def test_earlier_nightly_date_is_not_newer(self, service):
         """An earlier-dated nightly must not be offered (it would downgrade the
         board). Regression: a naive 'any different sha => newer' rule that
         ignored the date would roll the board back to an older build.
         """
-        assert service._is_newer(
-            "nightly-2026-06-18-aaaaaaa", "nightly-2026-06-19-23a8f85"
-        ) is False
+        assert (
+            service._is_newer("nightly-2026-06-18-aaaaaaa", "nightly-2026-06-19-23a8f85") is False
+        )
 
     def test_timestamped_same_day_later_time_is_newer(self, service):
         """The compact date+time format (nightly-YYYYMMDD-HHMMSS-sha) embeds the
@@ -876,9 +880,10 @@ class TestNightlyVersionComparison:
         rebuilds would tie and fall back to the sha, which has no chronological
         order.
         """
-        assert service._is_newer(
-            "nightly-20260619-031500-0a6a09c", "nightly-20260619-010000-23a8f85"
-        ) is True
+        assert (
+            service._is_newer("nightly-20260619-031500-0a6a09c", "nightly-20260619-010000-23a8f85")
+            is True
+        )
 
     def test_dashed_datetime_same_day_later_time_is_newer(self, service):
         """The current tag format restores the dashed date but keeps the time
@@ -887,9 +892,12 @@ class TestNightlyVersionComparison:
         (the date now contains dashes), the stamp would be mangled and same-day
         ordering would break.
         """
-        assert service._is_newer(
-            "nightly-2026-06-19-031500-0a6a09c", "nightly-2026-06-19-010000-23a8f85"
-        ) is True
+        assert (
+            service._is_newer(
+                "nightly-2026-06-19-031500-0a6a09c", "nightly-2026-06-19-010000-23a8f85"
+            )
+            is True
+        )
 
     def test_dashed_and_compact_datetime_same_instant_same_sha_not_newer(self, service):
         """Switching the workflow from the compact form (nightly-YYYYMMDD-...)
@@ -899,18 +907,22 @@ class TestNightlyVersionComparison:
         the dashes leaked into the comparison, every field board would see a
         phantom update the moment the tag format changed.
         """
-        assert service._is_newer(
-            "nightly-2026-06-19-031500-0a6a09c", "nightly-20260619-031500-0a6a09c"
-        ) is False
+        assert (
+            service._is_newer(
+                "nightly-2026-06-19-031500-0a6a09c", "nightly-20260619-031500-0a6a09c"
+            )
+            is False
+        )
 
     def test_timestamped_same_day_earlier_time_is_not_newer(self, service):
         """An earlier build time on the same day must not be offered. Regression:
         a backwards time comparison would let the checker roll the board back to
         an earlier same-day build.
         """
-        assert service._is_newer(
-            "nightly-20260619-010000-23a8f85", "nightly-20260619-031500-0a6a09c"
-        ) is False
+        assert (
+            service._is_newer("nightly-20260619-010000-23a8f85", "nightly-20260619-031500-0a6a09c")
+            is False
+        )
 
     def test_new_timestamped_tag_beats_legacy_dated_tag_same_day(self, service):
         """A current date+time tag must rank above a legacy date-only tag from
@@ -920,9 +932,10 @@ class TestNightlyVersionComparison:
         date-only stamp were padded on the left or compared at unequal width,
         the legacy build could read as newer and the board would never update.
         """
-        assert service._is_newer(
-            "nightly-20260619-031500-0a6a09c", "nightly-2026-06-19-23a8f85"
-        ) is True
+        assert (
+            service._is_newer("nightly-20260619-031500-0a6a09c", "nightly-2026-06-19-23a8f85")
+            is True
+        )
 
     def test_legacy_dated_tag_does_not_downgrade_newer_timestamped_build(self, service):
         """The inverse of the upgrade path: a legacy date-only tag must NOT be
@@ -930,9 +943,10 @@ class TestNightlyVersionComparison:
         day. Regression: treating the padded date-only stamp as newer would
         downgrade the board.
         """
-        assert service._is_newer(
-            "nightly-2026-06-19-23a8f85", "nightly-20260619-031500-0a6a09c"
-        ) is False
+        assert (
+            service._is_newer("nightly-2026-06-19-23a8f85", "nightly-20260619-031500-0a6a09c")
+            is False
+        )
 
     def test_dpkg_version_string_breaks_nightly_comparison(self, service):
         """Documents WHY VERSION must hold the release tag, not the dpkg
@@ -940,9 +954,7 @@ class TestNightlyVersionComparison:
         any nightly tag is reported as newer (the symptom of the original
         bug). This pins the rationale so the build-side fix is not reverted.
         """
-        assert service._is_newer(
-            "nightly-2026-06-17-f0e809a", "2.0.0-nightly"
-        ) is True
+        assert service._is_newer("nightly-2026-06-17-f0e809a", "2.0.0-nightly") is True
 
 
 class TestLastCheckTimestamp:
@@ -968,8 +980,16 @@ class TestLastCheckTimestamp:
         "Last checked" is wrong by the viewer's offset.
         """
         current = "2.0.0-nightly"
-        same = ReleaseInfo(tag="v2.0.0", version=current, name="", published_at="",
-                           is_prerelease=False, is_nightly=False, download_url=None, download_size=0)
+        same = ReleaseInfo(
+            tag="v2.0.0",
+            version=current,
+            name="",
+            published_at="",
+            is_prerelease=False,
+            is_nightly=False,
+            download_url=None,
+            download_size=0,
+        )
         monkeypatch.setattr(service, "get_current_version", lambda: current)
         monkeypatch.setattr(service, "get_channel", lambda: UpdateChannel.STABLE)
         monkeypatch.setattr(service, "_fetch_releases", lambda: [same])
@@ -983,8 +1003,16 @@ class TestLastCheckTimestamp:
         Same regression as the up-to-date branch, guarded on the second write
         site so a fix to only one branch is still caught.
         """
-        newer = ReleaseInfo(tag="v2.1.0", version="2.1.0", name="", published_at="",
-                            is_prerelease=False, is_nightly=False, download_url="https://x", download_size=1)
+        newer = ReleaseInfo(
+            tag="v2.1.0",
+            version="2.1.0",
+            name="",
+            published_at="",
+            is_prerelease=False,
+            is_nightly=False,
+            download_url="https://x",
+            download_size=1,
+        )
         monkeypatch.setattr(service, "get_current_version", lambda: "2.0.0")
         monkeypatch.setattr(service, "get_channel", lambda: UpdateChannel.STABLE)
         monkeypatch.setattr(service, "_is_newer", lambda a, b: True)
@@ -1010,7 +1038,7 @@ class TestFailedCheckIsNotUpToDate:
         How a regression manifests: this returns None and Settings claims
         "You're running the latest version" on a board with no internet.
         """
-        monkeypatch.setattr(service, "_fetch_releases", lambda: [])
+        monkeypatch.setattr(service, "_fetch_releases", list)
         with pytest.raises(us.UpdateCheckError):
             service.check_for_updates()
         assert service._state.available_version is None
@@ -1029,7 +1057,7 @@ class TestFailedCheckIsNotUpToDate:
         prior = "2026-08-13T17:10:16.554523+00:00"
         service._state.last_check = prior
         service._save_state()
-        monkeypatch.setattr(service, "_fetch_releases", lambda: [])
+        monkeypatch.setattr(service, "_fetch_releases", list)
         with pytest.raises(us.UpdateCheckError):
             service.check_for_updates()
         assert service._state.last_check == prior

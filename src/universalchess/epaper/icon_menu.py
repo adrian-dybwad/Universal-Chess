@@ -1,5 +1,4 @@
-"""
-Icon menu widget for e-paper display.
+"""Icon menu widget for e-paper display.
 
 A menu composed of IconButtonWidget items with keyboard navigation.
 Supports callbacks for selection and external key event routing.
@@ -17,6 +16,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -29,6 +29,7 @@ def _get_board():
     global _board_module
     if _board_module is None:
         from universalchess.board import board
+
         _board_module = board
     return _board_module
 
@@ -75,7 +76,9 @@ class IconMenuEntry:
                     one visual line (half-width columns). None is a full-width
                     band of its own. The board has no left/right keys, so UP/DOWN
                     still visits each half.
+
     """
+
     key: str
     label: str
     icon_name: str
@@ -102,7 +105,7 @@ class IconMenuEntry:
 
 class IconMenuWidget(Widget):
     """Widget displaying a menu of large icon buttons.
-    
+
     Displays a vertical list of icon buttons with keyboard navigation.
     Supports UP/DOWN for navigation, TICK for selection, BACK for cancel.
 
@@ -110,36 +113,44 @@ class IconMenuWidget(Widget):
     draw) still paints highlight changes while a timed clock has put the panel
     in clock-driven refresh. show_menu tears the clock widget down; without this
     flag the selection redraw waits for a tick that never comes.
-    
+
     When there are more entries than can fit on screen (based on min_button_height),
     the menu becomes scrollable. Navigation automatically scrolls to keep the
     selected item visible.
-    
+
     Can be used in two modes:
     1. Callback mode: Provide on_select callback, call handle_key() externally
     2. Blocking mode: Call wait_for_selection() which blocks until user selects
-    
+
     Attributes:
         entries: List of menu entry configurations
         selected_index: Currently highlighted entry index
         scroll_offset: Index of first visible entry (for scrolling)
+
     """
 
     refresh_priority = True
 
-    def __init__(self, x: int, y: int, width: int, height: int, update_callback,
-                 entries: List[IconMenuEntry],
-                 selected_index: int = 0,
-                 on_select: Optional[Callable[[str], None]] = None,
-                 on_back: Optional[Callable[[], None]] = None,
-                 on_index_change: Optional[Callable[[int], None]] = None,
-                 button_height: int = 70,
-                 button_margin: int = 4,
-                 background_shade: int = 2,
-                 min_button_height: int = 45,
-                 text_size: str = DEFAULT_TEXT_SIZE):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback,
+        entries: List[IconMenuEntry],
+        selected_index: int = 0,
+        on_select: Optional[Callable[[str], None]] = None,
+        on_back: Optional[Callable[[], None]] = None,
+        on_index_change: Optional[Callable[[int], None]] = None,
+        button_height: int = 70,
+        button_margin: int = 4,
+        background_shade: int = 2,
+        min_button_height: int = 45,
+        text_size: str = DEFAULT_TEXT_SIZE,
+    ):
         """Initialize icon menu widget.
-        
+
         Args:
             x: X position of widget
             y: Y position of widget
@@ -162,63 +173,66 @@ class IconMenuWidget(Widget):
             text_size: Display > Text Size name (small/medium/large). Scales
                 entry fonts and the minimum row height unless an entry sets
                 scale_with_text_size=False.
+
         """
         super().__init__(x, y, width, height, update_callback, background_shade=background_shade)
-        
+
         # Disabled entries are NOT hidden: they render greyed and are skipped in
         # navigation (see _is_selectable). Hiding a row is done by omitting it
         # (e.g. the catalog's visibleWhen), never by enabled=False, so the user
         # always sees that a currently-unavailable option exists.
         self.entries = list(entries)
-        
+
         # Clamp selected_index to valid range
         self.selected_index = min(selected_index, max(0, len(self.entries) - 1))
-        
+
         # If the initial selection is not focusable (non-selectable header or a
         # disabled control), move to the first focusable entry.
         if self.entries and not self._is_selectable(self.selected_index):
             self.selected_index = self._find_first_selectable()
-        
+
         # Callbacks for external use
         self.on_select = on_select
         self.on_back = on_back
         self.on_index_change = on_index_change
-        
+
         # Layout
         self.button_height = button_height
         self.button_margin = button_margin
         self._text_size = normalize_text_size(text_size)
         self.min_button_height = scale_font(min_button_height, self._text_size)
-        
+
         # Scrolling state
         self.scroll_offset = 0  # Index of first visible entry
         self._visible_count = 0  # Number of visual rows that fit on screen
         self._visible_entry_indices: List[int] = []
-        
+
         # Selection event handling for blocking mode
         self._selection_event = threading.Event()
         self._selection_result: Optional[str] = None
         self._active = False
-        
+
         # Create button widgets for visible entries
         self._buttons: List[IconButtonWidget] = []
         self._calculate_visible_count()
-        
+
         # Adjust scroll_offset so selected item is visible before creating buttons
         visual_rows = self._visual_rows()
         selected_row = self._visual_row_index_of(self.selected_index)
         if self._visible_count < len(visual_rows) and selected_row >= self._visible_count:
             self.scroll_offset = selected_row - self._visible_count + 1
-        
+
         self._create_buttons()
-        
-        log.info(f"IconMenuWidget: Created with {len(self.entries)} entries, "
-                 f"{self._visible_count} visible at a time")
-    
+
+        log.info(
+            f"IconMenuWidget: Created with {len(self.entries)} entries, "
+            f"{self._visible_count} visible at a time"
+        )
+
     def _handle_child_update(self, full: bool = False, immediate: bool = False):
         """Handle update requests from child widgets by forwarding to parent callback."""
         return self._update_callback(full, immediate)
-    
+
     def _visual_rows(self) -> List[List[int]]:
         """Group consecutive entries that share a ``row`` id into visual lines.
 
@@ -311,9 +325,7 @@ class IconMenuWidget(Widget):
 
         current_y = 0
         for group in visible_groups:
-            button_height = int(
-                available_height * self._row_height_ratio(group) / total_ratio
-            )
+            button_height = int(available_height * self._row_height_ratio(group) / total_ratio)
             columns = len(group)
             for column, actual_idx in enumerate(group):
                 entry = self.entries[actual_idx]
@@ -361,9 +373,7 @@ class IconMenuWidget(Widget):
 
         if entry.scale_with_text_size:
             font_size = scale_font(entry.font_size, self._text_size)
-            description_font_size = scale_font(
-                entry.description_font_size, self._text_size
-            )
+            description_font_size = scale_font(entry.description_font_size, self._text_size)
         else:
             font_size = entry.font_size
             description_font_size = entry.description_font_size
@@ -391,14 +401,15 @@ class IconMenuWidget(Widget):
             icon_mask=entry.icon_mask,
             trailing_icon_name=entry.trailing_icon_name,
         )
-    
+
     def _ensure_selection_visible(self) -> bool:
         """Ensure the currently selected item is within the visible scroll region.
-        
+
         Adjusts scroll_offset if the selected item is outside the visible area.
-        
+
         Returns:
             True if scroll_offset was changed, False otherwise
+
         """
         if self._visible_count >= len(self._visual_rows()):
             # No scrolling needed - all visual rows visible
@@ -412,7 +423,7 @@ class IconMenuWidget(Widget):
             self.scroll_offset = row_index - self._visible_count + 1
             return True
         return False
-    
+
     def _is_selectable(self, index: int) -> bool:
         """Check if the entry at the given index can be focused/activated.
 
@@ -424,76 +435,80 @@ class IconMenuWidget(Widget):
 
         Args:
             index: Entry index to check
-            
+
         Returns:
             True if entry exists and is focusable, False otherwise
+
         """
         if 0 <= index < len(self.entries):
             entry = self.entries[index]
             return entry.selectable and entry.enabled
         return False
-    
+
     def _find_next_selectable(self, start: int, direction: int) -> int:
         """Find the next selectable entry in the given direction.
-        
+
         Wraps around if reaching the end of the list.
-        
+
         Args:
             start: Starting index
             direction: 1 for forward/down, -1 for backward/up
-            
+
         Returns:
             Index of next selectable entry, or start if none found
+
         """
         if not self.entries:
             return start
-        
+
         count = len(self.entries)
         current = start
-        
+
         # Try each entry once
         for _ in range(count):
             current = (current + direction) % count
             if self._is_selectable(current):
                 return current
-        
+
         # No selectable entries found, return original
         return start
-    
+
     def _find_first_selectable(self) -> int:
         """Find the first selectable entry.
-        
+
         Returns:
             Index of first selectable entry, or 0 if none found
+
         """
         for i in range(len(self.entries)):
             if self._is_selectable(i):
                 return i
         return 0
-    
+
     def set_selection(self, index: int) -> None:
         """Set the current selection index, scrolling if needed.
-        
+
         Automatically adjusts scroll_offset to keep the selected item visible.
-        
+
         Args:
             index: New selection index
+
         """
         new_index = max(0, min(index, len(self.entries) - 1))
         if new_index == self.selected_index:
             return
-        
+
         self.selected_index = new_index
-        
+
         # Persist the new cursor position immediately. A process restart (SIGTERM)
         # interrupts the blocked menu wait, so persisting only on menu exit would
         # lose the live cursor; the callback writes it on every move instead.
         if self.on_index_change is not None:
             self.on_index_change(new_index)
-        
+
         # Check if we need to scroll to keep selection visible
         needs_rebuild = self._ensure_selection_visible()
-        
+
         if needs_rebuild:
             # Rebuild buttons with new scroll position
             self._create_buttons()
@@ -502,14 +517,15 @@ class IconMenuWidget(Widget):
             for vis_idx, button in enumerate(self._buttons):
                 actual_idx = self._visible_entry_indices[vis_idx]
                 button.set_selected(actual_idx == self.selected_index)
-        
+
         self.invalidate_and_update(immediate=True)
-    
+
     def get_selected_key(self) -> Optional[str]:
         """Get the key of the currently selected entry.
-        
+
         Returns:
             Key string of selected entry, or None if no entries
+
         """
         if self.entries and self.selected_index < len(self.entries):
             return self.entries[self.selected_index].key
@@ -525,54 +541,55 @@ class IconMenuWidget(Widget):
         if self.entries and self.selected_index < len(self.entries):
             return self.entries[self.selected_index].help
         return None
-    
+
     def render(self, sprite: Image.Image) -> None:
         """Render the menu with all buttons onto the sprite."""
         # Draw background
         self.draw_background_on_sprite(sprite)
-        
+
         # Draw each button onto sprite
         for button in self._buttons:
             button.draw_on(sprite, button.x, button.y)
-    
+
     def handle_key(self, key_id) -> bool:
         """Handle key press events.
-        
+
         Routes key events to navigate menu and trigger selection.
         Can be called externally to send key events to this menu.
-        
+
         Non-selectable entries are skipped during navigation. Pressing TICK
         on a non-selectable entry does nothing.
-        
+
         Args:
             key_id: Key identifier from board
-            
+
         Returns:
             True if key was handled, False otherwise
+
         """
         if not self._active:
             return False
-        
+
         board = _get_board()
-        
+
         if key_id == board.Key.UP:
             # Move up, skipping non-selectable entries, with wrap-around
             next_idx = self._find_next_selectable(self.selected_index, -1)
             self.set_selection(next_idx)
             return True
-        
-        elif key_id == board.Key.DOWN:
+
+        if key_id == board.Key.DOWN:
             # Move down, skipping non-selectable entries, with wrap-around
             next_idx = self._find_next_selectable(self.selected_index, 1)
             self.set_selection(next_idx)
             return True
-        
-        elif key_id == board.Key.TICK:
+
+        if key_id == board.Key.TICK:
             # Selection confirmed - only if current entry is selectable
             if not self._is_selectable(self.selected_index):
                 # Non-selectable entry - do nothing
                 return True
-            
+
             selected_key = self.get_selected_key()
             # An empty-string key is a valid selectable value (e.g. the Basic
             # time-control preset persists ""), so distinguish it from the
@@ -587,31 +604,31 @@ class IconMenuWidget(Widget):
                 self._selection_result = "BACK"
             self._selection_event.set()
             return True
-        
-        elif key_id == board.Key.BACK:
+
+        if key_id == board.Key.BACK:
             self._selection_result = "BACK"
             if self.on_back:
                 self.on_back()
             self._selection_event.set()
             return True
-        
-        elif key_id == board.Key.HELP:
+
+        if key_id == board.Key.HELP:
             self._selection_result = "HELP"
             self._selection_event.set()
             return True
-        
-        elif key_id == board.Key.LONG_PLAY:
+
+        if key_id == board.Key.LONG_PLAY:
             self._selection_result = "SHUTDOWN"
             self._selection_event.set()
             return True
-        
+
         return False
-    
+
     def activate(self) -> None:
         """Activate the menu for key handling.
-        
+
         Call this before using handle_key() in callback mode.
-        
+
         Note: Does not clear selection state if a result is already pending.
         This handles the race condition where cancel_selection() is called
         before wait_for_selection() starts waiting.
@@ -620,46 +637,47 @@ class IconMenuWidget(Widget):
         # Only clear if there's no pending result (handles race with cancel_selection)
         if self._selection_result is None:
             self._selection_event.clear()
-    
+
     def deactivate(self) -> None:
         """Deactivate the menu from key handling."""
         self._active = False
-    
+
     def wait_for_selection(self, initial_index: int = 0) -> str:
         """Block and wait for user selection via key presses.
-        
+
         This is the blocking mode of operation. For non-blocking mode,
         use activate(), handle_key(), and deactivate() directly.
-        
+
         Ensures the initial selection is scrolled into view even if the
         index hasn't changed (e.g., when returning to a parent menu).
-        
+
         If the initial_index points to a non-selectable entry, the first
         selectable entry is selected instead.
-        
+
         Args:
             initial_index: Initial selection index (must be selectable)
-            
+
         Returns:
             Selected entry key, "BACK", "HELP", or "SHUTDOWN"
+
         """
         # Ensure initial_index points to a selectable entry
         if not self._is_selectable(initial_index):
             initial_index = self._find_first_selectable()
-        
+
         # Set initial selection
         self.set_selection(initial_index)
-        
+
         # Ensure the selected item is visible even if selection didn't change
         # This handles the case of returning to a menu where the selected item
         # is not in the visible scroll region
         if self._ensure_selection_visible():
             self._create_buttons()
             self.invalidate_and_update()
-        
+
         # Activate key handling
         self.activate()
-        
+
         try:
             log.info("IconMenuWidget: Waiting for selection...")
             self._selection_event.wait()
@@ -668,20 +686,21 @@ class IconMenuWidget(Widget):
             return result
         finally:
             self.deactivate()
-    
+
     def cancel_selection(self, result: str = "CANCELLED") -> None:
         """Cancel the current selection wait with a custom result.
-        
+
         This is useful for external events (like BLE connection) that need
         to interrupt the menu and trigger a specific action.
-        
+
         Args:
             result: The result to return from wait_for_selection
+
         """
         self._active = False
         self._selection_result = result
         self._selection_event.set()
-    
+
     def stop(self) -> None:
         """Stop the widget and release any blocked waits."""
         self._active = False
@@ -692,32 +711,33 @@ class IconMenuWidget(Widget):
 
 def create_icon_menu_entries(entries_config: List[dict]) -> List[IconMenuEntry]:
     """Helper to create IconMenuEntry list from config dictionaries.
-    
+
     Args:
         entries_config: List of dicts with 'key', 'label', 'icon_name',
                        and optional 'enabled', 'height_ratio', 'max_height',
                        'icon_size', 'layout', 'font_size', 'bold',
                        'description', 'description_font_size',
                        'scale_with_text_size'
-        
+
     Returns:
         List of IconMenuEntry objects
+
     """
     return [
         IconMenuEntry(
-            key=e['key'],
-            label=e['label'],
-            icon_name=e['icon_name'],
-            enabled=e.get('enabled', True),
-            height_ratio=e.get('height_ratio', 1.0),
-            max_height=e.get('max_height', None),
-            icon_size=e.get('icon_size', None),
-            layout=e.get('layout', 'horizontal'),
-            font_size=e.get('font_size', 16),
-            bold=e.get('bold', False),
-            description=e.get('description', None),
-            description_font_size=e.get('description_font_size', 11),
-            scale_with_text_size=e.get('scale_with_text_size', True),
+            key=e["key"],
+            label=e["label"],
+            icon_name=e["icon_name"],
+            enabled=e.get("enabled", True),
+            height_ratio=e.get("height_ratio", 1.0),
+            max_height=e.get("max_height", None),
+            icon_size=e.get("icon_size", None),
+            layout=e.get("layout", "horizontal"),
+            font_size=e.get("font_size", 16),
+            bold=e.get("bold", False),
+            description=e.get("description", None),
+            description_font_size=e.get("description_font_size", 11),
+            scale_with_text_size=e.get("scale_with_text_size", True),
         )
         for e in entries_config
     ]

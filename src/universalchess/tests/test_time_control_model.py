@@ -53,14 +53,18 @@ def _settings(**overrides):
 # DelayMode
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("raw,expected", [
-    ("none", DelayMode.NONE),
-    ("simple", DelayMode.SIMPLE),
-    ("bronstein", DelayMode.BRONSTEIN),
-    ("SIMPLE", DelayMode.SIMPLE),
-    ("", DelayMode.NONE),
-    ("garbage", DelayMode.NONE),
-])
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("none", DelayMode.NONE),
+        ("simple", DelayMode.SIMPLE),
+        ("bronstein", DelayMode.BRONSTEIN),
+        ("SIMPLE", DelayMode.SIMPLE),
+        ("", DelayMode.NONE),
+        ("garbage", DelayMode.NONE),
+    ],
+)
 def test_delay_mode_from_str(raw, expected):
     """DelayMode.from_str must be case-insensitive and default to NONE.
 
@@ -74,6 +78,7 @@ def test_delay_mode_from_str(raw, expected):
 # ---------------------------------------------------------------------------
 # Basic timed / untimed / symmetric properties
 # ---------------------------------------------------------------------------
+
 
 def test_untimed_control_is_not_timed():
     """A zero-time sudden-death control is reported untimed.
@@ -123,6 +128,7 @@ def test_fischer_increment_applies_every_move():
 # Stages (tournament controls)
 # ---------------------------------------------------------------------------
 
+
 def _tournament():
     """40 moves/90 min, then 30 min sudden death, 30s increment throughout.
 
@@ -130,8 +136,10 @@ def _tournament():
     tournament format.
     """
     return TimeControl.symmetric(
-        stages=(Stage(moves=40, base_seconds=5400, increment_seconds=30),
-                Stage(moves=0, base_seconds=1800, increment_seconds=30)),
+        stages=(
+            Stage(moves=40, base_seconds=5400, increment_seconds=30),
+            Stage(moves=0, base_seconds=1800, increment_seconds=30),
+        ),
     )
 
 
@@ -172,9 +180,11 @@ def test_multi_stage_boundaries_are_cumulative():
     early.
     """
     tc = TimeControl.symmetric(
-        stages=(Stage(moves=40, base_seconds=7200, increment_seconds=0),
-                Stage(moves=20, base_seconds=3600, increment_seconds=0),
-                Stage(moves=0, base_seconds=1800, increment_seconds=0)),
+        stages=(
+            Stage(moves=40, base_seconds=7200, increment_seconds=0),
+            Stage(moves=20, base_seconds=3600, increment_seconds=0),
+            Stage(moves=0, base_seconds=1800, increment_seconds=0),
+        ),
     )
     assert tc.base_added_after_move("white", 40) == 3600
     assert tc.base_added_after_move("white", 50) == 0
@@ -185,6 +195,7 @@ def test_multi_stage_boundaries_are_cumulative():
 # ---------------------------------------------------------------------------
 # Asymmetric
 # ---------------------------------------------------------------------------
+
 
 def test_asymmetric_times_differ_per_side():
     """Asymmetric control reports different base times per color.
@@ -208,17 +219,27 @@ def test_asymmetric_times_differ_per_side():
 # describe()
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("tc,expected", [
-    (TimeControl.sudden_death_minutes(0), "Untimed"),
-    (TimeControl.sudden_death_minutes(5), "5 min"),
-    (TimeControl.fischer_minutes(5, 3), "5 min + 3 sec"),
-    (TimeControl.symmetric(
-        stages=(Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE),
-     "5 min, 3 sec delay"),
-    (TimeControl.symmetric(
-        stages=(Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN),
-     "5 min, 3 sec Bronstein"),
-])
+
+@pytest.mark.parametrize(
+    "tc,expected",
+    [
+        (TimeControl.sudden_death_minutes(0), "Untimed"),
+        (TimeControl.sudden_death_minutes(5), "5 min"),
+        (TimeControl.fischer_minutes(5, 3), "5 min + 3 sec"),
+        (
+            TimeControl.symmetric(
+                stages=(Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE
+            ),
+            "5 min, 3 sec delay",
+        ),
+        (
+            TimeControl.symmetric(
+                stages=(Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN
+            ),
+            "5 min, 3 sec Bronstein",
+        ),
+    ],
+)
 def test_describe_symmetric(tc, expected):
     """describe() renders human-readable summaries for common controls.
 
@@ -256,6 +277,7 @@ def test_describe_tournament_shows_stages():
 # Preset registry
 # ---------------------------------------------------------------------------
 
+
 def test_presets_are_registered_and_described():
     """Every preset has a key, label, non-empty description, and TimeControl.
 
@@ -290,6 +312,7 @@ def test_preset_blitz_5_3_is_fischer():
 # ---------------------------------------------------------------------------
 # build_time_control (settings resolution)
 # ---------------------------------------------------------------------------
+
 
 def test_build_falls_back_to_legacy_minutes_when_no_preset():
     """Empty preset uses legacy game.time_control minutes (backward compat).
@@ -332,13 +355,15 @@ def test_build_custom_symmetric():
     Why: the board custom builder writes these scalar fields; the resolver must
     assemble them into base + increment + delay-mode.
     """
-    tc = build_time_control(_settings(
-        time_control_preset="custom",
-        tc_custom_base_seconds=180,
-        tc_custom_increment_seconds=2,
-        tc_custom_delay_seconds=5,
-        tc_custom_delay_mode="bronstein",
-    ))
+    tc = build_time_control(
+        _settings(
+            time_control_preset="custom",
+            tc_custom_base_seconds=180,
+            tc_custom_increment_seconds=2,
+            tc_custom_delay_seconds=5,
+            tc_custom_delay_mode="bronstein",
+        )
+    )
     assert tc.initial_seconds("white") == 180
     assert tc.initial_seconds("black") == 180
     assert tc.increment_after_move("white", 1) == 2
@@ -353,14 +378,16 @@ def test_build_custom_asymmetric_uses_black_fields():
     How a regression manifests: ignoring the black fields would silently mirror
     white's time, defeating time-odds setup.
     """
-    tc = build_time_control(_settings(
-        time_control_preset="custom",
-        tc_custom_asymmetric=True,
-        tc_custom_base_seconds=300,
-        tc_custom_increment_seconds=0,
-        tc_custom_black_base_seconds=120,
-        tc_custom_black_increment_seconds=1,
-    ))
+    tc = build_time_control(
+        _settings(
+            time_control_preset="custom",
+            tc_custom_asymmetric=True,
+            tc_custom_base_seconds=300,
+            tc_custom_increment_seconds=0,
+            tc_custom_black_base_seconds=120,
+            tc_custom_black_increment_seconds=1,
+        )
+    )
     assert tc.is_symmetric is False
     assert tc.initial_seconds("white") == 300
     assert tc.initial_seconds("black") == 120
@@ -413,7 +440,4 @@ def test_time_control_change_requires_reconfigure(current, desired, game_has_mov
          miss a delay-mode-only change, leaving the live clock stale -- the
          (_TC_5MIN, _TC_5MIN_BRONSTEIN, False, True) row fails in that case.
     """
-    assert (
-        time_control_change_requires_reconfigure(current, desired, game_has_moves)
-        is expected
-    )
+    assert time_control_change_requires_reconfigure(current, desired, game_has_moves) is expected

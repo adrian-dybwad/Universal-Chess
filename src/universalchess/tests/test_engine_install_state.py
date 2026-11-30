@@ -22,9 +22,17 @@ from universalchess.services.engine_install_state import (
 )
 
 
-def _state(stage, *, stage_started_at=0.0, download_fraction=None,
-           estimated_seconds=480.0, percent_snapshot=None,
-           build_fraction=None, build_eta_seconds=None, deps_fraction=None):
+def _state(
+    stage,
+    *,
+    stage_started_at=0.0,
+    download_fraction=None,
+    estimated_seconds=480.0,
+    percent_snapshot=None,
+    build_fraction=None,
+    build_eta_seconds=None,
+    deps_fraction=None,
+):
     """Build an InstallState for percent tests with sensible defaults."""
     return InstallState(
         engine="rodentIV",
@@ -36,9 +44,12 @@ def _state(stage, *, stage_started_at=0.0, download_fraction=None,
         updated_at=stage_started_at,
         estimated_seconds=estimated_seconds,
         download_fraction=download_fraction,
-        active=stage not in (
-            InstallStage.COMPLETED, InstallStage.FAILED,
-            InstallStage.INTERRUPTED, InstallStage.CANCELLED,
+        active=stage
+        not in (
+            InstallStage.COMPLETED,
+            InstallStage.FAILED,
+            InstallStage.INTERRUPTED,
+            InstallStage.CANCELLED,
         ),
         result=None,
         percent_snapshot=percent_snapshot,
@@ -54,22 +65,28 @@ class TestComputePercent:
     # Why: each point stage must report its fixed band value so the bar advances
     # monotonically through the source/prebuilt flows. Regression: a wrong band
     # constant makes the bar jump backwards or stall at the wrong place.
-    @pytest.mark.parametrize("stage,expected", [
-        (InstallStage.STARTING, 2),
-        (InstallStage.CHECKING_PREBUILT, 5),
-        (InstallStage.CLONING, 30),
-        (InstallStage.INSTALLING_FILES, 97),
-        (InstallStage.COMPLETED, 100),
-    ])
+    @pytest.mark.parametrize(
+        "stage,expected",
+        [
+            (InstallStage.STARTING, 2),
+            (InstallStage.CHECKING_PREBUILT, 5),
+            (InstallStage.CLONING, 30),
+            (InstallStage.INSTALLING_FILES, 97),
+            (InstallStage.COMPLETED, 100),
+        ],
+    )
     def test_point_stages_report_fixed_band(self, stage, expected):
         assert compute_percent(_state(stage), now=0.0) == expected
 
-    @pytest.mark.parametrize(("fraction", "expected"), [
-        (None, 10),
-        (0.0, 10),
-        (0.5, 19),
-        (1.0, 28),
-    ])
+    @pytest.mark.parametrize(
+        ("fraction", "expected"),
+        [
+            (None, 10),
+            (0.0, 10),
+            (0.5, 19),
+            (1.0, 28),
+        ],
+    )
     def test_dependency_install_maps_apts_own_progress(self, fraction, expected):
         """The dependency step spans a band driven by apt's reported progress.
 
@@ -96,20 +113,21 @@ class TestComputePercent:
 
         How a regression manifests: the bar retreats when cloning starts.
         """
-        finished = compute_percent(
-            _state(InstallStage.INSTALLING_DEPS, deps_fraction=1.0), now=0.0
-        )
+        finished = compute_percent(_state(InstallStage.INSTALLING_DEPS, deps_fraction=1.0), now=0.0)
 
         assert finished < compute_percent(_state(InstallStage.CLONING), now=0.0)
 
     # Why: a download exposes a real byte fraction, which must map across the
     # download band [5, 85]. Regression: if the fraction is ignored the bar would
     # sit at 5 for the whole download.
-    @pytest.mark.parametrize("fraction,expected", [
-        (0.0, 5),
-        (0.5, 45),
-        (1.0, 85),
-    ])
+    @pytest.mark.parametrize(
+        "fraction,expected",
+        [
+            (0.0, 5),
+            (0.5, 45),
+            (1.0, 85),
+        ],
+    )
     def test_downloading_maps_real_fraction(self, fraction, expected):
         s = _state(InstallStage.DOWNLOADING, download_fraction=fraction)
         assert compute_percent(s, now=0.0) == expected
@@ -121,11 +139,14 @@ class TestComputePercent:
     # ran 1.73x its estimate, Claudia 0.46x), so time cannot place the bar.
     # Regression: ignoring the observed fraction reverts the bar to the guess, and
     # these values would instead reflect elapsed time (0 here, i.e. 35).
-    @pytest.mark.parametrize("fraction,expected", [
-        (0.0, 35),
-        (0.5, 65),
-        (1.0, 95),
-    ])
+    @pytest.mark.parametrize(
+        "fraction,expected",
+        [
+            (0.0, 35),
+            (0.5, 65),
+            (1.0, 95),
+        ],
+    )
     def test_building_maps_observed_unit_fraction(self, fraction, expected):
         s = _state(InstallStage.BUILDING, stage_started_at=0.0, build_fraction=fraction)
         assert compute_percent(s, now=0.0) == expected
@@ -136,16 +157,21 @@ class TestComputePercent:
     # Regression: preferring the creep pins the bar at the 95 ceiling for the last
     # six minutes of the build, which is the reported "sits at 95%" symptom.
     def test_observed_fraction_wins_over_an_expired_estimate(self):
-        s = _state(InstallStage.BUILDING, stage_started_at=0.0,
-                   estimated_seconds=480.0, build_fraction=0.6)
+        s = _state(
+            InstallStage.BUILDING, stage_started_at=0.0, estimated_seconds=480.0, build_fraction=0.6
+        )
         assert compute_percent(s, now=831.0) == 71
 
     # Why: builds whose toolchain cannot be observed must keep the old time-based
     # creep rather than sitting at the band floor. Regression: treating a missing
     # fraction as 0.0 freezes such an install at 35 for its whole build.
     def test_building_falls_back_to_creep_when_unobserved(self):
-        s = _state(InstallStage.BUILDING, stage_started_at=0.0,
-                   estimated_seconds=480.0, build_fraction=None)
+        s = _state(
+            InstallStage.BUILDING,
+            stage_started_at=0.0,
+            estimated_seconds=480.0,
+            build_fraction=None,
+        )
         assert compute_percent(s, now=240.0) == 65
 
     # Why: the build emits no real percent, so the bar must creep over the build
@@ -153,9 +179,9 @@ class TestComputePercent:
     # bar freezes at 35 for the entire (longest) phase.
     def test_building_creeps_with_elapsed_time(self):
         s = _state(InstallStage.BUILDING, stage_started_at=0.0, estimated_seconds=480.0)
-        assert compute_percent(s, now=0.0) == 35       # just started
-        assert compute_percent(s, now=240.0) == 65     # halfway -> midpoint of band
-        assert compute_percent(s, now=480.0) == 95     # at estimate -> band ceiling
+        assert compute_percent(s, now=0.0) == 35  # just started
+        assert compute_percent(s, now=240.0) == 65  # halfway -> midpoint of band
+        assert compute_percent(s, now=480.0) == 95  # at estimate -> band ceiling
 
     # Why: the build creep must never reach 100 before completion, otherwise a
     # slow build shows a finished bar while still working. Regression: missing cap
@@ -167,9 +193,14 @@ class TestComputePercent:
     # Why: a failed/interrupted/cancelled install must freeze the bar where it
     # stopped (the snapshot), not recompute or reset. Regression: returning a live
     # value would make an interrupted build keep creeping while idle.
-    @pytest.mark.parametrize("stage", [
-        InstallStage.FAILED, InstallStage.INTERRUPTED, InstallStage.CANCELLED,
-    ])
+    @pytest.mark.parametrize(
+        "stage",
+        [
+            InstallStage.FAILED,
+            InstallStage.INTERRUPTED,
+            InstallStage.CANCELLED,
+        ],
+    )
     def test_terminal_stages_hold_snapshot(self, stage):
         s = _state(stage, percent_snapshot=62)
         assert compute_percent(s, now=999_999.0) == 62
@@ -230,8 +261,12 @@ class TestInstallStateStore:
     def test_update_carries_observed_build_progress(self, tmp_path):
         store = self._store(tmp_path)
         store.start("rodentIV", "Rodent IV", estimated_seconds=480.0)
-        store.update(InstallStage.BUILDING, "Building Rodent IV: search.cpp (22/33)",
-                     build_fraction=0.5, build_eta_seconds=420)
+        store.update(
+            InstallStage.BUILDING,
+            "Building Rodent IV: search.cpp (22/33)",
+            build_fraction=0.5,
+            build_eta_seconds=420,
+        )
 
         status = store.status_dict()
         assert status["percent"] == 65
@@ -246,8 +281,9 @@ class TestInstallStateStore:
     def test_build_fraction_survives_an_update_without_one(self, tmp_path):
         store = self._store(tmp_path)
         store.start("rodentIV", "Rodent IV", estimated_seconds=480.0)
-        store.update(InstallStage.BUILDING, "Building...", build_fraction=0.5,
-                     build_eta_seconds=420)
+        store.update(
+            InstallStage.BUILDING, "Building...", build_fraction=0.5, build_eta_seconds=420
+        )
         store.update(InstallStage.BUILDING, "Building Rodent IV: eval.cpp")
 
         status = store.status_dict()
@@ -264,10 +300,18 @@ class TestInstallStateStore:
     def test_a_reading_without_an_eta_clears_the_one_it_supersedes(self, tmp_path):
         store = self._store(tmp_path)
         store.start("reckless", "Reckless", estimated_seconds=3600.0)
-        store.update(InstallStage.BUILDING, "Building Reckless: module 35 of ~36",
-                     build_fraction=0.97, build_eta_seconds=43)
-        store.update(InstallStage.BUILDING, "Building Reckless: module 36 of ~36",
-                     build_fraction=0.97, build_eta_seconds=None)
+        store.update(
+            InstallStage.BUILDING,
+            "Building Reckless: module 35 of ~36",
+            build_fraction=0.97,
+            build_eta_seconds=43,
+        )
+        store.update(
+            InstallStage.BUILDING,
+            "Building Reckless: module 36 of ~36",
+            build_fraction=0.97,
+            build_eta_seconds=None,
+        )
 
         status = store.status_dict()
         assert status["eta_seconds"] is None
@@ -398,20 +442,14 @@ class TestInstallStateStore:
         assert start_of_fetching >= end_of_building
         assert finished_fetching > start_of_fetching
         # Must not reach the INSTALLING_FILES step that follows it.
-        assert finished_fetching <= compute_percent(
-            _state(InstallStage.INSTALLING_FILES), now=0.0
-        )
+        assert finished_fetching <= compute_percent(_state(InstallStage.INSTALLING_FILES), now=0.0)
 
     # Why: the net fetch is driven by bytes, exactly like the DOWNLOADING stage, so
     # its band must interpolate on download_fraction rather than on elapsed time.
     # Regression: the bar sits at the band floor while nets download.
     def test_fetching_nets_percent_tracks_bytes(self):
-        half = compute_percent(
-            _state(InstallStage.FETCHING_NETS, download_fraction=0.5), now=0.0
-        )
-        floor = compute_percent(
-            _state(InstallStage.FETCHING_NETS, download_fraction=0.0), now=0.0
-        )
+        half = compute_percent(_state(InstallStage.FETCHING_NETS, download_fraction=0.5), now=0.0)
+        floor = compute_percent(_state(InstallStage.FETCHING_NETS, download_fraction=0.0), now=0.0)
         ceiling = compute_percent(
             _state(InstallStage.FETCHING_NETS, download_fraction=1.0), now=0.0
         )

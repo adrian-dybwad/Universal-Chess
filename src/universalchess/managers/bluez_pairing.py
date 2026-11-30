@@ -64,8 +64,8 @@ OBJECT_MANAGER_IFACE = "org.freedesktop.DBus.ObjectManager"
 PROPERTIES_IFACE = "org.freedesktop.DBus.Properties"
 
 # Bluetooth Class of Device decoding for keyboards.
-_COD_MAJOR_PERIPHERAL = 0x05          # major device class (bits 8-12) == peripheral
-_COD_KEYBOARD_BIT = 0x40              # peripheral minor bit indicating a keyboard
+_COD_MAJOR_PERIPHERAL = 0x05  # major device class (bits 8-12) == peripheral
+_COD_KEYBOARD_BIT = 0x40  # peripheral minor bit indicating a keyboard
 # BLE GAP appearance value for a HID keyboard.
 _APPEARANCE_KEYBOARD = 0x03C1
 # Full 128-bit form of the Bluetooth HID service (assigned number 0x1812). BLE
@@ -179,12 +179,14 @@ class BluezPairingManager:
         connection so the agent is dispatched while ``Pair()`` is in flight.
         """
         import dbus
+
         if self._bus is None:
             self._bus = dbus.SystemBus(private=True)
         return self._bus
 
     def _adapter(self):
         import dbus
+
         return dbus.Interface(
             self._bus_connection().get_object(BLUEZ_SERVICE, self._adapter_path),
             ADAPTER_IFACE,
@@ -192,15 +194,17 @@ class BluezPairingManager:
 
     def _device(self, address: str):
         import dbus
+
         path = self._device_path(self._adapter_path, address)
-        return dbus.Interface(
-            self._bus_connection().get_object(BLUEZ_SERVICE, path), DEVICE_IFACE)
+        return dbus.Interface(self._bus_connection().get_object(BLUEZ_SERVICE, path), DEVICE_IFACE)
 
     def _device_properties(self, address: str):
         import dbus
+
         path = self._device_path(self._adapter_path, address)
         return dbus.Interface(
-            self._bus_connection().get_object(BLUEZ_SERVICE, path), PROPERTIES_IFACE)
+            self._bus_connection().get_object(BLUEZ_SERVICE, path), PROPERTIES_IFACE
+        )
 
     def _set_discovery_filter(self) -> None:
         # BlueZ rejects SetDiscoveryFilter while a discovery is in progress, and
@@ -209,11 +213,13 @@ class BluezPairingManager:
         # intended inquiry/scan may never run. "auto" runs both a BR/EDR inquiry
         # and an LE scan, covering Classic and BLE keyboards.
         import dbus
+
         self._stop_discovery()
         self._adapter().SetDiscoveryFilter({"Transport": dbus.String("auto")})
 
     def _start_discovery(self) -> None:
         import dbus
+
         try:
             self._adapter().StartDiscovery()
         except dbus.exceptions.DBusException as exc:
@@ -223,6 +229,7 @@ class BluezPairingManager:
 
     def _stop_discovery(self) -> None:
         import dbus
+
         try:
             self._adapter().StopDiscovery()
         except dbus.exceptions.DBusException as exc:
@@ -230,6 +237,7 @@ class BluezPairingManager:
 
     def _managed_objects(self) -> Dict[str, Dict[str, Dict[str, object]]]:
         import dbus
+
         manager = dbus.Interface(
             self._bus_connection().get_object(BLUEZ_SERVICE, "/"),
             OBJECT_MANAGER_IFACE,
@@ -238,6 +246,7 @@ class BluezPairingManager:
 
     def _is_paired(self, address: str) -> bool:
         import dbus
+
         try:
             return bool(self._device_properties(address).Get(DEVICE_IFACE, "Paired"))
         except dbus.exceptions.DBusException:
@@ -256,6 +265,7 @@ class BluezPairingManager:
         the result to the UI).
         """
         import dbus
+
         path = self._device_path(self._adapter_path, address)
         try:
             self._adapter().RemoveDevice(path)
@@ -267,6 +277,7 @@ class BluezPairingManager:
     def _pair(self, address: str, timeout_seconds: float) -> str:
         """Pair a device. Returns "ok", "auth_failed", or "failed"."""
         import dbus
+
         try:
             # Synchronous call; the D-Bus reply timeout must exceed the pairing
             # time so a slow passkey exchange is not cut short.
@@ -284,8 +295,7 @@ class BluezPairingManager:
                 try:
                     if self._is_paired(address):
                         log.info(
-                            f"[BluezPairing] Pair {address} timed out but "
-                            "BlueZ reports Paired: yes"
+                            f"[BluezPairing] Pair {address} timed out but BlueZ reports Paired: yes"
                         )
                         return "ok"
                 except Exception as state_exc:  # noqa: BLE001 - fall through to failed
@@ -298,9 +308,9 @@ class BluezPairingManager:
 
     def _set_trusted(self, address: str) -> None:
         import dbus
+
         try:
-            self._device_properties(address).Set(
-                DEVICE_IFACE, "Trusted", dbus.Boolean(True))
+            self._device_properties(address).Set(DEVICE_IFACE, "Trusted", dbus.Boolean(True))
         except dbus.exceptions.DBusException as exc:
             log.warning(f"[BluezPairing] Could not trust {address}: {exc}")
 
@@ -322,8 +332,7 @@ class BluezPairingManager:
         NoReply, already connected elsewhere) do not trigger a stale-pairing
         confirmation.
         """
-        since = time.strftime(
-            "%Y-%m-%d %H:%M:%S", time.localtime(max(0, since_timestamp - 1)))
+        since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(max(0, since_timestamp - 1)))
         try:
             result = subprocess.run(  # noqa: S603  # nosec B603 B607
                 ["journalctl", "-u", "bluetooth", "--since", since, "--no-pager"],  # noqa: S607
@@ -337,8 +346,7 @@ class BluezPairingManager:
         output = ((result.stdout or "") + (result.stderr or "")).lower()
         return address.lower() in output and (
             "authentication failed (0x05)" in output
-            or "control_connect_cb()" in output
-            and "invalid exchange (52)" in output
+            or ("control_connect_cb()" in output and "invalid exchange (52)" in output)
         )
 
     def _connect_status(self, address: str, timeout_seconds: float) -> str:
@@ -349,6 +357,7 @@ class BluezPairingManager:
         orchestration unit-testable without a live bus.
         """
         import dbus
+
         started_at = time.time()
         try:
             self._device(address).Connect(timeout=timeout_seconds)
@@ -356,7 +365,8 @@ class BluezPairingManager:
         except dbus.exceptions.DBusException as exc:
             name = exc.get_dbus_name() or ""
             if name.endswith("AuthenticationFailed") or self._recent_connect_auth_failure(
-                    address, started_at):
+                address, started_at
+            ):
                 log.info(f"[BluezPairing] Connect {address}: authentication failed")
                 return CONNECT_AUTH_FAILED
             log.info(f"[BluezPairing] Connect {address}: {name or exc}")
@@ -369,12 +379,12 @@ class BluezPairingManager:
     def _do_disconnect(self, address: str, timeout_seconds: float) -> bool:
         """Disconnect a device via BlueZ. Returns True on success, False on error."""
         import dbus
+
         try:
             self._device(address).Disconnect(timeout=timeout_seconds)
             return True
         except dbus.exceptions.DBusException as exc:
-            log.info(
-                f"[BluezPairing] Disconnect {address}: {exc.get_dbus_name() or exc}")
+            log.info(f"[BluezPairing] Disconnect {address}: {exc.get_dbus_name() or exc}")
             return False
 
     def _connect(self, address: str, timeout_seconds: float) -> None:
@@ -386,8 +396,9 @@ class BluezPairingManager:
     # ------------------------------------------------------------------
     # Orchestration (unit-testable via the primitives above)
     # ------------------------------------------------------------------
-    def _scan(self, should_continue: "Callable[[], bool]",
-              on_found: "Callable[[Dict[str, object]], None]") -> None:
+    def _scan(
+        self, should_continue: "Callable[[], bool]", on_found: "Callable[[Dict[str, object]], None]"
+    ) -> None:
         """Run a discovery, reporting each keyboard as it appears.
 
         Sets the discovery filter, starts discovery, then polls the object
@@ -477,9 +488,11 @@ class BluezPairingManager:
         return path in self._managed_objects()
 
     def _pair_trust_connect(
-            self, address: str,
-            pair_timeout: float = _KEYBOARD_PAIR_TIMEOUT_SECONDS,
-            connect_timeout: float = _KEYBOARD_PAIR_TIMEOUT_SECONDS) -> str:
+        self,
+        address: str,
+        pair_timeout: float = _KEYBOARD_PAIR_TIMEOUT_SECONDS,
+        connect_timeout: float = _KEYBOARD_PAIR_TIMEOUT_SECONDS,
+    ) -> str:
         """One pair/trust/connect cycle. Returns the ``_pair`` status string.
 
         Defaults to the generous keyboard pairing window: the user must type the
@@ -605,11 +618,13 @@ class BluezPairingManager:
             if not address:
                 continue
             name = str(props.get("Name") or props.get("Alias") or address)
-            devices.append({
-                "address": address,
-                "name": name,
-                "connected": bool(props.get("Connected", False)),
-            })
+            devices.append(
+                {
+                    "address": address,
+                    "name": name,
+                    "connected": bool(props.get("Connected", False)),
+                }
+            )
         devices.sort(key=lambda d: (str(d["name"]).lower(), str(d["address"])))
         return devices
 
@@ -619,8 +634,7 @@ class BluezPairingManager:
             raise ValueError(f"Invalid MAC address format: {address}")
         return self.connect_device_status(address, timeout_seconds) == CONNECT_OK
 
-    def connect_device_status(self, address: str,
-                              timeout_seconds: float = 20.0) -> str:
+    def connect_device_status(self, address: str, timeout_seconds: float = 20.0) -> str:
         """Connect a paired device and return ok/auth_failed/failed.
 
         UI callers use ``auth_failed`` to offer a stale-pairing removal prompt.

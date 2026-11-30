@@ -54,8 +54,9 @@ class RefreshAction(Enum):
     DEFER = auto()
 
 
-def decide_refresh_action(priority: bool, defer_to_clock: bool,
-                          flush_scheduled: bool, eager: bool = False) -> RefreshAction:
+def decide_refresh_action(
+    priority: bool, defer_to_clock: bool, flush_scheduled: bool, eager: bool = False
+) -> RefreshAction:
     """Decide how a single ``update`` request should refresh the panel.
 
     Args:
@@ -75,6 +76,7 @@ def decide_refresh_action(priority: bool, defer_to_clock: bool,
         one already scheduled). Otherwise, in clock-driven mode the update defers
         to the tick; in normal mode the first update of a burst schedules the
         flush and subsequent ones defer into it.
+
     """
     if priority:
         return RefreshAction.RENDER_NOW

@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Iterable, Sequence
 
 from universalchess.services.centaur_engine_proxy.config import (
     CONFIG_SECTION as CENTAUR_SECTION,
@@ -40,9 +41,9 @@ from universalchess.services.engine_profiles import SEEDED_DEFAULT_PROFILE
 from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 
 __all__ = [
-    "ReferenceSite",
-    "ProfileReference",
     "REFERENCE_SITES",
+    "ProfileReference",
+    "ReferenceSite",
     "find_references",
     "repair_dangling",
 ]
@@ -73,6 +74,7 @@ class ReferenceSite:
             reads its options from this cache rather than re-resolving the level,
             so repointing the level without refreshing the cache would leave the
             proxy applying the removed profile's options.
+
     """
 
     section: str
@@ -157,6 +159,7 @@ def find_references(
         One :class:`ProfileReference` per site that names this engine and
         profile, in :data:`REFERENCE_SITES` order. Empty when nothing points at
         it.
+
     """
     read = read_setting or _default_read()
     if not engine or not profile:
@@ -168,9 +171,7 @@ def find_references(
             continue
         stored_profile = read(site.section, site.profile_key, "")
         if _same_profile(stored_profile, profile):
-            found.append(
-                ProfileReference(site=site, engine=engine, profile=stored_profile)
-            )
+            found.append(ProfileReference(site=site, engine=engine, profile=stored_profile))
     return found
 
 
@@ -240,6 +241,7 @@ def repair_dangling(
 
     Returns:
         The references that were repointed, each carrying ``repointed_to``.
+
     """
     read = read_setting or _default_read()
     if not engine:
@@ -253,9 +255,7 @@ def repair_dangling(
         stored_profile = read(site.section, site.profile_key, "").strip()
         if not stored_profile or stored_profile.casefold() in existing:
             continue
-        dangling.append(
-            ProfileReference(site=site, engine=engine, profile=stored_profile)
-        )
+        dangling.append(ProfileReference(site=site, engine=engine, profile=stored_profile))
     return _repoint(
         dangling,
         fallback,

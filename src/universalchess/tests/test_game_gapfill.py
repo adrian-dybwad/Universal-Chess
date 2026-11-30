@@ -154,7 +154,8 @@ def filler():
     service = FakeService()
     persisted = []
     gap_filler = GameGapFiller(
-        service, lambda game_db_id, result: persisted.append((game_db_id, result)))
+        service, lambda game_db_id, result: persisted.append((game_db_id, result))
+    )
     return gap_filler, service, persisted
 
 
@@ -233,7 +234,7 @@ def test_the_listener_is_removed_once_every_ply_is_filled(filler):
     assert service.listeners
 
     service.emit(PositionAnalysis(AFTER_E4, 30, None, "e7e5"))
-    assert service.listeners            # one ply still outstanding
+    assert service.listeners  # one ply still outstanding
 
     service.emit(PositionAnalysis(AFTER_NF3, -5, None, "b8c6"))
     assert service.listeners == []
@@ -272,9 +273,10 @@ def test_analyze_position_queues_a_board_outside_the_live_game():
     service.analyze_position(board)
 
     assert service._analysis_queue.qsize() == 1
-    queued_board, fen, add_to_history, _limit, _generation, is_new_ply = \
+    queued_board, fen, add_to_history, _limit, _generation, is_new_ply = (
         service._analysis_queue.get_nowait()
+    )
     assert fen == AFTER_E4
     assert queued_board.fen() == AFTER_E4
-    assert add_to_history is False    # must not extend the live game's graph
-    assert is_new_ply is False        # must not count towards accuracy
+    assert add_to_history is False  # must not extend the live game's graph
+    assert is_new_ply is False  # must not count towards accuracy

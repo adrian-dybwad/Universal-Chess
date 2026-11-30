@@ -61,8 +61,9 @@ class SetupTracker:
         Args:
             fen: Seed position. May be a placement-only FEN or a full FEN; only the
                 placement field is used. Defaults to the standard start position.
+
         """
-        placement = fen.split()[0] if fen else STANDARD_START_PLACEMENT
+        placement = fen.split(maxsplit=1)[0] if fen else STANDARD_START_PLACEMENT
         self._board = chess.Board()
         self._board.set_board_fen(placement)
         self._in_hand: Optional[chess.Piece] = None
@@ -95,6 +96,7 @@ class SetupTracker:
 
         Args:
             square: Chess square index (0=a1 .. 63=h8).
+
         """
         if self._in_hand is not None:
             log.debug(
@@ -109,6 +111,7 @@ class SetupTracker:
 
         Args:
             square: Chess square index (0=a1 .. 63=h8).
+
         """
         if self._in_hand is None:
             # Piece returned from off-board: identity is unknown on occupancy-only
@@ -138,11 +141,12 @@ class SetupTracker:
 
         Args:
             fen: Seed position (placement-only or full FEN). Defaults to start.
+
         """
-        placement = fen.split()[0] if fen else STANDARD_START_PLACEMENT
+        placement = fen.split(maxsplit=1)[0] if fen else STANDARD_START_PLACEMENT
         self._board.set_board_fen(placement)
         self._in_hand = None
         self._unknown_squares.clear()
 
 
-__all__ = ["SetupTracker", "STANDARD_START_PLACEMENT"]
+__all__ = ["STANDARD_START_PLACEMENT", "SetupTracker"]

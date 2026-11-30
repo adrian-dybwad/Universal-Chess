@@ -86,8 +86,13 @@ class TestHintExtraction(unittest.TestCase):
 
     def test_recorded_controller_from_a_successful_boot_is_the_hint(self):
         # The exact payload a live board writes today.
-        status = {"initialized": True, "error": None, "busy_timeout": True,
-                  "active_controller": _SSD, "written_at": 1786197123.11}
+        status = {
+            "initialized": True,
+            "error": None,
+            "busy_timeout": True,
+            "active_controller": _SSD,
+            "written_at": 1786197123.11,
+        }
         self.assertEqual(ds.hint_from_status(status), _SSD)
 
     def test_missing_status_yields_no_hint(self):
@@ -100,16 +105,24 @@ class TestHintExtraction(unittest.TestCase):
         # Trusting a failed boot would pin the board to a driver known not to
         # work. Regression: a hint is returned and the board keeps retrying the
         # controller that already failed.
-        status = {"initialized": False, "error": "busy timeout",
-                  "busy_timeout": True, "active_controller": None}
+        status = {
+            "initialized": False,
+            "error": "busy timeout",
+            "busy_timeout": True,
+            "active_controller": None,
+        }
         self.assertIsNone(ds.hint_from_status(status))
 
     def test_malformed_status_yields_no_hint(self):
         # Defensive: the file is written by a different process and can be torn
         # by a power cut mid-write. Every shape below must return None, not
         # raise -- this is on the pre-splash path.
-        for status in ({}, {"active_controller": 17}, {"active_controller": ""},
-                       {"initialized": True}):
+        for status in (
+            {},
+            {"active_controller": 17},
+            {"active_controller": ""},
+            {"initialized": True},
+        ):
             with self.subTest(status=status):
                 self.assertIsNone(ds.hint_from_status(status))
 
@@ -118,8 +131,12 @@ class TestHintExtraction(unittest.TestCase):
         # says nothing about which Centaur glass Automatic will find. How a
         # regression manifests: the hint is SSD1680, so the next Automatic boot
         # probes the V1 driver first on a V2 panel.
-        status = {"initialized": True, "busy_timeout": False,
-                  "active_controller": _SSD, "panel": "gdey029t94"}
+        status = {
+            "initialized": True,
+            "busy_timeout": False,
+            "active_controller": _SSD,
+            "panel": "gdey029t94",
+        }
         self.assertIsNone(ds.hint_from_status(status))
         status["panel"] = "auto"
         self.assertEqual(ds.hint_from_status(status), _SSD)
@@ -172,8 +189,7 @@ class TestOutcomeUnderHintedOrder(unittest.TestCase):
         # timeout is observed this boot. Without carrying the prior observation
         # forward, the card would vanish for exactly the V1 users who need it --
         # the fix would break the UI by working. Regression: busy_timeout False.
-        outcome = ds.resolve_outcome(_OK, order=(_SSD, _UC),
-                                     prior_busy_timeout=True)
+        outcome = ds.resolve_outcome(_OK, order=(_SSD, _UC), prior_busy_timeout=True)
         self.assertTrue(outcome.busy_timeout)
 
     def test_unhinted_healthy_v2_boot_reports_no_timeout(self):
@@ -208,8 +224,9 @@ class TestOutcomeUnderHintedOrder(unittest.TestCase):
         # start reporting the wrong controller.
         self.assertEqual(
             ds.resolve_outcome(_BUSY_TIMEOUT, _OK),
-            ds.DisplayOutcome(initialized=True, busy_timeout=True,
-                              active_controller=_SSD, error=None),
+            ds.DisplayOutcome(
+                initialized=True, busy_timeout=True, active_controller=_SSD, error=None
+            ),
         )
 
 

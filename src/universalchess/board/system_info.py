@@ -39,7 +39,7 @@ _CPU_SAMPLE_INTERVAL_SECONDS = 0.2
 
 _EM_DASH = "\u2014"
 _DEGREE = "\u00b0"
-_BYTES_PER_GIB = 1024 ** 3
+_BYTES_PER_GIB = 1024**3
 
 
 @dataclass(frozen=True)
@@ -154,7 +154,7 @@ def default_source(root_path: str = "/") -> SystemInfoSource:
         # Prefer the Raspberry Pi SoC sensor; otherwise the first reading that
         # reports a current temperature.
         preferred = sensors.get("cpu_thermal") or sensors.get("coretemp")
-        candidates = preferred if preferred else _flatten(sensors)
+        candidates = preferred or _flatten(sensors)
         for reading in candidates:
             current = getattr(reading, "current", None)
             if current is not None:

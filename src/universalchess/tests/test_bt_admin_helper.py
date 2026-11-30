@@ -60,7 +60,9 @@ def _run(subcmd, fake_bin, *extra):
     env["BT_ADMIN_TEST_LOG"] = str(log)
     proc = subprocess.run(  # noqa: S603 - runs the helper under test with a fixed argv
         ["/bin/sh", str(_HELPER), subcmd, *extra],
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     calls = log.read_text().splitlines() if log.exists() else []
     return proc, calls
@@ -132,7 +134,9 @@ def test_configure_reports_failure_when_a_btmgmt_call_fails(tmp_path):
     env["BT_ADMIN_TEST_LOG"] = str(log)
     proc = subprocess.run(  # noqa: S603 - runs the helper under test with a fixed argv
         ["/bin/sh", str(_HELPER), "configure"],
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     calls = log.read_text().splitlines()
     assert proc.returncode == 1

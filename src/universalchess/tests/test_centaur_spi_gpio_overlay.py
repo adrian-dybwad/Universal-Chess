@@ -58,9 +58,9 @@ def test_h616_overlay_compatible_is_h616_family_not_h6_or_rockchip():
     # do not have those. Manifests as sun50i-h6 or orangepi-5 in this file.
     text = OVERLAY_H616.read_text()
     assert "xunlong,orangepi-zero2w" in text
-    assert 'allwinner,sun50i-h618' in text
-    assert 'allwinner,sun50i-h616' in text
-    assert "sun50i-h6\"" not in text.replace("sun50i-h618", "").replace("sun50i-h616", "")
+    assert "allwinner,sun50i-h618" in text
+    assert "allwinner,sun50i-h616" in text
+    assert 'sun50i-h6"' not in text.replace("sun50i-h618", "").replace("sun50i-h616", "")
     assert "rockchip,rk3588" not in text
     assert "xunlong,orangepi-5" not in text
 
@@ -81,7 +81,7 @@ def test_h3_overlay_is_spi_gpio_on_sunxi_40pin_header_pins():
     assert "xunlong,orangepi-zero2w" not in text
     assert "xunlong,orangepi-plus2" in text
     assert "target = <&uart3>" in text
-    assert "status = \"okay\"" in text.split("target = <&uart3>")[1]
+    assert 'status = "okay"' in text.split("target = <&uart3>")[1]
 
 
 def test_h616_overlay_sets_apb2_so_uart0_can_make_1mbps():

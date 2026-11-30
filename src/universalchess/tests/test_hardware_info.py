@@ -37,14 +37,9 @@ _LOG_B0 = (
     "brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac43430-sdio.bin for "
     "chip BCM43430/2\n"
 )
-_LOG_A1 = (
-    "Bluetooth: hci0: BCM: chip id 94\n"
-    "Bluetooth: hci0: BCM43430A1\n"
-)
+_LOG_A1 = "Bluetooth: hci0: BCM: chip id 94\nBluetooth: hci0: BCM43430A1\n"
 # A log where only the brcmfmac family line is present (no BT stepping line).
-_LOG_BARE_ONLY = (
-    "brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM43430/2 wl0\n"
-)
+_LOG_BARE_ONLY = "brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM43430/2 wl0\n"
 
 # Proven-faulty Raspberry Pi BlueZ (the investigation baseline) and the
 # first package that backported the advertising-length fix.
@@ -153,9 +148,7 @@ class WifiFirmwarePackageTests(unittest.TestCase):
     def test_reports_the_installed_armbian_package_on_an_orange_pi(self):
         # The reported case: only armbian-firmware is installed, so it is the
         # answer and the row can finally name a version. Manifests as a blank row.
-        status = self._stanza(
-            "armbian-firmware", "install ok installed", self._ARMBIAN_VERSION
-        )
+        status = self._stanza("armbian-firmware", "install ok installed", self._ARMBIAN_VERSION)
         self.assertEqual(
             hw.find_wifi_firmware_package(status),
             ("armbian-firmware", self._ARMBIAN_VERSION),
@@ -168,9 +161,7 @@ class WifiFirmwarePackageTests(unittest.TestCase):
         # reporting a generic firmware version instead of its own.
         status = self._stanza(
             "armbian-firmware", "install ok installed", self._ARMBIAN_VERSION
-        ) + self._stanza(
-            "firmware-brcm80211", "install ok installed", self._BRCM_VERSION
-        )
+        ) + self._stanza("firmware-brcm80211", "install ok installed", self._BRCM_VERSION)
         self.assertEqual(
             hw.find_wifi_firmware_package(status),
             ("firmware-brcm80211", self._BRCM_VERSION),
@@ -187,9 +178,7 @@ class WifiFirmwarePackageTests(unittest.TestCase):
         # with no Broadcom radio and no Broadcom firmware installed.
         status = self._stanza(
             "firmware-brcm80211", "deinstall ok config-files", self._BRCM_VERSION
-        ) + self._stanza(
-            "armbian-firmware", "install ok installed", self._ARMBIAN_VERSION
-        )
+        ) + self._stanza("armbian-firmware", "install ok installed", self._ARMBIAN_VERSION)
         self.assertEqual(
             hw.find_wifi_firmware_package(status),
             ("armbian-firmware", self._ARMBIAN_VERSION),
@@ -335,16 +324,12 @@ class WirelessHealthTests(unittest.TestCase):
 
     def test_unknown_chip_is_unknown(self):
         # No chip identified -> no verdict (not a silent "ok").
-        health, _ = hw.assess_wireless_health(
-            None, _KERNEL_618, bluez_version=_BLUEZ_FAULTY
-        )
+        health, _ = hw.assess_wireless_health(None, _KERNEL_618, bluez_version=_BLUEZ_FAULTY)
         self.assertEqual(health, hw.HEALTH_UNKNOWN)
 
     def test_b0_with_unparseable_kernel_is_unknown(self):
         # B0 fitted but kernel unreadable -> cannot decide; must be "unknown".
-        health, _ = hw.assess_wireless_health(
-            "BCM43430B0", "", bluez_version=_BLUEZ_FAULTY
-        )
+        health, _ = hw.assess_wireless_health("BCM43430B0", "", bluez_version=_BLUEZ_FAULTY)
         self.assertEqual(health, hw.HEALTH_UNKNOWN)
 
 
@@ -513,9 +498,7 @@ class DeriveOsIdentityTests(unittest.TestCase):
     def test_removed_ui_mods_does_not_count_as_desktop(self):
         # Why: dpkg keeps a stanza after remove-without-purge. Counting it
         # would label a Lite board Desktop after the desktop was taken off.
-        dpkg = _raspi_lite_dpkg() + "\n" + _dpkg_stanza(
-            "raspberrypi-ui-mods", installed=False
-        )
+        dpkg = _raspi_lite_dpkg() + "\n" + _dpkg_stanza("raspberrypi-ui-mods", installed=False)
         pretty, variant = hw.derive_os_identity(
             _OS_RELEASE_RPI_DEBIAN, dpkg, "multi-user.target", _RPI_ISSUE_LITE
         )
@@ -546,9 +529,7 @@ class DeriveOsIdentityTests(unittest.TestCase):
 
     def test_generic_debian_with_gnome_is_desktop(self):
         os_release = (
-            'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\n'
-            'VERSION="12 (bookworm)"\n'
-            "ID=debian\n"
+            'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nVERSION="12 (bookworm)"\nID=debian\n'
         )
         pretty, variant = hw.derive_os_identity(
             os_release, _dpkg_stanza("gnome-session"), "graphical.target", ""
@@ -560,30 +541,20 @@ class DeriveOsIdentityTests(unittest.TestCase):
         # Why: "Lite" is a Raspberry Pi OS edition name. A headless Debian
         # install is not Lite; inventing that word would misidentify the OS.
         os_release = (
-            'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\n'
-            'VERSION="12 (bookworm)"\n'
-            "ID=debian\n"
+            'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nVERSION="12 (bookworm)"\nID=debian\n'
         )
-        pretty, variant = hw.derive_os_identity(
-            os_release, "", "multi-user.target", ""
-        )
+        pretty, variant = hw.derive_os_identity(os_release, "", "multi-user.target", "")
         self.assertEqual(pretty, "Debian GNU/Linux 12 (bookworm)")
         self.assertIsNone(variant)
 
     def test_graphical_target_is_desktop_when_nothing_else_speaks(self):
         os_release = 'PRETTY_NAME="Ubuntu 24.04.2 LTS"\nID=ubuntu\n'
-        pretty, variant = hw.derive_os_identity(
-            os_release, "", "graphical.target", ""
-        )
+        pretty, variant = hw.derive_os_identity(os_release, "", "graphical.target", "")
         self.assertEqual(pretty, "Ubuntu 24.04.2 LTS")
         self.assertEqual(variant, "Desktop")
 
     def test_variant_id_used_when_variant_absent(self):
-        os_release = (
-            'PRETTY_NAME="Armbian 25.8.1 bookworm"\n'
-            "ID=debian\n"
-            "VARIANT_ID=minimal\n"
-        )
+        os_release = 'PRETTY_NAME="Armbian 25.8.1 bookworm"\nID=debian\nVARIANT_ID=minimal\n'
         pretty, variant = hw.derive_os_identity(os_release, "", "", "")
         self.assertEqual(pretty, "Armbian 25.8.1 bookworm")
         self.assertEqual(variant, "Minimal")
@@ -617,9 +588,9 @@ class CollectHardwareInfoTests(unittest.TestCase):
             kernel_log=lambda: kernel_log,
             dpkg_status=lambda: status_text,
             display_status=lambda: display_status,
-            bluez_patch=lambda: bluez_patch
-            if bluez_patch is not None
-            else bluez_patch_status.unknown_status(),
+            bluez_patch=lambda: (
+                bluez_patch if bluez_patch is not None else bluez_patch_status.unknown_status()
+            ),
             declared_wireless_chip=lambda: declared_wireless_chip,
             os_release=lambda: os_release,
             rpi_issue=lambda: rpi_issue,
@@ -961,18 +932,40 @@ class ResolveActiveDisplayTests(unittest.TestCase):
         # a Centaur V1 panel because both are SSD1680, or falls through to the
         # Centaur V2 name.
         cases = (
-            ("UC8151D", "gdew029i6fd",
-             ("UC8151D", "epd2in9d", 'Good Display GDEW029I6FD 2.9" flexible (UC8151D)')),
-            ("SSD1680", "gdey029t94",
-             ("SSD1680", "epd2in9_ssd1680", 'Good Display GDEY029T94 2.9" (SSD1680)')),
-            ("SSD1680", "gdey029z95",
-             ("SSD1680", "epd2in9_ssd1680", 'Good Display GDEY029Z95 2.9" tri-color (SSD1680)')),
-            ("SSD1685", "gdey029t71h",
-             ("SSD1685", "epd2in9_ssd1685", 'Good Display GDEY029T71H 2.9" (SSD1685)')),
-            ("JD79667", "gdey029f51h",
-             ("JD79667", "epd2in9_jd7966x", 'Good Display GDEY029F51H 2.9" four-color (JD79667)')),
-            ("JD79661", "gdey029f52",
-             ("JD79661", "epd2in9_jd7966x", 'Good Display GDEY029F52 2.9" four-color (JD79661)')),
+            (
+                "UC8151D",
+                "gdew029i6fd",
+                ("UC8151D", "epd2in9d", 'Good Display GDEW029I6FD 2.9" flexible (UC8151D)'),
+            ),
+            (
+                "SSD1680",
+                "gdey029t94",
+                ("SSD1680", "epd2in9_ssd1680", 'Good Display GDEY029T94 2.9" (SSD1680)'),
+            ),
+            (
+                "SSD1680",
+                "gdey029z95",
+                ("SSD1680", "epd2in9_ssd1680", 'Good Display GDEY029Z95 2.9" tri-color (SSD1680)'),
+            ),
+            (
+                "SSD1685",
+                "gdey029t71h",
+                ("SSD1685", "epd2in9_ssd1685", 'Good Display GDEY029T71H 2.9" (SSD1685)'),
+            ),
+            (
+                "JD79667",
+                "gdey029f51h",
+                (
+                    "JD79667",
+                    "epd2in9_jd7966x",
+                    'Good Display GDEY029F51H 2.9" four-color (JD79667)',
+                ),
+            ),
+            (
+                "JD79661",
+                "gdey029f52",
+                ("JD79661", "epd2in9_jd7966x", 'Good Display GDEY029F52 2.9" four-color (JD79661)'),
+            ),
         )
         for controller, panel, expected in cases:
             with self.subTest(panel=panel):

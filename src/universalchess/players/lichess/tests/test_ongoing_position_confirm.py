@@ -236,16 +236,12 @@ def test_new_seek_does_not_attach_a_preexisting_ongoing_game():
     player._client = MagicMock()
     player._start_game_stream = MagicMock()
     player._preexisting_game_ids = {"arD6VE0v"}
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "arD6VE0v"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "arD6VE0v"}})
     assert player._game_id is None
     player._start_game_stream.assert_not_called()
     player._client.games.get_ongoing.return_value = [{"gameId": "arD6VE0v"}]
     assert player._try_attach_ongoing_game() is False
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "new-from-seek"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "new-from-seek"}})
     assert player._game_id == "new-from-seek"
     player._start_game_stream.assert_called_once()
 

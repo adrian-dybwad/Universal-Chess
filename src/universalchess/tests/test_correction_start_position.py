@@ -98,9 +98,7 @@ def test_correction_start_still_abandons_a_game_in_progress(monkeypatch):
     """
     board = chess.Board()
     board.push_san("e4")
-    reset, exit_correction = _run(
-        chess_board=board, physical=START, monkeypatch=monkeypatch
-    )
+    reset, exit_correction = _run(chess_board=board, physical=START, monkeypatch=monkeypatch)
     reset.assert_called_once()
     exit_correction.assert_not_called()
 

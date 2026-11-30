@@ -32,6 +32,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.paths import WIFI_ADMIN
@@ -70,7 +71,9 @@ def set_wifi_power_save(enabled: bool) -> bool:
     if result.returncode != 0:
         log.warning(
             "[WifiPowerSave] power-save %s failed (exit %d): %s",
-            value, result.returncode, result.stderr.strip(),
+            value,
+            result.returncode,
+            result.stderr.strip(),
         )
         return False
     return True

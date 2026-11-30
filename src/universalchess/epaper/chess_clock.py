@@ -1,5 +1,4 @@
-"""
-Chess clock widget displaying game time for both players.
+"""Chess clock widget displaying game time for both players.
 
 Layout:
 - Timed mode: Remaining time for both players with turn indicator; left column
@@ -21,6 +20,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.clock_format import format_clock_time
@@ -82,6 +82,7 @@ def format_increment_delay(time_control: TimeControl, color: str) -> str:
 
     Returns:
         The annotation string (possibly empty).
+
     """
     if not time_control.is_timed:
         return ""
@@ -99,22 +100,30 @@ def format_increment_delay(time_control: TimeControl, color: str) -> str:
 
 class ChessClockWidget(Widget):
     """Widget displaying chess clock times or turn indicator.
-    
+
     Has two display modes:
     - Timed mode: Shows remaining time for both players with turn indicator
     - Compact/untimed mode: Shows "White Turn" or "Black Turn" centered
     """
-    
+
     # Position directly below the board (board is at y=16, height=128)
     DEFAULT_Y = 144
     DEFAULT_HEIGHT = 72
-    
-    def __init__(self, x: int, y: int, width: int, height: int, update_callback,
-                 timed_mode: bool = True, flip: bool = False,
-                 on_tick_refresh: Optional[callable] = None,
-                 text_size: str = DEFAULT_TEXT_SIZE):
+
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback,
+        timed_mode: bool = True,
+        flip: bool = False,
+        on_tick_refresh: Optional[callable] = None,
+        text_size: str = DEFAULT_TEXT_SIZE,
+    ):
         """Initialize chess clock widget.
-        
+
         Args:
             x: X position
             y: Y position
@@ -132,6 +141,7 @@ class ChessClockWidget(Widget):
                 When None (e.g. tests, untimed play), ticks fall back to the
                 normal deferred update path.
             text_size: Display > Text Size name (small/medium/large).
+
         """
         super().__init__(x, y, width, height, update_callback)
         self._timed_mode = timed_mode
@@ -152,112 +162,238 @@ class ChessClockWidget(Widget):
         # (circles + times kept) are halved and packed into the top of the widget.
         # See set_hide_turn_indicator.
         self._hide_turn_circle = False
-        
+
         # Clock state for time management
         self._clock = get_clock_state()
         self._clock.on_state_change(self._on_clock_state_change)
         self._clock.on_tick(self._on_clock_tick)
-        
+
         # Game state for turn indicator and game over detection
         self._game = get_game_state()
         self._game.on_position_change(self._on_game_state_change)
         self._game.on_game_over(self._on_game_over)
-        
+
         # Players state for names (observes player swaps)
         self._players = get_players_state()
         self._players.on_names_change(self._on_player_names_change)
-        
+
         self._on_flag_callback: Optional[callable] = None
-        
+
         # Create TextWidgets for timed mode - use parent handler for child updates.
         # Name/Elo width stops before the time column so later seven-segment
         # digits cannot paint over the last character of ``ELO: xxxx``.
         identity_w = identity_text_width(width)
         # White label (left aligned, after indicator)
-        self._white_label = TextWidget(20, 0, 40, label_font + 6, self._handle_child_update,
-                                        text=t("chess.color.white"), font_size=label_font,
-                                        justify=Justify.LEFT, transparent=True,
-                                        overflow=Overflow.FIT, min_font_size=8)
+        self._white_label = TextWidget(
+            20,
+            0,
+            40,
+            label_font + 6,
+            self._handle_child_update,
+            text=t("chess.color.white"),
+            font_size=label_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=8,
+        )
         # White player name (smaller, under the color label)
-        self._white_name_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
-                                           text="", font_size=name_font,
-                                           justify=Justify.LEFT, transparent=True,
-                                           overflow=Overflow.FIT, min_font_size=6)
+        self._white_name_text = TextWidget(
+            20,
+            0,
+            identity_w,
+            name_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=name_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=6,
+        )
         # White Elo (third line when a rating is present)
-        self._white_elo_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
-                                          text="", font_size=name_font,
-                                          justify=Justify.LEFT, transparent=True,
-                                          overflow=Overflow.FIT, min_font_size=6)
+        self._white_elo_text = TextWidget(
+            20,
+            0,
+            identity_w,
+            name_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=name_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=6,
+        )
         # White time (right aligned)
-        self._white_time_text = TextWidget(60, 0, 64, time_font + 4, self._handle_child_update,
-                                           text="00:00", font_size=time_font,
-                                           justify=Justify.RIGHT, transparent=True,
-                                           overflow=Overflow.SHRINK, min_font_size=10)
+        self._white_time_text = TextWidget(
+            60,
+            0,
+            64,
+            time_font + 4,
+            self._handle_child_update,
+            text="00:00",
+            font_size=time_font,
+            justify=Justify.RIGHT,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=10,
+        )
         # Black label
-        self._black_label = TextWidget(20, 0, 40, label_font + 6, self._handle_child_update,
-                                       text=t("chess.color.black"), font_size=label_font,
-                                       justify=Justify.LEFT, transparent=True,
-                                       overflow=Overflow.FIT, min_font_size=8)
+        self._black_label = TextWidget(
+            20,
+            0,
+            40,
+            label_font + 6,
+            self._handle_child_update,
+            text=t("chess.color.black"),
+            font_size=label_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=8,
+        )
         # Black player name (smaller, under the color label)
-        self._black_name_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
-                                           text="", font_size=name_font,
-                                           justify=Justify.LEFT, transparent=True,
-                                           overflow=Overflow.FIT, min_font_size=6)
+        self._black_name_text = TextWidget(
+            20,
+            0,
+            identity_w,
+            name_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=name_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=6,
+        )
         # Black Elo (third line when a rating is present)
-        self._black_elo_text = TextWidget(20, 0, identity_w, name_font + 4, self._handle_child_update,
-                                          text="", font_size=name_font,
-                                          justify=Justify.LEFT, transparent=True,
-                                          overflow=Overflow.FIT, min_font_size=6)
+        self._black_elo_text = TextWidget(
+            20,
+            0,
+            identity_w,
+            name_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=name_font,
+            justify=Justify.LEFT,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=6,
+        )
         # Black time
-        self._black_time_text = TextWidget(60, 0, 64, time_font + 4, self._handle_child_update,
-                                           text="00:00", font_size=time_font,
-                                           justify=Justify.RIGHT, transparent=True,
-                                           overflow=Overflow.SHRINK, min_font_size=10)
+        self._black_time_text = TextWidget(
+            60,
+            0,
+            64,
+            time_font + 4,
+            self._handle_child_update,
+            text="00:00",
+            font_size=time_font,
+            justify=Justify.RIGHT,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=10,
+        )
         # Increment/delay annotation (small, right-aligned under each time). Shows
         # "+3"/"d3"/"b3" for the active control, or the live simple-delay
         # countdown for the side on move; blank for plain sudden death/untimed.
-        self._white_annot_text = TextWidget(60, 0, 64, annot_font + 2, self._handle_child_update,
-                                            text="", font_size=annot_font,
-                                            justify=Justify.RIGHT, transparent=True,
-                                            overflow=Overflow.SHRINK, min_font_size=6)
-        self._black_annot_text = TextWidget(60, 0, 64, annot_font + 2, self._handle_child_update,
-                                            text="", font_size=annot_font,
-                                            justify=Justify.RIGHT, transparent=True,
-                                            overflow=Overflow.SHRINK, min_font_size=6)
-        
+        self._white_annot_text = TextWidget(
+            60,
+            0,
+            64,
+            annot_font + 2,
+            self._handle_child_update,
+            text="",
+            font_size=annot_font,
+            justify=Justify.RIGHT,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=6,
+        )
+        self._black_annot_text = TextWidget(
+            60,
+            0,
+            64,
+            annot_font + 2,
+            self._handle_child_update,
+            text="",
+            font_size=annot_font,
+            justify=Justify.RIGHT,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=6,
+        )
+
         # Create TextWidgets for compact mode
         # Turn indicator text (color)
-        self._turn_text = TextWidget(0, 0, width, turn_font + 4, self._handle_child_update,
-                                     text=t("clock.turn_white"), font_size=turn_font,
-                                     justify=Justify.CENTER, transparent=True,
-                                     overflow=Overflow.FIT, min_font_size=10)
+        self._turn_text = TextWidget(
+            0,
+            0,
+            width,
+            turn_font + 4,
+            self._handle_child_update,
+            text=t("clock.turn_white"),
+            font_size=turn_font,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=10,
+        )
         # Player name text (below turn indicator)
-        self._turn_name_text = TextWidget(0, 0, width, turn_name_font + 4, self._handle_child_update,
-                                          text="", font_size=turn_name_font,
-                                          justify=Justify.CENTER, transparent=True,
-                                          overflow=Overflow.FIT, min_font_size=8)
-        
+        self._turn_name_text = TextWidget(
+            0,
+            0,
+            width,
+            turn_name_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=turn_name_font,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=8,
+        )
+
         # Track last state to avoid unnecessary updates
         self._last_white_time = None
         self._last_black_time = None
         self._last_active = None
         self._last_timed_mode = None
-        
+
         # Hand-brain hints: piece letter to display for each player
         # When set, shows the letter to the left of the timer (replacing indicator)
         self._white_brain_hint: str = ""
         self._black_brain_hint: str = ""
-        
+
         # TextWidgets for brain hints (large letter)
-        self._white_hint_text = TextWidget(0, 0, 20, hint_font + 4, self._handle_child_update,
-                                           text="", font_size=hint_font,
-                                           justify=Justify.CENTER, transparent=True,
-                                           overflow=Overflow.SHRINK, min_font_size=10)
-        self._black_hint_text = TextWidget(0, 0, 20, hint_font + 4, self._handle_child_update,
-                                           text="", font_size=hint_font,
-                                           justify=Justify.CENTER, transparent=True,
-                                           overflow=Overflow.SHRINK, min_font_size=10)
-    
+        self._white_hint_text = TextWidget(
+            0,
+            0,
+            20,
+            hint_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=hint_font,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=10,
+        )
+        self._black_hint_text = TextWidget(
+            0,
+            0,
+            20,
+            hint_font + 4,
+            self._handle_child_update,
+            text="",
+            font_size=hint_font,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.SHRINK,
+            min_font_size=10,
+        )
+
     def _handle_child_update(self, full: bool = False, immediate: bool = False):
         """No-op update callback for the clock's render-only child text widgets.
 
@@ -273,12 +409,12 @@ class ChessClockWidget(Widget):
         new text on the next draw_on) while suppressing the redundant refresh. The
         clock drives its own single refresh from its tick/state/game observers.
         """
-        return None
-    
+        return
+
     def _on_clock_state_change(self) -> None:
         """Called when ChessClockState changes (times, running state)."""
         self.invalidate_and_update()
-    
+
     def _on_clock_tick(self) -> None:
         """Called every second when the clock is running.
 
@@ -297,10 +433,10 @@ class ChessClockWidget(Widget):
                 self._on_tick_refresh()
             return
         self.invalidate_and_update()
-    
+
     def _on_game_state_change(self) -> None:
         """Called when ChessGameState changes (turn changes after moves).
-        
+
         Also handles showing clock when a new game starts after game over.
         If game was over (widget hidden) and now is_game_over is False,
         the widget shows itself for the new game.
@@ -309,33 +445,35 @@ class ChessClockWidget(Widget):
         if not self._game.is_game_over and not self.visible:
             log.debug("[ChessClockWidget] Game reset detected - showing clock")
             self.show()
-        
+
         self.invalidate_and_update()
 
     def _on_game_over(self, result: str, termination: str) -> None:
         """Called when game ends (checkmate, resignation, flag, etc.).
-        
+
         Hides the clock widget so the game over display can be shown.
-        
+
         Args:
             result: Game result ('1-0', '0-1', '1/2-1/2').
             termination: How game ended ('checkmate', 'resignation', etc.).
+
         """
         log.debug(f"[ChessClockWidget] Game over ({result}, {termination}) - hiding clock")
         self.hide()
 
     def _on_player_names_change(self, white_name: str, black_name: str) -> None:
         """Called when PlayersState names change (player swap).
-        
+
         Args:
             white_name: New white player name.
             black_name: New black player name.
+
         """
         self.invalidate_and_update()
 
     def stop(self) -> None:
         """Called when widget is removed from display.
-        
+
         Unregisters callbacks from state objects. Does NOT stop the clock -
         the service continues running independently.
         """
@@ -345,16 +483,16 @@ class ChessClockWidget(Widget):
         self._game.remove_observer(self._on_game_over)
         self._players.remove_observer(self._on_player_names_change)
         log.debug("[ChessClockWidget] Unregistered from state observers")
-    
+
     # -------------------------------------------------------------------------
     # Properties (read from ChessClock)
     # -------------------------------------------------------------------------
-    
+
     @property
     def timed_mode(self) -> bool:
         """Whether the widget is in timed mode (showing clocks) or compact mode."""
         return self._timed_mode
-    
+
     @timed_mode.setter
     def timed_mode(self, value: bool) -> None:
         """Set timed mode."""
@@ -385,23 +523,24 @@ class ChessClockWidget(Widget):
         Args:
             hide: True for the compact indicator, False for the normal layout.
             refresh: If True, request a display refresh after the change.
+
         """
         if self._hide_turn_circle != hide:
             self._hide_turn_circle = hide
             self.invalidate_cache()
             if refresh:
                 self.request_update()
-    
+
     @property
     def white_time(self) -> int:
         """White's remaining time in seconds (from service)."""
         return self._clock.white_time
-    
+
     @property
     def black_time(self) -> int:
         """Black's remaining time in seconds (from service)."""
         return self._clock.black_time
-    
+
     @property
     def active_color(self) -> Optional[str]:
         """Which player's clock is counting (drives the turn indicator/highlight).
@@ -415,33 +554,33 @@ class ChessClockWidget(Widget):
         blank.
         """
         return self._clock.active_color or self._game.turn_name
-    
+
     @property
     def white_name(self) -> str:
         """White player's name (from PlayersState)."""
         return self._players.white_name
-    
+
     @property
     def black_name(self) -> str:
         """Black player's name (from PlayersState)."""
         return self._players.black_name
-    
+
     @property
     def on_flag(self) -> Optional[callable]:
         """Callback for when time expires."""
         return self._on_flag_callback
-    
+
     @on_flag.setter
     def on_flag(self, callback: Optional[callable]) -> None:
         """Set flag callback. Registers with ChessClock."""
         self._on_flag_callback = callback
         if callback:
             self._clock.on_flag(callback)
-    
+
     # -------------------------------------------------------------------------
     # Hand-Brain hints
     # -------------------------------------------------------------------------
-    
+
     def set_brain_hint(self, color: str, piece_letter: str) -> None:
         """Set the brain hint piece letter for a player.
 
@@ -452,30 +591,32 @@ class ChessClockWidget(Widget):
         Args:
             color: 'white' or 'black'
             piece_letter: Single letter (K, Q, R, B, N, P) or empty to clear
+
         """
         hint = piece_letter.upper() if piece_letter else ""
-        
-        if color == 'white':
+
+        if color == "white":
             if self._white_brain_hint != hint:
                 self._white_brain_hint = hint
                 self.invalidate_and_update()
-        elif color == 'black':
+        elif color == "black":
             if self._black_brain_hint != hint:
                 self._black_brain_hint = hint
                 self.invalidate_and_update()
-    
+
     def clear_brain_hint(self, color: str) -> None:
         """Clear the brain hint for a player.
-        
+
         Args:
             color: 'white' or 'black'
+
         """
         self.set_brain_hint(color, "")
-    
+
     # -------------------------------------------------------------------------
     # Rendering
     # -------------------------------------------------------------------------
-    
+
     def _format_time(self, seconds: int) -> str:
         """Remaining time for one side, or FLAG at zero.
 
@@ -520,8 +661,7 @@ class ChessClockWidget(Widget):
             digit_h = self._digit_height_for_section(section_height)
             while (
                 digit_h > 12
-                and clock_digits.measure(time_str, height=digit_h)
-                > self._TIME_COLUMN_WIDTH
+                and clock_digits.measure(time_str, height=digit_h) > self._TIME_COLUMN_WIDTH
             ):
                 digit_h -= 1
             width = clock_digits.measure(time_str, height=digit_h)
@@ -541,9 +681,11 @@ class ChessClockWidget(Widget):
         summary from :func:`format_increment_delay`.
         """
         time_control = self._clock.time_control
-        if (color == active_color
-                and time_control.delay_mode is DelayMode.SIMPLE
-                and self._clock.delay_remaining > 0):
+        if (
+            color == active_color
+            and time_control.delay_mode is DelayMode.SIMPLE
+            and self._clock.delay_remaining > 0
+        ):
             return f"delay {self._clock.delay_remaining}"
         return format_increment_delay(time_control, color)
 
@@ -581,30 +723,28 @@ class ChessClockWidget(Widget):
             widget.draw_on(sprite, 20, y)
 
     def render(self, sprite: Image.Image) -> None:
-        """
-        Render the chess clock widget onto the sprite image.
-        
+        """Render the chess clock widget onto the sprite image.
+
         Reads state from ChessClock and renders it. While a connected app keeps
         the clock, the compact turn layout is used even in a timed game: the
         board's paused times are not the game's.
         """
         draw = ImageDraw.Draw(sprite)
-        
+
         # Draw background
         self.draw_background_on_sprite(sprite)
-        
+
         # Draw 1px border around widget extent
         draw.rectangle([(0, 0), (self.width - 1, self.height - 1)], fill=None, outline=0)
-        
+
         if self._timed_mode and not self._clock.kept_by_app:
             self._render_timed_mode(sprite, draw)
         else:
             self._render_compact_mode(sprite, draw)
-    
+
     def _render_timed_mode(self, sprite: Image.Image, draw: ImageDraw.Draw) -> None:
-        """
-        Render timed mode: stacked layout matching board orientation.
-        
+        """Render timed mode: stacked layout matching board orientation.
+
         Reads times and active color from ChessClock.
         """
         # Two equal sections fill the widget, split at the middle. The compact
@@ -620,7 +760,7 @@ class ChessClockWidget(Widget):
         # 28px fits three ~9px slots for color / name / Elo; shorter sections
         # are the compact move-history layout and drop the identity lines.
         show_names = section_height >= 28
-        
+
         # Get times from clock state, active side from the clock (honors the
         # engine-move hand-off override), names from players state.
         white_time = self._clock.white_time
@@ -630,11 +770,11 @@ class ChessClockWidget(Widget):
         black_name = self._players.black_name
         white_rating = self._players.white_rating
         black_rating = self._players.black_rating
-        
+
         # Determine which color goes on top based on flip setting
         if self._flip:
-            top_color = 'white'
-            bottom_color = 'black'
+            top_color = "white"
+            bottom_color = "black"
             top_label = self._white_label
             bottom_label = self._black_label
             top_name_widget = self._white_name_text
@@ -656,8 +796,8 @@ class ChessClockWidget(Widget):
             top_annot_widget = self._white_annot_text
             bottom_annot_widget = self._black_annot_text
         else:
-            top_color = 'black'
-            bottom_color = 'white'
+            top_color = "black"
+            bottom_color = "white"
             top_label = self._black_label
             bottom_label = self._white_label
             top_name_widget = self._black_name_text
@@ -678,7 +818,7 @@ class ChessClockWidget(Widget):
             bottom_hint_widget = self._white_hint_text
             top_annot_widget = self._black_annot_text
             bottom_annot_widget = self._white_annot_text
-        
+
         # === TOP SECTION ===
         # Turn indicator circle (always drawn). In timed mode the circle is the
         # only turn cue next to each clock, so it is kept even on move-history
@@ -686,79 +826,109 @@ class ChessClockWidget(Widget):
         indicator_size = 12
         indicator_y = top_y + (section_height - indicator_size) // 2
         if active_color == top_color:
-            draw.ellipse([(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)], 
-                        fill=0, outline=0)
+            draw.ellipse(
+                [(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)],
+                fill=0,
+                outline=0,
+            )
         else:
-            draw.ellipse([(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)], 
-                        fill=255, outline=0)
-        
+            draw.ellipse(
+                [(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)],
+                fill=255,
+                outline=0,
+            )
+
         self._draw_player_identity(
-            sprite, top_y, section_height, show_names,
-            top_label, top_name, top_rating, top_name_widget, top_elo_widget,
+            sprite,
+            top_y,
+            section_height,
+            show_names,
+            top_label,
+            top_name,
+            top_rating,
+            top_name_widget,
+            top_elo_widget,
         )
-        
+
         # Brain hint letter (to the left of clock, may overlap player name)
         if top_brain_hint:
             top_hint_widget.set_text(top_brain_hint)
             top_hint_widget.draw_on(sprite, self.width - 88, top_y + 4)
-        
+
         # Top time: seven-segment bitmap when the string is digits/colons.
         self._draw_time(
-            sprite, top_time_widget, self._format_time(top_time),
-            top_y, section_height,
+            sprite,
+            top_time_widget,
+            self._format_time(top_time),
+            top_y,
+            section_height,
         )
-        
+
         # Increment/delay annotation under the time (only when the section is
         # tall enough; compact move-history layout drops it to avoid overlap).
         top_annot = self._annotation_for(top_color, active_color)
         if top_annot and show_names:
             top_annot_widget.set_text(top_annot)
             top_annot_widget.draw_on(sprite, self.width - 68, top_y + 24)
-        
+
         # Horizontal separator (between the two sections)
         draw.line([(0, separator_y), (self.width, separator_y)], fill=0, width=1)
-        
+
         # === BOTTOM SECTION ===
         # Turn indicator circle (always drawn; see top-section note).
         indicator_y = bottom_y + (section_height - indicator_size) // 2
         if active_color == bottom_color:
-            draw.ellipse([(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)], 
-                        fill=0, outline=0)
+            draw.ellipse(
+                [(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)],
+                fill=0,
+                outline=0,
+            )
         else:
-            draw.ellipse([(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)], 
-                        fill=255, outline=0)
-        
+            draw.ellipse(
+                [(4, indicator_y), (4 + indicator_size, indicator_y + indicator_size)],
+                fill=255,
+                outline=0,
+            )
+
         self._draw_player_identity(
-            sprite, bottom_y, section_height, show_names,
-            bottom_label, bottom_name, bottom_rating,
-            bottom_name_widget, bottom_elo_widget,
+            sprite,
+            bottom_y,
+            section_height,
+            show_names,
+            bottom_label,
+            bottom_name,
+            bottom_rating,
+            bottom_name_widget,
+            bottom_elo_widget,
         )
-        
+
         # Brain hint letter (to the left of clock, may overlap player name)
         if bottom_brain_hint:
             bottom_hint_widget.set_text(bottom_brain_hint)
             bottom_hint_widget.draw_on(sprite, self.width - 88, bottom_y + 4)
-        
+
         # Bottom time: seven-segment bitmap when the string is digits/colons.
         self._draw_time(
-            sprite, bottom_time_widget, self._format_time(bottom_time),
-            bottom_y, section_height,
+            sprite,
+            bottom_time_widget,
+            self._format_time(bottom_time),
+            bottom_y,
+            section_height,
         )
-        
+
         # Increment/delay annotation under the time (see top-section note).
         bottom_annot = self._annotation_for(bottom_color, active_color)
         if bottom_annot and show_names:
             bottom_annot_widget.set_text(bottom_annot)
             bottom_annot_widget.draw_on(sprite, self.width - 68, bottom_y + 24)
-    
+
     # Height of the turn-text line (matches self._turn_text height), used to
     # vertically center the text in the compact (circle-less) layout.
     _TURN_TEXT_HEIGHT = 20
 
     def _render_compact_mode(self, sprite: Image.Image, draw: ImageDraw.Draw) -> None:
-        """
-        Render compact mode: large centered turn indicator.
-        
+        """Render compact mode: large centered turn indicator.
+
         Reads active color from clock state. While a connected app keeps the
         clock, the line under the turn text says so in place of the player name.
         """
@@ -767,9 +937,9 @@ class ChessClockWidget(Widget):
         active_color = self.active_color
         white_name = self._players.white_name
         black_name = self._players.black_name
-        
+
         # Determine text and player name
-        if active_color == 'black':
+        if active_color == "black":
             turn_text = t("clock.turn_black")
             player_name = black_name
         else:
@@ -796,22 +966,33 @@ class ChessClockWidget(Widget):
         indicator_x = (self.width - indicator_size) // 2
         indicator_y = 8
 
-        if active_color == 'black':
+        if active_color == "black":
             # Filled circle for black
-            draw.ellipse([(indicator_x, indicator_y), 
-                         (indicator_x + indicator_size, indicator_y + indicator_size)], 
-                        fill=0, outline=0)
+            draw.ellipse(
+                [
+                    (indicator_x, indicator_y),
+                    (indicator_x + indicator_size, indicator_y + indicator_size),
+                ],
+                fill=0,
+                outline=0,
+            )
         else:
             # Empty circle for white (with thick border)
-            draw.ellipse([(indicator_x, indicator_y), 
-                         (indicator_x + indicator_size, indicator_y + indicator_size)], 
-                        fill=255, outline=0, width=2)
+            draw.ellipse(
+                [
+                    (indicator_x, indicator_y),
+                    (indicator_x + indicator_size, indicator_y + indicator_size),
+                ],
+                fill=255,
+                outline=0,
+                width=2,
+            )
         text_y = indicator_y + indicator_size + 4
 
         # Turn text below indicator using TextWidget
         self._turn_text.set_text(turn_text)
         self._turn_text.draw_on(sprite, 0, text_y)
-        
+
         # Player name (or the clock-on-app note) below turn text, if any
         if subline:
             self._turn_name_text.set_text(subline)

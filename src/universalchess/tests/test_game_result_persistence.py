@@ -32,7 +32,7 @@ def session(monkeypatch):
     builds an engine), mirroring the shared test pattern, then binds a fresh
     in-memory engine so the helpers are exercised in isolation.
     """
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -75,12 +75,7 @@ def test_update_stores_result_and_termination(session):
     resigned game unable to reproduce its game-over screen (result known, reason
     lost).
     """
-    assert (
-        update_game_result(
-            session, session.game_db_id, "0-1", "Termination.RESIGN"
-        )
-        is True
-    )
+    assert update_game_result(session, session.game_db_id, "0-1", "Termination.RESIGN") is True
 
     game = _game(session)
     assert game.result == "0-1"

@@ -72,6 +72,7 @@ def _read_active_locale() -> str:
     """
     try:
         from universalchess.services.language_service import get_language
+
         return get_language()
     except Exception:  # noqa: BLE001 - locale resolution must never break rendering; fall back to English
         log.warning("i18n could not resolve UI language; using %r", DEFAULT_LOCALE, exc_info=True)

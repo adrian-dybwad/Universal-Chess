@@ -20,9 +20,7 @@ from universalchess.app.bluetooth_plan import (
 
 BOTH_FLAGS = list(itertools.product([True, False], repeat=2))
 EVERY_COMBINATION = [
-    (controller, ble, rfcomm)
-    for controller in (True, False)
-    for ble, rfcomm in BOTH_FLAGS
+    (controller, ble, rfcomm) for controller in (True, False) for ble, rfcomm in BOTH_FLAGS
 ]
 
 
@@ -73,9 +71,7 @@ class TestABoardWithNoController:
         # default to "enabled" -- so without this, every such board runs the pairing
         # retry loop on its only core forever. The alias is skipped for the same
         # reason: reading the adapter MAC has no adapter to read.
-        plan = plan_bluetooth(
-            has_controller=False, ble_requested=ble, rfcomm_requested=rfcomm
-        )
+        plan = plan_bluetooth(has_controller=False, ble_requested=ble, rfcomm_requested=rfcomm)
 
         assert not plan.start_ble
         assert not plan.start_rfcomm
@@ -85,9 +81,7 @@ class TestABoardWithNoController:
         # With no controller the flag is beside the point, so the log must say the
         # hardware -- an operator reading "disabled by command line argument" on a
         # board they passed no arguments to would go looking in the wrong place.
-        plan = plan_bluetooth(
-            has_controller=False, ble_requested=False, rfcomm_requested=False
-        )
+        plan = plan_bluetooth(has_controller=False, ble_requested=False, rfcomm_requested=False)
 
         assert plan.ble_skipped_because == NO_CONTROLLER
         assert plan.rfcomm_skipped_because == NO_CONTROLLER
@@ -102,9 +96,7 @@ class TestEveryCombination:
         # start always says why, and one that starts never claims to have been
         # skipped. Either half breaking leaves a silent skip in the log, which is
         # how a board that quietly has no Bluetooth looks like a board that broke.
-        plan = plan_bluetooth(
-            has_controller=controller, ble_requested=ble, rfcomm_requested=rfcomm
-        )
+        plan = plan_bluetooth(has_controller=controller, ble_requested=ble, rfcomm_requested=rfcomm)
 
         assert plan.start_ble is (plan.ble_skipped_because is None)
         assert plan.start_rfcomm is (plan.rfcomm_skipped_because is None)
@@ -115,9 +107,7 @@ class TestEveryCombination:
     ):
         # Stated as the requirement rather than as the implementation, so a plan
         # that starts something on either condition alone fails here.
-        plan = plan_bluetooth(
-            has_controller=controller, ble_requested=ble, rfcomm_requested=rfcomm
-        )
+        plan = plan_bluetooth(has_controller=controller, ble_requested=ble, rfcomm_requested=rfcomm)
 
         assert plan.start_ble == (controller and ble)
         assert plan.start_rfcomm == (controller and rfcomm)

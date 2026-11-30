@@ -49,7 +49,7 @@ def _connectivity_ctx(*, has_wifi=True, has_bluetooth=True, usb_mode="client"):
     ctx.register_store("hardware", hardware_get, hardware_set)
     ctx.register_store("system", system_get, system_set)
     for action in ("open_wifi", "open_bluetooth", "open_chromecast"):
-        ctx.register_action(action, (lambda a: (lambda: ctx.calls.append(a) or None))(action))
+        ctx.register_action(action, (lambda a: lambda: ctx.calls.append(a) or None)(action))
     return ctx
 
 

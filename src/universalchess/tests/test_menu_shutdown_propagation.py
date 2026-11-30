@@ -50,7 +50,9 @@ def test_cancel_selection_shutdown_latches_request(manager):
     assert manager._shutdown_requested is True
 
 
-@pytest.mark.parametrize("non_shutdown_result", ["BACK", "REFRESH", "CLIENT_CONNECTED", "WIFI_REFRESH"])
+@pytest.mark.parametrize(
+    "non_shutdown_result", ["BACK", "REFRESH", "CLIENT_CONNECTED", "WIFI_REFRESH"]
+)
 def test_cancel_selection_non_shutdown_does_not_latch(manager, non_shutdown_result):
     """Only SHUTDOWN latches; routine cancels (BACK/REFRESH/etc.) must not.
 

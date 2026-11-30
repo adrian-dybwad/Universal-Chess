@@ -50,7 +50,10 @@ def _run(*args, sysfs_bluetooth=None, device_tree_model=None):
         env["UC_DEVICE_TREE_MODEL"] = str(device_tree_model)
     return subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), *args],  # noqa: S607 - bash on PATH is fine in tests
-        env=env, capture_output=True, text=True, timeout=60,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
 
 
@@ -77,6 +80,7 @@ def with_adapter(tmp_path):
 # --------------------------------------------------------------------------- #
 # Adapter presence
 # --------------------------------------------------------------------------- #
+
 
 def test_reports_no_adapter_when_class_dir_is_empty(no_adapter):
     # Why: the plain-Zero state. A regression that reports an adapter here is
@@ -107,12 +111,13 @@ def test_bash_and_python_agree_on_the_sysfs_path():
     # web payload, the startup gating). If the two paths drift, one surface hides
     # Bluetooth while the other keeps rebuilding bluetoothd. Manifests as this
     # literal disappearing from the script.
-    assert f'UC_SYSFS_BLUETOOTH:-{SYSFS_BLUETOOTH}' in _HELPER.read_text()
+    assert f"UC_SYSFS_BLUETOOTH:-{SYSFS_BLUETOOTH}" in _HELPER.read_text()
 
 
 # --------------------------------------------------------------------------- #
 # The gate on the real entry points
 # --------------------------------------------------------------------------- #
+
 
 @pytest.mark.parametrize("mode", ["run", "boot"])
 def test_no_adapter_skips_the_heal_entirely(mode, no_adapter):
@@ -147,12 +152,13 @@ def test_gate_runs_before_any_privileged_state(no_adapter, tmp_path):
 # Probe verdict: an unusable probe is not a broken BlueZ
 # --------------------------------------------------------------------------- #
 
+
 @pytest.mark.parametrize(
     "exit_code, verdict",
     [
-        (0, "pass"),    # advertising registered: stock is fine, retire any patch
-        (1, "fail"),    # BlueZ rejected the advert: the regression, patch it
-        (2, "error"),   # probe could not run (no bus / helper missing)
+        (0, "pass"),  # advertising registered: stock is fine, retire any patch
+        (1, "fail"),  # BlueZ rejected the advert: the regression, patch it
+        (2, "error"),  # probe could not run (no bus / helper missing)
         (127, "error"),  # any other exit is equally inconclusive
     ],
 )
@@ -173,7 +179,8 @@ def test_only_a_failed_probe_triggers_a_build():
     # build being reachable from "error" again.
     content = _HELPER.read_text()
     assert 'verdict="$(probe_verdict' in content
-    assert 'error)' in content
+    assert "error)" in content
+
 
 _SKIP_NOT_PI_LOG = "BCM43430 self-heal does not apply"
 
@@ -213,4 +220,3 @@ def test_orangepi_with_adapter_skips_the_heal(mode, with_adapter, tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert _SKIP_NOT_PI_LOG in proc.stderr
     assert _EVALUATE_LOG not in proc.stderr
-

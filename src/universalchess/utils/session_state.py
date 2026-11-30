@@ -87,6 +87,7 @@ class SessionSnapshot:
             0 is the board/eval view; N (>=1) is the coach panel on ply N. Only
             meaningful when ``app_view == "game"``.
         restore_attempts: Crash-loop guard counter (see module docstring).
+
     """
 
     app_view: str = VIEW_NONE
@@ -113,12 +114,8 @@ class SessionSnapshot:
         """
         save_setting(self._section, "app_view", self.app_view, broadcast=False)
         save_setting(self._section, "game_db_id", self.game_db_id, broadcast=False)
-        save_setting(
-            self._section, "analysis_selection", self.analysis_selection, broadcast=False
-        )
-        save_setting(
-            self._section, "restore_attempts", self.restore_attempts, broadcast=False
-        )
+        save_setting(self._section, "analysis_selection", self.analysis_selection, broadcast=False)
+        save_setting(self._section, "restore_attempts", self.restore_attempts, broadcast=False)
         if self._log:
             self._log.debug(
                 f"[SessionSnapshot] Saved: app_view={self.app_view}, "
@@ -141,22 +138,18 @@ class SessionSnapshot:
         if app_view != VIEW_NONE and app_view not in _VALID_VIEWS:
             if log:
                 log.warning(
-                    f"[SessionSnapshot] Unrecognized app_view '{app_view}', "
-                    f"treating as unrecorded"
+                    f"[SessionSnapshot] Unrecognized app_view '{app_view}', treating as unrecorded"
                 )
             app_view = VIEW_NONE
 
         game_db_id = load_int(section, "game_db_id", 0)
-        if game_db_id < 0:
-            game_db_id = 0
+        game_db_id = max(game_db_id, 0)
 
         analysis_selection = load_int(section, "analysis_selection", 0)
-        if analysis_selection < 0:
-            analysis_selection = 0
+        analysis_selection = max(analysis_selection, 0)
 
         restore_attempts = load_int(section, "restore_attempts", 0)
-        if restore_attempts < 0:
-            restore_attempts = 0
+        restore_attempts = max(restore_attempts, 0)
 
         snapshot = cls(
             app_view=app_view,
@@ -198,6 +191,7 @@ class StartupPlan:
         fell_back: True when the snapshot was discarded (crash-loop guard
             tripped) and this plan is the safe shipped default rather than an
             exact restoration.
+
     """
 
     resume_game: bool
@@ -266,6 +260,7 @@ def plan_startup(snapshot: SessionSnapshot, has_resumable_game: bool) -> Startup
 
     Returns:
         The :class:`StartupPlan` for ``main()`` to execute.
+
     """
     if snapshot.attempts_exhausted():
         return _default_plan(has_resumable_game, fell_back=True)

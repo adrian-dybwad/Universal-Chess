@@ -19,7 +19,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -28,7 +28,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -41,6 +41,7 @@ def _bt_module():
     what the endpoint actually uses regardless of test ordering/reloads.
     """
     import universalchess.connectivity.bluetooth as m
+
     return m
 
 
@@ -59,7 +60,10 @@ def test_status_returns_radio_and_paired(client, monkeypatch):
     monkeypatch.setattr(
         _bt_module(),
         "get_status",
-        lambda log=None: {"enabled": True, "paired": [{"address": "AA:BB:CC:DD:EE:FF", "name": "KB", "connected": False}]},
+        lambda log=None: {
+            "enabled": True,
+            "paired": [{"address": "AA:BB:CC:DD:EE:FF", "name": "KB", "connected": False}],
+        },
     )
     resp = client.get("/api/connectivity/bluetooth/status")
     assert resp.status_code == 200
@@ -111,6 +115,7 @@ def test_forget_maps_invalid_mac_to_400(client, monkeypatch):
     Failure manifestation: an un-caught ValueError would surface as a 500 and the
     UI could not distinguish bad input from a server fault.
     """
+
     def boom(address, log=None):
         raise ValueError("Invalid MAC address format: nope")
 
@@ -126,6 +131,7 @@ def test_forget_maps_invalid_mac_to_400(client, monkeypatch):
 def _broadcast_module():
     """Return the live game_broadcast module the pair endpoints import."""
     import universalchess.services.game_broadcast as m
+
     return m
 
 
@@ -167,9 +173,8 @@ def test_pair_without_address_is_400(client, monkeypatch):
         _broadcast_module(),
         "send_board_command",
         lambda command, params=None: (
-            called.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (called.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     resp = client.post(
         "/api/connectivity/bluetooth/pair",
@@ -192,12 +197,19 @@ def test_pair_confirm_forwards_accept_flag(client, monkeypatch):
         _broadcast_module(),
         "send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
-    client.post("/api/connectivity/bluetooth/pair-confirm", data=json.dumps({"accept": True}), content_type="application/json")
-    client.post("/api/connectivity/bluetooth/pair-confirm", data=json.dumps({"accept": False}), content_type="application/json")
+    client.post(
+        "/api/connectivity/bluetooth/pair-confirm",
+        data=json.dumps({"accept": True}),
+        content_type="application/json",
+    )
+    client.post(
+        "/api/connectivity/bluetooth/pair-confirm",
+        data=json.dumps({"accept": False}),
+        content_type="application/json",
+    )
     assert sent == [
         ("bt_pair_confirm", {"accept": True}),
         ("bt_pair_confirm", {"accept": False}),

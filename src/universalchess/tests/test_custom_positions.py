@@ -84,7 +84,11 @@ class TestAddCustomPosition(unittest.TestCase):
         loader later, so the user's position would vanish with no error.
         """
         with self.assertRaises(ValueError):
-            add_custom_position("bad", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w", overlay_path=str(self.overlay))
+            add_custom_position(
+                "bad",
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w",
+                overlay_path=str(self.overlay),
+            )
         self.assertFalse(self.overlay.exists())
 
     def test_rejects_illegal_fen(self):
@@ -94,7 +98,9 @@ class TestAddCustomPosition(unittest.TestCase):
         that crash the engine/board when set up.
         """
         with self.assertRaises(ValueError):
-            add_custom_position("no kings", "8/8/8/8/8/8/8/8 w - - 0 1", overlay_path=str(self.overlay))
+            add_custom_position(
+                "no kings", "8/8/8/8/8/8/8/8 w - - 0 1", overlay_path=str(self.overlay)
+            )
 
     def test_rejects_empty_name(self):
         """A name that normalises to nothing is rejected.

@@ -27,9 +27,14 @@ def test_radio_checked_draws_outer_and_inner_circle():
     fill were dropped the active sheet would be indistinguishable from the rest.
     """
     widget = IconButtonWidget(
-        0, 0, 160, 60,
+        0,
+        0,
+        160,
+        60,
         update_callback=lambda *a, **k: None,
-        key="sprite:default", label="default", icon_name="positions",
+        key="sprite:default",
+        label="default",
+        icon_name="positions",
     )
 
     checked = MagicMock()
@@ -52,19 +57,26 @@ def test_render_with_icon_image_composites_preview_onto_button():
 
     # 16x16 preview: a solid black blob with a matching opaque mask.
     preview = Image.new("1", (16, 16), 1)  # white
-    mask = Image.new("1", (16, 16), 0)     # transparent
+    mask = Image.new("1", (16, 16), 0)  # transparent
     pp = preview.load()
     mp = mask.load()
     for y in range(4, 12):
         for x in range(4, 12):
-            pp[x, y] = 0    # black king pixels
+            pp[x, y] = 0  # black king pixels
             mp[x, y] = 255  # opaque there
 
     widget = IconButtonWidget(
-        0, 0, 160, 60,
+        0,
+        0,
+        160,
+        60,
         update_callback=lambda *a, **k: None,
-        key="sprite:default", label="default", icon_name="positions",
-        icon_size=36, icon_image=preview, icon_mask=mask,
+        key="sprite:default",
+        label="default",
+        icon_name="positions",
+        icon_size=36,
+        icon_image=preview,
+        icon_mask=mask,
         trailing_icon_name="radio_checked",
     )
 
@@ -90,19 +102,25 @@ def test_empty_vertical_label_skips_text_and_centers_the_icon():
     width, height = 64, 56
     icon_size = 32
     widget = IconButtonWidget(
-        0, 0, width, height,
+        0,
+        0,
+        width,
+        height,
         update_callback=lambda *a, **k: None,
-        key="Positions", label="", icon_name="positions",
-        icon_size=icon_size, layout="vertical", font_size=13,
+        key="Positions",
+        label="",
+        icon_name="positions",
+        icon_size=icon_size,
+        layout="vertical",
+        font_size=13,
     )
     sprite = Image.new("1", (width, height), 1)
     content_top = widget.margin + widget.border_width + widget.padding
-    content_height = (
-        height - 2 * (widget.margin + widget.border_width + widget.padding)
-    )
-    with patch.object(widget, "_get_cached_text_widget") as mock_text, patch.object(
-        widget, "_draw_main_icon"
-    ) as mock_icon:
+    content_height = height - 2 * (widget.margin + widget.border_width + widget.padding)
+    with (
+        patch.object(widget, "_get_cached_text_widget") as mock_text,
+        patch.object(widget, "_draw_main_icon") as mock_icon,
+    ):
         widget.render(sprite)
     mock_text.assert_not_called()
     mock_icon.assert_called()
@@ -138,7 +156,10 @@ def _play_sized_button(IconButtonWidget, *, border_width, selected=False):
     280px menu with Lichess, Centaur, and the Positions/Settings pair at 0.8.
     """
     return IconButtonWidget(
-        0, 0, 128, 140,
+        0,
+        0,
+        128,
+        140,
         update_callback=lambda *a, **k: None,
         key="Universal",
         label="PLAY",
@@ -169,9 +190,9 @@ def test_zero_border_width_does_not_stroke_the_frame():
     borderless = _play_sized_button(IconButtonWidget, border_width=0)
     borderless_sprite = Image.new("1", (128, 140), 1)
     borderless.render(borderless_sprite)
-    assert all(
-        pixel in _WHITE for pixel in _frame_corners(borderless_sprite, borderless.margin)
-    ), "a width-0 button grew a frame at the margin"
+    assert all(pixel in _WHITE for pixel in _frame_corners(borderless_sprite, borderless.margin)), (
+        "a width-0 button grew a frame at the margin"
+    )
 
 
 def test_zero_border_width_selected_does_not_stroke_the_frame():
@@ -190,8 +211,7 @@ def test_zero_border_width_selected_does_not_stroke_the_frame():
     widget.render(sprite)
     x = widget.margin
     left_edge = [
-        sprite.getpixel((x, y))
-        for y in range(widget.margin, widget.height - widget.margin)
+        sprite.getpixel((x, y)) for y in range(widget.margin, widget.height - widget.margin)
     ]
     assert any(pixel in _WHITE for pixel in left_edge), (
         "selected outline reintroduced a solid left stroke"
@@ -227,7 +247,10 @@ def test_selected_universal_logo_keeps_black_ink_and_white_halo():
 
     width = height = 80
     widget = IconButtonWidget(
-        0, 0, width, height,
+        0,
+        0,
+        width,
+        height,
         update_callback=lambda *a, **k: None,
         key="Universal",
         label="",
@@ -240,7 +263,9 @@ def test_selected_universal_logo_keeps_black_ink_and_white_halo():
     widget.render(sprite)
 
     paste = (
-        widget.margin + widget.border_width + widget.padding
+        widget.margin
+        + widget.border_width
+        + widget.padding
         + (width - 2 * (widget.margin + widget.border_width + widget.padding)) // 2
         - size // 2
     )
@@ -267,7 +292,10 @@ def test_horizontal_checkbox_with_description_stays_inside_border():
     margin = 4
     width, height = 200, 64
     widget = IconButtonWidget(
-        0, 0, width, height,
+        0,
+        0,
+        width,
+        height,
         update_callback=lambda *a, **k: None,
         key="stockfish",
         label="Stockfish (~12m)\n~3550 Elo",
@@ -280,10 +308,7 @@ def test_horizontal_checkbox_with_description_stays_inside_border():
         font_size=11,
         border_width=2,
         padding=2,
-        description=(
-            "A strong open-source chess engine used worldwide "
-            "for analysis and play."
-        ),
+        description=("A strong open-source chess engine used worldwide for analysis and play."),
         description_font_size=10,
     )
     sprite = Image.new("L", (width, height), 255)
@@ -294,16 +319,10 @@ def test_horizontal_checkbox_with_description_stays_inside_border():
         for x in range(width):
             if sprite.getpixel((x, y)) >= 128:
                 continue
-            if (
-                x < margin
-                or x > width - 1 - margin
-                or y < margin
-                or y > height - 1 - margin
-            ):
+            if x < margin or x > width - 1 - margin or y < margin or y > height - 1 - margin:
                 outside += 1
     assert outside == 0, (
-        f"{outside} ink pixels outside the button border "
-        "(checkbox overflowed the frame)"
+        f"{outside} ink pixels outside the button border (checkbox overflowed the frame)"
     )
 
 
@@ -332,7 +351,10 @@ def test_selected_universal_logo_mattes_enclosed_face_and_neck():
 
     width = height = 80
     widget = IconButtonWidget(
-        0, 0, width, height,
+        0,
+        0,
+        width,
+        height,
         update_callback=lambda *a, **k: None,
         key="Universal",
         label="",
@@ -345,7 +367,9 @@ def test_selected_universal_logo_mattes_enclosed_face_and_neck():
     widget.render(sprite)
 
     paste = (
-        widget.margin + widget.border_width + widget.padding
+        widget.margin
+        + widget.border_width
+        + widget.padding
         + (width - 2 * (widget.margin + widget.border_width + widget.padding)) // 2
         - size // 2
     )

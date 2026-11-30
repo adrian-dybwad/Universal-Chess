@@ -29,7 +29,9 @@ _NETWORKS = [
 ]
 
 
-def _wifi_ctx(*, enabled=True, status_label="Connected: MyNet (80%)", status_icon="wifi_strong", networks=None):
+def _wifi_ctx(
+    *, enabled=True, status_label="Connected: MyNet (80%)", status_icon="wifi_strong", networks=None
+):
     """Board context mirroring main._build_wifi_context.
 
     The ``wifi`` store reflects/sets the radio's enabled flag; ``wifi_status``
@@ -55,7 +57,9 @@ def _wifi_ctx(*, enabled=True, status_label="Connected: MyNet (80%)", status_ico
     ctx.scanned = []
     ctx.connected = []
     ctx.register_store("wifi", wifi_get, wifi_set)
-    ctx.register_value("wifi_enable_state", lambda node: "Enabled" if state["enabled"] else "Disabled")
+    ctx.register_value(
+        "wifi_enable_state", lambda node: "Enabled" if state["enabled"] else "Disabled"
+    )
     # Mirror main._wifi_status_rows after the status/toggle merge: the single
     # readout row now carries the ``wifi.enabled`` toggle node (readout chrome +
     # selectable) so the first status row *is* the enable/disable control.
@@ -105,7 +109,9 @@ def test_merged_status_row_is_selectable_and_carries_live_icon_and_toggle_node()
     icon (unstyled readout), or stops carrying the toggle node (selecting it does
     nothing).
     """
-    rows = build_rows("wifi", _wifi_ctx(status_icon="wifi_weak"), platform="board", catalog=_CATALOG)
+    rows = build_rows(
+        "wifi", _wifi_ctx(status_icon="wifi_weak"), platform="board", catalog=_CATALOG
+    )
     info = rows[0]
     assert info.key == "Info"
     assert info.selectable is True

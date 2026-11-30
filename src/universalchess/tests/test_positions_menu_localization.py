@@ -25,9 +25,7 @@ from universalchess.menus.positions_menu import (
     localized_position_label,
 )
 
-POSITIONS_INI = (
-    Path(__file__).resolve().parents[1] / "defaults" / "config" / "positions.ini"
-)
+POSITIONS_INI = Path(__file__).resolve().parents[1] / "defaults" / "config" / "positions.ini"
 SHIPPED_LOCALES = ("es", "fr", "de", "nl", "pl", "it", "ru", "tr")
 CUSTOM_CATEGORY = "custom"
 
@@ -36,9 +34,7 @@ def _with_locale(monkeypatch, locale):
     """Switch the board bundle to ``locale`` and clear the cache afterwards."""
     from universalchess import i18n
 
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: locale
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: locale)
     i18n._active_locale = None
     i18n._bundles.clear()
     i18n.refresh_active_language()
@@ -66,7 +62,9 @@ def _packaged_catalog():
     """Section -> entry names from the shipped positions.ini."""
     config = configparser.ConfigParser(interpolation=None)
     config.read(POSITIONS_INI)
-    return {section: [name for name, _value in config.items(section)] for section in config.sections()}
+    return {
+        section: [name for name, _value in config.items(section)] for section in config.sections()
+    }
 
 
 def test_category_rows_are_in_the_device_language(spanish):
@@ -76,7 +74,9 @@ def test_category_rows_are_in_the_device_language(spanish):
     was localized. How a regression manifests: the pawn-endgames row still
     reads Pawn Endgames (the title-case of the section id) on a Spanish board.
     """
-    entries = build_category_entries({"pawn_endgames": {"a": ("fen", None)}, "puzzles": {"b": ("fen", None)}})
+    entries = build_category_entries(
+        {"pawn_endgames": {"a": ("fen", None)}, "puzzles": {"b": ("fen", None)}}
+    )
     by_key = {entry.key: entry.label for entry in entries}
     assert "Pawn Endgames" not in by_key["pawn_endgames"]
     assert "Puzzles" not in by_key["puzzles"]

@@ -64,13 +64,16 @@ def test_unknown_zone_is_rejected_without_invoking_timedatectl(tmp_path):
     assert lines == []
 
 
-@pytest.mark.parametrize("bad", [
-    "Europe/Oslo; rm -rf /",   # shell metacharacters
-    "Europe/Oslo rm",           # space
-    "../etc/passwd",            # traversal-ish / leading dot
-    "/etc/localtime",           # absolute path
-    "Europe/",                  # trailing slash
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "Europe/Oslo; rm -rf /",  # shell metacharacters
+        "Europe/Oslo rm",  # space
+        "../etc/passwd",  # traversal-ish / leading dot
+        "/etc/localtime",  # absolute path
+        "Europe/",  # trailing slash
+    ],
+)
 def test_malformed_input_is_rejected_before_any_call(tmp_path, bad):
     """Malformed zone strings are rejected (exit 2) before touching timedatectl.
 

@@ -57,6 +57,7 @@ class EngineRefRecord:
         working_refs: Every ref that has ever built successfully on this device,
             in first-seen order. Retained across uninstalls so "ever worked" is
             answerable. Never contains duplicates.
+
     """
 
     installed_ref: Optional[str] = None
@@ -90,6 +91,7 @@ class EngineInstallRecordStore:
             ref: The resolved ref label that built -- a tag/branch name or
                 :data:`DEFAULT_REF`. Must be non-empty; callers resolve None to a
                 concrete label before recording.
+
         """
         if not ref:
             raise ValueError(
@@ -148,7 +150,7 @@ class EngineInstallRecordStore:
         if not self._path.is_file():
             return self._records
         try:
-            with open(self._path, "r", encoding="utf-8") as f:
+            with open(self._path, encoding="utf-8") as f:
                 data = json.load(f)
             for name, raw in data.items():
                 self._records[name] = EngineRefRecord(

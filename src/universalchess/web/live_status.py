@@ -19,6 +19,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -123,7 +124,9 @@ class LiveStatusSchedule:
         # build it loaded, which is how a publish is noticed with or without a
         # service worker. Read on the update cadence.
         self._web_build = (
-            _Source(read_web_build, updates_interval_seconds) if read_web_build is not None else None
+            _Source(read_web_build, updates_interval_seconds)
+            if read_web_build is not None
+            else None
         )
         self._read_capability = read_capability
         self._clock = clock
@@ -236,7 +239,9 @@ _pump: Optional[LiveStatusPump] = None
 _pump_lock = threading.Lock()
 
 
-def configure_live_status_pump(snapshot: Callable[[], dict], publish: Callable[[dict], None]) -> LiveStatusPump:
+def configure_live_status_pump(
+    snapshot: Callable[[], dict], publish: Callable[[dict], None]
+) -> LiveStatusPump:
     """Install the process-wide pump. Called once when the web app starts."""
     global _pump
     with _pump_lock:

@@ -41,10 +41,18 @@ PIECE_ORDER = ("P", "R", "N", "B", "Q", "K", "p", "r", "n", "b", "q", "k")
 # uppercase/lowercase collision FEN letters would cause on case-insensitive
 # filesystems (macOS, Windows).
 FILE_STEMS = {
-    "P": "white-pawn", "R": "white-rook", "N": "white-knight",
-    "B": "white-bishop", "Q": "white-queen", "K": "white-king",
-    "p": "black-pawn", "r": "black-rook", "n": "black-knight",
-    "b": "black-bishop", "q": "black-queen", "k": "black-king",
+    "P": "white-pawn",
+    "R": "white-rook",
+    "N": "white-knight",
+    "B": "white-bishop",
+    "Q": "white-queen",
+    "K": "white-king",
+    "p": "black-pawn",
+    "r": "black-rook",
+    "n": "black-knight",
+    "b": "black-bishop",
+    "q": "black-queen",
+    "k": "black-king",
 }
 
 
@@ -52,8 +60,7 @@ def _load_piece(path: Path) -> Image.Image:
     """Load a piece PNG as RGBA, resizing to 16x16 (nearest) if needed."""
     img = Image.open(path).convert("RGBA")
     if img.size != (TILE, TILE):
-        print(f"warning: {path.name} is {img.size}, resizing to {TILE}x{TILE}",
-              file=sys.stderr)
+        print(f"warning: {path.name} is {img.size}, resizing to {TILE}x{TILE}", file=sys.stderr)
         img = img.resize((TILE, TILE), Image.NEAREST)
     return img
 
@@ -104,8 +111,7 @@ def _mask_tile(piece: Image.Image, alpha_thresh: int, dilate: bool) -> Image.Ima
     return tile
 
 
-def build_sheet(pieces_dir: Path, alpha_thresh: int, lum_thresh: int,
-                dilate: bool) -> Image.Image:
+def build_sheet(pieces_dir: Path, alpha_thresh: int, lum_thresh: int, dilate: bool) -> Image.Image:
     """Compose the 192x32 1-bit BMP from the twelve piece PNGs."""
     sheet = Image.new("1", (len(PIECE_ORDER) * TILE, 2 * TILE), 1)
     missing = []
@@ -119,31 +125,49 @@ def build_sheet(pieces_dir: Path, alpha_thresh: int, lum_thresh: int,
         sheet.paste(_ink_tile(piece, alpha_thresh, lum_thresh), (x, 0))
         sheet.paste(_mask_tile(piece, alpha_thresh, dilate), (x, TILE))
     if missing:
-        raise FileNotFoundError(
-            "missing piece PNG(s) in "
-            f"{pieces_dir}: {', '.join(missing)}"
-        )
+        raise FileNotFoundError(f"missing piece PNG(s) in {pieces_dir}: {', '.join(missing)}")
     return sheet
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--pieces-dir", type=Path, required=True,
-                        help="Directory of the twelve 16x16 transparent piece PNGs "
-                             f"(named {', '.join(s + '.png' for s in FILE_STEMS.values())}).")
-    parser.add_argument("--output", type=Path, required=True,
-                        help="Output BMP path (e.g. resources/chesssprites_onebit.bmp).")
-    parser.add_argument("--alpha-threshold", type=int, default=128,
-                        help="Minimum alpha (0-255) counted as opaque. Default 128.")
-    parser.add_argument("--luminance-threshold", type=int, default=128,
-                        help="Pixels darker than this (0-255) become ink. Default 128.")
-    parser.add_argument("--no-dilate", action="store_true",
-                        help="Do not grow the mask 1px (drops the black-piece halo).")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--pieces-dir",
+        type=Path,
+        required=True,
+        help="Directory of the twelve 16x16 transparent piece PNGs "
+        f"(named {', '.join(s + '.png' for s in FILE_STEMS.values())}).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="Output BMP path (e.g. resources/chesssprites_onebit.bmp).",
+    )
+    parser.add_argument(
+        "--alpha-threshold",
+        type=int,
+        default=128,
+        help="Minimum alpha (0-255) counted as opaque. Default 128.",
+    )
+    parser.add_argument(
+        "--luminance-threshold",
+        type=int,
+        default=128,
+        help="Pixels darker than this (0-255) become ink. Default 128.",
+    )
+    parser.add_argument(
+        "--no-dilate",
+        action="store_true",
+        help="Do not grow the mask 1px (drops the black-piece halo).",
+    )
     args = parser.parse_args(argv)
 
-    sheet = build_sheet(args.pieces_dir, args.alpha_threshold,
-                        args.luminance_threshold, not args.no_dilate)
+    sheet = build_sheet(
+        args.pieces_dir, args.alpha_threshold, args.luminance_threshold, not args.no_dilate
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(args.output, format="BMP")
     print(f"wrote {args.output} ({sheet.width}x{sheet.height}, 1-bit SPLIT sheet)")

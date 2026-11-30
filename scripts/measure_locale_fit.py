@@ -76,8 +76,14 @@ def _sample(text: str) -> str:
 def _widget(text: str) -> TextWidget:
     """Build the widget the splash builds, overflow behaviour included."""
     return TextWidget(
-        0, 0, COLUMN_WIDTH, BAND_HEIGHT, lambda *args, **kwargs: None,
-        text=text, font_size=FONT_SIZE, justify=Justify.CENTER,
+        0,
+        0,
+        COLUMN_WIDTH,
+        BAND_HEIGHT,
+        lambda *args, **kwargs: None,
+        text=text,
+        font_size=FONT_SIZE,
+        justify=Justify.CENTER,
         overflow=Overflow.FIT,
     )
 
@@ -118,7 +124,9 @@ def main(code: str) -> int:
         print(f"{how:>21}  {key}")
         print(f"                       {code}: {text!r}")
         print(f"                       en: {source!r}")
-    print(f"\n{len(regressions)} of {len(translated) - 1} strings fit in English but not in {code!r}")
+    print(
+        f"\n{len(regressions)} of {len(translated) - 1} strings fit in English but not in {code!r}"
+    )
     return 0
 
 

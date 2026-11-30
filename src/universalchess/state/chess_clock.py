@@ -1,5 +1,4 @@
-"""
-Chess clock state.
+"""Chess clock state.
 
 Holds clock times and countdown state. The countdown thread is managed
 by the clock service - this is just the observable state.
@@ -17,33 +16,33 @@ from universalchess.utils.observers import notify_observers
 
 class ChessClockState:
     """Observable chess clock state.
-    
+
     Holds:
     - Remaining time for each player (in seconds)
     - Whether clock is running/paused
     - Timed vs untimed mode
-    
+
     Active player comes from ChessGameState (single source of truth for turn).
     This state just manages the countdown timer.
-    
+
     Observers are notified on:
     - Tick (every second when running)
     - State changes (start, pause, resume)
     - Flag (time expired)
-    
+
     Thread safety: Properties are simple reads, but the service that owns
     this state should use a lock when mutating multiple fields atomically.
     """
-    
+
     def __init__(self):
         """Initialize clock state in stopped state."""
         # Time state (in seconds)
         self._white_time: int = 0
         self._black_time: int = 0
-        
+
         # Reference to game state for active player lookup
         self._game_state = None
-        
+
         # Running state
         self._is_running: bool = False
         self._is_paused: bool = False
@@ -80,12 +79,12 @@ class ChessClockState:
         self._forced_active_color: Optional[str] = None
         self._forced_active_at: Optional[float] = None
         self._now_fn: Callable[[], float] = time.monotonic
-        
+
         # Observer callbacks
         self._on_tick: List[Callable[[], None]] = []
         self._on_state_change: List[Callable[[], None]] = []
         self._on_flag: List[Callable[[str], None]] = []  # color that flagged
-    
+
     def set_game_state(self, game_state) -> None:
         """Set the game state reference for active player lookup.
 
@@ -97,6 +96,7 @@ class ChessClockState:
 
         Args:
             game_state: ChessGameState instance, or a test stand-in.
+
         """
         if self._game_state is not None and hasattr(self._game_state, "remove_observer"):
             self._game_state.remove_observer(self._on_game_position_change)
@@ -113,21 +113,21 @@ class ChessClockState:
         """
         self.clear_forced_active_color_if_reached()
         self._notify_state_change()
-    
+
     # -------------------------------------------------------------------------
     # Properties (read-only access to state)
     # -------------------------------------------------------------------------
-    
+
     @property
     def white_time(self) -> int:
         """White's remaining time in seconds."""
         return self._white_time
-    
+
     @property
     def black_time(self) -> int:
         """Black's remaining time in seconds."""
         return self._black_time
-    
+
     @property
     def active_color(self) -> Optional[str]:
         """Which player's clock is currently counting.
@@ -143,7 +143,7 @@ class ChessClockState:
         Returns 'white', 'black', None (grace window), or 'white' as default if
         the game state is not set.
         """
-        natural = self._game_state.turn_name if self._game_state is not None else 'white'
+        natural = self._game_state.turn_name if self._game_state is not None else "white"
         if self._forced_active_color is not None and natural != self._forced_active_color:
             # Board turn is still the opponent's (engine) un-transcribed move.
             if self._forced_active_at is not None and self._now_fn() < self._forced_active_at:
@@ -164,6 +164,7 @@ class ChessClockState:
         Args:
             color: 'white' or 'black' -- the side whose clock should run.
             delay_seconds: Grace seconds during which neither side counts.
+
         """
         self._forced_active_color = color
         self._forced_active_at = self._now_fn() + max(0, delay_seconds)
@@ -191,17 +192,17 @@ class ChessClockState:
         natural = self._game_state.turn_name if self._game_state is not None else None
         if natural == self._forced_active_color:
             self.clear_forced_active_color()
-    
+
     @property
     def is_running(self) -> bool:
         """Whether the clock countdown is currently running."""
         return self._is_running and not self._is_paused
-    
+
     @property
     def is_paused(self) -> bool:
         """Whether the clock is paused (active but not counting down)."""
         return self._is_paused
-    
+
     @property
     def timed_mode(self) -> bool:
         """Whether clock is in timed mode (countdown) vs untimed (turn indicator only)."""
@@ -231,43 +232,47 @@ class ChessClockState:
         countdown and the web clock can freeze the main time accordingly.
         """
         return self._delay_remaining
-    
+
     # -------------------------------------------------------------------------
     # Observer management
     # -------------------------------------------------------------------------
-    
+
     def on_tick(self, callback: Callable[[], None]) -> None:
         """Register callback for tick events (every second when running).
-        
+
         Args:
             callback: Function with no arguments, called each tick.
+
         """
         if callback not in self._on_tick:
             self._on_tick.append(callback)
-    
+
     def on_state_change(self, callback: Callable[[], None]) -> None:
         """Register callback for state changes (start, pause, switch, etc.).
-        
+
         Args:
             callback: Function with no arguments, called on state change.
+
         """
         if callback not in self._on_state_change:
             self._on_state_change.append(callback)
-    
+
     def on_flag(self, callback: Callable[[str], None]) -> None:
         """Register callback for flag events (time expired).
-        
+
         Args:
             callback: Function(color) called when a player's time expires.
+
         """
         if callback not in self._on_flag:
             self._on_flag.append(callback)
-    
+
     def remove_observer(self, callback: Callable) -> None:
         """Remove a previously registered callback.
-        
+
         Args:
             callback: The callback to remove (from any observer list).
+
         """
         if callback in self._on_tick:
             self._on_tick.remove(callback)
@@ -275,57 +280,61 @@ class ChessClockState:
             self._on_state_change.remove(callback)
         if callback in self._on_flag:
             self._on_flag.remove(callback)
-    
+
     def _notify_tick(self) -> None:
         """Notify all tick observers."""
         notify_observers(self._on_tick, context="clock_on_tick")
-    
+
     def _notify_state_change(self) -> None:
         """Notify all state change observers."""
         notify_observers(self._on_state_change, context="clock_on_state_change")
-    
+
     def _notify_flag(self, color: str) -> None:
         """Notify all flag observers."""
         notify_observers(self._on_flag, color, context="clock_on_flag")
-    
+
     # -------------------------------------------------------------------------
     # State mutations (called by clock service)
     # -------------------------------------------------------------------------
-    
+
     def set_times(self, white_seconds: int, black_seconds: int) -> None:
         """Set remaining times for both players.
-        
+
         Args:
             white_seconds: White's remaining time in seconds.
             black_seconds: Black's remaining time in seconds.
+
         """
         self._white_time = white_seconds
         self._black_time = black_seconds
         self._notify_state_change()
-    
+
     def set_running(self, running: bool) -> None:
         """Set running state.
-        
+
         Args:
             running: True if clock should be running.
+
         """
         self._is_running = running
         self._notify_state_change()
-    
+
     def set_paused(self, paused: bool) -> None:
         """Set paused state.
-        
+
         Args:
             paused: True if clock should be paused.
+
         """
         self._is_paused = paused
         self._notify_state_change()
-    
+
     def set_timed_mode(self, timed: bool) -> None:
         """Set timed mode.
-        
+
         Args:
             timed: True for countdown mode, False for turn indicator only.
+
         """
         self._timed_mode = timed
         self._notify_state_change()
@@ -338,6 +347,7 @@ class ChessClockState:
 
         Args:
             kept: True while a remote app is connected.
+
         """
         kept = bool(kept)
         if kept == self._kept_by_app:
@@ -354,6 +364,7 @@ class ChessClockState:
 
         Args:
             time_control: The resolved time control for the game.
+
         """
         self._time_control = time_control
         self._reset_turn_tracking()
@@ -368,9 +379,7 @@ class ChessClockState:
         so no freeze is primed.
         """
         tc = self._time_control
-        self._delay_remaining = (
-            tc.delay_seconds if tc.delay_mode is DelayMode.SIMPLE else 0
-        )
+        self._delay_remaining = tc.delay_seconds if tc.delay_mode is DelayMode.SIMPLE else 0
         self._time_used_this_turn = 0
 
     def apply_move_completed(self, mover_color: str, mover_move_number: int) -> None:
@@ -385,6 +394,7 @@ class ChessClockState:
             mover_color: 'white' or 'black' -- the side that just moved.
             mover_move_number: 1-based count of that side's completed moves,
                 used to look up the stage increment and stage boundary.
+
         """
         tc = self._time_control
         added = tc.increment_after_move(mover_color, mover_move_number)
@@ -401,7 +411,7 @@ class ChessClockState:
         # The opponent is now on move: start their delay/usage tracking fresh.
         self._reset_turn_tracking()
         self._notify_state_change()
-    
+
     def tick(self) -> None:
         """Decrement the active player's time by one second.
 
@@ -429,22 +439,22 @@ class ChessClockState:
             self._notify_tick()
             return
 
-        if active == 'white':
+        if active == "white":
             self._white_time = max(0, self._white_time - 1)
             self._time_used_this_turn += 1
             if self._white_time == 0:
-                self._notify_flag('white')
-        elif active == 'black':
+                self._notify_flag("white")
+        elif active == "black":
             self._black_time = max(0, self._black_time - 1)
             self._time_used_this_turn += 1
             if self._black_time == 0:
-                self._notify_flag('black')
+                self._notify_flag("black")
 
         self._notify_tick()
-    
+
     def reset(self) -> None:
         """Reset clock to initial stopped state.
-        
+
         Note: active_color comes from game state, not managed here.
         """
         self._white_time = 0
@@ -471,28 +481,31 @@ _instance: Optional[ChessClockState] = None
 
 def get_chess_clock() -> ChessClockState:
     """Get the singleton ChessClockState instance.
-    
+
     Automatically wires up the game state reference for active player lookup.
-    
+
     Returns:
         The global ChessClockState instance.
+
     """
     global _instance
     if _instance is None:
         _instance = ChessClockState()
         # Wire up game state reference for active player lookup
         from universalchess.state.chess_game import get_chess_game
+
         _instance.set_game_state(get_chess_game())
     return _instance
 
 
 def reset_chess_clock() -> ChessClockState:
     """Reset the singleton to a fresh instance.
-    
+
     Primarily for testing.
-    
+
     Returns:
         The new ChessClockState instance.
+
     """
     global _instance
     if _instance is not None:
@@ -500,5 +513,6 @@ def reset_chess_clock() -> ChessClockState:
     _instance = ChessClockState()
     # Wire up game state reference for active player lookup
     from universalchess.state.chess_game import get_chess_game
+
     _instance.set_game_state(get_chess_game())
     return _instance

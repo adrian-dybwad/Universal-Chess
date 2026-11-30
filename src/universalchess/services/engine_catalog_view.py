@@ -23,7 +23,8 @@ rows. The boundary is what both render, not everything either renders.
 """
 
 from dataclasses import dataclass
-from typing import Any, Callable, List, Mapping, Optional, Protocol, Sequence
+from typing import Any, Callable, List, Optional, Protocol
+from collections.abc import Mapping, Sequence
 
 from universalchess.managers.engine_manager import (
     arch_unsupported_reason,
@@ -120,6 +121,7 @@ def build_engine_rows(
     Returns:
         Catalog engines ordered strongest first, then the custom engines in
         registry order.
+
     """
     resume_points = resume_store.list_all()
 
@@ -135,9 +137,7 @@ def build_engine_rows(
         )
         for name, engine in catalog_engines_by_strength()
     ]
-    rows.extend(
-        _custom_rows(custom_store.list(), custom_binary_installed, failure_payload)
-    )
+    rows.extend(_custom_rows(custom_store.list(), custom_binary_installed, failure_payload))
     return rows
 
 
@@ -172,9 +172,7 @@ def _catalog_row(
     )
 
 
-def _custom_rows(
-    customs: Sequence[Any], binary_installed, failure_payload
-) -> List[EngineRow]:
+def _custom_rows(customs: Sequence[Any], binary_installed, failure_payload) -> List[EngineRow]:
     """Build the rows for operator-added engines, in registry order.
 
     They declare no architecture, so nothing excludes them: the support gate

@@ -30,8 +30,7 @@ def main() -> None:
         controller = gateway_holder["gw"]._decoder.controller
         path = os.path.join(out_dir, f"frame_{count['n']:03d}.png")
         image.convert("1").save(path)
-        print(f"[listener] frame {count['n']:03d} controller={controller} -> {path}",
-              flush=True)
+        print(f"[listener] frame {count['n']:03d} controller={controller} -> {path}", flush=True)
 
     gateway = CentaurDisplayGateway(render_fn=render)
     gateway_holder["gw"] = gateway

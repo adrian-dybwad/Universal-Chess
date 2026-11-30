@@ -39,7 +39,7 @@ def is_enabled(log: Optional[logging.Logger] = None) -> bool:
     """Return True when the Bluetooth radio is not soft-blocked by rfkill."""
     log = _resolve_log(log)
     try:
-        result = subprocess.run(  # noqa: S603  # nosec B603 B607
+        result = subprocess.run(  # nosec B603 B607
             ["rfkill", "list", "bluetooth"],  # noqa: S607
             capture_output=True,
             text=True,
@@ -194,14 +194,18 @@ def scan_keyboards(
 
 
 def connect_device(
-    address: str, manager: Optional[BluezPairingManager] = None, log: Optional[logging.Logger] = None
+    address: str,
+    manager: Optional[BluezPairingManager] = None,
+    log: Optional[logging.Logger] = None,
 ) -> bool:
     """Connect an already-paired device. Returns success."""
     return _get_manager(manager).connect_device(address)
 
 
 def connect_device_status(
-    address: str, manager: Optional[BluezPairingManager] = None, log: Optional[logging.Logger] = None
+    address: str,
+    manager: Optional[BluezPairingManager] = None,
+    log: Optional[logging.Logger] = None,
 ) -> str:
     """Connect an already-paired device and return ok/auth_failed/failed."""
     manager = _get_manager(manager)
@@ -211,14 +215,18 @@ def connect_device_status(
 
 
 def disconnect_device(
-    address: str, manager: Optional[BluezPairingManager] = None, log: Optional[logging.Logger] = None
+    address: str,
+    manager: Optional[BluezPairingManager] = None,
+    log: Optional[logging.Logger] = None,
 ) -> bool:
     """Disconnect a connected device. Returns success."""
     return _get_manager(manager).disconnect_device(address)
 
 
 def forget_device(
-    address: str, manager: Optional[BluezPairingManager] = None, log: Optional[logging.Logger] = None
+    address: str,
+    manager: Optional[BluezPairingManager] = None,
+    log: Optional[logging.Logger] = None,
 ) -> bool:
     """Remove a device's bond and BlueZ object ('forget'). Returns success."""
     return _get_manager(manager).forget_device(address)

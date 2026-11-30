@@ -35,7 +35,6 @@ NOISE_LINES = [
 
 
 class TestParseDeviceLine(unittest.TestCase):
-
     def test_parses_ansi_new_device_line(self):
         """A real ANSI-wrapped [NEW] Device line yields address and name.
 
@@ -86,7 +85,6 @@ class TestParseDeviceLine(unittest.TestCase):
 
 
 class TestParseDeviceFields(unittest.TestCase):
-
     def test_extracts_type_fields(self):
         """Icon/Class/Appearance updates are parsed into typed fields.
 
@@ -97,11 +95,17 @@ class TestParseDeviceFields(unittest.TestCase):
         klass = "[\x1b[0;93mCHG\x1b[0m] Device C9:B6:A5:3F:41:D3 Class: 0x000540\n"
         appear = "[\x1b[0;93mCHG\x1b[0m] Device C9:B6:A5:3F:41:D3 Appearance: 0x03c1 (961)\n"
         assert RfcommManager._parse_device_fields(icon) == {
-            "address": "C9:B6:A5:3F:41:D3", "icon": "input-keyboard"}
+            "address": "C9:B6:A5:3F:41:D3",
+            "icon": "input-keyboard",
+        }
         assert RfcommManager._parse_device_fields(klass) == {
-            "address": "C9:B6:A5:3F:41:D3", "cod": 0x000540}
+            "address": "C9:B6:A5:3F:41:D3",
+            "cod": 0x000540,
+        }
         assert RfcommManager._parse_device_fields(appear) == {
-            "address": "C9:B6:A5:3F:41:D3", "appearance": 0x03C1}
+            "address": "C9:B6:A5:3F:41:D3",
+            "appearance": 0x03C1,
+        }
 
     def test_rssi_update_yields_address_only(self):
         """A non-type property update contributes only the address.
@@ -109,8 +113,7 @@ class TestParseDeviceFields(unittest.TestCase):
         Regression manifestation: returning a name/type from an RSSI line would
         corrupt the device record.
         """
-        assert RfcommManager._parse_device_fields(CHG_RSSI) == {
-            "address": "D7:80:03:90:7D:96"}
+        assert RfcommManager._parse_device_fields(CHG_RSSI) == {"address": "D7:80:03:90:7D:96"}
 
 
 if __name__ == "__main__":

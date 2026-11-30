@@ -29,7 +29,7 @@ pytest.importorskip("chess")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -38,7 +38,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -100,12 +100,15 @@ def test_get_settings_redacts_every_coach_api_key(config_files):
     # slots; non-secret fields (model) pass through unchanged. Regression: a raw
     # key appearing here would leak the secret to any client.
     cfg, _ = config_files
-    _seed(cfg, {
-        "coach_provider": "openai",
-        "coach_api_key_openai": "sk-secret-openai",
-        "coach_api_key_anthropic": "sk-secret-anthropic",
-        "coach_model_openai": "gpt-4o",
-    })
+    _seed(
+        cfg,
+        {
+            "coach_provider": "openai",
+            "coach_api_key_openai": "sk-secret-openai",
+            "coach_api_key_anthropic": "sk-secret-anthropic",
+            "coach_model_openai": "gpt-4o",
+        },
+    )
 
     game = webapp.get_all_settings()["game"]
 
@@ -211,9 +214,7 @@ def test_agents_endpoint_exposes_a_documentation_url_for_every_agent(client, mon
     # hand-picked subset of get_info() would strip info_url and leave every card
     # without a link. Only https is accepted -- the value becomes an anchor href,
     # where any other scheme would be an injection vector.
-    monkeypatch.setattr(
-        Settings, "read", staticmethod(lambda section, key, default="": default)
-    )
+    monkeypatch.setattr(Settings, "read", staticmethod(lambda section, key, default="": default))
 
     body = json.loads(client.get("/api/agents").data)
 
@@ -228,12 +229,15 @@ def test_delete_agent_key_clears_only_that_key(client, config_files):
     # and every other agent's key intact. Regression: clearing too much would wipe
     # unrelated config; clearing nothing would leave the stale key active.
     cfg, _ = config_files
-    _seed(cfg, {
-        "coach_provider": "openai",
-        "coach_api_key_openai": "sk-openai",
-        "coach_model_openai": "gpt-4o",
-        "coach_api_key_anthropic": "sk-anthropic",
-    })
+    _seed(
+        cfg,
+        {
+            "coach_provider": "openai",
+            "coach_api_key_openai": "sk-openai",
+            "coach_model_openai": "gpt-4o",
+            "coach_api_key_anthropic": "sk-anthropic",
+        },
+    )
 
     resp = client.post("/api/agents/openai/clear-key")
     assert resp.status_code == 200

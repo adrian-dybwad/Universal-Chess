@@ -70,6 +70,7 @@ def bluetooth_status_menu_rows(
         snapshot: A :meth:`BluetoothStatusState.to_dict` payload.
         device_name: The primary advertised host name (heads the button).
         address: The adapter MAC address, or empty/``None`` when not yet probed.
+
     """
     lines: List[str] = []
     if device_name:

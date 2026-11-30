@@ -43,9 +43,7 @@ def _with_locale(monkeypatch, locale, read):
     """
     from universalchess import i18n
 
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: locale
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: locale)
     i18n._active_locale = None
     i18n._bundles.clear()
     i18n.refresh_active_language()
@@ -91,9 +89,7 @@ def countdown_board(monkeypatch):
     return {"splash": splash, "splash_class": splash_class}
 
 
-def test_the_shutdown_countdown_counts_down_in_the_device_language(
-    spanish_board, countdown_board
-):
+def test_the_shutdown_countdown_counts_down_in_the_device_language(spanish_board, countdown_board):
     """The hold-PLAY countdown draws Spanish text and the seconds remaining.
 
     Why: this is the screen the report named. It was an f-string, so a Spanish
@@ -143,7 +139,9 @@ def test_the_about_rows_label_their_readings_in_the_device_language(spanish_boar
         hostname="dgt-64",
         cpu_percent=12.5,
         cpu_temperature_celsius=44.0,
-        memory=MemorySnapshot(used_bytes=512 * 1024 * 1024, total_bytes=1024 * 1024 * 1024, percent=50.0),
+        memory=MemorySnapshot(
+            used_bytes=512 * 1024 * 1024, total_bytes=1024 * 1024 * 1024, percent=50.0
+        ),
         disk=DiskSnapshot(used_bytes=3 * 1024**3, total_bytes=8 * 1024**3, percent=37.5),
         uptime_seconds=3600.0,
         load_average_1m=0.5,
@@ -169,7 +167,13 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
     off = format_status_label({"connected": False, "enabled": False})
     idle = format_status_label({"connected": False, "enabled": True})
     connected = format_status_label(
-        {"connected": True, "ssid": "casa", "ip_address": "10.0.0.2", "signal": 72, "frequency": "5 GHz"}
+        {
+            "connected": True,
+            "ssid": "casa",
+            "ip_address": "10.0.0.2",
+            "signal": 72,
+            "frequency": "5 GHz",
+        }
     )
 
     assert off == spanish_board.t("wifi.disabled")
@@ -177,7 +181,12 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
         spanish_board.t("common.not_connected"),
         spanish_board.t("wifi.enabled"),
     ]
-    assert connected.split("\n") == ["casa", "10.0.0.2", spanish_board.t("wifi.signal", percent=72), "5 GHz"]
+    assert connected.split("\n") == [
+        "casa",
+        "10.0.0.2",
+        spanish_board.t("wifi.signal", percent=72),
+        "5 GHz",
+    ]
 
 
 def test_the_paged_help_footer_numbers_its_pages_in_the_device_language(spanish_board):

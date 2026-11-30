@@ -16,6 +16,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -26,6 +27,7 @@ class PasskeyWidget(Widget):
         update_callback: Callback to trigger display updates. Must not be None.
         passkey: Six-digit passkey string to display (already formatted).
         device_name: Optional name of the device being paired.
+
     """
 
     is_modal = True
@@ -55,16 +57,13 @@ class PasskeyWidget(Widget):
         passkey_font = get_font(28)
         body_font = get_font(11)
 
-        draw.text((64, self.TITLE_Y), t("passkey.title"),
-                  font=title_font, fill=0, anchor="mm")
-        draw.text((64, self.PROMPT_Y), t("passkey.type_code"),
-                  font=body_font, fill=0, anchor="mm")
-        draw.text((64, self.PASSKEY_Y), self._passkey,
-                  font=passkey_font, fill=0, anchor="mm")
-        draw.text((64, self.INSTRUCTION_Y), t("passkey.then_enter"),
-                  font=body_font, fill=0, anchor="mm")
+        draw.text((64, self.TITLE_Y), t("passkey.title"), font=title_font, fill=0, anchor="mm")
+        draw.text((64, self.PROMPT_Y), t("passkey.type_code"), font=body_font, fill=0, anchor="mm")
+        draw.text((64, self.PASSKEY_Y), self._passkey, font=passkey_font, fill=0, anchor="mm")
+        draw.text(
+            (64, self.INSTRUCTION_Y), t("passkey.then_enter"), font=body_font, fill=0, anchor="mm"
+        )
 
         if self._device_name:
             name = self._device_name[:18]
-            draw.text((64, self.DEVICE_Y), name,
-                      font=body_font, fill=0, anchor="mm")
+            draw.text((64, self.DEVICE_Y), name, font=body_font, fill=0, anchor="mm")

@@ -39,6 +39,7 @@ def engine_picker_label(engine_name: str, is_selected: bool, show_compat: bool =
 
     Returns:
         The row label.
+
     """
     label = f"* {engine_name}" if is_selected else engine_name
 
@@ -81,14 +82,15 @@ def player_summary(player_settings: Dict[str, str], with_color: bool) -> str:
 
 def _get_players_summary(player1_settings: Dict[str, str], player2_settings: Dict[str, str]) -> str:
     """Return the two-line "P1 vs P2" summary for the Settings > Players row."""
-    return (f"{player_summary(player1_settings, with_color=False)}\n"
-            f"vs {player_summary(player2_settings, with_color=False)}")
+    return (
+        f"{player_summary(player1_settings, with_color=False)}\n"
+        f"vs {player_summary(player2_settings, with_color=False)}"
+    )
 
 
 __all__ = [
     "_get_player_type_label",
-    "engine_picker_label",
     "_get_players_summary",
+    "engine_picker_label",
     "player_summary",
 ]
-

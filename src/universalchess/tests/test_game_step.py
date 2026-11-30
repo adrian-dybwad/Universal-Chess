@@ -86,9 +86,7 @@ class TestPriority:
 
         assert claim_game_step(pending).action is GameAction.SWITCH_TO_NORMAL_GAME
 
-    @pytest.mark.parametrize(
-        ("higher", "lower"), list(itertools.combinations(SLOT_NAMES, 2))
-    )
+    @pytest.mark.parametrize(("higher", "lower"), list(itertools.combinations(SLOT_NAMES, 2)))
     def test_the_higher_ranked_of_any_pair_wins(self, pending, higher, lower):
         # Every pairing, requested in the losing order so a dispatcher that simply
         # honours arrival order fails. ACTION_FOR_SLOT is the intended ranking, so
@@ -99,9 +97,7 @@ class TestPriority:
         expected = dict(ACTION_FOR_SLOT)[higher]
         assert claim_game_step(pending).action is expected
 
-    @pytest.mark.parametrize(
-        ("higher", "lower"), list(itertools.combinations(SLOT_NAMES, 2))
-    )
+    @pytest.mark.parametrize(("higher", "lower"), list(itertools.combinations(SLOT_NAMES, 2)))
     def test_losing_work_survives_for_the_next_pass(self, pending, higher, lower):
         # The half that is easy to get wrong. Claiming every slot while acting on
         # one silently drops the rest: a web settings change made in the same

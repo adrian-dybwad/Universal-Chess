@@ -18,7 +18,8 @@ using only the squares and the current game FEN. Keeping this pure (no hardware,
 no emulator state) makes the emulator glue thin and the decision unit-testable.
 """
 
-from typing import Iterable, Set
+from typing import Set
+from collections.abc import Iterable
 
 import chess
 
@@ -29,7 +30,7 @@ CLASS_MOVE = "move"
 CLASS_SETUP = "setup"
 
 # Squares occupied in the standard start position (ranks 1-2 and 7-8).
-_START_OCCUPIED: Set[int] = set(range(0, 16)) | set(range(48, 64))
+_START_OCCUPIED: Set[int] = set(range(16)) | set(range(48, 64))
 
 
 def _occupied_squares(placement_fen: str) -> Set[int]:
@@ -39,7 +40,7 @@ def _occupied_squares(placement_fen: str) -> Set[int]:
     Centaur hardware which senses presence only.
     """
     board = chess.Board()
-    board.set_board_fen(placement_fen.split()[0])
+    board.set_board_fen(placement_fen.split(maxsplit=1)[0])
     return set(chess.SquareSet(board.occupied))
 
 
@@ -56,6 +57,7 @@ def squares_to_restore_start(placement_fen: str) -> Set[int]:
 
     Returns:
         Square indices (0=a1 .. 63=h8) whose occupancy differs from start.
+
     """
     return _occupied_squares(placement_fen) ^ _START_OCCUPIED
 
@@ -88,11 +90,12 @@ def infer_side_to_move(lit_squares: Iterable[int], placement_fen: str):
 
     Returns:
         chess.WHITE or chess.BLACK, or None if the turn cannot be determined.
+
     """
     squares = list(lit_squares)
     if len(squares) != 2:
         return None
-    placement = placement_fen.split()[0]
+    placement = placement_fen.split(maxsplit=1)[0]
     square_set = set(squares)
 
     for turn in (chess.WHITE, chess.BLACK):
@@ -129,6 +132,7 @@ def classify_led_matrix(lit_squares: Iterable[int], game_fen: str) -> str:
         CLASS_OFF if nothing is lit; CLASS_MOVE if the lit squares are a non-empty
         subset of some single legal move's squares (destination-only, from+to, or
         castling king+rook); CLASS_SETUP otherwise.
+
     """
     lit: Set[int] = set(lit_squares)
     if not lit:
@@ -143,11 +147,11 @@ def classify_led_matrix(lit_squares: Iterable[int], game_fen: str) -> str:
 
 
 __all__ = [
-    "classify_led_matrix",
-    "squares_to_restore_start",
-    "is_at_start_occupancy",
-    "infer_side_to_move",
-    "CLASS_OFF",
     "CLASS_MOVE",
+    "CLASS_OFF",
     "CLASS_SETUP",
+    "classify_led_matrix",
+    "infer_side_to_move",
+    "is_at_start_occupancy",
+    "squares_to_restore_start",
 ]

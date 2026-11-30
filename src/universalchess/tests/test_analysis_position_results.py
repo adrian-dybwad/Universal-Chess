@@ -78,8 +78,15 @@ def _mate(moves, pov=chess.WHITE):
         (_mate(-2), None, -2),
         (_mate(4, chess.BLACK), None, -4),
     ],
-    ids=["white_cp", "white_negative_cp", "black_cp", "black_negative_cp",
-         "white_mate", "black_mate", "black_pov_mate"],
+    ids=[
+        "white_cp",
+        "white_negative_cp",
+        "black_cp",
+        "black_negative_cp",
+        "white_mate",
+        "black_mate",
+        "black_pov_mate",
+    ],
 )
 def test_score_parsed_from_white_perspective(score, expected_cp, expected_mate):
     """Scores are read through PovScore.white(), not by slicing its repr.
@@ -165,8 +172,7 @@ def test_score_recorded_even_when_engine_returns_no_pv():
         (PositionAnalysis(START_FEN, 999999, None, None), AnalysisService.SCORE_CLAMP_CP),
         (PositionAnalysis(START_FEN, -999999, None, None), -AnalysisService.SCORE_CLAMP_CP),
     ],
-    ids=["cp", "negative_cp", "mate_white", "mate_black", "mate_zero",
-         "clamp_high", "clamp_low"],
+    ids=["cp", "negative_cp", "mate_white", "mate_black", "mate_zero", "clamp_high", "clamp_low"],
 )
 def test_eval_score_cp_is_the_persisted_integer(result, expected):
     """One place converts an analysis into the integer stored and broadcast.
@@ -203,9 +209,11 @@ def test_result_is_addressable_by_the_analysed_fen():
     after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 
     service._record_position_analysis(
-        service._build_position_analysis(START_FEN, _info(_cp(20), [chess.Move.from_uci("e2e4")])))
+        service._build_position_analysis(START_FEN, _info(_cp(20), [chess.Move.from_uci("e2e4")]))
+    )
     service._record_position_analysis(
-        service._build_position_analysis(after_e4, _info(_cp(-15), [chess.Move.from_uci("e7e5")])))
+        service._build_position_analysis(after_e4, _info(_cp(-15), [chess.Move.from_uci("e7e5")]))
+    )
 
     assert service.get_position_analysis(START_FEN).best_move == "e2e4"
     assert service.get_position_analysis(START_FEN).score_cp == 20
@@ -236,7 +244,8 @@ def test_listeners_receive_each_completed_result():
     service.on_position_analysed(seen.append)
 
     service._record_position_analysis(
-        service._build_position_analysis(START_FEN, _info(_cp(20), [chess.Move.from_uci("e2e4")])))
+        service._build_position_analysis(START_FEN, _info(_cp(20), [chess.Move.from_uci("e2e4")]))
+    )
 
     assert len(seen) == 1
     assert seen[0].fen == START_FEN
@@ -255,8 +264,7 @@ def test_removed_listener_stops_receiving_results():
     service.on_position_analysed(seen.append)
     service.remove_position_listener(seen.append)
 
-    service._record_position_analysis(
-        service._build_position_analysis(START_FEN, _info(_cp(20))))
+    service._record_position_analysis(service._build_position_analysis(START_FEN, _info(_cp(20))))
 
     assert seen == []
 
@@ -276,8 +284,7 @@ def test_a_failing_listener_does_not_block_the_others():
     service.on_position_analysed(boom)
     service.on_position_analysed(seen.append)
 
-    service._record_position_analysis(
-        service._build_position_analysis(START_FEN, _info(_cp(20))))
+    service._record_position_analysis(service._build_position_analysis(START_FEN, _info(_cp(20))))
 
     assert len(seen) == 1
 

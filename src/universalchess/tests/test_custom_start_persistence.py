@@ -41,7 +41,7 @@ CUSTOM_MOVE_UCI = "e1e2"
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, mirroring test_chess960_persistence's pattern."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 

@@ -368,7 +368,7 @@ def test_pump_commands_forwards_verbatim_and_surfaces_led_commands():
     )
 
     # A real LED set frame: intensity 7 at square 0x38, speed 3, repeat 0.
-    led_frame = bytes.fromhex("b000" "0b" "3e5e" "0503000738" "1e".replace(" ", ""))
+    led_frame = bytes.fromhex("b0000b3e5e05030007381e".replace(" ", ""))
     # Recompute the checksum so the frame is valid regardless of the literal above.
     body = led_frame[:-1]
     led_frame = body + bytes((checksum(body),))
@@ -732,7 +732,9 @@ def test_threaded_tap_forwards_board_to_app_and_restores_on_stop():
         threaded.stop(timeout=2.0)
 
     assert tap.restored is True
-    assert all(not t.is_alive() for t in threading.enumerate() if t.name.startswith("centaur-serial"))
+    assert all(
+        not t.is_alive() for t in threading.enumerate() if t.name.startswith("centaur-serial")
+    )
 
 
 def _read_all(fd: int, *, min_len: int, timeout: float = 1.0) -> bytes:

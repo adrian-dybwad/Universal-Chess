@@ -64,7 +64,9 @@ def env_and_log(tmp_path):
 def _run(env, *args):
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["/bin/sh", str(_HELPER), *args],
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     log = Path(env["CENTAUR_MOUNT_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []
@@ -152,7 +154,9 @@ def test_stage_copies_app_subtree_and_makes_it_readable(env_and_log):
     # the restrictive mode the SD card actually carries, and reproducing it is
     # the whole point of the test. Relaxing it would remove the EPERM that
     # 'stage' exists to work around, leaving the test passing on any helper.
-    os.chmod(src / "engines", 0o700)  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+    os.chmod(  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+        src / "engines", 0o700
+    )
 
     staging = Path(env["CENTAUR_IMPORT_IMG_DIR"]) / "centaur-stage"
     proc, _calls = _run(env, "stage", str(src), str(staging))

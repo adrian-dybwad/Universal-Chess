@@ -110,25 +110,22 @@ def f52_spec() -> ColorPanelSpec:
     Command order follows that demo, including 0x65 immediately after TRES.
     The shared tail used for F51H is a different order and is not reused here.
     """
-    phase_load = (
-        _COMMON_HEAD
-        + (
-            (0x06, (0x0F, 0x0A, 0x2F, 0x25, 0x22, 0x2E, 0x21)),
-            (0x41, (0x00,)),
-            (0x50, (0x37,)),
-            (0x60, (0x02, 0x02)),
-            _tres(128, 296),
-            (0x65, (0x00, 0x00, 0x00, 0x00)),
-            (0xE7, (0x1C,)),
-            (0xE3, (0x22,)),
-            (0xB4, (0xD0,)),
-            (0xB5, (0x03,)),
-            (0xE9, (0x01,)),
-            (0x30, (0x08,)),
-            (0xE0, (0x02,)),
-            (0xE6, (0x5A,)),
-            (0xA5, ()),
-        )
+    phase_load = _COMMON_HEAD + (
+        (0x06, (0x0F, 0x0A, 0x2F, 0x25, 0x22, 0x2E, 0x21)),
+        (0x41, (0x00,)),
+        (0x50, (0x37,)),
+        (0x60, (0x02, 0x02)),
+        _tres(128, 296),
+        (0x65, (0x00, 0x00, 0x00, 0x00)),
+        (0xE7, (0x1C,)),
+        (0xE3, (0x22,)),
+        (0xB4, (0xD0,)),
+        (0xB5, (0x03,)),
+        (0xE9, (0x01,)),
+        (0x30, (0x08,)),
+        (0xE0, (0x02,)),
+        (0xE6, (0x5A,)),
+        (0xA5, ()),
     )
     return ColorPanelSpec(
         key="gdey029f52",
@@ -205,10 +202,7 @@ class EPD(SpiPanel):
     def _load_registers(self, require_activity: bool = False) -> None:
         """Send the init phases, waiting for BUSY after each; power on only if off."""
         for index, phase in enumerate(self.spec.phases):
-            pairs = tuple(
-                pair for pair in phase
-                if not (pair[0] == _POWER_ON and self._power_on)
-            )
+            pairs = tuple(pair for pair in phase if not (pair[0] == _POWER_ON and self._power_on))
             if not pairs:
                 continue
             self.commands(pairs)
@@ -226,7 +220,11 @@ class EPD(SpiPanel):
 
     def _to_native(self, logical):
         return scale_1bpp(
-            logical, LOGICAL_WIDTH, LOGICAL_HEIGHT, self.spec.width, self.spec.height,
+            logical,
+            LOGICAL_WIDTH,
+            LOGICAL_HEIGHT,
+            self.spec.width,
+            self.spec.height,
         )
 
     def _transmit(self, black_white, red, should_abort=None):

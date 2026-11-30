@@ -34,15 +34,43 @@ CASTLING_FEN = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
 
 # The 35-square mismatch matrix the real app sent for puzzle #2293323 (decoded).
 PUZZLE_MISMATCH_SQUARES = [
-    chess.parse_square(n) for n in [
-        "a8", "b8", "c8", "d8", "e8", "f8", "g8", "h8",
-        "b7", "c7", "d7", "e7", "g7", "h7",
-        "f6", "h6",
-        "b5", "d5",
-        "e4", "h4",
+    chess.parse_square(n)
+    for n in [
+        "a8",
+        "b8",
+        "c8",
+        "d8",
+        "e8",
+        "f8",
+        "g8",
+        "h8",
+        "b7",
+        "c7",
+        "d7",
+        "e7",
+        "g7",
+        "h7",
+        "f6",
+        "h6",
+        "b5",
+        "d5",
+        "e4",
+        "h4",
         "h3",
-        "b2", "c2", "d2", "e2", "f2", "h2",
-        "a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1",
+        "b2",
+        "c2",
+        "d2",
+        "e2",
+        "f2",
+        "h2",
+        "a1",
+        "b1",
+        "c1",
+        "d1",
+        "e1",
+        "f1",
+        "g1",
+        "h1",
     ]
 ]
 

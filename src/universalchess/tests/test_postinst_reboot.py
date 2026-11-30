@@ -167,7 +167,10 @@ def _run_reboot_command(postinst_text, env):
     log = Path(env["UC_TEST_LOG"])
     proc = subprocess.run(  # noqa: S603 - runs the postinst's own reboot command
         ["/bin/sh", "-c", _reboot_command(postinst_text)],
-        env=env, capture_output=True, text=True, timeout=120,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     calls = log.read_text().splitlines() if log.exists() else []
     return proc, calls
@@ -231,9 +234,7 @@ class TestRebootWaitsOutTheTransaction:
         assert proc.returncode == 0
         assert not _rebooted(calls)
 
-    def test_does_not_reboot_when_the_lock_cannot_be_checked(
-        self, postinst_text, reboot_env
-    ):
+    def test_does_not_reboot_when_the_lock_cannot_be_checked(self, postinst_text, reboot_env):
         """No fuser means no way to know the transaction ended, so no reboot.
 
         Why this test exists: the wait was written as
@@ -273,9 +274,7 @@ class TestRebootWaitsOutTheTransaction:
         # "/var/lib/dpkg/lock-frontend", so a substring check would pass on a
         # command that still watches only the frontend lock.
         checked = {
-            argument
-            for call in calls if call.startswith("fuser ")
-            for argument in call.split()[1:]
+            argument for call in calls if call.startswith("fuser ") for argument in call.split()[1:]
         }
         assert DPKG_FRONTEND_LOCK in checked
         assert DPKG_LOCK in checked
@@ -299,12 +298,12 @@ def test_upgrade_brings_board_and_web_up_once(postinst_text):
     # reaches that clear and, once the start is guarded, the fresh-install
     # test -- and does not reach the upgrade branch half a script later.
     for start_at in (board_start, web_start):
-        window = postinst_text[max(0, start_at - 500):start_at]
+        window = postinst_text[max(0, start_at - 500) : start_at]
         assert 'if [ -z "${2:-}" ]' in window
 
     upgrade_at = postinst_text.index("Upgrade from")
-    upgrade = postinst_text[upgrade_at:postinst_text.index("esac", upgrade_at)]
-    assert upgrade.count(
-        "systemctl restart universal-chess.service universal-chess-web.service"
-    ) == 1
+    upgrade = postinst_text[upgrade_at : postinst_text.index("esac", upgrade_at)]
+    assert (
+        upgrade.count("systemctl restart universal-chess.service universal-chess-web.service") == 1
+    )
     assert "systemctl start universal-chess" not in upgrade

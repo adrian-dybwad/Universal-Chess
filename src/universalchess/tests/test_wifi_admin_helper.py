@@ -188,9 +188,7 @@ def test_scan_uses_iw_when_iwlist_is_not_installed(tmp_path):
         ("disable", "nmcli radio wifi off", "rfkill block wifi", "disabled"),
     ],
 )
-def test_radio_verbs_toggle_only_the_wifi_radio(
-    fake_bin, verb, nmcli_radio, rfkill_argv, state
-):
+def test_radio_verbs_toggle_only_the_wifi_radio(fake_bin, verb, nmcli_radio, rfkill_argv, state):
     """enable/disable persist the preference, tell NetworkManager, and rfkill wifi.
 
     Why this test exists: ``rfkill block wifi`` is a kernel soft-block held only
@@ -420,9 +418,7 @@ def test_connect_wpa2_writes_netplan_when_nmcli_is_not_installed(tmp_path):
     bindir.mkdir()
     log = tmp_path / "calls.log"
     _write_recording_python(bindir)
-    proc, calls = _run(
-        (bindir, log), "connect-wpa2", SSID, stdin=f"{PASSPHRASE}\n", path_only=True
-    )
+    proc, calls = _run((bindir, log), "connect-wpa2", SSID, stdin=f"{PASSPHRASE}\n", path_only=True)
     assert proc.returncode == 0, proc.stderr
     py = [line for line in calls if line.startswith("python3 ")]
     assert len(py) == 1, calls
@@ -446,11 +442,7 @@ def test_forget_ssid_and_saved_use_netplan_when_nmcli_is_absent(tmp_path):
     bindir.mkdir()
     log = tmp_path / "calls.log"
     python = bindir / "python3"
-    python.write_text(
-        "#!/bin/sh\n"
-        'echo "python3 $*" >> "$UC_WIFI_TEST_LOG"\n'
-        "exit 0\n"
-    )
+    python.write_text('#!/bin/sh\necho "python3 $*" >> "$UC_WIFI_TEST_LOG"\nexit 0\n')
     python.chmod(0o755)
     proc, calls = _run((bindir, log), "saved", path_only=True)
     assert proc.returncode == 0, proc.stderr
@@ -460,8 +452,7 @@ def test_forget_ssid_and_saved_use_netplan_when_nmcli_is_absent(tmp_path):
     proc, calls = _run((bindir, log), "forget-ssid", SSID, path_only=True)
     assert proc.returncode == 0, proc.stderr
     assert any(
-        f"uc-wifi-netplan.py forget {INTERFACE} /etc/netplan {SSID}" in line
-        for line in calls
+        f"uc-wifi-netplan.py forget {INTERFACE} /etc/netplan {SSID}" in line for line in calls
     )
 
 

@@ -219,9 +219,11 @@ def _run_helper(runner: Callable, verb: str, *helper_args) -> None:
         result = runner(cmd, capture_output=True, timeout=_HELPER_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
         log_command_failure(
-            step, cmd,
+            step,
+            cmd,
             reason=f"timed out after {_HELPER_TIMEOUT_SECONDS}s",
-            stdout=exc.stdout, stderr=exc.stderr,
+            stdout=exc.stdout,
+            stderr=exc.stderr,
         )
         raise CentaurImportError(f"Failed to {verb} the uploaded image.") from exc
     except OSError as exc:
@@ -415,7 +417,7 @@ def _is_capture_bundle(raw_image: Path) -> bool:
     """
     with open(raw_image, "rb") as fh:
         header = fh.read(_TAR_HEADER_BYTES)
-    return header[_TAR_MAGIC_OFFSET:_TAR_MAGIC_OFFSET + len(_TAR_MAGIC)] == _TAR_MAGIC
+    return header[_TAR_MAGIC_OFFSET : _TAR_MAGIC_OFFSET + len(_TAR_MAGIC)] == _TAR_MAGIC
 
 
 def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optional[Path]]:
@@ -438,9 +440,7 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optiona
         for member in tar.getmembers():
             name = Path(member.name).name
             if name not in allowed:
-                raise CentaurImportError(
-                    "The uploaded image has an unexpected layout."
-                )
+                raise CentaurImportError("The uploaded image has an unexpected layout.")
             if not member.isfile():
                 continue
             member.name = name
@@ -450,9 +450,7 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optiona
                 tar.extract(member, path=extract_dir)
     root_gz = extract_dir / _BUNDLE_ROOT_MEMBER
     if not root_gz.is_file():
-        raise CentaurImportError(
-            "The uploaded image is missing the Centaur application partition."
-        )
+        raise CentaurImportError("The uploaded image is missing the Centaur application partition.")
     root_img = tmp_dir / "centaur-root.img"
     _gunzip_to(root_gz, root_img)
     data_gz = extract_dir / _BUNDLE_DATA_MEMBER
@@ -541,9 +539,11 @@ def ensure_armhf_support(runner: Callable = subprocess.run) -> None:
         result = runner(cmd, capture_output=True, timeout=_ARMHF_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
         log_command_failure(
-            step, cmd,
+            step,
+            cmd,
             reason=f"timed out after {_ARMHF_TIMEOUT_SECONDS}s",
-            stdout=exc.stdout, stderr=exc.stderr,
+            stdout=exc.stdout,
+            stderr=exc.stderr,
         )
         raise CentaurImportError(ARMHF_SUPPORT_FAILED_MSG) from exc
     except OSError as exc:
@@ -553,7 +553,8 @@ def ensure_armhf_support(runner: Callable = subprocess.run) -> None:
     returncode = getattr(result, "returncode", 0)
     if returncode != 0:
         log_command_failure(
-            step, cmd,
+            step,
+            cmd,
             returncode=returncode,
             stdout=getattr(result, "stdout", None),
             stderr=getattr(result, "stderr", None),
@@ -641,8 +642,10 @@ def install_from_image(
     # stream, EOFError a truncated one, and OSError both BadGzipFile and a full
     # disk -- all the same step to the user, all distinct in the log.
     with _step(
-        "Decompress uploaded image", DECOMPRESS_FAILED_MSG,
-        errors=(OSError, EOFError, zlib.error), free_space_dir=tmp_dir,
+        "Decompress uploaded image",
+        DECOMPRESS_FAILED_MSG,
+        errors=(OSError, EOFError, zlib.error),
+        free_space_dir=tmp_dir,
     ):
         decompress(image_path, raw_image)
 
@@ -654,7 +657,8 @@ def install_from_image(
         # gzip members. Split before the first mount so the helper always sees
         # one ext4 image.
         with _step(
-            "Unpack uploaded image", DECOMPRESS_FAILED_MSG,
+            "Unpack uploaded image",
+            DECOMPRESS_FAILED_MSG,
             errors=(OSError, EOFError, zlib.error, tarfile.TarError),
             free_space_dir=tmp_dir,
         ):
@@ -717,8 +721,10 @@ def install_from_image(
         # small card runs out of room here; shutil.Error carries copytree's
         # per-file failures, which a bare OSError clause would miss.
         with _step(
-            "Install Centaur files", COPY_FAILED_MSG,
-            errors=(OSError, shutil.Error), free_space_dir=dest.parent,
+            "Install Centaur files",
+            COPY_FAILED_MSG,
+            errors=(OSError, shutil.Error),
+            free_space_dir=dest.parent,
         ):
             _install_app_dir(staging, dest, copytree)
             # Fill gaps only: a live dest/settings from a previous install wins

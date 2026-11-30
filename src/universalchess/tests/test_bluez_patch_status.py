@@ -162,9 +162,7 @@ def test_read_status_without_a_marker_reports_the_undiverted_binary_as_stock(tmp
     # board the self-heal skips, which is now every non-Pi board.
     bluetoothd = tmp_path / "bluetoothd"
     bluetoothd.write_text("elf", encoding="utf-8")
-    status = read_status(
-        str(tmp_path / "absent.json"), bluetoothd_paths=(str(bluetoothd),)
-    )
+    status = read_status(str(tmp_path / "absent.json"), bluetoothd_paths=(str(bluetoothd),))
     assert status["active"] == STACK_STOCK
     assert status["patched"] is False
     assert warning_label(status) is None
@@ -182,9 +180,7 @@ def test_read_status_without_a_marker_reports_a_diverted_binary_as_patched(tmp_p
     bluetoothd = tmp_path / "bluetoothd"
     bluetoothd.write_text("elf", encoding="utf-8")
     (tmp_path / "bluetoothd.stock").write_text("elf", encoding="utf-8")
-    status = read_status(
-        str(tmp_path / "absent.json"), bluetoothd_paths=(str(bluetoothd),)
-    )
+    status = read_status(str(tmp_path / "absent.json"), bluetoothd_paths=(str(bluetoothd),))
     assert status["active"] == STACK_PATCHED
     assert status["patched"] is True
     assert warning_label(status) is not None
@@ -350,6 +346,7 @@ def test_read_progress_reads_running_record(tmp_path):
 
 def _epoch(iso_z: str) -> float:
     from datetime import datetime, timezone
+
     return datetime.fromisoformat(iso_z.rstrip("Z")).replace(tzinfo=timezone.utc).timestamp()
 
 

@@ -29,7 +29,10 @@ def _make_menu(update_callback):
         IconMenuEntry(key="about", label="About", icon_name="info"),
     ]
     return IconMenuWidget(
-        0, 0, 128, 296,
+        0,
+        0,
+        128,
+        296,
         update_callback=update_callback,
         entries=entries,
         selected_index=0,
@@ -112,4 +115,5 @@ def test_no_update_when_selection_unchanged():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

@@ -40,6 +40,7 @@ class CustomEngine:
         source: ``"upload"`` or ``"url"``.
         url: The source URL when ``source == "url"``; ``None`` for uploads.
         created_at: ISO-8601 timestamp of when the engine was added, or None.
+
     """
 
     id: str
@@ -58,7 +59,7 @@ class CustomEngine:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CustomEngine":
+    def from_dict(cls, data: dict) -> CustomEngine:
         # ``id`` is the only required field; the rest degrade to sane defaults so
         # a hand-edited or older-format entry still loads.
         return cls(
@@ -90,7 +91,7 @@ class CustomEngineRegistry:
         than raising.
         """
         try:
-            with open(self._path, "r", encoding="utf-8") as f:
+            with open(self._path, encoding="utf-8") as f:
                 data = json.load(f)
         except FileNotFoundError:
             return []

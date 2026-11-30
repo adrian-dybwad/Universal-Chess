@@ -37,6 +37,7 @@ def _touch_sheet(directory: str, identifier: str) -> None:
 # Discovery: list_chess_sprite_sheets()
 # ---------------------------------------------------------------------------
 
+
 def test_list_sheets_discovers_ids_default_first_and_dedupes(tmp_path):
     """list_chess_sprite_sheets must return de-duplicated ids with default first.
 
@@ -58,7 +59,7 @@ def test_list_sheets_discovers_ids_default_first_and_dedupes(tmp_path):
     _touch_sheet(str(system_dir), "fen")
     _touch_sheet(str(system_dir), "retro")
     Path(system_dir, "chesssprites.bmp").touch()  # no underscore id
-    Path(system_dir, "knight_logo.bmp").touch()   # unrelated
+    Path(system_dir, "knight_logo.bmp").touch()  # unrelated
 
     # User dir adds one new sheet and overrides an existing id (must de-dupe).
     _touch_sheet(str(user_dir), "custom")
@@ -118,9 +119,9 @@ def test_list_sheets_discovers_png_and_merges_with_bmp(tmp_path):
     """
     system_dir = tmp_path / "system"
     system_dir.mkdir()
-    _touch_sheet(str(system_dir), "default")                       # default.bmp
-    Path(system_dir, "chesssprites_default.png").touch()           # same id, .png
-    Path(system_dir, "chesssprites_onebit.png").touch()            # png-only id
+    _touch_sheet(str(system_dir), "default")  # default.bmp
+    Path(system_dir, "chesssprites_default.png").touch()  # same id, .png
+    Path(system_dir, "chesssprites_onebit.png").touch()  # png-only id
 
     loader = ResourceLoader(str(system_dir))
     assert loader.list_chess_sprite_sheets() == ["default", "onebit"]
@@ -158,11 +159,11 @@ def test_default_sheet_listed_first_with_original_mods_present(tmp_path):
     "sheet_id, expected",
     [
         ("original_mods", "Original Mods"),  # the renamed legacy Mods set
-        ("default", "Default"),              # the sentinel default (Cburnett art)
-        ("onebit", "Onebit"),                # single-word id, still title-cased
-        ("wood_dark_v2", "Wood Dark V2"),    # multi-word user pack
-        ("", ""),                            # empty id yields empty label, no crash
-        ("__weird__", "Weird"),              # empty _-separated parts are dropped
+        ("default", "Default"),  # the sentinel default (Cburnett art)
+        ("onebit", "Onebit"),  # single-word id, still title-cased
+        ("wood_dark_v2", "Wood Dark V2"),  # multi-word user pack
+        ("", ""),  # empty id yields empty label, no crash
+        ("__weird__", "Weird"),  # empty _-separated parts are dropped
     ],
 )
 def test_sprite_sheet_label_humanises_ids(sheet_id, expected):
@@ -182,6 +183,7 @@ def test_sprite_sheet_label_humanises_ids(sheet_id, expected):
 # ---------------------------------------------------------------------------
 # Loading: get_chess_sprites(name)
 # ---------------------------------------------------------------------------
+
 
 def _loader_with_stubbed_images(images_by_filename):
     """Build a loader whose get_image() returns the provided in-memory images.
@@ -204,10 +206,12 @@ def test_get_chess_sprites_loads_selected_sheet_as_1bit():
     How the regression manifests: if the name were ignored, both calls would
     route to the same filename and return identical images.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_default.bmp": Image.new("L", (16, 16), 255),  # all white
-        "chesssprites_fen.bmp": Image.new("L", (16, 16), 0),        # all black
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_default.bmp": Image.new("L", (16, 16), 255),  # all white
+            "chesssprites_fen.bmp": Image.new("L", (16, 16), 0),  # all black
+        }
+    )
 
     default_img = loader.get_chess_sprites("default")
     fen_img = loader.get_chess_sprites("fen")
@@ -223,9 +227,11 @@ def test_get_chess_sprites_defaults_to_default_sheet():
 
     Why: startup and callers without a stored selection rely on the default.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
+        }
+    )
     assert loader.get_chess_sprites() is not None
 
 
@@ -236,10 +242,12 @@ def test_get_chess_sprites_caches_per_name():
     cache (not a single shared slot) is required so switching sheets does not
     return a stale cached image.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_retro.bmp": Image.new("L", (16, 16), 0),
-        "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_retro.bmp": Image.new("L", (16, 16), 0),
+            "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
+        }
+    )
 
     first = loader.get_chess_sprites("retro")
     second = loader.get_chess_sprites("retro")
@@ -253,9 +261,11 @@ def test_get_chess_sprites_missing_returns_none():
     Why: a stale stored selection (sheet later deleted) must degrade gracefully;
     callers fall back to the default.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_default.bmp": Image.new("L", (16, 16), 255),
+        }
+    )
     assert loader.get_chess_sprites("does_not_exist") is None
 
 
@@ -269,9 +279,11 @@ def test_get_chess_sprites_keeps_rgba_for_colorway_png():
     How the regression manifests: if the loader always converted to '1', the
     returned mode would be '1' and the alpha channel would be gone.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_onebit.png": Image.new("RGBA", (96, 32), (0, 0, 0, 255)),
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_onebit.png": Image.new("RGBA", (96, 32), (0, 0, 0, 255)),
+        }
+    )
     img = loader.get_chess_sprites("onebit")
     assert img is not None
     assert img.mode == "RGBA"
@@ -287,10 +299,12 @@ def test_get_chess_sprites_prefers_bmp_over_png_for_same_id():
     How the regression manifests: picking the PNG would return an RGBA image
     instead of the expected 1-bit BMP.
     """
-    loader = _loader_with_stubbed_images({
-        "chesssprites_dup.bmp": Image.new("L", (208, 32), 0),
-        "chesssprites_dup.png": Image.new("RGBA", (96, 32), (0, 0, 0, 255)),
-    })
+    loader = _loader_with_stubbed_images(
+        {
+            "chesssprites_dup.bmp": Image.new("L", (208, 32), 0),
+            "chesssprites_dup.png": Image.new("RGBA", (96, 32), (0, 0, 0, 255)),
+        }
+    )
     img = loader.get_chess_sprites("dup")
     assert img is not None
     assert img.mode == "1"
@@ -299,6 +313,7 @@ def test_get_chess_sprites_prefers_bmp_over_png_for_same_id():
 # ---------------------------------------------------------------------------
 # Per-piece preview: get_chess_piece_preview(name, piece)
 # ---------------------------------------------------------------------------
+
 
 def _sheet_with_dark_square_king():
     """Build a 1-bit sprite sheet distinguishing the two king rows.
@@ -310,8 +325,8 @@ def _sheet_with_dark_square_king():
     """
     sheet = Image.new("1", (208, 48), 1)  # mode '1': 1 == white
     px = sheet.load()
-    for yy in range(16, 32):              # dark-square row
-        for xx in range(192, 208):        # black king column
+    for yy in range(16, 32):  # dark-square row
+        for xx in range(192, 208):  # black king column
             px[xx, yy] = 0  # black
     return sheet
 

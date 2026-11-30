@@ -36,8 +36,7 @@ def _connected_snapshot():
     engine.begin_advertising(3, ["DGT PEGASUS", "Chessnut Air", "MILLENNIUM CHESS"])
     for _ in range(3):
         engine.advertisement_registered()
-    engine.client_connected("ble", emulator="pegasus",
-                            peer={"address": "AA:BB", "name": "Phone"})
+    engine.client_connected("ble", emulator="pegasus", peer={"address": "AA:BB", "name": "Phone"})
     engine.device_connected("AA:BB", "Phone")
     return engine.to_dict()
 
@@ -67,7 +66,9 @@ def test_get_status_merges_engine_snapshot_with_local_radio_and_paired(patched):
     snapshot = _connected_snapshot()
     _set_cached_snapshot(patched, snapshot)
 
-    status = bt.get_status(manager=_FakeManager([{"address": "AA:BB", "name": "Phone", "connected": True}]))
+    status = bt.get_status(
+        manager=_FakeManager([{"address": "AA:BB", "name": "Phone", "connected": True}])
+    )
 
     assert status["enabled"] is True
     assert status["paired"] == [{"address": "AA:BB", "name": "Phone", "connected": True}]
@@ -113,8 +114,11 @@ def test_get_status_adapter_identity_empty_when_disabled(monkeypatch):
     monkeypatch.setattr(bt, "is_enabled", lambda log=None: False)
     _set_cached_snapshot(monkeypatch, _connected_snapshot())
 
-    status = bt.get_status(manager=_FakeManager(
-        [], adapter={"address": "B8:27:EB:11:22:33", "name": "MILLENNIUM CHESS"}))
+    status = bt.get_status(
+        manager=_FakeManager(
+            [], adapter={"address": "B8:27:EB:11:22:33", "name": "MILLENNIUM CHESS"}
+        )
+    )
 
     assert status["enabled"] is False
     assert status["host_name"] == ""
@@ -150,8 +154,11 @@ def test_get_status_without_cached_snapshot_requests_rebroadcast(patched):
             return None
 
     patched.setattr(gb, "get_subscriber", lambda: _Sub())
-    patched.setattr(gb, "request_bt_status_broadcast",
-                    lambda: requested.__setitem__("n", requested["n"] + 1) or True)
+    patched.setattr(
+        gb,
+        "request_bt_status_broadcast",
+        lambda: requested.__setitem__("n", requested["n"] + 1) or True,
+    )
 
     status = bt.get_status(manager=_FakeManager([]))
     assert requested["n"] == 1

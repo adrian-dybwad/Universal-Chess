@@ -11,7 +11,8 @@ It is intentionally independent from GameManager so it can be tested in isolatio
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Tuple
+from collections.abc import Sequence
 
 import chess
 
@@ -188,10 +189,8 @@ def provide_correction_guidance(
 
 
 __all__ = [
-    "compute_state_deltas",
     "check_kings_in_center_from_state",
     "choose_guidance_pair",
+    "compute_state_deltas",
     "provide_correction_guidance",
 ]
-
-

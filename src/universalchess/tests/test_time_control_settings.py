@@ -53,16 +53,19 @@ def test_time_control_field_defaults(attr, default):
     assert settings.to_dict()[attr] == default
 
 
-@pytest.mark.parametrize("attr,value", [
-    ("time_control_preset", "blitz_5_3"),
-    ("tc_custom_base_seconds", 180),
-    ("tc_custom_increment_seconds", 2),
-    ("tc_custom_delay_seconds", 5),
-    ("tc_custom_delay_mode", "bronstein"),
-    ("tc_custom_asymmetric", True),
-    ("tc_custom_black_base_seconds", 60),
-    ("tc_custom_black_increment_seconds", 1),
-])
+@pytest.mark.parametrize(
+    "attr,value",
+    [
+        ("time_control_preset", "blitz_5_3"),
+        ("tc_custom_base_seconds", 180),
+        ("tc_custom_increment_seconds", 2),
+        ("tc_custom_delay_seconds", 5),
+        ("tc_custom_delay_mode", "bronstein"),
+        ("tc_custom_asymmetric", True),
+        ("tc_custom_black_base_seconds", 60),
+        ("tc_custom_black_increment_seconds", 1),
+    ],
+)
 def test_to_dict_round_trips_explicit_value(attr, value):
     """An explicitly set field survives the to_dict() round-trip.
 
@@ -101,16 +104,19 @@ def _faithful_load_section(stored: dict):
     return fake
 
 
-@pytest.mark.parametrize("key,stored,expected", [
-    ("time_control_preset", "rapid_10_5", "rapid_10_5"),
-    ("tc_custom_base_seconds", "180", 180),
-    ("tc_custom_increment_seconds", "2", 2),
-    ("tc_custom_delay_seconds", "5", 5),
-    ("tc_custom_delay_mode", "simple", "simple"),
-    ("tc_custom_asymmetric", "true", True),
-    ("tc_custom_black_base_seconds", "60", 60),
-    ("tc_custom_black_increment_seconds", "1", 1),
-])
+@pytest.mark.parametrize(
+    "key,stored,expected",
+    [
+        ("time_control_preset", "rapid_10_5", "rapid_10_5"),
+        ("tc_custom_base_seconds", "180", 180),
+        ("tc_custom_increment_seconds", "2", 2),
+        ("tc_custom_delay_seconds", "5", 5),
+        ("tc_custom_delay_mode", "simple", "simple"),
+        ("tc_custom_asymmetric", "true", True),
+        ("tc_custom_black_base_seconds", "60", 60),
+        ("tc_custom_black_increment_seconds", "1", 1),
+    ],
+)
 def test_load_reads_stored_time_control_field(monkeypatch, key, stored, expected):
     """load() surfaces a persisted value (int/bool coerced) with empty caller defaults.
 
@@ -200,8 +206,7 @@ def test_untimed_is_reachable_only_via_the_untimed_preset():
     stops resolving to an untimed control (is_timed True), leaving no way to play
     without a clock.
     """
-    settings = GameSettings(section="game", time_control_preset="untimed",
-                            time_control=5)
+    settings = GameSettings(section="game", time_control_preset="untimed", time_control=5)
     tc = build_time_control(settings)
     assert tc.is_timed is False
     assert tc.describe() == "Untimed"

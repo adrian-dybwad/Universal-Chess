@@ -36,12 +36,8 @@ def make_broadcast_service(monkeypatch):
     monkeypatch.setattr(svc, "broadcast_game_state", lambda **kw: calls.append(kw) or True)
     monkeypatch.setattr(svc, "get_players_state", lambda: players)
     monkeypatch.setattr(svc, "write_fen_log", lambda fen: None)
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.get_pending_move", lambda: None
-    )
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.set_pending_move", lambda v: None
-    )
+    monkeypatch.setattr("universalchess.services.game_broadcast.get_pending_move", lambda: None)
+    monkeypatch.setattr("universalchess.services.game_broadcast.set_pending_move", lambda v: None)
 
     state = ChessGameState()
     monkeypatch.setattr(svc, "get_game_state", lambda: state)

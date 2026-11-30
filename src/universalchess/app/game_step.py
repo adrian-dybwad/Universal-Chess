@@ -82,6 +82,7 @@ def claim_game_step(pending: PendingWork) -> GameStep:
 
     Returns:
         The action to perform, or :attr:`GameAction.IDLE` when nothing is waiting.
+
     """
     for slot_name, action in _PRIORITY:
         slot = getattr(pending, slot_name)

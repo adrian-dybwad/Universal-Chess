@@ -18,7 +18,10 @@ class TestStarIcon(unittest.TestCase):
         mock_draw = MagicMock()
 
         widget = IconButtonWidget(
-            0, 0, 128, 64,
+            0,
+            0,
+            128,
+            64,
             update_callback=lambda *a, **k: None,
             key="led_brightness",
             label="LED: 5",
@@ -30,12 +33,11 @@ class TestStarIcon(unittest.TestCase):
         widget._draw_star_icon(mock_draw, x=32, y=32, size=45, line_color=0)
 
         # Verify polygon was called (star is drawn with outline and fill)
-        self.assertGreaterEqual(mock_draw.polygon.call_count, 1, 
-                                 "polygon should be called at least once")
-        
+        self.assertGreaterEqual(
+            mock_draw.polygon.call_count, 1, "polygon should be called at least once"
+        )
+
         # Check the first call has 10 vertices (5-pointed star has 5 outer + 5 inner)
         first_call = mock_draw.polygon.call_args_list[0]
         points = first_call[0][0]  # First positional arg is the points list
         self.assertEqual(len(points), 10, "Star should have 10 vertices")
-
-

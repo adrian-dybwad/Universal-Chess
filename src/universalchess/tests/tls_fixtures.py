@@ -48,9 +48,7 @@ def write_legacy_ca(ssl_dir: Path, *, cn: str = LEGACY_TEST_CA_CN):
             ),
             critical=True,
         )
-        .add_extension(
-            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
-        )
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
         .sign(key, hashes.SHA256())
     )
     (ssl_dir / tls_legacy.LEGACY_CA_CERT_FILENAME).write_bytes(

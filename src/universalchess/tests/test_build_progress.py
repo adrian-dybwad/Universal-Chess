@@ -41,8 +41,15 @@ _MAIA_CEILING_SECONDS = 14400
 # and clang compiles in-process rather than forking a named cc1plus child (so no
 # per-unit backend is ever visible). Real shape, one file per invocation.
 _MAIA_NINJA_CLANG_ARGS = (
-    "clang++", "-Isrc", "-fdiagnostics-color=always", "-O3", "-DNDEBUG",
-    "-o", "src/chess/board.cc.o", "-c", "../../src/chess/board.cc",
+    "clang++",
+    "-Isrc",
+    "-fdiagnostics-color=always",
+    "-O3",
+    "-DNDEBUG",
+    "-o",
+    "src/chess/board.cc.o",
+    "-c",
+    "../../src/chess/board.cc",
 )
 # The number of ninja edges a clean lc0 build reports on the board, which is the
 # denominator build-maia.sh persists across resumes.
@@ -86,26 +93,69 @@ _CRATE_MODULE_FILES = 12
 # approximation missed the internal dump flags below and double-counted every unit:
 # a 32-file build reported 65 units on the board.
 _REAL_DRIVER_ARGS = (
-    "g++", "-s", "-lm", "-Wl,--no-as-needed", "-latomic", "-g", "-w",
-    "-Wfatal-errors", "-pipe", "-DNDEBUG", "-O3", "-fno-rtti", "-finline-functions",
-    "-fprefetch-loop-arrays", "-DBOOKPATH=/usr/share/rodentIV", "-std=c++14",
+    "g++",
+    "-s",
+    "-lm",
+    "-Wl,--no-as-needed",
+    "-latomic",
+    "-g",
+    "-w",
+    "-Wfatal-errors",
+    "-pipe",
+    "-DNDEBUG",
+    "-O3",
+    "-fno-rtti",
+    "-finline-functions",
+    "-fprefetch-loop-arrays",
+    "-DBOOKPATH=/usr/share/rodentIV",
+    "-std=c++14",
     # The shell expands src/*.cpp before g++ sees it, so the inputs arrive listed.
-    "src/eval.cpp", "src/search.cpp", "src/uci.cpp",
-    "-o", "../rodentIV",
+    "src/eval.cpp",
+    "src/search.cpp",
+    "src/uci.cpp",
+    "-o",
+    "../rodentIV",
 )
 _REAL_BACKEND_ARGS = (
-    "/usr/libexec/gcc/arm-linux-gnueabihf/14/cc1plus", "-quiet",
-    "-imultilib", ".", "-imultiarch", "arm-linux-gnueabihf", "-D_GNU_SOURCE",
-    "-D", "NDEBUG", "-D", "BOOKPATH=/usr/share/rodentIV",
+    "/usr/libexec/gcc/arm-linux-gnueabihf/14/cc1plus",
+    "-quiet",
+    "-imultilib",
+    ".",
+    "-imultiarch",
+    "arm-linux-gnueabihf",
+    "-D_GNU_SOURCE",
+    "-D",
+    "NDEBUG",
+    "-D",
+    "BOOKPATH=/usr/share/rodentIV",
     "src/eval.cpp",
-    "-D_TIME_BITS=64", "-D_FILE_OFFSET_BITS=64", "-quiet",
+    "-D_TIME_BITS=64",
+    "-D_FILE_OFFSET_BITS=64",
+    "-quiet",
     # These three are why a naive parse over-counts: -dumpbase names the same unit
     # again without its directory, and -dumpbase-ext's value is a bare extension
     # that a suffix test reads as a filename.
-    "-dumpdir", "../rodentIV-", "-dumpbase", "eval.cpp", "-dumpbase-ext", ".cpp",
-    "-mfloat-abi=hard", "-mtls-dialect=gnu", "-marm", "-mlibarch=armv6+fp",
-    "-march=armv6+fp", "-g", "-O3", "-Wfatal-errors", "-w", "-std=c++14",
-    "-fno-rtti", "-finline-functions", "-fprefetch-loop-arrays", "-o", "-",
+    "-dumpdir",
+    "../rodentIV-",
+    "-dumpbase",
+    "eval.cpp",
+    "-dumpbase-ext",
+    ".cpp",
+    "-mfloat-abi=hard",
+    "-mtls-dialect=gnu",
+    "-marm",
+    "-mlibarch=armv6+fp",
+    "-march=armv6+fp",
+    "-g",
+    "-O3",
+    "-Wfatal-errors",
+    "-w",
+    "-std=c++14",
+    "-fno-rtti",
+    "-finline-functions",
+    "-fprefetch-loop-arrays",
+    "-o",
+    "-",
 )
 
 
@@ -124,7 +174,11 @@ def _write_sources(root: Path, sizes: dict) -> None:
 def _driver(units, *, pid=_DRIVER_PID, ppid=_BUILD_PID, cpu_ticks=1, cwd=None) -> ProcessInfo:
     """A g++ driver process naming every input, as a single-invocation build does."""
     return ProcessInfo(
-        pid=pid, ppid=ppid, comm="g++", cpu_ticks=cpu_ticks, cwd=cwd,
+        pid=pid,
+        ppid=ppid,
+        comm="g++",
+        cpu_ticks=cpu_ticks,
+        cwd=cwd,
         args=("g++", "-O3", "-c", *units, "-o", "engine"),
     )
 
@@ -156,11 +210,21 @@ def _rustc(crate_name, crate_root, **fields) -> ProcessInfo:
     return ProcessInfo(
         comm="rustc",
         args=(
-            "rustc", "--crate-name", crate_name, "--edition=2024", crate_root,
-            "--error-format=json", "--crate-type", "lib",
-            "--emit=dep-info,metadata,link", "-C", "opt-level=3",
-            "--out-dir", "/build/target/release/deps",
-            "-L", "dependency=/build/target/release/deps",
+            "rustc",
+            "--crate-name",
+            crate_name,
+            "--edition=2024",
+            crate_root,
+            "--error-format=json",
+            "--crate-type",
+            "lib",
+            "--emit=dep-info,metadata,link",
+            "-C",
+            "opt-level=3",
+            "--out-dir",
+            "/build/target/release/deps",
+            "-L",
+            "dependency=/build/target/release/deps",
         ),
         **{**defaults, **fields},
     )
@@ -169,16 +233,16 @@ def _rustc(crate_name, crate_root, **fields) -> ProcessInfo:
 def _write_cargo_lock(root: Path, package_count: int) -> None:
     """Write a Cargo.lock naming ``package_count`` resolved packages."""
     entries = "\n".join(
-        f'[[package]]\nname = "crate{index}"\nversion = "1.0.0"\n'
-        for index in range(package_count)
+        f'[[package]]\nname = "crate{index}"\nversion = "1.0.0"\n' for index in range(package_count)
     )
-    (root / "Cargo.lock").write_text(f'version = 4\n\n{entries}', encoding="utf-8")
+    (root / "Cargo.lock").write_text(f"version = 4\n\n{entries}", encoding="utf-8")
 
 
 def _table(*processes) -> dict:
     """A process table keyed by pid, including the build's own shell."""
-    root = ProcessInfo(pid=_BUILD_PID, ppid=1, comm="sh", cpu_ticks=1,
-                       args=("/bin/sh", "-c", "make"))
+    root = ProcessInfo(
+        pid=_BUILD_PID, ppid=1, comm="sh", cpu_ticks=1, args=("/bin/sh", "-c", "make")
+    )
     return {process.pid: process for process in (root, *processes)}
 
 
@@ -223,14 +287,20 @@ class TestCurrentUnitDuration:
         """
         tracker = _tracker(Path("/src"), started_at=0.0)
         driver = _driver(["eval.cpp", "search.cpp"], pid=_BUILD_PID, ppid=0)
-        tracker.record({
-            _BUILD_PID: driver,
-            _BACKEND_PID: _backend("eval.cpp", ppid=_BUILD_PID),
-        }, 10.0)
-        tracker.record({
-            _BUILD_PID: driver,
-            _BACKEND_PID: _backend("search.cpp", ppid=_BUILD_PID),
-        }, 50.0)
+        tracker.record(
+            {
+                _BUILD_PID: driver,
+                _BACKEND_PID: _backend("eval.cpp", ppid=_BUILD_PID),
+            },
+            10.0,
+        )
+        tracker.record(
+            {
+                _BUILD_PID: driver,
+                _BACKEND_PID: _backend("search.cpp", ppid=_BUILD_PID),
+            },
+            50.0,
+        )
 
         progress = tracker.progress(60.0)
         assert progress.current_unit == "search.cpp"
@@ -247,12 +317,18 @@ class TestCurrentUnitDuration:
         whose modules cannot be seen.
         """
         tracker = _tracker(Path("/src"), started_at=0.0)
-        tracker.record({
-            _BUILD_PID: ProcessInfo(
-                pid=_BUILD_PID, ppid=0, comm="ninja",
-                args=("ninja", "-C", "build"), cpu_ticks=1,
-            ),
-        }, 10.0)
+        tracker.record(
+            {
+                _BUILD_PID: ProcessInfo(
+                    pid=_BUILD_PID,
+                    ppid=0,
+                    comm="ninja",
+                    args=("ninja", "-C", "build"),
+                    cpu_ticks=1,
+                ),
+            },
+            10.0,
+        )
 
         assert tracker.progress(10.0).current_unit_seconds is None
 
@@ -277,7 +353,10 @@ class TestUnobservableToolchain:
         """
         tracker = _tracker(tmp_path)
         compile_step = ProcessInfo(
-            pid=_DRIVER_PID, ppid=_BUILD_PID, comm="clang++", cpu_ticks=1,
+            pid=_DRIVER_PID,
+            ppid=_BUILD_PID,
+            comm="clang++",
+            cpu_ticks=1,
             args=_MAIA_NINJA_CLANG_ARGS,
         )
         tracker.record(_table(compile_step), now=1.0)
@@ -302,10 +381,15 @@ class TestUnobservableToolchain:
         tracker = _tracker(tmp_path, started_at=0.0)
         for tick, now in ((1, 1.0), (2, 2.0)):
             tracker.record(
-                _table(ProcessInfo(
-                    pid=_DRIVER_PID, ppid=_BUILD_PID, comm="clang++",
-                    cpu_ticks=tick, args=_MAIA_NINJA_CLANG_ARGS,
-                )),
+                _table(
+                    ProcessInfo(
+                        pid=_DRIVER_PID,
+                        ppid=_BUILD_PID,
+                        comm="clang++",
+                        cpu_ticks=tick,
+                        args=_MAIA_NINJA_CLANG_ARGS,
+                    )
+                ),
                 now=now,
             )
 
@@ -386,12 +470,15 @@ class TestBuildReportReader:
 
         assert reader.progress().units_finished == 200
 
-    @pytest.mark.parametrize("line", [
-        "UC_BUILD_PROGRESS units=5/0",
-        "UC_BUILD_PROGRESS units=notanumber/259",
-        "UC_BUILD_PROGRESS units=",
-        "UC_BUILD_PROGRESS",
-    ])
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "UC_BUILD_PROGRESS units=5/0",
+            "UC_BUILD_PROGRESS units=notanumber/259",
+            "UC_BUILD_PROGRESS units=",
+            "UC_BUILD_PROGRESS",
+        ],
+    )
     def test_malformed_reports_yield_no_fraction(self, line):
         """A malformed or zero-total report is discarded, never divided by.
 
@@ -451,7 +538,8 @@ class TestTotalForOneFileAtATimeBuilds:
         # One backend, compiling a bare filename from inside src -- exactly what
         # `cd src && make` produces.
         tracker.record(
-            _table(_backend("unit0.cpp", ppid=_BUILD_PID, cwd=str(tmp_path / "src"))), now=1.0,
+            _table(_backend("unit0.cpp", ppid=_BUILD_PID, cwd=str(tmp_path / "src"))),
+            now=1.0,
         )
 
         assert tracker.progress(now=1.0).units_total == 6
@@ -473,15 +561,14 @@ class TestTotalForOneFileAtATimeBuilds:
         totals = []
         for index in range(3):
             tracker.record(
-                _table(_backend(f"unit{index}.cpp", ppid=_BUILD_PID, cwd=source_dir)), now=float(index),
+                _table(_backend(f"unit{index}.cpp", ppid=_BUILD_PID, cwd=source_dir)),
+                now=float(index),
             )
             totals.append(tracker.progress(now=float(index)).units_total)
 
         assert totals == [6, 6, 6]
 
-    def test_seen_units_still_floor_the_total_when_the_directory_is_unreadable(
-        self, tmp_path
-    ):
+    def test_seen_units_still_floor_the_total_when_the_directory_is_unreadable(self, tmp_path):
         """An uncountable source directory degrades rather than reporting nonsense.
 
         Why this test exists: generated sources and out-of-tree layouts do exist,
@@ -495,8 +582,7 @@ class TestTotalForOneFileAtATimeBuilds:
         tracker = _tracker(tmp_path)
 
         tracker.record(
-            _table(_backend("unit0.cpp", ppid=_BUILD_PID,
-                     cwd=str(tmp_path / "does-not-exist"))),
+            _table(_backend("unit0.cpp", ppid=_BUILD_PID, cwd=str(tmp_path / "does-not-exist"))),
             now=1.0,
         )
 
@@ -522,9 +608,7 @@ class TestRustCrateUnits:
                 now=at + offset,
             )
 
-    def test_the_denominator_is_the_locked_crate_count_not_the_module_count(
-        self, tmp_path
-    ):
+    def test_the_denominator_is_the_locked_crate_count_not_the_module_count(self, tmp_path):
         """The total counts crates to compile, not files in a crate's directory.
 
         Why this test exists: the denominator drives both the bar and the
@@ -540,22 +624,27 @@ class TestRustCrateUnits:
         """
         _write_cargo_lock(tmp_path, _RECKLESS_LOCKED_PACKAGES)
         for crate in ("bindgen", "syn"):
-            _write_sources(tmp_path, {
-                f"registry/{crate}/src/module{index}.rs": 500
-                for index in range(_CRATE_MODULE_FILES)
-            })
+            _write_sources(
+                tmp_path,
+                {
+                    f"registry/{crate}/src/module{index}.rs": 500
+                    for index in range(_CRATE_MODULE_FILES)
+                },
+            )
         tracker = _tracker(tmp_path)
 
-        self._record_crates(tracker, [
-            ("bindgen", str(tmp_path / "registry/bindgen/src/lib.rs")),
-            ("syn", str(tmp_path / "registry/syn/src/lib.rs")),
-        ], root=tmp_path)
+        self._record_crates(
+            tracker,
+            [
+                ("bindgen", str(tmp_path / "registry/bindgen/src/lib.rs")),
+                ("syn", str(tmp_path / "registry/syn/src/lib.rs")),
+            ],
+            root=tmp_path,
+        )
 
         assert tracker.progress(now=3.0).units_total == _RECKLESS_LOCKED_PACKAGES
 
-    def test_crates_seen_still_floor_the_total_when_the_lockfile_understates_it(
-        self, tmp_path
-    ):
+    def test_crates_seen_still_floor_the_total_when_the_lockfile_understates_it(self, tmp_path):
         """The total never drops below the crates already compiled.
 
         Why this test exists: Cargo.lock is the resolved graph, not the build
@@ -572,11 +661,15 @@ class TestRustCrateUnits:
         _write_cargo_lock(tmp_path, 2)
         tracker = _tracker(tmp_path)
 
-        self._record_crates(tracker, [
-            ("libc", "/registry/libc/src/lib.rs"),
-            ("cc", "/registry/cc/src/lib.rs"),
-            ("reckless", "src/main.rs"),
-        ], root=tmp_path)
+        self._record_crates(
+            tracker,
+            [
+                ("libc", "/registry/libc/src/lib.rs"),
+                ("cc", "/registry/cc/src/lib.rs"),
+                ("reckless", "src/main.rs"),
+            ],
+            root=tmp_path,
+        )
 
         progress = tracker.progress(now=4.0)
         assert progress.units_total == 3
@@ -597,7 +690,8 @@ class TestRustCrateUnits:
         tracker = _tracker(tmp_path)
 
         self._record_crates(
-            tracker, [("regex_automata", "/registry/regex-automata/src/lib.rs")],
+            tracker,
+            [("regex_automata", "/registry/regex-automata/src/lib.rs")],
             root=tmp_path,
         )
 
@@ -619,11 +713,15 @@ class TestRustCrateUnits:
         _write_cargo_lock(tmp_path, 4)
         tracker = _tracker(tmp_path)
 
-        self._record_crates(tracker, [
-            ("build_script_build", "/registry/libc/build.rs"),
-            ("build_script_build", "/registry/clang-sys/build.rs"),
-            ("libc", "/registry/libc/src/lib.rs"),
-        ], root=tmp_path)
+        self._record_crates(
+            tracker,
+            [
+                ("build_script_build", "/registry/libc/build.rs"),
+                ("build_script_build", "/registry/clang-sys/build.rs"),
+                ("libc", "/registry/libc/src/lib.rs"),
+            ],
+            root=tmp_path,
+        )
 
         assert tracker.progress(now=4.0).units_finished == 2
 
@@ -643,16 +741,18 @@ class TestRustCrateUnits:
         _write_sources(tmp_path, {"tiny/src/lib.rs": 100, "huge/src/lib.rs": 10_000})
         tracker = _tracker(tmp_path)
 
-        self._record_crates(tracker, [
-            ("tiny", str(tmp_path / "tiny/src/lib.rs")),
-            ("huge", str(tmp_path / "huge/src/lib.rs")),
-        ], root=tmp_path)
+        self._record_crates(
+            tracker,
+            [
+                ("tiny", str(tmp_path / "tiny/src/lib.rs")),
+                ("huge", str(tmp_path / "huge/src/lib.rs")),
+            ],
+            root=tmp_path,
+        )
 
         assert tracker.progress(now=3.0).fraction == pytest.approx(0.5)
 
-    def test_a_rust_build_without_a_lockfile_falls_back_to_the_crates_seen(
-        self, tmp_path
-    ):
+    def test_a_rust_build_without_a_lockfile_falls_back_to_the_crates_seen(self, tmp_path):
         """An unreadable lockfile costs the denominator, not the whole reading.
 
         Why this test exists: ``rustc`` can be driven without cargo, and a clone
@@ -666,7 +766,9 @@ class TestRustCrateUnits:
         tracker = _tracker(tmp_path)
 
         self._record_crates(
-            tracker, [("libc", "/registry/libc/src/lib.rs")], root=tmp_path,
+            tracker,
+            [("libc", "/registry/libc/src/lib.rs")],
+            root=tmp_path,
         )
 
         progress = tracker.progress(now=2.0)
@@ -864,7 +966,10 @@ class TestRealCommandLines:
         """
         tracker = _tracker(tmp_path)
         backend = ProcessInfo(
-            pid=_BACKEND_PID, ppid=_BUILD_PID, comm="cc1plus", cpu_ticks=1,
+            pid=_BACKEND_PID,
+            ppid=_BUILD_PID,
+            comm="cc1plus",
+            cpu_ticks=1,
             args=_REAL_BACKEND_ARGS,
         )
         tracker.record(_table(backend), now=1.0)
@@ -888,7 +993,10 @@ class TestRealCommandLines:
         """
         tracker = _tracker(tmp_path)
         driver = ProcessInfo(
-            pid=_DRIVER_PID, ppid=_BUILD_PID, comm="g++", cpu_ticks=1,
+            pid=_DRIVER_PID,
+            ppid=_BUILD_PID,
+            comm="g++",
+            cpu_ticks=1,
             args=_REAL_DRIVER_ARGS,
         )
         tracker.record(_table(driver), now=1.0)
@@ -911,10 +1019,20 @@ class TestRealCommandLines:
         tracker = _tracker(tmp_path)
         tracker.record(
             _table(
-                ProcessInfo(pid=_DRIVER_PID, ppid=_BUILD_PID, comm="g++",
-                            cpu_ticks=1, args=_REAL_DRIVER_ARGS),
-                ProcessInfo(pid=_BACKEND_PID, ppid=_DRIVER_PID, comm="cc1plus",
-                            cpu_ticks=1, args=_REAL_BACKEND_ARGS),
+                ProcessInfo(
+                    pid=_DRIVER_PID,
+                    ppid=_BUILD_PID,
+                    comm="g++",
+                    cpu_ticks=1,
+                    args=_REAL_DRIVER_ARGS,
+                ),
+                ProcessInfo(
+                    pid=_BACKEND_PID,
+                    ppid=_DRIVER_PID,
+                    comm="cc1plus",
+                    cpu_ticks=1,
+                    args=_REAL_BACKEND_ARGS,
+                ),
             ),
             now=1.0,
         )
@@ -961,18 +1079,19 @@ class TestUnitDiscovery:
         build looks hung.
         """
         tracker = _tracker(tmp_path)
-        tracker.record(
-            _table(_driver(_RODENT_UNITS), _backend(_RODENT_UNITS[4])), now=1.0
-        )
+        tracker.record(_table(_driver(_RODENT_UNITS), _backend(_RODENT_UNITS[4])), now=1.0)
 
         assert tracker.progress(now=1.0).current_unit == _RODENT_UNITS[4]
 
-    @pytest.mark.parametrize(("comm", "unit"), [
-        ("cc1plus", "src/search.cpp"),   # C++ (Rodent IV, Ethereal)
-        ("cc1", "src/uci.c"),            # C (Claudia, CT800)
-        ("rustc", "src/main.rs"),        # Rust (Reckless)
-        ("compile", "engine/search.go"),  # Go (Zahak)
-    ])
+    @pytest.mark.parametrize(
+        ("comm", "unit"),
+        [
+            ("cc1plus", "src/search.cpp"),  # C++ (Rodent IV, Ethereal)
+            ("cc1", "src/uci.c"),  # C (Claudia, CT800)
+            ("rustc", "src/main.rs"),  # Rust (Reckless)
+            ("compile", "engine/search.go"),  # Go (Zahak)
+        ],
+    )
     def test_recognizes_each_toolchain_the_catalog_builds_with(self, tmp_path, comm, unit):
         """Every compiler the engine catalog uses must be observable.
 
@@ -1111,9 +1230,7 @@ class TestFraction:
         units = [*_CT800_SMALL_UNITS, _CT800_DOMINANT_UNIT]
 
         tracker = _tracker(tmp_path)
-        tracker.record(
-            _table(_driver(units), _backend(_CT800_DOMINANT_UNIT, comm="cc1")), now=60.0
-        )
+        tracker.record(_table(_driver(units), _backend(_CT800_DOMINANT_UNIT, comm="cc1")), now=60.0)
 
         progress = tracker.progress(now=60.0)
         assert progress.units_finished == len(_CT800_SMALL_UNITS)
@@ -1143,8 +1260,9 @@ class TestFraction:
         build_root = tmp_path / "rodentIV"
         compiler_cwd = build_root / "sources"
         units = [*_CT800_SMALL_UNITS, _CT800_DOMINANT_UNIT]
-        _write_sources(compiler_cwd, {**_CT800_SMALL_UNITS,
-                                      _CT800_DOMINANT_UNIT: _CT800_DOMINANT_BYTES})
+        _write_sources(
+            compiler_cwd, {**_CT800_SMALL_UNITS, _CT800_DOMINANT_UNIT: _CT800_DOMINANT_BYTES}
+        )
 
         # The tracker is given the clone root, as the installer does; the processes
         # report the subdirectory they actually run in.
@@ -1356,9 +1474,7 @@ class TestLiveness:
         """
         unit = _CT800_DOMINANT_UNIT
         tracker = _tracker(tmp_path)
-        tracker.record(
-            _table(_backend(unit, comm="cc1", ppid=_BUILD_PID, cpu_ticks=500)), now=10.0
-        )
+        tracker.record(_table(_backend(unit, comm="cc1", ppid=_BUILD_PID, cpu_ticks=500)), now=10.0)
         first = tracker.last_activity_at
 
         # Same unit, no output, but the compiler has consumed more CPU.

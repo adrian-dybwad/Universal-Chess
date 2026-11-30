@@ -39,50 +39,32 @@ def painted_display(*, timed: bool, show_clock: bool):
     )
     panel = MagicMock()
     clock = MagicMock()
-    spec = (
-        TimeControl.sudden_death_minutes(5)
-        if timed
-        else TimeControl.sudden_death_minutes(0)
-    )
+    spec = TimeControl.sudden_death_minutes(5) if timed else TimeControl.sudden_death_minutes(0)
 
     import universalchess.managers.display as display_module
     from universalchess.managers.display import DisplayManager
 
     with ExitStack() as stack:
         stack.enter_context(patch.object(display_module, "_load_widgets"))
+        stack.enter_context(patch.object(display_module, "get_chess_game", return_value=fake_game))
         stack.enter_context(
-            patch.object(display_module, "get_chess_game", return_value=fake_game)
+            patch.object(display_module, "get_chess_clock_service", return_value=service)
         )
-        stack.enter_context(
-            patch.object(
-                display_module, "get_chess_clock_service", return_value=service
-            )
-        )
-        stack.enter_context(
-            patch.object(display_module.board, "display_manager", panel)
-        )
+        stack.enter_context(patch.object(display_module.board, "display_manager", panel))
         stack.enter_context(
             patch.object(display_module, "_ChessBoardWidget", return_value=MagicMock())
         )
+        stack.enter_context(patch.object(display_module, "_ChessClockWidget", return_value=clock))
         stack.enter_context(
-            patch.object(display_module, "_ChessClockWidget", return_value=clock)
-        )
-        stack.enter_context(
-            patch.object(
-                display_module, "_GameAnalysisWidget", return_value=MagicMock()
-            )
+            patch.object(display_module, "_GameAnalysisWidget", return_value=MagicMock())
         )
         stack.enter_context(
             patch.object(display_module, "_MoveListWidget", return_value=MagicMock())
         )
         stack.enter_context(
-            patch.object(
-                display_module, "_CoachTextWidget", return_value=MagicMock()
-            )
+            patch.object(display_module, "_CoachTextWidget", return_value=MagicMock())
         )
-        stack.enter_context(
-            patch.object(display_module, "_AlertWidget", return_value=MagicMock())
-        )
+        stack.enter_context(patch.object(display_module, "_AlertWidget", return_value=MagicMock()))
         stack.enter_context(
             patch.object(display_module, "_GameOverWidget", return_value=MagicMock())
         )
@@ -120,7 +102,5 @@ def test_untimed_game_omits_clock_when_show_clock_is_off():
     longer frees the band for an untimed game.
     """
     with painted_display(timed=False, show_clock=False) as (panel, clock):
-        assert all(
-            call.args[0] is not clock for call in panel.add_widget.call_args_list
-        )
+        assert all(call.args[0] is not clock for call in panel.add_widget.call_args_list)
         clock.hide.assert_not_called()

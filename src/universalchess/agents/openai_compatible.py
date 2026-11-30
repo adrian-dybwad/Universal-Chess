@@ -121,4 +121,4 @@ class OpenAICompatibleAgent(Agent):
         return sorted(filtered or model_ids)
 
 
-__all__ = ["OpenAICompatibleAgent", "NON_CHAT_MODEL_KEYWORDS"]
+__all__ = ["NON_CHAT_MODEL_KEYWORDS", "OpenAICompatibleAgent"]

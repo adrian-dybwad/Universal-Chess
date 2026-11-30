@@ -43,9 +43,7 @@ def test_decodes_single_led_set_frame():
     # intensity/square or no command at all.
     decoder = LedCommandDecoder()
     commands = decoder.feed(_led_set(intensity=7, squares=[56], speed=3, repeat=0))
-    assert commands == [
-        LedCommand(off=False, intensity=7, speed=3, repeat=0, squares=[56])
-    ]
+    assert commands == [LedCommand(off=False, intensity=7, speed=3, repeat=0, squares=[56])]
 
 
 def test_decodes_captured_frame_from_hardware_log():
@@ -54,27 +52,21 @@ def test_decodes_captured_frame_from_hardware_log():
     # our own builder. Failure means the framing/offset assumptions drifted.
     raw = bytes.fromhex("b0 00 0b 3e 5e 05 03 00 01 38 18".replace(" ", ""))
     commands = LedCommandDecoder().feed(raw)
-    assert commands == [
-        LedCommand(off=False, intensity=1, speed=3, repeat=0, squares=[0x38])
-    ]
+    assert commands == [LedCommand(off=False, intensity=1, speed=3, repeat=0, squares=[0x38])]
 
 
 def test_decodes_led_off_frame():
     # The off command (sub 0x00) must be distinguished from a set with intensity
     # 0; conflating them would misreport "off" as "intensity 0" and vice versa.
     commands = LedCommandDecoder().feed(_led_off())
-    assert commands == [
-        LedCommand(off=True, intensity=None, speed=None, repeat=None, squares=[])
-    ]
+    assert commands == [LedCommand(off=True, intensity=None, speed=None, repeat=None, squares=[])]
 
 
 def test_decodes_multi_square_set_frame():
     # A from/to move indication lights two squares in one frame; both must be
     # captured. A regression that reads only the first square would drop the "to".
     commands = LedCommandDecoder().feed(_led_set(intensity=5, squares=[0, 63]))
-    assert commands == [
-        LedCommand(off=False, intensity=5, speed=3, repeat=0, squares=[0, 63])
-    ]
+    assert commands == [LedCommand(off=False, intensity=5, speed=3, repeat=0, squares=[0, 63])]
 
 
 def test_decodes_frame_split_across_two_feeds():
@@ -94,9 +86,7 @@ def test_resyncs_past_garbage_prefix():
     # regression here loses the first command after any noise.
     frame = _led_set(intensity=4, squares=[10])
     commands = LedCommandDecoder().feed(b"\xff\x00\x99" + frame)
-    assert commands == [
-        LedCommand(off=False, intensity=4, speed=3, repeat=0, squares=[10])
-    ]
+    assert commands == [LedCommand(off=False, intensity=4, speed=3, repeat=0, squares=[10])]
 
 
 def test_bad_checksum_frame_is_dropped_then_recovers():
@@ -108,9 +98,7 @@ def test_bad_checksum_frame_is_dropped_then_recovers():
     bad[-1] ^= 0xFF  # break the checksum
     good = _led_set(intensity=2, squares=[2])
     commands = LedCommandDecoder().feed(bytes(bad) + good)
-    assert commands == [
-        LedCommand(off=False, intensity=2, speed=3, repeat=0, squares=[2])
-    ]
+    assert commands == [LedCommand(off=False, intensity=2, speed=3, repeat=0, squares=[2])]
 
 
 def test_non_led_frame_is_consumed_without_emitting():
@@ -121,9 +109,7 @@ def test_non_led_frame_is_consumed_without_emitting():
     poll = _frame(0x83, bytes((0x00,)))  # a non-LED command frame
     led = _led_set(intensity=6, squares=[33])
     commands = LedCommandDecoder().feed(poll + led)
-    assert commands == [
-        LedCommand(off=False, intensity=6, speed=3, repeat=0, squares=[33])
-    ]
+    assert commands == [LedCommand(off=False, intensity=6, speed=3, repeat=0, squares=[33])]
 
 
 def test_non_led_0xb0_payload_does_not_fabricate_command():

@@ -182,7 +182,11 @@ def compute_percent(state: InstallState, now: float) -> int:
             # estimate that pinned the bar at this band's ceiling mid-build.
             fraction = _clamp(state.build_fraction, 0.0, 1.0)
             return int(start + (end - start) * fraction)
-        estimated = state.estimated_seconds if state.estimated_seconds > 0 else _DEFAULT_BUILD_ESTIMATE_SECONDS
+        estimated = (
+            state.estimated_seconds
+            if state.estimated_seconds > 0
+            else _DEFAULT_BUILD_ESTIMATE_SECONDS
+        )
         elapsed = max(0.0, now - state.stage_started_at)
         fraction = _clamp(elapsed / estimated, 0.0, 1.0)
         return int(start + (end - start) * fraction)
@@ -203,8 +207,9 @@ class InstallStateStore:
         self._state: Optional[InstallState] = None
 
     # -- mutation -----------------------------------------------------------
-    def start(self, engine: str, display_name: str, estimated_seconds: float,
-              ref: Optional[str] = None) -> InstallState:
+    def start(
+        self, engine: str, display_name: str, estimated_seconds: float, ref: Optional[str] = None
+    ) -> InstallState:
         """Begin tracking a new install (active, stage STARTING) and persist it.
 
         ``ref`` is the resolved git ref being built, recorded so a stop or a
@@ -232,11 +237,15 @@ class InstallStateStore:
             self._save_locked()
             return self._state
 
-    def update(self, stage: InstallStage, message: str,
-               download_fraction: Optional[float] = None,
-               build_fraction: Optional[float] = None,
-               build_eta_seconds: Optional[int] = None,
-               deps_fraction: Optional[float] = None) -> None:
+    def update(
+        self,
+        stage: InstallStage,
+        message: str,
+        download_fraction: Optional[float] = None,
+        build_fraction: Optional[float] = None,
+        build_eta_seconds: Optional[int] = None,
+        deps_fraction: Optional[float] = None,
+    ) -> None:
         """Record a progress update from the install thread and persist it.
 
         Resets the per-stage clock whenever the stage changes so the build creep
@@ -297,10 +306,14 @@ class InstallStateStore:
             self._state.stage = InstallStage.COMPLETED if success else InstallStage.FAILED
             self._state.active = False
             self._state.message = (
-                f"{self._state.display_name} installed successfully" if success
+                f"{self._state.display_name} installed successfully"
+                if success
                 else (error or "Installation failed")
             )
-            self._state.result = {"success": success, "error": None if success else (error or "Installation failed")}
+            self._state.result = {
+                "success": success,
+                "error": None if success else (error or "Installation failed"),
+            }
             self._state.updated_at = now
             self._save_locked()
 
@@ -462,7 +475,7 @@ class InstallStateStore:
         if not self._path.is_file():
             return None
         try:
-            with open(self._path, "r", encoding="utf-8") as f:
+            with open(self._path, encoding="utf-8") as f:
                 data = json.load(f)
             data["stage"] = InstallStage(data["stage"])
             return InstallState(**data)

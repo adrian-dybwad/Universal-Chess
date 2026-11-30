@@ -1,6 +1,4 @@
-"""
-Clock widget displaying current time.
-"""
+"""Clock widget displaying current time."""
 
 from PIL import Image, ImageDraw, ImageFont
 from datetime import datetime
@@ -15,15 +13,24 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
 class ClockWidget(Widget):
     """Clock widget displaying current time with automatic updates."""
-    
-    def __init__(self, x: int, y: int, width: int, height: int, update_callback,
-                 font_size: int = None, font_path: str = None,
-                 show_seconds: bool = True):
+
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback,
+        font_size: int = None,
+        font_path: str = None,
+        show_seconds: bool = True,
+    ):
         super().__init__(x, y, width, height, update_callback)
         self.show_seconds = show_seconds
         # Set format based on show_seconds
@@ -35,14 +42,14 @@ class ClockWidget(Widget):
         self.font_path = font_path
         self._font = None
         self._load_font()
-        
+
         # Background update thread
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._last_rendered_time: Optional[str] = None
         self._stop_event = threading.Event()
         self._start_update_loop()
-    
+
     def _start_update_loop(self) -> None:
         """Start the background update loop."""
         if self._running:
@@ -50,7 +57,7 @@ class ClockWidget(Widget):
         self._running = True
         self._thread = threading.Thread(target=self._update_loop, name="clock-widget", daemon=True)
         self._thread.start()
-    
+
     def _stop_update_loop(self) -> None:
         """Stop the background update loop."""
         self._running = False
@@ -58,23 +65,23 @@ class ClockWidget(Widget):
         if self._thread:
             self._thread.join(timeout=0.5)
             self._thread = None
-    
+
     def stop(self) -> None:
         """Stop the widget and perform cleanup tasks."""
         self._stop_update_loop()
-    
+
     def _update_loop(self) -> None:
         """Background loop that checks time every 0.1 seconds and triggers updates."""
         while self._running:
             try:
                 now = datetime.now()
                 current_time_str = now.strftime(self.format)
-                
+
                 # Check if time has changed
                 if current_time_str != self._last_rendered_time:
                     self._last_rendered_time = current_time_str
                     self.invalidate_and_update()
-                
+
                 # Sleep for 0.1 seconds using interruptible wait
                 # This allows the thread to stop quickly when requested
                 if not self._stop_event.wait(timeout=0.1):
@@ -85,8 +92,7 @@ class ClockWidget(Widget):
                 # On error, also use interruptible sleep
                 if not self._stop_event.wait(timeout=0.1):
                     self._stop_event.clear()
-    
-    
+
     def _load_font(self):
         """Resolve the clock font via the app-wide ResourceLoader.
 
@@ -105,19 +111,19 @@ class ClockWidget(Widget):
         else:
             self._font = ImageFont.load_default()
         return self._font
-    
+
     def render(self, sprite: Image.Image) -> None:
         """Render current time onto the sprite image."""
         draw = ImageDraw.Draw(sprite)
         now = datetime.now()
         time_str = now.strftime(self.format)
-        
+
         # Update last rendered time
         self._last_rendered_time = time_str
-        
+
         # Use cached font or load it
         if self._font is None:
             self._load_font()
-        
+
         # Sprite is pre-filled white, just draw text
         draw.text((0, -1), time_str, font=self._font, fill=0)

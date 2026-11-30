@@ -96,7 +96,13 @@ def _run(args: list[str], env: dict) -> subprocess.CompletedProcess:
 
 
 def _dry_run(tmp_path: Path, args: list[str]) -> tuple[subprocess.CompletedProcess, list[str]]:
-    env = _env(tmp_path, extra={"UC_OS_UPGRADE_DRY_RUN": "1", "UC_OS_UPGRADE_ACTION_LOG": str(tmp_path / "actions.log")})
+    env = _env(
+        tmp_path,
+        extra={
+            "UC_OS_UPGRADE_DRY_RUN": "1",
+            "UC_OS_UPGRADE_ACTION_LOG": str(tmp_path / "actions.log"),
+        },
+    )
     proc = _run(args, env)
     log = tmp_path / "actions.log"
     lines = log.read_text().splitlines() if log.exists() else []
@@ -132,7 +138,7 @@ def test_launch_check_starts_the_transient_unit(tmp_path):
     proc, lines = _dry_run(tmp_path, ["check"])
     assert proc.returncode == 0
     assert lines == [
-        f"systemd-run --collect --unit=universal-chess-os-upgrade { _HELPER } --run check"
+        f"systemd-run --collect --unit=universal-chess-os-upgrade {_HELPER} --run check"
     ]
 
 
@@ -146,7 +152,7 @@ def test_launch_apply_starts_the_transient_unit(tmp_path):
     proc, lines = _dry_run(tmp_path, ["apply"])
     assert proc.returncode == 0
     assert lines == [
-        f"systemd-run --collect --unit=universal-chess-os-upgrade { _HELPER } --run apply"
+        f"systemd-run --collect --unit=universal-chess-os-upgrade {_HELPER} --run apply"
     ]
 
 
@@ -167,17 +173,20 @@ def test_launch_writes_phase_before_starting_the_unit(tmp_path):
     assert _state(tmp_path)["phase"] == "applying"
 
 
-@pytest.mark.parametrize("args", [
-    [],
-    ["reboot"],
-    ["check", "extra"],
-    ["apply", "openssl"],
-    ["--run"],
-    ["--run", "check", "extra"],
-    ["-o", "APT::Get::AllowUnauthenticated=true", "apply"],
-    ["install", "netcat-openbsd"],
-    ["--run", "upgrade"],
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["reboot"],
+        ["check", "extra"],
+        ["apply", "openssl"],
+        ["--run"],
+        ["--run", "check", "extra"],
+        ["-o", "APT::Get::AllowUnauthenticated=true", "apply"],
+        ["install", "netcat-openbsd"],
+        ["--run", "upgrade"],
+    ],
+)
 def test_unknown_or_malformed_invocations_are_usage_errors(tmp_path, args):
     """Anything outside check/apply/--run is a usage error (exit 2), no apt.
 
@@ -225,7 +234,11 @@ def test_apply_holds_universal_chess_then_upgrades_then_unholds(tmp_path):
     assert proc.returncode == 0, proc.stderr
     commands = _commands(tmp_path)
     hold = commands.index("apt-mark hold universal-chess")
-    upgrade = next(i for i, c in enumerate(commands) if c.startswith("apt-get ") and "upgrade" in c.split() and "-s" not in c.split())
+    upgrade = next(
+        i
+        for i, c in enumerate(commands)
+        if c.startswith("apt-get ") and "upgrade" in c.split() and "-s" not in c.split()
+    )
     unhold = commands.index("apt-mark unhold universal-chess")
     assert hold < upgrade < unhold
     assert "-y" in commands[upgrade].split()
@@ -293,7 +306,8 @@ def test_apply_repairs_interrupted_dpkg_before_upgrade():
     ]
     configure = next(i for i, line in enumerate(commands) if "dpkg --configure -a" in line)
     upgrade = next(
-        i for i, line in enumerate(commands)
+        i
+        for i, line in enumerate(commands)
         if "apt-get" in line and "upgrade" in line and "-y" in line
     )
     assert configure < upgrade
@@ -307,7 +321,8 @@ def test_helper_never_passes_caller_text_to_apt():
     contains ``$1`` or ``$@``.
     """
     commands = [
-        line for line in _HELPER.read_text().splitlines()
+        line
+        for line in _HELPER.read_text().splitlines()
         if not line.lstrip().startswith("#") and "apt-get" in line
     ]
     for line in commands:
@@ -326,10 +341,7 @@ def test_postinst_grants_passwordless_sudo_to_exactly_this_helper():
     text = _POSTINST.read_text(encoding="utf-8")
     assert 'OS_UPGRADE_HELPER="${DGTCM_PATH}/scripts/uc-os-upgrade"' in text
     assert "/etc/sudoers.d/universal-chess-os-upgrade" in text
-    grant = [
-        line for line in text.splitlines()
-        if "NOPASSWD: $OS_UPGRADE_HELPER" in line
-    ]
+    grant = [line for line in text.splitlines() if "NOPASSWD: $OS_UPGRADE_HELPER" in line]
     assert grant == [
         '    echo "$PRIMARY_USER ALL=(root) NOPASSWD: $OS_UPGRADE_HELPER" > "$OS_UPGRADE_SUDOERS_FILE"'
     ]
@@ -339,7 +351,6 @@ def test_postinst_grants_passwordless_sudo_to_exactly_this_helper():
     block = text[start:end]
     assert "visudo -cf" in block
     assert "rm -f" in block
-
 
 
 def test_helper_ships_executable_in_the_package_tree():

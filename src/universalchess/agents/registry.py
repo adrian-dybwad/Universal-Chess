@@ -146,6 +146,7 @@ def discover_agents(
     Returns:
         A fresh dict mapping agent id to an Agent instance. User agents override
         built-ins sharing an id.
+
     """
     registry: Dict[str, Agent] = {}
     _discover_builtin(registry)
@@ -188,11 +189,11 @@ def get_agent(agent_id: str) -> Optional[Agent]:
 
 
 __all__ = [
-    "user_agents_dir",
-    "discover_agents",
-    "get_registry",
-    "refresh",
-    "list_agents",
     "agent_ids",
+    "discover_agents",
     "get_agent",
+    "get_registry",
+    "list_agents",
+    "refresh",
+    "user_agents_dir",
 ]

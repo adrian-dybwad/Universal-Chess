@@ -111,14 +111,13 @@ def plan_startup_restore(
 
     Returns:
         The screen to reopen once, or a restore that asks for nothing.
+
     """
     head = _path_head(saved_menu_path)
 
     if head == SETTINGS_MENU_TOKEN:
         submenu = (
-            settings_entry_for_token(saved_menu_path[1][0])
-            if len(saved_menu_path) > 1
-            else None
+            settings_entry_for_token(saved_menu_path[1][0]) if len(saved_menu_path) > 1 else None
         )
         return StartupRestore(to_settings=True, settings_submenu=submenu)
 
@@ -195,6 +194,7 @@ def claim_menu_step(
     Returns:
         The action to perform, or :attr:`MenuAction.SHOW_MENU` when nothing is
         waiting.
+
     """
     # Peeked, not claimed: the code that applies the command reads it again to
     # decide between setting up a position and aborting, and clears it itself.

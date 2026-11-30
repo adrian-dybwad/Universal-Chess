@@ -60,7 +60,10 @@ def _drawn_texts(monkeypatch, timed_mode):
 
     monkeypatch.setattr(TextWidget, "draw_on", recording_draw_on)
     widget = ChessClockWidget(
-        0, 0, WIDGET_WIDTH, WIDGET_HEIGHT,
+        0,
+        0,
+        WIDGET_WIDTH,
+        WIDGET_HEIGHT,
         update_callback=MagicMock(),
         timed_mode=timed_mode,
     )
@@ -96,9 +99,7 @@ def test_setting_kept_by_app_notifies_once_per_change_and_reset_clears_it(clock_
 
 
 @pytest.mark.parametrize("timed_mode", [True, False], ids=["timed", "untimed"])
-def test_widget_shows_turn_and_clock_on_app_instead_of_times(
-    clock_state, monkeypatch, timed_mode
-):
+def test_widget_shows_turn_and_clock_on_app_instead_of_times(clock_state, monkeypatch, timed_mode):
     """While the app keeps the clock, the panel shows whose turn it is, not times.
 
     In a timed game the widget used to draw both sides' frozen remaining time.

@@ -51,9 +51,13 @@ def stored(monkeypatch):
 
     values = {}
     monkeypatch.setattr(
-        Settings, "read",
-        staticmethod(lambda section, key, default=None:
-                     values.get(key, default) if section == "display" else default),
+        Settings,
+        "read",
+        staticmethod(
+            lambda section, key, default=None: (
+                values.get(key, default) if section == "display" else default
+            )
+        ),
     )
     return values
 
@@ -103,7 +107,8 @@ def _driver_built_at_boot(monkeypatch, controller):
     """
     monkeypatch.setattr(chromecast, "discard_epaper_jpg", lambda: None)
     monkeypatch.setattr(
-        hardware_info, "read_display_status",
+        hardware_info,
+        "read_display_status",
         lambda: {"initialized": True, "active_controller": controller, "panel": panels.PANEL_AUTO},
     )
 
@@ -118,7 +123,8 @@ def _driver_built_at_boot(monkeypatch, controller):
 
 @pytest.mark.parametrize("panel, controller, waveform", SWITCHED_PANELS)
 def test_boot_drives_the_waveform_voltages_with_the_stored_key_on(
-        stored, monkeypatch, panel, controller, waveform):
+    stored, monkeypatch, panel, controller, waveform
+):
     """Boot reads the settings file, so it is where a leftover key would act.
 
     How a regression manifests: the boot driver writes the boosted 0x04 /
@@ -175,15 +181,18 @@ def _driver_after_live_change(panel, controller, waveform):
     manager = _TuningManager(_running_driver(panel, controller, waveform))
     pending = PendingWork()
     pending.display_profile.request({})
-    with patch.object(board_app, "_pending", pending), \
-            patch.object(board, "display_manager", manager, create=True):
+    with (
+        patch.object(board_app, "_pending", pending),
+        patch.object(board, "display_manager", manager, create=True),
+    ):
         board_app._process_pending_display_profile()
     return manager.epd
 
 
 @pytest.mark.parametrize("panel, controller, waveform", SWITCHED_PANELS)
 def test_a_live_tuning_change_drives_the_waveform_voltages_with_the_stored_key_on(
-        stored, panel, controller, waveform):
+    stored, panel, controller, waveform
+):
     """A waveform change made while the board runs re-reads the settings file too.
 
     How a regression manifests: the board hands the stored key to the

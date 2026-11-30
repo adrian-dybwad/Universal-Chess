@@ -30,6 +30,7 @@ def wait_for_display_promise(promise, operation_name: str, timeout: float = 10.0
         promise: The Future to wait on
         operation_name: Description of the operation for logging
         timeout: Maximum time to wait in seconds
+
     """
     import threading
 
@@ -60,6 +61,7 @@ def on_display_refresh(image, red_image=None):
     try:
         from universalchess.services.chromecast import write_epaper_jpg
         from universalchess.services.game_broadcast import broadcast_epaper_changed
+
         path = write_epaper_jpg(image, red_image=red_image)
         broadcast_epaper_changed(os.stat(path).st_mtime)
     except Exception as e:
@@ -77,8 +79,8 @@ def attempt_display_init(epd, batch_updates: bool = True):
     scheduler ships with the configured update-batching behavior.
     """
     from universalchess.board.display_selection import DisplayAttempt
-    manager = Manager(on_refresh=on_display_refresh, epd=epd,
-                      batch_updates=batch_updates)
+
+    manager = Manager(on_refresh=on_display_refresh, epd=epd, batch_updates=batch_updates)
     try:
         promise = manager.initialize()
         # Don't block - monitor in background thread
@@ -111,9 +113,11 @@ def build_epd(controller: str, key: str, three_color: bool):
     three_color = three_color and automatic.three_color_supported
     if controller == ds.CONTROLLER_SSD1680:
         from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import EPD
+
         profile = panel_models.waveform_for(automatic, key, wp.CONTROLLER_SSD16XX)
     else:
         from universalchess.epaper.framework.waveshare.epd2in9d import EPD
+
         profile = panel_models.waveform_for(automatic, key, wp.CONTROLLER_UC8151D)
     return EPD(profile=profile, three_color=three_color), profile
 
@@ -133,16 +137,19 @@ def build_panel_epd(model, key: str, three_color: bool, partial_only: bool = Fal
     profile = panel_models.waveform_for(model, key, None)
     if model.driver_module == "epd2in9d":
         from universalchess.epaper.framework.waveshare.epd2in9d import EPD
-        return EPD(profile=profile, three_color=three_color,
-                   panel=model, partial_only=partial_only)
+
+        return EPD(profile=profile, three_color=three_color, panel=model, partial_only=partial_only)
     if model.driver_module == "epd2in9_ssd1680":
         from universalchess.epaper.framework.waveshare.epd2in9_ssd1680 import EPD
+
         return EPD(profile=profile, three_color=three_color, panel=model)
     if model.driver_module == "epd2in9_ssd1685":
         from universalchess.epaper.framework.waveshare.epd2in9_ssd1685 import EPD
+
         return EPD(panel=model)
     if model.driver_module == "epd2in9_jd7966x":
         from universalchess.epaper.framework.waveshare.epd2in9_jd7966x import EPD, spec_for
+
         return EPD(spec_for(model.key), three_color=three_color)
     raise ValueError(f"no driver for panel {model.key}")
 
@@ -162,7 +169,10 @@ def switch_to_panel(manager, model, key: str, three_color: bool, partial_only: b
         log.warning(f"[Display] {model.key} did not initialize; keeping the current panel driver")
         return False
     hardware_info.write_display_status(
-        initialized=True, busy_timeout=False, controller=model.controller, panel=model.key,
+        initialized=True,
+        busy_timeout=False,
+        controller=model.controller,
+        panel=model.key,
     )
     return True
 
@@ -183,7 +193,9 @@ def switch_to_automatic(manager, key: str, three_color: bool) -> bool:
         epd, _profile = build_epd(controller, key, three_color)
         if manager.replace_epd(epd):
             hardware_info.write_display_status(
-                initialized=True, busy_timeout=False, controller=controller,
+                initialized=True,
+                busy_timeout=False,
+                controller=controller,
                 panel=panel_models.PANEL_AUTO,
             )
             return True
@@ -222,6 +234,7 @@ def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
 
     The previous boot's mirror frame is discarded first, so the remote view
     shows no screen until this boot draws one, never an earlier one.
+
     """
     from universalchess.board import hardware_info
     from universalchess.board import display_selection as ds
@@ -229,16 +242,17 @@ def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
 
     discard_epaper_jpg()
     key = read_waveform_profile_key()
-    three_color = read_flag('three_color')
-    batch_updates = read_flag('batch_updates', default=True)
+    three_color = read_flag("three_color")
+    batch_updates = read_flag("batch_updates", default=True)
 
     from universalchess.board import display_settings
     from universalchess.epaper.framework.waveshare import panel_models
+
     model = panel_models.get_model(display_settings.read_panel_key())
     if model.explicit:
         # An explicit Good Display module does not fall through to the other
         # Centaur controller. The two command sets are not interchangeable.
-        epd = build_panel_epd(model, key, three_color, read_flag('partial_only'))
+        epd = build_panel_epd(model, key, three_color, read_flag("partial_only"))
         manager, primary = attempt_display_init(epd, batch_updates=batch_updates)
         if primary.ok:
             outcome = ds.DisplayOutcome(
@@ -262,7 +276,7 @@ def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
     order = ds.controller_order(hint)
     # Carried forward only when the hint skips the UC8151D probe: that driver is
     # the only one that can observe the V1 BUSY-timeout signature.
-    prior_busy_timeout = bool(prior.get('busy_timeout')) if prior else False
+    prior_busy_timeout = bool(prior.get("busy_timeout")) if prior else False
     first, second = order
     hinted = first != ds.CONTROLLER_UC8151D
     if hint:
@@ -274,18 +288,13 @@ def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
     if ds.should_attempt_alt(primary, hinted=hinted):
         alt_epd, alt_profile = build_epd(second, key, three_color)
         log.warning(
-            f"{first} init failed at startup; trying {second} fallback "
-            f"(profile={alt_profile.key})"
+            f"{first} init failed at startup; trying {second} fallback (profile={alt_profile.key})"
         )
-        alt_manager, alt = attempt_display_init(
-            alt_epd, batch_updates=batch_updates
-        )
+        alt_manager, alt = attempt_display_init(alt_epd, batch_updates=batch_updates)
         if alt.ok:
             manager = alt_manager
 
-    outcome = ds.resolve_outcome(
-        primary, alt, order=order, prior_busy_timeout=prior_busy_timeout
-    )
+    outcome = ds.resolve_outcome(primary, alt, order=order, prior_busy_timeout=prior_busy_timeout)
     _log_display_event(ds.event_log_entry(outcome, primary, alt, order))
     return _finish_display_init(manager, outcome, panel_models.PANEL_AUTO)
 
@@ -320,8 +329,12 @@ def _finish_display_init(manager, outcome, panel: str):
 
     # Show splash screen immediately (full screen, no status bar)
     manager.clear_widgets(addStatusBar=False)
-    splash = SplashScreen(manager.update, message=t("splash.starting"),
-                          leave_room_for_status_bar=False, tagline=t("splash.tagline"))
+    splash = SplashScreen(
+        manager.update,
+        message=t("splash.starting"),
+        leave_room_for_status_bar=False,
+        tagline=t("splash.tagline"),
+    )
     promise = manager.add_widget(splash)
     # Don't block - monitor in background thread
     wait_for_display_promise(promise, "add_splash", timeout=10.0)

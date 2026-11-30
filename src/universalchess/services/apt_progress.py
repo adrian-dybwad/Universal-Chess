@@ -134,6 +134,4 @@ class AptProgressReader:
 
     def progress(self) -> AptProgress:
         """Report the current reading for the whole dependency step."""
-        return AptProgress(
-            phase=self._phase, fraction=self._fraction, activity=self._activity
-        )
+        return AptProgress(phase=self._phase, fraction=self._fraction, activity=self._activity)

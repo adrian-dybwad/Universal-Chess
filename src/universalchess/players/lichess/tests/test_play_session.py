@@ -63,6 +63,7 @@ def test_awaiting_opponent_only_for_a_challenge_the_board_sent():
     Failure: a seek, a resume, or an incoming challenge reports that it is
     waiting for an opponent to accept, or the outgoing one does not.
     """
+
     def session_for(**config):
         return LichessPlaySession.from_players(
             HumanPlayer(), LichessPlayer(LichessPlayerConfig(**config))
@@ -118,9 +119,7 @@ def test_connect_remaps_slots_when_account_sits_black(monkeypatch):
     assert manager.black_player is human
     assert remote.color is chess.WHITE
     assert human.color is chess.BLACK
-    display.set_orientation.assert_called_once_with(
-        board_from_black=True, face_far_end=True
-    )
+    display.set_orientation.assert_called_once_with(board_from_black=True, face_far_end=True)
     assert shown == [False]
     assert session.game_connected is True
 
@@ -155,9 +154,7 @@ def test_connect_keeps_human_white_when_account_sits_white(monkeypatch):
 
     assert manager.white_player is human
     assert manager.black_player is remote
-    display.set_orientation.assert_called_once_with(
-        board_from_black=False, face_far_end=False
-    )
+    display.set_orientation.assert_called_once_with(board_from_black=False, face_far_end=False)
 
 
 def test_connect_moves_human_to_white_when_started_as_black(monkeypatch):
@@ -198,9 +195,7 @@ def test_connect_moves_human_to_white_when_started_as_black(monkeypatch):
     assert manager.black_player is remote
     assert human.color is chess.WHITE
     assert remote.color is chess.BLACK
-    display.set_orientation.assert_called_once_with(
-        board_from_black=False, face_far_end=False
-    )
+    display.set_orientation.assert_called_once_with(board_from_black=False, face_far_end=False)
 
 
 @pytest.mark.parametrize(
@@ -323,9 +318,7 @@ def test_back_after_connect_shows_abort_menu():
         return_to_menu=lambda _reason: None,
         show_back_menu=lambda **kwargs: menus.append(kwargs),
     )
-    assert menus == [
-        {"is_two_player": False, "allow_abort": True, "allow_leave": False}
-    ]
+    assert menus == [{"is_two_player": False, "allow_abort": True, "allow_leave": False}]
 
 
 def test_back_after_connect_on_correspondence_offers_leave():
@@ -348,9 +341,7 @@ def test_back_after_connect_on_correspondence_offers_leave():
         return_to_menu=lambda _reason: None,
         show_back_menu=lambda **kwargs: menus.append(kwargs),
     )
-    assert menus == [
-        {"is_two_player": False, "allow_abort": False, "allow_leave": True}
-    ]
+    assert menus == [{"is_two_player": False, "allow_abort": False, "allow_leave": True}]
 
 
 def test_dismiss_started_splash_shows_game_widgets_once():
@@ -403,9 +394,7 @@ class _FakeTimer:
 def _connected_session(monkeypatch):
     """A session that has connected, so its started-splash timer is pending."""
     _FakeTimer.created = []
-    monkeypatch.setattr(
-        "universalchess.players.lichess.session.threading.Timer", _FakeTimer
-    )
+    monkeypatch.setattr("universalchess.players.lichess.session.threading.Timer", _FakeTimer)
     remote = LichessPlayer()
     remote._player_is_white = True
     human = HumanPlayer()
@@ -473,9 +462,7 @@ def test_close_is_safe_before_a_game_ever_connects(monkeypatch):
     cleanup, which would abandon the rest of the game teardown.
     """
     _FakeTimer.created = []
-    monkeypatch.setattr(
-        "universalchess.players.lichess.session.threading.Timer", _FakeTimer
-    )
+    monkeypatch.setattr("universalchess.players.lichess.session.threading.Timer", _FakeTimer)
     session = LichessPlaySession.from_players(HumanPlayer(), LichessPlayer())
 
     session.close()
@@ -526,7 +513,9 @@ def test_challenge_offer_accept_calls_accept_fn():
     declined = []
     restored = []
     session._restore_waiting_splash = lambda: restored.append(True)
-    session._on_challenge_offer(_offer(), lambda: accepted.append(True), lambda: declined.append(True))
+    session._on_challenge_offer(
+        _offer(), lambda: accepted.append(True), lambda: declined.append(True)
+    )
     assert accepted == [True]
     assert declined == []
     assert restored == []
@@ -713,5 +702,3 @@ def test_history_catch_up_is_wired_through_the_session():
     remote._player_is_white = True
     remote._sync_server_moves("e2e4 e7e5 g1f3")
     assert caught == [["e2e4", "e7e5", "g1f3"]]
-
-

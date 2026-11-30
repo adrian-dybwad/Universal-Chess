@@ -1,4 +1,4 @@
-""" Handles config in the centaur.ini """
+"""Handles config in the centaur.ini"""
 
 # This file is part of the DGTCentaur Mods open source software
 # ( https://github.com/EdNekebno/DGTCentaur )
@@ -27,11 +27,12 @@ import logging
 import os
 import tempfile
 
-class Settings:
-    """ Class handling config.ini """
 
-    configfile = '/opt/universalchess/config/centaur.ini'
-    defconfigfile = '/opt/universalchess/defaults/config/centaur.ini'
+class Settings:
+    """Class handling config.ini"""
+
+    configfile = "/opt/universalchess/config/centaur.ini"
+    defconfigfile = "/opt/universalchess/defaults/config/centaur.ini"
 
     # Parsed defaults keyed by source path. The defaults file is shipped,
     # read-only data that cannot change while the process runs, so parsing it
@@ -41,10 +42,9 @@ class Settings:
     _defaults_cache = {}
 
     @staticmethod
-    def read(section, key, default = ''):
-        """
-        Read a value from the key in the section.
-        
+    def read(section, key, default=""):
+        """Read a value from the key in the section.
+
         Falls back to default config file, then to provided default if config
         directory is missing or key doesn't exist.
 
@@ -78,6 +78,7 @@ class Settings:
         Returns:
             Dict with the same keys as ``defaults`` and the resolved raw string
             values. Type coercion is the caller's concern.
+
         """
         config = Settings._safe_read()
         return {
@@ -122,8 +123,8 @@ class Settings:
         return cached
 
     @staticmethod
-    def write(section, key, value, default = ''):
-        """ Write a value to the key in the section """
+    def write(section, key, value, default=""):
+        """Write a value to the key in the section"""
         config = Settings._safe_read()
         # If config directory is missing, ensure_key_exists() can't persist the section.
         # Do not raise here; log and attempt a best-effort write.
@@ -142,7 +143,7 @@ class Settings:
         Settings.write_config(config)
 
     @staticmethod
-    def ensure_key_exists(section, key, default = ''):
+    def ensure_key_exists(section, key, default=""):
         """Materialize a key into the live config, writing it if absent.
 
         An explicit migration/repair step, deliberately NOT called by read() or
@@ -161,12 +162,12 @@ class Settings:
             # If not then we want to get the value from defaults if we can
             defconfig = configparser.ConfigParser()
             defconfig.read(Settings.defconfigfile)
-            value = ''
-            if defconfig.has_section(section):                
-                if defconfig.has_option(section, key):                    
+            value = ""
+            if defconfig.has_section(section):
+                if defconfig.has_option(section, key):
                     value = defconfig[section][key]
             # If there's no default given then take the default in the parameter
-            if value == '':
+            if value == "":
                 value = default
             config.set(section, key, value)
             Settings.write_config(config)
@@ -196,9 +197,7 @@ class Settings:
             config.read(Settings.configfile)
             return config
         except configparser.Error as exc:
-            logging.error(
-                f"Corrupt config {Settings.configfile} ({exc}); "
-                "restoring from defaults")
+            logging.error(f"Corrupt config {Settings.configfile} ({exc}); restoring from defaults")
         Settings._restore_from_defaults()
         config = configparser.ConfigParser()
         try:
@@ -206,8 +205,7 @@ class Settings:
         except configparser.Error as exc:
             # The restore wrote unparseable content (defaults themselves
             # corrupt). Fall back to an empty config so the app still boots.
-            logging.error(
-                f"Config still unreadable after restore ({exc}); starting empty")
+            logging.error(f"Config still unreadable after restore ({exc}); starting empty")
             config = configparser.ConfigParser()
         return config
 
@@ -229,18 +227,16 @@ class Settings:
         contents = ""
         if os.path.exists(Settings.defconfigfile):
             try:
-                with open(Settings.defconfigfile, "r", encoding="utf-8") as src:
+                with open(Settings.defconfigfile, encoding="utf-8") as src:
                     contents = src.read()
             except OSError as exc:
-                logging.error(
-                    f"Cannot read defaults {Settings.defconfigfile}: {exc}")
+                logging.error(f"Cannot read defaults {Settings.defconfigfile}: {exc}")
         Settings._atomic_write_text(contents)
 
     @staticmethod
     def write_config(config):
-        """
-        Writes the config.ini file.
-        
+        """Writes the config.ini file.
+
         Logs an error if the config directory doesn't exist, indicating
         an installation problem.
         """
@@ -268,8 +264,7 @@ class Settings:
         root cause of the boot-loop corruption this guards against.
         """
         config_dir = os.path.dirname(Settings.configfile)
-        fd, tmp_path = tempfile.mkstemp(
-            dir=config_dir, prefix=".centaur.", suffix=".tmp")
+        fd, tmp_path = tempfile.mkstemp(dir=config_dir, prefix=".centaur.", suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(text)
@@ -277,8 +272,7 @@ class Settings:
                 os.fsync(f.fileno())
             os.replace(tmp_path, Settings.configfile)
         except OSError as exc:
-            logging.error(
-                f"Atomic write to {Settings.configfile} failed: {exc}")
+            logging.error(f"Atomic write to {Settings.configfile} failed: {exc}")
             # The partial temp file must not be left behind: it sits in the
             # config directory under a random name, so every failed write would
             # add another invisible file nothing later cleans up. A failure to
@@ -290,4 +284,5 @@ class Settings:
             except OSError as cleanup_exc:
                 logging.warning(
                     f"Could not remove temporary file {tmp_path} after a failed "
-                    f"write: {cleanup_exc}")
+                    f"write: {cleanup_exc}"
+                )

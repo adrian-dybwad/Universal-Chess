@@ -37,7 +37,7 @@ FRC_START = chess960_fen(0)
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, mirroring test_game_result_persistence's pattern."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -110,9 +110,7 @@ def test_persist_standard_leaves_flag_off_and_start_fen_null(session):
     would change existing behavior and mislead the resume path into a needless
     configure_start.
     """
-    game = _persist_first_move(
-        session, chess960=False, start_fen=chess.STARTING_FEN
-    )
+    game = _persist_first_move(session, chess960=False, start_fen=chess.STARTING_FEN)
     assert bool(game.chess960) is False
     assert game.start_fen is None
 
@@ -125,9 +123,7 @@ def test_get_game_chess960_reads_stored_flag(session):
     castle illegal on the rebuilt board, blanking the coached move text.
     """
     game_960 = _persist_first_move(session, chess960=True, start_fen=FRC_START)
-    game_std = _persist_first_move(
-        session, chess960=False, start_fen=chess.STARTING_FEN
-    )
+    game_std = _persist_first_move(session, chess960=False, start_fen=chess.STARTING_FEN)
     assert get_game_chess960(game_960.id, session=session) is True
     assert get_game_chess960(game_std.id, session=session) is False
 

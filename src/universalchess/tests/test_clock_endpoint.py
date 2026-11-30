@@ -22,7 +22,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -31,7 +31,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -39,6 +39,7 @@ finally:
 def _broadcast_module():
     """Return the live game_broadcast module the endpoint imports at call time."""
     import universalchess.services.game_broadcast as m
+
     return m
 
 

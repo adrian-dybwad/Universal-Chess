@@ -50,6 +50,7 @@ class GitHubTagCacheStore:
             repo_key: ``"owner/repo"`` identifying the GitHub repository.
             tags: Tag names, newest-first as fetched.
             default_branch: The repo's default branch name, or None if unknown.
+
         """
         with self._lock:
             cache = self._load_locked()
@@ -62,7 +63,8 @@ class GitHubTagCacheStore:
 
     def get(self, repo_key: str) -> Optional[dict]:
         """Return the cached entry for ``repo_key`` (``{tags, default_branch,
-        fetched_at}``), or None if nothing is cached."""
+        fetched_at}``), or None if nothing is cached.
+        """
         with self._lock:
             return self._load_locked().get(repo_key)
 
@@ -78,7 +80,7 @@ class GitHubTagCacheStore:
         if not self._path.is_file():
             return self._cache
         try:
-            with open(self._path, "r", encoding="utf-8") as f:
+            with open(self._path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 self._cache = data

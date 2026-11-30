@@ -23,7 +23,7 @@ pytest.importorskip("chess")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -32,7 +32,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -100,8 +100,7 @@ def test_centaur_log_serves_text_beside_event_log(client):
     log_path = event_log.centaur_log_path()
     assert log_path.parent == event_log.event_log_path().parent
     log_path.write_text(
-        "===== centaur launch 2026-10-31T00:00:00+00:00 =====\n"
-        "Initial PING: Command failed\n",
+        "===== centaur launch 2026-10-31T00:00:00+00:00 =====\nInitial PING: Command failed\n",
         encoding="utf-8",
     )
 

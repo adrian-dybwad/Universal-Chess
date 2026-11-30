@@ -33,7 +33,10 @@ def _addr(family, address):
             id="ipv4-after-ipv6",
         ),
         pytest.param(
-            {"eth0": [_addr(socket.AF_INET, "10.0.0.5")], "wlan0": [_addr(socket.AF_INET6, "fe80::1")]},
+            {
+                "eth0": [_addr(socket.AF_INET, "10.0.0.5")],
+                "wlan0": [_addr(socket.AF_INET6, "fe80::1")],
+            },
             False,
             id="wlan0-without-ipv4",
         ),

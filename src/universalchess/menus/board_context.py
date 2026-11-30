@@ -67,7 +67,9 @@ class BoardMenuContext:
         self._values: Dict[str, Callable[[dict], str]] = {}
         self._option_set_fn = option_set_fn or (lambda name: get_catalog().option_set(name))
 
-    def register_store(self, name: str, getter: Callable[[str], Any], setter: Callable[[str, Any], None]) -> None:
+    def register_store(
+        self, name: str, getter: Callable[[str], Any], setter: Callable[[str, Any], None]
+    ) -> None:
         """Register a value store backing ``bind.store == name``."""
         self._stores[name] = _Store(getter, setter)
 
@@ -193,7 +195,13 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
                 for row in ctx.provide(outcome.provider)
             ]
         return [
-            (opt["value"], opt["label"], opt.get("icon"), opt.get("font_size"), opt.get("description"))
+            (
+                opt["value"],
+                opt["label"],
+                opt.get("icon"),
+                opt.get("font_size"),
+                opt.get("description"),
+            )
             for opt in ctx.options(outcome.option_set)
         ]
 
@@ -221,7 +229,11 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
                 label = option_label
             # Pass font_size only when the option declares one, so options without
             # it keep IconMenuEntry's default rather than being pinned to a guess.
-            extra = {"font_size": option_font_size, "scale_with_text_size": False} if option_font_size is not None else {}
+            extra = (
+                {"font_size": option_font_size, "scale_with_text_size": False}
+                if option_font_size is not None
+                else {}
+            )
             if selected and gadget_status_line:
                 extra["description"] = gadget_status_line
             entries.append(
@@ -279,14 +291,16 @@ class _Descent:
     container descended through, so it is re-focused when control returns.
     """
 
-    __slots__ = ("result", "focus_index")
+    __slots__ = ("focus_index", "result")
 
     def __init__(self, result: Optional[MenuSelection], focus_index: int):
         self.result = result
         self.focus_index = focus_index
 
 
-def _auto_descend_restore(nav, container_id, state, build_entries, handle_selection) -> Optional[_Descent]:
+def _auto_descend_restore(
+    nav, container_id, state, build_entries, handle_selection
+) -> Optional[_Descent]:
     """Dispatch the row leading to the next saved container, if any.
 
     Peeks the saved path one level below this container. When a child row leads
@@ -361,6 +375,7 @@ def run_engine_menu(
 
     Returns:
         The break/exit :class:`MenuSelection` that ended the loop, or None.
+
     """
     catalog = catalog or get_catalog()
     nav = nav_context if nav_context is not None else _nav_context
@@ -386,7 +401,9 @@ def run_engine_menu(
         # Resolve the key to the index of the first selectable matching row, so
         # focus lands on the intended control regardless of how many dynamic
         # rows precede it. A non-selectable or absent match leaves initial_index.
-        for index, row in enumerate(build_rows(container_id, ctx, platform=platform, catalog=catalog)):
+        for index, row in enumerate(
+            build_rows(container_id, ctx, platform=platform, catalog=catalog)
+        ):
             if row.key == initial_key and row.selectable:
                 initial_index = index
                 break
@@ -403,7 +420,12 @@ def run_engine_menu(
             return None
         if outcome.kind == "submenu":
             sub = run_engine_menu(
-                outcome.target, ctx, menu_manager, platform=platform, catalog=catalog, nav_context=nav
+                outcome.target,
+                ctx,
+                menu_manager,
+                platform=platform,
+                catalog=catalog,
+                nav_context=nav,
             )
             # Break tokens unwind every menu (PLAY / client / piece). START_GAME
             # is not a break -- Settings starts a fresh game rather than
@@ -428,7 +450,9 @@ def run_engine_menu(
         return None
 
     if not recordable:
-        return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=initial_index)
+        return menu_manager.run_menu_loop(
+            build_entries, handle_selection, initial_index=initial_index
+        )
 
     focus_index = nav.enter_menu(container_id, initial_index)
     result: Optional[MenuSelection] = None
@@ -452,7 +476,9 @@ def run_engine_menu(
         # (deepest) menu, so nav's depth matches and update_index writes this
         # container's index.
         result = menu_manager.run_menu_loop(
-            build_entries, handle_selection, initial_index=focus_index,
+            build_entries,
+            handle_selection,
+            initial_index=focus_index,
             on_index_change=nav.update_index,
         )
         return result
@@ -467,7 +493,9 @@ def run_engine_menu(
         # user was, and game entry clears the menu path on its own. An exception
         # (result stays None, e.g. WebCommandInterrupt) still pops to keep the
         # enter/leave stack balanced for the handler that catches it.
-        if not (result is not None and (result.result_type == MenuResult.SHUTDOWN or result.is_break)):
+        if not (
+            result is not None and (result.result_type == MenuResult.SHUTDOWN or result.is_break)
+        ):
             nav.leave_menu()
 
 
@@ -491,7 +519,9 @@ def run_node(
         sub = _run_select(outcome, ctx, menu_manager)
         return sub if (sub is not None and sub.is_break) else None
     if outcome.kind == "submenu":
-        return run_engine_menu(outcome.target, ctx, menu_manager, platform=platform, catalog=catalog)
+        return run_engine_menu(
+            outcome.target, ctx, menu_manager, platform=platform, catalog=catalog
+        )
     if outcome.kind == "action":
         if outcome.signal is not None:
             return MenuSelection.from_key(outcome.signal)

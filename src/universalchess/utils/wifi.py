@@ -18,7 +18,11 @@ def scan_wifi_networks(board, log) -> List[dict]:
     """Scan for WiFi networks, showing a board "Scanning..." splash first."""
     board.display_manager.clear_widgets(addStatusBar=False)
     promise = board.display_manager.add_widget(
-        SplashScreen(board.display_manager.update, message=t("common.scanning"), leave_room_for_status_bar=False)
+        SplashScreen(
+            board.display_manager.update,
+            message=t("common.scanning"),
+            leave_room_for_status_bar=False,
+        )
     )
     if promise:
         try:
@@ -46,7 +50,11 @@ def connect_to_wifi(board, log, ssid: str, password: Optional[str] = None) -> bo
     """
     board.display_manager.clear_widgets(addStatusBar=False)
     promise = board.display_manager.add_widget(
-        SplashScreen(board.display_manager.update, message=t("common.connecting"), leave_room_for_status_bar=False)
+        SplashScreen(
+            board.display_manager.update,
+            message=t("common.connecting"),
+            leave_room_for_status_bar=False,
+        )
     )
     if promise:
         try:
@@ -107,4 +115,3 @@ def get_wifi_password_from_board(
         return result
     finally:
         clear_active_keyboard()
-

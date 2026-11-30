@@ -73,7 +73,9 @@ def test_timed_game_posts_without_a_confirm_dialog():
     """
     player = _ready_lichess(correspondence=False)
     asked = []
-    player.set_confirm_move_callback(lambda move, remaining: asked.append((move, remaining)) or True)
+    player.set_confirm_move_callback(
+        lambda move, remaining: asked.append((move, remaining)) or True
+    )
     player.on_move_made(chess.Move.from_uci("e2e4"), _board_after_e4())
     player._client.board.make_move.assert_called_once_with("g1", "e2e4")
     assert asked == []

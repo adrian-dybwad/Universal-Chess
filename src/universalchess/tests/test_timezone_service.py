@@ -219,6 +219,7 @@ def test_apply_swallows_runner_exception(captured_writes):
     Guards against a missing helper/sudo raising out of set_timezone. Manifests
     as an exception propagating instead of returning False.
     """
+
     def run(args, timeout):
         raise OSError("sudo not found")
 

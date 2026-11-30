@@ -34,6 +34,7 @@ class PieceInHandTracker:
         publish_pending: Called with the pending source square (algebraic) on
             lift, or None to clear on place. Injected so the web/broadcast side
             effect stays in the application layer.
+
     """
 
     def __init__(self, publish_pending: Callable[[Optional[str]], None]) -> None:

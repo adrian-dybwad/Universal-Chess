@@ -117,11 +117,7 @@ def test_account_row_is_selectable_account_picker():
     False (skipped in navigation), enabled False (hidden/greyed), or the label
     dropping the username.
     """
-    account = next(
-        e
-        for e in build_lichess_menu_entries("alice")
-        if e.key == "Account"
-    )
+    account = next(e for e in build_lichess_menu_entries("alice") if e.key == "Account")
     assert account.label == "Account\nalice"
     assert account.enabled is True
     assert account.selectable is True

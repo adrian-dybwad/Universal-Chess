@@ -12,7 +12,8 @@ from __future__ import annotations
 import functools
 import logging
 import time
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, List, Optional, Tuple
+from collections.abc import Sequence
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +105,5 @@ def quiesce_controller(board: Any, sleep: Callable[[float], None] = time.sleep) 
     if acknowledged:
         log.info("[Cleanup] Controller acknowledged sleep command")
     else:
-        log.error(
-            "[Cleanup] Controller did not acknowledge sleep command - battery may drain"
-        )
+        log.error("[Cleanup] Controller did not acknowledge sleep command - battery may drain")
     return acknowledged

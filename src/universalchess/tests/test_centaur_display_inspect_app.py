@@ -87,12 +87,7 @@ def test_inspect_reads_pin_assignments_from_python_source_in_the_tree(tmp_path):
 
     Failure: a tree whose only pin map is the ``.py`` file reports all-null pins.
     """
-    source = (
-        "EPAPER_RESET = 12\n"
-        "EPAPER_DC = 16\n"
-        "EPAPER_BUSY = 7\n"
-        "EPAPER_CS = 8\n"
-    )
+    source = "EPAPER_RESET = 12\nEPAPER_DC = 16\nEPAPER_BUSY = 7\nEPAPER_CS = 8\n"
     app = _app_tree(tmp_path, binary=b"EPaperT5D\0", py_source=source)
 
     info = inspect_centaur_app_display(app)
@@ -133,9 +128,7 @@ def test_inspect_ignores_uc_shim_and_engine_binaries(tmp_path):
         binary=b"EPaperT5D\0SpiDev\0/dev/spidev1.0\0",
     )
     (app / "spishim.so").write_bytes(b"UC shim /dev/spidev9.9 PIN_DC=99\n")
-    (app / "engines" / "stockfish").write_bytes(
-        b"SSD1680 /dev/spidev2.0 EPAPER_RESET = 99\n"
-    )
+    (app / "engines" / "stockfish").write_bytes(b"SSD1680 /dev/spidev2.0 EPAPER_RESET = 99\n")
 
     info = inspect_centaur_app_display(app)
 
@@ -307,7 +300,7 @@ def test_inspect_extracts_bcm_pins_from_nuitka_interned_pylong(tmp_path):
     va_base = 0x10000
     buf = bytearray(0x400)
     name = b"EPAPER_RESET\x00"
-    buf[0x200:0x200 + len(name)] = name
+    buf[0x200 : 0x200 + len(name)] = name
     # PyLongObject: refcnt=1, type ptr, ob_size=1, digit=12
     struct.pack_into("<IiI", buf, 0x280 + 4, 0x11111111, 1, 12)
     struct.pack_into("<I", buf, 0x280, 1)
@@ -354,4 +347,3 @@ def test_inspect_packed_busy_reset_strings_do_not_steal_busy_immediate(tmp_path)
     assert info["pins"]["rst"] is None
     assert info["pins"]["dc"] is None
     assert info["pins"]["cs"] is None
-

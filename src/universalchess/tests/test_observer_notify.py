@@ -48,6 +48,7 @@ def test_observer_failure_is_logged_not_swallowed(caplog):
     How the regression manifests: reverting to `except: pass` leaves caplog empty,
     so the failure is invisible.
     """
+
     def boom():
         raise ValueError("kaboom")
 

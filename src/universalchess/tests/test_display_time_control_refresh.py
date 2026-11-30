@@ -31,7 +31,7 @@ from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.time_control import DelayMode, Stage, TimeControl
 
 
-@pytest.fixture()
+@pytest.fixture
 def display_manager_with_real_clock():
     """A DisplayManager wired to a real clock service, widgets stubbed out.
 
@@ -52,10 +52,12 @@ def display_manager_with_real_clock():
     import universalchess.managers.display as display_module
     from universalchess.managers.display import DisplayManager
 
-    with patch.object(DisplayManager, "_init_widgets"), \
-         patch.object(display_module, "_load_widgets"), \
-         patch.object(display_module, "get_chess_game", return_value=fake_game), \
-         patch.object(display_module, "get_chess_clock_service", return_value=service):
+    with (
+        patch.object(DisplayManager, "_init_widgets"),
+        patch.object(display_module, "_load_widgets"),
+        patch.object(display_module, "get_chess_game", return_value=fake_game),
+        patch.object(display_module, "get_chess_clock_service", return_value=service),
+    ):
         dm = DisplayManager(time_control_spec=TimeControl.sudden_death_minutes(5))
         yield dm, service
 

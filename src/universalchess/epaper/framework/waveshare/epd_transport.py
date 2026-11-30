@@ -79,11 +79,9 @@ class SpiPanel(PanelDriver):
             RefreshInterrupted: ``should_abort`` returned True. The refresh
                 did not finish; the caller must not store this frame as the
                 baseline.
+
         """
-        timeout = (
-            timeout_seconds if timeout_seconds is not None
-            else epd2in9d.BUSY_TIMEOUT_SECONDS
-        )
+        timeout = timeout_seconds if timeout_seconds is not None else epd2in9d.BUSY_TIMEOUT_SECONDS
         deadline = time.monotonic() + timeout
         activity_deadline = time.monotonic() + epd2in9d.BUSY_ACTIVITY_WINDOW_SECONDS
         saw_busy = False
@@ -100,12 +98,8 @@ class SpiPanel(PanelDriver):
                     "no panel on the connector"
                 )
             if should_abort is not None and should_abort():
-                raise RefreshInterrupted(
-                    f"{self.name} BUSY wait aborted: newer frame pending"
-                )
+                raise RefreshInterrupted(f"{self.name} BUSY wait aborted: newer frame pending")
             if saw_busy and time.monotonic() >= deadline:
-                raise EPDTimeoutError(
-                    f"{self.name} BUSY not released within {timeout}s"
-                )
+                raise EPDTimeoutError(f"{self.name} BUSY not released within {timeout}s")
             if saw_busy:
                 epdconfig.delay_ms(10)

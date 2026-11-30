@@ -28,8 +28,7 @@ from universalchess.menus.engine import (
 _CATALOG = load_catalog()
 
 
-def _bt_ctx(*, enabled=True, snapshot=None, device_name="DGT PEGASUS",
-            address="AA:BB:CC:DD:EE:FF"):
+def _bt_ctx(*, enabled=True, snapshot=None, device_name="DGT PEGASUS", address="AA:BB:CC:DD:EE:FF"):
     """Board context mirroring main._build_bluetooth_context.
 
     The ``bluetooth`` store reflects/sets the radio flag; ``bluetooth_status``
@@ -128,8 +127,9 @@ def test_failed_advertising_flags_the_single_button_before_devices():
     # 'cancel', "Apps can't find board"), still ahead of Devices -- no separate
     # error row. Regression: a standalone AdvertError row returning, or the
     # failure not reaching the merged button.
-    rows = build_rows("bluetooth", _bt_ctx(snapshot=_failed_snapshot()),
-                      platform="board", catalog=_CATALOG)
+    rows = build_rows(
+        "bluetooth", _bt_ctx(snapshot=_failed_snapshot()), platform="board", catalog=_CATALOG
+    )
     assert [r.key for r in rows] == ["Info", "ManageDevices"]
     info = rows[0]
     assert info.icon == "cancel"

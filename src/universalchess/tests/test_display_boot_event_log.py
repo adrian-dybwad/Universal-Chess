@@ -119,12 +119,8 @@ def test_init_display_logs_detected_v1_after_busy_timeout(monkeypatch, tmp_path)
         display_boot, "build_epd", lambda *a, **k: (MagicMock(), MagicMock(key="x"))
     )
     monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.read_display_status", lambda: None
-    )
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status", lambda **k: None
-    )
+    monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
+    monkeypatch.setattr("universalchess.board.hardware_info.write_display_status", lambda **k: None)
     monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *a, **k: None)
     monkeypatch.setattr(display_boot, "SplashScreen", MagicMock())
     monkeypatch.setattr(display_boot, "t", lambda key: key)
@@ -156,12 +152,8 @@ def test_init_display_logs_no_panel_when_both_controllers_time_out(monkeypatch, 
         display_boot, "build_epd", lambda *a, **k: (MagicMock(), MagicMock(key="x"))
     )
     monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.read_display_status", lambda: None
-    )
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status", lambda **k: None
-    )
+    monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
+    monkeypatch.setattr("universalchess.board.hardware_info.write_display_status", lambda **k: None)
 
     manager, splash = display_boot.init_display()
 

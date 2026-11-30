@@ -47,21 +47,21 @@ from universalchess.utils.safe_path import safe_under_base
 __all__ = [
     "EngineProbeError",
     "build_groups",
+    "catalog_label_keys",
+    "default_label_keys",
+    "derive_sections",
     "get_schema",
     "has_seeded_profiles",
-    "seed_config",
-    "reset_config",
-    "reconcile_config",
-    "derive_sections",
-    "default_label_keys",
     "help_for",
     "is_info_option",
-    "option_to_field",
-    "catalog_label_keys",
     "label_projection",
-    "projection_for_engine",
+    "option_to_field",
     "profile_label_keys",
+    "projection_for_engine",
+    "reconcile_config",
     "requires_for",
+    "reset_config",
+    "seed_config",
     "unit_for",
 ]
 
@@ -94,6 +94,7 @@ def is_info_option(name: str) -> bool:
     compact = name.casefold().replace(" ", "")
     return compact in _INFO_OPTION_EXACT or compact.endswith("about")
 
+
 def _file_option_overrides() -> Dict[str, Dict[str, Tuple[str, str]]]:
     """Build the file-option override registry from the engine catalog.
 
@@ -111,12 +112,14 @@ def _file_option_overrides() -> Dict[str, Dict[str, Tuple[str, str]]]:
     cycle; the catalog is a process constant, so this is cheap to recompute.
     """
     from universalchess.managers.engine_manager import ENGINES
+
     overrides: Dict[str, Dict[str, Tuple[str, str]]] = {}
     for name, engine in ENGINES.items():
         net = getattr(engine, "required_net", None)
         if net is not None:
             overrides[name] = {net.option_name: (net.subdir, net.glob)}
     return overrides
+
 
 # Descriptions for common UCI options, keyed by the option name lower-cased.
 # The UCI handshake carries no help text, so these supply the inline hint / info
@@ -128,9 +131,7 @@ _OPTION_HELP: Dict[str, str] = {
         "Cap playing strength at the target Elo below. When off, the engine plays "
         "at full strength and the Elo setting is ignored."
     ),
-    "uci_elo": (
-        "Target playing strength in Elo. Only applied when Limit strength is on."
-    ),
+    "uci_elo": ("Target playing strength in Elo. Only applied when Limit strength is on."),
     "skill level": "Playing strength on the engine's own scale; higher is stronger.",
     "hash": (
         "Memory (MB) for the engine's transposition table. Larger can strengthen "
@@ -164,8 +165,7 @@ _OPTION_HELP: Dict[str, str] = {
         "theoretical result ignoring that limit."
     ),
     "weightsfile": (
-        "Neural network weights file. Different nets play at different strengths "
-        "and styles."
+        "Neural network weights file. Different nets play at different strengths and styles."
     ),
     "personality": "Playing-style personality provided by the engine.",
 }
@@ -267,9 +267,7 @@ def enumerate_file_choices(
     directory = os.path.dirname(default)
     suffix = _file_suffix(default)
     matches = sorted(
-        os.path.join(directory, name)
-        for name in os.listdir(directory)
-        if name.endswith(suffix)
+        os.path.join(directory, name) for name in os.listdir(directory) if name.endswith(suffix)
     )
     return matches or None
 
@@ -337,8 +335,15 @@ def option_to_field(
     if otype == "spin":
         default = int(option.default) if option.default is not None else 0
         return ProfileField(
-            name, name, "int", default, option.min, option.max, help=help,
-            requires=requires, unit=unit_for(name),
+            name,
+            name,
+            "int",
+            default,
+            option.min,
+            option.max,
+            help=help,
+            requires=requires,
+            unit=unit_for(name),
         )
     if otype == "combo":
         options = tuple((str(v), str(v)) for v in (option.var or ()))
@@ -356,8 +361,14 @@ def option_to_field(
         if choices:
             opts = tuple((c, os.path.basename(c)) for c in choices)
             return ProfileField(
-                name, name, "select", default, options=opts, allow_custom=True,
-                help=help, requires=requires,
+                name,
+                name,
+                "select",
+                default,
+                options=opts,
+                allow_custom=True,
+                help=help,
+                requires=requires,
             )
         return ProfileField(name, name, "text", default, help=help, requires=requires)
     # Unknown/unsupported type: keep it editable as free text rather than lose it.
@@ -388,11 +399,16 @@ def build_groups(
     Pure with respect to the engine (no subprocess): callers pass the probed
     option objects, which keeps this unit testable with fabricated options.
     """
+
     def choices_for(option: object) -> Optional[List[str]]:
         return enumerate_file_choices(engine_name, option, engines_dir)
 
     buckets: Dict[str, List[ProfileField]] = {
-        "strength": [], "resources": [], "syzygy": [], "advanced": [], "about": [],
+        "strength": [],
+        "resources": [],
+        "syzygy": [],
+        "advanced": [],
+        "about": [],
     }
     for option in options:
         field = option_to_field(
@@ -437,6 +453,7 @@ def _launch_and_read_options(engine_path: str) -> List[object]:
     Raises:
         EngineProbeError: The engine could not be launched, carrying the
             classified reason and a path-free detail token.
+
     """
     registry = get_engine_registry()
     handle = None
@@ -510,6 +527,7 @@ def probe_options(engine_path: str) -> List[object]:
     Raises:
         EngineProbeError: The engine could not be launched, carrying the
             classified reason and a path-free detail token.
+
     """
     identity = _binary_identity(engine_path)
     if identity is None:
@@ -552,8 +570,7 @@ def _elo_ladder(minimum: Optional[int], maximum: Optional[int]) -> List[int]:
     if minimum is None or maximum is None or maximum < minimum:
         return []
     start = ((minimum + _ELO_STEP - 1) // _ELO_STEP) * _ELO_STEP
-    if start < minimum:
-        start = minimum
+    start = max(start, minimum)
     levels = list(range(start, maximum + 1, _ELO_STEP))
     if not levels:
         levels = [maximum]
@@ -579,10 +596,7 @@ def default_label_keys(groups: Tuple[ProfileGroup, ...]) -> Tuple[str, ...]:
         field.key
         for field in fields
         if field.key.casefold() not in gates
-        and (
-            (field.type == "select" and field.allow_custom)
-            or field.key.casefold() == "uci_elo"
-        )
+        and ((field.type == "select" and field.allow_custom) or field.key.casefold() == "uci_elo")
     ]
     return profile_labels.resolve_keys(keys, fields)
 
@@ -604,9 +618,7 @@ def catalog_label_keys(engine_name: str) -> Tuple[str, ...]:
     return tuple(label.keys) if label is not None else ()
 
 
-def profile_label_keys(
-    engine_name: str, groups: Tuple[ProfileGroup, ...]
-) -> Tuple[str, ...]:
+def profile_label_keys(engine_name: str, groups: Tuple[ProfileGroup, ...]) -> Tuple[str, ...]:
     """Return the label keys to project ``engine_name``'s profiles through.
 
     The catalog declaration wins where there is one, validated against the probe
@@ -646,9 +658,7 @@ def label_projection(
     fields = tuple(field for group in groups for field in group.fields)
     fallback = profile_label_keys(engine_name, groups)
     path = uci_path if uci_path is not None else config_path_for(engine_name)
-    selected = profile_labels.resolve_keys(
-        engine_profiles.read_label_keys(path), fields
-    )
+    selected = profile_labels.resolve_keys(engine_profiles.read_label_keys(path), fields)
     return profile_labels.LabelProjection(
         keys=selected or fallback, fields=fields, fallback=fallback
     )
@@ -745,9 +755,7 @@ def derive_sections(
     file_name, file_choices = _strength_file_option(options, engine_name, engines_dir)
     if file_name and file_choices:
         rated = [
-            path
-            for path in file_choices
-            if profile_labels.rating_in_filename(path) is not None
+            path for path in file_choices if profile_labels.rating_in_filename(path) is not None
         ]
         if len(rated) == len(file_choices):
             default_values[file_name] = file_choices[len(file_choices) // 2]
@@ -860,8 +868,9 @@ def seed_config(
         parser[name] = dict(values)
 
     engine_profiles.atomic_write_config(parser, path)
-    log.info("[uci_schema] Seeded config for %s at %s (%d sections)",
-             engine_name, path, len(sections))
+    log.info(
+        "[uci_schema] Seeded config for %s at %s (%d sections)", engine_name, path, len(sections)
+    )
     return path
 
 
@@ -902,6 +911,7 @@ def strength_sections_for_engine(engine_name: str) -> List[dict]:
         that profile's own option values (an uncapped ``Default`` shows as
         ``"Default (Unlimited)"``). The id is opaque, so a picker must show the
         label -- a row rendered from ``value`` reads as ``Profile-a1b2c3``.
+
     """
     if engine_name in _strength_sections:
         return _strength_sections[engine_name]
@@ -970,6 +980,7 @@ def strength_display_for_engine(engine_name: str, section: str) -> str:
 
     Returns:
         The display strength, or ``section`` if the config is unavailable.
+
     """
     from universalchess.services.engine_profiles import strength_section_display
 

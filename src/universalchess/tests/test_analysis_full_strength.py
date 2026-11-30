@@ -111,8 +111,8 @@ def test_full_strength_options_derived_from_advertised_limits():
 
     assert handle.full_strength_options() == {
         "UCI_LimitStrength": False,
-        "UCI_Elo": 3190,      # the advertised maximum, not a guessed number
-        "Skill Level": 20,    # the advertised maximum
+        "UCI_Elo": 3190,  # the advertised maximum, not a guessed number
+        "Skill Level": 20,  # the advertised maximum
     }
 
 
@@ -164,8 +164,9 @@ def test_analyse_applies_options_before_searching():
     """
     handle, engine = _handle()
 
-    handle.analyse(chess.Board(), chess.engine.Limit(time=0.1),
-                   options={"UCI_LimitStrength": False})
+    handle.analyse(
+        chess.Board(), chess.engine.Limit(time=0.1), options={"UCI_LimitStrength": False}
+    )
 
     assert engine.options_at_search == [{"UCI_LimitStrength": False}]
 
@@ -179,8 +180,11 @@ def test_analyse_drops_options_the_engine_did_not_advertise():
     """
     handle, engine = _handle(POLICY_ENGINE_OPTIONS)
 
-    handle.analyse(chess.Board(), chess.engine.Limit(time=0.1),
-                   options={"UCI_LimitStrength": False, "Skill Level": 20})
+    handle.analyse(
+        chess.Board(),
+        chess.engine.Limit(time=0.1),
+        options={"UCI_LimitStrength": False, "Skill Level": 20},
+    )
 
     assert engine.configure_calls == []
     assert len(engine.analyse_calls) == 1
@@ -207,8 +211,9 @@ def test_analyse_still_returns_single_infodict_when_multipv_is_none():
     """
     handle, engine = _handle()
 
-    info = handle.analyse(chess.Board(), chess.engine.Limit(time=0.1),
-                          options={"UCI_LimitStrength": False})
+    info = handle.analyse(
+        chess.Board(), chess.engine.Limit(time=0.1), options={"UCI_LimitStrength": False}
+    )
 
     assert isinstance(info, dict)
     assert engine.analyse_calls[0][2] is None

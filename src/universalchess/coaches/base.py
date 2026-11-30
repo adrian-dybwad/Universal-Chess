@@ -67,6 +67,7 @@ class CoachingSituation:
         eval_before_cp / eval_after_cp: Eval swing in centipawns (white's
             perspective), when available.
         move_number: Full-move number, when available.
+
     """
 
     move_context: MoveContext

@@ -107,7 +107,9 @@ def _game_ctx(
     ctx = BoardMenuContext()
     ctx.register_store("analysis", lambda k: state[k], lambda k, v: state.__setitem__(k, v))
     ctx.register_store("game", lambda k: state[k], lambda k, v: state.__setitem__(k, v))
-    ctx.register_store("agent_edit", lambda k: edit_state[k], lambda k, v: edit_state.__setitem__(k, v))
+    ctx.register_store(
+        "agent_edit", lambda k: edit_state[k], lambda k, v: edit_state.__setitem__(k, v)
+    )
     ctx.register_value(
         "time_control",
         lambda node: "Disabled" if state["time_control"] == 0 else f"{state['time_control']} min",
@@ -116,7 +118,9 @@ def _game_ctx(
     # the fake distinguishes Basic ("") from any named/custom preset key.
     ctx.register_value(
         "time_control_preset_label",
-        lambda node: "Basic" if state["time_control_preset"] == "" else state["time_control_preset"],
+        lambda node: (
+            "Basic" if state["time_control_preset"] == "" else state["time_control_preset"]
+        ),
     )
     ctx.register_provider(
         "time_control_presets",
@@ -229,16 +233,36 @@ def test_game_menu_rows_and_engine_visibility():
     """
     _, off_rows = _rows(mode=False)
     assert [r.key for r in off_rows] == [
-        "Preset", "TimeControl", "EngineMoveDelay", "Chess960", "QueenAlert", "enabled",
-        "ponder", "coach_id", "coach_provider", "coach_multipv", "Notation",
+        "Preset",
+        "TimeControl",
+        "EngineMoveDelay",
+        "Chess960",
+        "QueenAlert",
+        "enabled",
+        "ponder",
+        "coach_id",
+        "coach_provider",
+        "coach_multipv",
+        "Notation",
     ]
 
     # With Live Analysis on, both the Engine and the Analysis Time rows appear (both
     # gated by the same visibleWhen), between the analysis toggle and Pondering.
     _, on_rows = _rows(mode=True)
     assert [r.key for r in on_rows] == [
-        "Preset", "TimeControl", "EngineMoveDelay", "Chess960", "QueenAlert", "enabled",
-        "engine", "time", "ponder", "coach_id", "coach_provider", "coach_multipv", "Notation",
+        "Preset",
+        "TimeControl",
+        "EngineMoveDelay",
+        "Chess960",
+        "QueenAlert",
+        "enabled",
+        "engine",
+        "time",
+        "ponder",
+        "coach_id",
+        "coach_provider",
+        "coach_multipv",
+        "Notation",
     ]
 
 
@@ -262,7 +286,12 @@ def test_game_menu_clock_group_reveals_custom_fields_for_custom_preset():
     custom_keys = [r.key for r in custom]
     assert "TimeControl" not in custom_keys  # base minutes hidden under Custom
     assert custom_keys[:6] == [
-        "Preset", "CustomBase", "CustomIncrement", "CustomDelay", "CustomDelayMode", "CustomAsymmetric",
+        "Preset",
+        "CustomBase",
+        "CustomIncrement",
+        "CustomDelay",
+        "CustomDelayMode",
+        "CustomAsymmetric",
     ]
     assert "CustomBlackBase" not in custom_keys  # per-side hidden while symmetric
 

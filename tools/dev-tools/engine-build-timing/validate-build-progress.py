@@ -58,7 +58,9 @@ def run_validation(build_command: str, cwd: Path, stall_seconds: int) -> dict:
         start_new_session=True,
     )
     tracker = BuildProgressTracker(
-        root_pid=process.pid, source_root=cwd, started_at=started,
+        root_pid=process.pid,
+        source_root=cwd,
+        started_at=started,
     )
 
     fractions: list[float] = []
@@ -118,15 +120,25 @@ def run_validation(build_command: str, cwd: Path, stall_seconds: int) -> dict:
 def main() -> int:
     """Parse arguments, run the validation, and report pass or fail."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engine-dir", required=True,
-                        help="Directory the build command runs in (the clone root)")
-    parser.add_argument("--build-command", required=True,
-                        help="The engine's real build command, verbatim")
-    parser.add_argument("--stall-seconds", type=int, default=120,
-                        help="Stall window to check the observed quiet stretches against")
-    parser.add_argument("--expect-units", type=int, default=None,
-                        help="Source-file count the observed unit total must equal "
-                             "(e.g. `find . -name '*.cpp' | wc -l`)")
+    parser.add_argument(
+        "--engine-dir", required=True, help="Directory the build command runs in (the clone root)"
+    )
+    parser.add_argument(
+        "--build-command", required=True, help="The engine's real build command, verbatim"
+    )
+    parser.add_argument(
+        "--stall-seconds",
+        type=int,
+        default=120,
+        help="Stall window to check the observed quiet stretches against",
+    )
+    parser.add_argument(
+        "--expect-units",
+        type=int,
+        default=None,
+        help="Source-file count the observed unit total must equal "
+        "(e.g. `find . -name '*.cpp' | wc -l`)",
+    )
     args = parser.parse_args()
 
     cwd = Path(args.engine_dir)

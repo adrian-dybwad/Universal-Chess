@@ -90,14 +90,34 @@ _SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".c++", ".cu", ".rs", ".go", ".
 # receives `-dumpbase eval.cpp` -- the unit it is already compiling, named again
 # without its directory -- so omitting these counted every unit twice. A 32-file
 # Rodent IV build reported 65 units on the Pi Zero W.
-_OPTIONS_TAKING_A_VALUE = frozenset({
-    "-o", "-I", "-include", "-isystem", "-iquote", "-MF", "-MT", "-MQ", "-x",
-    "-aux-info", "--out-dir", "-L", "-idirafter",
-    "-dumpbase", "-dumpbase-ext", "-dumpdir", "-auxbase", "-auxbase-strip",
-    "-imultilib", "-imultiarch",
-    # Separated macro forms: `-D NDEBUG` and `-D BOOKPATH=/usr/share/rodentIV`.
-    "-D", "-U", "-A",
-})
+_OPTIONS_TAKING_A_VALUE = frozenset(
+    {
+        "-o",
+        "-I",
+        "-include",
+        "-isystem",
+        "-iquote",
+        "-MF",
+        "-MT",
+        "-MQ",
+        "-x",
+        "-aux-info",
+        "--out-dir",
+        "-L",
+        "-idirafter",
+        "-dumpbase",
+        "-dumpbase-ext",
+        "-dumpdir",
+        "-auxbase",
+        "-auxbase-strip",
+        "-imultilib",
+        "-imultiarch",
+        # Separated macro forms: `-D NDEBUG` and `-D BOOKPATH=/usr/share/rodentIV`.
+        "-D",
+        "-U",
+        "-A",
+    }
+)
 
 # Observed progress is capped just below completion: the last unit finishing is not
 # the build finishing, because linking follows and is not instant on this hardware.
@@ -167,6 +187,7 @@ _REPORTED_UNITS_PATTERN = re.compile(r"^UC_BUILD_PROGRESS\s+units=(\d+)/(\d+)\s*
 @dataclass(frozen=True)
 class ReportedBuildProgress:
     """Unit counts a build published about itself, and the fraction they imply."""
+
     units_finished: int
     units_total: int
     fraction: float | None
@@ -451,8 +472,8 @@ def _read_one_process(pid: int) -> ProcessInfo | None:
     open_paren = stat.find("(")
     if close == -1 or open_paren == -1:
         return None
-    comm = stat[open_paren + 1:close]
-    fields = stat[close + 2:].split()
+    comm = stat[open_paren + 1 : close]
+    fields = stat[close + 2 :].split()
     if len(fields) < _STAT_FIELDS_THROUGH_STIME:
         return None
     try:
@@ -637,7 +658,9 @@ class BuildProgressTracker:
         self._update_activity(now)
 
     def _note_compilation(
-        self, process: ProcessInfo, sources: Sequence[str],
+        self,
+        process: ProcessInfo,
+        sources: Sequence[str],
     ) -> tuple[set[str], str | None]:
         """Fold one compiler process in, returning the units it has in flight.
 
@@ -655,7 +678,9 @@ class BuildProgressTracker:
         return set(), None
 
     def _note_crate(
-        self, process: ProcessInfo, sources: Sequence[str],
+        self,
+        process: ProcessInfo,
+        sources: Sequence[str],
     ) -> tuple[set[str], str | None]:
         """Record the crate a ``rustc`` process is compiling as a single unit.
 
@@ -677,7 +702,9 @@ class BuildProgressTracker:
         return {unit}, unit
 
     def _note_source_locations(
-        self, process: ProcessInfo, sources: Sequence[str],
+        self,
+        process: ProcessInfo,
+        sources: Sequence[str],
     ) -> None:
         """Resolve a process's inputs against the directory it is running in.
 
@@ -734,8 +761,13 @@ class BuildProgressTracker:
         """Report the current reading, with an ETA once there is work to project from."""
         if not self._observed:
             return BuildProgress(
-                observed=False, fraction=None, units_finished=0, units_total=None,
-                total_is_exact=False, current_unit=None, eta_seconds=None,
+                observed=False,
+                fraction=None,
+                units_finished=0,
+                units_total=None,
+                total_is_exact=False,
+                current_unit=None,
+                eta_seconds=None,
             )
 
         finished = self._finished_units()
@@ -748,8 +780,7 @@ class BuildProgressTracker:
         # and forks no named backend, so it would sit frozen for 45-60 minutes.
         fraction = self._fraction(finished, total_units) if self._seen_units else None
         current_unit_seconds = (
-            None if self._current_unit_since is None
-            else max(0.0, now - self._current_unit_since)
+            None if self._current_unit_since is None else max(0.0, now - self._current_unit_since)
         )
 
         return BuildProgress(
@@ -758,8 +789,7 @@ class BuildProgressTracker:
             units_finished=len(finished),
             units_total=total_units,
             total_is_exact=(
-                self._total_is_exact
-                and len(self._declared_units) >= len(self._seen_units)
+                self._total_is_exact and len(self._declared_units) >= len(self._seen_units)
             ),
             current_unit=self._describe_unit(self._current_unit),
             eta_seconds=self._eta_seconds(fraction, now, current_unit_seconds),
@@ -816,7 +846,7 @@ class BuildProgressTracker:
         """
         finished = self._seen_units - self._active_units
         if self._declared_units:
-            finished |= set(self._declared_units[:self._max_ordinal])
+            finished |= set(self._declared_units[: self._max_ordinal])
         return finished
 
     def _total_units(self) -> int:
@@ -838,7 +868,8 @@ class BuildProgressTracker:
         for directory in self._source_dirs:
             try:
                 counted += sum(
-                    1 for entry in Path(directory).iterdir()
+                    1
+                    for entry in Path(directory).iterdir()
                     if entry.is_file() and _is_source_path(entry.name)
                 )
             except OSError:  # noqa: S112  # nosec B112  # an unlistable source dir is expected (a generated or out-of-tree layout); it contributes nothing and the seen-unit floor below keeps the total usable, so logging per poll would flood the log for no decision

@@ -63,9 +63,7 @@ def _executable_lines(text: str) -> str:
     /opt/universal-chess bug, so a raw substring check would match the
     explanation. Dropping ``#``-comment lines checks the executable body only.
     """
-    return "\n".join(
-        line for line in text.splitlines() if not line.lstrip().startswith("#")
-    )
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
 def test_prerm_targets_the_real_install_dir(prerm_text):

@@ -89,9 +89,8 @@ def test_assert_members_safe_rejects_traversal(tmp_path: Path, evil_name: str):
     # and the escaping member would later be written outside dest.
     archive = tmp_path / "evil.tar.gz"
     _write_tar(archive, [(evil_name, b"pwned")])
-    with tarfile.open(archive, "r:gz") as tar:
-        with pytest.raises(tarfile.TarError):
-            _assert_tar_members_safe(tar, tmp_path / "dest")
+    with tarfile.open(archive, "r:gz") as tar, pytest.raises(tarfile.TarError):
+        _assert_tar_members_safe(tar, tmp_path / "dest")
 
 
 def test_assert_members_safe_rejects_escaping_symlink(tmp_path: Path):
@@ -100,9 +99,8 @@ def test_assert_members_safe_rejects_escaping_symlink(tmp_path: Path):
     # later redirects writes outside dest. Manifests as no TarError raised.
     archive = tmp_path / "link.tar.gz"
     _write_symlink_tar(archive, "arch/link", "../../../../etc/passwd")
-    with tarfile.open(archive, "r:gz") as tar:
-        with pytest.raises(tarfile.TarError):
-            _assert_tar_members_safe(tar, tmp_path / "dest")
+    with tarfile.open(archive, "r:gz") as tar, pytest.raises(tarfile.TarError):
+        _assert_tar_members_safe(tar, tmp_path / "dest")
 
 
 def test_safe_extract_benign_archive_lands_files(tmp_path: Path):
@@ -131,8 +129,7 @@ def test_safe_extract_traversal_archive_raises_and_writes_nothing_outside(tmp_pa
     _write_tar(archive, [("../escape.txt", b"pwned")])
     dest = tmp_path / "dest"
     dest.mkdir()
-    with tarfile.open(archive, "r:gz") as tar:
-        with pytest.raises(tarfile.TarError):
-            _safe_extract_tar(tar, dest)
+    with tarfile.open(archive, "r:gz") as tar, pytest.raises(tarfile.TarError):
+        _safe_extract_tar(tar, dest)
 
     assert not (tmp_path / "escape.txt").exists()

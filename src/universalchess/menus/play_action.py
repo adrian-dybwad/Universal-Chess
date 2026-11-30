@@ -38,6 +38,7 @@ def decide_play_action(
         SUSPEND while the game is showing (``has_suspended_game`` is then
         irrelevant); otherwise RESUME when a suspended game exists, else
         START_NEW.
+
     """
     if app_state_is_game:
         return PlayAction.SUSPEND

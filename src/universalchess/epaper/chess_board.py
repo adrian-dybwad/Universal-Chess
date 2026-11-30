@@ -1,5 +1,4 @@
-"""
-Chess board widget displaying a chess position.
+"""Chess board widget displaying a chess position.
 
 Subscribes to ChessGameState and updates automatically when position changes.
 """
@@ -20,6 +19,7 @@ try:
 except ImportError:
     # Fallback for direct execution
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -39,6 +39,7 @@ _COLORWAY_TYPE_COLUMN = {"K": 0, "Q": 1, "B": 2, "N": 3, "R": 4, "P": 5}
 
 class SheetMode(Enum):
     """How a chess sprite sheet encodes board squares and pieces."""
+
     LEGACY = "legacy"
     SPLIT = "split"
     COLORWAY = "colorway"
@@ -67,6 +68,7 @@ class SheetLayout:
     mask and the opaque RGB is the ink (black/white), so a single transparent
     PNG carries both. Squares are drawn in code, like SPLIT.
     """
+
     mode: SheetMode
     tile: int
     columns: int
@@ -112,8 +114,9 @@ def image_has_alpha(img: Image.Image) -> bool:
     return img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
 
 
-def detect_sheet_layout(width: int, height: int, *, has_alpha: bool = False,
-                        tile: int = TILE) -> SheetLayout:
+def detect_sheet_layout(
+    width: int, height: int, *, has_alpha: bool = False, tile: int = TILE
+) -> SheetLayout:
     """Classify a sprite sheet from its pixel dimensions (the drawing-path trigger).
 
     - A COLORWAY sheet has 6 type columns over >=2 rows *and* an alpha channel
@@ -142,9 +145,11 @@ def fill_dither_dark(sprite: Image.Image, x: int, y: int, tile: int = TILE) -> N
     (shade 8 ~= 50%). Matches the look the legacy sheets baked into their row 1.
     """
     from universalchess.epaper.gray import draws_gray, shade_luma
+
     if draws_gray(sprite):
         ImageDraw.Draw(sprite).rectangle(
-            [x, y, x + tile - 1, y + tile - 1], fill=shade_luma(8),
+            [x, y, x + tile - 1, y + tile - 1],
+            fill=shade_luma(8),
         )
         return
     pattern = DITHER_PATTERNS[8]
@@ -155,8 +160,15 @@ def fill_dither_dark(sprite: Image.Image, x: int, y: int, tile: int = TILE) -> N
             pixels[xx, yy] = 0 if pattern_row[xx % 8] else 255
 
 
-def composite_split_piece(sprite: Image.Image, x: int, y: int, tile: int,
-                          sheet: Image.Image, layout: SheetLayout, piece: str) -> bool:
+def composite_split_piece(
+    sprite: Image.Image,
+    x: int,
+    y: int,
+    tile: int,
+    sheet: Image.Image,
+    layout: SheetLayout,
+    piece: str,
+) -> bool:
     """Composite a SPLIT piece onto ``sprite`` at (x, y), over an already-drawn square.
 
     Two steps establish the ink + silhouette-mask contract: (1) clear the square
@@ -184,8 +196,15 @@ def composite_split_piece(sprite: Image.Image, x: int, y: int, tile: int,
     return True
 
 
-def composite_colorway_piece(sprite: Image.Image, x: int, y: int, tile: int,
-                             sheet: Image.Image, layout: SheetLayout, piece: str) -> bool:
+def composite_colorway_piece(
+    sprite: Image.Image,
+    x: int,
+    y: int,
+    tile: int,
+    sheet: Image.Image,
+    layout: SheetLayout,
+    piece: str,
+) -> bool:
     """Composite a COLORWAY piece onto ``sprite`` at (x, y), over a drawn square.
 
     The RGBA sheet supplies both halves of the ink + silhouette-mask contract:
@@ -227,8 +246,15 @@ def composite_colorway_piece(sprite: Image.Image, x: int, y: int, tile: int,
     return True
 
 
-def composite_piece(sprite: Image.Image, x: int, y: int, tile: int,
-                    sheet: Image.Image, layout: SheetLayout, piece: str) -> bool:
+def composite_piece(
+    sprite: Image.Image,
+    x: int,
+    y: int,
+    tile: int,
+    sheet: Image.Image,
+    layout: SheetLayout,
+    piece: str,
+) -> bool:
     """Composite ``piece`` onto an already-drawn square, dispatching by layout.
 
     Only the code-drawn layouts (SPLIT, COLORWAY) composite here; LEGACY bakes
@@ -295,11 +321,12 @@ _chess_sprites: Optional[Image.Image] = None
 
 def set_chess_sprites(sprites: Image.Image) -> None:
     """Set the module-level chess sprites.
-    
+
     Called once at application startup to provide chess piece sprites.
-    
+
     Args:
         sprites: PIL Image containing chess piece sprite sheet (1-bit mode)
+
     """
     global _chess_sprites
     _chess_sprites = sprites
@@ -307,7 +334,7 @@ def set_chess_sprites(sprites: Image.Image) -> None:
 
 class ChessBoardWidget(Widget):
     """Chess board widget that renders a position from game state.
-    
+
     Subscribes to ChessGameState and updates automatically when position changes.
     Chess sprites can be provided directly via constructor or set at module level.
 
@@ -317,14 +344,20 @@ class ChessBoardWidget(Widget):
     """
 
     eager_refresh = True
-    
-    def __init__(self, x: int, y: int, update_callback, 
-                 game_state: 'ChessGameState', flip: bool,
-                 sprites: Image.Image = None):
+
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        update_callback,
+        game_state: "ChessGameState",
+        flip: bool,
+        sprites: Image.Image = None,
+    ):
         """Initialize chess board widget.
-        
+
         Subscribes to game_state for automatic position updates.
-        
+
         Args:
             x: X position
             y: Y position
@@ -332,6 +365,7 @@ class ChessBoardWidget(Widget):
             game_state: ChessGameState to observe for position changes.
             flip: If True, flip board (black at bottom) (required)
             sprites: Optional chess piece sprite sheet. If None, uses module-level sprites.
+
         """
         super().__init__(x, y, 128, 128, update_callback)
         self._game_state = game_state
@@ -341,7 +375,7 @@ class ChessBoardWidget(Widget):
         self._max_square_index = 64  # Render up to this square
         self._render_only_file = None  # If set, only render squares in this file (0-7)
         self._render_only_rank = None  # If set, only render squares in this rank (0-7)
-        
+
         # Use provided sprites or module-level sprites
         self._chess_font = sprites if sprites is not None else _chess_sprites
         # Layout (LEGACY vs SPLIT) is derived from the sheet dimensions in
@@ -352,13 +386,13 @@ class ChessBoardWidget(Widget):
             log.error("[ChessBoardWidget] No chess sprites provided and none set at module level")
         else:
             self._validate_sprites()
-        
+
         # Subscribe to position changes
         self._game_state.on_position_change(self._on_position_change)
-    
+
     def _on_position_change(self) -> None:
         """Handle position change from game state.
-        
+
         Called automatically when ChessGameState position changes.
         Updates FEN and triggers display refresh.
         """
@@ -366,12 +400,12 @@ class ChessBoardWidget(Widget):
         if self.fen != new_fen:
             self.fen = new_fen
             self.invalidate_and_update()
-    
+
     def cleanup(self) -> None:
         """Unsubscribe from game state when widget is destroyed."""
         if self._game_state:
             self._game_state.remove_observer(self._on_position_change)
-    
+
     def _validate_sprites(self):
         """Validate chess sprite dimensions and classify the sheet layout."""
         self._layout = None
@@ -379,8 +413,9 @@ class ChessBoardWidget(Widget):
             return
 
         width, height = self._chess_font.size
-        self._layout = detect_sheet_layout(width, height,
-                                           has_alpha=image_has_alpha(self._chess_font))
+        self._layout = detect_sheet_layout(
+            width, height, has_alpha=image_has_alpha(self._chess_font)
+        )
         log.debug(f"[ChessBoardWidget] Chess sprites: {width}x{height} ({self._layout.mode.value})")
 
         # Every layout needs two rows of 16px (LEGACY: light/dark square variants;
@@ -408,7 +443,7 @@ class ChessBoardWidget(Widget):
                 f"(minimum {min_width}px for all pieces in {self._layout.mode.value} "
                 f"layout). Some pieces may be missing."
             )
-    
+
     def _expand_fen(self, fen_board: str) -> list:
         """Expand FEN board string to 64 characters."""
         rows = fen_board.split("/")
@@ -422,7 +457,7 @@ class ChessBoardWidget(Widget):
         if len(expanded) != 64:
             raise ValueError(f"Invalid FEN: {fen_board}")
         return expanded
-    
+
     def _is_dark_square(self, index: int) -> bool:
         """Check if square at index is dark."""
         rank = index // 8
@@ -431,53 +466,52 @@ class ChessBoardWidget(Widget):
         # This corrects the color inversion issue where squares were drawn with inverted colors
         # Standard chess: a1 (rank 0, file 0 when flipped) should be dark
         return (rank + file) % 2 == 1
-    
+
     def _validate_crop_coords(self, x1: int, y1: int, x2: int, y2: int) -> bool:
         """Validate crop coordinates are within sprite sheet bounds."""
         if self._chess_font is None:
             log.warning("Cannot validate crop coordinates: chess font not loaded")
             return False
-        
+
         sheet_width, sheet_height = self._chess_font.size
-        
+
         if x1 < 0 or y1 < 0 or x2 > sheet_width or y2 > sheet_height:
             log.warning(
                 f"Crop coordinates out of bounds: requested ({x1}, {y1}, {x2}, {y2}), "
                 f"sprite sheet size: {sheet_width}x{sheet_height}"
             )
             return False
-        
+
         if x1 >= x2 or y1 >= y2:
-            log.warning(
-                f"Invalid crop coordinates: x1={x1} >= x2={x2} or y1={y1} >= y2={y2}"
-            )
+            log.warning(f"Invalid crop coordinates: x1={x1} >= x2={x2} or y1={y1} >= y2={y2}")
             return False
-        
+
         return True
-    
+
     def set_fen(self, fen: str) -> None:
         """Update the FEN string."""
         if self.fen != fen:
             self.fen = fen
             self.invalidate_and_update()
-    
+
     def set_flip(self, flip: bool) -> None:
         """Set board flip state (whether to render from black's perspective).
-        
+
         Args:
             flip: True to flip board (black at bottom), False for white at bottom
+
         """
         if self.flip != flip:
             self.flip = flip
             self.invalidate_and_update()
-    
+
     def set_max_square_index(self, max_index: int) -> None:
         """Set maximum square index to render (0-64). Used for incremental rendering."""
         max_index = max(0, min(64, max_index))
         if self._max_square_index != max_index:
             self._max_square_index = max_index
             self.invalidate_cache()  # Invalidate cache
-    
+
     def set_square_range(self, min_index: int, max_index: int) -> None:
         """Set range of squares to render (0-64). Used for reverse order rendering."""
         min_index = max(0, min(64, min_index))
@@ -486,7 +520,7 @@ class ChessBoardWidget(Widget):
             self._min_square_index = min_index
             self._max_square_index = max_index
             self.invalidate_cache()  # Invalidate cache
-    
+
     def set_render_only_file(self, file: int = None) -> None:
         """Set to only render squares in a specific file (0-7, where 0=a-file). Pass None to clear filter."""
         if file is not None:
@@ -494,7 +528,7 @@ class ChessBoardWidget(Widget):
         if self._render_only_file != file:
             self._render_only_file = file
             self.invalidate_cache()  # Invalidate cache
-    
+
     def set_render_only_rank(self, rank: int = None) -> None:
         """Set to only render squares in a specific rank (0-7, where 0=rank 1). Pass None to clear filter."""
         if rank is not None:
@@ -502,10 +536,20 @@ class ChessBoardWidget(Widget):
         if self._render_only_rank != rank:
             self._render_only_rank = rank
             self.invalidate_cache()  # Invalidate cache
-    
-    def _render_square_legacy(self, sprite: Image.Image, x: int, y: int, is_dark: bool,
-                              symbol: str, idx: int, rank: int, file: int,
-                              sheet_width: int, sheet_height: int) -> None:
+
+    def _render_square_legacy(
+        self,
+        sprite: Image.Image,
+        x: int,
+        y: int,
+        is_dark: bool,
+        symbol: str,
+        idx: int,
+        rank: int,
+        file: int,
+        sheet_width: int,
+        sheet_height: int,
+    ) -> None:
         """Render one cell from a LEGACY sheet: paste the baked square, then the piece.
 
         Row 0 (y=0..15) holds light-square tiles, row 1 (y=16..31) dark-square
@@ -546,8 +590,15 @@ class ChessBoardWidget(Widget):
             piece = self._chess_font.crop((piece_x1, piece_y1, piece_x2, piece_y2))
             sprite.paste(piece, (x, y))
 
-    def _render_square_composited(self, sprite: Image.Image, draw: ImageDraw.ImageDraw,
-                                  x: int, y: int, is_dark: bool, symbol: str) -> None:
+    def _render_square_composited(
+        self,
+        sprite: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        x: int,
+        y: int,
+        is_dark: bool,
+        symbol: str,
+    ) -> None:
         """Render one cell from a code-drawn sheet (SPLIT/COLORWAY): square + piece.
 
         Light squares are filled white and dark squares get a 50% Bayer dither;
@@ -568,7 +619,7 @@ class ChessBoardWidget(Widget):
             log.warning("Cannot render chess board: chess font not loaded")
             self.draw_background_on_sprite(sprite)
             return
-        
+
         # Parse FEN
         try:
             fen_board = self.fen.split()[0]
@@ -577,7 +628,7 @@ class ChessBoardWidget(Widget):
             log.error(f"Error parsing FEN string '{self.fen}': {type(e).__name__}: {e}")
             self.draw_background_on_sprite(sprite)
             return
-        
+
         # Expand FEN to 64 characters
         try:
             ordered = self._expand_fen(fen_board)
@@ -590,41 +641,41 @@ class ChessBoardWidget(Widget):
             log.error(f"Unexpected error expanding FEN '{fen_board}': {type(e).__name__}: {e}")
             self.draw_background_on_sprite(sprite)
             return
-        
+
         draw = ImageDraw.Draw(sprite)
         sheet_width, sheet_height = self._chess_font.size
-        
+
         # Draw board outline first
         try:
             draw.rectangle([(0, 0), (127, 127)], fill=None, outline=0)
             log.debug("Drew board outline")
         except Exception as e:
             log.error(f"Error drawing board outline: {type(e).__name__}: {e}")
-        
+
         # Render each square in the specified range
         squares_rendered = 0
         for idx, symbol in enumerate(ordered):
             # Only render squares in the range [min_square_index, max_square_index)
             if idx < self._min_square_index or idx >= self._max_square_index:
                 continue
-            
+
             rank = idx // 8
             file = idx % 8
-            
+
             # If render_only_file is set, only render squares in that file
             if self._render_only_file is not None and file != self._render_only_file:
                 continue
-            
+
             # If render_only_rank is set, only render squares in that rank
             if self._render_only_rank is not None and rank != self._render_only_rank:
                 continue
-            
+
             squares_rendered += 1
-            
+
             try:
                 dest_rank = rank if not self.flip else 7 - rank
                 dest_file = file if not self.flip else 7 - file
-                
+
                 square_index = dest_rank * 8 + dest_file
                 is_dark = self._is_dark_square(square_index)
 
@@ -634,16 +685,19 @@ class ChessBoardWidget(Widget):
                 if self._layout is not None and self._layout.draws_squares:
                     self._render_square_composited(sprite, draw, x, y, is_dark, symbol)
                 else:
-                    self._render_square_legacy(sprite, x, y, is_dark, symbol, idx,
-                                               rank, file, sheet_width, sheet_height)
+                    self._render_square_legacy(
+                        sprite, x, y, is_dark, symbol, idx, rank, file, sheet_width, sheet_height
+                    )
             except Exception as e:
                 log.error(
                     f"Unexpected error rendering square {idx} (symbol='{symbol}'): "
                     f"{type(e).__name__}: {e}"
                 )
                 continue
-        
-        log.debug(f"ChessBoardWidget.render(): Rendered {squares_rendered} squares (rank_filter={self._render_only_rank}, file_filter={self._render_only_file}, range=[{self._min_square_index}, {self._max_square_index}))")
+
+        log.debug(
+            f"ChessBoardWidget.render(): Rendered {squares_rendered} squares (rank_filter={self._render_only_rank}, file_filter={self._render_only_file}, range=[{self._min_square_index}, {self._max_square_index}))"
+        )
 
     # -------------------------------------------------------------------------
     # Three-color (red) highlighting
@@ -736,4 +790,3 @@ class ChessBoardWidget(Widget):
             # 4-tuple box sizes the region from the box, not from the mask, which
             # is robust to PIL-mock pollution from other test modules.
             sprite.paste(0, (x, y, x + TILE, y + TILE), ImageChops.invert(glyph))
-

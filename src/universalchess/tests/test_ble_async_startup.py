@@ -167,7 +167,8 @@ def test_bluetooth_management_timeout_kills_process_group(mock_popen, mock_killp
 
     try:
         BleManager._run_bluetooth_management_command(
-            ["sudo", "-n", "btmgmt", "le", "on"], timeout_seconds=5.0)
+            ["sudo", "-n", "btmgmt", "le", "on"], timeout_seconds=5.0
+        )
     except subprocess.TimeoutExpired as exc:
         assert exc.output == "partial stdout"
         assert exc.stderr == "partial stderr"

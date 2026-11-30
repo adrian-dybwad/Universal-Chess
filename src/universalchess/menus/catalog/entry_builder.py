@@ -47,6 +47,7 @@ def node_to_entry(
         block, falling back to the IconMenuEntry defaults. ``epaper.icon_only``
         blanks ``label`` so the board draws a glyph; catalog ``label`` and
         ``help`` are left for the web and the HELP dialog.
+
     """
     style = node.get("epaper", {})
     # border_width is forwarded only when the node declares it, so entries that
@@ -104,6 +105,7 @@ def build_menu_entries(
 
     Returns:
         Ordered list of IconMenuEntry for the container's children.
+
     """
     catalog = catalog or get_catalog()
     overrides = overrides or {}
@@ -126,7 +128,9 @@ def build_menu_entries(
     return entries
 
 
-def help_for_key(container_id: str, key: str, catalog: Optional[MenuCatalog] = None) -> Optional[str]:
+def help_for_key(
+    container_id: str, key: str, catalog: Optional[MenuCatalog] = None
+) -> Optional[str]:
     """Return the help tip for a child entry of a container, or None.
 
     Used by the board's help dialog to show the focused entry's tip. Looks up the

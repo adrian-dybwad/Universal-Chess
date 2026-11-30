@@ -94,9 +94,13 @@ def created_controllers(monkeypatch):
 
         return _create
 
-    monkeypatch.setattr(board, "_create_controller", lambda: pytest.fail(
-        "sleep_controller constructed a controller without the test arming one"
-    ))
+    monkeypatch.setattr(
+        board,
+        "_create_controller",
+        lambda: pytest.fail(
+            "sleep_controller constructed a controller without the test arming one"
+        ),
+    )
     return created, _factory_for
 
 
@@ -147,9 +151,7 @@ def test_sleep_controller_reuses_a_controller_this_process_already_has(
     assert stamp.exists()
 
 
-def test_sleep_controller_gives_up_when_no_board_answers(
-    monkeypatch, stamp, created_controllers
-):
+def test_sleep_controller_gives_up_when_no_board_answers(monkeypatch, stamp, created_controllers):
     """An absent or already-sleeping board must not be reported as slept.
 
     Why: the stamp means "the controller is asleep". Claiming success when
@@ -167,9 +169,7 @@ def test_sleep_controller_gives_up_when_no_board_answers(
     assert not stamp.exists()
 
 
-def test_sleep_controller_records_nothing_when_the_controller_refuses(
-    monkeypatch, stamp
-):
+def test_sleep_controller_records_nothing_when_the_controller_refuses(monkeypatch, stamp):
     """A controller that never acknowledges must leave no stamp.
 
     Why: the stamp is what stops the fallback hook from retrying, so writing it
@@ -184,9 +184,7 @@ def test_sleep_controller_records_nothing_when_the_controller_refuses(
     assert not stamp.exists()
 
 
-def test_sleep_still_succeeds_when_the_stamp_cannot_be_written(
-    monkeypatch, tmp_path
-):
+def test_sleep_still_succeeds_when_the_stamp_cannot_be_written(monkeypatch, tmp_path):
     """A stamp the process cannot write must not fail the sleep.
 
     Why: the stamp is only an optimisation for the second sleeper. Failing the
@@ -204,9 +202,7 @@ def test_sleep_still_succeeds_when_the_stamp_cannot_be_written(
     assert fake.sleep_calls == 1
 
 
-def test_hook_skips_when_the_controller_was_already_slept_this_boot(
-    monkeypatch, stamp
-):
+def test_hook_skips_when_the_controller_was_already_slept_this_boot(monkeypatch, stamp):
     """The hook must do nothing once the main service has slept the board.
 
     Why: the hook is pulled into every power-off (stopping an inactive oneshot
@@ -257,9 +253,7 @@ def test_hook_defers_while_the_main_service_still_owns_the_controller(monkeypatc
     ("slept", "expected_exit"),
     [(True, 0), (False, 1)],
 )
-def test_hook_sleeps_the_controller_when_no_stamp_exists(
-    monkeypatch, stamp, slept, expected_exit
-):
+def test_hook_sleeps_the_controller_when_no_stamp_exists(monkeypatch, stamp, slept, expected_exit):
     """With no stamp the hook is the only thing that can sleep the board.
 
     Why: this is the crash/stopped-service case the hook exists for. The exit
@@ -353,9 +347,11 @@ def test_hook_records_nothing_when_another_process_already_slept_the_board(
     viewer fills with routine noise.
     """
     stamp.touch()
-    monkeypatch.setattr(board, "sleep_controller", lambda: pytest.fail(
-        "the hook slept a controller the stamp says is already asleep"
-    ))
+    monkeypatch.setattr(
+        board,
+        "sleep_controller",
+        lambda: pytest.fail("the hook slept a controller the stamp says is already asleep"),
+    )
 
     assert shutdown_hook.main() == 0
     assert recorded_events() == []
@@ -398,6 +394,7 @@ def test_unknown_main_service_state_still_sleeps_the_controller(monkeypatch):
     unknown case resolves to "not active". How a regression manifests: a
     systemctl failure propagates or the hook returns without sleeping.
     """
+
     def _explode(*_a, **_k):
         message = "systemctl"
         raise FileNotFoundError(message)

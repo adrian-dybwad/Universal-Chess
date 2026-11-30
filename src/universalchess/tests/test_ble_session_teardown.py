@@ -173,9 +173,10 @@ def test_peer_from_connected_devices_binds_a_single_central():
     How the regression manifests: None -- peer stays unset, so later Device1
     disconnect cannot match and only the empty-list fallback applies.
     """
-    assert peer_from_connected_devices(
-        [{"address": "84:7B:57:FA:01:1C", "name": "NAUTILUS"}]
-    ) == {"address": "84:7B:57:FA:01:1C", "name": "NAUTILUS"}
+    assert peer_from_connected_devices([{"address": "84:7B:57:FA:01:1C", "name": "NAUTILUS"}]) == {
+        "address": "84:7B:57:FA:01:1C",
+        "name": "NAUTILUS",
+    }
 
 
 def test_peer_from_connected_devices_stays_unset_when_ambiguous_or_empty():
@@ -259,6 +260,4 @@ def test_ble_manager_ends_session_when_bound_peer_device_leaves():
 
     assert manager.connected is False
     assert state.to_dict()["emulator"] is None
-    assert state.to_dict()["devices"] == [
-        {"address": "11:22:33:44:55:66", "name": "Keyboard"}
-    ]
+    assert state.to_dict()["devices"] == [{"address": "11:22:33:44:55:66", "name": "Keyboard"}]

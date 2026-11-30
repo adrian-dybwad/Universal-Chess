@@ -16,14 +16,11 @@ menu starts scrolling because the pair still consumed two height units, or
 UP/DOWN skips one of them.
 """
 
-
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 
 
 def _menu(entries, height=296):
-    return IconMenuWidget(
-        0, 0, 128, height, update_callback=lambda *a, **k: None, entries=entries
-    )
+    return IconMenuWidget(0, 0, 128, height, update_callback=lambda *a, **k: None, entries=entries)
 
 
 def test_shared_row_places_two_entries_side_by_side():
@@ -38,9 +35,7 @@ def test_shared_row_places_two_entries_side_by_side():
             IconMenuEntry(
                 key="Positions", label="Positions", icon_name="positions", row="secondary"
             ),
-            IconMenuEntry(
-                key="Settings", label="Settings", icon_name="settings", row="secondary"
-            ),
+            IconMenuEntry(key="Settings", label="Settings", icon_name="settings", row="secondary"),
         ]
     )
     by_key = {button.key: button for button in menu._buttons}
@@ -70,9 +65,7 @@ def test_shared_row_counts_as_one_height_unit():
             IconMenuEntry(
                 key="Positions", label="Positions", icon_name="positions", row="secondary"
             ),
-            IconMenuEntry(
-                key="Settings", label="Settings", icon_name="settings", row="secondary"
-            ),
+            IconMenuEntry(key="Settings", label="Settings", icon_name="settings", row="secondary"),
         ]
     )
     by_key = {button.key: button for button in menu._buttons}

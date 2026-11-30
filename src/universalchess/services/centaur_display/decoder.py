@@ -61,6 +61,7 @@ class ControllerProfile:
             (UC8151D writes old=0x10 and new=0x13; the new buffer is shown).
         refresh_commands: Opcodes that trigger the panel to show the RAM, i.e.
             when a frame is emitted.
+
     """
 
     name: str
@@ -94,8 +95,12 @@ SSD1680_PROFILE = ControllerProfile(
 _DETECTION_PROFILES = (UC8151D_PROFILE, SSD1680_PROFILE)
 
 
-def buffer_to_image(buffer: bytes, width: int = PANEL_WIDTH, height: int = PANEL_HEIGHT,
-                    white_bit_is_set: bool = True) -> Image.Image:
+def buffer_to_image(
+    buffer: bytes,
+    width: int = PANEL_WIDTH,
+    height: int = PANEL_HEIGHT,
+    white_bit_is_set: bool = True,
+) -> Image.Image:
     """Unpack a 1bpp panel buffer into a PIL mode-'1' image.
 
     Inverse of ``pack_image_to_buffer``: MSB-first, row-major, ``(width // 8) *
@@ -117,9 +122,13 @@ class CentaurDisplayDecoder:
     stored for ``take_frame``) when a refresh opcode completes a RAM write.
     """
 
-    def __init__(self, width: int = PANEL_WIDTH, height: int = PANEL_HEIGHT,
-                 profile: Optional[ControllerProfile] = None,
-                 white_bit_is_set: bool = True):
+    def __init__(
+        self,
+        width: int = PANEL_WIDTH,
+        height: int = PANEL_HEIGHT,
+        profile: Optional[ControllerProfile] = None,
+        white_bit_is_set: bool = True,
+    ):
         self._width = width
         self._height = height
         self._profile = profile
@@ -142,6 +151,7 @@ class CentaurDisplayDecoder:
 
         Returns:
             The decoded frame if this transfer triggered a refresh, else None.
+
         """
         if not data:
             return None
@@ -202,8 +212,6 @@ class CentaurDisplayDecoder:
         buf = self._buffers.get(self._profile.current_ram_command)
         if not buf:
             return None
-        frame = buffer_to_image(
-            bytes(buf), self._width, self._height, self._white_bit_is_set
-        )
+        frame = buffer_to_image(bytes(buf), self._width, self._height, self._white_bit_is_set)
         self._last_frame = frame
         return frame

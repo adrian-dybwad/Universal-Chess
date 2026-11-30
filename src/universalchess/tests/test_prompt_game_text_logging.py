@@ -44,9 +44,7 @@ def _log_calls(func: ast.FunctionDef):
 def _references_name(call: ast.Call, name: str) -> bool:
     """True if any argument of the call references the local variable `name`."""
     return any(
-        isinstance(sub, ast.Name) and sub.id == name
-        for arg in call.args
-        for sub in ast.walk(arg)
+        isinstance(sub, ast.Name) and sub.id == name for arg in call.args for sub in ast.walk(arg)
     )
 
 

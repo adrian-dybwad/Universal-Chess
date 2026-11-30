@@ -84,7 +84,9 @@ def cors_allow_origin(origin: str | None, allowed: frozenset[str]) -> str | None
     return None
 
 
-def probe_url_for(host: str, names: frozenset[str], *, port: int = DEFAULT_PROBE_PORT) -> str | None:
+def probe_url_for(
+    host: str, names: frozenset[str], *, port: int = DEFAULT_PROBE_PORT
+) -> str | None:
     """Return a probe URL when ``host`` is covered by the probe certificate.
 
     ``host`` is typically the HTTP ``Host`` header (optional ``:port``). After a
@@ -143,15 +145,13 @@ def start_legacy_probe_server(
             return False
         cert_path, key_path = paths
         names = manager.legacy_probe_names()
-        allowed = probe_allowed_origins(
-            names, http_port=page_http_port, https_port=page_https_port
-        )
+        allowed = probe_allowed_origins(names, http_port=page_http_port, https_port=page_https_port)
 
         class _Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
             timeout = IDLE_CONNECTION_TIMEOUT_SECONDS
 
-            def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler API
+            def do_GET(self):
                 if self.path.split("?", 1)[0] != PROBE_PATH:
                     self.send_error(404)
                     return
@@ -164,7 +164,7 @@ def start_legacy_probe_server(
                     self.send_header(key, value)
                 self.end_headers()
 
-            def log_message(self, format, *args):  # noqa: A003
+            def log_message(self, format, *args):
                 logger.debug("legacy-ca-probe: " + format, *args)
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

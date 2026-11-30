@@ -46,21 +46,33 @@ def _node_comment(clock_seconds=None, duration_ms=None):
         (TimeControl.fischer_minutes(5, 3), "300+3"),
         (TimeControl.fischer_minutes(90, 30), "5400+30"),
         (
-            TimeControl.symmetric((Stage(moves=40, base_seconds=5400, increment_seconds=0),
-                                   Stage(moves=0, base_seconds=1800, increment_seconds=30))),
+            TimeControl.symmetric(
+                (
+                    Stage(moves=40, base_seconds=5400, increment_seconds=0),
+                    Stage(moves=0, base_seconds=1800, increment_seconds=30),
+                )
+            ),
             "40/5400:1800+30",
         ),
         (
-            TimeControl.symmetric((Stage(moves=40, base_seconds=7200, increment_seconds=0),
-                                   Stage(moves=0, base_seconds=3600, increment_seconds=0))),
+            TimeControl.symmetric(
+                (
+                    Stage(moves=40, base_seconds=7200, increment_seconds=0),
+                    Stage(moves=0, base_seconds=3600, increment_seconds=0),
+                )
+            ),
             "40/7200:3600",
         ),
         # An increment inside a bounded period has no form in the base standard;
         # "moves/seconds+increment" is the form every producer settled on, and
         # dropping the increment would understate both players' time budget.
         (
-            TimeControl.symmetric((Stage(moves=40, base_seconds=5400, increment_seconds=30),
-                                   Stage(moves=0, base_seconds=1800, increment_seconds=30))),
+            TimeControl.symmetric(
+                (
+                    Stage(moves=40, base_seconds=5400, increment_seconds=30),
+                    Stage(moves=0, base_seconds=1800, increment_seconds=30),
+                )
+            ),
             "40/5400+30:1800+30",
         ),
     ],

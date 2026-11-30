@@ -18,7 +18,8 @@ How a regression manifests:
 
 import ast
 from pathlib import Path
-from typing import Iterator, List
+from typing import List
+from collections.abc import Iterator
 
 import pytest
 
@@ -98,17 +99,23 @@ def _offending_lines(source: str) -> List[int]:
     return [a.lineno for a in collector.found if _uses_union_operator(a)]
 
 
-@pytest.mark.parametrize(("source", "expected_lines"), [
-    pytest.param("def f(x: str | None): ...\n", [1], id="parameter"),
-    pytest.param("def f() -> int | None: ...\n", [1], id="return"),
-    pytest.param("x: int | None = None\n", [1], id="module_variable"),
-    pytest.param("class C:\n    x: int | None = None\n", [2], id="class_variable"),
-    pytest.param("def f():\n    def g(x: int | None): ...\n", [2], id="nested_signature"),
-    pytest.param("def f():\n    x: int | None = None\n", [], id="local_variable_not_evaluated"),
-    pytest.param("from __future__ import annotations\ndef f(x: str | None): ...\n", [],
-                 id="future_import_defers"),
-    pytest.param("def f(x: Optional[str]): ...\n", [], id="optional"),
-])
+@pytest.mark.parametrize(
+    ("source", "expected_lines"),
+    [
+        pytest.param("def f(x: str | None): ...\n", [1], id="parameter"),
+        pytest.param("def f() -> int | None: ...\n", [1], id="return"),
+        pytest.param("x: int | None = None\n", [1], id="module_variable"),
+        pytest.param("class C:\n    x: int | None = None\n", [2], id="class_variable"),
+        pytest.param("def f():\n    def g(x: int | None): ...\n", [2], id="nested_signature"),
+        pytest.param("def f():\n    x: int | None = None\n", [], id="local_variable_not_evaluated"),
+        pytest.param(
+            "from __future__ import annotations\ndef f(x: str | None): ...\n",
+            [],
+            id="future_import_defers",
+        ),
+        pytest.param("def f(x: Optional[str]): ...\n", [], id="optional"),
+    ],
+)
 def test_the_scan_flags_exactly_the_annotations_python39_evaluates(source, expected_lines):
     """The scanner flags evaluated ``|`` annotations and nothing else.
 

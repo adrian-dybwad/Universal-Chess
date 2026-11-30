@@ -23,8 +23,7 @@ if TYPE_CHECKING:
     from universalchess.services.analysis import PositionAnalysis
 
 
-def update_move_analysis(session, *, game_db_id: int,
-                         result: "PositionAnalysis") -> bool:
+def update_move_analysis(session, *, game_db_id: int, result: PositionAnalysis) -> bool:
     """Write a completed analysis onto the move row for the position it analysed.
 
     The move row is inserted before its position has been evaluated (the search
@@ -48,6 +47,7 @@ def update_move_analysis(session, *, game_db_id: int,
         game. False is an ordinary outcome, not an error: analysis legitimately
         completes for positions that were taken back, or that belong to a review
         gap-fill for a different game.
+
     """
     if session is None or game_db_id is None or game_db_id < 0:
         return False
@@ -85,7 +85,7 @@ def persist_move_and_maybe_create_game(
     black_clock: Optional[int],
     move_duration_ms: Optional[int] = None,
     time_control: Optional[str] = None,
-    analysis: Optional["PositionAnalysis"] = None,
+    analysis: Optional[PositionAnalysis] = None,
     chess960: bool = False,
     web_play: bool = False,
 ) -> Tuple[int, bool]:
@@ -131,6 +131,7 @@ def persist_move_and_maybe_create_game(
         Tuple of (new_game_db_id, committed) where:
         - new_game_db_id: updated game id (unchanged if already created)
         - committed: True if a DB commit occurred for the move insert
+
     """
     if session is None:
         return current_game_db_id, False
@@ -254,7 +255,7 @@ def create_game_from_moves(
     game_info: Dict[str, str],
     chess960: bool = False,
     source_file: str = "web-play-from-here",
-    analysis_for_fen: Optional[Callable[[str], Optional["PositionAnalysis"]]] = None,
+    analysis_for_fen: Optional[Callable[[str], Optional[PositionAnalysis]]] = None,
 ) -> Optional[int]:
     """Persist a new in-progress game whose history is a given move sequence.
 
@@ -292,6 +293,7 @@ def create_game_from_moves(
     Returns:
         The new game's database id, or ``None`` if ``start_fen`` is invalid,
         ``moves_uci`` is empty, or any move is illegal from the running position.
+
     """
     if not moves_uci:
         return None
@@ -313,9 +315,7 @@ def create_game_from_moves(
             log.error(f"[PlayFromHistory] Malformed move UCI {move_uci!r}; aborting")
             return None
         if move not in board.legal_moves:
-            log.error(
-                f"[PlayFromHistory] Illegal move {move_uci!r} at ply {index}; aborting"
-            )
+            log.error(f"[PlayFromHistory] Illegal move {move_uci!r} at ply {index}; aborting")
             return None
         fen_before = board.fen()
         board.push(move)
@@ -335,27 +335,19 @@ def create_game_from_moves(
             fen_after_move=fen_after,
             white_clock=None,
             black_clock=None,
-            analysis=(
-                analysis_for_fen(fen_after) if analysis_for_fen is not None else None
-            ),
+            analysis=(analysis_for_fen(fen_after) if analysis_for_fen is not None else None),
             chess960=chess960,
         )
         if not committed:
-            log.error(
-                f"[PlayFromHistory] Move {move_uci!r} failed to persist; aborting"
-            )
+            log.error(f"[PlayFromHistory] Move {move_uci!r} failed to persist; aborting")
             return None
 
     if analysis_for_fen is not None:
         start_analysis = analysis_for_fen(start_fen)
         if start_analysis is not None:
-            update_move_analysis(
-                session, game_db_id=game_db_id, result=start_analysis
-            )
+            update_move_analysis(session, game_db_id=game_db_id, result=start_analysis)
 
     return game_db_id if game_db_id > 0 else None
 
 
-__all__ = ["persist_move_and_maybe_create_game", "create_game_from_moves"]
-
-
+__all__ = ["create_game_from_moves", "persist_move_and_maybe_create_game"]

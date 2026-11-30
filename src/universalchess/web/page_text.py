@@ -29,6 +29,7 @@ def page_translator(locale: str) -> PageTranslate:
         ValueError: if ``locale`` is not a shipped language. The locale names
             the bundle file, and its strings are marked safe, so only the
             bundles in the repository may be read.
+
     """
     if locale not in SUPPORTED:
         raise ValueError(f"unsupported language: {locale!r}")

@@ -33,7 +33,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -42,7 +42,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -180,13 +180,18 @@ def test_upload_success_places_binary_and_registers(client, custom_env):
     store, engines_dir = custom_env
     resp = client.post(
         "/api/engines/upload",
-        data={"id": "mine", "display_name": "My Engine", "file": (io.BytesIO(_elf("arm64")), "engine")},
+        data={
+            "id": "mine",
+            "display_name": "My Engine",
+            "file": (io.BytesIO(_elf("arm64")), "engine"),
+        },
         content_type="multipart/form-data",
     )
     assert resp.status_code == 200
     assert resp.get_json()["success"] is True
 
     import os
+
     placed = engines_dir / "mine"
     assert placed.exists() and os.access(placed, os.X_OK)
     entry = store.get("mine")
@@ -250,7 +255,9 @@ def test_install_url_requires_auth(monkeypatch):
     unauth = webapp.app.test_client()
     resp = unauth.post(
         "/api/engines/install-url",
-        data=json.dumps({"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}),
+        data=json.dumps(
+            {"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}
+        ),
         content_type="application/json",
     )
     assert resp.status_code == 401
@@ -266,14 +273,17 @@ def test_install_url_starts_async_install(client, custom_env, monkeypatch):
     """
     dispatched = []
     monkeypatch.setattr(
-        webapp, "_run_custom_url_install",
+        webapp,
+        "_run_custom_url_install",
         lambda engine_id, display_name, url: dispatched.append((engine_id, display_name, url)),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
     resp = client.post(
         "/api/engines/install-url",
-        data=json.dumps({"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}),
+        data=json.dumps(
+            {"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}
+        ),
         content_type="application/json",
     )
     assert resp.status_code == 200
@@ -284,7 +294,12 @@ def test_install_url_starts_async_install(client, custom_env, monkeypatch):
 
 @pytest.mark.parametrize(
     "url",
-    ["http://example.com/e.tar.gz", "https://127.0.0.1/e.tar.gz", "https://10.0.0.5/e.tar.gz", "not-a-url"],
+    [
+        "http://example.com/e.tar.gz",
+        "https://127.0.0.1/e.tar.gz",
+        "https://10.0.0.5/e.tar.gz",
+        "not-a-url",
+    ],
 )
 def test_install_url_rejects_unsafe_url(client, monkeypatch, url):
     """Non-HTTPS and private/loopback targets are rejected with 400, no dispatch.
@@ -295,7 +310,8 @@ def test_install_url_rejects_unsafe_url(client, monkeypatch, url):
     """
     dispatched = []
     monkeypatch.setattr(
-        webapp, "_run_custom_url_install",
+        webapp,
+        "_run_custom_url_install",
         lambda *a, **k: dispatched.append(a),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
@@ -314,7 +330,9 @@ def test_install_url_rejects_invalid_id(client):
     """An invalid engine id is rejected with 400."""
     resp = client.post(
         "/api/engines/install-url",
-        data=json.dumps({"id": "Bad Id", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}),
+        data=json.dumps(
+            {"id": "Bad Id", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}
+        ),
         content_type="application/json",
     )
     assert resp.status_code == 400
@@ -334,7 +352,9 @@ def test_install_url_while_installing_returns_409(client, monkeypatch):
 
     resp = client.post(
         "/api/engines/install-url",
-        data=json.dumps({"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}),
+        data=json.dumps(
+            {"id": "mine", "display_name": "Mine", "url": "https://example.com/e.tar.gz"}
+        ),
         content_type="application/json",
     )
     assert resp.status_code == 409
@@ -370,9 +390,18 @@ def test_all_engines_includes_installed_custom_engine(client, custom_env, monkey
     assert "mine" in by_name
     entry = by_name["mine"]
     required = {
-        "name", "display_name", "summary", "description", "installed",
-        "is_system_package", "can_uninstall", "estimated_install_minutes",
-        "has_prebuilt", "has_profiles", "supported", "unsupported_reason",
+        "name",
+        "display_name",
+        "summary",
+        "description",
+        "installed",
+        "is_system_package",
+        "can_uninstall",
+        "estimated_install_minutes",
+        "has_prebuilt",
+        "has_profiles",
+        "supported",
+        "unsupported_reason",
     }
     assert required.issubset(entry.keys())
     assert entry["installed"] is True

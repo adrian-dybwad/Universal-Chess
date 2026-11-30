@@ -111,10 +111,10 @@ def test_list_coaches_sorted_by_elo():
 @pytest.mark.parametrize(
     "opponent_elo,expected",
     [
-        (900, "dave"),      # closest to 800
-        (1100, "myron"),    # 1250 is 150 away vs 800 is 300 away
-        (1600, "sofia"),    # 1750 is 150 away vs 1250 is 350 away
-        (3000, "viktor"),   # highest
+        (900, "dave"),  # closest to 800
+        (1100, "myron"),  # 1250 is 150 away vs 800 is 300 away
+        (1600, "sofia"),  # 1750 is 150 away vs 1250 is 350 away
+        (3000, "viktor"),  # highest
         ("Default", "myron"),  # non-numeric -> target 1200 -> myron (50 away)
     ],
 )
@@ -128,12 +128,12 @@ def test_resolve_coach_auto_picks_nearest_elo(opponent_elo, expected):
 @pytest.mark.parametrize(
     "value,expected",
     [
-        (1500, 1500),          # already numeric
-        (1500.0, 1500),        # float truncated
-        ("1500", 1500),        # numeric string
+        (1500, 1500),  # already numeric
+        (1500.0, 1500),  # float truncated
+        ("1500", 1500),  # numeric string
         ("2850", 2850),
-        ("1200 ELO", None),    # a profile identity is not a rating
-        ("Profile-1", None),   # the case that made digit-scraping dangerous
+        ("1200 ELO", None),  # a profile identity is not a rating
+        ("Profile-1", None),  # the case that made digit-scraping dangerous
         ("maia-1100.pb.gz", None),
         ("Default", None),
         ("Attacker", None),
@@ -157,11 +157,11 @@ def test_parse_elo_only_accepts_an_actual_number(value, expected):
 @pytest.mark.parametrize(
     "profile_elo,expected",
     [
-        (800, "dave"),      # 800 -> dave exactly
-        (1200, "myron"),    # 1200 -> myron (1250, 50 away)
-        (1100, "myron"),    # 1100 -> myron (150) beats dave (300)
-        (2850, "viktor"),   # near-max ladder -> strongest coach
-        (None, "myron"),    # unresolvable -> default target 1200
+        (800, "dave"),  # 800 -> dave exactly
+        (1200, "myron"),  # 1200 -> myron (1250, 50 away)
+        (1100, "myron"),  # 1100 -> myron (150) beats dave (300)
+        (2850, "viktor"),  # near-max ladder -> strongest coach
+        (None, "myron"),  # unresolvable -> default target 1200
     ],
 )
 def test_resolve_coach_auto_matches_the_profiles_stored_elo(profile_elo, expected):
@@ -269,7 +269,7 @@ def test_the_opponents_rating_is_read_from_its_engines_profile():
     "slot",
     [
         {"type": "engine", "engine": "", "elo": "Profile-a3f19c"},  # no engine named
-        {"type": "engine", "engine": "maia", "elo": ""},            # no strength stored
+        {"type": "engine", "engine": "maia", "elo": ""},  # no strength stored
         {"type": "engine", "engine": "maia", "elo": "   "},
     ],
 )
@@ -281,18 +281,18 @@ def test_an_incomplete_opponent_slot_is_reported_as_unknown(slot):
     def fail(engine, selection):
         raise AssertionError(f"resolver must not be called with {engine!r}/{selection!r}")
 
-    assert registry.resolve_opponent_elo(
-        {"type": "human", "elo": "0"}, slot, profile_elo=fail
-    ) is None
+    assert (
+        registry.resolve_opponent_elo({"type": "human", "elo": "0"}, slot, profile_elo=fail) is None
+    )
 
 
 @pytest.mark.parametrize(
     "is_potential,side,human_color,expected",
     [
-        (True, "black", "white", MoveContext.PLAYER_MOVE),   # hint is always the player's
+        (True, "black", "white", MoveContext.PLAYER_MOVE),  # hint is always the player's
         (False, "white", "white", MoveContext.PLAYER_MOVE),  # human's own played move
         (False, "black", "white", MoveContext.OPPONENT_MOVE),  # opponent's move
-        (False, "white", None, MoveContext.OPPONENT_MOVE),   # no known human -> opponent
+        (False, "white", None, MoveContext.OPPONENT_MOVE),  # no known human -> opponent
     ],
 )
 def test_select_move_context(is_potential, side, human_color, expected):

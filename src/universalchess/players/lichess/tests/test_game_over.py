@@ -76,13 +76,9 @@ def test_game_state_abort_fires_the_game_over_callback():
     player = LichessPlayer()
     ended = []
     player.set_game_over_callback(
-        lambda result, termination, winner: ended.append(
-            (result, termination, winner)
-        )
+        lambda result, termination, winner: ended.append((result, termination, winner))
     )
-    player._process_game_state(
-        {"type": "gameState", "moves": "", "status": "aborted"}
-    )
+    player._process_game_state({"type": "gameState", "moves": "", "status": "aborted"})
     assert ended == [("*", "ABORTED", None)]
     assert player._state is PlayerState.STOPPED
 
@@ -117,9 +113,7 @@ def test_a_second_abort_event_does_not_notify_again():
     """
     player = LichessPlayer()
     ended = []
-    player.set_game_over_callback(
-        lambda result, termination, winner: ended.append(result)
-    )
+    player.set_game_over_callback(lambda result, termination, winner: ended.append(result))
     event = {"type": "gameState", "moves": "", "status": "aborted"}
     player._process_game_state(event)
     player._process_game_state(event)
@@ -143,9 +137,7 @@ def test_session_abort_asks_what_to_do_next():
         info_overlay=MagicMock(),
         menu_manager=MagicMock(),
         beep=lambda *_: None,
-        set_game_result=lambda result, termination: results.append(
-            (result, termination)
-        ),
+        set_game_result=lambda result, termination: results.append((result, termination)),
         splash_seconds=5.0,
         show_started_splash=lambda *_: None,
         on_unfinished_game=lambda termination: unfinished.append(termination),
@@ -173,9 +165,7 @@ def test_session_resign_asks_what_to_do_next():
         info_overlay=MagicMock(),
         menu_manager=MagicMock(),
         beep=lambda *_: None,
-        set_game_result=lambda result, termination: results.append(
-            (result, termination)
-        ),
+        set_game_result=lambda result, termination: results.append((result, termination)),
         splash_seconds=5.0,
         show_started_splash=lambda *_: None,
         on_unfinished_game=lambda termination: unfinished.append(termination),

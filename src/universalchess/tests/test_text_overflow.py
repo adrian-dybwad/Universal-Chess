@@ -45,13 +45,29 @@ def bundled_fonts():
     set_resource_loader(previous)
 
 
-def _widget(text, *, width=PANEL_WIDTH, height=18, font_size=16,
-            overflow=Overflow.CLIP, wrap=False, min_font_size=8):
+def _widget(
+    text,
+    *,
+    width=PANEL_WIDTH,
+    height=18,
+    font_size=16,
+    overflow=Overflow.CLIP,
+    wrap=False,
+    min_font_size=8,
+):
     return TextWidget(
-        0, 0, width, height, lambda **_: None,
-        text=text, font_size=font_size, overflow=overflow,
-        wrapText=wrap, min_font_size=min_font_size,
-        justify=Justify.CENTER, transparent=True,
+        0,
+        0,
+        width,
+        height,
+        lambda **_: None,
+        text=text,
+        font_size=font_size,
+        overflow=overflow,
+        wrapText=wrap,
+        min_font_size=min_font_size,
+        justify=Justify.CENTER,
+        transparent=True,
     )
 
 
@@ -102,7 +118,7 @@ def test_fit_in_two_line_slot_wraps_at_designed_size(bundled_fonts):
 
 
 def test_fit_leaves_short_english_headline_unchanged(bundled_fonts):
-    """"White wins" already fits at 16px; FIT must not wrap or shrink it.
+    """ "White wins" already fits at 16px; FIT must not wrap or shrink it.
 
     Why: a FIT that always wraps would split "White wins" and a FIT that always
     shrinks would make English smaller than the designed headline. Failure:

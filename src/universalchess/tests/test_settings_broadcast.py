@@ -23,7 +23,7 @@ pytest.importorskip("chess")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -32,11 +32,11 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
-import universalchess.services.game_broadcast as game_broadcast  # noqa: E402
+from universalchess.services import game_broadcast  # noqa: E402
 from universalchess.board.settings import Settings  # noqa: E402
 
 
@@ -54,7 +54,9 @@ def capture_notifications(monkeypatch, tmp_path):
 
     recorded = {"sse_events": [], "main_notifications": 0}
     monkeypatch.setattr(
-        webapp, "broadcast_sse_event", lambda event_type, data=None: recorded["sse_events"].append(event_type)
+        webapp,
+        "broadcast_sse_event",
+        lambda event_type, data=None: recorded["sse_events"].append(event_type),
     )
 
     def _fake_notify():

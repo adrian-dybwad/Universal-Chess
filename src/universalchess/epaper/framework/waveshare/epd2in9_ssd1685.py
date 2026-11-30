@@ -146,7 +146,11 @@ class EPD(SpiPanel):
 
     def _native(self, logical):
         return scale_1bpp(
-            logical, LOGICAL_WIDTH, LOGICAL_HEIGHT, NATIVE_WIDTH, NATIVE_HEIGHT,
+            logical,
+            LOGICAL_WIDTH,
+            LOGICAL_HEIGHT,
+            NATIVE_WIDTH,
+            NATIVE_HEIGHT,
         )
 
     def _write_ram(self, command, native):

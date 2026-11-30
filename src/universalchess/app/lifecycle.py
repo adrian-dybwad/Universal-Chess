@@ -55,6 +55,7 @@ class Lifecycle:
 
         Args:
             reason: What stopped the board, for the logs.
+
         """
         with self._lock:
             self._keep_running = False
@@ -70,6 +71,7 @@ class Lifecycle:
 
         Args:
             reason: What asked for the shutdown, for the logs.
+
         """
         with self._lock:
             self._shutdown_requested = True
@@ -87,6 +89,7 @@ class Lifecycle:
         Returns:
             True for the first caller; False for every later one, which must
             return without tearing anything down.
+
         """
         with self._lock:
             if self._cleanup_started:

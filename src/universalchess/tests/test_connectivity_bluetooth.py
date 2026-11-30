@@ -173,8 +173,7 @@ class TestManageDelegation(unittest.TestCase):
         manager = MagicMock()
         manager.connect_device_status.return_value = "auth_failed"
 
-        assert bt.connect_device_status(
-            "AA:BB:CC:DD:EE:FF", manager=manager) == "auth_failed"
+        assert bt.connect_device_status("AA:BB:CC:DD:EE:FF", manager=manager) == "auth_failed"
 
         manager.connect_device_status.assert_called_once_with("AA:BB:CC:DD:EE:FF")
 

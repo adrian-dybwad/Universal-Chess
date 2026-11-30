@@ -51,6 +51,7 @@ class Slot:
                 the handoff open and request into the middle of a take, which is
                 the interleaving this class exists to survive and which cannot
                 be produced by timing alone.
+
         """
         self.name = name
         self._lock = lock if lock is not None else threading.Lock()
@@ -71,6 +72,7 @@ class Slot:
 
         Args:
             payload: The reason or command to carry, if the work needs one.
+
         """
         with self._lock:
             self._request = Request(payload)
@@ -86,6 +88,7 @@ class Slot:
 
         Returns:
             The request, or None when nothing is pending.
+
         """
         with self._lock:
             request, self._request = self._request, None
@@ -133,6 +136,7 @@ class PieceEventQueue:
 
         Args:
             event: The ``(piece_event, field, timestamp)`` triple as reported.
+
         """
         with self._lock:
             self._events.append(event)
@@ -142,6 +146,7 @@ class PieceEventQueue:
 
         Returns:
             The event, or None when the queue is empty.
+
         """
         with self._lock:
             if not self._events:
@@ -190,6 +195,7 @@ class PendingWork:
         cancel_game_start: BACK arrived while a game was still being constructed,
             possibly before the managers it would tear down exist.
         piece_events: Piece events seen before the game could handle them.
+
     """
 
     settings_reload: Slot = field(default_factory=lambda: Slot("settings_reload"))
@@ -199,12 +205,8 @@ class PendingWork:
     board_command: Slot = field(default_factory=lambda: Slot("board_command"))
     display_profile: Slot = field(default_factory=lambda: Slot("display_profile"))
     ble_client: Slot = field(default_factory=lambda: Slot("ble_client"))
-    positions_menu_return: Slot = field(
-        default_factory=lambda: Slot("positions_menu_return")
-    )
-    switch_to_normal_game: Slot = field(
-        default_factory=lambda: Slot("switch_to_normal_game")
-    )
+    positions_menu_return: Slot = field(default_factory=lambda: Slot("positions_menu_return"))
+    switch_to_normal_game: Slot = field(default_factory=lambda: Slot("switch_to_normal_game"))
     cancel_game_start: Slot = field(default_factory=lambda: Slot("cancel_game_start"))
     piece_events: PieceEventQueue = field(default_factory=PieceEventQueue)
 

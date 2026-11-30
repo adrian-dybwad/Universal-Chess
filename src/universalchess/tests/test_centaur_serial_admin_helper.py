@@ -187,9 +187,7 @@ def test_restore_refuses_regular_file_at_uart():
 
     How the regression manifests: rc 0 with replace.
     """
-    rc, replace, unlink = _run_restore(
-        {REAL: _node(stat.S_IFCHR), UART: _node(stat.S_IFREG)}
-    )
+    rc, replace, unlink = _run_restore({REAL: _node(stat.S_IFCHR), UART: _node(stat.S_IFREG)})
     assert rc == 4
     assert replace == []
     assert unlink == []

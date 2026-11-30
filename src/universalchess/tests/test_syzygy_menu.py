@@ -47,8 +47,6 @@ def test_tablebases_row_shows_partial_counts():
     send them into play thinking probing works. How a regression manifests:
     the subtitle is ``Installed 3-5 piece`` while present < expected.
     """
-    entry = tablebases_list_entry(
-        {"ready": False, "present": 10, "expected": 145, "enabled": True}
-    )
+    entry = tablebases_list_entry({"ready": False, "present": 10, "expected": 145, "enabled": True})
     assert "10/145" in entry.label
     assert "Installed 3-5 piece" not in entry.label

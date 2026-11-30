@@ -39,6 +39,7 @@ def piece_events_for_move(board: chess.Board, move: chess.Move) -> List[Tuple[in
     Args:
         board: Position before the move.
         move: A legal move in that position.
+
     """
     if board.is_castling(move):
         king_file = 6 if board.is_kingside_castling(move) else 2

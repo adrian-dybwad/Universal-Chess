@@ -71,8 +71,9 @@ def _default_auth_header():
     return _auth_header(TEST_USERNAME, CURRENT_PASSWORD)
 
 
-def _change_password_request(client, current_password=CURRENT_PASSWORD,
-                             new_password=NEW_PASSWORD, extra_headers=None):
+def _change_password_request(
+    client, current_password=CURRENT_PASSWORD, new_password=NEW_PASSWORD, extra_headers=None
+):
     headers = {
         **_default_auth_header(),
         "X-Forwarded-Proto": "https",
@@ -163,8 +164,8 @@ class TestChpasswdRecordInjection:
     @pytest.mark.parametrize(
         "payload",
         [
-            f"{NEW_PASSWORD}\nroot:pwned",    # newline = chpasswd record separator
-            f"{NEW_PASSWORD}\rroot:pwned",    # CR is also treated as a line break
+            f"{NEW_PASSWORD}\nroot:pwned",  # newline = chpasswd record separator
+            f"{NEW_PASSWORD}\rroot:pwned",  # CR is also treated as a line break
             f"{NEW_PASSWORD}\x00root:pwned",  # NUL can truncate/confuse parsing
         ],
     )
@@ -193,9 +194,7 @@ class TestChpasswdRecordInjection:
         How a regression shows: without the guard chpasswd is invoked with a
         two-line payload and the endpoint returns 200 instead of 401.
         """
-        crafted = base64.b64encode(
-            f"{TEST_USERNAME}\nroot:{CURRENT_PASSWORD}".encode()
-        ).decode()
+        crafted = base64.b64encode(f"{TEST_USERNAME}\nroot:{CURRENT_PASSWORD}".encode()).decode()
         headers = {
             "Authorization": f"Basic {crafted}",
             "X-Forwarded-Proto": "https",

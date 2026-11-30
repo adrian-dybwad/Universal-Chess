@@ -63,10 +63,12 @@ def test_start_check_invokes_sudo_n_helper_check():
     password prompt with no TTY. Calling apt-get here would need a grant the
     postinst must never install. Failure: argv names apt-get, or omits -n.
     """
-    runner, calls = _scripted_runner([
-        ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
-        ("sudo", _Result(returncode=0)),
-    ])
+    runner, calls = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
+            ("sudo", _Result(returncode=0)),
+        ]
+    )
     ous.start_check(runner=runner)
     sudo = [c for c in calls if c and c[0] == "sudo"]
     assert sudo == [["sudo", "-n", ous.HELPER_PATH, "check"]]
@@ -78,10 +80,12 @@ def test_start_apply_invokes_sudo_n_helper_apply():
     Why: the helper, not this module, is what systemd-runs apt. Failure: argv
     is systemd-run or apt-get, which the sudoers grant would refuse.
     """
-    runner, calls = _scripted_runner([
-        ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
-        ("sudo", _Result(returncode=0)),
-    ])
+    runner, calls = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
+            ("sudo", _Result(returncode=0)),
+        ]
+    )
     ous.start_apply(runner=runner)
     sudo = [c for c in calls if c and c[0] == "sudo"]
     assert sudo == [["sudo", "-n", ous.HELPER_PATH, "apply"]]
@@ -93,9 +97,11 @@ def test_start_check_raises_busy_when_the_unit_is_active():
     Why: systemd-run would fail anyway, but the API needs a 409 the UI can
     explain. Failure: sudo is still invoked, stacking two apt updates.
     """
-    runner, calls = _scripted_runner([
-        ("systemctl is-active universal-chess-os-upgrade", _Result(stdout="active\n")),
-    ])
+    runner, calls = _scripted_runner(
+        [
+            ("systemctl is-active universal-chess-os-upgrade", _Result(stdout="active\n")),
+        ]
+    )
     with pytest.raises(ous.OsUpgradeBusyError):
         ous.start_check(runner=runner)
     assert not any(c and c[0] == "sudo" for c in calls)
@@ -107,6 +113,7 @@ def test_start_apply_raises_blocked_when_uc_ota_is_installing():
     Why: both paths need the dpkg lock; starting OS upgrade during OTA races
     the install that restarts this service. Failure: sudo apply still runs.
     """
+
     def run(args, timeout):
         joined = " ".join(args)
         if "universal-chess-os-upgrade" in joined:
@@ -143,9 +150,11 @@ def test_get_status_reads_helper_state_and_live_reboot_flag(tmp_path):
         upgradable_count=2,
         upgradable=["openssl", "linux-image-rpi", "not a package", 12],
     )
-    runner, _ = _scripted_runner([
-        ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
-    ])
+    runner, _ = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
+        ]
+    )
     status = ous.get_status(runner=runner, state_path=state, reboot_path=reboot)
     assert status["upgradable_count"] == 2
     assert status["upgradable"] == ["openssl", "linux-image-rpi"]
@@ -161,9 +170,11 @@ def test_get_status_never_checked_has_null_count(tmp_path):
     Why: claiming the OS is current before any check is the same lie the UC
     updater used to tell when GitHub was unreachable. Failure: count is 0.
     """
-    runner, _ = _scripted_runner([
-        ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
-    ])
+    runner, _ = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
+        ]
+    )
     status = ous.get_status(
         runner=runner,
         state_path=tmp_path / "missing.json",
@@ -182,9 +193,11 @@ def test_get_status_drops_unknown_error_tokens(tmp_path):
     appears in status['error'].
     """
     _write_state(tmp_path / "state.json", error="E: Could not open lock file /var/lib/dpkg")
-    runner, _ = _scripted_runner([
-        ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
-    ])
+    runner, _ = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(returncode=3, stdout="inactive\n")),
+        ]
+    )
     status = ous.get_status(
         runner=runner,
         state_path=tmp_path / "state.json",
@@ -201,9 +214,11 @@ def test_get_status_checking_when_unit_active_and_phase_is_not_apply(tmp_path):
     is running, so the UI offers another click.
     """
     _write_state(tmp_path / "state.json", phase="checking", last_check="2026-08-15T12:00:00Z")
-    runner, _ = _scripted_runner([
-        ("systemctl is-active", _Result(stdout="activating\n")),
-    ])
+    runner, _ = _scripted_runner(
+        [
+            ("systemctl is-active", _Result(stdout="activating\n")),
+        ]
+    )
     status = ous.get_status(
         runner=runner,
         state_path=tmp_path / "state.json",

@@ -51,9 +51,7 @@ def gm():
     manager._stop_event.set()
 
 
-def test_apply_uci_history_replays_onto_the_logical_board_and_enters_correction(
-    gm, monkeypatch
-):
+def test_apply_uci_history_replays_onto_the_logical_board_and_enters_correction(gm, monkeypatch):
     """A mid-game list from the opening occupancy must enter correction.
 
     How the regression manifests: FEN stays at start, or correction_mode is
@@ -79,9 +77,7 @@ def test_apply_uci_history_replays_onto_the_logical_board_and_enters_correction(
     gm._clock_service.sync_move_counters_to_position.assert_called_once()
 
 
-def test_apply_uci_history_skips_correction_when_the_pieces_already_match(
-    gm, monkeypatch
-):
+def test_apply_uci_history_skips_correction_when_the_pieces_already_match(gm, monkeypatch):
     """If the sensors already show the live position, play continues.
 
     How the regression manifests: correction is entered anyway and the side

@@ -311,9 +311,7 @@ def test_reported_occupancy_follows_the_board_that_leads(gm, physical, web_leads
 # ---------------------------------------------------------------------------
 
 
-def test_first_touch_after_web_play_enters_correction_during_the_session(
-    gm, physical, monkeypatch
-):
+def test_first_touch_after_web_play_enters_correction_during_the_session(gm, physical, monkeypatch):
     """Touching a real piece after web play reconciles the board, app or not.
 
     The session suppresses correction because the app is the referee of physical

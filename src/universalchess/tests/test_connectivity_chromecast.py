@@ -133,9 +133,7 @@ class TestStatusPayload(unittest.TestCase):
         payload = cast.status_payload(state)
         assert payload["state"] == "streaming"
         assert payload["device"] == "Living Room"
-        assert payload["devices"] == [
-            {"name": "Living Room", "state": "streaming", "error": None}
-        ]
+        assert payload["devices"] == [{"name": "Living Room", "state": "streaming", "error": None}]
 
     def test_multiple_devices_each_listed_with_own_state(self):
         """Each active device is listed with its own state and order preserved.

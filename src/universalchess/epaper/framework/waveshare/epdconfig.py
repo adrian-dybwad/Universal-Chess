@@ -6,7 +6,7 @@
 # *----------------
 # * | This version:   V1.2
 # * | Date        :   2022-10-29
-# * | Info        :   
+# * | Info        :
 # ******************************************************************************
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documnetation files (the "Software"), to deal
@@ -43,24 +43,24 @@ logger = logging.getLogger(__name__)
 
 class RaspberryPi:
     # Pin definition
-    RST_PIN  = 12 #GPIO 12
-    DC_PIN   = 16 #GPIO 16
-    CS_PIN   = 18 #GPIO 18
-    BUSY_PIN = 7 #GPIO 7
-    PWR_PIN  = 18 # Probably permanently connected to power
+    RST_PIN = 12  # GPIO 12
+    DC_PIN = 16  # GPIO 16
+    CS_PIN = 18  # GPIO 18
+    BUSY_PIN = 7  # GPIO 7
+    PWR_PIN = 18  # Probably permanently connected to power
     MOSI_PIN = 10
     SCLK_PIN = 11
-    
+
     # Display rotation (0, 90, 180, or 270 degrees)
     ROTATION = 180
 
     def __init__(self):
         import spidev
         import gpiozero
-        
+
         self.SPI = spidev.SpiDev()
-        self.GPIO_RST_PIN    = gpiozero.LED(self.RST_PIN)
-        self.GPIO_DC_PIN     = gpiozero.LED(self.DC_PIN)
+        self.GPIO_RST_PIN = gpiozero.LED(self.RST_PIN)
+        self.GPIO_DC_PIN = gpiozero.LED(self.DC_PIN)
         # self.GPIO_CS_PIN     = gpiozero.LED(self.CS_PIN)
         # self.GPIO_PWR_PIN    = gpiozero.LED(self.PWR_PIN)
         # BUSY is read synchronously via digital_read (.value); no edge/hold
@@ -70,9 +70,7 @@ class RaspberryPi:
         # claimed -- stays parked. Using gpiozero.Button here armed that loop and
         # cost ~10% of a single armv6 core continuously. .value semantics are
         # identical for pull_up=False (1 == HIGH == busy).
-        self.GPIO_BUSY_PIN   = gpiozero.InputDevice(self.BUSY_PIN, pull_up = False)
-
-        
+        self.GPIO_BUSY_PIN = gpiozero.InputDevice(self.BUSY_PIN, pull_up=False)
 
     def digital_write(self, pin, value):
         if pin == self.RST_PIN:
@@ -99,13 +97,13 @@ class RaspberryPi:
     def digital_read(self, pin):
         if pin == self.BUSY_PIN:
             return self.GPIO_BUSY_PIN.value
-        elif pin == self.RST_PIN:
+        if pin == self.RST_PIN:
             return self.RST_PIN.value
-        elif pin == self.DC_PIN:
+        if pin == self.DC_PIN:
             return self.DC_PIN.value
         # elif pin == self.CS_PIN:
         #     return self.CS_PIN.value
-        elif pin == self.PWR_PIN:
+        if pin == self.PWR_PIN:
             return self.PWR_PIN.value
 
     def delay_ms(self, delaytime):
@@ -141,7 +139,7 @@ class RaspberryPi:
         self.GPIO_DC_PIN.off()
         # self.GPIO_PWR_PIN.off()
         logger.debug("close 5V, Module enters 0 power consumption ...")
-        
+
         if cleanup:
             self.GPIO_RST_PIN.close()
             self.GPIO_DC_PIN.close()
@@ -149,7 +147,6 @@ class RaspberryPi:
             # self.GPIO_PWR_PIN.close()
             self.GPIO_BUSY_PIN.close()
 
-        
 
 class UnconfiguredEpaper:
     """libgpiod stand-in used when e-paper SPI/GPIO have not been measured.
@@ -198,8 +195,6 @@ class UnconfiguredEpaper:
 
     def module_exit(self, cleanup=False):
         return None
-
-
 
 
 SPI_MASTER_SYSFS = "/sys/class/spi_master"
@@ -278,9 +273,7 @@ class LibgpiodEpaper:
             return
         from gpiod.line import Value
 
-        self._request.set_value(
-            pin, Value.ACTIVE if value else Value.INACTIVE
-        )
+        self._request.set_value(pin, Value.ACTIVE if value else Value.INACTIVE)
 
     def digital_read(self, pin):
         if self._request is None:
@@ -302,8 +295,7 @@ class LibgpiodEpaper:
         found = find_spi_gpio_bus()
         if found is None:
             raise RuntimeError(
-                "e-paper SPI is spi-gpio; overlay not loaded "
-                "(no spi-gpio SPI master)"
+                "e-paper SPI is spi-gpio; overlay not loaded (no spi-gpio SPI master)"
             )
         bus, device = found
         import gpiod
@@ -323,18 +315,14 @@ class LibgpiodEpaper:
             self.DC_PIN: gpiod.LineSettings(
                 direction=Direction.OUTPUT, output_value=Value.INACTIVE
             ),
-            self.BUSY_PIN: gpiod.LineSettings(
-                direction=Direction.INPUT, bias=Bias.PULL_DOWN
-            ),
+            self.BUSY_PIN: gpiod.LineSettings(direction=Direction.INPUT, bias=Bias.PULL_DOWN),
         }
         # Every driver init() calls this on the singleton: the boot probe's
         # second controller and each live panel swap call it again. Holding
         # the first request_lines makes the second raise EBUSY and crash-loop
         # the service.
         self._release_line_request()
-        self._request = gpiod.request_lines(
-            path, consumer="universalchess-epaper", config=config
-        )
+        self._request = gpiod.request_lines(path, consumer="universalchess-epaper", config=config)
         with contextlib.suppress(Exception):
             self.SPI.close()
         self.SPI.open(bus, device)
@@ -352,7 +340,6 @@ class LibgpiodEpaper:
         with contextlib.suppress(Exception):
             self.SPI.close()
         self._release_line_request()
-        return None
 
 
 def backend_for_profile(profile):
@@ -373,7 +360,7 @@ def backend_for_profile(profile):
 
 implementation = backend_for_profile(get_board_profile())
 
-for func in [x for x in dir(implementation) if not x.startswith('_')]:
+for func in [x for x in dir(implementation) if not x.startswith("_")]:
     setattr(sys.modules[__name__], func, getattr(implementation, func))
 
 ### END OF FILE ###

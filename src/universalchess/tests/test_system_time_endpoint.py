@@ -23,7 +23,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -32,7 +32,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -97,9 +97,7 @@ def test_get_time_passes_unknown_sync_state_through_as_null(client, monkeypatch)
     device never reported. Manifests as false in place of null here.
     """
     _patch_status(monkeypatch, ntp_enabled=None, ntp_synchronised=None)
-    monkeypatch.setattr(
-        "universalchess.services.timezone_service.get_timezone", lambda: "UTC"
-    )
+    monkeypatch.setattr("universalchess.services.timezone_service.get_timezone", lambda: "UTC")
     resp = client.get("/api/system/time")
     body = json.loads(resp.data)
     assert body["ntp_enabled"] is None
@@ -116,6 +114,7 @@ def test_settings_payload_does_not_probe_live_device_state(client, monkeypatch):
     GET /api/system/usb-gadget. How a regression manifests: opening Sound or
     Players waits several seconds on a probe the screen does not show.
     """
+
     def forbid(*_args, **_kwargs):
         raise AssertionError("GET /api/settings probed live device state")
 
@@ -128,10 +127,13 @@ def test_settings_payload_does_not_probe_live_device_state(client, monkeypatch):
     assert "ntp_enabled" not in json.loads(resp.data).get("system", {})
 
 
-@pytest.mark.parametrize("path,payload", [
-    ("/api/system/ntp", {"enabled": False}),
-    ("/api/system/time", {"epoch_seconds": _EPOCH_IN_RANGE}),
-])
+@pytest.mark.parametrize(
+    "path,payload",
+    [
+        ("/api/system/ntp", {"enabled": False}),
+        ("/api/system/time", {"epoch_seconds": _EPOCH_IN_RANGE}),
+    ],
+)
 def test_post_requires_auth(client, path, payload):
     """Both writes reject an unauthenticated caller with 401.
 
@@ -164,9 +166,7 @@ def test_post_ntp_applies_and_notifies_the_board(client, authed, monkeypatch, en
 
     resp = client.post("/api/system/ntp", json={"enabled": enabled})
     assert resp.status_code == 200
-    assert json.loads(resp.data) == {
-        "success": True, "ntp_enabled": enabled, "applied": True
-    }
+    assert json.loads(resp.data) == {"success": True, "ntp_enabled": enabled, "applied": True}
     assert calls["enabled"] is enabled
     assert notified["count"] == 1
 
@@ -222,8 +222,10 @@ def test_post_time_reads_the_sync_state_fresh_rather_than_from_the_cache(
     seen = {}
     monkeypatch.setattr(
         "universalchess.services.system_time_service.get_status",
-        lambda **kwargs: seen.update(kwargs)
-        or TimeStatus(epoch_seconds=_EPOCH_IN_RANGE, ntp_enabled=False, ntp_synchronised=False),
+        lambda **kwargs: (
+            seen.update(kwargs)
+            or TimeStatus(epoch_seconds=_EPOCH_IN_RANGE, ntp_enabled=False, ntp_synchronised=False)
+        ),
     )
     monkeypatch.setattr(
         "universalchess.services.system_time_service.set_clock",
@@ -246,8 +248,10 @@ def test_get_settings_reads_the_sync_state_from_the_cache(client, monkeypatch):
     seen = {}
     monkeypatch.setattr(
         "universalchess.services.system_time_service.get_status",
-        lambda **kwargs: seen.update(kwargs)
-        or TimeStatus(epoch_seconds=_EPOCH_IN_RANGE, ntp_enabled=True, ntp_synchronised=True),
+        lambda **kwargs: (
+            seen.update(kwargs)
+            or TimeStatus(epoch_seconds=_EPOCH_IN_RANGE, ntp_enabled=True, ntp_synchronised=True)
+        ),
     )
     assert client.get("/api/settings").status_code == 200
     assert seen.get("use_cache") is not False
@@ -268,9 +272,7 @@ def test_post_time_sets_the_clock_from_the_supplied_epoch(client, authed, monkey
         calls["ntp_enabled"] = ntp_enabled
         return True
 
-    monkeypatch.setattr(
-        "universalchess.services.system_time_service.set_clock", fake_set_clock
-    )
+    monkeypatch.setattr("universalchess.services.system_time_service.set_clock", fake_set_clock)
     resp = client.post("/api/system/time", json={"epoch_seconds": _EPOCH_IN_RANGE + 0.5})
     assert resp.status_code == 200
     assert json.loads(resp.data) == {"success": True, "applied": True}
@@ -289,24 +291,23 @@ def test_post_time_is_409_while_network_sync_is_enabled(client, authed, monkeypa
     def fake_set_clock(epoch_seconds, *, ntp_enabled):
         raise NetworkTimeSyncEnabledError("sync is on")
 
-    monkeypatch.setattr(
-        "universalchess.services.system_time_service.set_clock", fake_set_clock
-    )
+    monkeypatch.setattr("universalchess.services.system_time_service.set_clock", fake_set_clock)
     resp = client.post("/api/system/time", json={"epoch_seconds": _EPOCH_IN_RANGE})
     assert resp.status_code == 409
 
 
-@pytest.mark.parametrize("payload", [
-    {},
-    {"epoch_seconds": "1800000000"},
-    {"epoch_seconds": None},
-    {"epoch_seconds": True},
-    {"epoch_seconds": EPOCH_MIN_SECONDS - 1},
-    {"epoch_seconds": EPOCH_MAX_SECONDS + 1},
-])
-def test_post_time_rejects_a_missing_or_out_of_range_epoch(
-    client, authed, monkeypatch, payload
-):
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"epoch_seconds": "1800000000"},
+        {"epoch_seconds": None},
+        {"epoch_seconds": True},
+        {"epoch_seconds": EPOCH_MIN_SECONDS - 1},
+        {"epoch_seconds": EPOCH_MAX_SECONDS + 1},
+    ],
+)
+def test_post_time_rejects_a_missing_or_out_of_range_epoch(client, authed, monkeypatch, payload):
     """Non-numeric, absent, or out-of-range epochs are 400 and step nothing.
 
     `True` is in the list because Python treats bools as ints, so a naive

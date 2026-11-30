@@ -47,7 +47,9 @@ def load_proxy_config(read_setting_fn: Callable[[str, str, str], str]) -> ProxyC
     options (the engine then runs at its own defaults, still under the memory
     floor) rather than failing the launch.
     """
-    engine = str(read_setting_fn(CONFIG_SECTION, ENGINE_KEY, DEFAULT_ENGINE)).strip() or DEFAULT_ENGINE
+    engine = (
+        str(read_setting_fn(CONFIG_SECTION, ENGINE_KEY, DEFAULT_ENGINE)).strip() or DEFAULT_ENGINE
+    )
     raw_options = read_setting_fn(CONFIG_SECTION, OPTIONS_KEY, "{}")
     try:
         parsed = json.loads(raw_options)

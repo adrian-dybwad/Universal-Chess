@@ -23,8 +23,11 @@ def test_normal_layout_uses_full_clock_height():
     # Analysis page: the clock keeps its full height and the analysis widget
     # fills the rest down to the display bottom (144 + 72 + 80 = 296).
     layout = compute_clock_analysis_layout(
-        compact=False, clock_y=144, normal_clock_height=72,
-        compact_clock_height=52, display_bottom=296,
+        compact=False,
+        clock_y=144,
+        normal_clock_height=72,
+        compact_clock_height=52,
+        display_bottom=296,
     )
     assert (layout.clock_y, layout.clock_height) == (144, 72)
     assert layout.analysis_y == 216
@@ -36,14 +39,17 @@ def test_compact_layout_shrinks_clock_and_grows_analysis():
     # widget grows by exactly the reclaimed pixels, still ending at the display
     # bottom with no gap or overlap between the two widgets.
     layout = compute_clock_analysis_layout(
-        compact=True, clock_y=144, normal_clock_height=72,
-        compact_clock_height=52, display_bottom=296,
+        compact=True,
+        clock_y=144,
+        normal_clock_height=72,
+        compact_clock_height=52,
+        display_bottom=296,
     )
     assert layout.clock_height == 52
     assert layout.analysis_y == 196
     assert layout.analysis_height == 100
     assert layout.analysis_y == layout.clock_y + layout.clock_height  # no gap/overlap
-    assert layout.analysis_y + layout.analysis_height == 296          # same bottom
+    assert layout.analysis_y + layout.analysis_height == 296  # same bottom
 
 
 def test_compact_never_grows_a_short_clock():
@@ -52,8 +58,11 @@ def test_compact_never_grows_a_short_clock():
     # otherwise the analysis widget would shrink in compact mode. The compact
     # height is clamped to at most the normal height.
     layout = compute_clock_analysis_layout(
-        compact=True, clock_y=144, normal_clock_height=40,
-        compact_clock_height=52, display_bottom=296,
+        compact=True,
+        clock_y=144,
+        normal_clock_height=40,
+        compact_clock_height=52,
+        display_bottom=296,
     )
     assert layout.clock_height == 40
     assert layout.analysis_y == 184
@@ -70,7 +79,9 @@ def test_compact_never_grows_a_short_clock():
     ],
 )
 def test_clock_widget_visible_shows_timed_clocks_regardless_of_show_clock(
-    timed_mode, show_clock, expected,
+    timed_mode,
+    show_clock,
+    expected,
 ):
     """A timed game must show the clock even when Show Clock is off.
 

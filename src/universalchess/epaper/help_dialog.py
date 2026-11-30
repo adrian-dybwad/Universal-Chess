@@ -42,6 +42,7 @@ def _get_board() -> ModuleType:
     global _board_module  # noqa: PLW0603 - one-time cache of the lazily imported module
     if _board_module is None:
         from universalchess.board import board  # noqa: PLC0415 - deferred, see above
+
         _board_module = board
     return _board_module
 
@@ -63,15 +64,19 @@ class HelpDialogWidget(Widget):
     BODY_FONT_SIZE = 12
     INSTRUCTION_FONT_SIZE = 10
 
-
     # How long the dialog waits with no input before closing itself, so a board
     # left on a help screen returns to the menu. Measured from the last key, not
     # from when the dialog opened, or a long tip would close mid-read.
     IDLE_TIMEOUT_SECONDS = 30.0
 
-    def __init__(self, update_callback: Callable[..., object], title: str, body: str,
-                 background_shade: int = 0,
-                 text_size: str = DEFAULT_TEXT_SIZE) -> None:
+    def __init__(
+        self,
+        update_callback: Callable[..., object],
+        title: str,
+        body: str,
+        background_shade: int = 0,
+        text_size: str = DEFAULT_TEXT_SIZE,
+    ) -> None:
         """Initialize the dialog.
 
         Args:
@@ -86,26 +91,36 @@ class HelpDialogWidget(Widget):
         text_size = normalize_text_size(text_size)
         self.TITLE_FONT_SIZE = scale_font(HelpDialogWidget.TITLE_FONT_SIZE, text_size)
         self.BODY_FONT_SIZE = scale_font(HelpDialogWidget.BODY_FONT_SIZE, text_size)
-        self.INSTRUCTION_FONT_SIZE = scale_font(
-            HelpDialogWidget.INSTRUCTION_FONT_SIZE, text_size
-        )
+        self.INSTRUCTION_FONT_SIZE = scale_font(HelpDialogWidget.INSTRUCTION_FONT_SIZE, text_size)
         # Flatten newlines so a multi-line menu label reads as one title line.
         self._title = " ".join((title or "").split())
         self._dismissed = threading.Event()
         self._last_input = time.monotonic()
         self._title_text = TextWidget(
-            0, 0, self.width, self.TITLE_FONT_SIZE + 6,
+            0,
+            0,
+            self.width,
+            self.TITLE_FONT_SIZE + 6,
             self._handle_child_update,
-            text=self._title, font_size=self.TITLE_FONT_SIZE,
-            justify=Justify.CENTER, transparent=True,
-            overflow=Overflow.FIT, min_font_size=10,
+            text=self._title,
+            font_size=self.TITLE_FONT_SIZE,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=10,
         )
         self._instruction_text = TextWidget(
-            0, 0, self.width, self.INSTRUCTION_FONT_SIZE + 4,
+            0,
+            0,
+            self.width,
+            self.INSTRUCTION_FONT_SIZE + 4,
             self._handle_child_update,
-            text="", font_size=self.INSTRUCTION_FONT_SIZE,
-            justify=Justify.CENTER, transparent=True,
-            overflow=Overflow.FIT, min_font_size=8,
+            text="",
+            font_size=self.INSTRUCTION_FONT_SIZE,
+            justify=Justify.CENTER,
+            transparent=True,
+            overflow=Overflow.FIT,
+            min_font_size=8,
         )
         self._pages = PagedTextWidget(
             self.SIDE_MARGIN,

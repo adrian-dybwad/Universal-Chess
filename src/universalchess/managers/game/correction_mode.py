@@ -31,5 +31,3 @@ class CorrectionMode:
 
 
 __all__ = ["CorrectionMode"]
-
-

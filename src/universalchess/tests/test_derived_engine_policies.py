@@ -53,6 +53,7 @@ def _ctx(randomness: int = 0, avoid_captures: bool = False, seed: int = 0) -> Se
 # select_worst_move
 # ---------------------------------------------------------------------------
 
+
 def test_worst_move_picks_lowest_scoring_move():
     """Worstfish plays the move rated worst (lowest) for the side to move.
 
@@ -146,8 +147,7 @@ def test_worst_move_randomness_actually_varies_the_choice():
         _cand("g1f3", Cp(-10)),
     ]
     chosen = {
-        select_worst_move(candidates, _ctx(randomness=2, seed=seed)).uci()
-        for seed in range(25)
+        select_worst_move(candidates, _ctx(randomness=2, seed=seed)).uci() for seed in range(25)
     }
     assert len(chosen) > 1
 
@@ -155,6 +155,7 @@ def test_worst_move_randomness_actually_varies_the_choice():
 # ---------------------------------------------------------------------------
 # select_drawfish_move -- equality steering
 # ---------------------------------------------------------------------------
+
 
 def test_drawfish_never_delivers_checkmate_when_alternatives_exist():
     """Drawfish refuses to play a checkmating move if any non-mating move exists.
@@ -164,7 +165,7 @@ def test_drawfish_never_delivers_checkmate_when_alternatives_exist():
     by raw eval) would be chosen and Drawfish would happily mate.
     """
     candidates = [
-        _cand("d1h5", Mate(1)),   # mover delivers mate
+        _cand("d1h5", Mate(1)),  # mover delivers mate
         _cand("g1f3", Cp(30)),
     ]
     assert select_drawfish_move(candidates) == chess.Move.from_uci("g1f3")
@@ -236,6 +237,7 @@ def test_drawfish_forced_to_mate_when_every_move_is_mate():
 # select_drawfish_move -- capture avoidance
 # ---------------------------------------------------------------------------
 
+
 def test_drawfish_allows_captures_by_default():
     """AvoidCaptures is off by default, so the most-equal capture is played.
 
@@ -246,7 +248,7 @@ def test_drawfish_allows_captures_by_default():
     instead of the more-equal capture e5d6 (+0.05).
     """
     candidates = [
-        _cand("e5d6", Cp(5), is_capture=True),   # nearest equality, a capture
+        _cand("e5d6", Cp(5), is_capture=True),  # nearest equality, a capture
         _cand("a2a3", Cp(30), is_capture=False),
     ]
     # ctx=None -> defaults (AvoidCaptures off, Randomness 0).
@@ -263,7 +265,7 @@ def test_drawfish_avoids_captures_when_option_enabled():
     the non-capture.
     """
     candidates = [
-        _cand("e5d6", Cp(5), is_capture=True),   # nearest equality, but a capture
+        _cand("e5d6", Cp(5), is_capture=True),  # nearest equality, but a capture
         _cand("a2a3", Cp(30), is_capture=False),
     ]
     ctx = _ctx(randomness=0, avoid_captures=True)
@@ -321,6 +323,7 @@ def test_drawfish_never_mates_via_capture_even_with_avoidance_disabled():
 # select_drawfish_move -- randomness knob
 # ---------------------------------------------------------------------------
 
+
 def test_drawfish_randomness_zero_is_deterministic_most_equal_move():
     """Randomness 0 always plays the single move closest to equality.
 
@@ -370,8 +373,7 @@ def test_drawfish_randomness_actually_varies_the_choice():
         _cand("g1f3", Cp(40)),
     ]
     chosen = {
-        select_drawfish_move(candidates, _ctx(randomness=2, seed=seed)).uci()
-        for seed in range(25)
+        select_drawfish_move(candidates, _ctx(randomness=2, seed=seed)).uci() for seed in range(25)
     }
     assert len(chosen) > 1
 
@@ -399,10 +401,7 @@ def test_drawfish_randomness_never_shuffles_into_a_material_blunder():
     ]
     safe = {chess.Move.from_uci("b8c6"), chess.Move.from_uci("c7c6")}
     losing = {chess.Move.from_uci("b8d7"), chess.Move.from_uci("d8d7")}
-    chosen = {
-        select_drawfish_move(candidates, _ctx(randomness=3, seed=seed))
-        for seed in range(50)
-    }
+    chosen = {select_drawfish_move(candidates, _ctx(randomness=3, seed=seed)) for seed in range(50)}
     assert chosen <= safe
     assert not (chosen & losing)
 

@@ -61,13 +61,15 @@ def initialize_resources() -> None:
         # Register as the app-wide singleton so the display menu's sprite selector
         # and the DisplayManager's hot-reload reuse this loader (and its caches).
         from universalchess import resources as resources_module
+
         resources_module.set_resource_loader(loader)
 
         # Load and set the chess sprite sheet selected in settings (falls back to
         # default). Read via Settings.read rather than the application module's
         # settings helpers: those live in a module this one must not import.
         from universalchess.board.settings import Settings
-        selected_sheet = Settings.read('game', 'chess_sprites', loader.DEFAULT_SPRITE_SHEET)
+
+        selected_sheet = Settings.read("game", "chess_sprites", loader.DEFAULT_SPRITE_SHEET)
         sprites = loader.get_chess_sprites(selected_sheet)
         if sprites is None and selected_sheet != loader.DEFAULT_SPRITE_SHEET:
             log.warning(f"[Startup] Chess sprite sheet '{selected_sheet}' not found, using default")
@@ -83,7 +85,8 @@ def initialize_resources() -> None:
 
         # Full piece (portrait) for the splash screen, sized to its logo band.
         splash_logo, splash_mask = loader.get_knight_logo_full(
-            splash_screen_module.SplashScreen.LOGO_HEIGHT)
+            splash_screen_module.SplashScreen.LOGO_HEIGHT
+        )
         if splash_logo and splash_mask:
             splash_screen_module.set_knight_logo(splash_logo, splash_mask)
 
@@ -100,6 +103,7 @@ def boot() -> BootResult:
     that splash) and run it.
     """
     from universalchess.board import boot_report
+
     boot_report.audit_previous_shutdown()
 
     initialize_resources()
@@ -110,9 +114,11 @@ def boot() -> BootResult:
     # Registered before the board module is imported so the controller handshake
     # (which retries, and can take seconds) can report progress on the splash.
     from universalchess.board import init_callback
+
     init_callback.set_callback(_report_board_init_status)
 
     from universalchess.board import board
+
     board.display_manager = display_manager
 
     board.init_board()

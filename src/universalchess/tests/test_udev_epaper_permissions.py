@@ -20,11 +20,7 @@ from pathlib import Path
 
 import universalchess.services.update_service as um
 
-DEB_ROOT = (
-    Path(um.__file__).resolve().parent.parent.parent.parent
-    / "packaging"
-    / "deb-root"
-)
+DEB_ROOT = Path(um.__file__).resolve().parent.parent.parent.parent / "packaging" / "deb-root"
 POSTINST = DEB_ROOT / "DEBIAN" / "postinst"
 UDEV_RULES = DEB_ROOT / "usr" / "lib" / "udev" / "rules.d" / "60-universal-chess-gpio.rules"
 ENSURE = "ensure_system_group"
@@ -86,9 +82,7 @@ def _run_ensure(
     present_list = " ".join(sorted(present))
     getent = bindir / "getent"
     getent.write_text(
-        "#!/bin/sh\n"
-        f'for g in {present_list}; do [ "$2" = "$g" ] && exit 0; done\n'
-        "exit 2\n"
+        f'#!/bin/sh\nfor g in {present_list}; do [ "$2" = "$g" ] && exit 0; done\nexit 2\n'
     )
     getent.chmod(0o755)
     groupadd = bindir / "groupadd"

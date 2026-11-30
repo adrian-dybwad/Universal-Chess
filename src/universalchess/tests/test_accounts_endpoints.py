@@ -22,7 +22,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -31,7 +31,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -66,7 +66,7 @@ def resolve_ok(monkeypatch):
         monkeypatch.setattr(
             webapp,
             "_account_resolver",
-            lambda type_id: (lambda fields: ResolvedIdentity(identity=username)),
+            lambda type_id: lambda fields: ResolvedIdentity(identity=username),
         )
 
     return make
@@ -107,7 +107,9 @@ def test_add_account_persists_and_list_redacts_token(client, config_files, resol
     """
     cfg, _ = config_files
     resolve_ok("MagnusC")
-    resp = _post_account(client, "lichess", {"api_token": "lip_secret", "range": "1000-1600", "host": "org"})
+    resp = _post_account(
+        client, "lichess", {"api_token": "lip_secret", "range": "1000-1600", "host": "org"}
+    )
     assert resp.status_code == 201, resp.data
     # Token is persisted server-side.
     assert _read_section(cfg, "account:lichess:org:magnusc")["api_token"] == "lip_secret"
@@ -134,7 +136,9 @@ def test_add_duplicate_account_returns_409(client, config_files, resolve_ok):
     regression shows as a 2xx or a second stored account.
     """
     resolve_ok("MagnusC")
-    assert _post_account(client, "lichess", {"api_token": "lip_a", "host": "org"}).status_code == 201
+    assert (
+        _post_account(client, "lichess", {"api_token": "lip_a", "host": "org"}).status_code == 201
+    )
     dup = _post_account(client, "lichess", {"api_token": "lip_b", "host": "org"})
     assert dup.status_code == 409
     assert json.loads(dup.data)["error"] == "duplicate"
@@ -163,7 +167,7 @@ def test_add_account_auth_failure_returns_400(client, config_files, monkeypatch)
     monkeypatch.setattr(
         webapp,
         "_account_resolver",
-        lambda type_id: (lambda fields: ResolvedIdentity(error="auth_failed", message="bad token")),
+        lambda type_id: lambda fields: ResolvedIdentity(error="auth_failed", message="bad token"),
     )
     resp = _post_account(client, "lichess", {"api_token": "lip_bad", "host": "org"})
     assert resp.status_code == 400
@@ -208,7 +212,9 @@ def test_org_and_dev_same_username_are_not_duplicates(client, config_files, reso
     the first section.
     """
     resolve_ok("MagnusC")
-    assert _post_account(client, "lichess", {"api_token": "lip_org", "host": "org"}).status_code == 201
+    assert (
+        _post_account(client, "lichess", {"api_token": "lip_org", "host": "org"}).status_code == 201
+    )
     second = _post_account(client, "lichess", {"api_token": "lip_dev", "host": "dev"})
     assert second.status_code == 201, second.data
     listed = json.loads(client.get("/api/accounts").data)["accounts"]
@@ -265,7 +271,9 @@ def test_get_all_settings_redacts_account_token(client, config_files, resolve_ok
     A regression shows the cleartext token in the settings payload.
     """
     resolve_ok("MagnusC")
-    _post_account(client, "lichess", {"api_token": "lip_secret", "range": "1000-1600", "host": "org"})
+    _post_account(
+        client, "lichess", {"api_token": "lip_secret", "range": "1000-1600", "host": "org"}
+    )
     settings = json.loads(client.get("/api/settings").data)
     section = settings["account:lichess:org:magnusc"]
     assert section["api_token"] == ""

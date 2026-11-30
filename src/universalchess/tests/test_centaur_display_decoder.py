@@ -60,12 +60,13 @@ def _assert_same_image(a, b):
 def _feed_data_chunked(decoder, data, chunk=4096):
     """Feed DC=1 data in spidev-sized chunks (mimics writebytes2 blocking)."""
     for i in range(0, len(data), chunk):
-        decoder.feed(DC_DATA, data[i:i + chunk])
+        decoder.feed(DC_DATA, data[i : i + chunk])
 
 
 # ---------------------------------------------------------------------------
 # Round-trip
 # ---------------------------------------------------------------------------
+
 
 def test_uc8151d_round_trip_reconstructs_exact_image():
     """A driver-packed image must decode back identically (UC8151D).
@@ -78,7 +79,7 @@ def test_uc8151d_round_trip_reconstructs_exact_image():
     packed = bytes(pack_image_to_buffer(original, PANEL_WIDTH, PANEL_HEIGHT))
 
     decoder = CentaurDisplayDecoder()
-    decoder.feed(DC_COMMAND, bytes([0x13]))   # write RAM (current/new)
+    decoder.feed(DC_COMMAND, bytes([0x13]))  # write RAM (current/new)
     _feed_data_chunked(decoder, packed)
     frame = decoder.feed(DC_COMMAND, bytes([0x12]))  # DISPLAY_REFRESH
 
@@ -96,7 +97,7 @@ def test_ssd1680_round_trip_reconstructs_exact_image():
     packed = bytes(pack_image_to_buffer(original, PANEL_WIDTH, PANEL_HEIGHT))
 
     decoder = CentaurDisplayDecoder(profile=SSD1680_PROFILE)
-    decoder.feed(DC_COMMAND, bytes([0x24]))   # write RAM (B/W)
+    decoder.feed(DC_COMMAND, bytes([0x24]))  # write RAM (B/W)
     _feed_data_chunked(decoder, packed)
     frame = decoder.feed(DC_COMMAND, bytes([0x20]))  # master activation (refresh)
 
@@ -107,6 +108,7 @@ def test_ssd1680_round_trip_reconstructs_exact_image():
 # ---------------------------------------------------------------------------
 # Streaming behavior
 # ---------------------------------------------------------------------------
+
 
 def test_no_frame_emitted_before_refresh_opcode():
     """RAM data alone must NOT yield a frame; only the refresh opcode emits.
@@ -150,6 +152,7 @@ def test_resent_buffer_replaces_previous_not_appends():
 # ---------------------------------------------------------------------------
 # Controller auto-detection
 # ---------------------------------------------------------------------------
+
 
 def test_autodetects_uc8151d_from_framebuffer_write():
     """A framebuffer-sized payload under 0x13 must select the UC8151D profile.
@@ -217,4 +220,5 @@ def test_uc8151d_lut_writes_do_not_trigger_ssd1680_detection():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

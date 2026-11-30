@@ -88,6 +88,7 @@ class _ScriptedMenuManager:
 # account_list_entries: one row per account + an Add row
 # --------------------------------------------------------------------------- #
 
+
 def test_list_entries_render_each_account_then_add_row():
     """Each account becomes a row (type/identity/masked secret) and Add is last.
 
@@ -131,6 +132,7 @@ def test_row_key_round_trips():
 # handle_accounts_menu: add flow routing and account deletion
 # --------------------------------------------------------------------------- #
 
+
 def test_add_with_single_type_skips_picker():
     """Choosing Add with one account type runs the flow for that type directly.
 
@@ -163,7 +165,7 @@ def test_add_with_multiple_types_shows_picker():
     )
     handle_accounts_menu(
         menu_manager=manager,
-        list_accounts=lambda: [],
+        list_accounts=list,
         account_type_choices=lambda: [
             ("lichess", "Lichess", "lichess"),
             ("chesscom", "Chess.com", "account"),
@@ -220,6 +222,7 @@ def test_selecting_account_cancelled_delete_keeps_it():
 # --------------------------------------------------------------------------- #
 # choose_account_type: single vs many, and cancel
 # --------------------------------------------------------------------------- #
+
 
 def test_choose_type_returns_only_type_without_prompting():
     """A single type is returned without showing a menu.
@@ -293,7 +296,9 @@ def test_add_flow_aborts_when_a_field_is_cancelled():
     ok = run_add_account_flow(
         _FIELDS,
         capture_field=capture,
-        submit=lambda values: submit_calls.__setitem__("count", submit_calls["count"] + 1) or (True, ""),
+        submit=lambda values: (
+            submit_calls.__setitem__("count", submit_calls["count"] + 1) or (True, "")
+        ),
         notify=lambda msg: None,
     )
     assert ok is False
@@ -321,15 +326,29 @@ def test_add_flow_notifies_on_submit_failure():
 # confirm_delete_account: strict allow-list + safe default
 # --------------------------------------------------------------------------- #
 
+
 def test_confirm_delete_true_only_on_delete_choice():
     """Only the explicit Delete choice confirms; Cancel/BACK do not.
 
     How the regression manifests: a non-Delete outcome is treated as
     confirmation, deleting a credential on a stray press.
     """
-    assert confirm_delete_account(_ScriptedMenuManager(show_results=[MenuSelection.from_key("Delete")])) is True
-    assert confirm_delete_account(_ScriptedMenuManager(show_results=[MenuSelection.from_key("Cancel")])) is False
-    assert confirm_delete_account(_ScriptedMenuManager(show_results=[MenuSelection.from_key("BACK")])) is False
+    assert (
+        confirm_delete_account(
+            _ScriptedMenuManager(show_results=[MenuSelection.from_key("Delete")])
+        )
+        is True
+    )
+    assert (
+        confirm_delete_account(
+            _ScriptedMenuManager(show_results=[MenuSelection.from_key("Cancel")])
+        )
+        is False
+    )
+    assert (
+        confirm_delete_account(_ScriptedMenuManager(show_results=[MenuSelection.from_key("BACK")]))
+        is False
+    )
 
 
 def test_confirm_delete_defaults_highlight_to_cancel():
@@ -358,9 +377,7 @@ def test_accounts_rows_are_drawn_in_the_device_language(monkeypatch):
     """
     from universalchess import i18n
 
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "es"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "es")
     i18n._active_locale = None
     i18n._bundles.clear()
     i18n.refresh_active_language()

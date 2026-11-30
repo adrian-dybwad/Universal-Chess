@@ -51,9 +51,7 @@ def challenge_menu_entries(offer: LichessChallengeOffer):
             selectable=False,
             font_size=12,
         ),
-        IconMenuEntry(
-            key="accept", label=t("lichess.offer.accept_challenge"), icon_name="play"
-        ),
+        IconMenuEntry(key="accept", label=t("lichess.offer.accept_challenge"), icon_name="play"),
         IconMenuEntry(key="decline", label=t("lichess.offer.decline"), icon_name="cancel"),
     ]
 
@@ -81,7 +79,7 @@ class LichessPlaySession:
         self._on_unfinished_game = None
 
     @classmethod
-    def from_players(cls, white_player, black_player) -> Optional["LichessPlaySession"]:
+    def from_players(cls, white_player, black_player) -> Optional[LichessPlaySession]:
         """Return a session when either slot is a Lichess player, else None."""
         for player in (white_player, black_player):
             if isinstance(player, LichessPlayer):
@@ -102,10 +100,7 @@ class LichessPlaySession:
         accepts, so the splash says so instead of claiming to be loading it.
         """
         config = self._remote._lichess_config
-        return (
-            config.mode == LichessGameMode.CHALLENGE
-            and config.challenge_direction != "in"
-        )
+        return config.mode == LichessGameMode.CHALLENGE and config.challenge_direction != "in"
 
     def attach(
         self,
@@ -290,9 +285,7 @@ class LichessPlaySession:
             increment_seconds=int(cfg.increment_seconds),
             color=str(cfg.color_preference or "random"),
             rated=bool(cfg.rated),
-            rating_range=str(
-                cfg.rating_range or getattr(self._remote, "_account_range", "") or ""
-            ),
+            rating_range=str(cfg.rating_range or getattr(self._remote, "_account_range", "") or ""),
             account_id=str(cfg.account_id or ""),
             host_id=getattr(self._remote, "_host_id", "") or "",
             days=int(getattr(cfg, "days", 0) or 0),
@@ -387,8 +380,7 @@ class LichessPlaySession:
 
     def _on_game_over(self, result: str, termination: str, winner) -> None:
         log.info(
-            f"[Lichess] Game over: result={result}, "
-            f"termination={termination}, winner={winner}"
+            f"[Lichess] Game over: result={result}, termination={termination}, winner={winner}"
         )
         if self._game_display is not None:
             self._game_display.stop_clock()

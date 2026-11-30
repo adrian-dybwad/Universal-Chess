@@ -74,11 +74,13 @@ class TestFindReferences:
         # The whole point of the module is that the referrer set is complete; a
         # site dropped from REFERENCE_SITES would leave that key dangling forever,
         # and the regression shows here as fewer than three references.
-        store = FakeSettings({
-            **slot_pointing_at(PLAYER1_SECTION, ENGINE, RUNG),
-            **slot_pointing_at(PLAYER2_SECTION, ENGINE, RUNG),
-            **centaur_pointing_at(ENGINE, RUNG),
-        })
+        store = FakeSettings(
+            {
+                **slot_pointing_at(PLAYER1_SECTION, ENGINE, RUNG),
+                **slot_pointing_at(PLAYER2_SECTION, ENGINE, RUNG),
+                **centaur_pointing_at(ENGINE, RUNG),
+            }
+        )
 
         found = pr.find_references(ENGINE, RUNG, read_setting=store.read)
 
@@ -110,9 +112,7 @@ class TestFindReferences:
         assert len(found) == 1
         assert found[0].profile == "1400 elo"
 
-    @pytest.mark.parametrize(
-        ("engine", "profile"), [("", RUNG), (ENGINE, ""), ("", "")]
-    )
+    @pytest.mark.parametrize(("engine", "profile"), [("", RUNG), (ENGINE, ""), ("", "")])
     def test_an_empty_engine_or_profile_matches_nothing(self, engine, profile):
         # An unset engine/profile must not match the empty stored values of an
         # unconfigured slot: doing so would repoint slots that were never bound to
@@ -140,10 +140,12 @@ class TestRepairDangling:
         # "Reset profiles" re-derives the ladder from a fresh probe, which usually
         # regenerates the same rungs. Repointing unconditionally would reset every
         # slot to Default on a reset that changed nothing for them.
-        store = FakeSettings({
-            **slot_pointing_at(PLAYER1_SECTION, ENGINE, RUNG),
-            **slot_pointing_at(PLAYER2_SECTION, ENGINE, DEFAULT),
-        })
+        store = FakeSettings(
+            {
+                **slot_pointing_at(PLAYER1_SECTION, ENGINE, RUNG),
+                **slot_pointing_at(PLAYER2_SECTION, ENGINE, DEFAULT),
+            }
+        )
 
         assert pr.repair_dangling(ENGINE, [DEFAULT, RUNG], **store.kwargs()) == []
         assert store.writes == []
@@ -159,11 +161,13 @@ class TestRepairDangling:
     def test_every_dangling_site_is_repaired_in_one_pass(self):
         # A reset discards custom profiles, so all three sites can dangle at once.
         # Repairing only the first would leave the rest silently on [DEFAULT].
-        store = FakeSettings({
-            **slot_pointing_at(PLAYER1_SECTION, ENGINE, CUSTOM),
-            **slot_pointing_at(PLAYER2_SECTION, ENGINE, "Defender"),
-            **centaur_pointing_at(ENGINE, CUSTOM, {"OwnAttack": 125}),
-        })
+        store = FakeSettings(
+            {
+                **slot_pointing_at(PLAYER1_SECTION, ENGINE, CUSTOM),
+                **slot_pointing_at(PLAYER2_SECTION, ENGINE, "Defender"),
+                **centaur_pointing_at(ENGINE, CUSTOM, {"OwnAttack": 125}),
+            }
+        )
 
         changed = pr.repair_dangling(
             ENGINE,
@@ -198,10 +202,12 @@ class TestRepairDangling:
         # A slot with no strength stored has nothing to dangle; writing Default
         # into it would make an untouched slot look configured and would fire a
         # settings broadcast on every profile edit.
-        store = FakeSettings({
-            (PLAYER1_SECTION, "engine"): ENGINE,
-            (PLAYER1_SECTION, "elo"): "",
-        })
+        store = FakeSettings(
+            {
+                (PLAYER1_SECTION, "engine"): ENGINE,
+                (PLAYER1_SECTION, "elo"): "",
+            }
+        )
 
         assert pr.repair_dangling(ENGINE, [DEFAULT], **store.kwargs()) == []
         assert store.writes == []

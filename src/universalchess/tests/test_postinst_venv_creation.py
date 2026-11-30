@@ -110,7 +110,10 @@ def _run_creation_block(postinst_text, env):
     script = "set -euo pipefail\n" + _venv_creation_block(postinst_text)
     proc = subprocess.run(  # noqa: S603 - runs the postinst's own venv block
         ["/bin/bash", "-c", script],
-        env=env, capture_output=True, text=True, timeout=60,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
     log = Path(env["UC_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []

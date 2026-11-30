@@ -55,7 +55,14 @@ class _FakeMenuManager:
         self.shown = []
         self.initial_index = None
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0, track_selection=True, on_index_change=None):
+    def run_menu_loop(
+        self,
+        build_entries,
+        handle_selection,
+        initial_index=0,
+        track_selection=True,
+        on_index_change=None,
+    ):
         self.initial_index = initial_index
         self.on_index_change = on_index_change
         while True:
@@ -212,7 +219,9 @@ def test_select_with_unknown_current_value_defaults_to_first_row():
     A regression that indexed by a not-found position would raise or mis-scroll.
     """
     state = {"game": {"time_control": 999}}
-    options = {"time_control": [{"value": "0", "label": "Untimed"}, {"value": "5", "label": "5 min"}]}
+    options = {
+        "time_control": [{"value": "0", "label": "Untimed"}, {"value": "5", "label": "5 min"}]
+    }
     ctx = BoardMenuContext(option_set_fn=lambda name: options[name])
     ctx.register_store(
         "game",
@@ -450,7 +459,14 @@ def test_dynamic_item_action_row_connects_with_its_key():
     ctx.register_action("wifi_connect", lambda ssid: connected.append(ssid) or None)
     catalog = _FakeCatalog(
         {"c": ["nets"]},
-        {"nets": {"id": "nets", "type": "dynamic", "provider": "wifi_networks", "itemAction": "wifi_connect"}},
+        {
+            "nets": {
+                "id": "nets",
+                "type": "dynamic",
+                "provider": "wifi_networks",
+                "itemAction": "wifi_connect",
+            }
+        },
     )
     # Pick the second network, then exit.
     mm = _FakeMenuManager(["CafeWiFi", "BACK"])
@@ -492,7 +508,14 @@ class _NavRecordingMenuManager:
         self.calls = []
         self._shutdown_latched = False
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0, track_selection=True, on_index_change=None):
+    def run_menu_loop(
+        self,
+        build_entries,
+        handle_selection,
+        initial_index=0,
+        track_selection=True,
+        on_index_change=None,
+    ):
         self.calls.append({"path": list(self._nav.path_stack), "initial_index": initial_index})
         self.on_index_change = on_index_change
         while True:
@@ -527,10 +550,22 @@ def _nested_catalog():
     nodes = {
         "root": {"id": "root", "type": "menu", "children": ["root.t", "root.go"]},
         "root.t": _toggle_node("root.t", "a", "s"),
-        "root.go": {"id": "root.go", "key": "Go", "type": "submenu", "label": "Go", "target": "child"},
+        "root.go": {
+            "id": "root.go",
+            "key": "Go",
+            "type": "submenu",
+            "label": "Go",
+            "target": "child",
+        },
         "child": {"id": "child", "type": "menu", "children": ["child.t", "child.go"]},
         "child.t": _toggle_node("child.t", "b", "s"),
-        "child.go": {"id": "child.go", "key": "Deeper", "type": "submenu", "label": "Deeper", "target": "grandchild"},
+        "child.go": {
+            "id": "child.go",
+            "key": "Deeper",
+            "type": "submenu",
+            "label": "Deeper",
+            "target": "grandchild",
+        },
         "grandchild": {"id": "grandchild", "type": "menu", "children": ["gc.t"]},
         "gc.t": _toggle_node("gc.t", "c", "s"),
     }
@@ -545,7 +580,9 @@ def _nested_catalog():
 def _store_ctx():
     state = {"s": {"a": False, "b": False, "c": False}}
     ctx = BoardMenuContext(option_set_fn=lambda name: [])
-    ctx.register_store("s", lambda k: state["s"][k], lambda k, v: state["s"].__setitem__(k, bool(v)))
+    ctx.register_store(
+        "s", lambda k: state["s"][k], lambda k, v: state["s"].__setitem__(k, bool(v))
+    )
     return ctx
 
 
@@ -781,7 +818,14 @@ class _CursorMoveMenuManager:
         self.on_index_change = None
         self.index_stack_after_move = None
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0, track_selection=True, on_index_change=None):
+    def run_menu_loop(
+        self,
+        build_entries,
+        handle_selection,
+        initial_index=0,
+        track_selection=True,
+        on_index_change=None,
+    ):
         self.on_index_change = on_index_change
         build_entries()
         if on_index_change is not None:
@@ -858,8 +902,13 @@ def test_row_to_entry_catalog_node_carries_footer_and_node_style():
         "epaper": {"layout": "vertical", "selectable": True, "height_ratio": 1.8},
     }
     row = MenuRow(
-        key="Info", label="MyNet", icon="wifi", node=node, selectable=True,
-        description="Enabled", trailing_icon="checkbox_checked",
+        key="Info",
+        label="MyNet",
+        icon="wifi",
+        node=node,
+        selectable=True,
+        description="Enabled",
+        trailing_icon="checkbox_checked",
     )
 
     entry = _row_to_entry(row)
@@ -884,7 +933,9 @@ def test_row_to_entry_synthetic_itembind_row_uses_direct_path():
     from universalchess.menus.board_context import _row_to_entry
 
     row = MenuRow(
-        key="opt", label="Option", icon="",
+        key="opt",
+        label="Option",
+        icon="",
         node={"type": "set_value", "bind": {"store": "s", "key": "k"}, "value": "opt"},
         trailing_icon="radio_checked",
     )

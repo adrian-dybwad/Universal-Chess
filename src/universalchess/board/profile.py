@@ -46,9 +46,7 @@ WIRELESS_CHIP_UWE5622 = "UWE5622"
 _ORANGEPI = re.compile(r"^orange\s*pi\b")
 _RASPBERRY_PI = re.compile(r"^raspberry\s+pi\b")
 _H616_40 = re.compile(r"zero\s*2\s*w\b")
-_ROCKCHIP = re.compile(
-    r"\b(?:[45](?:\s*(?:plus|pro|max|ultra|b))?|3\s*b|800)\b"
-)
+_ROCKCHIP = re.compile(r"\b(?:[45](?:\s*(?:plus|pro|max|ultra|b))?|3\s*b|800)\b")
 _H3_40 = re.compile(
     r"(?:\bpc(?:\s*plus|\s*2)?\b"
     r"|\bone\b(?!\s*plus)"

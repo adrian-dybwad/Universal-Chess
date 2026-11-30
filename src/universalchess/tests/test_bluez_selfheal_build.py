@@ -36,7 +36,9 @@ def _build_jobs(mem_mb=None, cores=None, override=None):
         env["UC_BUILD_NPROC"] = str(cores)
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), "build-jobs"],  # noqa: S607 - bash on PATH is fine in tests
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     jobs = int(proc.stdout.strip()) if proc.stdout.strip().isdigit() else None
     return jobs, proc
@@ -45,6 +47,7 @@ def _build_jobs(mem_mb=None, cores=None, override=None):
 # --------------------------------------------------------------------------- #
 # Compile parallelism maths
 # --------------------------------------------------------------------------- #
+
 
 def test_jobs_floored_to_one_on_low_ram_board():
     # A 415MB / 4-core board must compile with -j1: one memory-heavy job already
@@ -103,6 +106,7 @@ def test_jobs_fall_back_to_cores_when_ram_unreadable():
 # --------------------------------------------------------------------------- #
 # Build recipe text (only reproduces at compile time on-device)
 # --------------------------------------------------------------------------- #
+
 
 def test_build_disables_lto():
     # The bluetoothd rebuild must strip LTO. The patch is a one-line functional

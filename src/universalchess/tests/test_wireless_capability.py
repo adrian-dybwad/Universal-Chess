@@ -64,6 +64,7 @@ MODEL_ORANGEPI_5 = "Orange Pi 5"
 # Model -> onboard-radio classification (tri-state)
 # --------------------------------------------------------------------------- #
 
+
 @pytest.mark.parametrize(
     "model, expected",
     [
@@ -123,6 +124,7 @@ def test_model_classification_ignores_case_and_padding():
 # Device presence probes (sysfs)
 # --------------------------------------------------------------------------- #
 
+
 def test_bluetooth_adapter_absent_when_no_hci_node(tmp_path):
     # Why: this is the exact state of a plain Pi Zero -- the bluetooth class
     # directory exists (the subsystem is built into the Pi kernel) but is empty.
@@ -179,14 +181,13 @@ def test_wifi_interface_absent_when_net_dir_missing(tmp_path):
 # Combining the two signals
 # --------------------------------------------------------------------------- #
 
+
 def test_plain_zero_with_no_devices_has_neither_radio():
     # Why: the case that motivated the change. Both flags must be False so the
     # self-heal is skipped and the Wi-Fi/Bluetooth menu entries are hidden. A
     # regression here restores the 45-minute rebuild on every boot.
     cap = derive_capability(MODEL_ZERO, wifi_present=False, bluetooth_present=False)
-    assert cap == WirelessCapability(
-        has_wifi=False, has_bluetooth=False, pi_model=MODEL_ZERO
-    )
+    assert cap == WirelessCapability(has_wifi=False, has_bluetooth=False, pi_model=MODEL_ZERO)
 
 
 def test_present_device_enables_a_radio_the_model_lacks():

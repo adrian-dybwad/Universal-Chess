@@ -5,7 +5,7 @@ import universalchess.paths as paths_module
 
 def test_missing_fen_file_returns_default_without_creating_file(tmp_path, monkeypatch):
     """Test that get_current_fen returns default FEN when file is missing.
-    
+
     Expected failure: AssertionError if file is created or wrong FEN returned.
     Why: Verifies graceful handling of missing FEN log file.
     """
@@ -24,7 +24,7 @@ def test_missing_fen_file_returns_default_without_creating_file(tmp_path, monkey
 
 def test_existing_fen_is_preserved(tmp_path, monkeypatch):
     """Test that existing FEN in file is read correctly.
-    
+
     Expected failure: AssertionError if wrong FEN returned or file modified.
     Why: Verifies FEN log reading works correctly.
     """

@@ -37,6 +37,7 @@ def _get_models():
     models module is already loaded by the app.
     """
     from universalchess.db import models
+
     return models
 
 
@@ -87,9 +88,7 @@ def _move_row_for_ply(session, models, game_db_id: int, ply_index: int):
     return move_rows[ply_index - 1]
 
 
-def get_coach_statement(
-    game_db_id: int, ply_index: int, *, session=None
-) -> Optional[str]:
+def get_coach_statement(game_db_id: int, ply_index: int, *, session=None) -> Optional[str]:
     """Return the stored coach statement for a ply, or None if absent.
 
     None is returned for an unsaved statement, an out-of-range ply, an
@@ -119,9 +118,7 @@ def get_coach_statement(
                 engine.dispose()
 
 
-def save_coach_statement(
-    game_db_id: int, ply_index: int, statement: str, *, session=None
-) -> bool:
+def save_coach_statement(game_db_id: int, ply_index: int, statement: str, *, session=None) -> bool:
     """Persist a coach statement onto a ply's ``GameMove`` row.
 
     Returns True when the row was found and updated, False otherwise (unknown
@@ -223,9 +220,7 @@ def save_coach_statement_if_absent(
                 engine.dispose()
 
 
-def get_move_context(
-    game_db_id: int, ply_index: int, *, session=None
-) -> Optional[tuple[str, str]]:
+def get_move_context(game_db_id: int, ply_index: int, *, session=None) -> Optional[tuple[str, str]]:
     """Return ``(fen_before, move_uci)`` for a 1-based ply, or None if unavailable.
 
     ``fen_before`` is the FEN of the position the mover faced: the previous played
@@ -310,11 +305,7 @@ def get_game_chess960(game_db_id: int, *, session=None) -> bool:
         if session is None:
             return False
     try:
-        row = (
-            session.query(models.Game.chess960)
-            .filter(models.Game.id == game_db_id)
-            .first()
-        )
+        row = session.query(models.Game.chess960).filter(models.Game.id == game_db_id).first()
         return bool(row[0]) if row is not None else False
     finally:
         if own_session:

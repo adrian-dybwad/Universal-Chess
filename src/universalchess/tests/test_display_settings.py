@@ -21,9 +21,13 @@ def stored(monkeypatch):
 
     values = {}
     monkeypatch.setattr(
-        Settings, "read",
-        staticmethod(lambda section, key, default=None:
-                     values.get(key, default) if section == "display" else default),
+        Settings,
+        "read",
+        staticmethod(
+            lambda section, key, default=None: (
+                values.get(key, default) if section == "display" else default
+            )
+        ),
     )
     return values
 

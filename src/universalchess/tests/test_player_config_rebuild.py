@@ -28,10 +28,22 @@ from universalchess.players.settings import AllSettings, GameSettings, PlayerSet
 
 def _make_settings(p1_overrides=None, p2_overrides=None) -> AllSettings:
     """Build an AllSettings with explicit player fields for signature checks."""
-    p1 = dict(type="human", color="white", name="", engine="stockfish",
-              elo="Default", hand_brain_mode="normal")
-    p2 = dict(type="engine", color="black", name="", engine="stockfish",
-              elo="Default", hand_brain_mode="normal")
+    p1 = dict(
+        type="human",
+        color="white",
+        name="",
+        engine="stockfish",
+        elo="Default",
+        hand_brain_mode="normal",
+    )
+    p2 = dict(
+        type="engine",
+        color="black",
+        name="",
+        engine="stockfish",
+        elo="Default",
+        hand_brain_mode="normal",
+    )
     p1.update(p1_overrides or {})
     p2.update(p2_overrides or {})
     return AllSettings(

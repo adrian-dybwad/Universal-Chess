@@ -81,7 +81,7 @@ class _IdleSerial:
 
     def read(self, size):
         self._controller.listener_running = False
-        return b''
+        return b""
 
 
 def test_listener_drains_buffered_burst_in_one_read():

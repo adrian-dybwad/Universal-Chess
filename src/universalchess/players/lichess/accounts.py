@@ -188,8 +188,7 @@ def add_lichess_credential(
     account_id = credential_id(host_id, identity)
     if get_account(ACCOUNT_TYPE_LICHESS, account_id, config=config) is not None:
         return AddAccountResult(
-            None, "duplicate",
-            t("accounts.duplicate", name=identity, host=get_host(host_id).label)
+            None, "duplicate", t("accounts.duplicate", name=identity, host=get_host(host_id).label)
         )
 
     values: Dict[str, str] = {

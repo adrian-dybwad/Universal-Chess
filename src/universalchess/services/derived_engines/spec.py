@@ -16,7 +16,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, Optional, Tuple
+from collections.abc import Mapping, Sequence
 
 import chess
 

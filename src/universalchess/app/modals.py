@@ -30,6 +30,7 @@ class Modal:
             name: What this overlay is, for reading the priority order.
             passes_unhandled_keys: Whether a key this overlay's widget reports
                 as unhandled continues to the next overlay and beyond.
+
         """
         self.name = name
         self.passes_unhandled_keys = passes_unhandled_keys
@@ -67,6 +68,7 @@ class Modal:
 
         Returns:
             True when the key is consumed here and must not travel further.
+
         """
         widget = self._widget
         if widget is None:
@@ -95,8 +97,7 @@ class Modals:
     @property
     def by_priority(self) -> Tuple[Modal, ...]:
         """The overlays, in the order a key is offered to them."""
-        return (self.help_dialog, self.error_splash, self.keyboard,
-                self.pairing_confirm)
+        return (self.help_dialog, self.error_splash, self.keyboard, self.pairing_confirm)
 
     def handle_key(self, key_id: Any) -> bool:
         """Offer a key to each showing overlay in turn.
@@ -107,6 +108,7 @@ class Modals:
         Returns:
             True when an overlay consumed the key, so the menu and the game
             must not also act on it.
+
         """
         for modal in self.by_priority:
             if modal.offer(key_id):

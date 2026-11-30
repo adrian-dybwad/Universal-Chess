@@ -30,6 +30,7 @@ workflow's offline resolution would fail if one appeared.
 import argparse
 import json
 import re
+
 # Used only to run pip with a fixed argv list; never a shell, never a string.
 import subprocess  # nosec B404
 import sys
@@ -151,9 +152,7 @@ def mark_installed(venv, dist):
     version = latest_version(dist)
     info = site / f"{normalize(dist).replace('-', '_')}-{version}.dist-info"
     info.mkdir(parents=True, exist_ok=True)
-    (info / "METADATA").write_text(
-        f"Metadata-Version: 2.1\nName: {dist}\nVersion: {version}\n"
-    )
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {dist}\nVersion: {version}\n")
     (info / "INSTALLER").write_text("universal-chess-lock-generator\n")
     return version
 
@@ -178,19 +177,30 @@ def resolve(roots, system_provided, workdir):
     # on), which the board likewise gets from Debian.
     for dist in system_provided:
         try:
-            run([str(pip), "install", "--quiet", dist],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            run(
+                [str(pip), "install", "--quiet", dist],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         except subprocess.CalledProcessError:
             version = mark_installed(venv, dist)
-            print(f":::   {dist} cannot be built here; recorded as {version} "
-                  "(Debian supplies it on the board)")
+            print(
+                f":::   {dist} cannot be built here; recorded as {version} "
+                "(Debian supplies it on the board)"
+            )
 
     report = workdir / "report.json"
-    run([
-        str(pip), "install", "--dry-run", "--quiet",
-        "--report", str(report),
-        *roots,
-    ])
+    run(
+        [
+            str(pip),
+            "install",
+            "--dry-run",
+            "--quiet",
+            "--report",
+            str(report),
+            *roots,
+        ]
+    )
 
     resolved = []
     for item in json.loads(report.read_text())["install"]:
@@ -221,18 +231,25 @@ def verify(roots, system_provided, workdir):
     wheelhouse = workdir / "wheelhouse"
     wheelhouse.mkdir()
     print("::: building wheelhouse from the lock")
-    run([
-        sys.executable, "-m", "pip", "wheel",
-        "--require-hashes", "--no-deps",
-        "--requirement", str(WHEELS_LOCK),
-        "--wheel-dir", str(wheelhouse),
-    ])
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "wheel",
+            "--require-hashes",
+            "--no-deps",
+            "--requirement",
+            str(WHEELS_LOCK),
+            "--wheel-dir",
+            str(wheelhouse),
+        ]
+    )
 
     built = sorted(p.name for p in wheelhouse.glob("*.whl"))
     impure = [name for name in built if not re.search(r"-(py2\.)?py3-none-any\.whl$", name)]
     if impure:
-        print(f"::: ERROR: wheelhouse contains non-universal wheels: {impure}",
-              file=sys.stderr)
+        print(f"::: ERROR: wheelhouse contains non-universal wheels: {impure}", file=sys.stderr)
         return 1
     print(f"::: {len(built)} universal wheels built")
 
@@ -242,22 +259,33 @@ def verify(roots, system_provided, workdir):
     run([str(pip), "install", "--quiet", "--upgrade", "pip"])
     for dist in system_provided:
         try:
-            run([str(pip), "install", "--quiet", dist],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            run(
+                [str(pip), "install", "--quiet", dist],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         except subprocess.CalledProcessError:
             mark_installed(venv, dist)
 
     print("::: resolving requirements offline, as the postinst does")
     try:
-        run([
-            str(pip), "install", "--dry-run", "--no-index",
-            "--find-links", str(wheelhouse),
-            *roots,
-        ])
+        run(
+            [
+                str(pip),
+                "install",
+                "--dry-run",
+                "--no-index",
+                "--find-links",
+                str(wheelhouse),
+                *roots,
+            ]
+        )
     except subprocess.CalledProcessError:
-        print("::: ERROR: requirements cannot be resolved from the wheelhouse. A "
-              "transitive dependency is probably missing; regenerate the lock.",
-              file=sys.stderr)
+        print(
+            "::: ERROR: requirements cannot be resolved from the wheelhouse. A "
+            "transitive dependency is probably missing; regenerate the lock.",
+            file=sys.stderr,
+        )
         return 1
     print("::: wheelhouse satisfies every requirement offline")
     return 0
@@ -308,8 +336,10 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             return verify(roots, provided, Path(tmp))
 
-    print(f"::: resolving {len(roots)} root requirements against "
-          f"{len(provided)} system-provided distributions")
+    print(
+        f"::: resolving {len(roots)} root requirements against "
+        f"{len(provided)} system-provided distributions"
+    )
 
     with tempfile.TemporaryDirectory() as tmp:
         resolved = resolve(roots, provided, Path(tmp))
@@ -322,8 +352,10 @@ def main():
     if args.check:
         current = WHEELS_LOCK.read_text() if WHEELS_LOCK.exists() else ""
         if current != content:
-            print(f"::: ERROR: {WHEELS_LOCK} is out of date; run "
-                  "./scripts/update-wheels-lock.py", file=sys.stderr)
+            print(
+                f"::: ERROR: {WHEELS_LOCK} is out of date; run ./scripts/update-wheels-lock.py",
+                file=sys.stderr,
+            )
             return 1
         print(f"::: {WHEELS_LOCK} is up to date")
         return 0

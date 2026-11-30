@@ -21,8 +21,7 @@ PACKAGE_ROOT = Path(universalchess.__file__).resolve().parent
 REPO_ROOT = PACKAGE_ROOT.parent.parent
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 SHIPPED_KEYRING = (
-    REPO_ROOT / "packaging" / "deb-root" / "opt" / "universalchess"
-    / "keys" / "release-signing.gpg"
+    REPO_ROOT / "packaging" / "deb-root" / "opt" / "universalchess" / "keys" / "release-signing.gpg"
 )
 
 

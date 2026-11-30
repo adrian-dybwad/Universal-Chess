@@ -83,7 +83,6 @@ class _DisplayManager:
 
     def add_widget(self, widget):
         self.widgets.append(widget)
-        return None
 
     def remove_widget(self, widget):
         pass
@@ -139,9 +138,16 @@ class _Control:
         return [action for action, _params in self.calls]
 
 
-def _status(*, active=True, percent=BUILD_PERCENT, stage="building",
-            message="crate 41 of 120", stopped=False, engine=ENGINE,
-            result=None):
+def _status(
+    *,
+    active=True,
+    percent=BUILD_PERCENT,
+    stage="building",
+    message="crate 41 of 120",
+    stopped=False,
+    engine=ENGINE,
+    result=None,
+):
     """One reading of the persisted install state, as the board sees it."""
     return {
         "active": active,
@@ -225,9 +231,7 @@ def fast_splashless_loop(monkeypatch):
     monkeypatch.setattr(
         "universalchess.menus.engine_manager_menu.time.sleep", lambda _seconds: None
     )
-    monkeypatch.setattr(
-        "universalchess.menus.engine_manager_menu.SplashScreen", _Splash
-    )
+    monkeypatch.setattr("universalchess.menus.engine_manager_menu.SplashScreen", _Splash)
 
 
 @pytest.fixture
@@ -246,10 +250,13 @@ def resume_store(tmp_path):
     return ResumePointStore(build_root=tmp_path / "engine_build")
 
 
-def _run(board, logger, *, control=None, read_status=None, menu_manager=None,
-         resume_at_ref=None):
+def _run(board, logger, *, control=None, read_status=None, menu_manager=None, resume_at_ref=None):
     return show_engine_install_progress(
-        ENGINE, DISPLAY_NAME, ESTIMATED_MINUTES, board, logger,
+        ENGINE,
+        DISPLAY_NAME,
+        ESTIMATED_MINUTES,
+        board,
+        logger,
         menu_manager=menu_manager or _ScriptedMenuManager(),
         control=control or _Control(),
         read_status=read_status or _StateFile([_status(active=False, result={"success": True})]),
@@ -389,8 +396,7 @@ def test_pressing_back_leaves_the_install_running(logger):
     control = _Control()
     board = _Board(keys=[_Key.BACK])
 
-    assert _run(board, logger, control=control,
-                read_status=_StateFile([_status()])) is False
+    assert _run(board, logger, control=control, read_status=_StateFile([_status()])) is False
 
     assert control.actions() == ["install"], "backgrounding must request nothing else"
 
@@ -408,8 +414,7 @@ def test_tick_opens_the_options_menu_and_stop_ends_the_install(logger):
     board = _Board(keys=[_Key.TICK])
     state = _StateFile([_status(), _status(active=False, stopped=True)])
 
-    _run(board, logger, control=control, read_status=state,
-         menu_manager=_stop_options("stop"))
+    _run(board, logger, control=control, read_status=state, menu_manager=_stop_options("stop"))
 
     assert control.actions() == ["install", "stop"]
 
@@ -448,8 +453,10 @@ def test_backing_out_of_the_options_menu_leaves_the_install_running(logger):
     board = _Board(keys=[_Key.TICK])
     state = _building_then(_status(active=False, result={"success": True}))
 
-    assert _run(board, logger, control=control, read_status=state,
-                menu_manager=_stop_options("BACK")) is True
+    assert (
+        _run(board, logger, control=control, read_status=state, menu_manager=_stop_options("BACK"))
+        is True
+    )
     assert control.actions() == ["install"]
 
 
@@ -468,8 +475,9 @@ def test_other_keys_do_nothing(logger):
     board = _Board(keys=[_Key.PLAY, _Key.UP])
     state = _building_then(_status(active=False, result={"success": True}))
 
-    assert _run(board, logger, control=control, read_status=state,
-                menu_manager=menu_manager) is True
+    assert (
+        _run(board, logger, control=control, read_status=state, menu_manager=menu_manager) is True
+    )
     assert control.actions() == ["install"]
     assert menu_manager.shown == [], "no key but TICK opens the options"
 
@@ -501,8 +509,11 @@ def test_a_failed_install_reports_the_error_from_the_shared_state(logger):
     diagnostic, or is reported as a deliberate stop.
     """
     board = _Board()
-    failed = _status(active=False, message="clang: not found",
-                     result={"success": False, "error": "clang: not found"})
+    failed = _status(
+        active=False,
+        message="clang: not found",
+        result={"success": False, "error": "clang: not found"},
+    )
 
     assert _run(board, logger, read_status=_building_then(failed)) is False
 
@@ -552,9 +563,12 @@ def test_a_stopped_install_is_not_reported_as_a_failure(logger):
     board = _Board(keys=[_Key.TICK])
     state = _StateFile([_status(), _status(active=False, stopped=True)])
 
-    _run(board, logger, read_status=state, menu_manager=_ScriptedMenuManager(
-        show_results=[_selection("stop"), _selection("keep")]
-    ))
+    _run(
+        board,
+        logger,
+        read_status=state,
+        menu_manager=_ScriptedMenuManager(show_results=[_selection("stop"), _selection("keep")]),
+    )
 
     final = board.splash.messages[-1].lower()
     assert "failed" not in final
@@ -579,13 +593,10 @@ def test_after_stopping_the_screen_offers_to_discard(logger):
     """
     control = _Control()
     board = _Board(keys=[_Key.TICK])
-    menu_manager = _ScriptedMenuManager(
-        show_results=[_selection("stop"), _selection("keep")]
-    )
+    menu_manager = _ScriptedMenuManager(show_results=[_selection("stop"), _selection("keep")])
     state = _StateFile([_status(), _status(active=False, stopped=True)])
 
-    _run(board, logger, control=control, read_status=state,
-         menu_manager=menu_manager)
+    _run(board, logger, control=control, read_status=state, menu_manager=menu_manager)
 
     assert menu_manager.shown_keys(1) == ["keep", "discard"]
     assert menu_manager.show_initial_indexes[1] == 0, "the safe row must be focused"
@@ -604,13 +615,10 @@ def test_discarding_from_the_stopped_screen_asks_the_web_to_remove_it(logger):
     """
     control = _Control()
     board = _Board(keys=[_Key.TICK])
-    menu_manager = _ScriptedMenuManager(
-        show_results=[_selection("stop"), _selection("discard")]
-    )
+    menu_manager = _ScriptedMenuManager(show_results=[_selection("stop"), _selection("discard")])
     state = _StateFile([_status(), _status(active=False, stopped=True)])
 
-    _run(board, logger, control=control, read_status=state,
-         menu_manager=menu_manager)
+    _run(board, logger, control=control, read_status=state, menu_manager=menu_manager)
 
     assert control.calls[-1] == ("discard", {"engine": ENGINE})
 
@@ -654,8 +662,14 @@ def test_watching_a_running_install_requests_nothing(logger):
     state = _building_then(_status(active=False, result={"success": True}))
 
     watch_engine_install_progress(
-        ENGINE, DISPLAY_NAME, ESTIMATED_MINUTES, board, logger,
-        menu_manager=_ScriptedMenuManager(), control=control, read_status=state,
+        ENGINE,
+        DISPLAY_NAME,
+        ESTIMATED_MINUTES,
+        board,
+        logger,
+        menu_manager=_ScriptedMenuManager(),
+        control=control,
+        read_status=state,
     )
 
     assert control.calls == []
@@ -674,13 +688,17 @@ def test_watching_still_offers_the_stop_option(logger):
     control = _Control()
     board = _Board(keys=[_Key.TICK])
     state = _StateFile([_status(), _status(active=False, stopped=True)])
-    menu_manager = _ScriptedMenuManager(
-        show_results=[_selection("stop"), _selection("keep")]
-    )
+    menu_manager = _ScriptedMenuManager(show_results=[_selection("stop"), _selection("keep")])
 
     watch_engine_install_progress(
-        ENGINE, DISPLAY_NAME, ESTIMATED_MINUTES, board, logger,
-        menu_manager=menu_manager, control=control, read_status=state,
+        ENGINE,
+        DISPLAY_NAME,
+        ESTIMATED_MINUTES,
+        board,
+        logger,
+        menu_manager=menu_manager,
+        control=control,
+        read_status=state,
     )
 
     assert control.actions() == ["stop"]
@@ -694,10 +712,17 @@ def test_watching_still_offers_the_stop_option(logger):
 def _pause(store, engine=ENGINE, percent=61, ref=REF):
     from universalchess.services.install_resume import ResumePoint
 
-    store.write(ResumePoint(
-        engine=engine, ref=ref, stage="building", message="Building",
-        percent=percent, stopped_at=1_700_000_000.0, reason="stopped",
-    ))
+    store.write(
+        ResumePoint(
+            engine=engine,
+            ref=ref,
+            stage="building",
+            message="Building",
+            percent=percent,
+            stopped_at=1_700_000_000.0,
+            reason="stopped",
+        )
+    )
 
 
 def _engine_info():
@@ -744,12 +769,24 @@ def local_engine_manager(monkeypatch):
     return manager
 
 
-def _detail(menu_manager, board, logger, resume_store, *, control=None,
-            read_status=None, install_progress=None, watch_progress=None):
+def _detail(
+    menu_manager,
+    board,
+    logger,
+    resume_store,
+    *,
+    control=None,
+    read_status=None,
+    install_progress=None,
+    watch_progress=None,
+):
     from universalchess.menus.engine_manager_menu import handle_engine_detail_menu
 
     return handle_engine_detail_menu(
-        _engine_info(), menu_manager, board, logger,
+        _engine_info(),
+        menu_manager,
+        board,
+        logger,
         install_progress or (lambda *args, **kwargs: True),
         resume_store=resume_store,
         control=control or _Control(),
@@ -762,8 +799,7 @@ def _entry_keys(menu_manager):
     return [entry.key for entry in menu_manager.built[0]]
 
 
-def test_a_paused_engine_offers_resume_and_discard(logger, resume_store,
-                                                   local_engine_manager):
+def test_a_paused_engine_offers_resume_and_discard(logger, resume_store, local_engine_manager):
     """A paused engine's detail screen offers to continue or throw away.
 
     Why: the board is the only interface some users have, and a preserved build
@@ -785,8 +821,7 @@ def test_a_paused_engine_offers_resume_and_discard(logger, resume_store,
     assert "install" not in keys
 
 
-def test_the_resume_entry_says_how_far_the_install_got(logger, resume_store,
-                                                       local_engine_manager):
+def test_the_resume_entry_says_how_far_the_install_got(logger, resume_store, local_engine_manager):
     """The Resume row reports the paused percent.
 
     Why: it is the user's only basis for choosing between resuming and
@@ -821,8 +856,9 @@ def test_an_engine_with_no_paused_install_offers_a_plain_install(
     assert "discard" not in keys
 
 
-def test_discard_is_confirmed_before_the_tree_is_removed(logger, resume_store,
-                                                         local_engine_manager):
+def test_discard_is_confirmed_before_the_tree_is_removed(
+    logger, resume_store, local_engine_manager
+):
     """Choosing Discard asks first, and a refusal keeps the work.
 
     Why: discard destroys a build tree that may represent an hour of compiling and
@@ -887,8 +923,7 @@ def test_resuming_from_the_board_opens_the_progress_screen_at_the_recorded_ref(
         started.update(engine=engine_name, **kwargs)
         return True
 
-    _detail(menu_manager, _Board(), logger, resume_store,
-            install_progress=install_progress)
+    _detail(menu_manager, _Board(), logger, resume_store, install_progress=install_progress)
 
     assert started["engine"] == ENGINE
     assert started["resume_at_ref"] == REF
@@ -913,8 +948,7 @@ def test_a_backgrounded_install_can_be_reopened_from_its_engine(
     """
     menu_manager = _ScriptedMenuManager()
 
-    _detail(menu_manager, _Board(), logger, resume_store,
-            read_status=lambda: _status(active=True))
+    _detail(menu_manager, _Board(), logger, resume_store, read_status=lambda: _status(active=True))
 
     keys = _entry_keys(menu_manager)
     assert "view" in keys
@@ -936,8 +970,13 @@ def test_another_engines_install_does_not_take_over_this_screen(
     """
     menu_manager = _ScriptedMenuManager()
 
-    _detail(menu_manager, _Board(), logger, resume_store,
-            read_status=lambda: _status(active=True, engine="berserk"))
+    _detail(
+        menu_manager,
+        _Board(),
+        logger,
+        resume_store,
+        read_status=lambda: _status(active=True, engine="berserk"),
+    )
 
     keys = _entry_keys(menu_manager)
     assert "install" in keys
@@ -960,10 +999,15 @@ def test_reopening_a_backgrounded_install_watches_instead_of_installing(
     started = []
     menu_manager = _ScriptedMenuManager(selections=[_selection("view")])
 
-    _detail(menu_manager, _Board(), logger, resume_store,
-            read_status=lambda: _status(active=True),
-            install_progress=lambda *args, **kwargs: started.append(args) or True,
-            watch_progress=lambda *args, **kwargs: watched.append(args) or True)
+    _detail(
+        menu_manager,
+        _Board(),
+        logger,
+        resume_store,
+        read_status=lambda: _status(active=True),
+        install_progress=lambda *args, **kwargs: started.append(args) or True,
+        watch_progress=lambda *args, **kwargs: watched.append(args) or True,
+    )
 
     assert started == []
     assert len(watched) == 1

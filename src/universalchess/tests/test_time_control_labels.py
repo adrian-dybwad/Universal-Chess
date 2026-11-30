@@ -34,8 +34,10 @@ def test_the_preset_row_names_the_selected_preset():
     """
     preset = labels.preset_options()[0]["value"]
 
-    assert labels.preset_label(_game(time_control_preset=preset)) == \
-        labels.preset_options()[0]["label"]
+    assert (
+        labels.preset_label(_game(time_control_preset=preset))
+        == labels.preset_options()[0]["label"]
+    )
 
 
 @pytest.mark.parametrize("stored", ["", "not_a_preset"])

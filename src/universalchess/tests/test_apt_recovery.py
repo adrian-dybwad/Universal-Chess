@@ -118,9 +118,7 @@ def test_own_package_pending_failed_launch_reports_failed():
     """
     fake_run, _ = _status_runner("install ok half-configured")
 
-    outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: False
-    )
+    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: False)
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -137,9 +135,7 @@ def test_in_process_configure_failure_reports_failed():
     """
     fake_run, _ = _status_runner("install ok installed", configure_rc=1)
 
-    outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: True
-    )
+    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -178,12 +174,11 @@ def test_missing_dpkg_binary_is_a_noop_proceed():
     How the regression manifests: an unguarded FileNotFoundError would propagate
     out of recovery and abort every engine install on non-Debian dev machines.
     """
+
     def fake_run(cmd, **kwargs):
         raise FileNotFoundError(cmd[0])
 
-    outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: True
-    )
+    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
 
     assert outcome is RecoveryOutcome.PROCEEDED
 
@@ -250,9 +245,7 @@ def test_fix_broken_failure_reports_failed():
     """
     fake_run, _ = _fix_broken_runner("install ok installed", fix_rc=1)
 
-    outcome = apt_recovery.attempt_fix_broken(
-        run=fake_run, launch_detached=lambda run: True
-    )
+    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda run: True)
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -295,9 +288,7 @@ def test_fix_broken_missing_apt_get_is_a_noop_proceed():
     """
     fake_run, _ = _fix_broken_runner("install ok installed", fix_missing=True)
 
-    outcome = apt_recovery.attempt_fix_broken(
-        run=fake_run, launch_detached=lambda run: True
-    )
+    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda run: True)
 
     assert outcome is RecoveryOutcome.PROCEEDED
 

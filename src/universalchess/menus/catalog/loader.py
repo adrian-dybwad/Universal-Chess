@@ -61,6 +61,7 @@ def fill_runtime_placeholders(
     if MDNS_URL_TOKEN in text:
         if mdns_name is None:
             from universalchess.tls import current_mdns_name
+
             mdns_name = current_mdns_name()
         text = text.replace(MDNS_URL_TOKEN, f"http://{mdns_name.lower()}/")
     if _WIFI_REACH_TOKEN_RE.search(text):
@@ -90,6 +91,7 @@ def fill_option_runtime_placeholders(
     if wifi is None:
         try:
             from universalchess.board.wireless_capability import get_wireless_capability
+
             wifi = get_wireless_capability().has_wifi
         except Exception as exc:  # noqa: BLE001 - probe must not break menus
             log.debug("catalog placeholders: wireless capability unread (%s)", exc)
@@ -119,6 +121,7 @@ def fill_option_runtime_placeholders(
             rewritten["help"] = new_help
         filled.append(rewritten)
     return filled
+
 
 # Per-locale translation overlays keyed by node id / option-set name / section
 # id. English is the authored source in ``menu.json`` and needs no overlay; each
@@ -206,6 +209,7 @@ class MenuCatalog:
                 catalog itself (children/roots/target) can rely on these
                 resolving because :func:`load_catalog` validates every
                 reference; an unknown id therefore signals a caller bug.
+
         """
         return self._nodes_by_id[node_id]
 
@@ -265,6 +269,7 @@ class MenuCatalog:
                 itself (player_type values / stored account sections), which
                 :func:`load_catalog` validates, so an unknown id signals a caller
                 bug rather than user data.
+
         """
         for entry in self._menu.get("accountTypes", []):
             if entry.get("id") == type_id:
@@ -287,6 +292,7 @@ class MenuCatalog:
             default: Returned when the value is absent from the set. When
                 ``None`` the stringified value itself is returned, so an
                 unexpected value stays visible instead of rendering blank.
+
         """
         target = str(value)
         for option in self._menu.get("optionSets", {}).get(name, []):
@@ -318,7 +324,9 @@ def _validate_condition(node_id: str, gate: str, condition: dict) -> None:
     never shows/hides at runtime.
     """
     if not isinstance(condition, dict):
-        raise CatalogError(f"node '{node_id}' has malformed '{gate}' (not an object): {condition!r}")
+        raise CatalogError(
+            f"node '{node_id}' has malformed '{gate}' (not an object): {condition!r}"
+        )
     if "allOf" in condition:
         subs = condition["allOf"]
         if not isinstance(subs, list) or not subs:
@@ -359,7 +367,7 @@ def _validate(menu_data: dict, icons_data: dict) -> None:
     if not isinstance(nodes, list) or not nodes:
         raise CatalogError("menu catalog has no nodes")
 
-    ids: "set[str]" = set()
+    ids: set[str] = set()
     for node in nodes:
         node_id = node.get("id")
         if not node_id:
@@ -389,7 +397,9 @@ def _validate(menu_data: dict, icons_data: dict) -> None:
 
         bind = node.get("bind")
         if bind is not None and not (isinstance(bind, dict) and "store" in bind and "key" in bind):
-            raise CatalogError(f"node '{node_id}' has malformed 'bind' (need store and key): {bind!r}")
+            raise CatalogError(
+                f"node '{node_id}' has malformed 'bind' (need store and key): {bind!r}"
+            )
 
         item_bind = node.get("itemBind")
         if item_bind is not None and not (
@@ -480,7 +490,7 @@ def _validate_account_types(menu_data: dict, icon_ids: "set[str]") -> None:
         o.get("value") for o in menu_data.get("optionSets", {}).get("player_type", [])
     }
 
-    seen_ids: "set[str]" = set()
+    seen_ids: set[str] = set()
     for entry in account_types:
         type_id = entry.get("id")
         if not type_id:
@@ -507,7 +517,7 @@ def _validate_account_types(menu_data: dict, icon_ids: "set[str]") -> None:
         if not isinstance(fields, list) or not fields:
             raise CatalogError(f"account type '{type_id}' must declare a non-empty 'fields' list")
 
-        field_keys: "set[str]" = set()
+        field_keys: set[str] = set()
         for fld in fields:
             key = fld.get("key")
             if not key:
@@ -546,7 +556,7 @@ def _validate_account_types(menu_data: dict, icon_ids: "set[str]") -> None:
             raise CatalogError(
                 f"account type '{type_id}' 'hosts' must be a non-empty list when present"
             )
-        seen_hosts: "set[str]" = set()
+        seen_hosts: set[str] = set()
         for host in hosts:
             if not isinstance(host, dict):
                 raise CatalogError(
@@ -556,14 +566,10 @@ def _validate_account_types(menu_data: dict, icon_ids: "set[str]") -> None:
             if not host_id:
                 raise CatalogError(f"account type '{type_id}' has a host missing 'id': {host!r}")
             if host_id in seen_hosts:
-                raise CatalogError(
-                    f"account type '{type_id}' has duplicate host id '{host_id}'"
-                )
+                raise CatalogError(f"account type '{type_id}' has duplicate host id '{host_id}'")
             seen_hosts.add(host_id)
             if not host.get("label"):
-                raise CatalogError(
-                    f"account type '{type_id}' host '{host_id}' missing 'label'"
-                )
+                raise CatalogError(f"account type '{type_id}' host '{host_id}' missing 'label'")
             base_url = host.get("baseUrl")
             if not isinstance(base_url, str) or not base_url.startswith("https://"):
                 raise CatalogError(
@@ -587,6 +593,7 @@ def load_catalog(
 
     Raises:
         CatalogError: if either file is missing, unparseable, or fails validation.
+
     """
     menu_path = menu_path or _MENU_FILE
     icons_path = icons_path or _ICONS_FILE
@@ -652,6 +659,7 @@ def localize_catalog(menu_data: dict, locale: str, *, overlay: Optional[dict] = 
         locale: Target locale code (e.g. ``"es"``).
         overlay: Explicit overlay dict (tests); when None the packaged
             ``translations/<locale>.json`` is loaded.
+
     """
     if locale == _SOURCE_LOCALE:
         return menu_data
@@ -761,6 +769,7 @@ def _read_active_locale() -> str:
     """
     try:
         from universalchess.services.language_service import get_language
+
         return get_language()
     except Exception:  # noqa: BLE001 - locale resolution must never break the menu; fall back to English
         log.warning("could not resolve UI language; using %r", _SOURCE_LOCALE, exc_info=True)

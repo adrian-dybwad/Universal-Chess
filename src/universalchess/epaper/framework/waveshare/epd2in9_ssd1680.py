@@ -116,8 +116,12 @@ class EPD(PanelDriver):
     # range" on the next re-init, killing the panel until reboot.
     CONTROLLER = CONTROLLER_SSD16XX
 
-    def __init__(self, profile: WaveformProfile = None,
-                 three_color: bool = False, panel: Optional[PanelModel] = None):
+    def __init__(
+        self,
+        profile: WaveformProfile = None,
+        three_color: bool = False,
+        panel: Optional[PanelModel] = None,
+    ):
         self._adopt_panel(panel)
         self.reset_pin = epdconfig.RST_PIN
         self.dc_pin = epdconfig.DC_PIN
@@ -258,6 +262,7 @@ class EPD(PanelDriver):
             EPDTimeoutError: if BUSY does not reach idle within the timeout,
                 or (when require_activity) never left idle.
             RefreshInterrupted: if should_abort() returns True during the wait.
+
         """
         timeout = timeout_seconds if timeout_seconds is not None else epd2in9d.BUSY_TIMEOUT_SECONDS
         deadline = time.monotonic() + timeout
@@ -276,12 +281,9 @@ class EPD(PanelDriver):
                     "no panel on the connector"
                 )
             if should_abort is not None and should_abort():
-                raise RefreshInterrupted(
-                    "SSD1680 BUSY wait aborted: newer frame pending")
+                raise RefreshInterrupted("SSD1680 BUSY wait aborted: newer frame pending")
             if saw_busy and time.monotonic() >= deadline:
-                raise EPDTimeoutError(
-                    f"SSD1680 BUSY not released within {timeout}s"
-                )
+                raise EPDTimeoutError(f"SSD1680 BUSY not released within {timeout}s")
             if saw_busy:
                 epdconfig.delay_ms(10)
 
@@ -339,7 +341,7 @@ class EPD(PanelDriver):
 
     def _lut(self, lut):
         self.send_command(0x32)  # write LUT register
-        for i in range(0, 153):
+        for i in range(153):
             self.send_data(lut[i])
         self.ReadBusy()
 
@@ -431,8 +433,11 @@ class EPD(PanelDriver):
         log.info(
             "[EPD SSD1680] init ok: profile=%s driver=%s use_otp=%s "
             "full_activation=0x%02X three_color=%s",
-            self.profile.key, self.profile.driver, self.profile.use_otp,
-            self._full_activation_byte(), self.three_color,
+            self.profile.key,
+            self.profile.driver,
+            self.profile.use_otp,
+            self._full_activation_byte(),
+            self.three_color,
         )
         return 0
 
@@ -598,8 +603,10 @@ class EPD(PanelDriver):
         log.info(
             "[EPD SSD1680] THREE-COLOR full refresh: profile=%s activation=0x%02X "
             "red_polarity_inverted=%s red_bytes_with_red=%d",
-            self.profile.key, SSD1680_BWR_COLOR_ACTIVATION,
-            SSD1680_BWR_RED_INVERTED, red_set,
+            self.profile.key,
+            SSD1680_BWR_COLOR_ACTIVATION,
+            SSD1680_BWR_RED_INVERTED,
+            red_set,
         )
         self.send_command(0x24)  # B/W RAM
         self.send_data2(bw_masked)
@@ -646,14 +653,18 @@ class EPD(PanelDriver):
         speed is lost on use_otp profiles, which have no partial waveform anyway.
         """
         if self.profile.use_otp or not self.profile.partial_lut:
-            log.info("[EPD SSD1680] three-color fast path: no register partial LUT "
-                     "(use_otp=%s) -> full display_color fallback (red preserved)",
-                     self.profile.use_otp)
+            log.info(
+                "[EPD SSD1680] three-color fast path: no register partial LUT "
+                "(use_otp=%s) -> full display_color fallback (red preserved)",
+                self.profile.use_otp,
+            )
             self.display_color(image, self.red_buffer)
             return
 
-        log.debug("[EPD SSD1680] three-color fast B/W differential partial "
-                  "(prev->0x26, new->0x24; white->white hold, red undisturbed)")
+        log.debug(
+            "[EPD SSD1680] three-color fast B/W differential partial "
+            "(prev->0x26, new->0x24; white->white hold, red undisturbed)"
+        )
         # Force the B/W plane white wherever red ink persists so the partial never
         # drives a red pixel black. self.buffer (the previous shown frame) is
         # already masked, so a still-red pixel is white in both old and new frames
@@ -735,7 +746,7 @@ class EPD(PanelDriver):
 
         self._write_partial_rams(image)
         self.TurnOnDisplayPart()
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
     def _z95_scanned(self, buf):
         """Row-reverse a 1-bit frame for GDEY029Z95 data entry 0x01.
@@ -746,7 +757,7 @@ class EPD(PanelDriver):
         which is the top on the other 128×296 panels.
         """
         stride = self.width // 8
-        rows = [buf[i:i + stride] for i in range(0, len(buf), stride)]
+        rows = [buf[i : i + stride] for i in range(0, len(buf), stride)]
         scanned = []
         for row in reversed(rows):
             scanned.extend(row)
@@ -889,14 +900,17 @@ class EPD(PanelDriver):
             # 0x00 (vendor EPD_WhiteScreen_White), not a copy of the B/W image.
             self._z95_full_refresh(image, self._red_blank(), should_abort)
             return
-        log.info("[EPD SSD1680] mono FULL refresh: profile=%s activation=0x%02X",
-                 self.profile.key, self._full_activation_byte())
+        log.info(
+            "[EPD SSD1680] mono FULL refresh: profile=%s activation=0x%02X",
+            self.profile.key,
+            self._full_activation_byte(),
+        )
         self.send_command(0x24)  # write RAM (current)
         self.send_data2(image)
         self.send_command(0x26)  # write RAM (baseline for partial diff)
         self.send_data2(image)
         self.TurnOnDisplay(should_abort=should_abort)
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
     def _write_partial_rams(self, image):
         """Load a differential partial frame: previous shown -> 0x26, new -> 0x24.
@@ -964,8 +978,10 @@ class EPD(PanelDriver):
             self._display_partial_gdey029t94(image)
             return
         if self.profile.use_otp:
-            log.info("[EPD SSD1680] partial requested but profile use_otp=True "
-                     "(no register partial LUT) -> routing to mono FULL refresh")
+            log.info(
+                "[EPD SSD1680] partial requested but profile use_otp=True "
+                "(no register partial LUT) -> routing to mono FULL refresh"
+            )
             self.display(image)
             return
         log.debug("[EPD SSD1680] mono partial refresh (profile=%s)", self.profile.key)
@@ -982,10 +998,10 @@ class EPD(PanelDriver):
         self._write_lut_raw(self.profile.partial_lut)
         self._write_partial_rams(image)
         self.send_command(0x22)  # display update control 2
-        self.send_data(0x04)     # IL3820 partial activation
+        self.send_data(0x04)  # IL3820 partial activation
         self.send_command(0x20)  # master activation
         self.ReadBusy()
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
     def _display_partial_gdey029t94(self, image):
         """GDEY029T94 OTP partial: previous -> 0x26, new -> 0x24, activate 0xFC.
@@ -1000,7 +1016,7 @@ class EPD(PanelDriver):
         self.send_data(0xFC)
         self.send_command(0x20)
         self.ReadBusy(REFRESH_TIMEOUT_SECONDS)
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
     def _display_partial_dke(self, image):
         """DEPG0290BS partial refresh (load 153-byte partial LUT, write, 0xCC).
@@ -1013,10 +1029,10 @@ class EPD(PanelDriver):
         self._write_lut_raw(self.profile.partial_lut)
         self._write_partial_rams(image)
         self.send_command(0x22)  # display update control 2
-        self.send_data(0xCC)     # DEPG0290BS partial activation
+        self.send_data(0xCC)  # DEPG0290BS partial activation
         self.send_command(0x20)  # master activation
         self.ReadBusy()
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
     def Clear(self, color=0xFF):
         """Clear the panel to white (full refresh), reseating both RAM banks.
@@ -1032,9 +1048,15 @@ class EPD(PanelDriver):
             white = [0xFF] * int(self.width * self.height / 8)
             self._z95_full_refresh(white, self._red_blank(), None)
             return
-        activation = SSD1680_BWR_COLOR_ACTIVATION if self.three_color else self._full_activation_byte()
-        log.info("[EPD SSD1680] Clear: three_color=%s profile=%s activation=0x%02X",
-                 self.three_color, self.profile.key, activation)
+        activation = (
+            SSD1680_BWR_COLOR_ACTIVATION if self.three_color else self._full_activation_byte()
+        )
+        log.info(
+            "[EPD SSD1680] Clear: three_color=%s profile=%s activation=0x%02X",
+            self.three_color,
+            self.profile.key,
+            activation,
+        )
         linewidth = int(self.width / 8) if self.width % 8 == 0 else int(self.width / 8) + 1
         blank = [color] * int(self.height * linewidth)
         if self.three_color:

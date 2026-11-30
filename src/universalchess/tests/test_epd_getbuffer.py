@@ -45,7 +45,7 @@ def reference_getbuffer(image, width, height):
     the 180-mounted rotated frame (height x width).
     """
     buf = [0xFF] * ((width // 8) * height)
-    mono = image.convert('1')
+    mono = image.convert("1")
     imwidth, imheight = mono.size
     pixels = mono.load()
     if imwidth == width and imheight == height:
@@ -70,7 +70,7 @@ def make_upright_diagonal():
     orientation bug in the packer changes which bytes/bits flip versus the
     reference. Returns a mode-'1' image (white background, black diagonal).
     """
-    img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+    img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
     px = img.load()
     for i in range(min(EPD_WIDTH, EPD_HEIGHT)):
         px[i % EPD_WIDTH, i] = 0
@@ -84,7 +84,7 @@ def make_rotated_diagonal():
     corner marker breaks the residual symmetry of a pure diagonal so a flip on
     the wrong axis is detectable.
     """
-    img = Image.new('1', (EPD_HEIGHT, EPD_WIDTH), 255)
+    img = Image.new("1", (EPD_HEIGHT, EPD_WIDTH), 255)
     px = img.load()
     for i in range(min(EPD_WIDTH, EPD_HEIGHT)):
         px[i, i % EPD_WIDTH] = 0
@@ -111,11 +111,11 @@ class PackImageToBufferTests(unittest.TestCase):
 
     def test_all_white_matches_reference(self):
         # All-white must pack to all-0xFF; pins the white=1 polarity.
-        self._assert_matches_reference(Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255))
+        self._assert_matches_reference(Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255))
 
     def test_all_black_matches_reference(self):
         # All-black must pack to all-0x00; pins the black=0 polarity (not inverted).
-        self._assert_matches_reference(Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 0))
+        self._assert_matches_reference(Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 0))
 
     def test_upright_diagonal_matches_reference(self):
         # Asymmetric upright content: catches row/column packing order errors.
@@ -130,9 +130,10 @@ class PackImageToBufferTests(unittest.TestCase):
         # Random pixels stress every byte/bit position in the upright branch;
         # a single mispacked bit anywhere fails the byte-wise comparison.
         import random
+
         rng = random.Random(20240621)
         for _ in range(8):
-            img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 0)
+            img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 0)
             px = img.load()
             for y in range(EPD_HEIGHT):
                 for x in range(EPD_WIDTH):
@@ -143,9 +144,10 @@ class PackImageToBufferTests(unittest.TestCase):
         # Random pixels in the rotated orientation stress the transpose+flip
         # mapping across every bit position.
         import random
+
         rng = random.Random(13371337)
         for _ in range(8):
-            img = Image.new('1', (EPD_HEIGHT, EPD_WIDTH), 0)
+            img = Image.new("1", (EPD_HEIGHT, EPD_WIDTH), 0)
             px = img.load()
             for y in range(EPD_WIDTH):
                 for x in range(EPD_HEIGHT):
@@ -155,7 +157,7 @@ class PackImageToBufferTests(unittest.TestCase):
     def test_grayscale_input_is_converted_like_reference(self):
         # Non-'1' input must be thresholded identically to the reference (which
         # calls image.convert('1')); otherwise non-board images render wrong.
-        img = Image.new('L', (EPD_WIDTH, EPD_HEIGHT), 0)
+        img = Image.new("L", (EPD_WIDTH, EPD_HEIGHT), 0)
         px = img.load()
         for y in range(EPD_HEIGHT):
             for x in range(EPD_WIDTH):
@@ -165,7 +167,7 @@ class PackImageToBufferTests(unittest.TestCase):
     def test_mismatched_size_returns_all_white(self):
         # An image matching neither orientation must yield an untouched all-0xFF
         # buffer, exactly as the original loop did (it skipped both branches).
-        odd = Image.new('1', (64, 64), 0)
+        odd = Image.new("1", (64, 64), 0)
         expected = reference_getbuffer(odd, EPD_WIDTH, EPD_HEIGHT)
         actual = pack_image_to_buffer(odd, EPD_WIDTH, EPD_HEIGHT)
         self.assertEqual(len(actual), BUFFER_LEN)
@@ -182,7 +184,7 @@ class DriverGetbufferDelegationTests(unittest.TestCase):
         # getbuffer matches the reference (and therefore each other) so the
         # active driver choice never changes the rendered bytes.
         for image in (
-            Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255),
+            Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255),
             make_upright_diagonal(),
             make_rotated_diagonal(),
         ):
@@ -191,5 +193,5 @@ class DriverGetbufferDelegationTests(unittest.TestCase):
             self.assertEqual(EpdSsd1680().getbuffer(image), expected)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

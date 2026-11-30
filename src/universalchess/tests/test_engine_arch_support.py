@@ -60,6 +60,7 @@ _NEON_LESS_ARMHF = {"arch": "armhf", "has_neon": False}
 # Arch support predicate + reason
 # ---------------------------------------------------------------------------
 
+
 def test_unrestricted_engine_supported_on_any_arch():
     """supported_archs=None means no restriction, so every arch is supported.
 
@@ -228,8 +229,8 @@ def test_koivisto_build_patches_all_aarch64_only_neon_before_compiling():
     build = "\n".join(ENGINES["koivisto"].build_commands)
     # Load/store macros.
     assert "nn/defs.h" in build
-    assert "vld1q_s16" in build   # replacement for avx_load_reg vldrq_p128
-    assert "vst1q_s16" in build   # replacement for avx_store_reg exit(-1)
+    assert "vld1q_s16" in build  # replacement for avx_load_reg vldrq_p128
+    assert "vst1q_s16" in build  # replacement for avx_store_reg exit(-1)
     # avx_madd_epi16: portable replacement for vmull_high_s16 + vpaddq_s32.
     assert "vpadd_s32" in build
     assert "vcombine_s32" in build
@@ -248,19 +249,21 @@ def test_koivisto_build_patches_all_aarch64_only_neon_before_compiling():
 # NEON capability, which the arch token cannot express
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("machine,features,expected", [
-    # The Pi Zero W: ARM1176JZF-S has a VFPv2 FPU and no NEON unit at all.
-    ("armv6l", "half thumb fastmult vfp edsp java tls", False),
-    # The Pi 2/3 and Zero 2 W in 32-bit mode: same 'armhf' token, but NEON present.
-    ("armv7l", "half thumb fastmult vfp edsp neon vfpv3 tls", True),
-    # AArch64 spells it 'asimd', and every ARMv8-A part the project runs on has it.
-    ("aarch64", "fp asimd evtstrm crc32 cpuid", True),
-    # Not an ARM host: the engine's x86 SIMD path applies, so NEON is irrelevant.
-    ("x86_64", "", True),
-])
-def test_neon_detection_distinguishes_boards_sharing_the_armhf_token(
-    machine, features, expected
-):
+
+@pytest.mark.parametrize(
+    "machine,features,expected",
+    [
+        # The Pi Zero W: ARM1176JZF-S has a VFPv2 FPU and no NEON unit at all.
+        ("armv6l", "half thumb fastmult vfp edsp java tls", False),
+        # The Pi 2/3 and Zero 2 W in 32-bit mode: same 'armhf' token, but NEON present.
+        ("armv7l", "half thumb fastmult vfp edsp neon vfpv3 tls", True),
+        # AArch64 spells it 'asimd', and every ARMv8-A part the project runs on has it.
+        ("aarch64", "fp asimd evtstrm crc32 cpuid", True),
+        # Not an ARM host: the engine's x86 SIMD path applies, so NEON is irrelevant.
+        ("x86_64", "", True),
+    ],
+)
+def test_neon_detection_distinguishes_boards_sharing_the_armhf_token(machine, features, expected):
     """NEON presence is read from the CPU, not inferred from the arch token.
 
     Why this test exists: 'armhf' is a Debian port name covering every 32-bit
@@ -351,9 +354,7 @@ def test_koivisto_declares_the_neon_requirement_its_source_imposes():
     assert ENGINES["koivisto"].supported_archs == frozenset({"arm64", "armhf"})
 
 
-def test_install_refuses_a_neon_engine_on_a_neon_less_board_without_building(
-    monkeypatch, tmp_path
-):
+def test_install_refuses_a_neon_engine_on_a_neon_less_board_without_building(monkeypatch, tmp_path):
     """install_engine consults the real CPU, not just the architecture token.
 
     Why this test exists: the pure gate can be correct while the installer never
@@ -392,13 +393,17 @@ def test_install_refuses_a_neon_engine_on_a_neon_less_board_without_building(
 # Architecture detection
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("machine,expected", [
-    ("aarch64", "arm64"),
-    ("arm64", "arm64"),
-    ("armv7l", "armhf"),
-    ("armv6l", "armhf"),
-    ("arm", "armhf"),
-])
+
+@pytest.mark.parametrize(
+    "machine,expected",
+    [
+        ("aarch64", "arm64"),
+        ("arm64", "arm64"),
+        ("armv7l", "armhf"),
+        ("armv6l", "armhf"),
+        ("arm", "armhf"),
+    ],
+)
 def test_get_current_arch_maps_machine(monkeypatch, machine, expected):
     """platform.machine values map to the 'arm64'/'armhf' tokens the catalog uses.
 
@@ -417,6 +422,7 @@ def test_get_current_arch_maps_machine(monkeypatch, machine, expected):
 # ---------------------------------------------------------------------------
 # Installer fail-fast on unsupported architecture
 # ---------------------------------------------------------------------------
+
 
 def test_install_engine_rejects_unsupported_arch_without_building(monkeypatch, tmp_path):
     """install_engine('berserk') on armhf returns False and never starts a build.
@@ -455,6 +461,7 @@ def test_install_engine_rejects_unsupported_arch_without_building(monkeypatch, t
 # Prebuilt release-asset resolution
 # ---------------------------------------------------------------------------
 
+
 def test_find_prebuilt_archive_url_picks_newest_release_with_asset():
     """Returns the asset URL from the first (newest) release that carries it.
 
@@ -463,15 +470,24 @@ def test_find_prebuilt_archive_url_picks_newest_release_with_asset():
     the first release regardless of assets) returns a stale or missing URL.
     """
     releases = [
-        {"tag_name": "newest", "assets": [
-            {"name": "other.tar.gz", "browser_download_url": "u-other"},
-        ]},
-        {"tag_name": "has-it", "assets": [
-            {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-new"},
-        ]},
-        {"tag_name": "older", "assets": [
-            {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-old"},
-        ]},
+        {
+            "tag_name": "newest",
+            "assets": [
+                {"name": "other.tar.gz", "browser_download_url": "u-other"},
+            ],
+        },
+        {
+            "tag_name": "has-it",
+            "assets": [
+                {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-new"},
+            ],
+        },
+        {
+            "tag_name": "older",
+            "assets": [
+                {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-old"},
+            ],
+        },
     ]
     url = find_prebuilt_archive_url(releases, "engines-arm64.tar.gz")
     # First release lacks the asset; the next one that has it wins (not the oldest).
@@ -486,8 +502,11 @@ def test_find_prebuilt_archive_url_returns_none_when_absent():
     drive a download of the wrong/nonexistent asset.
     """
     releases = [
-        {"tag_name": "nightly", "assets": [
-            {"name": "universal-chess.deb", "browser_download_url": "u-deb"},
-        ]},
+        {
+            "tag_name": "nightly",
+            "assets": [
+                {"name": "universal-chess.deb", "browser_download_url": "u-deb"},
+            ],
+        },
     ]
     assert find_prebuilt_archive_url(releases, "engines-armhf.tar.gz") is None

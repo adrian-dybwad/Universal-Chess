@@ -45,9 +45,7 @@ def test_challenges_403_missing_scope_names_challenge_read(monkeypatch):
 
     class FakeChallenges:
         def get_mine(self):
-            raise Exception(
-                "HTTP 403: Forbidden: {'error': 'Missing scope: challenge:read'}"
-            )
+            raise Exception("HTTP 403: Forbidden: {'error': 'Missing scope: challenge:read'}")
 
     shown = []
     result = show_lichess_challenges(
@@ -90,9 +88,7 @@ def test_ongoing_403_missing_scope_names_board_play(monkeypatch):
 
     class FakeGames:
         def get_ongoing(self, count=10):
-            raise Exception(
-                "HTTP 403: Forbidden: {'error': 'Missing scope: board:play'}"
-            )
+            raise Exception("HTTP 403: Forbidden: {'error': 'Missing scope: board:play'}")
 
     shown = []
     result = show_lichess_ongoing_games(

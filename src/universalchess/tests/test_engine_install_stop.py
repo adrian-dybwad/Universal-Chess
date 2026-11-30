@@ -56,7 +56,10 @@ def _live_process_table(root_pid: int, cpu_ticks: int = 100) -> dict:
     child_pid = root_pid + 1
     return {
         child_pid: ProcessInfo(
-            pid=child_pid, ppid=root_pid, comm="cc1plus", cpu_ticks=cpu_ticks,
+            pid=child_pid,
+            ppid=root_pid,
+            comm="cc1plus",
+            cpu_ticks=cpu_ticks,
             args=("/usr/libexec/gcc/cc1plus", "-quiet", "src/search.cpp"),
         )
     }
@@ -87,9 +90,7 @@ def manager(tmp_path, monkeypatch) -> EngineManager:
     def _fake_build_memory(*args, **kwargs):
         yield True
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.build_memory", _fake_build_memory
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.build_memory", _fake_build_memory)
     return mgr
 
 
@@ -139,8 +140,11 @@ class TestStoppingARunningCommand:
         started = time.monotonic()
         with pytest.raises(InstallCancelled):
             manager._run_monitored_command(
-                "sleep 60", tmp_path, on_line=lambda _line: None,
-                stall_seconds=30, ceiling_seconds=300,
+                "sleep 60",
+                tmp_path,
+                on_line=lambda _line: None,
+                stall_seconds=30,
+                ceiling_seconds=300,
                 read_processes=lambda root_pid: _live_process_table(root_pid),
             )
 
@@ -163,8 +167,11 @@ class TestStoppingARunningCommand:
 
         with pytest.raises(InstallCancelled):
             manager._run_monitored_command(
-                "sleep 30", tmp_path, on_line=lambda _line: None,
-                stall_seconds=30, ceiling_seconds=300,
+                "sleep 30",
+                tmp_path,
+                on_line=lambda _line: None,
+                stall_seconds=30,
+                ceiling_seconds=300,
                 read_processes=lambda root_pid: _live_process_table(root_pid),
             )
 
@@ -181,8 +188,11 @@ class TestStoppingARunningCommand:
         manager = _manager(tmp_path)
 
         returncode, _tail = manager._run_monitored_command(
-            "true", tmp_path, on_line=lambda _line: None,
-            stall_seconds=30, ceiling_seconds=300,
+            "true",
+            tmp_path,
+            on_line=lambda _line: None,
+            stall_seconds=30,
+            ceiling_seconds=300,
             read_processes=lambda root_pid: _live_process_table(root_pid),
         )
 
@@ -224,6 +234,7 @@ class TestTreePreservation:
         How a regression manifests: was_stopped() is False after a stop, and the
         UI reports a spurious error.
         """
+
         def stopped(engine, update_progress, ref_label=None, reuse_tree_at_ref=None):
             raise InstallCancelled()
 
@@ -245,7 +256,8 @@ class TestTreePreservation:
         """
         tree = _seed_tree(manager, "arasan")
         monkeypatch.setattr(
-            manager, "_install_from_source",
+            manager,
+            "_install_from_source",
             lambda engine, update_progress, ref_label=None, reuse_tree_at_ref=None: False,
         )
 
@@ -266,7 +278,8 @@ class TestTreePreservation:
         """
         tree = _seed_tree(manager, "arasan")
         monkeypatch.setattr(
-            manager, "_install_from_source",
+            manager,
+            "_install_from_source",
             lambda engine, update_progress, ref_label=None, reuse_tree_at_ref=None: True,
         )
 
@@ -308,7 +321,8 @@ class TestTreePreservation:
         """
         paused = _seed_tree(manager, "reckless", marker="reckless.o")
         monkeypatch.setattr(
-            manager, "_install_from_source",
+            manager,
+            "_install_from_source",
             lambda engine, update_progress, ref_label=None, reuse_tree_at_ref=None: True,
         )
 
@@ -331,6 +345,7 @@ class TestStopFlagLifecycle:
         How a regression manifests: the second install reports was_stopped() True
         and never ran its source step.
         """
+
         def stopped(engine, update_progress, ref_label=None, reuse_tree_at_ref=None):
             raise InstallCancelled()
 
@@ -380,11 +395,10 @@ class TestTreeReuseOnResume:
             git_calls.append(list(cmd))
             return _Result()
 
+        monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
         monkeypatch.setattr(
-            "universalchess.managers.engine_manager.subprocess.run", fake_run
-        )
-        monkeypatch.setattr(
-            manager, "_run_monitored_command",
+            manager,
+            "_run_monitored_command",
             lambda cmd, cwd, on_line, **kwargs: (0, ""),
         )
         return git_calls
@@ -406,8 +420,10 @@ class TestTreeReuseOnResume:
         self._stub_git_and_build(manager, monkeypatch)
 
         manager._install_from_source(
-            engine, lambda *a, **k: None,
-            ref_label=PINNED_REF, reuse_tree_at_ref=PINNED_REF,
+            engine,
+            lambda *a, **k: None,
+            ref_label=PINNED_REF,
+            reuse_tree_at_ref=PINNED_REF,
         )
 
         assert (tree / "partial.o").exists(), "a resumed build must reuse its tree"
@@ -428,8 +444,10 @@ class TestTreeReuseOnResume:
         self._stub_git_and_build(manager, monkeypatch)
 
         manager._install_from_source(
-            engine, lambda *a, **k: None,
-            ref_label=OTHER_REF, reuse_tree_at_ref=PINNED_REF,
+            engine,
+            lambda *a, **k: None,
+            ref_label=OTHER_REF,
+            reuse_tree_at_ref=PINNED_REF,
         )
 
         assert not (tree / "partial.o").exists()
@@ -493,6 +511,7 @@ class TestStopDuringDependencyInstall:
         the generic error handling and reported as "Could not install required
         build dependencies".
         """
+
         def stopped_in_deps(engine, update_progress, ref_label=None, reuse_tree_at_ref=None):
             raise InstallCancelled()
 

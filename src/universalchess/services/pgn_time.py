@@ -78,8 +78,7 @@ def _side_value(stages: Tuple[Stage, ...]) -> str:
     """Render one side's stages as a colon-separated TimeControl value."""
     last = len(stages) - 1
     return ":".join(
-        _stage_field(stage, is_final=(index == last))
-        for index, stage in enumerate(stages)
+        _stage_field(stage, is_final=(index == last)) for index, stage in enumerate(stages)
     )
 
 
@@ -98,13 +97,16 @@ def pgn_time_control_tag(time_control: TimeControl) -> str:
     Returns:
         The value to store on the game record and hand to
         :func:`pgn_time_control_headers`.
+
     """
     if not time_control.is_timed:
         return _TAG_NO_CONTROL
     if time_control.is_symmetric:
         return _side_value(time_control.white_stages)
-    return (f"{_side_value(time_control.white_stages)}{_SIDE_SEPARATOR}"
-            f"{_side_value(time_control.black_stages)}")
+    return (
+        f"{_side_value(time_control.white_stages)}{_SIDE_SEPARATOR}"
+        f"{_side_value(time_control.black_stages)}"
+    )
 
 
 def pgn_time_control_headers(stored_value: Optional[str]) -> Dict[str, str]:
@@ -124,6 +126,7 @@ def pgn_time_control_headers(stored_value: Optional[str]) -> Dict[str, str]:
     Returns:
         Header name to value. Empty when the control is unknown, so the caller
         emits no tag at all rather than an empty or "None" one.
+
     """
     if not stored_value:
         return {}
@@ -159,6 +162,7 @@ def annotate_node_times(
             counts in whole seconds; there is no finer reading to report.
         duration_ms: Milliseconds the move took, or None if unmeasured. Rounded
             half-up to tenths of a second for the comment.
+
     """
     if clock_seconds is not None:
         node.set_clock(clock_seconds)
@@ -166,8 +170,7 @@ def annotate_node_times(
         # Rounded with integer arithmetic so the half-up boundary is exact.
         # Rounding the float seconds instead would resolve a value like 4.65
         # according to its binary representation rather than the stated rule.
-        deciseconds = (
-            (duration_ms + _MILLIS_PER_DECISECOND // 2) // _MILLIS_PER_DECISECOND)
+        deciseconds = (duration_ms + _MILLIS_PER_DECISECOND // 2) // _MILLIS_PER_DECISECOND
         node.set_emt(deciseconds / _DECISECONDS_PER_SECOND)
 
 

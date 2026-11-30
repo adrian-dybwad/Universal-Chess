@@ -19,7 +19,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -28,7 +28,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -49,6 +49,7 @@ def test_get_timezone_returns_persisted_value(client, monkeypatch):
     Guards the read path the Settings page uses to show the current selection.
     """
     from universalchess.services import timezone_service
+
     monkeypatch.setattr(timezone_service, "get_timezone", lambda: "Europe/Oslo")
     resp = client.get("/api/system/timezone")
     assert resp.status_code == 200
@@ -115,6 +116,7 @@ def test_post_invalid_zone_is_400(client, authed, monkeypatch):
     Guards the validation boundary: a bad zone must be rejected, not written or
     applied. Manifests as a 200/500 for an invalid zone.
     """
+
     def fake_set(tz):
         raise ValueError("unknown timezone")
 
@@ -136,9 +138,7 @@ def test_post_apply_failure_still_saves_but_reports_not_applied(client, authed, 
     Guards the best-effort contract: the choice is saved even if the privileged
     apply failed, so the UI can show it and flag that it is not yet active.
     """
-    monkeypatch.setattr(
-        "universalchess.services.timezone_service.set_timezone", lambda tz: False
-    )
+    monkeypatch.setattr("universalchess.services.timezone_service.set_timezone", lambda tz: False)
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.notify_main_process_settings_changed",
         lambda: True,

@@ -23,8 +23,9 @@ def test_log_event_writes_one_json_line_with_expected_fields(tmp_path):
     # record shape drifts (missing ts/level/category/message): the viewer rows
     # render blank or the endpoint cannot group by category.
     log_path = tmp_path / "events.jsonl"
-    event_log.log_event("engine_install", "Installed Zahak (v25.5)",
-                         level="info", duration_ms=152000, path=log_path)
+    event_log.log_event(
+        "engine_install", "Installed Zahak (v25.5)", level="info", duration_ms=152000, path=log_path
+    )
 
     lines = _read_lines(log_path)
     assert len(lines) == 1
@@ -77,7 +78,9 @@ def test_read_events_skips_torn_or_malformed_lines(tmp_path):
     log_path = tmp_path / "events.jsonl"
     event_log.log_event("system", "good-1", path=log_path)
     with log_path.open("a", encoding="utf-8") as fh:
-        fh.write('{"ts": "2026', )  # torn line, no newline-terminated valid JSON
+        fh.write(
+            '{"ts": "2026',
+        )  # torn line, no newline-terminated valid JSON
         fh.write("\n")
     event_log.log_event("system", "good-2", path=log_path)
 
@@ -137,10 +140,20 @@ def test_cli_emits_event_by_file_path(tmp_path, monkeypatch):
     monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
 
     result = subprocess.run(  # noqa: S603 - runs the module under test with a fixed argv
-        [sys.executable, event_log.__file__,
-         "--category", "bluez_selfheal", "--level", "info", "--duration-ms", "152000",
-         "--", "Self-heal complete: patched bluetoothd"],
-        capture_output=True, text=True,
+        [
+            sys.executable,
+            event_log.__file__,
+            "--category",
+            "bluez_selfheal",
+            "--level",
+            "info",
+            "--duration-ms",
+            "152000",
+            "--",
+            "Self-heal complete: patched bluetoothd",
+        ],
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, result.stderr
 

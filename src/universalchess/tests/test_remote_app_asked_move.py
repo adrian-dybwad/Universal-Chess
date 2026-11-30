@@ -336,9 +336,7 @@ def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces, app
     assert gm.chess_board.move_stack == [expected]
 
 
-def test_placing_the_castles_rook_after_the_app_replied_ends_correction(
-    gm, pieces, king_castled
-):
+def test_placing_the_castles_rook_after_the_app_replied_ends_correction(gm, pieces, king_castled):
     """The app's reply to a castle, lit before the rook moved, is still playable after.
 
     The reply finds the rook on h1 and enters correction; placing the rook on f1

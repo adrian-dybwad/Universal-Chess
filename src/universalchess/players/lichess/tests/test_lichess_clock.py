@@ -51,15 +51,21 @@ def test_unlimited_millis_is_not_a_remaining_pair():
 
     How the regression manifests: 2147483647 // 1000 is shown as a live clock.
     """
-    assert remaining_from_lichess_state(
-        {"wtime": LICHESS_UNLIMITED_MILLIS, "btime": LICHESS_UNLIMITED_MILLIS}
-    ) is None
-    assert remaining_from_lichess_state(
-        {
-            "wtime": timedelta(milliseconds=LICHESS_UNLIMITED_MILLIS),
-            "btime": timedelta(milliseconds=LICHESS_UNLIMITED_MILLIS),
-        }
-    ) is None
+    assert (
+        remaining_from_lichess_state(
+            {"wtime": LICHESS_UNLIMITED_MILLIS, "btime": LICHESS_UNLIMITED_MILLIS}
+        )
+        is None
+    )
+    assert (
+        remaining_from_lichess_state(
+            {
+                "wtime": timedelta(milliseconds=LICHESS_UNLIMITED_MILLIS),
+                "btime": timedelta(milliseconds=LICHESS_UNLIMITED_MILLIS),
+            }
+        )
+        is None
+    )
 
 
 def test_real_time_remaining_pair_from_ints_and_timedeltas():
@@ -68,9 +74,7 @@ def test_real_time_remaining_pair_from_ints_and_timedeltas():
     How the regression manifests: timedelta path returns None and the clock
     is not updated after the first move.
     """
-    assert remaining_from_lichess_state(
-        {"wtime": 179000, "btime": 180000}
-    ) == (179, 180)
+    assert remaining_from_lichess_state({"wtime": 179000, "btime": 180000}) == (179, 180)
     assert remaining_from_lichess_state(
         {"wtime": timedelta(seconds=179), "btime": timedelta(seconds=180)}
     ) == (179, 180)
@@ -153,9 +157,7 @@ def test_player_applies_timedelta_remaining_to_the_clock_callback():
     clocks = []
     player.set_clock_callback(lambda w, b, ticking=None: clocks.append((w, b)))
 
-    player._process_time_update(
-        {"wtime": timedelta(seconds=120), "btime": timedelta(seconds=90)}
-    )
+    player._process_time_update({"wtime": timedelta(seconds=120), "btime": timedelta(seconds=90)})
 
     assert clocks == [(120, 90)]
 

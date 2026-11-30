@@ -50,11 +50,11 @@ class MoveState:
         self.king_lifted_square = INVALID_SQUARE
         self.king_lifted_color = None
         self.king_lift_timer: Optional[threading.Timer] = None
-        
+
         # Capture square event tracking for pending moves
         # Tracks which capture squares have had events (LIFT or PLACE)
         self._capture_square_events: set = set()
-        
+
         # Pending move source lifted tracking
         # Set to the source square when the correct piece is lifted for a pending move.
         # This allows subsequent bumps/adjustments without triggering "wrong piece" errors.
@@ -62,7 +62,7 @@ class MoveState:
 
     def reset(self):
         """Reset all move state variables.
-        
+
         Also clears any pending move broadcast to the web interface.
         """
         self.source_square = INVALID_SQUARE
@@ -77,9 +77,10 @@ class MoveState:
         self.king_lifted_color = None
         self._capture_square_events = set()
         self.pending_move_source_lifted = INVALID_SQUARE
-        
+
         # Clear pending move from web broadcast
         from universalchess.services.game_broadcast import set_pending_move
+
         set_pending_move(None)
 
     def set_computer_move(self, uci_move: str, forced: bool = True):
@@ -95,43 +96,43 @@ class MoveState:
         if self.king_lift_timer is not None:
             self.king_lift_timer.cancel()
             self.king_lift_timer = None
-    
+
     def has_seen_capture_square_event(self, square: int) -> bool:
         """Check if we've seen any event (LIFT or PLACE) on a capture square.
-        
+
         For pending capture moves, we require at least one event on the capture
         square before using the board state shortcut. This ensures the user has
         interacted with the captured piece.
-        
+
         Args:
             square: The capture destination square to check.
-            
+
         Returns:
             True if an event has been recorded for this square.
+
         """
         return square in self._capture_square_events
-    
+
     def record_capture_square_event(self, square: int) -> None:
         """Record that an event occurred on a capture square.
-        
+
         Args:
             square: The square where the event occurred.
+
         """
         self._capture_square_events.add(square)
-    
+
     def clear_capture_square_events(self) -> None:
         """Clear all recorded capture square events."""
         self._capture_square_events.clear()
 
 
 __all__ = [
-    "MoveState",
     "BOARD_WIDTH",
-    "PROMOTION_ROW_WHITE",
-    "PROMOTION_ROW_BLACK",
+    "CENTER_SQUARES",
     "INVALID_SQUARE",
     "MIN_UCI_MOVE_LENGTH",
-    "CENTER_SQUARES",
+    "PROMOTION_ROW_BLACK",
+    "PROMOTION_ROW_WHITE",
+    "MoveState",
 ]
-
-

@@ -40,11 +40,11 @@ KEY_RIGHT = 106
     [
         (KEY_UP, "UP"),
         (KEY_DOWN, "DOWN"),
-        (KEY_LEFT, "BACK"),       # LEFT mirrors RIGHT=OK as the "back" navigation
-        (KEY_RIGHT, "TICK"),      # RIGHT = OK / select / confirm
-        (KEY_SPACE, "PLAY"),      # SPACE = play / pause
-        (KEY_ENTER, "HELP"),      # ENTER = the board's "?" (HELP) button
-        (KEY_KPENTER, "HELP"),    # numeric-keypad Enter is treated identically
+        (KEY_LEFT, "BACK"),  # LEFT mirrors RIGHT=OK as the "back" navigation
+        (KEY_RIGHT, "TICK"),  # RIGHT = OK / select / confirm
+        (KEY_SPACE, "PLAY"),  # SPACE = play / pause
+        (KEY_ENTER, "HELP"),  # ENTER = the board's "?" (HELP) button
+        (KEY_KPENTER, "HELP"),  # numeric-keypad Enter is treated identically
     ],
 )
 def test_navigation_keycodes_map_to_expected_action(keycode, expected_action):
@@ -69,29 +69,29 @@ def test_non_navigation_keycodes_are_not_button_actions(keycode):
 @pytest.mark.parametrize(
     "keycode, shift, expected",
     [
-        (30, False, "a"),   # KEY_A
+        (30, False, "a"),  # KEY_A
         (30, True, "A"),
-        (44, False, "z"),   # KEY_Z
+        (44, False, "z"),  # KEY_Z
         (44, True, "Z"),
-        (2, False, "1"),    # KEY_1
+        (2, False, "1"),  # KEY_1
         (2, True, "!"),
-        (11, False, "0"),   # KEY_0
+        (11, False, "0"),  # KEY_0
         (11, True, ")"),
-        (12, False, "-"),   # KEY_MINUS
+        (12, False, "-"),  # KEY_MINUS
         (12, True, "_"),
-        (13, False, "="),   # KEY_EQUAL
+        (13, False, "="),  # KEY_EQUAL
         (13, True, "+"),
-        (39, False, ";"),   # KEY_SEMICOLON
+        (39, False, ";"),  # KEY_SEMICOLON
         (39, True, ":"),
-        (40, False, "'"),   # KEY_APOSTROPHE
+        (40, False, "'"),  # KEY_APOSTROPHE
         (40, True, '"'),
-        (41, False, "`"),   # KEY_GRAVE
+        (41, False, "`"),  # KEY_GRAVE
         (41, True, "~"),
         (43, False, "\\"),  # KEY_BACKSLASH
         (43, True, "|"),
-        (51, False, ","),   # KEY_COMMA
+        (51, False, ","),  # KEY_COMMA
         (51, True, "<"),
-        (53, False, "/"),   # KEY_SLASH
+        (53, False, "/"),  # KEY_SLASH
         (53, True, "?"),
         (KEY_SPACE, False, " "),
         (KEY_SPACE, True, " "),  # Shift does not change space
@@ -114,9 +114,9 @@ def test_caps_lock_uppercases_letters_only():
     KEY_1 under caps lock would wrongly become '!'. Letters must follow
     (shift XOR caps_lock).
     """
-    assert keycode_to_char(30, shift=False, caps_lock=True) == "A"   # letter uppercased
-    assert keycode_to_char(30, shift=True, caps_lock=True) == "a"    # shift XOR caps
-    assert keycode_to_char(2, shift=False, caps_lock=True) == "1"    # digit unaffected
+    assert keycode_to_char(30, shift=False, caps_lock=True) == "A"  # letter uppercased
+    assert keycode_to_char(30, shift=True, caps_lock=True) == "a"  # shift XOR caps
+    assert keycode_to_char(2, shift=False, caps_lock=True) == "1"  # digit unaffected
 
 
 @pytest.mark.parametrize("keycode", [59, 60, 1, 0, 999])  # F1, F2, ESC, invalid

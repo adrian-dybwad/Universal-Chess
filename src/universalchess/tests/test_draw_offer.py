@@ -89,6 +89,7 @@ def test_base_player_accepts_by_default():
     human = SimpleNamespace()
     # Bind the unbound base method to avoid constructing an abstract subclass.
     from universalchess.players.base import Player
+
     assert Player.consider_draw_offer(human, chess.Board()) is True
 
 

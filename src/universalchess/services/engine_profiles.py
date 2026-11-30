@@ -33,47 +33,48 @@ import re
 import secrets
 import tempfile
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List, Mapping, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
+from collections.abc import Iterable, Mapping
 
 log = logging.getLogger(__name__)
 
 __all__ = [
+    "LABEL_KEYS_KEY",
+    "METADATA_KEYS",
+    "PROFILE_ID_PREFIX",
+    "SEEDED_DEFAULT_PROFILE",
+    "UNLIMITED_LABEL",
     "ProfileField",
     "ProfileGroup",
-    "schema_to_json",
-    "is_valid_profile_name",
-    "is_reserved_profile_name",
-    "is_profile_id",
-    "new_profile_id",
-    "PROFILE_ID_PREFIX",
-    "matching_section_name",
-    "resolve_section",
-    "add_change_listener",
-    "notify_profiles_changed",
-    "atomic_write_config",
-    "uci_options_for_section",
-    "casefold_matches",
-    "case_collision_groups",
-    "reconcile_case_duplicate",
     "ProfileValidationError",
-    "validate_profile_values",
-    "validation_error",
-    "read_profiles",
-    "read_profile_names",
-    "read_label_keys",
-    "uci_options_only",
-    "METADATA_KEYS",
-    "LABEL_KEYS_KEY",
-    "strength_level_choices",
-    "strength_section_elo",
-    "UNLIMITED_LABEL",
-    "SEEDED_DEFAULT_PROFILE",
+    "add_change_listener",
+    "atomic_write_config",
+    "case_collision_groups",
+    "casefold_matches",
+    "delete_blocked_reason",
+    "delete_profile",
+    "is_profile_id",
+    "is_reserved_profile_name",
+    "is_valid_profile_name",
+    "matching_section_name",
+    "new_profile_id",
+    "notify_profiles_changed",
     "profile_phrase",
     "profile_rows",
+    "read_label_keys",
+    "read_profile_names",
+    "read_profiles",
+    "reconcile_case_duplicate",
+    "resolve_section",
+    "schema_to_json",
+    "strength_level_choices",
     "strength_section_display",
+    "strength_section_elo",
+    "uci_options_for_section",
+    "uci_options_only",
+    "validate_profile_values",
+    "validation_error",
     "write_profile",
-    "delete_profile",
-    "delete_blocked_reason",
 ]
 
 # Sentinel "default section" name that does not appear in any real file. Parsing
@@ -138,13 +139,15 @@ _PROFILE_ID = re.compile(rf"^{PROFILE_ID_PREFIX}[0-9a-f]{{{_PROFILE_ID_DIGITS}}}
 # (the engine player, both Hand+Brain paths, each also filtering the fallback
 # read) all naming ``Description`` alone -- which made adding a metadata key an
 # audit rather than an edit.
-METADATA_KEYS = frozenset({
-    "Description",
-    "Name",
-    "ProfileLabel",
-    "UseSharedResources",
-    "UseSharedSyzygy",
-})
+METADATA_KEYS = frozenset(
+    {
+        "Description",
+        "Name",
+        "ProfileLabel",
+        "UseSharedResources",
+        "UseSharedSyzygy",
+    }
+)
 
 # ``[DEFAULT]`` key holding this install's label key selection: which options
 # compose a profile's display label, in order, comma-separated. Stored beside the
@@ -188,6 +191,7 @@ class ProfileField:
             is ignoring.
         unit: What an ``int`` option's number measures (``"ELO"``), or ``""``
             when the number speaks for itself. Also from the option registry.
+
     """
 
     key: str
@@ -242,9 +246,7 @@ def schema_to_json(groups: Tuple[ProfileGroup, ...]) -> List[dict]:
             elif f.maximum is not None:
                 entry["max"] = f.maximum
             if f.options is not None:
-                entry["options"] = [
-                    {"value": value, "label": label} for value, label in f.options
-                ]
+                entry["options"] = [{"value": value, "label": label} for value, label in f.options]
                 entry["allow_custom"] = f.allow_custom
             fields.append(entry)
         out.append({"id": group.id, "label": group.label, "fields": fields})
@@ -267,7 +269,11 @@ def _metadata_fields() -> Dict[str, ProfileField]:
     """
     return {
         "Name": ProfileField(
-            "Name", "Name", "text", "", maximum=_MAX_NAME_LEN,
+            "Name",
+            "Name",
+            "text",
+            "",
+            maximum=_MAX_NAME_LEN,
             help="Name shown for this profile instead of its option values.",
         ),
         "Description": ProfileField("Description", "Description", "text", ""),
@@ -450,9 +456,7 @@ def validate_profile_values(
     return coerced
 
 
-def validation_error(
-    groups: Tuple[ProfileGroup, ...], values: Dict[str, object]
-) -> Optional[str]:
+def validation_error(groups: Tuple[ProfileGroup, ...], values: Dict[str, object]) -> Optional[str]:
     """Return the first schema problem as a user-facing message, or None if valid.
 
     This is the value-returning counterpart to :func:`validate_profile_values`.
@@ -583,9 +587,7 @@ def _new_parser() -> configparser.ConfigParser:
     default section makes ``[DEFAULT]`` an ordinary, preserved section and gives
     section-local-only reads.
     """
-    parser = configparser.ConfigParser(
-        default_section=_NO_INHERIT, interpolation=None
-    )
+    parser = configparser.ConfigParser(default_section=_NO_INHERIT, interpolation=None)
     parser.optionxform = str  # preserve UCI option name case
     return parser
 
@@ -655,9 +657,7 @@ def notify_profiles_changed(uci_path: str) -> None:
         listener(uci_path)
 
 
-def read_profiles(
-    uci_path: str, defaults_path: Optional[str] = None
-) -> List[dict]:
+def read_profiles(uci_path: str, defaults_path: Optional[str] = None) -> List[dict]:
     """Return the editable profiles from the engine's config.
 
     Reads ``uci_path`` if present, otherwise the packaged ``defaults_path``.
@@ -688,9 +688,7 @@ def uci_options_only(values: Mapping[str, str]) -> Dict[str, str]:
     through as an option name.
     """
     folded = {key.casefold() for key in METADATA_KEYS}
-    return {
-        key: value for key, value in values.items() if key.casefold() not in folded
-    }
+    return {key: value for key, value in values.items() if key.casefold() not in folded}
 
 
 def uci_options_for_section(uci_path: str, section: Optional[str]) -> Dict[str, str]:
@@ -724,15 +722,11 @@ def uci_options_for_section(uci_path: str, section: Optional[str]) -> Dict[str, 
         local: Dict[str, str] = {}
     else:
         local = dict(parser[resolved]) if resolved in parser else {}
-    merged = engine_defaults.merge_options(
-        uci_options_only(local), uci_path=uci_path
-    )
+    merged = engine_defaults.merge_options(uci_options_only(local), uci_path=uci_path)
     return {str(key): str(value) for key, value in merged.items()}
 
 
-def read_label_keys(
-    uci_path: str, defaults_path: Optional[str] = None
-) -> Tuple[str, ...]:
+def read_label_keys(uci_path: str, defaults_path: Optional[str] = None) -> Tuple[str, ...]:
     """Return this install's label key selection, empty when none is stored.
 
     Reads ``[DEFAULT] ProfileLabel`` (see :data:`LABEL_KEYS_KEY`) as an ordered,
@@ -757,9 +751,7 @@ def read_label_keys(
     return tuple(key.strip() for key in raw.split(",") if key.strip())
 
 
-def read_profile_names(
-    uci_path: str, defaults_path: Optional[str] = None
-) -> List[str]:
+def read_profile_names(uci_path: str, defaults_path: Optional[str] = None) -> List[str]:
     """Return the ordered profile (section) names from the engine's config.
 
     Single source of truth for "which sections are selectable profiles": the
@@ -780,8 +772,7 @@ def _is_uncapped(values: Mapping[str, str]) -> bool:
     nothing.
     """
     return any(
-        key.casefold() == "uci_limitstrength"
-        and str(value).strip().casefold() == "false"
+        key.casefold() == "uci_limitstrength" and str(value).strip().casefold() == "false"
         for key, value in values.items()
     )
 
@@ -871,12 +862,14 @@ def profile_rows(
             label = f"{SEEDED_DEFAULT_PROFILE} ({phrase})" if phrase else section
         else:
             label = phrase or section
-        rows.append({
-            "id": section,
-            "name": _metadata_value(values, "Name").strip(),
-            "label": label,
-            "values": values,
-        })
+        rows.append(
+            {
+                "id": section,
+                "name": _metadata_value(values, "Name").strip(),
+                "label": label,
+                "values": values,
+            }
+        )
     return rows
 
 
@@ -917,9 +910,7 @@ def strength_section_display(
     if resolved is None:
         return section
     values = next(
-        p["values"]
-        for p in read_profiles(uci_path, defaults_path)
-        if p["name"] == resolved
+        p["values"] for p in read_profiles(uci_path, defaults_path) if p["name"] == resolved
     )
     return profile_phrase(values, projection) or resolved
 
@@ -1001,9 +992,7 @@ def strength_section_elo(
     return _effective_uci_elo(values)
 
 
-def _with_kept_metadata(
-    coerced: Dict[str, str], existing: Mapping[str, str]
-) -> Dict[str, str]:
+def _with_kept_metadata(coerced: Dict[str, str], existing: Mapping[str, str]) -> Dict[str, str]:
     """Return ``coerced`` plus the metadata of ``existing`` it does not mention.
 
     An empty submitted metadata value is dropped rather than written, so clearing
@@ -1016,9 +1005,7 @@ def _with_kept_metadata(
         if key in METADATA_KEYS and key.casefold() not in submitted
     }
     written = {
-        key: value
-        for key, value in coerced.items()
-        if value != "" or key not in METADATA_KEYS
+        key: value for key, value in coerced.items() if value != "" or key not in METADATA_KEYS
     }
     written.update(kept)
     return written
@@ -1047,6 +1034,7 @@ def write_profile(
     Raises:
         ProfileValidationError: if the name is invalid or any value fails the
             schema check.
+
     """
     if not is_valid_profile_name(name):
         raise ProfileValidationError(f"invalid profile name '{name}'")
@@ -1054,11 +1042,7 @@ def write_profile(
     from universalchess.services.engine_defaults import RESOURCE_NAMES, SYZYGY_NAMES
 
     shared = RESOURCE_NAMES | SYZYGY_NAMES
-    coerced = {
-        key: value
-        for key, value in coerced.items()
-        if key.casefold() not in shared
-    }
+    coerced = {key: value for key, value in coerced.items() if key.casefold() not in shared}
 
     parser = _load(uci_path, defaults_path)
     sections = list(parser.sections())

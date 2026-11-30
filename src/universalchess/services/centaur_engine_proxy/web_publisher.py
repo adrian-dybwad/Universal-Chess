@@ -24,7 +24,8 @@ import chess.pgn
 
 def _board_to_pgn(board: chess.Board) -> str:
     """Render the board's move stack as a PGN string (with a FEN header if the
-    game did not start from the standard position)."""
+    game did not start from the standard position).
+    """
     game = chess.pgn.Game.from_board(board)
     exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
     return game.accept(exporter)

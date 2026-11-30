@@ -20,7 +20,7 @@ from universalchess.board.system_info import (
 from universalchess.menus import about_menu
 
 
-GIB = 1024 ** 3
+GIB = 1024**3
 
 _SAMPLE_INFO = SystemInfo(
     hostname="dgt-test",
@@ -34,7 +34,6 @@ _SAMPLE_INFO = SystemInfo(
 
 
 class TestBuildSystemInfoEntries:
-
     def test_none_yields_no_rows(self):
         """Missing telemetry must produce zero rows so the About screen can fall
         back to Version/Updates only.
@@ -67,7 +66,6 @@ class TestBuildSystemInfoEntries:
 
 
 class TestBuildShutdownWarningEntries:
-
     def test_a_clean_shutdown_adds_no_row(self):
         """A board that shut down cleanly says nothing about it.
 
@@ -95,7 +93,6 @@ class TestBuildShutdownWarningEntries:
 
 
 class TestReadSystemInfoSafely:
-
     def test_returns_none_when_collection_raises(self, monkeypatch):
         """A failing telemetry read must degrade to None, not propagate.
 
@@ -103,7 +100,7 @@ class TestReadSystemInfoSafely:
         the About menu on a board with a transient sensor error would crash the
         menu loop instead of simply hiding the telemetry rows.
         """
-        import universalchess.board.system_info as system_info
+        from universalchess.board import system_info
 
         def _boom(*a, **k):
             raise RuntimeError("sensor read failed")

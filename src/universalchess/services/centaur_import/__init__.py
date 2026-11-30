@@ -46,14 +46,14 @@ def centaur_app_installed(app_dir=CENTAUR_HOME) -> bool:
 
 __all__ = [
     "REQUIRED_APP_ENTRIES",
-    "ValidationResult",
-    "detect_app_dir",
-    "ignore_cruft",
-    "validate_app_dir",
-    "centaur_app_installed",
-    "ensure_factory_marker",
     "CentaurImportError",
     "InstallResult",
+    "ValidationResult",
+    "centaur_app_installed",
+    "detect_app_dir",
+    "ensure_factory_marker",
+    "ignore_cruft",
     "install_from_image",
     "needs_epaper_settings_recapture",
+    "validate_app_dir",
 ]

@@ -172,10 +172,7 @@ def wifi_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
             )
             if result.returncode == 0 and result.stdout.strip():
                 lowered = result.stdout.lower()
-                return (
-                    "soft blocked: yes" not in lowered
-                    and "hard blocked: yes" not in lowered
-                )
+                return "soft blocked: yes" not in lowered and "hard blocked: yes" not in lowered
         except (OSError, subprocess.SubprocessError) as exc:
             # rfkill is on disk but would not run. The sysfs view below answers
             # the same question from the same kernel data, so this falls through
@@ -323,8 +320,12 @@ def link_status(iface: str = WLAN_IFACE) -> dict:
     returns None and no process is spawned.
     """
     status = parse_iw_link(iw_link_text(iface))
-    if not (status["connected"] and status["ssid"] and status["signal_dbm"] is not None
-            and status["frequency"]):
+    if not (
+        status["connected"]
+        and status["ssid"]
+        and status["signal_dbm"] is not None
+        and status["frequency"]
+    ):
         status = _merge_link(status, parse_iwconfig(iwconfig_text(iface)))
     if not status["connected"]:
         ssid = iwgetid_ssid(iface)

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Centaur notification probe (0x46 discovery → 0x57 enable → 0x83 on notify)
+"""Centaur notification probe (0x46 discovery → 0x57 enable → 0x83 on notify)
 
 Behavior:
 - Discover `addr1`/`addr2` by sending 0x46 (as in `async_centaur.py`):
@@ -14,6 +13,7 @@ Notes:
 - Outbound framing (short bus command): [cmd][addr1][addr2][data...][checksum]
 - Inbound framing (typical): [type][len_hi][len_lo][addr1][addr2][payload...][checksum]
   where length is 14-bit: ((len_hi & 0x7F) << 7) | (len_lo & 0x7F)
+
 """
 
 import contextlib
@@ -32,7 +32,7 @@ except Exception as e:
 
 
 def hexrow(b: bytes) -> str:
-    return ' '.join(f"{x:02x}" for x in b)
+    return " ".join(f"{x:02x}" for x in b)
 
 
 def checksum(barr: bytes) -> int:
@@ -53,8 +53,7 @@ def out(msg: str):
 
 
 class PacketReader:
-    """
-    Serial packet reader that parses framed packets and exposes:
+    """Serial packet reader that parses framed packets and exposes:
     - log of all packets (timestamp, bytes)
     - wait_for_type(type_byte, timeout)
     - notice handler invoked on 0x8e or 0xa3
@@ -119,7 +118,7 @@ class PacketReader:
                 break
             pkt = bytes(self._buf[i:end])
             # Accept packet even if checksum mismatches for notice-like frames
-            bad_csum = (checksum(pkt[:-1]) != pkt[-1])
+            bad_csum = checksum(pkt[:-1]) != pkt[-1]
             ts = time.monotonic()
             with self._cv:
                 self.log.append((ts, pkt))
@@ -129,9 +128,11 @@ class PacketReader:
                 label = "BAD_CSUM" if bad_csum else "OK"
                 out(f"raw packet ({label}): {hexrow(pkt)}")
                 if pkt and pkt[0] in (0x8E, 0xA3) and self._notice_handler is not None:
+
                     def _dispatch(p=pkt):
                         with contextlib.suppress(Exception):
                             self._notice_handler(p)
+
                     threading.Thread(target=_dispatch, daemon=True).start()
             del self._buf[:end]
             i = 0
@@ -155,7 +156,7 @@ def drain_serial(ser: serial.Serial):
         ser.reset_input_buffer()
     except Exception:
         try:
-            n = getattr(ser, 'in_waiting', 0) or 0
+            n = getattr(ser, "in_waiting", 0) or 0
             if n:
                 ser.read(n)
         except Exception:
@@ -164,14 +165,17 @@ def drain_serial(ser: serial.Serial):
 
 
 def build_short(cmd: int, addr1: int, addr2: int, data: bytes = b"") -> bytes:
-    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big') + (data or b""))
+    tosend = bytearray(
+        bytes([cmd]) + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big") + (data or b"")
+    )
     tosend.append(checksum(tosend))
     return bytes(tosend)
 
 
-def discover_with_0x46(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0) -> Tuple[int, int]:
-    """
-    Discovery flow matching async_centaur.py logic using 0x46.
+def discover_with_0x46(
+    ser: serial.Serial, reader: PacketReader, timeout: float = 5.0
+) -> Tuple[int, int]:
+    """Discovery flow matching async_centaur.py logic using 0x46.
     1) Send 0x46 with addr=00 00 → expect 0x90; set (addr1, addr2) from packet.
     2) Send 0x46 again with (addr1, addr2) → expect 0x90 that matches.
     Returns (addr1, addr2) or raises RuntimeError on failure.
@@ -208,29 +212,33 @@ def discover_with_0x46(ser: serial.Serial, reader: PacketReader, timeout: float 
 
 
 def enable_notifications(ser: serial.Serial, addr1: int, addr2: int):
-    """
-    Send 0x57 to enable notifications (no response expected).
-    """
+    """Send 0x57 to enable notifications (no response expected)."""
     pkt = build_short(0x57, addr1, addr2)
     out(f"send notify-enable (0x57): {hexrow(pkt)}")
     ser.write(pkt)
 
 
 def poll_changes(ser: serial.Serial, addr1: int, addr2: int):
-    """
-    Send 0x83 (BUS_SEND_CHANGES). Response type should be 0x85.
-    """
+    """Send 0x83 (BUS_SEND_CHANGES). Response type should be 0x85."""
     pkt = build_short(0x83, addr1, addr2)
     out(f"send changes (0x83): {hexrow(pkt)}")
     ser.write(pkt)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Centaur notify probe: 0x46 discovery → 0x57 enable → 0x83 on notify")
+    ap = argparse.ArgumentParser(
+        description="Centaur notify probe: 0x46 discovery → 0x57 enable → 0x83 on notify"
+    )
     ap.add_argument("--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0)")
     ap.add_argument("--baud", type=int, default=1000000, help="Baud rate")
-    ap.add_argument("--listen", type=float, default=30.0, help="Seconds to listen for notifications")
-    ap.add_argument("--rearm", action="store_true", help="After polling with 0x83, send 0x57 again to keep notifications on")
+    ap.add_argument(
+        "--listen", type=float, default=30.0, help="Seconds to listen for notifications"
+    )
+    ap.add_argument(
+        "--rearm",
+        action="store_true",
+        help="After polling with 0x83, send 0x57 again to keep notifications on",
+    )
     args = ap.parse_args()
 
     try:
@@ -284,5 +292,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-

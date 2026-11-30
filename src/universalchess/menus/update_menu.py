@@ -153,15 +153,17 @@ def perform_local_deb_install(board, log, source_path: str) -> None:
 
 def find_local_deb_files(search_dir: str = None) -> List[str]:
     """Find .deb files in a directory.
-    
+
     Args:
         search_dir: Directory to search (defaults to user's home directory)
-        
+
     Returns:
         List of .deb file paths
+
     """
     if search_dir is None:
         from pathlib import Path
+
         search_dir = str(Path.home())
     deb_files = []
     try:

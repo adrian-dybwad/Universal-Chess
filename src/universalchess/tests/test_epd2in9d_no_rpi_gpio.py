@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import universalchess.epaper.framework.waveshare.epd2in9d as epd2in9d
+from universalchess.epaper.framework.waveshare import epd2in9d
 
 SOURCE = Path(epd2in9d.__file__).resolve()
 

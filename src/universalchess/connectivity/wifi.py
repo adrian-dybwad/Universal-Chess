@@ -107,7 +107,12 @@ def _resolve_visible_ssid(ssid: str, log: logging.Logger) -> Optional[str]:
     caller offers manual SSID entry, so every reachable SSID comes from a scan.
     """
     try:
-        listing = subprocess.run(["nmcli", "-t", "-f", "SSID", "device", "wifi", "list", "--rescan", "auto"], capture_output=True, text=True, timeout=_AP_LIST_TIMEOUT_SECONDS)  # noqa: S603, S607  # nosec B603 B607
+        listing = subprocess.run(  # nosec B603 B607
+            ["nmcli", "-t", "-f", "SSID", "device", "wifi", "list", "--rescan", "auto"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=_AP_LIST_TIMEOUT_SECONDS,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         log.warning(f"[WiFi] Could not list access points: {e}")
         return None
@@ -134,7 +139,9 @@ def scan_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     log = _resolve_log(log)
     networks: List[dict] = []
     try:
-        result = subprocess.run(_admin_argv("scan"), capture_output=True, text=True, timeout=_SCAN_TIMEOUT_SECONDS)  # noqa: S603  # nosec B603
+        result = subprocess.run(  # noqa: S603  # nosec B603
+            _admin_argv("scan"), capture_output=True, text=True, timeout=_SCAN_TIMEOUT_SECONDS
+        )
     except subprocess.TimeoutExpired:
         log.error("[WiFi] Network scan timed out")
         return networks
@@ -197,7 +204,12 @@ def list_saved_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     active_ssid = get_active_ssid(log)
     saved: List[dict] = []
     try:
-        listing = subprocess.run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], capture_output=True, text=True, timeout=_NMCLI_TIMEOUT_SECONDS)  # noqa: S607  # nosec B603 B607
+        listing = subprocess.run(  # nosec B603 B607
+            ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=_NMCLI_TIMEOUT_SECONDS,
+        )
     except FileNotFoundError:
         return _list_saved_netplan(log, active_ssid)
     except Exception as e:  # noqa: BLE001
@@ -236,7 +248,12 @@ def remove_profiles(ssid: str, log: Optional[logging.Logger] = None) -> int:
     log = _resolve_log(log)
     deleted = 0
     try:
-        listing = subprocess.run(["nmcli", "-t", "-f", "UUID,NAME,TYPE", "connection", "show"], capture_output=True, text=True, timeout=_NMCLI_TIMEOUT_SECONDS)  # noqa: S607  # nosec B603 B607
+        listing = subprocess.run(  # nosec B603 B607
+            ["nmcli", "-t", "-f", "UUID,NAME,TYPE", "connection", "show"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=_NMCLI_TIMEOUT_SECONDS,
+        )
     except FileNotFoundError:
         raise
     except subprocess.TimeoutExpired:
@@ -260,7 +277,12 @@ def remove_profiles(ssid: str, log: Optional[logging.Logger] = None) -> int:
         if name == ssid and "wireless" in conn_type:
             log.info(f"[WiFi] Removing profile for '{ssid}' (uuid={uuid})")
             try:
-                proc = subprocess.run(_admin_argv("forget", uuid), capture_output=True, text=True, timeout=_NMCLI_TIMEOUT_SECONDS)  # noqa: S603  # nosec B603
+                proc = subprocess.run(  # noqa: S603  # nosec B603
+                    _admin_argv("forget", uuid),
+                    capture_output=True,
+                    text=True,
+                    timeout=_NMCLI_TIMEOUT_SECONDS,
+                )
                 if proc.returncode == 0:
                     deleted += 1
             except Exception as e:  # noqa: BLE001
@@ -383,7 +405,14 @@ def connect_network(
     # length of that one call (CWE-214) -- narrowed from before, not closed.
     try:
         # shell=False (see SECURITY INVARIANT above): each value is one argv slot.
-        result = subprocess.run(_admin_argv("connect", ssid), input=password or "", capture_output=True, text=True, timeout=_CONNECT_TIMEOUT_SECONDS, shell=False)  # noqa: S603  # nosec B603
+        result = subprocess.run(  # noqa: S603  # nosec B603
+            _admin_argv("connect", ssid),
+            input=password or "",
+            capture_output=True,
+            text=True,
+            timeout=_CONNECT_TIMEOUT_SECONDS,
+            shell=False,
+        )
     except subprocess.TimeoutExpired:
         log.error("[WiFi] Connection timed out")
         _drop_stale_profiles(ssid, log)
@@ -457,7 +486,14 @@ def _connect_wpa2_psk_fallback(
     log.info(f"[WiFi] Auto connect failed as SAE; retrying '{resolved_ssid}' forcing WPA2-PSK")
     try:
         # shell=False + the passphrase on stdin (see SECURITY INVARIANT above).
-        result = subprocess.run(_admin_argv("connect-wpa2", resolved_ssid), input=password, capture_output=True, text=True, timeout=_CONNECT_TIMEOUT_SECONDS, shell=False)  # noqa: S603  # nosec B603
+        result = subprocess.run(  # noqa: S603  # nosec B603
+            _admin_argv("connect-wpa2", resolved_ssid),
+            input=password,
+            capture_output=True,
+            text=True,
+            timeout=_CONNECT_TIMEOUT_SECONDS,
+            shell=False,
+        )
     except subprocess.TimeoutExpired:
         log.error("[WiFi] WPA2-PSK fallback timed out")
         _drop_stale_profiles(resolved_ssid, log)

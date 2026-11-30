@@ -112,9 +112,7 @@ class TestAClientConnectingWhileAMenuIsOpen:
         # the live navigation, so a later suspend has nothing to reopen and drops
         # the user at the top of the main menu.
         captured = []
-        monkeypatch.setattr(
-            board, "_capture_menu_for_resume", lambda: captured.append(True)
-        )
+        monkeypatch.setattr(board, "_capture_menu_for_resume", lambda: captured.append(True))
         board._menu_manager.active_widget = object()
 
         board._on_client_connected(transport, emulator=emulator)
@@ -180,9 +178,7 @@ class TestAClientConnectingDuringAGame:
 
 @pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
 class TestAClientConnectingWhileAGameIsBeingBuilt:
-    def test_the_board_hands_control_to_the_app(
-        self, board, transport, emulator, label
-    ):
+    def test_the_board_hands_control_to_the_app(self, board, transport, emulator, label):
         # The second RFCOMM omission. This is the window after the game screen is up
         # but before its protocol exists. Without activate_remote the board keeps
         # driving itself, so the connected app sees a board that ignores it.
@@ -206,9 +202,7 @@ class TestAClientDisconnecting:
 
         assert board.controller.told_disconnected
 
-    def test_the_protocol_is_told_the_app_has_gone(
-        self, board, transport, emulator, label
-    ):
+    def test_the_protocol_is_told_the_app_has_gone(self, board, transport, emulator, label):
         # Its counterpart, which both handlers already did. Asserted so the unified
         # handler cannot lose it while gaining the line above.
         board._on_client_disconnected()
@@ -232,9 +226,7 @@ class TestAClientDisconnecting:
 
 @pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
 class TestTheLiveBluetoothStatus:
-    def test_the_link_is_recorded_with_its_transport(
-        self, board, transport, emulator, label
-    ):
+    def test_the_link_is_recorded_with_its_transport(self, board, transport, emulator, label):
         # The BLE omission. Nothing recorded a BLE link, so a connected BLE app read
         # as disconnected on the board and the web, and the advertising state could
         # not report that advertising had paused for a connected client -- it is
@@ -249,9 +241,7 @@ class TestTheLiveBluetoothStatus:
         assert snapshot["emulator"] == emulator
         assert snapshot["connected_since"] is not None
 
-    def test_the_link_is_cleared_when_the_app_goes(
-        self, board, transport, emulator, label
-    ):
+    def test_the_link_is_cleared_when_the_app_goes(self, board, transport, emulator, label):
         # A stale link left behind shows a phone still connected after it has gone,
         # and keeps the advertising state reporting "paused" while it advertises.
         board._menu_manager.active_widget = None

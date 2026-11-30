@@ -57,7 +57,10 @@ from universalchess.services.centaur_engine_proxy.tracker import START_FEN
         # (Centaur asks for 128 MB, which OOMs NNUE Stockfish on the board).
         ("setoption name Hash value 128", f"setoption name Hash value {MEMORY_SAFE_HASH_MAX_MB}"),
         # MultiPV above the cap is clamped to 1.
-        ("setoption name MultiPV value 10", f"setoption name MultiPV value {MEMORY_SAFE_MULTIPV_MAX}"),
+        (
+            "setoption name MultiPV value 10",
+            f"setoption name MultiPV value {MEMORY_SAFE_MULTIPV_MAX}",
+        ),
         # A value already within the cap is preserved (no needless rewrite).
         ("setoption name Hash value 8", "setoption name Hash value 8"),
         # Case-insensitive: Centaur's casing must not let an oversized value pass.
@@ -415,7 +418,7 @@ def db(monkeypatch):
     then binds a fresh in-memory engine so the recorder writes are isolated and
     assertable.
     """
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
     from sqlalchemy import create_engine
@@ -658,9 +661,10 @@ def test_parse_advertised_option_name_handles_spaces():
     ``Skill``. How the regression manifests: the parsed name is truncated or
     a non-option line returns a string instead of None.
     """
-    assert parse_advertised_option_name(
-        "option name Skill Level type spin default 20"
-    ) == "Skill Level"
+    assert (
+        parse_advertised_option_name("option name Skill Level type spin default 20")
+        == "Skill Level"
+    )
     assert parse_advertised_option_name("uciok") is None
 
 
@@ -741,9 +745,7 @@ def test_ensure_info_multipv_inserts_only_when_pv_is_missing_the_index():
     ``info string`` / a currmove line is rewritten.
     """
     pv = "info depth 8 score cp 25 nodes 100 pv e2e4 e7e5"
-    assert ensure_info_multipv(pv) == (
-        "info depth 8 score cp 25 nodes 100 multipv 1 pv e2e4 e7e5"
-    )
+    assert ensure_info_multipv(pv) == ("info depth 8 score cp 25 nodes 100 multipv 1 pv e2e4 e7e5")
     already = "info depth 8 multipv 2 score cp 10 pv d2d4"
     assert ensure_info_multipv(already) == already
     assert ensure_info_multipv("info string hashing") == "info string hashing"

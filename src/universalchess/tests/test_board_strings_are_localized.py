@@ -130,19 +130,13 @@ def _ui_literals(tree) -> list:
         candidates = []
         if any(name.endswith(suffix) for suffix in UI_CONSTRUCTORS):
             candidates.extend(
-                keyword.value
-                for keyword in node.keywords
-                if keyword.arg in UI_TEXT_KEYWORDS
+                keyword.value for keyword in node.keywords if keyword.arg in UI_TEXT_KEYWORDS
             )
         positions = UI_TEXT_ARGUMENT.get(name)
         if positions is not None:
+            candidates.extend(node.args[index] for index in positions if len(node.args) > index)
             candidates.extend(
-                node.args[index] for index in positions if len(node.args) > index
-            )
-            candidates.extend(
-                keyword.value
-                for keyword in node.keywords
-                if keyword.arg in UI_TEXT_KEYWORDS
+                keyword.value for keyword in node.keywords if keyword.arg in UI_TEXT_KEYWORDS
             )
         for candidate in candidates:
             words = _literal_words(candidate)
@@ -179,7 +173,5 @@ def test_every_declared_exception_is_still_written_somewhere(literal):
     inherits the pass without anyone deciding that. How the regression
     manifests: the named literal reaches no row, widget or splash any more.
     """
-    written = {
-        text for _relative, tree in _ui_modules() for _line, text in _ui_literals(tree)
-    }
+    written = {text for _relative, tree in _ui_modules() for _line, text in _ui_literals(tree)}
     assert literal in written, f"{literal!r} no longer reaches a board screen"

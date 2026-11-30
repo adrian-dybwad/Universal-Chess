@@ -41,7 +41,7 @@ E2E4_PLACEMENT = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR"
 B1_REMOVED_PLACEMENT = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKBNR"
 EMPTY_PLACEMENT = "8/8/8/8/8/8/8/8"
 
-START_OCCUPIED = set(range(0, 16)) | set(range(48, 64))
+START_OCCUPIED = set(range(16)) | set(range(48, 64))
 
 
 def _sq(*names):

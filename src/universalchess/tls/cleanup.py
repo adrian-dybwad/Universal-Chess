@@ -147,6 +147,7 @@ def build_cleanup_guides(
         ValueError: if the record carries a fingerprint that is not exactly
             the right length of hex; fingerprints are the only record values
             placed into commands, so they are validated here.
+
     """
     target = _target_for(record, translate)
     return {platform: _BUILDERS[platform](target, translate) for platform in Platform}

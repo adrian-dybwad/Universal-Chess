@@ -20,7 +20,7 @@ long-press OK cannot open takeback with analysis off.
 from unittest.mock import MagicMock
 
 
-from universalchess.managers.display import DisplayManager  # noqa: E402
+from universalchess.managers.display import DisplayManager
 
 
 class _FakeWidget:
@@ -92,9 +92,7 @@ def _bare_display_manager(*, show_analysis=True, analysis_present=True, plies=4)
     manager.clock_widget = None
     manager.analysis_widget = _FakeWidget(visible=show_analysis) if analysis_present else None
     manager.move_list_widget = _FakeMoveList(plies=plies)
-    manager.move_list_widget.set_selection_change_callback(
-        manager._on_analysis_selection_change
-    )
+    manager.move_list_widget.set_selection_change_callback(manager._on_analysis_selection_change)
     return manager
 
 

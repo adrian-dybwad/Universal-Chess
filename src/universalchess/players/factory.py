@@ -46,6 +46,7 @@ def build_player(
         A player for that side. An unrecognised type yields a human, because a
         config left behind by a downgrade must not leave the game with a side that
         cannot move -- on the board that reads as a game frozen on the first move.
+
     """
     from universalchess.players import (
         EnginePlayer,
@@ -89,23 +90,22 @@ def build_player(
         # ordinary EnginePlayer would start a second Stockfish, which on a 512MB
         # board ends the game with the OOM killer rather than a bad move.
         from universalchess.services.derived_engines.spec import SPECS
+
         if slot.engine in SPECS:
             from universalchess.players.policy_engine import PolicyEnginePlayer
+
             return PolicyEnginePlayer(config, SPECS[slot.engine])
         return EnginePlayer(config)
 
     if slot.type == "lichess":
         from universalchess.players.lichess import lichess_player_from_seek
+
         return lichess_player_from_seek(lichess_seek, color=color, join=lichess_join)
 
     if slot.type == "hand_brain":
         from universalchess.managers.engine_manager import engine_display_name
 
-        mode = (
-            HandBrainMode.NORMAL
-            if slot.hand_brain_mode == "normal"
-            else HandBrainMode.REVERSE
-        )
+        mode = HandBrainMode.NORMAL if slot.hand_brain_mode == "normal" else HandBrainMode.REVERSE
         mode_label = "N" if mode == HandBrainMode.NORMAL else "R"
         engine_display = engine_display_name(slot.engine)
         # Name is collected only for humans; a leftover name from when this slot
@@ -123,6 +123,4 @@ def build_player(
         )
 
     log.warning(f"[Players] Unknown player type: {slot.type}, defaulting to human")
-    return HumanPlayer(
-        HumanPlayerConfig(name=default_player_name(slot.slot), color=color)
-    )
+    return HumanPlayer(HumanPlayerConfig(name=default_player_name(slot.slot), color=color))

@@ -143,9 +143,7 @@ def test_install_target_is_not_a_bare_working_directory_filename(install_block):
     file wget declined to overwrite.
     """
     apt = _line_containing(install_block, "apt-get install")
-    assert "./universal-chess" not in apt, (
-        f"install must not target a cwd-relative .deb: {apt}"
-    )
+    assert "./universal-chess" not in apt, f"install must not target a cwd-relative .deb: {apt}"
 
 
 def test_install_keeps_reinstall_flag(install_block):
@@ -189,9 +187,7 @@ def test_every_placeholder_is_substituted_by_the_workflow(template_text):
     placeholders = {f"__{name}__" for name in names}
     assert placeholders, "template lost its placeholders"
 
-    unsubstituted = {
-        p for p in placeholders if f's|{p}|' not in workflow_text
-    }
+    unsubstituted = {p for p in placeholders if f"s|{p}|" not in workflow_text}
     assert not unsubstituted, (
         f"placeholders never substituted by nightly.yml: {sorted(unsubstituted)}"
     )

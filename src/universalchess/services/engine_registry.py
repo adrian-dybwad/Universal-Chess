@@ -42,14 +42,16 @@ LOAD_FAILURE_UNKNOWN = "launch_failed"
 
 # The complete published vocabulary. Anything outside it is not a reason code,
 # and :func:`sanitize_reason_code` refuses to emit it.
-LOAD_FAILURE_REASONS = frozenset({
-    LOAD_FAILURE_BINARY_MISSING,
-    LOAD_FAILURE_NOT_EXECUTABLE,
-    LOAD_FAILURE_INCOMPATIBLE_BINARY,
-    LOAD_FAILURE_CRASHED_AT_STARTUP,
-    LOAD_FAILURE_HANDSHAKE_TIMEOUT,
-    LOAD_FAILURE_UNKNOWN,
-})
+LOAD_FAILURE_REASONS = frozenset(
+    {
+        LOAD_FAILURE_BINARY_MISSING,
+        LOAD_FAILURE_NOT_EXECUTABLE,
+        LOAD_FAILURE_INCOMPATIBLE_BINARY,
+        LOAD_FAILURE_CRASHED_AT_STARTUP,
+        LOAD_FAILURE_HANDSHAKE_TIMEOUT,
+        LOAD_FAILURE_UNKNOWN,
+    }
+)
 
 # How long a thread waits for another thread's in-flight load of the same engine.
 #
@@ -178,12 +180,13 @@ class EngineHandle:
     process would interrupt it. Releasing a dedicated handle quits its engine
     process, since nothing else references it.
     """
+
     path: str
     engine: chess.engine.SimpleEngine
     lock: threading.Lock = field(default_factory=threading.Lock)
     ref_count: int = 0
     shared: bool = True
-    
+
     def _supported_options(
         self, options: Dict[str, str], *, apply_shared: bool = False
     ) -> Dict[str, str]:
@@ -219,8 +222,7 @@ class EngineHandle:
         dropped = [name for name in options if name not in advertised]
         if dropped:
             log.info(
-                f"[EngineHandle] {self.path}: ignoring options not advertised "
-                f"by engine: {dropped}"
+                f"[EngineHandle] {self.path}: ignoring options not advertised by engine: {dropped}"
             )
         # Raise/lower spins to each engine's advertised bounds. Shared Hash can
         # be below Claudia's min (32) while Stockfish accepts 16; forwarding the
@@ -263,7 +265,7 @@ class EngineHandle:
 
     def configure(self, options: Dict[str, str]) -> None:
         """Configure UCI options (serialized).
-        
+
         Options the engine did not advertise are ignored (see
         ``_supported_options``) so a shared profile never fails a limited engine.
         When 3–5-piece Syzygy tables are installed and enabled, ``SyzygyPath``
@@ -271,12 +273,13 @@ class EngineHandle:
 
         Args:
             options: Dict of UCI option name -> value
+
         """
         with self.lock:
             supported = self._supported_options(options or {}, apply_shared=True)
             if supported:
                 self.engine.configure(supported)
-    
+
     def play(
         self,
         board: chess.Board,
@@ -287,7 +290,7 @@ class EngineHandle:
         game: object = None,
     ) -> chess.engine.PlayResult:
         """Compute best move (serialized).
-        
+
         Args:
             board: Current position
             limit: Time/depth limit
@@ -302,18 +305,17 @@ class EngineHandle:
                 issues ``ponderhit`` when this equals the token from the previous
                 ``play`` call, so a caller passes a stable per-game object and
                 refreshes it on a new game.
-            
+
         Returns:
             PlayResult with best move
+
         """
         with self.lock:
             supported = self._supported_options(options or {})
             if supported:
                 self.engine.configure(supported)
-            return self.engine.play(
-                board, limit, root_moves=root_moves, ponder=ponder, game=game
-            )
-    
+            return self.engine.play(board, limit, root_moves=root_moves, ponder=ponder, game=game)
+
     def analyse(
         self,
         board: chess.Board,
@@ -341,6 +343,7 @@ class EngineHandle:
 
         Returns:
             A single InfoDict when multipv is None, else a List[InfoDict].
+
         """
         with self.lock:
             supported = self._supported_options(options or {})
@@ -351,20 +354,20 @@ class EngineHandle:
 
 class EngineRegistry:
     """Singleton registry for shared UCI engine instances.
-    
+
     Engines are loaded lazily on first request and cached by resolved path.
     Multiple consumers can share the same engine; access is serialized.
-    
+
     Usage:
         registry = get_engine_registry()
         handle = await registry.acquire("/path/to/stockfish")
         result = handle.play(board, chess.engine.Limit(time=1.0))
         registry.release(handle)
     """
-    
+
     _instance: Optional[EngineRegistry] = None
     _instance_lock = threading.Lock()
-    
+
     def __init__(self):
         self._engines: Dict[str, EngineHandle] = {}
         self._loading: Dict[str, threading.Event] = {}  # Tracks engines currently being loaded
@@ -373,7 +376,7 @@ class EngineRegistry:
         # failed to release (e.g. an abrupt exit mid-game).
         self._dedicated: List[EngineHandle] = []
         self._lock = threading.Lock()
-    
+
     @classmethod
     def get_instance(cls) -> EngineRegistry:
         """Get the singleton registry instance."""
@@ -382,7 +385,7 @@ class EngineRegistry:
                 if cls._instance is None:
                     cls._instance = EngineRegistry()
         return cls._instance
-    
+
     @staticmethod
     def _is_engine_alive(engine: chess.engine.SimpleEngine) -> bool:
         """Return whether a pooled engine's UCI event loop is still running.
@@ -419,17 +422,18 @@ class EngineRegistry:
 
     def _canonicalize_path(self, engine_path: str) -> str:
         """Canonicalize an engine path to ensure identical binaries share instances.
-        
+
         This resolves symlinks and normalizes paths so that different paths
         pointing to the same binary (e.g., /usr/games/stockfish and
         /opt/universalchess/engines/stockfish if symlinked) use the same
         engine instance.
-        
+
         Args:
             engine_path: Path to engine executable
-            
+
         Returns:
             Canonical absolute path to the engine binary
+
         """
         # engine_path may be request-derived (a configured/custom engine path), so
         # it is normalized with os.path.realpath before any filesystem access. The
@@ -455,11 +459,9 @@ class EngineRegistry:
 
         # Last resort: the normalized (non-existent) path is still a stable key.
         return normalized
-    
+
     def acquire(
-        self,
-        engine_path: str,
-        on_ready: Optional[Callable[[EngineHandle], None]] = None
+        self, engine_path: str, on_ready: Optional[Callable[[EngineHandle], None]] = None
     ) -> Optional[EngineHandle]:
         """Acquire a handle to an engine, loading it if necessary.
 
@@ -474,6 +476,7 @@ class EngineRegistry:
 
         Returns:
             EngineHandle for the engine, or None on failure
+
         """
         try:
             return self.acquire_or_raise(engine_path, on_ready=on_ready)
@@ -481,9 +484,7 @@ class EngineRegistry:
             return None
 
     def acquire_or_raise(
-        self,
-        engine_path: str,
-        on_ready: Optional[Callable[[EngineHandle], None]] = None
+        self, engine_path: str, on_ready: Optional[Callable[[EngineHandle], None]] = None
     ) -> EngineHandle:
         """Acquire a handle to an engine, raising with the reason on failure.
 
@@ -503,12 +504,13 @@ class EngineRegistry:
         Raises:
             EngineLoadError: The engine could not be launched, carrying a
                 classified reason code and a path-free detail token.
+
         """
         resolved = self._canonicalize_path(engine_path)
         wait_event: Optional[threading.Event] = None
         should_load = False
         dead_engine: Optional[chess.engine.SimpleEngine] = None
-        
+
         with self._lock:
             # Check if already loaded. A cached handle is only reused when its
             # engine is still alive; a dead one (subprocess killed, e.g. OOM) is
@@ -520,7 +522,9 @@ class EngineRegistry:
             if handle is not None:
                 if self._is_engine_alive(handle.engine):
                     handle.ref_count += 1
-                    log.debug(f"[EngineRegistry] Reusing engine {resolved} (refs={handle.ref_count})")
+                    log.debug(
+                        f"[EngineRegistry] Reusing engine {resolved} (refs={handle.ref_count})"
+                    )
                     if on_ready:
                         on_ready(handle)
                     return handle
@@ -533,7 +537,7 @@ class EngineRegistry:
                 del self._engines[resolved]
                 dead_engine = handle.engine
                 handle.ref_count = 0
-            
+
             # Check if another thread is loading this engine
             if resolved in self._loading:
                 log.debug(f"[EngineRegistry] Waiting for another thread to load {resolved}")
@@ -542,11 +546,11 @@ class EngineRegistry:
                 # We're the first - mark as loading
                 self._loading[resolved] = threading.Event()
                 should_load = True
-        
+
         # Reap the evicted dead engine's process outside the lock (best-effort).
         if dead_engine is not None:
             self._quit_engine_quietly(dead_engine)
-        
+
         # If another thread is loading, wait for it
         if wait_event is not None:
             signalled = wait_event.wait(timeout=ENGINE_LOAD_WAIT_SECONDS)
@@ -555,7 +559,9 @@ class EngineRegistry:
                 handle = self._engines.get(resolved)
                 if handle is not None and self._is_engine_alive(handle.engine):
                     handle.ref_count += 1
-                    log.debug(f"[EngineRegistry] Got engine from other thread {resolved} (refs={handle.ref_count})")
+                    log.debug(
+                        f"[EngineRegistry] Got engine from other thread {resolved} (refs={handle.ref_count})"
+                    )
                     if on_ready:
                         on_ready(handle)
                     return handle
@@ -574,15 +580,11 @@ class EngineRegistry:
                     f"[EngineRegistry] Gave up after {ENGINE_LOAD_WAIT_SECONDS}s waiting "
                     f"for another thread to load {resolved}; that load is still running"
                 )
-                raise EngineLoadError(
-                    f"engine is still loading in another thread: {resolved}"
-                )
+                raise EngineLoadError(f"engine is still loading in another thread: {resolved}")
 
             log.error(f"[EngineRegistry] Other thread failed to load {resolved}")
-            raise EngineLoadError(
-                f"engine load failed in another thread: {resolved}"
-            )
-        
+            raise EngineLoadError(f"engine load failed in another thread: {resolved}")
+
         # We're responsible for loading
         log.info(f"[EngineRegistry] Loading engine: {resolved}")
         handle: Optional[EngineHandle] = None
@@ -590,7 +592,7 @@ class EngineRegistry:
         try:
             engine = chess.engine.SimpleEngine.popen_uci(resolved, timeout=None)
             handle = EngineHandle(path=resolved, engine=engine, ref_count=1)
-            
+
             with self._lock:
                 self._engines[resolved] = handle
                 log.info(f"[EngineRegistry] Engine loaded: {resolved}")
@@ -613,20 +615,22 @@ class EngineRegistry:
         if on_ready:
             on_ready(handle)
         return handle
-    
+
     def acquire_async(
         self,
         engine_path: str,
         on_ready: Callable[[EngineHandle], None],
-        on_error: Optional[Callable[[Exception], None]] = None
+        on_error: Optional[Callable[[Exception], None]] = None,
     ) -> None:
         """Acquire engine handle asynchronously in a background thread.
-        
+
         Args:
             engine_path: Path to engine executable
             on_ready: Callback with EngineHandle when ready
             on_error: Optional callback on failure
+
         """
+
         def _load():
             handle: Optional[EngineHandle] = None
             try:
@@ -648,11 +652,9 @@ class EngineRegistry:
                     self.release(handle)
                 if on_error:
                     on_error(e)
-        
+
         thread = threading.Thread(
-            target=_load,
-            name=f"engine-load-{pathlib.Path(engine_path).name}",
-            daemon=True
+            target=_load, name=f"engine-load-{pathlib.Path(engine_path).name}", daemon=True
         )
         thread.start()
 
@@ -673,6 +675,7 @@ class EngineRegistry:
 
         Returns:
             A dedicated EngineHandle, or None on failure.
+
         """
         resolved = self._canonicalize_path(engine_path)
         log.info(f"[EngineRegistry] Loading dedicated engine: {resolved}")
@@ -690,14 +693,15 @@ class EngineRegistry:
 
     def release(self, handle: EngineHandle) -> None:
         """Release a handle to an engine.
-        
+
         A shared engine is kept loaded for potential reuse by other consumers;
         call shutdown() to actually close pooled engines. A dedicated handle
         (``shared=False``) is owned by this one consumer, so releasing it quits
         the engine process immediately and stops tracking it.
-        
+
         Args:
             handle: The handle to release
+
         """
         if not handle.shared:
             with self._lock:
@@ -715,7 +719,7 @@ class EngineRegistry:
             if handle.path in self._engines:
                 handle.ref_count = max(0, handle.ref_count - 1)
                 log.debug(f"[EngineRegistry] Released {handle.path} (refs={handle.ref_count})")
-    
+
     def evict_unused(self) -> int:
         """Quit and remove pooled engines that no consumer still references.
 
@@ -735,14 +739,12 @@ class EngineRegistry:
 
         Returns:
             The number of engines evicted (for logging and tests).
+
         """
         with self._lock:
-            unused_paths = [
-                path for path, handle in self._engines.items()
-                if handle.ref_count <= 0
-            ]
+            unused_paths = [path for path, handle in self._engines.items() if handle.ref_count <= 0]
             reaped = [(path, self._engines.pop(path).engine) for path in unused_paths]
-        
+
         for path, engine in reaped:
             self._quit_engine_quietly(engine)
             log.info(f"[EngineRegistry] Evicted unused engine: {path}")
@@ -771,6 +773,7 @@ class EngineRegistry:
 
         Returns:
             True if an engine was quit and dropped from the pool.
+
         """
         resolved = self._canonicalize_path(engine_path)
         with self._lock:
@@ -782,10 +785,10 @@ class EngineRegistry:
         self._quit_engine_quietly(handle.engine)
         log.info(f"[EngineRegistry] Evicted unused engine: {resolved}")
         return True
-    
+
     def shutdown(self) -> None:
         """Shutdown all engines and clear the registry.
-        
+
         Called during application shutdown.
         """
         with self._lock:
@@ -806,7 +809,7 @@ class EngineRegistry:
                     log.debug(f"[EngineRegistry] Error closing dedicated {handle.path}: {e}")
             self._dedicated.clear()
         log.info("[EngineRegistry] All engines shut down")
-    
+
     def get_loaded_engines(self) -> Dict[str, int]:
         """Get dict of loaded engine paths -> ref counts (for debugging)."""
         with self._lock:
@@ -829,4 +832,3 @@ __all__ = [
     "sanitize_detail",
     "sanitize_reason_code",
 ]
-

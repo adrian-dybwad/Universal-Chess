@@ -11,7 +11,6 @@ Why these tests exist: handle_char is the bridge that lets a real keyboard fill
 the WiFi password field. How a regression manifests is documented per-test.
 """
 
-
 from PIL import Image, ImageChops
 
 from universalchess.epaper.keyboard import KeyboardWidget
@@ -31,8 +30,9 @@ def _canvases_differ(first: Image.Image, second: Image.Image) -> bool:
 
 
 def _make_widget(max_length: int = 64):
-    return KeyboardWidget(update_callback=lambda full, immediate: None,
-                          title="Test", max_length=max_length)
+    return KeyboardWidget(
+        update_callback=lambda full, immediate: None, title="Test", max_length=max_length
+    )
 
 
 def test_handle_char_appends_and_updates_display(mock_controller):

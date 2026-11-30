@@ -242,4 +242,3 @@ def test_sync_move_count_pops_to_remaining_including_opening(patched_board):
     mgr2 = _manager(OPENING_UCI)
     assert mgr2.sync_move_count(0) == 3
     assert [m.uci() for m in mgr2.chess_board.move_stack] == []
-

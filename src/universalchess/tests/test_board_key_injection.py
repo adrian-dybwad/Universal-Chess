@@ -46,6 +46,7 @@ def _drain(q):
 # SyncCentaur.inject_key (controller boundary)
 # ---------------------------------------------------------------------------
 
+
 def test_short_press_enqueues_down_then_up(controller):
     """A short press must enqueue exactly [DOWN, UP] in that order.
 
@@ -129,6 +130,7 @@ def test_controller_inject_key_rejects_non_injectable(controller, name):
 # ---------------------------------------------------------------------------
 # board.inject_key (IPC wrapper the main process calls)
 # ---------------------------------------------------------------------------
+
 
 class _FakeController:
     """Records (name, long_press) so wrapper delegation can be asserted."""

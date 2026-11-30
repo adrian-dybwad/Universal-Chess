@@ -1,5 +1,4 @@
-"""
-Game analysis widget displaying evaluation score and history graph.
+"""Game analysis widget displaying evaluation score and history graph.
 
 Observes AnalysisState and renders the current score, annotation, and history
 graph. The played-move scoresheet is a separate widget
@@ -33,6 +32,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -64,20 +64,20 @@ def localize_quality_word(word: str) -> str:
 
 class GameAnalysisWidget(Widget):
     """Widget displaying chess game analysis with a quality bar and split layout.
-    
+
     Observes AnalysisState and updates display when score or history changes.
-    
+
     Layout (see the module docstring for details):
     - Top quality bar (full width): last move's quality word + accuracy %,
       filled in the last mover's colour.
     - Left column (44px): opponent accuracy %, score, bottom-player accuracy %.
     - Right column (82px): history graph, shortened to sit below the bar.
     """
-    
+
     # Default position: below the chess clock widget
     DEFAULT_Y = 216
     DEFAULT_HEIGHT = 80
-    
+
     # Layout constants
     SCORE_COLUMN_WIDTH = 44  # Score text and running accuracies
     GRAPH_WIDTH = 82  # History graph
@@ -96,12 +96,20 @@ class GameAnalysisWidget(Widget):
     # hugging the border.
     ACCURACY_TOP_GAP = 6
     ACCURACY_BOTTOM_GAP = 8
-    
-    def __init__(self, x: int, y: int, width: int, height: int, update_callback,
-                 bottom_color: str = "black", show_graph: bool = True,
-                 analysis_state: 'AnalysisState' = None):
+
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback,
+        bottom_color: str = "black",
+        show_graph: bool = True,
+        analysis_state: "AnalysisState" = None,
+    ):
         """Initialize the analysis widget.
-        
+
         Args:
             x: X position on display
             y: Y position on display
@@ -111,28 +119,30 @@ class GameAnalysisWidget(Widget):
             bottom_color: Color at bottom of board ("white" or "black")
             show_graph: If True, show the history graph
             analysis_state: AnalysisState to observe. If None, uses singleton.
+
         """
         super().__init__(x, y, width, height, update_callback)
         self.bottom_color = bottom_color
         self._show_graph = show_graph
-        
+
         # Get or use provided analysis state
         if analysis_state is None:
             from universalchess.state.analysis import get_analysis
+
             self._analysis_state = get_analysis()
         else:
             self._analysis_state = analysis_state
-        
+
         # Subscribe to state changes
         self._analysis_state.on_score_change(self._on_score_change)
         self._analysis_state.on_history_change(self._on_history_change)
-    
+
     def cleanup(self) -> None:
         """Unsubscribe from observed state when widget is destroyed."""
         if self._analysis_state:
             self._analysis_state.remove_observer(self._on_score_change)
             self._analysis_state.remove_observer(self._on_history_change)
-    
+
     def _on_score_change(self) -> None:
         """Handle score change from analysis state."""
         self.invalidate_and_update()
@@ -143,14 +153,15 @@ class GameAnalysisWidget(Widget):
 
     def set_show_graph(self, show: bool) -> None:
         """Set whether to show the history graph.
-        
+
         Args:
             show: If True, show the graph; if False, hide it
+
         """
         if self._show_graph != show:
             self._show_graph = show
             self.invalidate_and_update()
-    
+
     def _graph_geometry(self) -> dict:
         """Pixel geometry of the history graph, shared by render and render_red.
 
@@ -165,8 +176,10 @@ class GameAnalysisWidget(Widget):
         graph_bottom = self.height - 4
         chart_y = graph_top + (graph_bottom - graph_top) // 2
         return {
-            "graph_x": graph_x, "graph_right": graph_right,
-            "graph_top": graph_top, "graph_bottom": graph_bottom,
+            "graph_x": graph_x,
+            "graph_right": graph_right,
+            "graph_top": graph_top,
+            "graph_bottom": graph_bottom,
             "chart_y": chart_y,
         }
 
@@ -189,8 +202,7 @@ class GameAnalysisWidget(Widget):
         graph_height = graph_bottom - graph_top
 
         bar_width = self.GRAPH_WIDTH / len(history)
-        if bar_width > 6:
-            bar_width = 6
+        bar_width = min(bar_width, 6)
         # Graph fills its half-height at +/-12 pawns and saturates beyond that.
         # This is a fixed visualization range (kept small so ordinary evals are
         # legible) and is deliberately independent of the larger score-text clamp.
@@ -205,15 +217,15 @@ class GameAnalysisWidget(Widget):
             y1 = max(chart_y, int(y_calc))
             yield (int(bar_offset), y0, int(bar_offset + bar_width), y1, adjusted_score)
             bar_offset += bar_width
-    
+
     def stop(self) -> None:
         """Stop the widget and perform cleanup tasks."""
         self.cleanup()
-    
+
     def __del__(self):
         """Cleanup when widget is destroyed."""
         self.cleanup()
-    
+
     def render(self, sprite: Image.Image) -> None:
         """Render the eval score, quality bar, and history graph."""
         self._render_analysis(sprite)
@@ -230,8 +242,10 @@ class GameAnalysisWidget(Widget):
         history = self._analysis_state.history
         summary = self._analysis_state.accuracy_summary()
 
-        log.debug(f"[GameAnalysisWidget] Rendering: y={self.y}, height={self.height}, "
-                  f"history_len={len(history)}, graph={self._show_graph}")
+        log.debug(
+            f"[GameAnalysisWidget] Rendering: y={self.y}, height={self.height}, "
+            f"history_len={len(history)}, graph={self._show_graph}"
+        )
 
         draw = ImageDraw.Draw(sprite)
         self.draw_background_on_sprite(sprite)
@@ -249,12 +263,21 @@ class GameAnalysisWidget(Widget):
         # below it. Drawn regardless of the bar's fill so the boundary is always
         # visible -- a white (white-move) or blank (no-move) bar would otherwise
         # merge into the graph area with no separating edge.
-        draw.line([(1, self.QUALITY_BAR_HEIGHT + 1),
-                   (self.width - 2, self.QUALITY_BAR_HEIGHT + 1)], fill=0, width=1)
+        draw.line(
+            [(1, self.QUALITY_BAR_HEIGHT + 1), (self.width - 2, self.QUALITY_BAR_HEIGHT + 1)],
+            fill=0,
+            width=1,
+        )
 
         # Vertical separator between the score column and the graph, below the bar
-        draw.line([(self.SCORE_COLUMN_WIDTH, self.QUALITY_BAR_HEIGHT + 2),
-                   (self.SCORE_COLUMN_WIDTH, self.height - 2)], fill=0, width=1)
+        draw.line(
+            [
+                (self.SCORE_COLUMN_WIDTH, self.QUALITY_BAR_HEIGHT + 2),
+                (self.SCORE_COLUMN_WIDTH, self.height - 2),
+            ],
+            fill=0,
+            width=1,
+        )
 
         # === LEFT COLUMN: opponent accuracy, score, bottom-player accuracy ===
         from universalchess.resources import get_font
@@ -265,15 +288,25 @@ class GameAnalysisWidget(Widget):
         accuracy_font = get_font(self.ACCURACY_FONT_SIZE)
         divider_y = self.QUALITY_BAR_HEIGHT + 1
         if top_accuracy is not None:
-            self._draw_column_text(draw, accuracy_font, f"{top_accuracy:.0f}%",
-                                   divider_y + self.ACCURACY_TOP_GAP, anchor="top")
+            self._draw_column_text(
+                draw,
+                accuracy_font,
+                f"{top_accuracy:.0f}%",
+                divider_y + self.ACCURACY_TOP_GAP,
+                anchor="top",
+            )
         if bottom_accuracy is not None:
-            self._draw_column_text(draw, accuracy_font, f"{bottom_accuracy:.0f}%",
-                                   self.height - 1 - self.ACCURACY_BOTTOM_GAP, anchor="bottom")
+            self._draw_column_text(
+                draw,
+                accuracy_font,
+                f"{bottom_accuracy:.0f}%",
+                self.height - 1 - self.ACCURACY_BOTTOM_GAP,
+                anchor="bottom",
+            )
 
         self._draw_column_text_vcentered(
-            draw, get_font(self.SCORE_FONT_SIZE),
-            self._format_score_text(score_value), chart_y)
+            draw, get_font(self.SCORE_FONT_SIZE), self._format_score_text(score_value), chart_y
+        )
 
         # === RIGHT SECTION: history graph ===
         if self._show_graph and len(history) > 0:
@@ -346,7 +379,8 @@ class GameAnalysisWidget(Widget):
         font = get_font(self.QUALITY_WORD_FONT_SIZE)
         x = max(3, (self.width - self._text_width(draw, text, font)) // 2)
         self._draw_text_vcentered(
-            draw, font, text, x, (1 + self.QUALITY_BAR_HEIGHT) / 2, foreground)
+            draw, font, text, x, (1 + self.QUALITY_BAR_HEIGHT) / 2, foreground
+        )
 
     @staticmethod
     def _text_width(draw: ImageDraw.ImageDraw, text: str, font) -> int:
@@ -355,8 +389,9 @@ class GameAnalysisWidget(Widget):
         return bbox[2] - bbox[0]
 
     @staticmethod
-    def _draw_text_vcentered(draw: ImageDraw.ImageDraw, font, text: str,
-                             x: int, y_center: float, fill: int) -> None:
+    def _draw_text_vcentered(
+        draw: ImageDraw.ImageDraw, font, text: str, x: int, y_center: float, fill: int
+    ) -> None:
         """Draw ``text`` left-anchored at ``x`` and vertically centred on ``y_center``."""
         bbox = draw.textbbox((0, 0), text, font=font)
         height = bbox[3] - bbox[1]
@@ -378,8 +413,9 @@ class GameAnalysisWidget(Widget):
         ink_left, ink_width = ink[0], ink[2] - ink[0]
         return (self.SCORE_COLUMN_WIDTH - ink_width) // 2 - ink_left
 
-    def _draw_column_text(self, draw: ImageDraw.ImageDraw, font, text: str, y: int,
-                          anchor: str = "top") -> None:
+    def _draw_column_text(
+        self, draw: ImageDraw.ImageDraw, font, text: str, y: int, anchor: str = "top"
+    ) -> None:
         """Draw ``text`` ink-centred in the score column, vertically anchored at ``y``.
 
         ``anchor`` selects whether ``y`` is the first ink row ("top") or the last
@@ -389,11 +425,11 @@ class GameAnalysisWidget(Widget):
         """
         bbox = draw.textbbox((0, 0), text, font=font)
         ink_reference = bbox[3] - 1 if anchor == "bottom" else bbox[1]
-        draw.text((self._column_pen_x(font, text), y - ink_reference),
-                  text, font=font, fill=0)
+        draw.text((self._column_pen_x(font, text), y - ink_reference), text, font=font, fill=0)
 
-    def _draw_column_text_vcentered(self, draw: ImageDraw.ImageDraw, font, text: str,
-                                    y_center: int) -> None:
+    def _draw_column_text_vcentered(
+        self, draw: ImageDraw.ImageDraw, font, text: str, y_center: int
+    ) -> None:
         """Draw ``text`` ink-centred in the score column, vertically about ``y_center``."""
         bbox = draw.textbbox((0, 0), text, font=font)
         y = y_center - bbox[1] - (bbox[3] - bbox[1]) // 2

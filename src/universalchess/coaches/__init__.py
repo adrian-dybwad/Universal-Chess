@@ -34,10 +34,10 @@ from universalchess.coaches.registry import (
 )
 
 __all__ = [
+    "AUTO",
     "Coach",
     "CoachingSituation",
     "MoveContext",
-    "AUTO",
     "discover_coaches",
     "get_coach",
     "list_coaches",

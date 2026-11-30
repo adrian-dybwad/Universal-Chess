@@ -23,8 +23,14 @@ def _render(icon_name: str):
     img = Image.new("L", (_CANVAS, _CANVAS), 255)
     draw = ImageDraw.Draw(img)
     btn = IconButtonWidget(
-        0, 0, _CANVAS, _CANVAS, lambda *a, **k: None,
-        key="k", label="", icon_name=icon_name,
+        0,
+        0,
+        _CANVAS,
+        _CANVAS,
+        lambda *a, **k: None,
+        key="k",
+        label="",
+        icon_name=icon_name,
     )
     btn._draw_icon(draw, icon_name, _CANVAS // 2, _CANVAS // 2, _ICON_SIZE, selected=False)
     return tuple(img.getdata())

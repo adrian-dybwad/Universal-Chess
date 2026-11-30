@@ -41,6 +41,7 @@ def _wifi_core_module():
     """Return the live connectivity.wifi module from sys.modules (see above)."""
     return importlib.import_module("universalchess.connectivity.wifi")
 
+
 # Mirror test_board_command_endpoints: the app module builds a DB engine against
 # /opt and opens a packaged logo at import time, neither present in a checkout.
 import universalchess.db.uri as _uri  # noqa: E402
@@ -52,7 +53,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -182,7 +183,15 @@ def test_enable_toggles_radio(client, monkeypatch):
     monkeypatch.setattr(info, "enable_wifi", lambda: calls.append("on") or True)
     monkeypatch.setattr(info, "disable_wifi", lambda: calls.append("off") or True)
 
-    client.post("/api/connectivity/wifi/enable", data=json.dumps({"enabled": True}), content_type="application/json")
-    client.post("/api/connectivity/wifi/enable", data=json.dumps({"enabled": False}), content_type="application/json")
+    client.post(
+        "/api/connectivity/wifi/enable",
+        data=json.dumps({"enabled": True}),
+        content_type="application/json",
+    )
+    client.post(
+        "/api/connectivity/wifi/enable",
+        data=json.dumps({"enabled": False}),
+        content_type="application/json",
+    )
 
     assert calls == ["on", "off"]

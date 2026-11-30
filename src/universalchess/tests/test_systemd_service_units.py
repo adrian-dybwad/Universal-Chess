@@ -215,9 +215,7 @@ def test_the_board_service_runtime_directory_is_created_for_the_service_user():
     )
 
 
-@pytest.mark.parametrize(
-    "directive", ["After", "Requires", "Wants", "BindsTo", "Requisite"]
-)
+@pytest.mark.parametrize("directive", ["After", "Requires", "Wants", "BindsTo", "Requisite"])
 def test_board_service_does_not_wait_for_the_network(directive):
     """The board service must not be ordered after, or depend on, the network.
 

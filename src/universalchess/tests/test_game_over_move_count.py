@@ -46,7 +46,10 @@ def test_game_over_widget_stores_fullmoves_not_plies():
     game_state = MagicMock()
     game_state.move_stack = [None] * 67
     widget = GameOverWidget(
-        0, 144, 128, 72,
+        0,
+        144,
+        128,
+        72,
         update_callback=lambda *a, **k: None,
         game_state=game_state,
         led_off_callback=lambda: None,

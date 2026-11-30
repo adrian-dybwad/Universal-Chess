@@ -34,19 +34,22 @@ def test_render_score_change_does_not_request_a_refresh():
     analysis_state.history = []
     analysis_state.score = 1.0
     analysis_state.score_text = "+1.0"
-    analysis_state.accuracy_summary.return_value = AccuracySummary(
-        None, None, None, None, "")
+    analysis_state.accuracy_summary.return_value = AccuracySummary(None, None, None, None, "")
 
     update_callback = MagicMock()
     widget = GameAnalysisWidget(
-        0, 216, 128, 80, update_callback,
+        0,
+        216,
+        128,
+        80,
+        update_callback,
         analysis_state=analysis_state,
     )
 
     img = Image.new("1", (widget.width, widget.height), 255)
-    widget.render(img)              # first render sets the score text to "+1.0"
+    widget.render(img)  # first render sets the score text to "+1.0"
 
-    analysis_state.score = 2.0      # change so the next set_text() actually changes
+    analysis_state.score = 2.0  # change so the next set_text() actually changes
     update_callback.reset_mock()
 
     widget.render(img)

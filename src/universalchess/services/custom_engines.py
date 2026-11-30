@@ -47,8 +47,8 @@ _ENGINE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 _MAX_DISPLAY_NAME = 60
 
 # ELF ``e_machine`` values for the two ARM targets the board runs.
-_EM_ARM = 40         # 0x28  -> 32-bit ARM (armhf)
-_EM_AARCH64 = 183    # 0xB7  -> 64-bit ARM (arm64)
+_EM_ARM = 40  # 0x28  -> 32-bit ARM (armhf)
+_EM_AARCH64 = 183  # 0xB7  -> 64-bit ARM (arm64)
 _ELF_ARCH_BY_MACHINE = {_EM_AARCH64: "arm64", _EM_ARM: "armhf"}
 
 # Bytes read to classify a file: the ELF header fields used live in the first 20.
@@ -120,10 +120,7 @@ def validate_binary_arch(path, expected_arch) -> Optional[str]:
     if arch is None:
         return "File is not a recognized ARM ELF executable."
     if arch != expected_arch:
-        return (
-            f"Engine binary architecture ({arch}) does not match this device "
-            f"({expected_arch})."
-        )
+        return f"Engine binary architecture ({arch}) does not match this device ({expected_arch})."
     return None
 
 

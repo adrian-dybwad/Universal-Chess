@@ -25,7 +25,9 @@ def forget_cached_answers():
 @pytest.fixture
 def one_available_catalog_engine(monkeypatch):
     """A catalog where only Stockfish is available on this device."""
-    manager = type("Manager", (), {"is_available": staticmethod(lambda name: name == "stockfish")})()
+    manager = type(
+        "Manager", (), {"is_available": staticmethod(lambda name: name == "stockfish")}
+    )()
     monkeypatch.setattr(engine_manager, "get_engine_manager", lambda: manager)
     return manager
 
@@ -35,7 +37,7 @@ def no_custom_engines(monkeypatch):
     """An empty custom-engine store."""
     from universalchess.services import custom_engine_registry
 
-    monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", lambda: [])
+    monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", list)
 
 
 def test_only_engines_this_device_can_run_are_playable(
@@ -51,9 +53,7 @@ def test_only_engines_this_device_can_run_are_playable(
     assert engine_manager.playable_engines() == ["stockfish"]
 
 
-def test_a_custom_engine_with_a_binary_is_playable(
-    one_available_catalog_engine, monkeypatch
-):
+def test_a_custom_engine_with_a_binary_is_playable(one_available_catalog_engine, monkeypatch):
     """An operator-added engine is offered once its binary is present.
 
     Why: custom engines are not in the catalog, so the availability rule that
@@ -120,7 +120,8 @@ def test_strength_sections_always_offer_a_default(monkeypatch):
     from universalchess.services import engine_profiles
 
     monkeypatch.setattr(
-        engine_profiles, "strength_level_choices",
+        engine_profiles,
+        "strength_level_choices",
         lambda path, projection: [{"value": "Profile-a1b2c3", "label": "1400 ELO"}],
     )
 
@@ -206,6 +207,7 @@ def test_an_unprobeable_engine_still_offers_default(monkeypatch):
     picker for a broken engine crashes the menu, or offers rungs that do
     nothing.
     """
+
     def refuse(name):
         raise uci_schema.EngineProbeError("no binary")
 

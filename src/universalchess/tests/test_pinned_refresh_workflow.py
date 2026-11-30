@@ -94,7 +94,11 @@ def build_message(diff):
     """Run the message builder over ``diff`` and return the completed process."""
     return subprocess.run(  # noqa: S603 - test invokes the repo's own script
         ["bash", str(MESSAGE_SCRIPT)],  # noqa: S607
-        input=diff, capture_output=True, text=True, timeout=60, check=False,
+        input=diff,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
 
 

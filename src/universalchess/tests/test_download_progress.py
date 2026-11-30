@@ -34,10 +34,7 @@ _PROGRESS_LINE_50K = "    50K .......... .......... .......... .......... ......
 # wget's closing line, which restates bytes written over the expected total.
 _FILE_ANNOUNCEMENT = "UC_DOWNLOAD_FILE index=3 total=10 name=maia-1300.pb.gz"
 
-_SAVED_LINE = (
-    "2026-08-01 22:34:09 (1.19 MB/s) - '/var/tmp/maia-1100.pb.gz' "
-    "saved [1313193/1313193]"
-)
+_SAVED_LINE = "2026-08-01 22:34:09 (1.19 MB/s) - '/var/tmp/maia-1100.pb.gz' saved [1313193/1313193]"
 
 
 class TestTotalDiscovery:
@@ -106,13 +103,16 @@ class TestByteProgress:
         assert progress.bytes_done == 50 * 1024
         assert progress.fraction == pytest.approx(50 * 1024 / _NET_TOTAL_BYTES)
 
-    @pytest.mark.parametrize(("prefix", "expected_kib"), [
-        ("     0K", 0),
-        ("    50K", 50),
-        ("   500K", 500),
-        ("  1000K", 1000),
-        (" 12500K", 12500),
-    ])
+    @pytest.mark.parametrize(
+        ("prefix", "expected_kib"),
+        [
+            ("     0K", 0),
+            ("    50K", 50),
+            ("   500K", 500),
+            ("  1000K", 1000),
+            (" 12500K", 12500),
+        ],
+    )
     def test_byte_column_parsed_across_its_width(self, prefix, expected_kib):
         """The field is right-aligned and widens as the transfer grows.
 

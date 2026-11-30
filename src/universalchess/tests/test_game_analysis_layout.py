@@ -45,10 +45,22 @@ class _FakeAnalysis:
         pass
 
 
-def _widget(summary, *, bottom_color="white", history=None, score=0.0,
-            is_mate=False, mate_in=None, height=80):
+def _widget(
+    summary,
+    *,
+    bottom_color="white",
+    history=None,
+    score=0.0,
+    is_mate=False,
+    mate_in=None,
+    height=80,
+):
     return GameAnalysisWidget(
-        0, 216, 128, height, _noop,
+        0,
+        216,
+        128,
+        height,
+        _noop,
         bottom_color=bottom_color,
         show_graph=True,
         analysis_state=_FakeAnalysis(summary, history, score, is_mate, mate_in),
@@ -89,7 +101,7 @@ class QualityBarTests(unittest.TestCase):
         # would black out the bar.
         summary = AccuracySummary(80.0, 60.0, 60.0, True, "Blunder")
         black = _black_in(_render(_widget(summary)), self.BAR_BOX)
-        self.assertGreater(black, 0)                       # the word/percent text
+        self.assertGreater(black, 0)  # the word/percent text
         self.assertLess(black, self.BAR_AREA * 0.5)
 
     def test_no_move_leaves_bar_blank(self):
@@ -107,9 +119,9 @@ class QualityBarTests(unittest.TestCase):
         divider_y = GameAnalysisWidget.QUALITY_BAR_HEIGHT + 1
         row = (1, divider_y, 127, divider_y + 1)
         for summary in (
-            AccuracySummary(80.0, 60.0, 60.0, True, "Blunder"),   # white move
+            AccuracySummary(80.0, 60.0, 60.0, True, "Blunder"),  # white move
             AccuracySummary(80.0, 60.0, 60.0, False, "Brilliant"),  # black move
-            AccuracySummary(None, None, None, None, ""),            # no move
+            AccuracySummary(None, None, None, None, ""),  # no move
         ):
             black = _black_in(_render(_widget(summary)), row)
             self.assertGreaterEqual(black, 126 - 2)  # near-full-width line
@@ -154,8 +166,11 @@ class ScoreColumnTests(unittest.TestCase):
 
         # Rows within the score column that contain score ink. Start below the
         # permanent divider line (at BAR_H + 1) so it is not mistaken for score.
-        rows = [y for y in range(self.BAR_H + 2, widget.height - 1)
-                if _black_in(canvas, (2, y, 43, y + 1)) > 0]
+        rows = [
+            y
+            for y in range(self.BAR_H + 2, widget.height - 1)
+            if _black_in(canvas, (2, y, 43, y + 1)) > 0
+        ]
         self.assertTrue(rows, "score drew no ink in the column")
         center = (rows[0] + rows[-1]) / 2
         self.assertLessEqual(abs(center - chart_y), 3)

@@ -61,9 +61,7 @@ def test_overlays_without_clearing_and_removes_after_dismiss(fake_splash):
     manager, promise = _make_manager()
     bound = []
 
-    shown = show_dismissible_splash(
-        manager, "Token needs\nchallenge:read", bind_keys=bound.append
-    )
+    shown = show_dismissible_splash(manager, "Token needs\nchallenge:read", bind_keys=bound.append)
 
     assert shown is True
     manager.clear_widgets.assert_not_called()

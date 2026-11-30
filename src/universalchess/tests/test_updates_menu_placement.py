@@ -45,8 +45,6 @@ def _catalog():
     return load_catalog()
 
 
-
-
 def _registered(function_name):
     """Names registered on the context by a ``_build_*_context`` function.
 
@@ -263,18 +261,24 @@ def test_ready_row_label_names_the_pending_version():
     """
     from universalchess.menus.update_menu import updates_row_state_and_label
 
-    assert updates_row_state_and_label({
-        "has_pending_update": True,
-        "available_version": "2.5.0",
-        "auto_update": False,
-    }) == ("ready", "Ready! v2.5.0")
-    assert updates_row_state_and_label({
-        "has_pending_update": True,
-        "available_version": None,
-        "auto_update": False,
-    }) == ("ready", "Ready!")
-    assert updates_row_state_and_label({
-        "has_pending_update": False,
-        "available_version": "2.5.0",
-        "auto_update": False,
-    }) == ("available", "v2.5.0")
+    assert updates_row_state_and_label(
+        {
+            "has_pending_update": True,
+            "available_version": "2.5.0",
+            "auto_update": False,
+        }
+    ) == ("ready", "Ready! v2.5.0")
+    assert updates_row_state_and_label(
+        {
+            "has_pending_update": True,
+            "available_version": None,
+            "auto_update": False,
+        }
+    ) == ("ready", "Ready!")
+    assert updates_row_state_and_label(
+        {
+            "has_pending_update": False,
+            "available_version": "2.5.0",
+            "auto_update": False,
+        }
+    ) == ("available", "v2.5.0")

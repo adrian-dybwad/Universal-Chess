@@ -252,7 +252,10 @@ def test_download_refuses_non_https_url(tmp_path):
     fetched instead of raising.
     """
     with pytest.raises(ValueError, match="https"):
-        syzygy._default_fetch("http://tablebase.lichess.ovh/tables/standard/3-4-5-wdl/KQvK.rtbw", tmp_path / "KQvK.rtbw")
+        syzygy._default_fetch(
+            "http://tablebase.lichess.ovh/tables/standard/3-4-5-wdl/KQvK.rtbw",
+            tmp_path / "KQvK.rtbw",
+        )
 
 
 def test_start_download_refuses_when_disk_is_short(tmp_path, monkeypatch):

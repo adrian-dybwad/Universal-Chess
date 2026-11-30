@@ -75,9 +75,7 @@ def test_libgpiod_busy_input_enables_pull_down(tmp_path, monkeypatch):
     # How a regression manifests: LineSettings for BUSY has no Bias.PULL_DOWN;
     # Orange Pi with no display is reported as UC8151D.
     _fake_spi_gpio_sysfs(tmp_path, bus=2)
-    monkeypatch.setattr(
-        epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master")
-    )
+    monkeypatch.setattr(epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master"))
     fake_gpiod = MagicMock()
     fake_line = MagicMock()
     monkeypatch.setitem(sys.modules, "gpiod", fake_gpiod)
@@ -105,9 +103,7 @@ def test_libgpiod_module_init_opens_spi_gpio_not_onboard_flash(tmp_path, monkeyp
     # Why: hardware SPI0 is the 16MB NOR. Opening spidev0.0 or SPI 1.0 talks
     # to flash / the Pi SPI0 header. Manifests as SPI.open(0, 0) or (1, 0).
     _fake_spi_gpio_sysfs(tmp_path, bus=2)
-    monkeypatch.setattr(
-        epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master")
-    )
+    monkeypatch.setattr(epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master"))
     fake_gpiod = MagicMock()
     monkeypatch.setitem(sys.modules, "gpiod", fake_gpiod)
     monkeypatch.setitem(sys.modules, "gpiod.line", MagicMock())
@@ -118,17 +114,13 @@ def test_libgpiod_module_init_opens_spi_gpio_not_onboard_flash(tmp_path, monkeyp
     backend.SPI.open.assert_called_once_with(2, 0)
 
 
-def test_libgpiod_module_init_releases_prior_request_before_claiming_again(
-    tmp_path, monkeypatch
-):
+def test_libgpiod_module_init_releases_prior_request_before_claiming_again(tmp_path, monkeypatch):
     # Why: every driver init() calls module_init on the singleton, and the
     # boot probe's second controller calls it again. A second request_lines without releasing
     # raises OSError 16 (EBUSY) and crash-loops the service. Measured on
     # the Orange Pi: lines 76/233/267 stayed consumer=universalchess-epaper.
     _fake_spi_gpio_sysfs(tmp_path, bus=2)
-    monkeypatch.setattr(
-        epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master")
-    )
+    monkeypatch.setattr(epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master"))
     first_request = MagicMock()
     second_request = MagicMock()
     fake_gpiod = MagicMock()
@@ -145,14 +137,10 @@ def test_libgpiod_module_init_releases_prior_request_before_claiming_again(
     assert backend._request is second_request
 
 
-def test_libgpiod_module_init_refuses_when_spi_gpio_overlay_is_missing(
-    tmp_path, monkeypatch
-):
+def test_libgpiod_module_init_refuses_when_spi_gpio_overlay_is_missing(tmp_path, monkeypatch):
     # Why: without spi-gpio there is no Centaur SPI master. Opening any
     # leftover spidev would hit flash. Manifests as SPI.open succeeding.
-    monkeypatch.setattr(
-        epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "empty_spi_master")
-    )
+    monkeypatch.setattr(epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "empty_spi_master"))
     (tmp_path / "empty_spi_master").mkdir()
     profile = profile_for_model(MODEL_ORANGEPI)
     backend = epdconfig.backend_for_profile(profile)

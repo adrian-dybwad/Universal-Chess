@@ -82,6 +82,7 @@ def test_random_chess960_fen_uses_injected_rng_and_returns_number():
     Injecting a deterministic RNG proves the number drives the FEN (so callers
     can persist the number/position) rather than the two being unrelated.
     """
+
     class _FixedRandom:
         def randint(self, low, high):
             assert (low, high) == (0, CHESS960_POSITION_COUNT - 1)
@@ -240,8 +241,8 @@ def test_history_positions_standard_game_matches_replay():
     "current_is_chess960, desired_chess960, game_has_moves, expected",
     [
         # No moves + variant differs -> restart so the board reflects the toggle.
-        (False, True, False, True),   # standard game, 960 switched on
-        (True, False, False, True),   # 960 game, switched back to standard
+        (False, True, False, True),  # standard game, 960 switched on
+        (True, False, False, True),  # 960 game, switched back to standard
         # No moves + variant already matches -> nothing to do.
         (False, False, False, False),
         (True, True, False, False),
@@ -270,9 +271,7 @@ def test_variant_change_requires_restart(
          would flip to True and fail here).
     """
     assert (
-        variant_change_requires_restart(
-            current_is_chess960, desired_chess960, game_has_moves
-        )
+        variant_change_requires_restart(current_is_chess960, desired_chess960, game_has_moves)
         is expected
     )
 

@@ -28,22 +28,38 @@ from universalchess.state.chess_game import ChessGameState
 # windows exist at the default widget height and every pairing (including a lone
 # final white move after an extra move) is exercised.
 RUY_LOPEZ_UCI = [
-    "e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4",
-    "g8f6", "e1g1", "f8e7", "f1e1", "b7b5", "a4b3", "d7d6",
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "b8c6",
+    "f1b5",
+    "a7a6",
+    "b5a4",
+    "g8f6",
+    "e1g1",
+    "f8e7",
+    "f1e1",
+    "b7b5",
+    "a4b3",
+    "d7d6",
 ]
 
 # Figurine strings for the three middle pairs (pairs 2-4), reused across tests.
 PAIRS_2_TO_4 = [
-    (2, "\u2658f3", "\u2658c6"),   # Nf3 / Nc6
-    (3, "\u2657b5", "a6"),          # Bb5 / a6
-    (4, "\u2657a4", "\u2658f6"),   # Ba4 / Nf6
+    (2, "\u2658f3", "\u2658c6"),  # Nf3 / Nc6
+    (3, "\u2657b5", "a6"),  # Bb5 / a6
+    (4, "\u2657a4", "\u2658f6"),  # Ba4 / Nf6
 ]
 
 
 def _widget(game_state, height=80):
     """Build a move-list widget over a real game state. No analysis involved."""
     return MoveListWidget(
-        0, 216, 128, height, lambda full=False, immediate=False: None,
+        0,
+        216,
+        128,
+        height,
+        lambda full=False, immediate=False: None,
         notation="figurine",
         game_state=game_state,
         sprites=None,
@@ -97,15 +113,15 @@ def test_step_selection_wraps_both_ends():
     assert widget.total_selections() == 15
 
     widget.step_selection(-1)
-    assert widget.selection == 14           # wrapped from home to last ply
+    assert widget.selection == 14  # wrapped from home to last ply
     assert widget.selected_ply() == 14
 
     widget.step_selection(1)
-    assert widget.selection == 0            # wrapped from last ply back to home
+    assert widget.selection == 0  # wrapped from last ply back to home
     assert widget.selected_ply() is None
 
     widget.step_selection(1)
-    assert widget.selection == 1            # forward into the first ply
+    assert widget.selection == 1  # forward into the first ply
 
 
 def test_selected_half_move_side_alternates():
@@ -113,9 +129,9 @@ def test_selected_half_move_side_alternates():
     # the highlight lands on the correct half-move cell. Off-by-one parity would
     # box the wrong side.
     widget = _widget(_game(RUY_LOPEZ_UCI))
-    widget.step_selection(1)                # ply 1
+    widget.step_selection(1)  # ply 1
     assert widget.selected_is_white() is True
-    widget.step_selection(1)                # ply 2
+    widget.step_selection(1)  # ply 2
     assert widget.selected_is_white() is False
 
 
@@ -123,8 +139,8 @@ def test_first_ply_window_is_oldest_partial_page():
     # Selecting ply 1 shows the oldest end-anchored window (only the first pair)
     # with the selection on its first row. A wrong window/mapping would show the
     # wrong moves or highlight the wrong row.
-    widget = _widget(_game(RUY_LOPEZ_UCI))   # 7 pairs, 3 rows/page
-    widget.step_selection(1)                 # ply 1
+    widget = _widget(_game(RUY_LOPEZ_UCI))  # 7 pairs, 3 rows/page
+    widget.step_selection(1)  # ply 1
     assert widget.visible_rows() == [(1, "e4", "e5")]
     assert widget.selected_row_index() == 0
 
@@ -135,7 +151,7 @@ def test_middle_ply_window_and_row_index():
     # and the row index within the window.
     widget = _widget(_game(RUY_LOPEZ_UCI))
     for _ in range(7):
-        widget.step_selection(1)             # ply 7
+        widget.step_selection(1)  # ply 7
     assert widget.selected_ply() == 7
     assert widget.visible_rows() == PAIRS_2_TO_4
     assert widget.selected_row_index() == 2
@@ -146,32 +162,32 @@ def test_last_ply_window_fills_space_newest_on_bottom():
     # Selecting the last ply shows a full tail window with the newest move on the
     # bottom row (the "scroll so the last is at the bottom" behavior), and the
     # selection lands on that bottom row's black half-move.
-    widget = _widget(_game(RUY_LOPEZ_UCI))   # 7 pairs, 3 rows/page
-    widget.step_selection(-1)                # last ply (14)
+    widget = _widget(_game(RUY_LOPEZ_UCI))  # 7 pairs, 3 rows/page
+    widget.step_selection(-1)  # last ply (14)
     rows = widget.visible_rows()
-    assert len(rows) == widget._rows_per_page()   # full window: space is filled
+    assert len(rows) == widget._rows_per_page()  # full window: space is filled
     assert rows == [
-        (5, "O-O", "\u2657e7"),        # O-O / Be7
-        (6, "\u2656e1", "b5"),          # Re1 / b5
-        (7, "\u2657b3", "d6"),          # Bb3 / d6 (newest, bottom row)
+        (5, "O-O", "\u2657e7"),  # O-O / Be7
+        (6, "\u2656e1", "b5"),  # Re1 / b5
+        (7, "\u2657b3", "d6"),  # Bb3 / d6 (newest, bottom row)
     ]
     assert widget.selected_row_index() == 2
-    assert widget.selected_is_white() is False    # ply 14 is black's move
+    assert widget.selected_is_white() is False  # ply 14 is black's move
 
 
 def test_view_follows_tail_when_move_played_while_reviewing():
     # While a move is selected, a new move must snap the selection to the newest
     # ply so live play stays visible even if the user had stepped back. Regression:
     # staying on the stale ply would keep coaching an old move during live play.
-    game = _game(RUY_LOPEZ_UCI)              # 7 pairs / 14 plies
+    game = _game(RUY_LOPEZ_UCI)  # 7 pairs / 14 plies
     widget = _widget(game)
-    widget.step_selection(1)                 # review ply 1
+    widget.step_selection(1)  # review ply 1
     assert widget.selected_ply() == 1
 
-    game.push_uci("d1e2")                    # white's 8th move -> ply 15 appears
+    game.push_uci("d1e2")  # white's 8th move -> ply 15 appears
 
     assert widget.num_plies() == 15
-    assert widget.selected_ply() == widget.num_plies()   # snapped to newest ply
+    assert widget.selected_ply() == widget.num_plies()  # snapped to newest ply
     assert widget.visible_rows()[-1] == (8, "\u2655e2", None)  # newest on bottom
 
 
@@ -184,8 +200,8 @@ def test_selection_change_callback_fires_on_stepping():
     seen = []
     widget.set_selection_change_callback(seen.append)
 
-    widget.step_selection(1)   # 0 -> 1
-    widget.step_selection(1)   # 1 -> 2
+    widget.step_selection(1)  # 0 -> 1
+    widget.step_selection(1)  # 1 -> 2
     widget.step_selection(-1)  # 2 -> 1
     assert seen == [1, 2, 1]
 
@@ -212,7 +228,7 @@ def test_select_ply_clamps_beyond_last_move():
     # ply, never selecting a phantom move. 99 is well past the 14 plies present.
     # Regression: an unclamped restore would index a nonexistent move and either
     # blank the coach panel or raise.
-    widget = _widget(_game(RUY_LOPEZ_UCI))   # 14 plies
+    widget = _widget(_game(RUY_LOPEZ_UCI))  # 14 plies
 
     widget.select_ply(99)
 
@@ -254,12 +270,12 @@ def test_selection_change_callback_fires_when_new_game_clamps():
     # hidden behind the coach panel into the new game.
     game = _game(RUY_LOPEZ_UCI)
     widget = _widget(game)
-    widget.step_selection(-1)                # to the last ply
+    widget.step_selection(-1)  # to the last ply
     assert widget.selected_ply() == 14
     seen = []
     widget.set_selection_change_callback(seen.append)
 
-    game.reset()                             # new game -> no plies -> clamp to 0
+    game.reset()  # new game -> no plies -> clamp to 0
     assert widget.selection == 0
     assert seen == [0]
 
@@ -269,10 +285,10 @@ def test_render_selected_move_draws_highlight_without_sprites():
     # ink (falls back to piece letters on the inverted highlight). Guards the
     # figurine fallback and highlight layout end-to-end on a real canvas.
     widget = _widget(_game(RUY_LOPEZ_UCI))
-    widget.step_selection(1)                 # select ply 1
+    widget.step_selection(1)  # select ply 1
     canvas = Image.new("1", (widget.width, widget.height), 255)
     widget.render(canvas)
-    assert canvas.getextrema() == (0, 255)   # at least one black pixel drawn
+    assert canvas.getextrema() == (0, 255)  # at least one black pixel drawn
 
 
 def test_five_rows_fit_the_compact_timed_height():
@@ -286,7 +302,11 @@ def test_five_rows_fit_the_compact_timed_height():
 def _sized_widget(game_state, text_size, height=80):
     """A widget over game_state at a given Display text size."""
     return MoveListWidget(
-        0, 216, 128, height, lambda full=False, immediate=False: None,
+        0,
+        216,
+        128,
+        height,
+        lambda full=False, immediate=False: None,
         notation="figurine",
         game_state=game_state,
         sprites=None,
@@ -308,8 +328,8 @@ def test_text_size_scales_move_list_metrics_default_medium():
 
     small = _sized_widget(_game(RUY_LOPEZ_UCI), "small")
     large = _sized_widget(_game(RUY_LOPEZ_UCI), "large")
-    assert small.MOVE_FONT_SIZE == scale_font(MoveListWidget.MOVE_FONT_SIZE, "small")
-    assert large.MOVE_FONT_SIZE == scale_font(MoveListWidget.MOVE_FONT_SIZE, "large")
+    assert scale_font(MoveListWidget.MOVE_FONT_SIZE, "small") == small.MOVE_FONT_SIZE
+    assert scale_font(MoveListWidget.MOVE_FONT_SIZE, "large") == large.MOVE_FONT_SIZE
     assert small.MOVE_FONT_SIZE < default.MOVE_FONT_SIZE < large.MOVE_FONT_SIZE
 
 
@@ -329,7 +349,11 @@ def test_widget_does_not_depend_on_analysis_state():
     # when analysis is off). MagicMock is unused here on purpose: if the
     # constructor grows an analysis_state argument this call fails.
     widget = MoveListWidget(
-        0, 216, 128, 80, lambda full=False, immediate=False: None,
+        0,
+        216,
+        128,
+        80,
+        lambda full=False, immediate=False: None,
         game_state=_game(RUY_LOPEZ_UCI),
     )
     assert widget.num_plies() == 14

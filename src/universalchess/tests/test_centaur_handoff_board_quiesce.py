@@ -62,7 +62,7 @@ def handoff(monkeypatch):
     calls = []
 
     monkeypatch.setattr(centaur_import, "ensure_factory_marker", lambda: None)
-    monkeypatch.setattr(settings_module.Settings, "read", staticmethod(lambda: {}))
+    monkeypatch.setattr(settings_module.Settings, "read", staticmethod(dict))
 
     def _translate():
         calls.append(LAUNCH_TRANSLATE)
@@ -75,16 +75,14 @@ def handoff(monkeypatch):
     monkeypatch.setattr(board_app, "_run_centaur_translate", _translate)
     monkeypatch.setattr(board_app, "_run_centaur", _direct)
 
-    import universalchess.services as services
+    from universalchess import services
 
     monkeypatch.setattr(
         services, "get_system_service", lambda: _RecordingService(calls), raising=False
     )
 
     def _set_mode(direct: bool):
-        monkeypatch.setattr(
-            power, "centaur_direct_mode_enabled", lambda _read: direct
-        )
+        monkeypatch.setattr(power, "centaur_direct_mode_enabled", lambda _read: direct)
 
     return calls, _set_mode
 

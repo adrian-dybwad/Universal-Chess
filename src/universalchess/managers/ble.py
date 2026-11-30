@@ -21,15 +21,15 @@ Usage:
     def on_data(data, client_type):
         # Process received bytes
         pass
-    
+
     def on_connected(client_type):
         # Handle client connection
         pass
-    
+
     def on_disconnected():
         # Handle client disconnection
         pass
-    
+
     manager = BleManager(
         device_name="DGT PEGASUS",
         on_data_received=on_data,
@@ -56,16 +56,16 @@ from universalchess.paths import BT_ADMIN
 # BlueZ D-Bus Constants
 # ============================================================================
 
-BLUEZ_SERVICE_NAME = 'org.bluez'
-GATT_MANAGER_IFACE = 'org.bluez.GattManager1'
-LE_ADVERTISING_MANAGER_IFACE = 'org.bluez.LEAdvertisingManager1'
-DBUS_OM_IFACE = 'org.freedesktop.DBus.ObjectManager'
-DBUS_PROP_IFACE = 'org.freedesktop.DBus.Properties'
-GATT_SERVICE_IFACE = 'org.bluez.GattService1'
-GATT_CHRC_IFACE = 'org.bluez.GattCharacteristic1'
-LE_ADVERTISEMENT_IFACE = 'org.bluez.LEAdvertisement1'
-AGENT_IFACE = 'org.bluez.Agent1'
-AGENT_MANAGER_IFACE = 'org.bluez.AgentManager1'
+BLUEZ_SERVICE_NAME = "org.bluez"
+GATT_MANAGER_IFACE = "org.bluez.GattManager1"
+LE_ADVERTISING_MANAGER_IFACE = "org.bluez.LEAdvertisingManager1"
+DBUS_OM_IFACE = "org.freedesktop.DBus.ObjectManager"
+DBUS_PROP_IFACE = "org.freedesktop.DBus.Properties"
+GATT_SERVICE_IFACE = "org.bluez.GattService1"
+GATT_CHRC_IFACE = "org.bluez.GattCharacteristic1"
+LE_ADVERTISEMENT_IFACE = "org.bluez.LEAdvertisement1"
+AGENT_IFACE = "org.bluez.Agent1"
+AGENT_MANAGER_IFACE = "org.bluez.AgentManager1"
 
 # ============================================================================
 # BLE UUID Definitions
@@ -97,7 +97,7 @@ MILLENNIUM_UUIDS = {
 NORDIC_UUIDS = {
     "service": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
     "rx": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
-    "tx": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+    "tx": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
 }
 
 # Chessnut Air BLE UUIDs
@@ -125,34 +125,39 @@ CHESSNUT_MANUFACTURER_DATA = bytes.fromhex("4353b953056400003e9751101b00")
 # BleManager Class
 # ============================================================================
 
+
 class BleManager:
     """Manager for BLE GATT services and communication.
-    
+
     Handles D-Bus/BlueZ setup, GATT service registration, and BLE communication
     for Millennium, Pegasus, and Chessnut protocols.
-    
+
     Attributes:
         connected: Whether a BLE client is connected
         client_type: Type of connected client ('millennium', 'pegasus', 'chessnut', or None)
+
     """
-    
+
     # Client type constants
-    CLIENT_MILLENNIUM = 'millennium'
-    CLIENT_PEGASUS = 'pegasus'
-    CLIENT_CHESSNUT = 'chessnut'
-    
-    def __init__(self, device_name: str = "DGT PEGASUS",
-                 on_data_received: Callable[[bytes, str], None] = None,
-                 on_connected: Callable[[str], None] = None,
-                 on_disconnected: Callable[[], None] = None,
-                 relay_mode: bool = False,
-                 on_relay_data: Callable[[bytes], None] = None,
-                 on_display_passkey: Callable[[Optional[str]], None] = None,
-                 on_confirm_pairing: Callable[[Optional[str]], bool] = None,
-                 status_state=None,
-                 adapter_alias: Optional[str] = None):
+    CLIENT_MILLENNIUM = "millennium"
+    CLIENT_PEGASUS = "pegasus"
+    CLIENT_CHESSNUT = "chessnut"
+
+    def __init__(
+        self,
+        device_name: str = "DGT PEGASUS",
+        on_data_received: Callable[[bytes, str], None] = None,
+        on_connected: Callable[[str], None] = None,
+        on_disconnected: Callable[[], None] = None,
+        relay_mode: bool = False,
+        on_relay_data: Callable[[bytes], None] = None,
+        on_display_passkey: Callable[[Optional[str]], None] = None,
+        on_confirm_pairing: Callable[[Optional[str]], bool] = None,
+        status_state=None,
+        adapter_alias: Optional[str] = None,
+    ):
         """Initialize the BLE manager.
-        
+
         Args:
             device_name: Bluetooth device name to advertise
             adapter_alias: Friendly adapter Alias (BlueZ ``Adapter1.Alias``) to
@@ -178,6 +183,7 @@ class BleManager:
                 just-works). Must show the code on the board and block until the
                 user accepts (return True) or declines (return False). When None,
                 such pairings are rejected so no device can pair unprompted.
+
         """
         self.device_name = device_name
         # Friendly adapter Alias; None means "use device_name" (see __init__ doc).
@@ -201,9 +207,10 @@ class BleManager:
             from universalchess.managers.bluetooth_status_state import (
                 get_bluetooth_status_state,
             )
+
             status_state = get_bluetooth_status_state()
         self._status_state = status_state
-        
+
         # Connection state
         self.connected = False
         self.client_type = None
@@ -226,7 +233,7 @@ class BleManager:
         self._nordic_tx = None
         self._chessnut_fen = None
         self._chessnut_op_rx = None
-        
+
         # Shutdown flag
         self._stopping = False
 
@@ -238,7 +245,7 @@ class BleManager:
         self._heal_monitor_stop = threading.Event()
         self._heal_monitor_thread = None
         self._heal_poll_interval_seconds = 5.0
-    
+
     def _notify_connected(self, client_type: str):
         """Notify that a client connected."""
         # Reset other protocol states
@@ -253,7 +260,7 @@ class BleManager:
                 self._millennium_tx.notifying = False
             if self._nordic_tx:
                 self._nordic_tx.notifying = False
-        
+
         self.connected = True
         self.client_type = client_type
         self._ble_ads_paused_while_connected = False
@@ -272,13 +279,11 @@ class BleManager:
 
         snap = self._status_state.to_dict()
         peer = peer_from_connected_devices(snap.get("devices") or [])
-        self._status_state.client_connected(
-            TRANSPORT_BLE, emulator=client_type, peer=peer
-        )
+        self._status_state.client_connected(TRANSPORT_BLE, emulator=client_type, peer=peer)
 
         if self._on_connected:
             self._on_connected(client_type)
-    
+
     def _notify_disconnected(self):
         """Notify that a client disconnected."""
         if not self.connected and self.client_type is None:
@@ -331,9 +336,7 @@ class BleManager:
             return
         snap = self._status_state.to_dict()
         peer = snap.get("peer") or {}
-        remaining = frozenset(
-            d["address"] for d in (snap.get("devices") or []) if d.get("address")
-        )
+        remaining = frozenset(d["address"] for d in (snap.get("devices") or []) if d.get("address"))
         if not should_end_ble_session_after_device_disconnect(
             session_active=self.connected,
             transport=TRANSPORT_BLE if self.connected else None,
@@ -347,59 +350,56 @@ class BleManager:
             "session still active - treating as disconnect"
         )
         self._notify_disconnected()
-    
+
     def _notify_data_received(self, data: bytes, client_type: str):
         """Notify that data was received."""
         if self._on_data_received:
             self._on_data_received(data, client_type)
-        
+
         # Forward to relay if enabled
         if self._relay_mode and self._on_relay_data:
             self._on_relay_data(data)
-    
+
     def send_notification(self, data: bytes):
         """Send data to the connected BLE client.
-        
+
         Routes to the appropriate characteristic based on client_type.
-        
+
         Args:
             data: Data bytes to send
+
         """
         if not self.connected:
             log.debug("[BleManager] send_notification: Not connected, skipping")
             return
-        
+
         if self.client_type == self.CLIENT_MILLENNIUM:
             if self._millennium_tx and self._millennium_tx.notifying:
                 self._millennium_tx.send_notification(data)
-        
+
         elif self.client_type == self.CLIENT_PEGASUS:
             if self._nordic_tx and self._nordic_tx.notifying:
                 self._nordic_tx.send_notification(data)
-        
+
         elif self.client_type == self.CLIENT_CHESSNUT:
             # Route based on data type
             if len(data) > 0 and data[0] == 0x01:
                 # FEN notification
                 if self._chessnut_fen and self._chessnut_fen.notifying:
                     self._chessnut_fen.send_notification(data)
-            else:
-                # Other responses (battery, etc.)
-                if self._chessnut_op_rx and self._chessnut_op_rx.notifying:
-                    self._chessnut_op_rx.send_notification(data)
-    
+            # Other responses (battery, etc.)
+            elif self._chessnut_op_rx and self._chessnut_op_rx.notifying:
+                self._chessnut_op_rx.send_notification(data)
+
     def find_adapter(self):
         """Find the first Bluetooth adapter."""
-        remote_om = dbus.Interface(
-            self._bus.get_object(BLUEZ_SERVICE_NAME, '/'),
-            DBUS_OM_IFACE
-        )
+        remote_om = dbus.Interface(self._bus.get_object(BLUEZ_SERVICE_NAME, "/"), DBUS_OM_IFACE)
         objects = remote_om.GetManagedObjects()
         for o, props in objects.items():
             if GATT_MANAGER_IFACE in props:
                 return o
         return None
-    
+
     @staticmethod
     def _run_bluetooth_management_command(cmd, timeout_seconds: float = 5.0):
         """Run a btmgmt command and kill its whole process group on timeout.
@@ -419,7 +419,8 @@ class BleManager:
         try:
             stdout, stderr = process.communicate(timeout=timeout_seconds)
             return subprocess.CompletedProcess(
-                cmd, process.returncode, stdout=stdout, stderr=stderr)
+                cmd, process.returncode, stdout=stdout, stderr=stderr
+            )
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
@@ -427,7 +428,8 @@ class BleManager:
                 pass
             stdout, stderr = process.communicate()
             raise subprocess.TimeoutExpired(
-                cmd, timeout_seconds, output=stdout, stderr=stderr) from None
+                cmd, timeout_seconds, output=stdout, stderr=stderr
+            ) from None
 
     def configure_adapter_security(self):
         """Configure the controller for connectable LE advertising.
@@ -443,7 +445,7 @@ class BleManager:
         of hanging on a password prompt. The helper bounds each btmgmt call at 5s,
         so allow the whole sequence up to 20s before the outer guard fires.
         """
-        cmd = ['sudo', '-n', BT_ADMIN, 'configure']
+        cmd = ["sudo", "-n", BT_ADMIN, "configure"]
         try:
             result = self._run_bluetooth_management_command(cmd, timeout_seconds=20.0)
             if result.returncode == 0:
@@ -457,14 +459,15 @@ class BleManager:
             log.warning("[BleManager] bt-admin configure timed out")
         except Exception as e:
             log.warning(f"[BleManager] bt-admin configure error: {e}")
-    
+
     def start(self, mainloop: GLib.MainLoop = None):
         """Start the BLE manager.
-        
+
         Sets up D-Bus, registers GATT services, and starts advertising.
-        
+
         Args:
             mainloop: Optional GLib mainloop. If not provided, creates one.
+
         """
         log.info("[BleManager] Starting...")
 
@@ -473,6 +476,7 @@ class BleManager:
         # bring-up from the self-heal marker (written at package install, not per
         # boot); read_status never raises, so a missing/bad marker is harmless.
         from universalchess.managers.bluez_patch_status import read_status
+
         self._status_state.set_stack_status(read_status())
 
         # Begin mirroring bluez self-heal progress into the status so the UI
@@ -487,7 +491,7 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to configure adapter security: {e}", exc_info=True)
             return False
-        
+
         try:
             # Initialize D-Bus
             log.info("[BleManager] Initializing D-Bus...")
@@ -497,12 +501,12 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to initialize D-Bus: {e}", exc_info=True)
             return False
-        
+
         if mainloop:
             self._mainloop = mainloop
         else:
             self._mainloop = GLib.MainLoop()
-        
+
         try:
             # Find adapter
             log.info("[BleManager] Finding Bluetooth adapter...")
@@ -514,21 +518,20 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to find adapter: {e}", exc_info=True)
             return False
-        
+
         try:
             # Configure adapter properties
             log.info("[BleManager] Configuring adapter properties...")
             adapter_props = dbus.Interface(
-                self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
-                DBUS_PROP_IFACE
+                self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter), DBUS_PROP_IFACE
             )
-            
+
             try:
                 adapter_props.Set("org.bluez.Adapter1", "Alias", dbus.String(self._adapter_alias))
                 log.info(f"[BleManager] Adapter Alias set to '{self._adapter_alias}'")
             except dbus.exceptions.DBusException as e:
                 log.warning(f"[BleManager] Could not set Alias: {e}")
-            
+
             try:
                 powered = adapter_props.Get("org.bluez.Adapter1", "Powered")
                 if not powered:
@@ -543,7 +546,7 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to configure adapter properties: {e}", exc_info=True)
             return False
-        
+
         try:
             # Register agent
             log.info("[BleManager] Registering agent...")
@@ -552,7 +555,7 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to register agent: {e}", exc_info=True)
             return False
-        
+
         try:
             # Create and register GATT application
             log.info("[BleManager] Creating GATT application...")
@@ -561,7 +564,7 @@ class BleManager:
         except Exception as e:
             log.error(f"[BleManager] Failed to create GATT application: {e}", exc_info=True)
             return False
-        
+
         try:
             # Register advertisements
             log.info("[BleManager] Registering advertisements...")
@@ -598,6 +601,7 @@ class BleManager:
         Runs on the existing GLib mainloop (the bus is a ``SystemBus`` driven by
         ``DBusGMainLoop``), so callbacks fire on the BLE thread.
         """
+
         def _on_properties_changed(interface, changed, invalidated, path=None):
             if interface == "org.bluez.Adapter1" and "Powered" in changed:
                 self._status_state.set_powered(bool(changed["Powered"]))
@@ -670,8 +674,7 @@ class BleManager:
         object is gone), so the device list always has a label.
         """
         try:
-            props = dbus.Interface(
-                self._bus.get_object(BLUEZ_SERVICE_NAME, path), DBUS_PROP_IFACE)
+            props = dbus.Interface(self._bus.get_object(BLUEZ_SERVICE_NAME, path), DBUS_PROP_IFACE)
             name = props.Get("org.bluez.Device1", "Name")
             return str(name)
         except Exception:  # noqa: BLE001
@@ -708,7 +711,9 @@ class BleManager:
 
         Returns:
             The started daemon thread (exposed for diagnostics and tests).
+
         """
+
         def _bring_up() -> None:
             log.info("[BleManager] Async setup thread starting...")
             try:
@@ -763,7 +768,7 @@ class BleManager:
         self._stopping = True
         # Stop the self-heal progress poll so it does not outlive the manager.
         self._heal_monitor_stop.set()
-        
+
         # Quit mainloop FIRST to stop processing events
         log.info("[BleManager] Quitting mainloop...")
         if self._mainloop:
@@ -774,32 +779,31 @@ class BleManager:
                 log.error(f"[BleManager] Error quitting mainloop: {e}")
         else:
             log.info("[BleManager] No mainloop to quit")
-        
+
         # Unregister advertisements (with timeout to avoid blocking)
         log.info("[BleManager] Unregistering advertisements...")
         try:
             if self._adapter:
                 le_adv_manager = dbus.Interface(
                     self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
-                    LE_ADVERTISING_MANAGER_IFACE
+                    LE_ADVERTISING_MANAGER_IFACE,
                 )
                 for i, adv in enumerate(self._advertisements):
                     try:
-                        log.info(f"[BleManager] Unregistering advertisement {i+1}/{len(self._advertisements)}...")
-                        le_adv_manager.UnregisterAdvertisement(
-                            adv.get_path(),
-                            timeout=1.0
+                        log.info(
+                            f"[BleManager] Unregistering advertisement {i + 1}/{len(self._advertisements)}..."
                         )
-                        log.info(f"[BleManager] Advertisement {i+1} unregistered")
+                        le_adv_manager.UnregisterAdvertisement(adv.get_path(), timeout=1.0)
+                        log.info(f"[BleManager] Advertisement {i + 1} unregistered")
                     except Exception as e:
-                        log.error(f"[BleManager] Error unregistering advertisement {i+1}: {e}")
+                        log.error(f"[BleManager] Error unregistering advertisement {i + 1}: {e}")
             else:
                 log.info("[BleManager] No adapter, skipping advertisement unregister")
         except Exception as e:
             log.error(f"[BleManager] Error unregistering advertisements: {e}", exc_info=True)
-        
+
         log.info("[BleManager] Stopped")
-    
+
     def begin_keyboard_pairing(self):
         """Mark a user-initiated keyboard pairing as active.
 
@@ -831,70 +835,71 @@ class BleManager:
             on_confirm_pairing=self._on_confirm_pairing,
             is_keyboard_pairing_active=self._keyboard_pairing_active.is_set,
         )
-        
+
         agent_manager = dbus.Interface(
-            self._bus.get_object(BLUEZ_SERVICE_NAME, '/org/bluez'),
-            AGENT_MANAGER_IFACE
+            self._bus.get_object(BLUEZ_SERVICE_NAME, "/org/bluez"), AGENT_MANAGER_IFACE
         )
-        
+
         try:
             agent_manager.RegisterAgent(self._agent.AGENT_PATH, self._agent.CAPABILITY)
             agent_manager.RequestDefaultAgent(self._agent.AGENT_PATH)
             log.info("[BleManager] Agent registered")
         except dbus.exceptions.DBusException as e:
             log.warning(f"[BleManager] Could not register agent: {e}")
-    
+
     def _create_gatt_application(self):
         """Create and register the GATT application with all services."""
         self._app = _Application(self._bus)
-        
+
         # Create services (pass self for callbacks)
         service_index = 0
-        
+
         # Device Information Service
         self._app.add_service(_DeviceInfoService(self._bus, service_index))
         service_index += 1
-        
+
         # Millennium Service
         millennium_service = _MillenniumService(self._bus, service_index, self)
         self._app.add_service(millennium_service)
         self._millennium_tx = millennium_service.tx_char
         service_index += 1
-        
+
         # Nordic UART Service (Pegasus)
         nordic_service = _NordicUARTService(self._bus, service_index, self)
         self._app.add_service(nordic_service)
         self._nordic_tx = nordic_service.tx_char
         service_index += 1
-        
+
         # Chessnut Services
         fen_service = _ChessnutFENService(self._bus, service_index, self)
         self._app.add_service(fen_service)
         self._chessnut_fen = fen_service.fen_char
         service_index += 1
-        
+
         op_service = _ChessnutOperationService(self._bus, service_index, self)
         self._app.add_service(op_service)
         self._chessnut_op_rx = op_service.op_rx_char
         service_index += 1
-        
+
         self._app.add_service(_ChessnutUnknownService(self._bus, service_index))
         service_index += 1
-        
+
         self._app.add_service(_ChessnutOTAService(self._bus, service_index))
-        
+
         # Register with BlueZ
         gatt_manager = dbus.Interface(
-            self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
-            GATT_MANAGER_IFACE
+            self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter), GATT_MANAGER_IFACE
         )
-        
+
         gatt_manager.RegisterApplication(
-            self._app.get_path(), {},
+            self._app.get_path(),
+            {},
             reply_handler=lambda: log.info("[BleManager] GATT application registered"),
-            error_handler=lambda e: log.error(f"[BleManager] Failed to register GATT application: {e}")
+            error_handler=lambda e: log.error(
+                f"[BleManager] Failed to register GATT application: {e}"
+            ),
         )
-    
+
     def get_advertisement_status(self) -> dict:
         """Return the current BLE advertisement registration status.
 
@@ -922,28 +927,24 @@ class BleManager:
     def _register_advertisements(self):
         """Register BLE advertisements for all protocols."""
         le_adv_manager = dbus.Interface(
-            self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
-            LE_ADVERTISING_MANAGER_IFACE
+            self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter), LE_ADVERTISING_MANAGER_IFACE
         )
-        
+
         # Advertisement 1: DGT PEGASUS with Nordic UUID
-        adv1 = _Advertisement(
-            self._bus, 0, "DGT PEGASUS",
-            service_uuids=[NORDIC_UUIDS["service"]]
-        )
+        adv1 = _Advertisement(self._bus, 0, "DGT PEGASUS", service_uuids=[NORDIC_UUIDS["service"]])
         self._advertisements.append(adv1)
-        
+
         # Advertisement 2: Chessnut Air with ManufacturerData
         adv2 = _Advertisement(
-            self._bus, 1, "Chessnut Air",
-            manufacturer_data={CHESSNUT_MANUFACTURER_ID: CHESSNUT_MANUFACTURER_DATA}
+            self._bus,
+            1,
+            "Chessnut Air",
+            manufacturer_data={CHESSNUT_MANUFACTURER_ID: CHESSNUT_MANUFACTURER_DATA},
         )
         self._advertisements.append(adv2)
-        
+
         # Advertisement 3: MILLENNIUM CHESS
-        adv3 = _Advertisement(
-            self._bus, 2, "MILLENNIUM CHESS"
-        )
+        adv3 = _Advertisement(self._bus, 2, "MILLENNIUM CHESS")
         self._advertisements.append(adv3)
 
         # Reset counters and publish a pending baseline (failed == 0 -> ok) so a
@@ -956,9 +957,10 @@ class BleManager:
         # Register all advertisements
         for i, adv in enumerate(self._advertisements, 1):
             le_adv_manager.RegisterAdvertisement(
-                adv.get_path(), {},
+                adv.get_path(),
+                {},
                 reply_handler=lambda idx=i: self._on_advertisement_registered(idx),
-                error_handler=lambda e, idx=i: self._on_advertisement_failed(idx, e)
+                error_handler=lambda e, idx=i: self._on_advertisement_failed(idx, e),
             )
 
 
@@ -966,8 +968,10 @@ class BleManager:
 # Internal D-Bus Classes
 # ============================================================================
 
+
 class _Rejected(dbus.DBusException):
     """Raised/returned to BlueZ to refuse a pairing the user did not approve."""
+
     _dbus_error_name = "org.bluez.Error.Rejected"
 
 
@@ -994,8 +998,9 @@ class _PairingAgent(dbus.service.Object):
     AGENT_PATH = "/org/bluez/universal_agent"
     CAPABILITY = "KeyboardDisplay"
 
-    def __init__(self, bus, on_display_passkey=None, on_confirm_pairing=None,
-                 is_keyboard_pairing_active=None):
+    def __init__(
+        self, bus, on_display_passkey=None, on_confirm_pairing=None, is_keyboard_pairing_active=None
+    ):
         self.bus = bus
         self._on_display_passkey = on_display_passkey
         self._on_confirm_pairing = on_confirm_pairing
@@ -1003,8 +1008,7 @@ class _PairingAgent(dbus.service.Object):
         # the user explicitly started; such pairings auto-accept (see
         # _confirm_async). Defaults to "never" so incoming pairings always
         # require the on-board confirmation gate.
-        self._is_keyboard_pairing_active = (
-            is_keyboard_pairing_active or (lambda: False))
+        self._is_keyboard_pairing_active = is_keyboard_pairing_active or (lambda: False)
         dbus.service.Object.__init__(self, bus, self.AGENT_PATH)
 
     def _confirm_async(self, passkey, reply, error):
@@ -1024,21 +1028,22 @@ class _PairingAgent(dbus.service.Object):
 
         def worker():
             run_pairing_confirmation(
-                self._on_confirm_pairing, passkey,
+                self._on_confirm_pairing,
+                passkey,
                 accept=reply,
                 reject=lambda: error(_Rejected("Pairing rejected on board")),
                 log=log,
                 auto_accept=auto_accept,
             )
 
-        threading.Thread(target=worker, daemon=True,
-                         name="bt-pair-confirm").start()
+        threading.Thread(target=worker, daemon=True, name="bt-pair-confirm").start()
 
     def _show_passkey(self, passkey) -> None:
         """Forward a passkey to the display callback, formatted for the user."""
         if self._on_display_passkey is None:
             return
         from universalchess.managers.bt_keyboard import format_passkey
+
         try:
             self._on_display_passkey(format_passkey(int(passkey)))
         except Exception as e:  # noqa: BLE001 - display must not break pairing
@@ -1053,33 +1058,34 @@ class _PairingAgent(dbus.service.Object):
         except Exception as e:  # noqa: BLE001
             log.error(f"[BleManager] Failed to clear passkey display: {e}")
 
-    @dbus.service.method(AGENT_IFACE, in_signature='', out_signature='')
+    @dbus.service.method(AGENT_IFACE, in_signature="", out_signature="")
     def Release(self):
         log.info("[BleManager] Agent released")
         self._clear_passkey()
 
-    @dbus.service.method(AGENT_IFACE, in_signature='os', out_signature='')
+    @dbus.service.method(AGENT_IFACE, in_signature="os", out_signature="")
     def AuthorizeService(self, device, uuid):
         log.info(f"[BleManager] AuthorizeService: {device} -> {uuid}")
 
-    @dbus.service.method(AGENT_IFACE, in_signature='o', out_signature='s')
+    @dbus.service.method(AGENT_IFACE, in_signature="o", out_signature="s")
     def RequestPinCode(self, device):
         # Legacy pairing: no PIN required.
         return ""
 
-    @dbus.service.method(AGENT_IFACE, in_signature='o', out_signature='u')
+    @dbus.service.method(AGENT_IFACE, in_signature="o", out_signature="u")
     def RequestPasskey(self, device):
         # Only reached if the peer expects us to *input* a passkey, which does
         # not apply to a keyboard peer (it inputs, we display). Return 0.
         return dbus.UInt32(0)
 
-    @dbus.service.method(AGENT_IFACE, in_signature='ouq', out_signature='')
+    @dbus.service.method(AGENT_IFACE, in_signature="ouq", out_signature="")
     def DisplayPasskey(self, device, passkey, entered):
-        log.info(f"[BleManager] DisplayPasskey for {device}: {int(passkey):06d} "
-                 f"(entered={entered})")
+        log.info(
+            f"[BleManager] DisplayPasskey for {device}: {int(passkey):06d} (entered={entered})"
+        )
         self._show_passkey(passkey)
 
-    @dbus.service.method(AGENT_IFACE, in_signature='os', out_signature='')
+    @dbus.service.method(AGENT_IFACE, in_signature="os", out_signature="")
     def DisplayPinCode(self, device, pincode):
         log.info(f"[BleManager] DisplayPinCode for {device}: {pincode}")
         if self._on_display_passkey is not None:
@@ -1088,27 +1094,31 @@ class _PairingAgent(dbus.service.Object):
             except Exception as e:  # noqa: BLE001
                 log.error(f"[BleManager] Failed to display PIN: {e}")
 
-    @dbus.service.method(AGENT_IFACE, in_signature='ou', out_signature='',
-                         async_callbacks=('reply', 'error'))
+    @dbus.service.method(
+        AGENT_IFACE, in_signature="ou", out_signature="", async_callbacks=("reply", "error")
+    )
     def RequestConfirmation(self, device, passkey, reply, error):
         # Numeric comparison (e.g. iPhone): show the 6-digit code on the board
         # and require the user to accept before the bond completes.
         from universalchess.managers.bt_keyboard import format_passkey
+
         code = format_passkey(int(passkey))
-        log.info(f"[BleManager] RequestConfirmation for {device}: {code} "
-                 f"- awaiting on-board confirmation")
+        log.info(
+            f"[BleManager] RequestConfirmation for {device}: {code} "
+            f"- awaiting on-board confirmation"
+        )
         self._confirm_async(code, reply, error)
 
-    @dbus.service.method(AGENT_IFACE, in_signature='o', out_signature='',
-                         async_callbacks=('reply', 'error'))
+    @dbus.service.method(
+        AGENT_IFACE, in_signature="o", out_signature="", async_callbacks=("reply", "error")
+    )
     def RequestAuthorization(self, device, reply, error):
         # Just-works pairing (no code): still require explicit acceptance on the
         # board so an unknown device cannot pair unprompted.
-        log.info(f"[BleManager] RequestAuthorization for {device} "
-                 f"- awaiting on-board confirmation")
+        log.info(f"[BleManager] RequestAuthorization for {device} - awaiting on-board confirmation")
         self._confirm_async(None, reply, error)
 
-    @dbus.service.method(AGENT_IFACE, in_signature='', out_signature='')
+    @dbus.service.method(AGENT_IFACE, in_signature="", out_signature="")
     def Cancel(self):
         log.info("[BleManager] Pairing cancelled")
         self._clear_passkey()
@@ -1116,48 +1126,50 @@ class _PairingAgent(dbus.service.Object):
 
 class _Advertisement(dbus.service.Object):
     """BLE Advertisement."""
-    
-    PATH_BASE = '/org/bluez/universal/advertisement'
-    
+
+    PATH_BASE = "/org/bluez/universal/advertisement"
+
     def __init__(self, bus, index, name, service_uuids=None, manufacturer_data=None):
         self.path = self.PATH_BASE + str(index)
         self.bus = bus
-        self.ad_type = 'peripheral'
+        self.ad_type = "peripheral"
         self.local_name = name
         self.service_uuids = service_uuids or []
         self.manufacturer_data = manufacturer_data
         dbus.service.Object.__init__(self, bus, self.path)
-    
+
     def get_properties(self):
         properties = {
-            'Type': self.ad_type,
-            'LocalName': dbus.String(self.local_name),
-            'IncludeTxPower': dbus.Boolean(True),
+            "Type": self.ad_type,
+            "LocalName": dbus.String(self.local_name),
+            "IncludeTxPower": dbus.Boolean(True),
         }
-        
+
         if self.service_uuids:
-            properties['ServiceUUIDs'] = dbus.Array(self.service_uuids, signature='s')
-        
+            properties["ServiceUUIDs"] = dbus.Array(self.service_uuids, signature="s")
+
         if self.manufacturer_data:
             mfr_dict = {}
             for company_id, data in self.manufacturer_data.items():
-                mfr_dict[dbus.UInt16(company_id)] = dbus.Array([dbus.Byte(b) for b in data], signature='y')
-            properties['ManufacturerData'] = dbus.Dictionary(mfr_dict, signature='qv')
-        
+                mfr_dict[dbus.UInt16(company_id)] = dbus.Array(
+                    [dbus.Byte(b) for b in data], signature="y"
+                )
+            properties["ManufacturerData"] = dbus.Dictionary(mfr_dict, signature="qv")
+
         return {LE_ADVERTISEMENT_IFACE: properties}
-    
+
     def get_path(self):
         return dbus.ObjectPath(self.path)
-    
-    @dbus.service.method(DBUS_PROP_IFACE, in_signature='s', out_signature='a{sv}')
+
+    @dbus.service.method(DBUS_PROP_IFACE, in_signature="s", out_signature="a{sv}")
     def GetAll(self, interface):
         if interface != LE_ADVERTISEMENT_IFACE:
             raise dbus.exceptions.DBusException(
-                'org.bluez.Error.InvalidArguments',
-                'Invalid interface: ' + interface)
+                "org.bluez.Error.InvalidArguments", "Invalid interface: " + interface
+            )
         return self.get_properties()[LE_ADVERTISEMENT_IFACE]
-    
-    @dbus.service.method(LE_ADVERTISEMENT_IFACE, in_signature='', out_signature='')
+
+    @dbus.service.method(LE_ADVERTISEMENT_IFACE, in_signature="", out_signature="")
     def Release(self):
         log.info(f"[BleManager] Advertisement released: {self.path}")
         # BlueZ dropped this advert (e.g. controller reset); reflect it live so
@@ -1166,6 +1178,7 @@ class _Advertisement(dbus.service.Object):
             from universalchess.managers.bluetooth_status_state import (
                 get_bluetooth_status_state,
             )
+
             get_bluetooth_status_state().advertisement_released()
         except Exception as e:  # noqa: BLE001 - status reporting must not break BLE
             log.debug(f"[BleManager] Failed to record advert release: {e}")
@@ -1173,19 +1186,19 @@ class _Advertisement(dbus.service.Object):
 
 class _Application(dbus.service.Object):
     """GATT Application container."""
-    
+
     def __init__(self, bus):
-        self.path = '/org/bluez/universal'
+        self.path = "/org/bluez/universal"
         self.services = []
         dbus.service.Object.__init__(self, bus, self.path)
-    
+
     def get_path(self):
         return dbus.ObjectPath(self.path)
-    
+
     def add_service(self, service):
         self.services.append(service)
-    
-    @dbus.service.method(DBUS_OM_IFACE, out_signature='a{oa{sa{sv}}}')
+
+    @dbus.service.method(DBUS_OM_IFACE, out_signature="a{oa{sa{sv}}}")
     def GetManagedObjects(self):
         response = {}
         for service in self.services:
@@ -1198,9 +1211,9 @@ class _Application(dbus.service.Object):
 
 class _Service(dbus.service.Object):
     """GATT Service base class."""
-    
-    PATH_BASE = '/org/bluez/universal/service'
-    
+
+    PATH_BASE = "/org/bluez/universal/service"
+
     def __init__(self, bus, index, uuid, primary):
         self.path = self.PATH_BASE + str(index)
         self.bus = bus
@@ -1208,191 +1221,205 @@ class _Service(dbus.service.Object):
         self.primary = primary
         self.characteristics = []
         dbus.service.Object.__init__(self, bus, self.path)
-    
+
     def get_properties(self):
         return {
             GATT_SERVICE_IFACE: {
-                'UUID': self.uuid,
-                'Primary': self.primary,
-                'Characteristics': dbus.Array(
-                    self.get_characteristic_paths(),
-                    signature='o')
+                "UUID": self.uuid,
+                "Primary": self.primary,
+                "Characteristics": dbus.Array(self.get_characteristic_paths(), signature="o"),
             }
         }
-    
+
     def get_path(self):
         return dbus.ObjectPath(self.path)
-    
+
     def add_characteristic(self, characteristic):
         self.characteristics.append(characteristic)
-    
+
     def get_characteristic_paths(self):
         return [chrc.get_path() for chrc in self.characteristics]
-    
+
     def get_characteristics(self):
         return self.characteristics
 
 
 class _Characteristic(dbus.service.Object):
     """GATT Characteristic base class."""
-    
+
     def __init__(self, bus, index, uuid, flags, service):
-        self.path = service.path + '/char' + str(index)
+        self.path = service.path + "/char" + str(index)
         self.bus = bus
         self.uuid = uuid
         self.service = service
         self.flags = flags
         self.notifying = False
         dbus.service.Object.__init__(self, bus, self.path)
-    
+
     def get_properties(self):
         return {
             GATT_CHRC_IFACE: {
-                'Service': self.service.get_path(),
-                'UUID': self.uuid,
-                'Flags': self.flags,
+                "Service": self.service.get_path(),
+                "UUID": self.uuid,
+                "Flags": self.flags,
             }
         }
-    
+
     def get_path(self):
         return dbus.ObjectPath(self.path)
-    
-    @dbus.service.method(DBUS_PROP_IFACE, in_signature='s', out_signature='a{sv}')
+
+    @dbus.service.method(DBUS_PROP_IFACE, in_signature="s", out_signature="a{sv}")
     def GetAll(self, interface):
         if interface != GATT_CHRC_IFACE:
             raise dbus.exceptions.DBusException(
-                'org.bluez.Error.InvalidArguments',
-                'Invalid interface: ' + interface)
+                "org.bluez.Error.InvalidArguments", "Invalid interface: " + interface
+            )
         return self.get_properties()[GATT_CHRC_IFACE]
-    
-    @dbus.service.method(GATT_CHRC_IFACE, in_signature='a{sv}', out_signature='ay')
+
+    @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
     def ReadValue(self, options):
         return []
-    
-    @dbus.service.method(GATT_CHRC_IFACE, in_signature='aya{sv}')
+
+    @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
     def WriteValue(self, value, options):
         pass
-    
+
     @dbus.service.method(GATT_CHRC_IFACE)
     def StartNotify(self):
         self.notifying = True
-    
+
     @dbus.service.method(GATT_CHRC_IFACE)
     def StopNotify(self):
         self.notifying = False
-    
-    @dbus.service.signal(DBUS_PROP_IFACE, signature='sa{sv}as')
+
+    @dbus.service.signal(DBUS_PROP_IFACE, signature="sa{sv}as")
     def PropertiesChanged(self, interface, changed, invalidated):
         pass
-    
+
     def send_notification(self, data):
         """Send notification with data."""
         if not self.notifying:
             return
-        value = dbus.Array([dbus.Byte(b) for b in data], signature='y')
-        self.PropertiesChanged(GATT_CHRC_IFACE, {'Value': value}, [])
+        value = dbus.Array([dbus.Byte(b) for b in data], signature="y")
+        self.PropertiesChanged(GATT_CHRC_IFACE, {"Value": value}, [])
 
 
 class _ReadOnlyCharacteristic(_Characteristic):
     """Simple read-only characteristic with static value."""
-    
+
     def __init__(self, bus, index, uuid, service, value):
-        _Characteristic.__init__(self, bus, index, uuid, ['read'], service)
+        _Characteristic.__init__(self, bus, index, uuid, ["read"], service)
         if isinstance(value, str):
             self.value = [dbus.Byte(ord(c)) for c in value]
         else:
             self.value = [dbus.Byte(b) for b in value]
-    
+
     def ReadValue(self, options):
-        return dbus.Array(self.value, signature='y')
+        return dbus.Array(self.value, signature="y")
 
 
 # ============================================================================
 # Device Information Service
 # ============================================================================
 
+
 class _DeviceInfoService(_Service):
     """Device Information Service (0x180A)."""
-    
+
     def __init__(self, bus, index):
         _Service.__init__(self, bus, index, DEVICE_INFO_SERVICE_UUID, True)
-        
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 0, MANUFACTURER_NAME_UUID, self, "MCHP"))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 1, MODEL_NUMBER_UUID, self, "BT5056"))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 2, SERIAL_NUMBER_UUID, self, "3481F4ED7834"))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 3, HARDWARE_REV_UUID, self, "5056_SPP     "))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 4, FIRMWARE_REV_UUID, self, "2220013"))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 5, SOFTWARE_REV_UUID, self, "0000"))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 6, SYSTEM_ID_UUID, self, bytes.fromhex("0000000000000000")))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 7, IEEE_REGULATORY_UUID, self, bytes.fromhex("0001000400000000")))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 8, PNP_ID_UUID, self, bytes([0x01, 0x0D, 0x00, 0x00, 0x00, 0x01, 0x00])))
+
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(bus, 0, MANUFACTURER_NAME_UUID, self, "MCHP")
+        )
+        self.add_characteristic(_ReadOnlyCharacteristic(bus, 1, MODEL_NUMBER_UUID, self, "BT5056"))
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(bus, 2, SERIAL_NUMBER_UUID, self, "3481F4ED7834")
+        )
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(bus, 3, HARDWARE_REV_UUID, self, "5056_SPP     ")
+        )
+        self.add_characteristic(_ReadOnlyCharacteristic(bus, 4, FIRMWARE_REV_UUID, self, "2220013"))
+        self.add_characteristic(_ReadOnlyCharacteristic(bus, 5, SOFTWARE_REV_UUID, self, "0000"))
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(bus, 6, SYSTEM_ID_UUID, self, bytes.fromhex("0000000000000000"))
+        )
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(
+                bus, 7, IEEE_REGULATORY_UUID, self, bytes.fromhex("0001000400000000")
+            )
+        )
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(
+                bus, 8, PNP_ID_UUID, self, bytes([0x01, 0x0D, 0x00, 0x00, 0x00, 0x01, 0x00])
+            )
+        )
 
 
 # ============================================================================
 # Millennium Service
 # ============================================================================
 
+
 class _MillenniumTXCharacteristic(_Characteristic):
     """Millennium TX characteristic - sends data to client."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, MILLENNIUM_UUIDS["tx"],
-                                 ['read', 'write', 'write-without-response', 'notify'], service)
+        _Characteristic.__init__(
+            self,
+            bus,
+            index,
+            MILLENNIUM_UUIDS["tx"],
+            ["read", "write", "write-without-response", "notify"],
+            service,
+        )
         self._manager = manager
         self._cached_value = bytearray([0])
-    
+
     def ReadValue(self, options):
         if not self._manager.connected:
             self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
-        return dbus.Array([dbus.Byte(b) for b in self._cached_value], signature='y')
-    
+        return dbus.Array([dbus.Byte(b) for b in self._cached_value], signature="y")
+
     def WriteValue(self, value, options):
         pass
-    
+
     def StartNotify(self):
         log.info("[BleManager] Millennium TX StartNotify - client subscribing")
         self.notifying = True
         self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
-    
+
     def StopNotify(self):
         if not self.notifying:
             return
         log.info("[BleManager] Millennium client disconnected")
         self.notifying = False
         self._manager._notify_disconnected()
-    
+
     def send_notification(self, data):
         if not self.notifying:
             return
         self._cached_value = bytearray(data)
-        value = dbus.Array([dbus.Byte(b) for b in data], signature='y')
-        self.PropertiesChanged(GATT_CHRC_IFACE, {'Value': value}, [])
+        value = dbus.Array([dbus.Byte(b) for b in data], signature="y")
+        self.PropertiesChanged(GATT_CHRC_IFACE, {"Value": value}, [])
 
 
 class _MillenniumRXCharacteristic(_Characteristic):
     """Millennium RX characteristic - receives data from client."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, MILLENNIUM_UUIDS["rx"],
-                                 ['write', 'write-without-response'], service)
+        _Characteristic.__init__(
+            self, bus, index, MILLENNIUM_UUIDS["rx"], ["write", "write-without-response"], service
+        )
         self._manager = manager
-    
+
     def WriteValue(self, value, options):
         try:
             bytes_data = bytes([int(b) for b in value])
-            
+
             if not self._manager.connected:
                 self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
-            
+
             self._manager._notify_data_received(bytes_data, BleManager.CLIENT_MILLENNIUM)
         except Exception as e:
             log.error(f"[BleManager] Error in Millennium RX: {e}")
@@ -1400,46 +1427,52 @@ class _MillenniumRXCharacteristic(_Characteristic):
 
 class _MillenniumService(_Service):
     """Millennium ChessLink service."""
-    
+
     def __init__(self, bus, index, manager: BleManager):
         _Service.__init__(self, bus, index, MILLENNIUM_UUIDS["service"], True)
-        
+
         # Config characteristic
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 0, MILLENNIUM_UUIDS["config"], self, bytes.fromhex("00240024000000F401")))
-        
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(
+                bus, 0, MILLENNIUM_UUIDS["config"], self, bytes.fromhex("00240024000000F401")
+            )
+        )
+
         # Notify1 characteristic
-        self.add_characteristic(_Characteristic(
-            bus, 1, MILLENNIUM_UUIDS["notify1"], ['write', 'notify'], self))
-        
+        self.add_characteristic(
+            _Characteristic(bus, 1, MILLENNIUM_UUIDS["notify1"], ["write", "notify"], self)
+        )
+
         # TX characteristic (main)
         self.tx_char = _MillenniumTXCharacteristic(bus, 2, self, manager)
         self.add_characteristic(self.tx_char)
-        
+
         # RX characteristic
         self.add_characteristic(_MillenniumRXCharacteristic(bus, 3, self, manager))
-        
+
         # Notify2 characteristic
-        self.add_characteristic(_Characteristic(
-            bus, 4, MILLENNIUM_UUIDS["notify2"], ['write', 'notify'], self))
+        self.add_characteristic(
+            _Characteristic(bus, 4, MILLENNIUM_UUIDS["notify2"], ["write", "notify"], self)
+        )
 
 
 # ============================================================================
 # Nordic UART Service (Pegasus)
 # ============================================================================
 
+
 class _NordicTXCharacteristic(_Characteristic):
     """Nordic TX characteristic - sends data to Pegasus client."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, NORDIC_UUIDS["tx"], ['notify'], service)
+        _Characteristic.__init__(self, bus, index, NORDIC_UUIDS["tx"], ["notify"], service)
         self._manager = manager
-    
+
     def StartNotify(self):
         log.info("[BleManager] Nordic TX StartNotify - Pegasus client subscribing")
         self.notifying = True
         self._manager._notify_connected(BleManager.CLIENT_PEGASUS)
-    
+
     def StopNotify(self):
         if not self.notifying:
             return
@@ -1450,19 +1483,20 @@ class _NordicTXCharacteristic(_Characteristic):
 
 class _NordicRXCharacteristic(_Characteristic):
     """Nordic RX characteristic - receives data from Pegasus client."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, NORDIC_UUIDS["rx"],
-                                 ['write', 'write-without-response'], service)
+        _Characteristic.__init__(
+            self, bus, index, NORDIC_UUIDS["rx"], ["write", "write-without-response"], service
+        )
         self._manager = manager
-    
+
     def WriteValue(self, value, options):
         try:
             bytes_data = bytes([int(b) for b in value])
-            
+
             if not self._manager.connected:
                 self._manager._notify_connected(BleManager.CLIENT_PEGASUS)
-            
+
             self._manager._notify_data_received(bytes_data, BleManager.CLIENT_PEGASUS)
         except Exception as e:
             log.error(f"[BleManager] Error in Nordic RX: {e}")
@@ -1470,10 +1504,10 @@ class _NordicRXCharacteristic(_Characteristic):
 
 class _NordicUARTService(_Service):
     """Nordic UART Service for Pegasus."""
-    
+
     def __init__(self, bus, index, manager: BleManager):
         _Service.__init__(self, bus, index, NORDIC_UUIDS["service"], True)
-        
+
         self.tx_char = _NordicTXCharacteristic(bus, 0, self, manager)
         self.add_characteristic(self.tx_char)
         self.add_characteristic(_NordicRXCharacteristic(bus, 1, self, manager))
@@ -1483,29 +1517,31 @@ class _NordicUARTService(_Service):
 # Chessnut Services
 # ============================================================================
 
+
 class _ChessnutFENCharacteristic(_Characteristic):
     """Chessnut FEN RX Characteristic - sends FEN notifications."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["fen_rx"], ['notify'], service)
+        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["fen_rx"], ["notify"], service)
         self._manager = manager
 
 
 class _ChessnutOperationTXCharacteristic(_Characteristic):
     """Chessnut Operation TX Characteristic - receives commands."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["op_tx"],
-                                 ['write', 'write-without-response'], service)
+        _Characteristic.__init__(
+            self, bus, index, CHESSNUT_UUIDS["op_tx"], ["write", "write-without-response"], service
+        )
         self._manager = manager
-    
+
     def WriteValue(self, value, options):
         try:
             bytes_data = bytes([int(b) for b in value])
-            
+
             if not self._manager.connected:
                 self._manager._notify_connected(BleManager.CLIENT_CHESSNUT)
-            
+
             self._manager._notify_data_received(bytes_data, BleManager.CLIENT_CHESSNUT)
         except Exception as e:
             log.error(f"[BleManager] Error in Chessnut OP TX: {e}")
@@ -1513,16 +1549,16 @@ class _ChessnutOperationTXCharacteristic(_Characteristic):
 
 class _ChessnutOperationRXCharacteristic(_Characteristic):
     """Chessnut Operation RX Characteristic - sends responses."""
-    
+
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["op_rx"], ['notify'], service)
+        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["op_rx"], ["notify"], service)
         self._manager = manager
-    
+
     def StartNotify(self):
         log.info("[BleManager] Chessnut OP RX StartNotify - client subscribing")
         self.notifying = True
         self._manager._notify_connected(BleManager.CLIENT_CHESSNUT)
-    
+
     def StopNotify(self):
         if not self.notifying:
             return
@@ -1533,7 +1569,7 @@ class _ChessnutOperationRXCharacteristic(_Characteristic):
 
 class _ChessnutFENService(_Service):
     """Chessnut FEN Service."""
-    
+
     def __init__(self, bus, index, manager: BleManager):
         _Service.__init__(self, bus, index, CHESSNUT_UUIDS["fen_service"], True)
         self.fen_char = _ChessnutFENCharacteristic(bus, 0, self, manager)
@@ -1542,7 +1578,7 @@ class _ChessnutFENService(_Service):
 
 class _ChessnutOperationService(_Service):
     """Chessnut Operation Service."""
-    
+
     def __init__(self, bus, index, manager: BleManager):
         _Service.__init__(self, bus, index, CHESSNUT_UUIDS["op_service"], True)
         self.add_characteristic(_ChessnutOperationTXCharacteristic(bus, 0, self, manager))
@@ -1552,23 +1588,30 @@ class _ChessnutOperationService(_Service):
 
 class _ChessnutUnknownService(_Service):
     """Chessnut Unknown Service."""
-    
+
     def __init__(self, bus, index):
         _Service.__init__(self, bus, index, CHESSNUT_UUIDS["unk_service"], True)
-        self.add_characteristic(_Characteristic(
-            bus, 0, CHESSNUT_UUIDS["unk_tx"], ['write', 'write-without-response'], self))
-        self.add_characteristic(_Characteristic(
-            bus, 1, CHESSNUT_UUIDS["unk_rx"], ['notify'], self))
+        self.add_characteristic(
+            _Characteristic(
+                bus, 0, CHESSNUT_UUIDS["unk_tx"], ["write", "write-without-response"], self
+            )
+        )
+        self.add_characteristic(_Characteristic(bus, 1, CHESSNUT_UUIDS["unk_rx"], ["notify"], self))
 
 
 class _ChessnutOTAService(_Service):
     """Chessnut OTA Service."""
-    
+
     def __init__(self, bus, index):
         _Service.__init__(self, bus, index, CHESSNUT_UUIDS["ota_service"], True)
-        self.add_characteristic(_Characteristic(
-            bus, 0, CHESSNUT_UUIDS["ota_char1"], ['write', 'notify', 'indicate'], self))
-        self.add_characteristic(_Characteristic(
-            bus, 1, CHESSNUT_UUIDS["ota_char2"], ['write'], self))
-        self.add_characteristic(_ReadOnlyCharacteristic(
-            bus, 2, CHESSNUT_UUIDS["ota_char3"], self, bytes([0x00])))
+        self.add_characteristic(
+            _Characteristic(
+                bus, 0, CHESSNUT_UUIDS["ota_char1"], ["write", "notify", "indicate"], self
+            )
+        )
+        self.add_characteristic(
+            _Characteristic(bus, 1, CHESSNUT_UUIDS["ota_char2"], ["write"], self)
+        )
+        self.add_characteristic(
+            _ReadOnlyCharacteristic(bus, 2, CHESSNUT_UUIDS["ota_char3"], self, bytes([0x00]))
+        )

@@ -38,7 +38,7 @@ HANG_GUARD_SECONDS = 2.0
 BUSY_HIGH = 1
 IDLE_LOW = 0
 
-BUFFER_LEN = int(EPD_WIDTH := 128) * 296 // 8  # 4736 bytes for 128x296 @ 1bpp
+BUFFER_LEN = (EPD_WIDTH := 128) * 296 // 8  # 4736 bytes for 128x296 @ 1bpp
 
 
 def busy_then_idle(busy, idle):
@@ -113,7 +113,6 @@ class ReadBusyPolarityTests(unittest.TestCase):
         epdconfig.digital_read = MagicMock(return_value=BUSY_HIGH)
         with self.assertRaises(epd2in9d.EPDTimeoutError):
             self.epd.ReadBusy(should_abort=lambda: False)
-
 
     def test_read_busy_require_activity_raises_when_already_idle(self):
         # Empty connector with pull-down: pin sits LOW (SSD1680 idle) and never
@@ -484,10 +483,9 @@ class WaveformVoltageTests(unittest.TestCase):
     @staticmethod
     def _last_command_payload(transcript, opcode):
         """Return the data bytes that follow the LAST occurrence of opcode."""
-        last_idx = max(i for i, (kind, v) in enumerate(transcript)
-                       if kind == "cmd" and v == opcode)
+        last_idx = max(i for i, (kind, v) in enumerate(transcript) if kind == "cmd" and v == opcode)
         payload = []
-        for kind, value in transcript[last_idx + 1:]:
+        for kind, value in transcript[last_idx + 1 :]:
             if kind == "cmd":
                 break
             payload.append(value)
@@ -507,9 +505,7 @@ class WaveformVoltageTests(unittest.TestCase):
     def test_il3820_vcom_is_a8(self):
         # IL3820 has no 0x04 register, and its VCOM is the GxEPD2 reference
         # 0xA8. A drift here would silently change the panel's drive.
-        epd, result, transcript = self._record_and_init(
-            profile=wp.get_profile("il3820_gdeh029a1")
-        )
+        epd, result, transcript = self._record_and_init(profile=wp.get_profile("il3820_gdeh029a1"))
         self.assertEqual(result, 0)
         self.assertEqual(self._last_command_payload(transcript, 0x2C), [0xA8])
         self.assertNotIn(("cmd", 0x04), transcript)
@@ -586,14 +582,14 @@ class BufferAndRefreshTests(unittest.TestCase):
     def test_getbuffer_all_white_is_all_set_bits(self):
         # White=1 convention: an all-white image packs to all 0xFF, length
         # width*height/8. A wrong length would corrupt every RAM write.
-        buf = self.epd.getbuffer(Image.new('1', (128, 296), 255))
+        buf = self.epd.getbuffer(Image.new("1", (128, 296), 255))
         self.assertEqual(len(buf), BUFFER_LEN)
         self.assertTrue(all(b == 0xFF for b in buf))
 
     def test_getbuffer_all_black_is_all_clear_bits(self):
         # Black=0 convention: an all-black image packs to all 0x00. This pins the
         # polarity so the panel does not render inverted.
-        buf = self.epd.getbuffer(Image.new('1', (128, 296), 0))
+        buf = self.epd.getbuffer(Image.new("1", (128, 296), 0))
         self.assertEqual(len(buf), BUFFER_LEN)
         self.assertTrue(all(b == 0x00 for b in buf))
 
@@ -661,7 +657,7 @@ class PartialBaselineTests(unittest.TestCase):
         """Return the first send_data2 payload written after a RAM-select command."""
         for i, (kind, val) in enumerate(transcript):
             if kind == "cmd" and val == ram_cmd:
-                for k2, v2 in transcript[i + 1:]:
+                for k2, v2 in transcript[i + 1 :]:
                     if k2 == "buf":
                         return v2
                     if k2 == "cmd":
@@ -680,10 +676,14 @@ class PartialBaselineTests(unittest.TestCase):
 
         epd.DisplayPartial(list(self.NEW))
 
-        self.assertEqual(self._buf_after(transcript, 0x26), self.PREV,
-                         "OLD RAM (0x26) must hold the PREVIOUS frame")
-        self.assertEqual(self._buf_after(transcript, 0x24), self.NEW,
-                         "NEW RAM (0x24) must hold the NEW frame")
+        self.assertEqual(
+            self._buf_after(transcript, 0x26),
+            self.PREV,
+            "OLD RAM (0x26) must hold the PREVIOUS frame",
+        )
+        self.assertEqual(
+            self._buf_after(transcript, 0x24), self.NEW, "NEW RAM (0x24) must hold the NEW frame"
+        )
         # The driver must record the new frame as the next 'previous'.
         self.assertEqual(list(epd.buffer), self.NEW)
 
@@ -697,5 +697,5 @@ class PartialBaselineTests(unittest.TestCase):
         self._check("depg0290bs")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

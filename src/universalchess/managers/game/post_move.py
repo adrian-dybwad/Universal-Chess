@@ -63,8 +63,6 @@ def handle_game_end(
 
 
 __all__ = [
-    "validate_physical_board_after_move",
     "handle_game_end",
+    "validate_physical_board_after_move",
 ]
-
-

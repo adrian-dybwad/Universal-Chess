@@ -28,7 +28,7 @@ from PIL import Image
 # against /opt and opens a packaged logo asset. Neither exists in a dev/test
 # checkout, so redirect the DB to an in-process sqlite and stub Image.open
 # BEFORE importing the app. This keeps the test hermetic.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -37,7 +37,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -59,6 +59,7 @@ def authed(monkeypatch):
 
 
 # --- Security headers ---------------------------------------------------------
+
 
 def test_html_response_carries_security_headers(client):
     """Every HTML response must carry the hardening headers.
@@ -82,6 +83,7 @@ def test_html_response_carries_security_headers(client):
 
 
 # --- Cache-Control policy -----------------------------------------------------
+
 
 def _cache_control_for(path, *, status=200, mimetype="application/json", preset=None):
     """Run add_cache_headers for a synthetic response at `path`.
@@ -383,22 +385,22 @@ def test_asset_error_response_is_not_cached():
     falls through to no-store. Regression: a cached error response (any
     `public`/`max-age`) instead of `no-store`.
     """
-    cc = _cache_control_for("/assets/missing-xyz.js", status=404,
-                            mimetype="application/javascript")
+    cc = _cache_control_for("/assets/missing-xyz.js", status=404, mimetype="application/javascript")
     assert "no-store" in cc
 
 
 # --- Engine file path containment (pure helper) -------------------------------
 
+
 @pytest.mark.parametrize(
     "filename",
     [
-        "../../etc/passwd",      # parent traversal
-        "../engine",             # single parent traversal
-        "..",                    # bare parent
-        "/etc/shadow",           # absolute escape
-        "",                      # empty
-        "foo/../../bar",         # embedded traversal
+        "../../etc/passwd",  # parent traversal
+        "../engine",  # single parent traversal
+        "..",  # bare parent
+        "/etc/shadow",  # absolute escape
+        "",  # empty
+        "foo/../../bar",  # embedded traversal
     ],
 )
 def test_resolve_engine_file_rejects_escape(filename):

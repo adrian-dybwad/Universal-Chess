@@ -72,7 +72,7 @@ def test_postinst_grants_nopasswd_restart_to_primary_user(postinst_text):
     password -> `sudo systemctl restart` fails and Universal Chess stays dead.
     """
     block = _restart_sudoers_block(postinst_text)
-    assert '$PRIMARY_USER ALL=(root) NOPASSWD:' in block
+    assert "$PRIMARY_USER ALL=(root) NOPASSWD:" in block
     assert "systemctl restart universal-chess.service" in block
 
 

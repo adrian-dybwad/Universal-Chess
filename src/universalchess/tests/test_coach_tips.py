@@ -133,11 +133,15 @@ def test_config_change_invalidates_cache():
 
     a = coach_tips.get_tip_statement(
         CoachConfig(provider="openai", api_key="k", model="gpt-4o-mini"),
-        STARTPOS, "e2e4", generate_fn=fake_generate,
+        STARTPOS,
+        "e2e4",
+        generate_fn=fake_generate,
     )
     b = coach_tips.get_tip_statement(
         CoachConfig(provider="openai", api_key="k", model="gpt-4o"),
-        STARTPOS, "e2e4", generate_fn=fake_generate,
+        STARTPOS,
+        "e2e4",
+        generate_fn=fake_generate,
     )
     assert a == "model=gpt-4o-mini"
     assert b == "model=gpt-4o"
@@ -180,6 +184,6 @@ def test_invalid_move_returns_none():
     def fail_generate(config, request):
         raise AssertionError("generate must not be called for an unbuildable request")
 
-    assert coach_tips.get_tip_statement(
-        _config(), STARTPOS, "nope", generate_fn=fail_generate
-    ) is None
+    assert (
+        coach_tips.get_tip_statement(_config(), STARTPOS, "nope", generate_fn=fail_generate) is None
+    )

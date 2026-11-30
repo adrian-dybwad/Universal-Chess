@@ -17,7 +17,8 @@ pure, network-only module with no chess dependency.
 
 from __future__ import annotations
 
-from typing import Iterable, Optional, Tuple
+from typing import Optional, Tuple
+from collections.abc import Iterable
 
 from universalchess.services.coach import DEFAULT_LANGUAGE, CoachRequest
 from universalchess.utils.chess_notation import DEFAULT_NOTATION, format_move
@@ -59,10 +60,7 @@ def describe_placement(board) -> str:
             name = chess.square_name(square)
             pieces[letter].append(name if letter == "P" else f"{letter}{name}")
         officers = [
-            token
-            for letter in _PIECE_ORDER
-            if letter != "P"
-            for token in sorted(pieces[letter])
+            token for letter in _PIECE_ORDER if letter != "P" for token in sorted(pieces[letter])
         ]
         parts = []
         if officers:
@@ -126,6 +124,7 @@ def build_coach_request(
     fabricated position or move. Formatting needs a legal move for SAN/LAN; an
     unformattable move falls back to its UCI string as the ``move_text`` so a
     valid-FEN/odd-move case still yields a usable prompt.
+
     """
     import chess
 

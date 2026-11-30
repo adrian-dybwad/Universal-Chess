@@ -94,7 +94,7 @@ class _RecordingEpd:
         """First send_data2 payload following the given command (else None)."""
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind == "data2":
                         return nxt_value
                     if nxt_kind == "cmd":
@@ -104,7 +104,7 @@ class _RecordingEpd:
     def data_after(self, cmd):
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind in ("data", "data2"):
                         return nxt_value
                     if nxt_kind == "cmd":
@@ -116,7 +116,7 @@ class _RecordingEpd:
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
                 out = []
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind == "data":
                         out.append(nxt_value)
                     elif nxt_kind == "cmd":
@@ -147,7 +147,7 @@ class GetbufferRedTests(unittest.TestCase):
 
     def test_no_red_packs_all_set(self):
         # An all-not-red mask (255) must pack to all-0xFF (no red anywhere).
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
         buf = EPD(three_color=True).getbuffer_red(img)
         self.assertEqual(len(buf), BUFFER_LEN)
         self.assertTrue(all(b == 0xFF for b in buf))
@@ -155,14 +155,14 @@ class GetbufferRedTests(unittest.TestCase):
     def test_all_red_packs_all_clear(self):
         # An all-red mask (0) must pack to all-0x00 (every pixel red), matching
         # the black=0 packing polarity of the B/W plane.
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 0)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 0)
         buf = EPD(three_color=True).getbuffer_red(img)
         self.assertTrue(all(b == 0x00 for b in buf))
 
     def test_matches_shared_packer(self):
         # Red packing reuses the verified shared packer, so it must agree with it
         # byte-for-byte for an asymmetric mask (catches orientation drift).
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
         px = img.load()
         for i in range(min(EPD_WIDTH, EPD_HEIGHT)):
             px[i % EPD_WIDTH, i] = 0
@@ -177,8 +177,8 @@ class DisplayColorChannelTests(unittest.TestCase):
 
     def test_routes_channels_and_refreshes(self):
         rec = _RecordingEpd(three_color=True)
-        bw = [0x00] * BUFFER_LEN          # all black B/W
-        red = [0xFF] * BUFFER_LEN         # no red (mask space: 0xFF = not red)
+        bw = [0x00] * BUFFER_LEN  # all black B/W
+        red = [0xFF] * BUFFER_LEN  # no red (mask space: 0xFF = not red)
         rec.epd.display_color(bw, red)
         # B/W on 0x24, red on 0x26. Matching the official driver, the red buffer is
         # inverted before 0x26 (bit 1 = red on the panel), so the no-red mask
@@ -260,12 +260,12 @@ class FastBwPartialTests(unittest.TestCase):
         # a previous all-white frame; byte0 of 0x24 must be 0xFF (white).
         rec = _RecordingEpd(three_color=True, profile=REGISTER_LUT_PROFILE)
         rec.epd.red_buffer = [0x00] + [0xFF] * (BUFFER_LEN - 1)  # red across px 0-7
-        rec.epd.buffer = [0xFF] * BUFFER_LEN                      # previous: all white
-        rec.epd.DisplayPartial([0x00] * BUFFER_LEN)               # new: all black
+        rec.epd.buffer = [0xFF] * BUFFER_LEN  # previous: all white
+        rec.epd.DisplayPartial([0x00] * BUFFER_LEN)  # new: all black
         sent_bw = rec.data2_after(0x24)
-        self.assertEqual(sent_bw[0], 0xFF)                        # red px forced white
-        self.assertTrue(all(b == 0x00 for b in sent_bw[1:]))      # rest driven black
-        self.assertEqual(rec.data2_after(0x26)[0], 0xFF)          # baseline white -> hold
+        self.assertEqual(sent_bw[0], 0xFF)  # red px forced white
+        self.assertTrue(all(b == 0x00 for b in sent_bw[1:]))  # rest driven black
+        self.assertEqual(rec.data2_after(0x26)[0], 0xFF)  # baseline white -> hold
 
     def test_three_color_partial_zeroes_white_to_white_touch_up(self):
         # The per-tick red fade came from LUT3 (white->white, LUT bytes [36:48])
@@ -280,7 +280,7 @@ class FastBwPartialTests(unittest.TestCase):
         lut = rec.all_data_after(0x32)  # 153 waveform bytes written by SetLut
         self.assertIsNotNone(lut)
         self.assertGreaterEqual(len(lut), 48)
-        self.assertTrue(all(b == 0x00 for b in lut[36:48]))       # LUT3 held
+        self.assertTrue(all(b == 0x00 for b in lut[36:48]))  # LUT3 held
         # LUT1 (0->1, bytes [12:24]) must still drive so clock digits update.
         self.assertTrue(any(b != 0x00 for b in lut[12:24]))
 
@@ -342,8 +342,7 @@ class InterruptibleColorRefreshTests(unittest.TestCase):
         epd.send_data = lambda d: ops.append(("data", d))
         epd.send_data2 = lambda d: ops.append(("data2", list(d)))
         epd.reset = lambda: None
-        epd2in9_ssd1680.epdconfig.digital_read = MagicMock(
-            return_value=1 if busy_high else 0)
+        epd2in9_ssd1680.epdconfig.digital_read = MagicMock(return_value=1 if busy_high else 0)
         epd2in9_ssd1680.epdconfig.delay_ms = MagicMock()
         return epd, ops
 
@@ -356,8 +355,9 @@ class InterruptibleColorRefreshTests(unittest.TestCase):
         epd, ops = self._epd_with_real_readbusy(busy_high=True)
         try:
             with self.assertRaises(epd2in9_ssd1680.RefreshInterrupted):
-                epd.display_color([0x00] * BUFFER_LEN, [0xFF] * BUFFER_LEN,
-                                  should_abort=lambda: True)
+                epd.display_color(
+                    [0x00] * BUFFER_LEN, [0xFF] * BUFFER_LEN, should_abort=lambda: True
+                )
         finally:
             pass
         # The activation byte (0xF7) was issued before the wait aborted.

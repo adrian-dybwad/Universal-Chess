@@ -43,7 +43,6 @@ def _run_lobby(selections, picker_key=None, **kwargs):
                 remaining.pop(0)
                 handle_selection(MenuSelection.from_key(key))
                 drawn.append(build_entries())
-            return None
 
         def show_menu(self, entries, initial_index=0, **_kwargs):
             assert picker_key is not None
@@ -84,9 +83,7 @@ def test_the_clock_row_states_the_stored_choice():
     same), or it shows a Game-clock value such as 5 min (Blitz).
     """
     row = next(
-        e
-        for e in build_lichess_seek_menu_entries(clock="classical_30_0")
-        if e.key == "Clock"
+        e for e in build_lichess_seek_menu_entries(clock="classical_30_0") if e.key == "Clock"
     )
 
     assert row.label == "Clock\n30|0 Classical"
@@ -100,9 +97,7 @@ def test_none_clock_uses_the_untimed_icon():
     How a regression manifests: None still uses timer_checked, so it reads as a
     real-time seek on the lobby.
     """
-    row = next(
-        e for e in build_lichess_seek_menu_entries(clock="none") if e.key == "Clock"
-    )
+    row = next(e for e in build_lichess_seek_menu_entries(clock="none") if e.key == "Clock")
 
     assert row.label == "Clock\nNone"
     assert row.icon_name == "timer"

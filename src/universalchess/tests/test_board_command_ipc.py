@@ -34,7 +34,9 @@ def test_publisher_serializes_board_command_with_params():
     pub._connected = True
     pub._socket = _FakeSendSocket()
 
-    ok = pub.send_board_command("setup_position", {"fen": "8/8/8/8/8/8/8/8 w - - 0 1", "name": "Empty"})
+    ok = pub.send_board_command(
+        "setup_position", {"fen": "8/8/8/8/8/8/8/8 w - - 0 1", "name": "Empty"}
+    )
     assert ok is True
 
     assert len(pub._socket.sent) == 1

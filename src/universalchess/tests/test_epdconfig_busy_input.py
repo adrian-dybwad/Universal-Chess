@@ -34,7 +34,7 @@ class BusyPinPolledInputTests(unittest.TestCase):
         # assertions reflect only this construction, not the module-load instance
         # or any device created by other tests sharing the global gpiozero mock.
         fake_gpiozero = MagicMock()
-        with patch.dict(sys.modules, {'gpiozero': fake_gpiozero}):
+        with patch.dict(sys.modules, {"gpiozero": fake_gpiozero}):
             epdconfig.RaspberryPi()
 
         # The BUSY line must be a plain InputDevice claimed for value reads only,
@@ -48,5 +48,5 @@ class BusyPinPolledInputTests(unittest.TestCase):
         fake_gpiozero.Button.assert_not_called()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

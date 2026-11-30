@@ -77,25 +77,25 @@ def normalize_position_name(name: str) -> str:
 
 def parse_position_entry(value: str) -> Tuple[str, Optional[str]]:
     """Parse a position entry from positions.ini.
-    
+
     Format: FEN | hint_move (hint_move is optional)
-    
+
     Args:
         value: Raw value from INI file
-        
+
     Returns:
         Tuple of (fen, hint_move) where hint_move may be None
+
     """
-    if '|' in value:
-        parts = value.split('|', 1)
+    if "|" in value:
+        parts = value.split("|", 1)
         fen = parts[0].strip()
         hint_move = parts[1].strip() if len(parts) > 1 else None
         # Validate hint_move format (UCI: 4-5 chars like e2e4 or a7a8q)
         if hint_move and (len(hint_move) < 4 or len(hint_move) > 5):
             hint_move = None
         return (fen, hint_move)
-    else:
-        return (value.strip(), None)
+    return (value.strip(), None)
 
 
 def _default_base_paths() -> List[pathlib.Path]:
@@ -154,6 +154,7 @@ def load_positions_config(
         Dictionary with category names as keys and dict of
         {name: (fen, hint_move)} as values. hint_move is None if not specified.
         Example: {'test': {'en_passant': ('fen...', 'e5d6')}, 'puzzles': {...}}
+
     """
     positions: Dict[str, Dict[str, Tuple[str, Optional[str]]]] = {}
 
@@ -203,6 +204,7 @@ def validate_custom_position(
         name: Human-readable name; must normalise to a non-empty key.
         fen: A full six-field FEN describing a legal position.
         hint_move: Optional UCI hint move that must be legal in the position.
+
     """
     # Imported here (not at module top) so this low-level utility stays
     # importable in contexts without python-chess installed; it is only needed
@@ -265,6 +267,7 @@ def add_custom_position(
         InvalidCustomPosition: If validation fails (see validate_custom_position).
             It carries a stable ``code`` so callers surface a fixed message (a
             ValueError subclass). Nothing is written on failure.
+
     """
     fen = (fen or "").strip()
     hint = (hint_move or "").strip() or None
@@ -291,4 +294,3 @@ def add_custom_position(
     if log:
         log.info(f"[Positions] Saved custom position '{key}' to {overlay.name}")
     return key
-

@@ -48,9 +48,7 @@ _TARGET_TYPES = {chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN}
 _SLIDERS = {chess.BISHOP, chess.ROOK, chess.QUEEN}
 
 
-def summarize_move_facts(
-    fen_before: str, move_uci: str, *, chess960: bool = False
-) -> List[str]:
+def summarize_move_facts(fen_before: str, move_uci: str, *, chess960: bool = False) -> List[str]:
     """Return verified factual statements about ``move_uci`` played in ``fen_before``.
 
     Each returned string is a plain-English fact that is unconditionally true of
@@ -97,9 +95,7 @@ def summarize_move_facts(
             )
 
     if board.is_castling(move):
-        kingside = chess.square_file(move.to_square) > chess.square_file(
-            move.from_square
-        )
+        kingside = chess.square_file(move.to_square) > chess.square_file(move.from_square)
         facts.append(f"Castles {'kingside' if kingside else 'queenside'}.")
 
     if move.promotion is not None:

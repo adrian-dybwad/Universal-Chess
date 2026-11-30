@@ -50,8 +50,16 @@ def live_pid():
         proc.wait()
 
 
-def _run(action, *extra, state_dir, action_log, mem_mb="415", swap_mb="414",
-         target_mb="1200", swapfile=None):
+def _run(
+    action,
+    *extra,
+    state_dir,
+    action_log,
+    mem_mb="415",
+    swap_mb="414",
+    target_mb="1200",
+    swapfile=None,
+):
     """Invoke the helper in dry-run; return (proc, action_lines, state_dir Path)."""
     env = dict(os.environ)
     env["UC_BUILD_MEM_DRY_RUN"] = "1"
@@ -63,7 +71,9 @@ def _run(action, *extra, state_dir, action_log, mem_mb="415", swap_mb="414",
     env["UC_BUILD_MEM_TARGET_MB"] = target_mb
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), action, *extra],  # noqa: S607 - bash on PATH is fine in tests
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     lines = action_log.read_text().splitlines() if action_log.exists() else []
     return proc, lines
@@ -78,7 +88,9 @@ def _status(state_dir, **kw):
     env["UC_BUILD_MEM_TARGET_MB"] = kw.get("target_mb", "4096")
     return subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), "status"],  # noqa: S607 - bash on PATH is fine in tests
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -95,6 +107,7 @@ def _parse_status(stdout):
 # Sizing
 # --------------------------------------------------------------------------- #
 
+
 def test_zram_is_half_of_ram():
     # zram is sized to RAM/2 -- a fast first swap tier that does not itself eat so
     # much RAM that it competes with the compile. A regression that mis-sizes it
@@ -110,13 +123,16 @@ def test_sd_backstop_fills_gap_to_target_on_low_ram_board(tmp_path):
     # (double-counting RAM, ignoring stock swap) changes planned_sd_swap_mb.
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), "status"],  # noqa: S607 - bash on PATH is fine in tests
-        env={**os.environ,
-             "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
-             "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
-             "UC_BUILD_MEM_MEMTOTAL_MB": "415",
-             "UC_BUILD_MEM_SWAPTOTAL_MB": "414",
-             "UC_BUILD_MEM_TARGET_MB": "1200"},
-        capture_output=True, text=True,
+        env={
+            **os.environ,
+            "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
+            "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
+            "UC_BUILD_MEM_MEMTOTAL_MB": "415",
+            "UC_BUILD_MEM_SWAPTOTAL_MB": "414",
+            "UC_BUILD_MEM_TARGET_MB": "1200",
+        },
+        capture_output=True,
+        text=True,
     )
     assert proc.returncode == 0, proc.stderr
     f = _parse_status(proc.stdout)
@@ -130,13 +146,16 @@ def test_no_sd_backstop_when_ram_meets_target(tmp_path):
     # card on capable boards; this pins sd=0 there.
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), "status"],  # noqa: S607 - bash on PATH is fine in tests
-        env={**os.environ,
-             "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
-             "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
-             "UC_BUILD_MEM_MEMTOTAL_MB": "4096",
-             "UC_BUILD_MEM_SWAPTOTAL_MB": "0",
-             "UC_BUILD_MEM_TARGET_MB": "4096"},
-        capture_output=True, text=True,
+        env={
+            **os.environ,
+            "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
+            "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
+            "UC_BUILD_MEM_MEMTOTAL_MB": "4096",
+            "UC_BUILD_MEM_SWAPTOTAL_MB": "0",
+            "UC_BUILD_MEM_TARGET_MB": "4096",
+        },
+        capture_output=True,
+        text=True,
     )
     assert proc.returncode == 0, proc.stderr
     assert _parse_status(proc.stdout)["planned_sd_swap_mb"] == "0"
@@ -155,13 +174,16 @@ def test_no_tiers_planned_when_existing_swap_meets_target(tmp_path):
     # planned zram regardless would surface as a non-zero planned_zram_mb here.
     proc = subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_HELPER), "status"],  # noqa: S607 - bash on PATH is fine in tests
-        env={**os.environ,
-             "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
-             "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
-             "UC_BUILD_MEM_MEMTOTAL_MB": "415",
-             "UC_BUILD_MEM_SWAPTOTAL_MB": "4096",   # ample disk swap already up
-             "UC_BUILD_MEM_TARGET_MB": "4096"},
-        capture_output=True, text=True,
+        env={
+            **os.environ,
+            "UC_BUILD_MEM_STATE_DIR": str(tmp_path),
+            "UC_BUILD_MEM_SWAPFILE": str(tmp_path / "build-swap"),
+            "UC_BUILD_MEM_MEMTOTAL_MB": "415",
+            "UC_BUILD_MEM_SWAPTOTAL_MB": "4096",  # ample disk swap already up
+            "UC_BUILD_MEM_TARGET_MB": "4096",
+        },
+        capture_output=True,
+        text=True,
     )
     assert proc.returncode == 0, proc.stderr
     f = _parse_status(proc.stdout)
@@ -173,14 +195,16 @@ def test_no_tiers_planned_when_existing_swap_meets_target(tmp_path):
 # Acquire / release privileged action sequence
 # --------------------------------------------------------------------------- #
 
+
 def test_acquire_brings_up_zram_then_sd_then_swappiness(tmp_path):
     # The whole point of the helper: a single acquire must enable the zram tier
     # (high priority), the SD backstop (low priority), and raise swappiness. If a
     # tier is dropped the build OOMs again, so each privileged step is pinned and
     # priority order (zram -p 100 before SD -p 10) is asserted.
     log = tmp_path / "actions.log"
-    proc, lines = _run("acquire", "--owner-pid", _ALIVE_PID,
-                       state_dir=tmp_path / "state", action_log=log)
+    proc, lines = _run(
+        "acquire", "--owner-pid", _ALIVE_PID, state_dir=tmp_path / "state", action_log=log
+    )
     assert proc.returncode == 0, proc.stderr
     joined = "\n".join(lines)
     assert "modprobe zram" in joined
@@ -189,8 +213,9 @@ def test_acquire_brings_up_zram_then_sd_then_swappiness(tmp_path):
     assert any(ln.startswith("swapon -p 10 ") for ln in lines)
     assert "sysctl -q -w vm.swappiness=60" in lines
     # zram (high priority) must be swapped on before the SD backstop (low prio).
-    assert lines.index("swapon -p 100 /dev/zram-dryrun") < \
-        next(i for i, ln in enumerate(lines) if ln.startswith("swapon -p 10 "))
+    assert lines.index("swapon -p 100 /dev/zram-dryrun") < next(
+        i for i, ln in enumerate(lines) if ln.startswith("swapon -p 10 ")
+    )
 
 
 def test_acquire_skips_zram_when_existing_swap_meets_target(tmp_path):
@@ -202,9 +227,16 @@ def test_acquire_skips_zram_when_existing_swap_meets_target(tmp_path):
     # regression that dropped the gate would re-emit `modprobe zram` / a
     # `swapon -p 100` here (the RAM-stealing tier this change removes).
     log = tmp_path / "actions.log"
-    proc, lines = _run("acquire", "--owner-pid", _ALIVE_PID,
-                       state_dir=tmp_path / "state", action_log=log,
-                       mem_mb="415", swap_mb="4096", target_mb="4096")
+    proc, lines = _run(
+        "acquire",
+        "--owner-pid",
+        _ALIVE_PID,
+        state_dir=tmp_path / "state",
+        action_log=log,
+        mem_mb="415",
+        swap_mb="4096",
+        target_mb="4096",
+    )
     assert proc.returncode == 0, proc.stderr
     assert "modprobe zram" not in lines
     assert not any(ln.startswith("swapon -p 100") for ln in lines)
@@ -217,8 +249,7 @@ def test_acquire_records_a_live_token(tmp_path):
     # The token is what keeps memory up while the holder works; without it the
     # next release would tear down swap mid-build. Pin that acquire creates it.
     state = tmp_path / "state"
-    _run("acquire", "--owner-pid", _ALIVE_PID, state_dir=state,
-         action_log=tmp_path / "a.log")
+    _run("acquire", "--owner-pid", _ALIVE_PID, state_dir=state, action_log=tmp_path / "a.log")
     assert (state / "tokens" / _ALIVE_PID).exists()
 
 
@@ -230,8 +261,7 @@ def test_release_tears_down_everything_it_created(tmp_path):
     state = tmp_path / "state"
     log = tmp_path / "actions.log"
     _run("acquire", "--owner-pid", _ALIVE_PID, state_dir=state, action_log=log)
-    proc, lines = _run("release", "--owner-pid", _ALIVE_PID, state_dir=state,
-                       action_log=log)
+    proc, lines = _run("release", "--owner-pid", _ALIVE_PID, state_dir=state, action_log=log)
     assert proc.returncode == 0, proc.stderr
     joined = "\n".join(lines)
     assert "swapoff /dev/zram-dryrun" in lines
@@ -248,6 +278,7 @@ def test_release_tears_down_everything_it_created(tmp_path):
 # --------------------------------------------------------------------------- #
 # Reference counting under overlap
 # --------------------------------------------------------------------------- #
+
 
 def test_second_acquire_reuses_existing_memory(tmp_path, live_pid):
     # An engine install can overlap a BlueZ self-heal (apt triggers it). The
@@ -310,6 +341,7 @@ def test_dead_holder_token_is_pruned_allowing_teardown(tmp_path):
 # Argument boundary (the script is a NOPASSWD sudo target)
 # --------------------------------------------------------------------------- #
 
+
 def test_unknown_action_is_refused(tmp_path):
     # Security boundary: only acquire/release/status are valid. Anything else must
     # exit 2 and do nothing, keeping the NOPASSWD grant narrow.
@@ -325,7 +357,8 @@ def test_non_numeric_owner_pid_is_refused(tmp_path):
     # this is a path-traversal boundary on the sudo grant. A regression that
     # dropped the numeric check would let acquire write outside the token dir.
     log = tmp_path / "actions.log"
-    proc, lines = _run("acquire", "--owner-pid", "../../etc/evil",
-                       state_dir=tmp_path / "state", action_log=log)
+    proc, lines = _run(
+        "acquire", "--owner-pid", "../../etc/evil", state_dir=tmp_path / "state", action_log=log
+    )
     assert proc.returncode == 2
     assert lines == []

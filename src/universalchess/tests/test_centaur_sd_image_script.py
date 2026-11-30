@@ -40,9 +40,9 @@ _BLOCK_DEVICES = (
     ("sdb4", 1048576, "", "part"),
 )
 _CARD_DISK = "sdb"
-_ROOT_PART = "sdb2"      # largest ext -> the app root
-_DATA_PART = "sdb3"      # smaller ext -> persistent data
-_BOOT_PART = "sdb1"      # vfat -> never imaged
+_ROOT_PART = "sdb2"  # largest ext -> the app root
+_DATA_PART = "sdb3"  # smaller ext -> persistent data
+_BOOT_PART = "sdb1"  # vfat -> never imaged
 _UNFORMATTED_PART = "sdb4"
 
 # A second card whose partitions lsblk cannot identify: real lsblk leaves FSTYPE
@@ -80,11 +80,19 @@ def _device_table_case(disk, devices):
     """
     rows = "\n".join(f"/dev/{n} {size} {fstype} {devtype}" for n, size, fstype, devtype in devices)
     fstypes = "\n".join(fstype for _n, _s, fstype, _t in devices)
-    devices_json = json.dumps({
-        "blockdevices": [{
-            "name": n, "size": size, "fstype": fstype or None, "type": devtype,
-        } for n, size, fstype, devtype in devices],
-    })
+    devices_json = json.dumps(
+        {
+            "blockdevices": [
+                {
+                    "name": n,
+                    "size": size,
+                    "fstype": fstype or None,
+                    "type": devtype,
+                }
+                for n, size, fstype, devtype in devices
+            ],
+        }
+    )
     return f"""  {disk})
     case "$args" in
       *NAME,SIZE,FSTYPE,TYPE*)
@@ -110,9 +118,8 @@ FSTYPES
 
 def _lsblk_stub_body():
     """Body of a stub `lsblk` answering only the queries the script issues."""
-    disk_cases = (
-        _device_table_case(_CARD_DISK, _BLOCK_DEVICES)
-        + _device_table_case(_UNPROBED_DISK, _UNPROBED_DEVICES)
+    disk_cases = _device_table_case(_CARD_DISK, _BLOCK_DEVICES) + _device_table_case(
+        _UNPROBED_DISK, _UNPROBED_DEVICES
     )
     return f"""#!/usr/bin/env bash
 args=" $* "
@@ -143,11 +150,15 @@ def linux_card(tmp_path):
     _write_stub(stub_bin, "lsblk", _lsblk_stub_body())
     _write_stub(stub_bin, "sudo", '#!/usr/bin/env bash\nexec "$@"\n')
     # Stub `dd` emits per-device content so each produced image is attributable.
-    _write_stub(stub_bin, "dd", (
-        "#!/usr/bin/env bash\n"
-        'for a in "$@"; do case "$a" in if=*) dev="${a#if=}" ;; esac; done\n'
-        "printf 'payload-for-%s\\n' \"$dev\"\n"
-    ))
+    _write_stub(
+        stub_bin,
+        "dd",
+        (
+            "#!/usr/bin/env bash\n"
+            'for a in "$@"; do case "$a" in if=*) dev="${a#if=}" ;; esac; done\n'
+            "printf 'payload-for-%s\\n' \"$dev\"\n"
+        ),
+    )
     return stub_bin
 
 
@@ -156,7 +167,11 @@ def _run(linux_card, tmp_path, *args):
     env["PATH"] = f"{linux_card}{os.pathsep}{env['PATH']}"
     return subprocess.run(  # noqa: S603 - test invokes the pinned helper with fixed args
         ["bash", str(_SCRIPT), "--yes", *args],  # noqa: S607 - bash on PATH is fine in tests
-        env=env, cwd=tmp_path, capture_output=True, text=True, check=False,
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -180,6 +195,7 @@ def _bundle_inner(path):
 # --------------------------------------------------------------------------- #
 # Linux partition discovery
 # --------------------------------------------------------------------------- #
+
 
 def test_images_largest_ext_partition_on_linux(linux_card, tmp_path):
     # Guards the Linux discovery backend end-to-end. It previously piped lsblk
@@ -267,6 +283,7 @@ def test_disk_argument_accepts_a_dev_path(linux_card, tmp_path):
 # Failure reporting
 # --------------------------------------------------------------------------- #
 
+
 def test_unknown_disk_reports_actionable_error(linux_card, tmp_path):
     # When lsblk fails (wrong/absent disk), the user must get the script's own
     # guidance, not a raw traceback or a bare pipefail exit. Manifests as an
@@ -283,8 +300,9 @@ def test_unidentifiable_filesystems_suggest_rerunning_with_sudo(linux_card, tmp_
     # the device, so a card that does hold ext4 presents as having no ext
     # partition. Without the hint the user hits a dead end that reads as "wrong
     # card". Manifests as the bare "not found" message with no next step.
-    proc = _run(linux_card, tmp_path, "--disk", _UNPROBED_DISK,
-                "--output", str(tmp_path / "x.img.gz"))
+    proc = _run(
+        linux_card, tmp_path, "--disk", _UNPROBED_DISK, "--output", str(tmp_path / "x.img.gz")
+    )
 
     assert proc.returncode != 0
     assert f"no Linux/ext partition found on {_UNPROBED_DISK}" in proc.stderr

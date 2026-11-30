@@ -260,12 +260,12 @@ def test_the_other_lichess_splashes_are_in_the_device_language(spanish):
     the regression manifests: the named path still shows English.
     """
     assert lichess_waiting_message(LichessGameMode.ONGOING) == i18n.t("lichess.waiting.connecting")
-    assert lichess_waiting_message(
-        LichessGameMode.CHALLENGE, awaiting_opponent=True
-    ) == i18n.t("lichess.waiting.opponent")
-    assert lichess_waiting_message(
-        LichessGameMode.CHALLENGE, awaiting_opponent=False
-    ) == i18n.t("lichess.waiting.challenge")
+    assert lichess_waiting_message(LichessGameMode.CHALLENGE, awaiting_opponent=True) == i18n.t(
+        "lichess.waiting.opponent"
+    )
+    assert lichess_waiting_message(LichessGameMode.CHALLENGE, awaiting_opponent=False) == i18n.t(
+        "lichess.waiting.challenge"
+    )
     assert lichess_cancelling_message() == i18n.t("lichess.waiting.exiting")
     assert lichess_started_message(True) == i18n.t(
         "lichess.started", color=i18n.t("chess.color.white")
@@ -342,9 +342,7 @@ def test_english_still_reads_as_it_did_before(monkeypatch):
     (or as a bare translation key, which is what a missing bundle entry
     returns).
     """
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "en"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     i18n._active_locale = None
     i18n._bundles.clear()
     loader._active_locale = None

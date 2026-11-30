@@ -36,8 +36,13 @@ def _entries(count=3, font_size=16, scale_with_text_size=True):
 
 def _menu(entries, text_size="medium"):
     return IconMenuWidget(
-        0, 0, WIDTH, HEIGHT, lambda *a, **k: None,
-        entries=entries, text_size=text_size,
+        0,
+        0,
+        WIDTH,
+        HEIGHT,
+        lambda *a, **k: None,
+        entries=entries,
+        text_size=text_size,
     )
 
 

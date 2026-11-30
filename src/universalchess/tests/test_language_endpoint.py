@@ -23,7 +23,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -32,7 +32,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -53,6 +53,7 @@ def test_get_language_returns_current_value(client, monkeypatch):
     Guards the read path the Settings page uses to show the current selection.
     """
     from universalchess.services import language_service
+
     monkeypatch.setattr(language_service, "get_language", lambda: "es")
     resp = client.get("/api/system/language")
     assert resp.status_code == 200
@@ -68,6 +69,7 @@ def test_settings_payload_includes_ui_language(client, monkeypatch):
     when the board is set to Spanish.
     """
     from universalchess.services import language_service
+
     monkeypatch.setattr(language_service, "get_language", lambda: "es")
     resp = client.get("/api/settings")
     assert resp.status_code == 200
@@ -117,6 +119,7 @@ def test_post_invalid_language_is_400(client, authed, monkeypatch):
     Guards the validation boundary: a bad locale must be rejected, not written.
     Manifests as a 200/500 for an invalid locale, or a stray hot-reload.
     """
+
     def fake_set(code):
         raise ValueError("unsupported language")
 

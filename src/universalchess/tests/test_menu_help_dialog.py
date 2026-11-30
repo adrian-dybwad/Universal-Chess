@@ -14,16 +14,16 @@ import pytest
 from PIL import Image
 
 
-from universalchess.epaper.help_dialog import (  # noqa: E402 - after the serial stub above
+from universalchess.epaper.help_dialog import (
     HelpDialogWidget,
 )
-from universalchess.i18n import t  # noqa: E402 - after the serial stub above
-from universalchess.epaper.icon_menu import (  # noqa: E402 - after the serial stub above
+from universalchess.i18n import t
+from universalchess.epaper.icon_menu import (
     IconMenuEntry,
     IconMenuWidget,
 )
-from universalchess.managers.menu import MenuManager  # noqa: E402 - after the serial stub above
-from universalchess.menus.catalog.loader import (  # noqa: E402 - after the serial stub above
+from universalchess.managers.menu import MenuManager
+from universalchess.menus.catalog.loader import (
     get_localized_catalog,
     load_catalog,
 )
@@ -38,10 +38,12 @@ def _board():
 
 def _entries():
     return [
-        IconMenuEntry(key="Players", label="Players", icon_name="players",
-                      help="Configure players."),
-        IconMenuEntry(key="Positions", label="Positions", icon_name="positions",
-                      help="Set up a position."),
+        IconMenuEntry(
+            key="Players", label="Players", icon_name="players", help="Configure players."
+        ),
+        IconMenuEntry(
+            key="Positions", label="Positions", icon_name="positions", help="Set up a position."
+        ),
     ]
 
 
@@ -52,8 +54,9 @@ def test_get_selected_help_returns_focused_entry_help():
     selection. If it returned the wrong entry's help (or None), the dialog would
     show the wrong/empty tip. Focus index 1 and assert its help.
     """
-    widget = IconMenuWidget(0, 0, 128, 280, lambda *_a, **_k: None,
-                            entries=_entries(), selected_index=1)
+    widget = IconMenuWidget(
+        0, 0, 128, 280, lambda *_a, **_k: None, entries=_entries(), selected_index=1
+    )
     assert widget.get_selected_help() == "Set up a position."
 
 
@@ -152,8 +155,10 @@ def test_help_dialog_renders_and_wraps_long_text():
     A wrapping bug (e.g. a word wider than the line) would raise during render.
     Renders a long tip onto a real sprite to exercise the wrap path.
     """
-    long_text = ("This is a fairly long help tip that must wrap across multiple lines on "
-                 "the narrow e-paper display without raising.")
+    long_text = (
+        "This is a fairly long help tip that must wrap across multiple lines on "
+        "the narrow e-paper display without raising."
+    )
     widget = HelpDialogWidget(lambda *_a, **_k: None, title="Display\n& Sound", body=long_text)
     sprite = Image.new("L", (128, 296), 255)
     widget.render(sprite)  # Should not raise.

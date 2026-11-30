@@ -87,11 +87,12 @@ def generate_validated_statement(
     Raises:
         CoachError: Propagated unchanged from the underlying generator on a
             provider/network failure, so existing failure handling still applies.
+
     """
     if generate is None:
         from universalchess.services.coach import generate_coach_statement
 
-        def generate(cfg: CoachConfig, req: CoachRequest) -> str:  # noqa: E306
+        def generate(cfg: CoachConfig, req: CoachRequest) -> str:
             # Only forward http_post when supplied so the service uses its own
             # default transport; callers/tests that stub generate_coach_statement
             # with a plain (config, request) signature then still work.

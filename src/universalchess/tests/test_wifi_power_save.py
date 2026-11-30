@@ -95,10 +95,16 @@ def test_set_runs_the_helper_passwordless(mock_run, enabled, verb_value):
     mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
     assert set_wifi_power_save(enabled) is True
     assert mock_run.call_args[0][0] == [
-        "sudo", "-n", wifi_power_save.WIFI_ADMIN, "power-save", verb_value
+        "sudo",
+        "-n",
+        wifi_power_save.WIFI_ADMIN,
+        "power-save",
+        verb_value,
     ]
 
-    mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="sudo: a password is required")
+    mock_run.return_value = MagicMock(
+        returncode=1, stdout="", stderr="sudo: a password is required"
+    )
     assert set_wifi_power_save(enabled) is False
 
 

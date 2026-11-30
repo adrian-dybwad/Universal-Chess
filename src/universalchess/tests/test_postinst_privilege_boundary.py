@@ -64,13 +64,13 @@ def _relative_to_install_root(absolute_path) -> str:
 RUNTIME_WRITABLE_DIRS = [
     _relative_to_install_root(p)
     for p in (
-        paths.CONFIG_DIR,      # centaur.ini + atomic temp siblings, engine .uci profiles, JSON stores
-        paths.DB_DIR,          # SQLite game database and its journal
-        paths.ENGINES_DIR,     # engine binaries, weights, launcher shims, stockfish symlink
-        paths.SYZYGY_DIR,      # optional 3–5-piece tablebases the web process downloads
-        paths.TMP_DIR,         # runtime scratch: state files, build trees, import staging
+        paths.CONFIG_DIR,  # centaur.ini + atomic temp siblings, engine .uci profiles, JSON stores
+        paths.DB_DIR,  # SQLite game database and its journal
+        paths.ENGINES_DIR,  # engine binaries, weights, launcher shims, stockfish symlink
+        paths.SYZYGY_DIR,  # optional 3–5-piece tablebases the web process downloads
+        paths.TMP_DIR,  # runtime scratch: state files, build trees, import staging
         paths.WEB_STATIC_DIR,  # epaper.jpg, rewritten on every panel refresh
-        us.PENDING_DEB_DIR,    # staged OTA .deb downloads
+        us.PENDING_DEB_DIR,  # staged OTA .deb downloads
     )
 ]
 
@@ -361,9 +361,7 @@ def test_bytecode_precompilation_cannot_abort_the_install(postinst_text):
     ]
     assert compile_lines, "compileall is only mentioned in comments"
     for line in compile_lines:
-        assert "|| true" in line, (
-            f"compileall must not abort the install under `set -e`: {line}"
-        )
+        assert "|| true" in line, f"compileall must not abort the install under `set -e`: {line}"
 
 
 def test_update_state_file_is_granted_to_the_service_user(postinst_text):
@@ -405,11 +403,8 @@ def test_postinst_does_not_upgrade_pip_from_the_network_as_root(postinst_text):
     offenders = [
         line.strip()
         for line in postinst_text.splitlines()
-        if "pip" in line
-        and "--upgrade" in line
-        and not line.strip().startswith("#")
+        if "pip" in line and "--upgrade" in line and not line.strip().startswith("#")
     ]
     assert offenders == [], (
-        "postinst must not run an unpinned pip upgrade as root during install: "
-        f"{offenders}"
+        f"postinst must not run an unpinned pip upgrade as root during install: {offenders}"
     )

@@ -129,7 +129,11 @@ class TestTheListKeepsTheOrderAndGroupingItIsGiven:
             t(TIER_HEADING_KEYS["specialty"]),
             f"Claudia (~{INSTALL_MINUTES}m)\nRated 3600",
         ]
-        assert not any(e.selectable for e in entries if e.label in {t(key) for key in TIER_HEADING_KEYS.values()})
+        assert not any(
+            e.selectable
+            for e in entries
+            if e.label in {t(key) for key in TIER_HEADING_KEYS.values()}
+        )
 
     def test_a_heading_appears_once_per_group_not_once_per_engine(self):
         """Consecutive engines in the same tier share one heading.
@@ -176,9 +180,7 @@ class TestWhatEachRowSays:
         How a regression manifests: an installed engine advertises a build time,
         implying it must be installed again.
         """
-        entry = entry_for(
-            build_engine_list_entries([make_row(installed=True)]), "reckless"
-        )
+        entry = entry_for(build_engine_list_entries([make_row(installed=True)]), "reckless")
 
         assert entry.label == "Reckless\nRated 3600"
         assert entry.icon_name == "checkbox_checked"
@@ -248,8 +250,10 @@ class TestThisDeviceRefusesWhatItCannotBuild:
         How a regression manifests: every engine is greyed out and nothing can be
         installed from the board.
         """
-        rows = [make_row(name="ok"), make_row(name="no", supported=False,
-                                              unsupported_reason="nope")]
+        rows = [
+            make_row(name="ok"),
+            make_row(name="no", supported=False, unsupported_reason="nope"),
+        ]
         assert selectable_keys(build_engine_list_entries(rows)) == ["ok"]
 
 
@@ -264,9 +268,17 @@ class TestCustomEnginesAppearOnTheBoard:
         How a regression manifests: the custom engine is missing from the board,
         or is filed into Specialty among the rated novelty engines.
         """
-        rows = [make_row(name="reckless", tier="top"),
-                make_row(name="mine", display_name="Mine", tier="specialty",
-                         is_custom=True, elo=None, summary="Custom engine")]
+        rows = [
+            make_row(name="reckless", tier="top"),
+            make_row(
+                name="mine",
+                display_name="Mine",
+                tier="specialty",
+                is_custom=True,
+                elo=None,
+                summary="Custom engine",
+            ),
+        ]
         entries = build_engine_list_entries(rows)
 
         assert [e.label for e in entries][-2] == CUSTOM_HEADING

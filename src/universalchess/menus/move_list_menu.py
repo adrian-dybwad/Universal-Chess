@@ -39,11 +39,7 @@ def takeback_is_available(
     disable the row rather than offering an action that cannot complete.
     Selection 0 is the analysis view, not a move.
     """
-    return (
-        supports_takeback
-        and selected_ply is not None
-        and 1 <= selected_ply < num_plies
-    )
+    return supports_takeback and selected_ply is not None and 1 <= selected_ply < num_plies
 
 
 def should_open_move_list_action_menu(*, reviewing: bool, long_tick: bool) -> bool:
@@ -97,7 +93,7 @@ def snapshot_analyses_for_positions(
         return {}
     last = min(ply, len(positions) - 1)
     snapshot = {}
-    for index in range(0, last + 1):
+    for index in range(last + 1):
         fen = positions[index].get("fen")
         if not fen:
             continue

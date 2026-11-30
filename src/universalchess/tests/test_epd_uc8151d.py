@@ -59,7 +59,7 @@ class _RecordingEpd:
     def data_after(self, cmd):
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind in ("data", "data2"):
                         return nxt_value
                     if nxt_kind == "cmd":
@@ -84,7 +84,7 @@ class DefaultProfilePreservesStockPartialTests(unittest.TestCase):
     def test_default_analog_bytes_are_stock(self):
         # Stock epd2in9d.py partial: PLL 0x30=0x3a, VCOM_DC 0x82=0x12,
         # interval 0x50=0x97. A change here means the default V2 partial drifted.
-        self.assertEqual(self.rec.data_after(0x30), 0x3a)
+        self.assertEqual(self.rec.data_after(0x30), 0x3A)
         self.assertEqual(self.rec.data_after(0x82), 0x12)
         self.assertEqual(self.rec.data_after(0x50), 0x97)
 
@@ -106,7 +106,7 @@ class DefaultProfilePreservesStockPartialTests(unittest.TestCase):
     def test_default_loads_lut_from_register(self):
         # 0x00=0xbf selects "LUT from register" so the loaded tables actually
         # drive the partial. Regression: 0x1f (OTP) would ignore the register LUT.
-        self.assertEqual(self.rec.data_after(0x00), 0xbf)
+        self.assertEqual(self.rec.data_after(0x00), 0xBF)
 
 
 class VariantProfileTests(unittest.TestCase):
@@ -116,8 +116,7 @@ class VariantProfileTests(unittest.TestCase):
         # GDEW029I6FD: phase 0x10 (faster), VCOM_DC 0x08, interval 0x17, and NO
         # PLL write (GxEPD2's I6FD partial init leaves 0x30 at the default).
         # Regression: a spurious 0x30 or wrong phase diverges from GxEPD2.
-        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_gdew029i6fd",
-                                                    wp.CONTROLLER_UC8151D))
+        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_gdew029i6fd", wp.CONTROLLER_UC8151D))
         rec.run_set_part_reg()
         self.assertNotIn(0x30, rec.commands())
         self.assertEqual(rec.data_after(0x82), 0x08)
@@ -126,8 +125,7 @@ class VariantProfileTests(unittest.TestCase):
 
     def test_t5d_uses_longer_phase(self):
         # T5D: phase 0x20 (longer/stronger partial), no PLL write.
-        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_t5d",
-                                                   wp.CONTROLLER_UC8151D))
+        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_t5d", wp.CONTROLLER_UC8151D))
         rec.run_set_part_reg()
         self.assertNotIn(0x30, rec.commands())
         self.assertEqual(rec.data_after(0x20)[1], 0x20)
@@ -136,10 +134,9 @@ class VariantProfileTests(unittest.TestCase):
         # GDEW029M06 explicitly sets PLL 0x30=0x3c (its _Init_Part does), so the
         # write must be present. Regression: dropping it would run M06 at the
         # wrong frame rate.
-        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_gdew029m06",
-                                                   wp.CONTROLLER_UC8151D))
+        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_gdew029m06", wp.CONTROLLER_UC8151D))
         rec.run_set_part_reg()
-        self.assertEqual(rec.data_after(0x30), 0x3c)
+        self.assertEqual(rec.data_after(0x30), 0x3C)
 
 
 class ApplyProfileLiveTests(unittest.TestCase):
@@ -159,12 +156,11 @@ class ApplyProfileLiveTests(unittest.TestCase):
     def test_apply_profile_none_restores_default(self):
         # Passing None must restore the verified default, matching the
         # constructor. Regression: None left the prior profile or crashed.
-        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_t5d",
-                                                   wp.CONTROLLER_UC8151D))
+        rec = _RecordingEpd(profile=wp.get_profile("uc8151d_t5d", wp.CONTROLLER_UC8151D))
         rec.epd.apply_profile(None)
         self.assertEqual(
-            rec.epd.profile.key,
-            wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D])
+            rec.epd.profile.key, wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D]
+        )
 
 
 class InterruptibleRefreshTests(unittest.TestCase):

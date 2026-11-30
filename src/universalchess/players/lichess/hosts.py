@@ -42,6 +42,7 @@ def get_host(host_id: str) -> LichessHost:
 
     Raises:
         ValueError: if ``host_id`` is not in :data:`LICHESS_HOSTS`.
+
     """
     try:
         return HOST_BY_ID[host_id]
@@ -52,8 +53,7 @@ def get_host(host_id: str) -> LichessHost:
 def hosts_as_dicts() -> List[dict]:
     """JSON shape for the web Add Account host picker (id, label, baseUrl)."""
     return [
-        {"id": host.id, "label": host.label, "baseUrl": host.base_url}
-        for host in LICHESS_HOSTS
+        {"id": host.id, "label": host.label, "baseUrl": host.base_url} for host in LICHESS_HOSTS
     ]
 
 

@@ -155,4 +155,5 @@ def test_widget_snapshot_uses_mounting_plus_content_rotation():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

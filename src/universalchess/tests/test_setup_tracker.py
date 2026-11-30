@@ -135,9 +135,9 @@ def test_place_with_empty_hand_flags_square_for_removal():
 
     _apply(tracker, [("place", "e4")])  # e4 empty, hand empty
 
-    assert tracker.board_fen() == before          # no fabricated piece
+    assert tracker.board_fen() == before  # no fabricated piece
     assert tracker.in_hand is None
-    assert tracker.unknown_squares == {chess.E4}   # flagged for removal
+    assert tracker.unknown_squares == {chess.E4}  # flagged for removal
 
 
 def test_lifting_an_unknown_placed_square_clears_the_flag():
@@ -150,7 +150,7 @@ def test_lifting_an_unknown_placed_square_clears_the_flag():
     _apply(tracker, [("place", "e4")])  # flags e4
     assert tracker.unknown_squares == {chess.E4}
 
-    _apply(tracker, [("lift", "e4")])   # user removes it
+    _apply(tracker, [("lift", "e4")])  # user removes it
 
     assert tracker.unknown_squares == set()
     assert tracker.in_hand is None
@@ -172,8 +172,8 @@ def test_place_onto_occupied_square_is_ignored_and_keeps_hand():
 
     board = _board_from(tracker)
     assert board.piece_at(chess.D1) == chess.Piece(chess.QUEEN, chess.WHITE)  # untouched
-    assert board.piece_at(chess.E2) is None                                   # was lifted
-    assert tracker.in_hand == chess.Piece(chess.PAWN, chess.WHITE)            # still held
+    assert board.piece_at(chess.E2) is None  # was lifted
+    assert tracker.in_hand == chess.Piece(chess.PAWN, chess.WHITE)  # still held
 
 
 def test_relocate_into_square_emptied_earlier_preserves_identity():
@@ -252,31 +252,56 @@ def _puzzle_2293323_events():
         # Black rooks into place; the bishops they replace are removed via the
         # double-lift discard (lift bishop, lift rook -> bishop removed; the rook's
         # destination square is now empty, so place is valid).
-        ("lift", "c8"), ("lift", "a8"), ("place", "c8"),
-        ("lift", "f8"), ("lift", "h8"), ("place", "f8"),
+        ("lift", "c8"),
+        ("lift", "a8"),
+        ("place", "c8"),
+        ("lift", "f8"),
+        ("lift", "h8"),
+        ("place", "f8"),
         # Remove both black knights, then relocate the queen: lift b8 (hold), lift
         # g8 (b8 knight removed, hold g8), lift d8 (g8 knight removed, hold queen),
         # place queen on e4.
-        ("lift", "b8"), ("lift", "g8"), ("lift", "d8"), ("place", "e4"),
+        ("lift", "b8"),
+        ("lift", "g8"),
+        ("lift", "d8"),
+        ("place", "e4"),
         # Remove the surplus h7 pawn AND relocate the king there: lift h7 (hold
         # pawn), lift e8 (h7 pawn removed, hold king), place king on the now-empty h7.
-        ("lift", "h7"), ("lift", "e8"), ("place", "h7"),
+        ("lift", "h7"),
+        ("lift", "e8"),
+        ("place", "h7"),
         # Black pawns: a7 and f7 stay; relocate c7->h6, b7->b5, d7->d5, e7->h4.
-        ("lift", "c7"), ("place", "h6"),
-        ("lift", "b7"), ("place", "b5"),
-        ("lift", "d7"), ("place", "d5"),
-        ("lift", "e7"), ("place", "h4"),
+        ("lift", "c7"),
+        ("place", "h6"),
+        ("lift", "b7"),
+        ("place", "b5"),
+        ("lift", "d7"),
+        ("place", "d5"),
+        ("lift", "e7"),
+        ("place", "h4"),
         # White relocations: h1 rook -> f6; remove d2 pawn then d1 queen -> d2;
         # e1 king -> h1 (now empty); h2 pawn -> h3.
-        ("lift", "h1"), ("place", "f6"),
-        ("lift", "d2"), ("lift", "d1"), ("place", "d2"),
-        ("lift", "e1"), ("place", "h1"),
-        ("lift", "h2"), ("place", "h3"),
+        ("lift", "h1"),
+        ("place", "f6"),
+        ("lift", "d2"),
+        ("lift", "d1"),
+        ("place", "d2"),
+        ("lift", "e1"),
+        ("place", "h1"),
+        ("lift", "h2"),
+        ("place", "h3"),
         # Remove all surplus pieces via a double-lift discard chain:
         # g7 (black pawn), a1, b1, c1, f1, g1, b2, c2, e2, f2. The final lift on the
         # now-empty f2 discards the last held piece so the hand ends empty.
         ("lift", "g7"),
-        ("lift", "a1"), ("lift", "b1"), ("lift", "c1"), ("lift", "f1"), ("lift", "g1"),
-        ("lift", "b2"), ("lift", "c2"), ("lift", "e2"), ("lift", "f2"),
+        ("lift", "a1"),
+        ("lift", "b1"),
+        ("lift", "c1"),
+        ("lift", "f1"),
+        ("lift", "g1"),
+        ("lift", "b2"),
+        ("lift", "c2"),
+        ("lift", "e2"),
+        ("lift", "f2"),
         ("lift", "f2"),
     ]

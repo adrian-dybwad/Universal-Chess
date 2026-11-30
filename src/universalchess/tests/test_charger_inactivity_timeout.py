@@ -76,7 +76,8 @@ class TestChoosingTheTimeout:
         charging board never reaches its power-off.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_CHARGER, configured_timeout=INACTIVITY_TIMEOUT_DEFAULT)
+            power_source=POWER_CHARGER, configured_timeout=INACTIVITY_TIMEOUT_DEFAULT
+        )
         assert seconds == CHARGER_CONNECTED_TIMEOUT
         assert CHARGER_CONNECTED_TIMEOUT == 86400  # 24 hours in seconds
         assert disabled is False
@@ -92,7 +93,8 @@ class TestChoosingTheTimeout:
         returns the disabled sentinel, so the board never powers off on the charger.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_CHARGER, configured_timeout=0)
+            power_source=POWER_CHARGER, configured_timeout=0
+        )
         assert seconds == CHARGER_CONNECTED_TIMEOUT
         assert disabled is False
 
@@ -106,7 +108,8 @@ class TestChoosingTheTimeout:
         to protect.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_BATTERY, configured_timeout=900)
+            power_source=POWER_BATTERY, configured_timeout=900
+        )
         assert seconds == 900
         assert disabled is False
 
@@ -122,7 +125,8 @@ class TestChoosingTheTimeout:
         off a user who opted out.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_BATTERY, configured_timeout=0)
+            power_source=POWER_BATTERY, configured_timeout=0
+        )
         assert seconds == DISABLED_TIMEOUT_SENTINEL
         assert disabled is True
 
@@ -136,7 +140,8 @@ class TestChoosingTheTimeout:
         so the configured battery timeout is not honored.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_BATTERY, configured_timeout=configured)
+            power_source=POWER_BATTERY, configured_timeout=configured
+        )
         assert seconds == configured
         assert disabled is False
 
@@ -153,7 +158,8 @@ class TestChoosingTheTimeout:
         power-off.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_UNKNOWN, configured_timeout=INACTIVITY_TIMEOUT_DEFAULT)
+            power_source=POWER_UNKNOWN, configured_timeout=INACTIVITY_TIMEOUT_DEFAULT
+        )
         assert seconds == DISABLED_TIMEOUT_SENTINEL
         assert disabled is True
 
@@ -170,7 +176,8 @@ class TestChoosingTheTimeout:
         returns.
         """
         seconds, disabled = effective_inactivity_timeout(
-            power_source=POWER_UNKNOWN, configured_timeout=configured)
+            power_source=POWER_UNKNOWN, configured_timeout=configured
+        )
         assert seconds == DISABLED_TIMEOUT_SENTINEL
         assert disabled is True
 
@@ -192,10 +199,13 @@ class TestKnowingThePowerSource:
         """
         assert SystemState().power_source == POWER_UNKNOWN
 
-    @pytest.mark.parametrize("charger_connected,expected", [
-        (False, POWER_BATTERY),
-        (True, POWER_CHARGER),
-    ])
+    @pytest.mark.parametrize(
+        "charger_connected,expected",
+        [
+            (False, POWER_BATTERY),
+            (True, POWER_CHARGER),
+        ],
+    )
     def test_a_reading_establishes_the_source(self, charger_connected, expected):
         """A successful reading resolves the source either way.
 
@@ -274,9 +284,7 @@ class TestWhatThePollerRecords:
     def state(self, monkeypatch):
         """Bind a fresh SystemState to the polling service."""
         state = SystemState()
-        monkeypatch.setattr(
-            "universalchess.services.system.get_system", lambda: state
-        )
+        monkeypatch.setattr("universalchess.services.system.get_system", lambda: state)
         return state
 
     @staticmethod

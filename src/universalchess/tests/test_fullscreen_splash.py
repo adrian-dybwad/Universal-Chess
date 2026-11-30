@@ -69,8 +69,11 @@ def test_renders_splash_replacing_existing_widgets(fake_splash):
     assert rendered is True
     manager.clear_widgets.assert_called_once_with(addStatusBar=False)
     fake_splash.assert_called_once_with(
-        manager.update, message="Shutting down", leave_room_for_status_bar=False,
-        show_battery=False, tagline=None
+        manager.update,
+        message="Shutting down",
+        leave_room_for_status_bar=False,
+        show_battery=False,
+        tagline=None,
     )
     manager.add_widget.assert_called_once_with(fake_splash.return_value)
     promise.result.assert_called_once_with(timeout=10.0)
@@ -92,8 +95,11 @@ def test_forwards_show_battery_flag_to_splash(fake_splash):
     show_fullscreen_splash(manager, "Press [>]", timeout=5.0, show_battery=True)
 
     fake_splash.assert_called_once_with(
-        manager.update, message="Press [>]", leave_room_for_status_bar=False,
-        show_battery=True, tagline=None
+        manager.update,
+        message="Press [>]",
+        leave_room_for_status_bar=False,
+        show_battery=True,
+        tagline=None,
     )
 
 
@@ -109,12 +115,20 @@ def test_forwards_tagline_to_splash(fake_splash):
     """
     manager, _ = _make_manager()
 
-    show_fullscreen_splash(manager, "Press [>]", timeout=5.0, show_battery=True,
-                           tagline="Look a gift horse in the mouth")
+    show_fullscreen_splash(
+        manager,
+        "Press [>]",
+        timeout=5.0,
+        show_battery=True,
+        tagline="Look a gift horse in the mouth",
+    )
 
     fake_splash.assert_called_once_with(
-        manager.update, message="Press [>]", leave_room_for_status_bar=False,
-        show_battery=True, tagline="Look a gift horse in the mouth"
+        manager.update,
+        message="Press [>]",
+        leave_room_for_status_bar=False,
+        show_battery=True,
+        tagline="Look a gift horse in the mouth",
     )
 
 

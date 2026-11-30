@@ -26,7 +26,7 @@ import chess
 import chess.pgn
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -35,7 +35,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -61,8 +61,9 @@ def _seed_game(session, *, moves_uci, start_fen=None, chess960=False):
     """Create a game whose move rows replay from ``start_fen``."""
     from universalchess.db import models
 
-    game = models.Game(source="local.py", white="W", black="B", result="*",
-                       start_fen=start_fen, chess960=chess960)
+    game = models.Game(
+        source="local.py", white="W", black="B", result="*", start_fen=start_fen, chess960=chess960
+    )
     session.add(game)
     session.flush()
 
@@ -94,8 +95,9 @@ def test_chess960_game_declares_its_start_position_and_variant(session):
     How a regression manifests: the headers are absent, and the movetext is
     silently reinterpreted against the wrong position.
     """
-    gid = _seed_game(session, moves_uci=[CHESS960_CASTLE_UCI],
-                     start_fen=CHESS960_START, chess960=True)
+    gid = _seed_game(
+        session, moves_uci=[CHESS960_CASTLE_UCI], start_fen=CHESS960_START, chess960=True
+    )
 
     game = webapp.build_chess_game_from_id(session, gid)
 
@@ -115,8 +117,9 @@ def test_chess960_castling_survives_a_full_export_and_reparse(session):
     tree whose SAN is nonsense, and the reparse either raises "illegal san" or
     yields a shorter mainline than was stored.
     """
-    gid = _seed_game(session, moves_uci=[CHESS960_CASTLE_UCI],
-                     start_fen=CHESS960_START, chess960=True)
+    gid = _seed_game(
+        session, moves_uci=[CHESS960_CASTLE_UCI], start_fen=CHESS960_START, chess960=True
+    )
 
     text = webapp.generate_pgn_string(gid)
     reparsed = chess.pgn.read_game(io.StringIO(text))
@@ -124,9 +127,7 @@ def test_chess960_castling_survives_a_full_export_and_reparse(session):
     assert "O-O" in text
     assert reparsed.board().chess960 is True
     assert _mainline_uci(reparsed) == [CHESS960_CASTLE_UCI]
-    assert reparsed.end().board().fen() == (
-        "2k4r/pppppppp/8/8/8/8/PPPPPPPP/5RK1 b k - 1 1"
-    )
+    assert reparsed.end().board().fen() == ("2k4r/pppppppp/8/8/8/8/PPPPPPPP/5RK1 b k - 1 1")
 
 
 # ---------------------------------------------------------------------------

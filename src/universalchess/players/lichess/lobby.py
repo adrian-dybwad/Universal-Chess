@@ -164,6 +164,7 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
 DEFAULT_ACCOUNT_MENU_KEY = "Default"
 ACCOUNTS_MENU_KEY = "Accounts"
 
+
 def build_lichess_menu_entries(username: Optional[str]):
     """Build Lichess Settings rows (the lobby, not a nested Play page).
 
@@ -207,9 +208,7 @@ def build_lichess_menu_entries(username: Optional[str]):
     ]
 
 
-def build_lichess_seek_menu_entries(
-    rated: bool = False, clock: str = "", color: str = ""
-):
+def build_lichess_seek_menu_entries(rated: bool = False, clock: str = "", color: str = ""):
     """Build the Seek New Game submenu: Rated, Clock, Color, then Seek.
 
     These three settings used to sit on the lobby itself, so they mixed with
@@ -797,9 +796,7 @@ def _challenge_summary(challenge: dict, direction: str) -> Optional[dict]:
     challenge_id = (challenge or {}).get("id")
     if not challenge_id:
         return None
-    person = (
-        challenge.get("challenger") if direction == "in" else challenge.get("destUser")
-    ) or {}
+    person = (challenge.get("challenger") if direction == "in" else challenge.get("destUser")) or {}
     rating = person.get("rating")
     from .player import lichess_player_display_name
 
@@ -883,9 +880,7 @@ def ongoing_position_confirm_entries(row: dict, board_image=None, board_mask=Non
 def confirm_ongoing_game(menu_manager, row: dict, player1_color: str = "white") -> bool:
     """Show the position and return True only if Join is chosen."""
     board_image, board_mask = _ongoing_board_preview(row, player1_color)
-    entries = ongoing_position_confirm_entries(
-        row, board_image=board_image, board_mask=board_mask
-    )
+    entries = ongoing_position_confirm_entries(row, board_image=board_image, board_mask=board_mask)
     result = menu_manager.show_menu(entries, initial_index=1)
     key = result.key if hasattr(result, "key") else result
     return key == "Join"
@@ -942,6 +937,7 @@ def show_lichess_ongoing_games(
 
     Returns:
         Game ID if selected, None if cancelled or none exist
+
     """
     try:
         ongoing = client.games.get_ongoing(count=10)
@@ -980,9 +976,7 @@ def show_lichess_ongoing_games(
     except Exception as e:
         error_msg = str(e)
         log.error(f"[Lichess] Error fetching ongoing games: {e}")
-        permission = _lichess_permission_panel_message(
-            error_msg, t("lichess.error.board_scope")
-        )
+        permission = _lichess_permission_panel_message(error_msg, t("lichess.error.board_scope"))
         if permission:
             show_lichess_error(menu_manager, "Auth Error", permission)
         elif "network" in error_msg.lower() or "connection" in error_msg.lower():
@@ -1008,6 +1002,7 @@ def show_lichess_challenges(client, menu_manager, log) -> Optional[dict]:
 
     Returns:
         Dict with 'id' and 'direction' if selected, None if cancelled or none exist
+
     """
     try:
         challenges_data = None
@@ -1021,9 +1016,7 @@ def show_lichess_challenges(client, menu_manager, log) -> Optional[dict]:
 
         if challenges_data is None:
             log.error("[Lichess] berserk library does not support challenges API")
-            show_lichess_error(
-                menu_manager, "API Not Supported", t("lichess.error.challenges_api")
-            )
+            show_lichess_error(menu_manager, "API Not Supported", t("lichess.error.challenges_api"))
             return None
 
         incoming = list(challenges_data.get("in", []))
@@ -1127,6 +1120,7 @@ def handle_lichess_menu(
         ``"START_GAME"`` if a Lichess game was requested (join stashed; Settings
         starts it after menus unwind), a break result if a break action, or
         None otherwise.
+
     """
     from .player import LichessPlayerConfig as LichessConfig, LichessGameMode
     from universalchess.managers.menu import MenuSelection
@@ -1150,9 +1144,7 @@ def handle_lichess_menu(
             show_lichess_error(menu_manager, "Missing Library", t("lichess.error.no_berserk"))
             result = None
         else:
-            show_lichess_error(
-                menu_manager, "Connection Error", t("lichess.error.unreachable")
-            )
+            show_lichess_error(menu_manager, "Connection Error", t("lichess.error.unreachable"))
             result = None
         if result == "accounts":
             handle_accounts_menu_fn()
@@ -1190,9 +1182,7 @@ def handle_lichess_menu(
         new_connection, new_username, new_error = get_lichess_connection_fn()
         if new_connection is None:
             log.warning(f"[Lichess] Account switch failed: {new_error}")
-            show_lichess_error(
-                menu_manager, "Account", t("lichess.error.account_switch")
-            )
+            show_lichess_error(menu_manager, "Account", t("lichess.error.account_switch"))
             return
         connection.close()
         connection = new_connection
@@ -1252,11 +1242,7 @@ def handle_lichess_menu(
     def handle_selection(result: MenuSelection):
         if result.key == "Account":
             while True:
-                choices = (
-                    list_account_choices_fn()
-                    if list_account_choices_fn is not None
-                    else []
-                )
+                choices = list_account_choices_fn() if list_account_choices_fn is not None else []
                 picked = show_lichess_account_picker(menu_manager, choices)
                 if is_break_result(picked):
                     return picked
@@ -1334,4 +1320,3 @@ def handle_lichess_menu(
         # redraw player rows over the board.
         return "START_GAME"
     return None
-

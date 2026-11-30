@@ -21,7 +21,7 @@ from unittest.mock import MagicMock
 
 class TestChessClockWidgetVisibility(unittest.TestCase):
     """Test ChessClockWidget self-managing visibility based on game state.
-    
+
     The widget should:
     1. Be visible during timed game in progress
     2. Hide itself when game ends
@@ -33,7 +33,7 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         """Set up test fixtures with fresh game and clock state."""
         from universalchess.state.chess_game import reset_chess_game
         from universalchess.state.chess_clock import reset_chess_clock
-        
+
         self.game_state = reset_chess_game()
         self.clock_state = reset_chess_clock()
         # Configure as timed mode
@@ -42,122 +42,115 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
 
     def _create_widget(self, timed_mode=True):
         """Create a ChessClockWidget with test state.
-        
+
         Args:
             timed_mode: Whether to create in timed mode.
-            
+
         Returns:
             ChessClockWidget instance.
         """
         from universalchess.epaper.chess_clock import ChessClockWidget
-        
+
         widget = ChessClockWidget(
-            0, 144, 128, 72,
-            update_callback=MagicMock(),
-            timed_mode=timed_mode
+            0, 144, 128, 72, update_callback=MagicMock(), timed_mode=timed_mode
         )
         return widget
 
     def test_clock_visible_during_timed_game(self):
         """Clock should be visible during an active timed game.
-        
+
         Expected: visible=True when timed_mode and game in progress.
         Failure: Clock hidden during active timed game.
         """
         widget = self._create_widget(timed_mode=True)
-        
+
         # Start a game
-        self.game_state.push_uci('e2e4')
-        
-        self.assertTrue(widget.visible, 
-                       "Clock should be visible during active timed game")
-        
+        self.game_state.push_uci("e2e4")
+
+        self.assertTrue(widget.visible, "Clock should be visible during active timed game")
+
         widget.stop()
 
     def test_clock_hides_on_game_over(self):
         """Clock should hide itself when game ends (checkmate).
-        
+
         Expected: visible=False after checkmate.
         Failure: Clock remains visible after game over, obscuring game result.
         """
         widget = self._create_widget(timed_mode=True)
-        
+
         # Play fool's mate (quickest checkmate)
-        self.game_state.push_uci('f2f3')
-        self.game_state.push_uci('e7e5')
-        self.game_state.push_uci('g2g4')
-        self.game_state.push_uci('d8h4')  # Qh4#
-        
-        self.assertFalse(widget.visible, 
-                        "Clock should hide after game over (checkmate)")
-        
+        self.game_state.push_uci("f2f3")
+        self.game_state.push_uci("e7e5")
+        self.game_state.push_uci("g2g4")
+        self.game_state.push_uci("d8h4")  # Qh4#
+
+        self.assertFalse(widget.visible, "Clock should hide after game over (checkmate)")
+
         widget.stop()
 
     def test_clock_shows_on_new_game(self):
         """Clock should show itself when a new timed game starts after game over.
-        
+
         Expected: visible=True after reset when timed mode.
         Failure: Clock remains hidden after starting new game.
         """
         widget = self._create_widget(timed_mode=True)
-        
+
         # Play to checkmate
-        self.game_state.push_uci('f2f3')
-        self.game_state.push_uci('e7e5')
-        self.game_state.push_uci('g2g4')
-        self.game_state.push_uci('d8h4')  # Qh4#
-        
+        self.game_state.push_uci("f2f3")
+        self.game_state.push_uci("e7e5")
+        self.game_state.push_uci("g2g4")
+        self.game_state.push_uci("d8h4")  # Qh4#
+
         # Verify hidden after checkmate
         self.assertFalse(widget.visible)
-        
+
         # Reset game (simulates setting up pieces for new game)
         self.game_state.reset()
-        
+
         # Clock should be visible again for the new game
-        self.assertTrue(widget.visible, 
-                       "Clock should show after game reset in timed mode")
-        
+        self.assertTrue(widget.visible, "Clock should show after game reset in timed mode")
+
         widget.stop()
 
     def test_clock_hides_on_resignation(self):
         """Clock should hide when game ends by resignation.
-        
+
         Expected: visible=False after resignation.
         Failure: Clock visible after resignation, blocking game result display.
         """
         widget = self._create_widget(timed_mode=True)
-        
+
         # Start a game
-        self.game_state.push_uci('e2e4')
-        self.game_state.push_uci('e7e5')
-        
+        self.game_state.push_uci("e2e4")
+        self.game_state.push_uci("e7e5")
+
         # Resign (external game over)
-        self.game_state.set_result('1-0', 'resignation')
-        
-        self.assertFalse(widget.visible, 
-                        "Clock should hide after resignation")
-        
+        self.game_state.set_result("1-0", "resignation")
+
+        self.assertFalse(widget.visible, "Clock should hide after resignation")
+
         widget.stop()
 
     def test_clock_hidden_in_untimed_mode_during_game_over(self):
         """Untimed mode clock should also hide on game over.
-        
+
         Even in untimed mode, the turn indicator should hide when game ends.
-        
+
         Expected: visible=False after game over in untimed mode.
         Failure: Turn indicator remains visible after game over.
         """
         widget = self._create_widget(timed_mode=False)
-        
+
         # Play to checkmate
-        self.game_state.push_uci('f2f3')
-        self.game_state.push_uci('e7e5')
-        self.game_state.push_uci('g2g4')
-        self.game_state.push_uci('d8h4')  # Qh4#
-        
-        self.assertFalse(widget.visible, 
-                        "Untimed clock should hide after game over")
-        
+        self.game_state.push_uci("f2f3")
+        self.game_state.push_uci("e7e5")
+        self.game_state.push_uci("g2g4")
+        self.game_state.push_uci("d8h4")  # Qh4#
+
+        self.assertFalse(widget.visible, "Untimed clock should hide after game over")
+
         widget.stop()
 
     def test_hide_turn_indicator_omits_circle_in_compact_mode(self):
@@ -178,10 +171,10 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         widget = self._create_widget(timed_mode=False)
         # Push a move so it is Black to move -> a filled circle, giving a large,
         # unambiguous black-pixel delta when it is removed.
-        self.game_state.push_uci('e2e4')
+        self.game_state.push_uci("e2e4")
 
         def black_pixels() -> int:
-            img = Image.new('1', (widget.width, widget.height), 255)
+            img = Image.new("1", (widget.width, widget.height), 255)
             widget.render(img)
             return sum(1 for p in img.getdata() if p == 0)
 
@@ -192,32 +185,28 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         self.assertTrue(widget.hide_turn_indicator)
         hidden = black_pixels()
 
-        self.assertLess(hidden, shown,
-                        "Hiding the turn indicator should remove the circle's black pixels")
+        self.assertLess(
+            hidden, shown, "Hiding the turn indicator should remove the circle's black pixels"
+        )
 
         widget.stop()
 
     def tearDown(self):
         """Reset the players singleton so name state doesn't leak between tests."""
         from universalchess.state.players import reset_players_state
+
         reset_players_state()
 
     def _indicator_column_ink(self, img, y0, y1):
         """Count black pixels in the left turn-indicator column over rows [y0, y1)."""
         pixels = img.load()
-        return sum(
-            1
-            for y in range(y0, y1)
-            for x in range(4, 17)
-            if pixels[x, y] == 0
-        )
+        return sum(1 for y in range(y0, y1) for x in range(4, 17) if pixels[x, y] == 0)
 
     def _create_sized_widget(self, height):
         """Create a timed clock widget of a given height (compact vs normal)."""
         from universalchess.epaper.chess_clock import ChessClockWidget
-        return ChessClockWidget(
-            0, 144, 128, height, update_callback=MagicMock(), timed_mode=True
-        )
+
+        return ChessClockWidget(0, 144, 128, height, update_callback=MagicMock(), timed_mode=True)
 
     def test_timed_mode_keeps_turn_circles_at_compact_height(self):
         """Shrinking the timed clock must keep a turn-indicator circle per section.
@@ -235,16 +224,22 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         from PIL import Image
 
         widget = self._create_sized_widget(52)
-        self.game_state.push_uci('e2e4')
+        self.game_state.push_uci("e2e4")
 
-        img = Image.new('1', (widget.width, widget.height), 255)
+        img = Image.new("1", (widget.width, widget.height), 255)
         widget.render(img)
 
         mid = widget.height // 2
-        self.assertGreater(self._indicator_column_ink(img, 2, mid), 0,
-                           "Top section should draw a turn-indicator circle when compact")
-        self.assertGreater(self._indicator_column_ink(img, mid, widget.height - 1), 0,
-                           "Bottom section should draw a turn-indicator circle when compact")
+        self.assertGreater(
+            self._indicator_column_ink(img, 2, mid),
+            0,
+            "Top section should draw a turn-indicator circle when compact",
+        )
+        self.assertGreater(
+            self._indicator_column_ink(img, mid, widget.height - 1),
+            0,
+            "Bottom section should draw a turn-indicator circle when compact",
+        )
 
         widget.stop()
 
@@ -268,19 +263,25 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
 
         def render_name_texts(height):
             widget = self._create_sized_widget(height)
-            img = Image.new('1', (widget.width, widget.height), 255)
+            img = Image.new("1", (widget.width, widget.height), 255)
             widget.render(img)
             texts = (widget._white_name_text.text, widget._black_name_text.text)
             widget.stop()
             return texts
 
         tall_white, tall_black = render_name_texts(100)
-        self.assertEqual((tall_white, tall_black), ("Alice", "Bob"),
-                         "Tall (normal) timed clock should draw both player names")
+        self.assertEqual(
+            (tall_white, tall_black),
+            ("Alice", "Bob"),
+            "Tall (normal) timed clock should draw both player names",
+        )
 
         short_white, short_black = render_name_texts(52)
-        self.assertEqual((short_white, short_black), ("", ""),
-                         "Short (compact) timed clock should drop player names")
+        self.assertEqual(
+            (short_white, short_black),
+            ("", ""),
+            "Short (compact) timed clock should drop player names",
+        )
 
     def test_set_hide_turn_indicator_is_noop_when_unchanged(self):
         """Setting the same hide state must not request a redraw.
@@ -292,14 +293,14 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         widget = self._create_widget(timed_mode=False)
         # A move makes the untimed clock visible so request_update is not
         # suppressed (hidden widgets ignore redraw requests).
-        self.game_state.push_uci('e2e4')
+        self.game_state.push_uci("e2e4")
         self.assertTrue(widget.visible)
         widget._update_callback.reset_mock()
 
         widget.set_hide_turn_indicator(False)  # already False
         widget._update_callback.assert_not_called()
 
-        widget.set_hide_turn_indicator(True)   # changed -> redraw
+        widget.set_hide_turn_indicator(True)  # changed -> redraw
         self.assertTrue(widget._update_callback.called)
 
         widget.stop()
@@ -324,10 +325,10 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
         widget = self._create_widget(timed_mode=True)
         # A move makes the timed clock visible, so the child request_update is not
         # suppressed by a hidden-widget check (which would pass trivially).
-        self.game_state.push_uci('e2e4')
+        self.game_state.push_uci("e2e4")
         self.assertTrue(widget.visible)
 
-        img = Image.new('1', (widget.width, widget.height), 255)
+        img = Image.new("1", (widget.width, widget.height), 255)
         widget.render(img)  # first render populates the time text ("05:00")
 
         # Change both clocks so the next render's set_text() genuinely changes the
@@ -342,32 +343,30 @@ class TestChessClockWidgetVisibility(unittest.TestCase):
 
     def test_cleanup_unsubscribes_from_game_over(self):
         """stop() should unsubscribe from game_over observer.
-        
+
         Expected: After stop(), game over events don't affect widget.
         Failure: Widget continues responding to game events after stop.
         """
         widget = self._create_widget(timed_mode=True)
-        
+
         # Start a game (clock visible)
-        self.game_state.push_uci('e2e4')
+        self.game_state.push_uci("e2e4")
         self.assertTrue(widget.visible)
-        
+
         # Stop widget
         widget.stop()
-        
+
         # Reset and play to checkmate - widget should not respond
         self.game_state.reset()
-        self.game_state.push_uci('f2f3')
-        self.game_state.push_uci('e7e5')
-        self.game_state.push_uci('g2g4')
-        self.game_state.push_uci('d8h4')  # Qh4#
-        
+        self.game_state.push_uci("f2f3")
+        self.game_state.push_uci("e7e5")
+        self.game_state.push_uci("g2g4")
+        self.game_state.push_uci("d8h4")  # Qh4#
+
         # Widget should NOT have changed (not subscribed anymore)
         # It was visible before stop, should still be visible
-        self.assertTrue(widget.visible, 
-                       "Widget should not respond to game events after stop")
+        self.assertTrue(widget.visible, "Widget should not respond to game events after stop")
 
 
 if __name__ == "__main__":
     unittest.main()
-

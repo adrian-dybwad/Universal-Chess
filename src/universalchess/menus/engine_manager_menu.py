@@ -196,20 +196,25 @@ def handle_engine_defaults_menu(
         status = read_status()
         if result.key == "hash":
             cap = int(status.get("hash_max_mb") or _HASH_STEPS[-1])
-            set_values({
-                "hash": _next_step(int(status.get("hash") or 0), _HASH_STEPS, cap),
-            })
+            set_values(
+                {
+                    "hash": _next_step(int(status.get("hash") or 0), _HASH_STEPS, cap),
+                }
+            )
         elif result.key == "threads":
-            set_values({
-                "threads": _next_step(int(status.get("threads") or 0), _THREAD_STEPS),
-            })
+            set_values(
+                {
+                    "threads": _next_step(int(status.get("threads") or 0), _THREAD_STEPS),
+                }
+            )
         elif result.key == "overhead":
-            set_values({
-                "move_overhead": _next_step(
-                    int(status.get("move_overhead") or 0), _OVERHEAD_STEPS
-                ),
-            })
-        return None
+            set_values(
+                {
+                    "move_overhead": _next_step(
+                        int(status.get("move_overhead") or 0), _OVERHEAD_STEPS
+                    ),
+                }
+            )
 
     return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=1)
 
@@ -342,19 +347,19 @@ def handle_syzygy_menu(
         status = read_status()
         if result.key == "use":
             set_enabled(not status["enabled"])
-            return None
+            return
         if result.key == "download":
             accepted, message = start_download()
             if not accepted:
                 log.warning("[syzygy] download refused: %s", message)
-            return None
+            return
         if result.key == "stop":
             cancel_download()
-            return None
+            return
         if result.key == "delete":
             delete_tables()
-            return None
-        return None
+            return
+        return
 
     return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=1)
 
@@ -423,6 +428,7 @@ def build_engine_list_entries(rows) -> List[IconMenuEntry]:
 
     Returns:
         Heading and engine entries, ready for the menu loop.
+
     """
     entries: List[IconMenuEntry] = []
     current_group = None
@@ -459,7 +465,9 @@ def _engine_entry(row) -> IconMenuEntry:
     out.
     """
     description = row.description or ""
-    teaser = description[:_TEASER_CHARS] + "..." if len(description) > _TEASER_CHARS else description
+    teaser = (
+        description[:_TEASER_CHARS] + "..." if len(description) > _TEASER_CHARS else description
+    )
 
     return IconMenuEntry(
         key=row.name,
@@ -592,6 +600,7 @@ def show_engine_install_progress(
     Returns:
         True only if the install completed successfully while this screen was
         open. False if it failed, was stopped, was refused, or was left running.
+
     """
     control = control if control is not None else get_install_control()
     read_status = read_status if read_status is not None else read_install_status
@@ -600,8 +609,9 @@ def show_engine_install_progress(
         log.info(f"[EngineManager] Requesting resume of {engine_name} at {resume_at_ref!r}")
         result = control.resume(engine_name)
     else:
-        log.info(f"[EngineManager] Requesting install of {engine_name} "
-                 f"(est. {estimated_minutes} min)")
+        log.info(
+            f"[EngineManager] Requesting install of {engine_name} (est. {estimated_minutes} min)"
+        )
         result = control.install(engine_name)
 
     if not result.accepted:
@@ -610,14 +620,24 @@ def show_engine_install_progress(
         # progress for a build that was never dispatched.
         log.warning(f"[EngineManager] {engine_name} install refused: {result.message}")
         board.beep(board.SOUND_GENERAL, event_type="error")
-        _show_splash(board, log, t("engine.cannot_install", engine=display_name, error=result.message),
-                     f"{display_name} refusal")
+        _show_splash(
+            board,
+            log,
+            t("engine.cannot_install", engine=display_name, error=result.message),
+            f"{display_name} refusal",
+        )
         time.sleep(_MESSAGE_DWELL_SECONDS)
         return False
 
     return _watch_install(
-        engine_name, display_name, estimated_minutes, board, log,
-        menu_manager=menu_manager, control=control, read_status=read_status,
+        engine_name,
+        display_name,
+        estimated_minutes,
+        board,
+        log,
+        menu_manager=menu_manager,
+        control=control,
+        read_status=read_status,
     )
 
 
@@ -639,18 +659,24 @@ def watch_engine_install_progress(
     install and reported over a build that is going perfectly well.
     """
     return _watch_install(
-        engine_name, display_name, estimated_minutes, board, log,
+        engine_name,
+        display_name,
+        estimated_minutes,
+        board,
+        log,
         menu_manager=menu_manager,
         control=control if control is not None else get_install_control(),
         read_status=read_status if read_status is not None else read_install_status,
     )
 
 
-def _watch_install(engine_name, display_name, estimated_minutes, board, log,
-                   *, menu_manager, control, read_status) -> bool:
+def _watch_install(
+    engine_name, display_name, estimated_minutes, board, log, *, menu_manager, control, read_status
+) -> bool:
     """Render the shared install state until the install ends or the user leaves."""
     progress_splash = _show_splash(
-        board, log,
+        board,
+        log,
         t("engine.installing_estimate", engine=display_name, minutes=estimated_minutes),
         f"{display_name} install",
     )
@@ -663,10 +689,14 @@ def _watch_install(engine_name, display_name, estimated_minutes, board, log,
         if rendered != last_rendered and not stop_requested:
             last_rendered = rendered
             message = (status["message"] or t("engine.working"))[:_PROGRESS_LINE_CHARS]
-            progress_splash.set_message(t(
-                "engine.installing", engine=display_name,
-                percent=status["percent"], detail=message,
-            ))
+            progress_splash.set_message(
+                t(
+                    "engine.installing",
+                    engine=display_name,
+                    percent=status["percent"],
+                    detail=message,
+                )
+            )
 
         key = board.controller.get_next_key(timeout=0.0)
         if key == board.Key.BACK:
@@ -676,21 +706,31 @@ def _watch_install(engine_name, display_name, estimated_minutes, board, log,
         # a moment to wind down, and asking twice would mean nothing different.
         if key == board.Key.TICK and not stop_requested:
             stop_requested = _offer_stop(
-                engine_name, display_name, board, log,
-                menu_manager=menu_manager, control=control, splash=progress_splash,
+                engine_name,
+                display_name,
+                board,
+                log,
+                menu_manager=menu_manager,
+                control=control,
+                splash=progress_splash,
             )
 
         time.sleep(_PROGRESS_POLL_SECONDS)
         status = read_status()
 
     return _report_ending(
-        engine_name, display_name, status, board, log,
-        menu_manager=menu_manager, control=control, splash=progress_splash,
+        engine_name,
+        display_name,
+        status,
+        board,
+        log,
+        menu_manager=menu_manager,
+        control=control,
+        splash=progress_splash,
     )
 
 
-def _offer_stop(engine_name, display_name, board, log, *, menu_manager, control,
-                splash) -> bool:
+def _offer_stop(engine_name, display_name, board, log, *, menu_manager, control, splash) -> bool:
     """Show the running-install options and act on the choice. True if stopped.
 
     Discard is deliberately absent: the build holds its tree open and is still
@@ -698,12 +738,26 @@ def _offer_stop(engine_name, display_name, board, log, *, menu_manager, control,
     reclaim finished work. It is offered once the install has actually stopped.
     """
     entries = [
-        IconMenuEntry(key="stop", label=t("engine.stop_install", engine=display_name),
-                      icon_name="cancel", enabled=True, selectable=True,
-                      height_ratio=1.0, layout="horizontal", font_size=14),
-        IconMenuEntry(key="keep", label=t("engine.keep_installing"), icon_name="undo",
-                      enabled=True, selectable=True, height_ratio=1.0,
-                      layout="horizontal", font_size=14),
+        IconMenuEntry(
+            key="stop",
+            label=t("engine.stop_install", engine=display_name),
+            icon_name="cancel",
+            enabled=True,
+            selectable=True,
+            height_ratio=1.0,
+            layout="horizontal",
+            font_size=14,
+        ),
+        IconMenuEntry(
+            key="keep",
+            label=t("engine.keep_installing"),
+            icon_name="undo",
+            enabled=True,
+            selectable=True,
+            height_ratio=1.0,
+            layout="horizontal",
+            font_size=14,
+        ),
     ]
     choice = menu_manager.show_menu(entries, initial_index=0)
     if getattr(choice, "key", choice) != "stop":
@@ -719,16 +773,19 @@ def _offer_stop(engine_name, display_name, board, log, *, menu_manager, control,
     return result.accepted
 
 
-def _report_ending(engine_name, display_name, status, board, log, *, menu_manager,
-                   control, splash) -> bool:
+def _report_ending(
+    engine_name, display_name, status, board, log, *, menu_manager, control, splash
+) -> bool:
     """Say how the install ended, and offer to reclaim the tree if it stopped."""
     if status["engine"] != engine_name:
         # The shared state has moved on to another install, started while this one
         # was ending. Its record says nothing about how this install finished, and
         # an active install carries no result, so reading one out would report a
         # stranger's build as this one's failure.
-        log.info(f"[EngineManager] {engine_name} install ended; the board is now "
-                 f"showing {status['engine']!r}")
+        log.info(
+            f"[EngineManager] {engine_name} install ended; the board is now "
+            f"showing {status['engine']!r}"
+        )
         return False
 
     if status["stopped"]:
@@ -737,9 +794,18 @@ def _report_ending(engine_name, display_name, status, board, log, *, menu_manage
         # last failed install happened to leave behind.
         log.info(f"[EngineManager] Installation of {engine_name} stopped by the user")
         board.beep(board.SOUND_GENERAL)
-        splash.set_message(t("engine.install_stopped", engine=display_name, percent=status["percent"]))
-        _offer_discard(engine_name, display_name, board, log,
-                       menu_manager=menu_manager, control=control, splash=splash)
+        splash.set_message(
+            t("engine.install_stopped", engine=display_name, percent=status["percent"])
+        )
+        _offer_discard(
+            engine_name,
+            display_name,
+            board,
+            log,
+            menu_manager=menu_manager,
+            control=control,
+            splash=splash,
+        )
         return False
 
     succeeded = bool((status["result"] or {}).get("success"))
@@ -757,8 +823,7 @@ def _report_ending(engine_name, display_name, status, board, log, *, menu_manage
     return False
 
 
-def _offer_discard(engine_name, display_name, board, log, *, menu_manager, control,
-                   splash) -> None:
+def _offer_discard(engine_name, display_name, board, log, *, menu_manager, control, splash) -> None:
     """Offer to reclaim the stopped install's tree, defaulting to keeping it.
 
     Offered here because this is the moment the user knows whether they want the
@@ -771,12 +836,26 @@ def _offer_discard(engine_name, display_name, board, log, *, menu_manager, contr
     reach, exactly as the detail screen's prompt defaults to Cancel.
     """
     entries = [
-        IconMenuEntry(key="keep", label=t("engine.keep_paused"), icon_name="undo",
-                      enabled=True, selectable=True, height_ratio=1.0,
-                      layout="horizontal", font_size=14),
-        IconMenuEntry(key="discard", label=t("engine.discard_build", engine=display_name),
-                      icon_name="cancel", enabled=True, selectable=True,
-                      height_ratio=1.0, layout="horizontal", font_size=14),
+        IconMenuEntry(
+            key="keep",
+            label=t("engine.keep_paused"),
+            icon_name="undo",
+            enabled=True,
+            selectable=True,
+            height_ratio=1.0,
+            layout="horizontal",
+            font_size=14,
+        ),
+        IconMenuEntry(
+            key="discard",
+            label=t("engine.discard_build", engine=display_name),
+            icon_name="cancel",
+            enabled=True,
+            selectable=True,
+            height_ratio=1.0,
+            layout="horizontal",
+            font_size=14,
+        ),
     ]
     choice = menu_manager.show_menu(entries, initial_index=0)
     if getattr(choice, "key", choice) != "discard":
@@ -785,7 +864,8 @@ def _offer_discard(engine_name, display_name, board, log, *, menu_manager, contr
     log.info(f"[EngineManager] Discarding the stopped {engine_name} install")
     result = control.discard(engine_name)
     splash.set_message(
-        t("engine.build_discarded", engine=display_name) if result.accepted
+        t("engine.build_discarded", engine=display_name)
+        if result.accepted
         else t("engine.could_not_discard", error=result.message)
     )
     time.sleep(_MESSAGE_DWELL_SECONDS if not result.accepted else 1.5)
@@ -799,10 +879,20 @@ def confirm_discard_install(menu_manager, display_name: str = "") -> bool:
     highlight defaults to Cancel so a stray confirmation press cannot destroy the
     work the user meant to continue; any non-Discard outcome is a refusal.
     """
-    prompt = (t("engine.discard_paused_named", engine=display_name) if display_name
-              else t("engine.discard_paused_prompt"))
+    prompt = (
+        t("engine.discard_paused_named", engine=display_name)
+        if display_name
+        else t("engine.discard_paused_prompt")
+    )
     entries = [
-        IconMenuEntry(key="prompt", label=prompt, icon_name="cancel", enabled=True, selectable=False, font_size=12),
+        IconMenuEntry(
+            key="prompt",
+            label=prompt,
+            icon_name="cancel",
+            enabled=True,
+            selectable=False,
+            font_size=12,
+        ),
         IconMenuEntry(key="Discard", label=t("engine.discard"), icon_name="cancel", enabled=True),
         IconMenuEntry(key="Cancel", label=t("common.cancel"), icon_name="undo", enabled=True),
     ]
@@ -843,6 +933,7 @@ def handle_engine_detail_menu(
 
     Returns:
         MenuSelection if break, None otherwise
+
     """
     from universalchess.managers.engine_manager import get_engine_manager
 
@@ -852,8 +943,11 @@ def handle_engine_detail_menu(
     resume_store = resume_store if resume_store is not None else _resume_store()
     control = control if control is not None else get_install_control()
     read_status = read_status if read_status is not None else read_install_status
-    watch_progress = (watch_install_progress if watch_install_progress is not None
-                      else watch_engine_install_progress)
+    watch_progress = (
+        watch_install_progress
+        if watch_install_progress is not None
+        else watch_engine_install_progress
+    )
 
     def is_installing_this_engine() -> bool:
         """Whether the one install slot is currently held by this engine.
@@ -993,14 +1087,22 @@ def handle_engine_detail_menu(
 
         if result.key == "install":
             show_install_progress(
-                engine_name, display_name, est_minutes, board, log,
+                engine_name,
+                display_name,
+                est_minutes,
+                board,
+                log,
                 **screen_arguments(),
             )
             return None
 
         if result.key == "view":
             watch_progress(
-                engine_name, display_name, est_minutes, board, log,
+                engine_name,
+                display_name,
+                est_minutes,
+                board,
+                log,
                 **screen_arguments(),
             )
             return None
@@ -1013,8 +1115,13 @@ def handle_engine_detail_menu(
                 # ask for.
                 return None
             show_install_progress(
-                engine_name, display_name, est_minutes, board, log,
-                resume_at_ref=point.ref, **screen_arguments(),
+                engine_name,
+                display_name,
+                est_minutes,
+                board,
+                log,
+                resume_at_ref=point.ref,
+                **screen_arguments(),
             )
             return None
 
@@ -1030,8 +1137,12 @@ def handle_engine_detail_menu(
                 # installing again from the web while this screen was open.
                 log.warning(f"[EngineManager] Discard refused: {discarded.message}")
                 board.beep(board.SOUND_GENERAL, event_type="error")
-                _show_splash(board, log, t("engine.could_not_discard", error=discarded.message),
-                             f"{display_name} discard")
+                _show_splash(
+                    board,
+                    log,
+                    t("engine.could_not_discard", error=discarded.message),
+                    f"{display_name} discard",
+                )
                 time.sleep(_MESSAGE_DWELL_SECONDS)
             return None
 
@@ -1082,6 +1193,7 @@ def handle_engine_manager_menu(
 
     Returns:
         MenuSelection if break, None otherwise
+
     """
     read_rows = read_rows if read_rows is not None else board_engine_rows
 
@@ -1116,4 +1228,3 @@ def handle_engine_manager_menu(
         return None
 
     return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=0)
-

@@ -39,6 +39,7 @@ def safe_under_base(base, *user_parts):
     Returns:
         The normalized absolute path string inside ``base``, or ``None`` if the
         input is empty or would escape ``base``.
+
     """
     if not user_parts or any(part is None or str(part) == "" for part in user_parts):
         return None

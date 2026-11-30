@@ -22,7 +22,7 @@ from PIL import Image
 
 # Mirror test_menu_schema_endpoint: the app module builds a DB engine against
 # /opt and opens a packaged logo at import time, neither present in a checkout.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -31,7 +31,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -127,9 +127,8 @@ def test_setup_position_rejects_invalid_fen(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -152,9 +151,8 @@ def test_setup_position_rejects_lichess_player(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     monkeypatch.setattr(
         webapp,
@@ -189,9 +187,8 @@ def test_setup_position_rejects_lichess_player_with_history(client, monkeypatch)
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     monkeypatch.setattr(
         webapp,
@@ -236,9 +233,8 @@ def test_setup_position_forwards_command_with_fen_and_name(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -281,9 +277,8 @@ def test_abort_game_forwards_command(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post("/api/board/abort-game")
@@ -303,9 +298,8 @@ def test_new_game_forwards_command(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post("/api/board/new-game")
@@ -357,9 +351,8 @@ def test_resume_game_forwards_command_with_game_id(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post("/api/games/42/resume")
@@ -411,9 +404,8 @@ def test_board_key_forwards_press_for_valid_button(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -437,9 +429,8 @@ def test_board_key_forwards_long_press(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -463,9 +454,8 @@ def test_board_key_rejects_unknown_button(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -548,9 +538,8 @@ def test_board_move_forwards_make_move_command(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -574,9 +563,8 @@ def test_board_move_forwards_promotion_uci(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     resp = client.post(
@@ -599,9 +587,8 @@ def test_board_move_rejects_malformed_uci(client, monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
 
     for bad_move in ["", "e2", "e2e9", "x2e4", "e2e4k", "e2e4qq"]:

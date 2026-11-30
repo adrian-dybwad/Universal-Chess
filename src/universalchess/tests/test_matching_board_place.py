@@ -190,9 +190,7 @@ def test_missed_lift_place_on_changed_board_is_still_forwarded() -> None:
     board = chess.Board()
     after = board.copy()
     after.push(chess.Move.from_uci("e2e4"))
-    ctx, on_piece_event_fn, enter_correction_mode_fn, _ = _ctx(
-        board, physical=_presence(after)
-    )
+    ctx, on_piece_event_fn, enter_correction_mode_fn, _ = _ctx(board, physical=_presence(after))
 
     process_field_event(ctx, piece_event=1, field=chess.E4, time_in_seconds=0.0)
 

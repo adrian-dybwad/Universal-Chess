@@ -72,9 +72,7 @@ def test_game_start_event_starts_stream_without_waiting_for_seek():
     started after a gameStart event.
     """
     player = _player()
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "game-from-event"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "game-from-event"}})
     assert player._game_id == "game-from-event"
     player._start_game_stream.assert_called_once()
 
@@ -208,14 +206,10 @@ def test_second_attach_does_not_restart_stream():
     game id is overwritten.
     """
     player = _player()
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "first"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "first"}})
     player._client.games.get_ongoing.return_value = [{"gameId": "second"}]
     player._try_attach_ongoing_game()
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "third"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "third"}})
     assert player._game_id == "first"
     player._start_game_stream.assert_called_once()
 
@@ -227,12 +221,8 @@ def test_challenge_not_offered_after_game_attached():
     """
     player = _player()
     offered = []
-    player.set_challenge_offer_callback(
-        lambda offer, accept, decline: offered.append(offer)
-    )
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "live"}}
-    )
+    player.set_challenge_offer_callback(lambda offer, accept, decline: offered.append(offer))
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "live"}})
     player._handle_incoming_event(
         {
             "type": "challenge",
@@ -269,9 +259,7 @@ def test_accept_after_seek_attach_declines_the_challenge():
         }
     )
     accept, _decline = offered[0]
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": "from-seek"}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": "from-seek"}})
     accept()
     player._client.challenges.accept.assert_not_called()
     player._client.challenges.decline.assert_called_once_with("ch-stale")

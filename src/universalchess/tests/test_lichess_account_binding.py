@@ -40,9 +40,7 @@ def stored(monkeypatch):
 
     def fake_load_section(section, defaults):
         data = dict(defaults)
-        data.update(
-            {k: v for k, v in sections.get(section, {}).items() if k in defaults}
-        )
+        data.update({k: v for k, v in sections.get(section, {}).items() if k in defaults})
         return data
 
     def fake_has_setting(section, key):

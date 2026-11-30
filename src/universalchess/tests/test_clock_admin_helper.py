@@ -82,12 +82,15 @@ def test_set_epoch_invokes_timedatectl_with_an_at_prefixed_timestamp(tmp_path):
     assert lines == [f"timedatectl set-time @{_EPOCH_IN_RANGE}"]
 
 
-@pytest.mark.parametrize("boundary,expected_exit", [
-    (_EPOCH_2024_01_01, 0),          # inclusive lower bound
-    (_EPOCH_2024_01_01 - 1, 3),      # one second below
-    (_EPOCH_2100_01_01, 0),          # inclusive upper bound
-    (_EPOCH_2100_01_01 + 1, 3),      # one second above
-])
+@pytest.mark.parametrize(
+    "boundary,expected_exit",
+    [
+        (_EPOCH_2024_01_01, 0),  # inclusive lower bound
+        (_EPOCH_2024_01_01 - 1, 3),  # one second below
+        (_EPOCH_2100_01_01, 0),  # inclusive upper bound
+        (_EPOCH_2100_01_01 + 1, 3),  # one second above
+    ],
+)
 def test_set_epoch_bounds_are_inclusive_and_reject_one_second_outside(
     tmp_path, boundary, expected_exit
 ):
@@ -104,16 +107,19 @@ def test_set_epoch_bounds_are_inclusive_and_reject_one_second_outside(
     assert lines == ([f"timedatectl set-time @{boundary}"] if expected_exit == 0 else [])
 
 
-@pytest.mark.parametrize("bad", [
-    "",                       # empty
-    "-1",                     # negative
-    "17000000.5",             # fractional (milliseconds passed through by mistake)
-    "1700000000; rm -rf /",   # shell metacharacters
-    "1700000000 x",           # trailing token
-    "notanumber",
-    "0x65545440",             # hex
-    "1" * 40,                 # absurd length, guards against integer overflow
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",  # empty
+        "-1",  # negative
+        "17000000.5",  # fractional (milliseconds passed through by mistake)
+        "1700000000; rm -rf /",  # shell metacharacters
+        "1700000000 x",  # trailing token
+        "notanumber",
+        "0x65545440",  # hex
+        "1" * 40,  # absurd length, guards against integer overflow
+    ],
+)
 def test_set_epoch_rejects_non_integer_input_before_any_call(tmp_path, bad):
     """Non-integer epochs are rejected (exit 2) before touching timedatectl.
 
@@ -128,14 +134,17 @@ def test_set_epoch_rejects_non_integer_input_before_any_call(tmp_path, bad):
     assert lines == []
 
 
-@pytest.mark.parametrize("args", [
-    [],                            # no verb
-    ["ntp"],                       # verb without its argument
-    ["set-epoch"],                 # verb without its argument
-    ["reboot"],                    # unknown verb
-    ["ntp", "on", "extra"],        # extra argument
-    ["set-time", "now"],           # near-miss on the real verb name
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],  # no verb
+        ["ntp"],  # verb without its argument
+        ["set-epoch"],  # verb without its argument
+        ["reboot"],  # unknown verb
+        ["ntp", "on", "extra"],  # extra argument
+        ["set-time", "now"],  # near-miss on the real verb name
+    ],
+)
 def test_unknown_or_malformed_invocations_are_usage_errors(tmp_path, args):
     """Anything outside the two supported verbs is a usage error (exit 2).
 
@@ -159,9 +168,8 @@ def test_postinst_installs_a_sudo_grant_for_this_helper():
     is equivalent to no grant at all.
     """
     postinst = (
-        Path(__file__).resolve().parents[3]
-        / "packaging" / "deb-root" / "DEBIAN" / "postinst"
+        Path(__file__).resolve().parents[3] / "packaging" / "deb-root" / "DEBIAN" / "postinst"
     )
     text = postinst.read_text(encoding="utf-8")
     assert 'CLOCK_ADMIN_HELPER="${DGTCM_PATH}/scripts/uc-clock-admin"' in text
-    assert 'NOPASSWD: $CLOCK_ADMIN_HELPER' in text
+    assert "NOPASSWD: $CLOCK_ADMIN_HELPER" in text

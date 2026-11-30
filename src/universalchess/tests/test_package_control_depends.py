@@ -280,9 +280,7 @@ def test_rpi_gpio_is_an_alternative_to_libgpiod_not_a_hard_depends():
         "python3-rpi.gpio must be an alternative (|) so Armbian can satisfy "
         f"Depends with python3-libgpiod; got {gpio_clause!r}"
     )
-    alternatives = {
-        alternative.split("(")[0].strip() for alternative in gpio_clause.split("|")
-    }
+    alternatives = {alternative.split("(")[0].strip() for alternative in gpio_clause.split("|")}
     assert "python3-rpi.gpio" in alternatives
     assert "python3-libgpiod" in alternatives, (
         "the rpi.gpio alternative must include python3-libgpiod for Orange Pi; "
@@ -315,9 +313,7 @@ def test_libgpiod_is_the_first_gpio_alternative():
     gpio_clause = next(
         clause for clause in match.group(1).split(",") if "python3-rpi.gpio" in clause
     )
-    ordered = [
-        alternative.split("(")[0].strip() for alternative in gpio_clause.split("|")
-    ]
+    ordered = [alternative.split("(")[0].strip() for alternative in gpio_clause.split("|")]
     assert ordered.index("python3-libgpiod") < ordered.index("python3-rpi.gpio"), (
         "python3-libgpiod must come first, or apt installs rpi.gpio on a board "
         f"whose e-paper driver imports gpiod; got {ordered}"

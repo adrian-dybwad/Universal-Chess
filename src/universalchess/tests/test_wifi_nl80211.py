@@ -115,9 +115,7 @@ def test_active_ssid_falls_back_to_iw_link_when_iwgetid_is_missing(mock_run):
 @patch("universalchess.epaper.wifi_info.subprocess.run")
 @patch("universalchess.epaper.wifi_info.wifi_radio.iw_link_text")
 @patch("universalchess.epaper.wifi_info.wifi_radio.wifi_enabled")
-def test_wifi_status_uses_iw_link_when_wireless_tools_are_absent(
-    mock_enabled, mock_link, mock_run
-):
+def test_wifi_status_uses_iw_link_when_wireless_tools_are_absent(mock_enabled, mock_link, mock_run):
     # Why: get_wifi_status called iwgetid and iwconfig. Armbian has neither, so
     # enabled could be true (rfkill in /sbin) while connected stayed false.
     # Manifests as web/e-paper "not connected" while SSH is on wlan0.

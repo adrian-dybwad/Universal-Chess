@@ -292,9 +292,7 @@ def parse_dpkg_version(dpkg_status: str, package: str) -> Optional[str]:
         return None
     # Stanzas are separated by blank lines; scan for the exact package stanza.
     for stanza in dpkg_status.split("\n\n"):
-        if not re.search(
-            rf"^Package:\s*{re.escape(package)}\s*$", stanza, re.MULTILINE
-        ):
+        if not re.search(rf"^Package:\s*{re.escape(package)}\s*$", stanza, re.MULTILINE):
             continue
         if not _DPKG_INSTALLED.search(stanza):
             return None
@@ -444,17 +442,14 @@ def derive_os_identity(
     return pretty, variant
 
 
-def _is_raspberry_pi_os(
-    os_release: dict[str, str], dpkg_status: str, rpi_issue: str
-) -> bool:
+def _is_raspberry_pi_os(os_release: dict[str, str], dpkg_status: str, rpi_issue: str) -> bool:
     distro_id = os_release.get("ID", "").lower()
     if distro_id in {"raspbian", "raspios"}:
         return True
     if rpi_issue.strip():
         return True
     return any(
-        parse_dpkg_version(dpkg_status, package) is not None
-        for package in _RASPI_OS_PACKAGES
+        parse_dpkg_version(dpkg_status, package) is not None for package in _RASPI_OS_PACKAGES
     )
 
 
@@ -497,8 +492,7 @@ def _os_variant(
         return _normalize_os_variant(declared) or None
 
     desktop_installed = any(
-        parse_dpkg_version(dpkg_status, package) is not None
-        for package in _DESKTOP_PACKAGES
+        parse_dpkg_version(dpkg_status, package) is not None for package in _DESKTOP_PACKAGES
     )
     from_stage = _variant_from_pigen_stage(parse_rpi_issue_stage(rpi_issue))
     if desktop_installed:
@@ -738,7 +732,8 @@ def derive_display_status(status_raw: Optional[dict]) -> tuple[str, str]:
 
 
 def resolve_active_display(
-    active_controller: Optional[str], panel_key: Optional[str] = None,
+    active_controller: Optional[str],
+    panel_key: Optional[str] = None,
 ) -> tuple[str, str, str]:
     """Return ``(controller, driver_module, panel_model)`` for the live panel.
 
@@ -921,6 +916,7 @@ def write_display_status(
 
     Best-effort: a write failure is logged but never aborts board startup. The
     file is truncated on each write so a prior boot's result never lingers.
+
     """
     payload = {
         "initialized": bool(initialized),

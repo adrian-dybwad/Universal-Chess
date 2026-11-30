@@ -21,7 +21,8 @@ import os
 import subprocess  # nosec B404 - only ever runs a fixed argv list (sudo + pinned helper + validated zone), never shell=True
 import time
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, List, Optional
+from collections.abc import Sequence
 from zoneinfo import available_timezones
 
 from universalchess.board.settings import Settings
@@ -63,7 +64,11 @@ def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.Complete
     # argv list (no shell); args is always ["sudo", "-n", <pinned helper>, <zone>]
     # where the zone was validated by is_valid_timezone before reaching here.
     return subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv list (no shell); validated input
-        args, capture_output=True, text=True, timeout=timeout, check=False,
+        args,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
 
 
@@ -178,7 +183,8 @@ def _apply(run: CommandRunner, helper_path: str, tz: str) -> bool:
     if proc.returncode != 0:
         log.warning(
             "timezone: set-timezone helper exited %s; saved but not applied. stderr=%s",
-            proc.returncode, (getattr(proc, "stderr", "") or "").strip(),
+            proc.returncode,
+            (getattr(proc, "stderr", "") or "").strip(),
         )
         return False
     # Refresh this process's libc timezone cache so datetime.now() reflects the

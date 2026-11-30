@@ -44,7 +44,6 @@ def _run_lobby(selections, picker_key=None, **kwargs):
                 remaining.pop(0)
                 handle_selection(MenuSelection.from_key(key))
                 drawn.append(build_entries())
-            return None
 
         def show_menu(self, entries, initial_index=0, **_kwargs):
             assert picker_key is not None
@@ -69,9 +68,7 @@ def test_color_sits_directly_under_clock_in_the_seek_submenu():
     Lichess. How a regression manifests: Color is missing, or it sits on a
     player card instead of beside Clock.
     """
-    entries = build_lichess_seek_menu_entries(
-        rated=False, clock="rapid_10_0", color="random"
-    )
+    entries = build_lichess_seek_menu_entries(rated=False, clock="rapid_10_0", color="random")
 
     assert [entry.key for entry in entries] == [
         "Rated",
@@ -87,11 +84,7 @@ def test_the_color_row_states_the_stored_choice():
     How a regression manifests: the label is fixed (every color renders the
     same), or it shows a Players-slot value such as player 1 White.
     """
-    row = next(
-        e
-        for e in build_lichess_seek_menu_entries(color="white")
-        if e.key == "Color"
-    )
+    row = next(e for e in build_lichess_seek_menu_entries(color="white") if e.key == "Color")
 
     assert row.label == "Color\nWhite"
     assert row.icon_name == "white_piece"
@@ -104,14 +97,8 @@ def test_black_and_random_use_their_own_icons():
     How a regression manifests: every choice uses white_piece, so the row
     cannot be read at a glance.
     """
-    black = next(
-        e for e in build_lichess_seek_menu_entries(color="black") if e.key == "Color"
-    )
-    random = next(
-        e
-        for e in build_lichess_seek_menu_entries(color="random")
-        if e.key == "Color"
-    )
+    black = next(e for e in build_lichess_seek_menu_entries(color="black") if e.key == "Color")
+    random = next(e for e in build_lichess_seek_menu_entries(color="random") if e.key == "Color")
 
     assert black.label == "Color\nBlack"
     assert black.icon_name == "black_piece"

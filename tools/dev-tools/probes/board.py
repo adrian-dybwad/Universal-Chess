@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Board module probe - loads and exercises board.py functions
+"""Board module probe - loads and exercises board.py functions
 
 Purpose:
   - Import and use the board.py module
@@ -23,7 +22,9 @@ import time
 
 # Ensure we import the repo package first (not a system-installed copy)
 try:
-    REPO_OPT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'DGTCentaurMods', 'opt'))
+    REPO_OPT = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "DGTCentaurMods", "opt")
+    )
     if REPO_OPT not in sys.path:
         sys.path.insert(0, REPO_OPT)
 except Exception as e:
@@ -60,7 +61,9 @@ def test_beep(beep_type):
             print(f"Beeped: {beep_type}")
         else:
             print(f"Unknown beep type: {beep_type}")
-            print(f"Available: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE")
+            print(
+                "Available: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
+            )
     except Exception as e:
         print(f"Error testing beep: {e}")
 
@@ -78,9 +81,11 @@ def test_led(square, intensity=5):
 def test_led_array(squares, speed=3, intensity=5):
     """Test LED array function."""
     try:
-        print(f"\n=== Testing LED array: squares={squares}, speed={speed}, intensity={intensity} ===")
+        print(
+            f"\n=== Testing LED array: squares={squares}, speed={speed}, intensity={intensity} ==="
+        )
         board.ledArray(squares, speed, intensity, repeat=0)
-        print(f"LED array lit")
+        print("LED array lit")
     except Exception as e:
         print(f"Error testing LED array: {e}")
 
@@ -136,14 +141,16 @@ def interactive_mode():
 
         if cmd in ("q", "quit", "exit"):
             break
-        elif cmd == "state":
+        if cmd == "state":
             print_board_state()
         elif cmd == "battery":
             test_battery()
         elif cmd == "beep":
             if len(parts) < 2:
                 print("Usage: beep <type>")
-                print("Types: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE")
+                print(
+                    "Types: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
+                )
             else:
                 test_beep(parts[1])
         elif cmd == "led":
@@ -203,12 +210,21 @@ def main():
     ap.add_argument("--led", type=int, help="Light LED at square (0-63), then exit")
     ap.add_argument("--led-intensity", type=int, default=5, help="LED intensity (default: 5)")
     ap.add_argument("--leds-off", action="store_true", help="Turn all LEDs off, then exit")
-    ap.add_argument("--interactive", action="store_true", default=True, help="Run in interactive mode (default)")
-    ap.add_argument("--no-interactive", dest="interactive", action="store_false", help="Don't run interactive mode")
+    ap.add_argument(
+        "--interactive", action="store_true", default=True, help="Run in interactive mode (default)"
+    )
+    ap.add_argument(
+        "--no-interactive",
+        dest="interactive",
+        action="store_false",
+        help="Don't run interactive mode",
+    )
     args = ap.parse_args()
 
     print("Board module probe")
-    print(f"Board module loaded from: {board.__file__ if hasattr(board, '__file__') else 'unknown'}")
+    print(
+        f"Board module loaded from: {board.__file__ if hasattr(board, '__file__') else 'unknown'}"
+    )
     print(f"Controller: {type(board.controller).__name__}")
 
     board.printChessState()
@@ -255,4 +271,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

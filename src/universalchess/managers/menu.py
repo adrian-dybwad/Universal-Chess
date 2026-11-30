@@ -43,13 +43,14 @@ class WebCommandInterrupt(BaseException):
 
 class MenuResult(Enum):
     """Standard menu result types."""
-    BACK = auto()           # User pressed back
-    SHUTDOWN = auto()       # Shutdown requested
-    HELP = auto()           # Help requested
+
+    BACK = auto()  # User pressed back
+    SHUTDOWN = auto()  # Shutdown requested
+    HELP = auto()  # Help requested
     CLIENT_CONNECTED = auto()  # BLE/RFCOMM client connected
-    PIECE_MOVED = auto()    # Piece moved on board
-    PLAY = auto()           # PLAY pressed - start/resume game from any menu depth
-    
+    PIECE_MOVED = auto()  # Piece moved on board
+    PLAY = auto()  # PLAY pressed - start/resume game from any menu depth
+
 
 # Result strings that map to MenuResult enum
 RESULT_MAP = {
@@ -72,60 +73,66 @@ BREAK_RESULTS = {MenuResult.CLIENT_CONNECTED, MenuResult.PIECE_MOVED, MenuResult
 @dataclass
 class MenuSelection:
     """Result of a menu selection.
-    
+
     Attributes:
         key: The key of the selected entry (string)
         result_type: Standard result type if applicable (MenuResult enum or None)
         is_break: True if this result should break out of all nested menus
+
     """
+
     key: str
     result_type: Optional[MenuResult] = None
     is_break: bool = False
-    
+
     @classmethod
-    def from_key(cls, key: str) -> 'MenuSelection':
+    def from_key(cls, key: str) -> "MenuSelection":
         """Create MenuSelection from a key string."""
         result_type = RESULT_MAP.get(key)
         is_break = result_type in BREAK_RESULTS if result_type else False
         return cls(key=key, result_type=result_type, is_break=is_break)
-    
+
     def is_back(self) -> bool:
         """Check if this is a BACK result."""
         return self.result_type == MenuResult.BACK
-    
+
     def is_exit(self) -> bool:
         """Check if this result should exit the current menu (BACK, SHUTDOWN, HELP, or break)."""
-        return self.is_break or self.result_type in {MenuResult.BACK, MenuResult.SHUTDOWN, MenuResult.HELP}
+        return self.is_break or self.result_type in {
+            MenuResult.BACK,
+            MenuResult.SHUTDOWN,
+            MenuResult.HELP,
+        }
 
 
 class MenuManager:
     """Manager for menu navigation and state.
-    
+
     Singleton class that provides centralized menu management.
     Handles the active menu widget, break results, and state transitions.
-    
+
     Includes key queuing to handle the case where users press keys before
     a menu finishes loading. Keys pressed during menu loading are queued
     and replayed after the menu becomes active, or their net effect is
     applied to the initial selection index.
-    
+
     Usage:
         manager = MenuManager.get_instance()
-        
+
         # Simple menu display
         result = manager.show_menu(entries)
         if result.is_break:
             return result  # Propagate break to caller
         if result.is_back():
             return  # Exit this menu level
-            
+
         # Handle specific selections
         if result.key == "SomeOption":
             handle_some_option()
     """
-    
-    _instance: Optional['MenuManager'] = None
-    
+
+    _instance: Optional["MenuManager"] = None
+
     def __init__(self):
         """Initialize the menu manager."""
         self._active_widget: Optional[IconMenuWidget] = None
@@ -133,7 +140,7 @@ class MenuManager:
         self._status_bar_height = 16  # Default, can be overridden
         self._display_width = 128
         self._display_height = 296
-        
+
         # Key queue for caching key presses while menu is loading
         # This allows users to press keys before a menu finishes rendering
         self._key_queue: List[Any] = []
@@ -159,19 +166,20 @@ class MenuManager:
         # key routing (same split as the help presenter); the binder is called
         # with the splash widget, then with None when the splash is gone.
         self._error_splash_binder: Optional[Callable[[Optional[object]], None]] = None
-    
+
     @classmethod
-    def get_instance(cls) -> 'MenuManager':
+    def get_instance(cls) -> "MenuManager":
         """Get the singleton instance of MenuManager."""
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
-    
+
     def set_board(self, board):
         """Set the board module reference.
-        
+
         Args:
             board: The board module for display management
+
         """
         self._board = board
 
@@ -186,6 +194,7 @@ class MenuManager:
         Args:
             presenter: Callable, or None to disable in-menu help (HELP then
                 propagates to the caller as a normal result).
+
         """
         self._help_presenter = presenter
 
@@ -199,26 +208,28 @@ class MenuManager:
         Args:
             binder: Callable, or None to show the splash without live key
                 routing (it then waits out the idle timeout).
+
         """
         self._error_splash_binder = binder
 
     def set_dimensions(self, width: int, height: int, status_bar_height: int = 16):
         """Set display dimensions.
-        
+
         Args:
             width: Display width in pixels
-            height: Display height in pixels  
+            height: Display height in pixels
             status_bar_height: Height of status bar in pixels
+
         """
         self._display_width = width
         self._display_height = height
         self._status_bar_height = status_bar_height
-    
+
     @property
     def active_widget(self) -> Optional[IconMenuWidget]:
         """Get the currently active menu widget."""
         return self._active_widget
-    
+
     @property
     def is_loading(self) -> bool:
         """Check if a menu is currently loading (not yet ready for key events)."""
@@ -242,40 +253,43 @@ class MenuManager:
             return False
         self._active_widget.handle_key(key_id)
         return True
-    
+
     def queue_key(self, key_id) -> bool:
         """Queue a key press while menu is loading.
-        
+
         Call this when a key event arrives during menu loading. The key will
         be replayed after the menu becomes active.
-        
+
         Args:
             key_id: The key that was pressed
-            
+
         Returns:
             True if key was queued, False if menu is not loading
+
         """
         if self._menu_loading:
             self._key_queue.append(key_id)
-            log.info(f"[MenuManager] Queued key {key_id} during menu load (queue size: {len(self._key_queue)})")
+            log.info(
+                f"[MenuManager] Queued key {key_id} during menu load (queue size: {len(self._key_queue)})"
+            )
             return True
         return False
-    
+
     def _replay_queued_keys(self):
         """Replay any keys that were queued during menu loading.
-        
+
         Called after menu is fully loaded and active. Keys are replayed in
         order to apply their effect (navigation, selection, etc.).
         """
         if not self._key_queue:
             return
-        
+
         log.info(f"[MenuManager] Replaying {len(self._key_queue)} queued keys")
-        
+
         # Take the queue and clear it (in case handle_key causes re-entrancy)
         keys_to_replay = self._key_queue.copy()
         self._key_queue.clear()
-        
+
         # Replay each key in order
         for key_id in keys_to_replay:
             if self._active_widget is not None:
@@ -284,14 +298,15 @@ class MenuManager:
             else:
                 log.warning(f"[MenuManager] Cannot replay key {key_id} - no active widget")
                 break
-    
+
     def cancel_selection(self, result: str):
         """Cancel the current menu with a specific result.
-        
+
         Used to interrupt menus when external events occur (BLE connection, etc.)
-        
+
         Args:
             result: Result string to return from the menu
+
         """
         # Latch shutdown before touching the active widget. A shutdown can be
         # requested while a deeply nested submenu (e.g. WiFi) is on screen; the
@@ -315,7 +330,7 @@ class MenuManager:
         if self._active_widget is not None:
             log.info(f"[MenuManager] Cancelling menu with result: {result}")
             self._active_widget.cancel_selection(result)
-    
+
     def clear_web_command(self) -> None:
         """Clear the latched web-command request.
 
@@ -329,44 +344,45 @@ class MenuManager:
 
     def refresh_menu(self):
         """Signal the current menu to refresh (rebuild entries with updated settings).
-        
+
         Used when settings change from an external source (web app) and the
         currently displayed menu should update to reflect the new values.
-        
+
         The menu loop will see the REFRESH result and rebuild entries.
         """
         if self._active_widget is not None:
             log.info("[MenuManager] Refreshing menu due to settings change")
             self._active_widget.cancel_selection("REFRESH")
-    
+
     def show_menu(
         self,
         entries: List[IconMenuEntry],
         initial_index: int = 0,
-        on_index_change: Optional[Callable[[int], None]] = None
+        on_index_change: Optional[Callable[[int], None]] = None,
     ) -> MenuSelection:
         """Display a menu and wait for selection.
-        
+
         This is the primary method for showing menus. It handles:
         - Clearing existing widgets and adding status bar
         - Creating and displaying the menu widget
         - Managing the active widget state
         - Converting the result to a MenuSelection object
         - Queuing and replaying keys pressed during menu loading
-        
+
         Keys pressed while the menu is loading (rendering) are queued and
         replayed after the menu becomes active. This allows users to navigate
         before the menu visually appears.
-        
+
         Args:
             entries: List of menu entry configurations
             initial_index: Index of entry to select initially
             on_index_change: Optional callback(index) forwarded to the widget,
                 fired on each cursor move so the caller can persist the live
                 cursor position (needed for restart restore).
-            
+
         Returns:
             MenuSelection with the user's selection or break result
+
         """
         # Once shutdown is requested (long-press PLAY), unwind instead of
         # rendering. The request can arrive while a nested submenu is on screen;
@@ -388,7 +404,7 @@ class MenuManager:
         # clears the latch, and applies the pending command. Raised before the
         # board guard since the latch can be set as the display is torn down.
         if self._web_command_pending:
-            raise WebCommandInterrupt()
+            raise WebCommandInterrupt
 
         if self._board is None:
             raise RuntimeError("MenuManager.set_board() must be called before show_menu()")
@@ -466,7 +482,7 @@ class MenuManager:
             # the command). The top-of-method check handles every subsequent
             # show_menu while the latch stays set.
             if self._web_command_pending:
-                raise WebCommandInterrupt()
+                raise WebCommandInterrupt
 
             # HELP with a registered presenter: show the focused entry's tip and
             # re-display the menu at the same entry. Without a presenter, fall
@@ -484,24 +500,24 @@ class MenuManager:
                 continue
 
             return MenuSelection.from_key(result_key)
-    
+
     def run_menu_loop(
         self,
         build_entries: Callable[[], List[IconMenuEntry]],
         handle_selection: Callable[[MenuSelection], Optional[MenuSelection]],
         initial_index: int = 0,
         track_selection: bool = True,
-        on_index_change: Optional[Callable[[int], None]] = None
+        on_index_change: Optional[Callable[[int], None]] = None,
     ) -> Optional[MenuSelection]:
         """Run a menu loop with automatic break handling.
-        
+
         Simplifies the common pattern of:
         - Build entries
         - Show menu
         - Check for breaks/back
         - Handle selection
         - Loop
-        
+
         Args:
             build_entries: Function that returns the menu entries (called each iteration)
             handle_selection: Function to handle the selection. Should return:
@@ -512,9 +528,10 @@ class MenuManager:
             on_index_change: Optional callback(index) forwarded to each shown menu,
                 fired on every cursor move so the caller can persist the live
                 cursor position.
-            
+
         Returns:
             MenuSelection if exited due to break/back, None if handle_selection returned
+
         """
         last_index = initial_index
 
@@ -530,15 +547,15 @@ class MenuManager:
         while True:
             entries = build_entries()
             result = self.show_menu(entries, initial_index=last_index, on_index_change=_track_index)
-            
+
             # Handle settings refresh - rebuild entries with updated values
             if result.key == "REFRESH":
                 continue
-            
+
             # Always propagate break results
             if result.is_break:
                 return result
-            
+
             # Update the tracked index only for an actual entry selection. Injected
             # provider-refresh keys (BT_REFRESH, WIFI_REFRESH, BT_KBD_REFRESH) and
             # other non-entry results are not rows, so find_entry_index would
@@ -549,25 +566,26 @@ class MenuManager:
             # untouched for non-entry results.
             if track_selection and any(entry.key == result.key for entry in entries):
                 last_index = self._find_entry_index(entries, result.key)
-            
+
             # Exit on standard exit results
             if result.result_type in {MenuResult.BACK, MenuResult.SHUTDOWN, MenuResult.HELP}:
                 return result
-            
+
             # Let handler process the selection
             handler_result = handle_selection(result)
             if handler_result is not None:
                 return handler_result
-    
+
     def _find_entry_index(self, entries: List[IconMenuEntry], key: str) -> int:
         """Find the index of an entry by its key.
-        
+
         Args:
             entries: List of menu entries
             key: Key to search for
-            
+
         Returns:
             Index of matching entry, or 0 if not found
+
         """
         for i, entry in enumerate(entries):
             if entry.key == key:
@@ -577,14 +595,15 @@ class MenuManager:
 
 def is_break_result(result: Union[str, MenuSelection, None]) -> bool:
     """Check if a result should break out of all nested menus.
-    
+
     Utility function for checking results without MenuManager.
-    
+
     Args:
         result: String key, MenuSelection, or None
-        
+
     Returns:
         True if this is a break result, False if None or not a break result
+
     """
     if result is None:
         return False
@@ -609,16 +628,17 @@ def is_play_start(result: Union[str, MenuSelection, None]) -> bool:
 
 def is_refresh_result(result: Union[str, MenuSelection, None]) -> bool:
     """Check if a result indicates the menu should refresh.
-    
+
     When settings change from an external source (web app), menus receive
     a REFRESH result. The menu loop should continue to rebuild entries
     with updated settings.
-    
+
     Args:
         result: String key, MenuSelection, or None
-        
+
     Returns:
         True if this is a refresh result, False otherwise
+
     """
     if result is None:
         return False
@@ -653,15 +673,16 @@ def signal_from(result) -> Optional[str]:
 
 def find_entry_index(entries: List[IconMenuEntry], key: str) -> int:
     """Find the index of an entry by its key.
-    
+
     Utility function for finding entry indices.
-    
+
     Args:
         entries: List of menu entries
         key: Key to search for
-        
+
     Returns:
         Index of matching entry, or 0 if not found
+
     """
     for i, entry in enumerate(entries):
         if entry.key == key:

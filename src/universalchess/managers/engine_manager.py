@@ -40,7 +40,8 @@ import platform
 import tarfile
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Optional, Callable, List, Dict, FrozenSet, Mapping, Sequence, Tuple, Union
+from typing import Optional, Callable, List, Dict, FrozenSet, Tuple, Union
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from queue import Queue, Empty
 from enum import Enum
@@ -48,6 +49,7 @@ import time
 
 try:
     import requests
+
     HAS_REQUESTS = True
 except ImportError:
     HAS_REQUESTS = False
@@ -56,6 +58,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.services.engine_install_state import (
@@ -111,6 +114,8 @@ class InstallCancelled(Exception):
     Sharing an exception type would make them indistinguishable, and a stopped
     install would be reported to the user as a stalled build.
     """
+
+
 # Minimum seconds between build-progress message updates. Throttled because each
 # update persists install state to the SD-card-backed store and build output can
 # be chatty on a slow board.
@@ -278,6 +283,7 @@ def _build_env(parallelism: Optional[int] = None) -> dict:
     env["CARGO_BUILD_JOBS"] = str(n)
     return env
 
+
 # Directory of the installed universalchess package, and its bundled scripts.
 # engine_manager.py lives at <pkg>/managers/engine_manager.py, so two parents
 # reach <pkg>: /opt/universalchess on a board (the .deb and deploy-to-pi.sh both
@@ -435,13 +441,12 @@ def get_current_arch() -> str:
     :func:`host_has_neon` instead of by splitting this vocabulary.
     """
     machine = platform.machine().lower()
-    if machine in ('aarch64', 'arm64'):
-        return 'arm64'
-    elif machine in ('armv7l', 'armv6l', 'arm'):
-        return 'armhf'
-    else:
-        # Fallback - infer width from the machine string.
-        return 'arm64' if '64' in machine else 'armhf'
+    if machine in ("aarch64", "arm64"):
+        return "arm64"
+    if machine in ("armv7l", "armv6l", "arm"):
+        return "armhf"
+    # Fallback - infer width from the machine string.
+    return "arm64" if "64" in machine else "armhf"
 
 
 def find_prebuilt_archive_url(releases: list, archive_name: str) -> Optional[str]:
@@ -455,6 +460,7 @@ def find_prebuilt_archive_url(releases: list, archive_name: str) -> Optional[str
     Args:
         releases: Parsed JSON list from the GitHub releases endpoint.
         archive_name: Exact asset name to match (e.g. 'engines-arm64.tar.gz').
+
     """
     for release in releases:
         for asset in release.get("assets", []):
@@ -489,14 +495,13 @@ def _assert_tar_members_safe(tar: tarfile.TarFile, dest: Path) -> None:
         tarfile.TarError: on the first member that escapes ``dest``. TarError is
             chosen so the caller's existing ``except tarfile.TarError`` treats a
             malicious archive as an ordinary extraction failure.
+
     """
     dest = dest.resolve()
     for member in tar.getmembers():
         target = (dest / member.name).resolve()
         if not _is_within_directory(dest, target):
-            raise tarfile.TarError(
-                f"Refusing to extract '{member.name}': escapes {dest}"
-            )
+            raise tarfile.TarError(f"Refusing to extract '{member.name}': escapes {dest}")
         if member.issym() or member.islnk():
             link_target = (target.parent / member.linkname).resolve()
             if not _is_within_directory(dest, link_target):
@@ -558,6 +563,7 @@ class RequiredNet:
     the full set is -- the drift that made a weightless Maia look installed yet
     offer no nets.
     """
+
     option_name: str
     subdir: str
     glob: str
@@ -580,18 +586,19 @@ STRONG_TIER_MIN_ELO = 2900
 @dataclass
 class EngineDefinition:
     """Definition of a chess engine that can be installed."""
-    name: str                    # Engine name (used as executable name)
-    display_name: str            # Human-readable name for UI
-    summary: str                 # Short summary for list display (~20 chars)
-    description: str             # Full description for detail view
-    repo_url: Optional[str]      # Git repository URL (None for system package or bundled)
-    build_commands: List[str]    # Commands to build after cloning
-    binary_path: str             # Path to binary after build (relative to repo)
-    is_system_package: bool      # True if installed via apt
+
+    name: str  # Engine name (used as executable name)
+    display_name: str  # Human-readable name for UI
+    summary: str  # Short summary for list display (~20 chars)
+    description: str  # Full description for detail view
+    repo_url: Optional[str]  # Git repository URL (None for system package or bundled)
+    build_commands: List[str]  # Commands to build after cloning
+    binary_path: str  # Path to binary after build (relative to repo)
+    is_system_package: bool  # True if installed via apt
     package_name: Optional[str]  # apt package name (if system package)
-    extra_files: List[str]       # Additional files/dirs to copy (relative to repo)
-    dependencies: List[str]      # apt packages needed to build
-    can_uninstall: bool = True   # Whether engine can be uninstalled
+    extra_files: List[str]  # Additional files/dirs to copy (relative to repo)
+    dependencies: List[str]  # apt packages needed to build
+    can_uninstall: bool = True  # Whether engine can be uninstalled
     # Bundled engine: not compiled and not an apt package. It ships with the
     # application as a Python UCI wrapper (see services.derived_engines) that
     # drives an already-installed engine; "installing" it just writes its
@@ -612,7 +619,7 @@ class EngineDefinition:
     # live here and were removed -- thirteen independently guessed numbers are what
     # killed a working Rodent IV compile on a Pi Zero W at 95%.
     estimated_install_minutes: int = 5  # Estimated install time in minutes for UI
-    has_prebuilt: bool = False   # True if pre-built binary available from releases
+    has_prebuilt: bool = False  # True if pre-built binary available from releases
     # Architectures (as returned by `_get_arch`: 'arm64' / 'armhf') this engine can
     # be installed on. None means "no architecture restriction" (the common case).
     # A non-empty set restricts to those arches -- e.g. Berserk requires `__int128`
@@ -701,9 +708,9 @@ def catalog_engines_by_strength() -> List[Tuple[str, "EngineDefinition"]]:
     return sorted(
         ENGINES.items(),
         key=lambda item: (
-            item[1].elo is None,       # unrated last
-            -(item[1].elo or 0),       # then strongest first
-            item[1].display_name,      # stable tie-break
+            item[1].elo is None,  # unrated last
+            -(item[1].elo or 0),  # then strongest first
+            item[1].display_name,  # stable tie-break
         ),
     )
 
@@ -745,6 +752,7 @@ def engine_supports_arch(engine: "EngineDefinition", arch: str) -> bool:
         engine: The engine definition to check.
         arch: Architecture token as produced by ``EngineManager._get_arch``
             ('arm64' or 'armhf').
+
     """
     return engine.supported_archs is None or arch in engine.supported_archs
 
@@ -771,8 +779,10 @@ def arch_unsupported_reason(
     if engine.requires_neon and not has_neon:
         # Naming the architecture here would mislead: other boards reporting this
         # same token do run the engine. The missing hardware is the actual reason.
-        return (f"{engine.display_name} needs ARM NEON, which this device's CPU "
-                f"does not have; it cannot be installed on this device.")
+        return (
+            f"{engine.display_name} needs ARM NEON, which this device's CPU "
+            f"does not have; it cannot be installed on this device."
+        )
     if engine_supports_arch(engine, arch):
         return None
     # Empty set: the engine builds on no architecture this project targets
@@ -781,11 +791,15 @@ def arch_unsupported_reason(
     # supported arches would render "Supported: ." here, so use a dedicated
     # message instead of the architecture-mismatch wording.
     if not engine.supported_archs:
-        return (f"{engine.display_name} has no working ARM build (it requires "
-                f"x86 SIMD); it cannot be installed on this device.")
+        return (
+            f"{engine.display_name} has no working ARM build (it requires "
+            f"x86 SIMD); it cannot be installed on this device."
+        )
     supported = ", ".join(sorted(engine.supported_archs))
-    return (f"{engine.display_name} is not supported on this device's "
-            f"architecture ({arch}). Supported: {supported}.")
+    return (
+        f"{engine.display_name} is not supported on this device's "
+        f"architecture ({arch}). Supported: {supported}."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -797,6 +811,7 @@ def arch_unsupported_reason(
 # (built only from the canonical ref) may satisfy a request. Kept free of I/O so
 # the install flow's branching is unit-testable without compiling or networking.
 # ---------------------------------------------------------------------------
+
 
 def canonical_ref(engine: "EngineDefinition") -> str:
     """The ref the prebuilt archive represents and an unspecified install builds.
@@ -852,9 +867,8 @@ def parse_github_repo(repo_url: Optional[str]) -> Optional[tuple]:
     prefix = "https://github.com/"
     if not repo_url.startswith(prefix):
         return None
-    path = repo_url[len(prefix):]
-    if path.endswith(".git"):
-        path = path[:-len(".git")]
+    path = repo_url[len(prefix) :]
+    path = path.removesuffix(".git")
     parts = path.strip("/").split("/")
     if len(parts) != 2 or not parts[0] or not parts[1]:
         return None
@@ -893,6 +907,7 @@ def merge_ref_list(
         working_refs: Refs that have ever built successfully on this device.
         tags: GitHub tag names, newest-first (may be empty if discovery failed).
         default_branch: The repo's default branch name for display, or None.
+
     """
     working_set = set(working_refs)
 
@@ -919,14 +934,16 @@ def merge_ref_list(
     entries: List[dict] = []
     for ref in ordered:
         is_default = ref == DEFAULT_REF
-        entries.append({
-            "ref": ref,
-            "label": (default_branch or "default branch") if is_default else ref,
-            "kind": "branch" if is_default else "tag",
-            "known_working": ref == pin or ref in working_set,
-            "is_pin": pin is not None and ref == pin,
-            "installed": installed_ref is not None and ref == installed_ref,
-        })
+        entries.append(
+            {
+                "ref": ref,
+                "label": (default_branch or "default branch") if is_default else ref,
+                "kind": "branch" if is_default else "tag",
+                "known_working": ref == pin or ref in working_set,
+                "is_pin": pin is not None and ref == pin,
+                "installed": installed_ref is not None and ref == installed_ref,
+            }
+        )
     return entries
 
 
@@ -969,6 +986,7 @@ def expand_extra_files(base_dir: Path, patterns: List[str]) -> List[Path]:
 
     Returns:
         Existing matched paths, glob matches sorted for determinism.
+
     """
     results: List[Path] = []
     for pattern in patterns:
@@ -983,6 +1001,7 @@ def expand_extra_files(base_dir: Path, patterns: List[str]) -> List[Path]:
 
 class InstallStatus(Enum):
     """Status of an engine in the install queue."""
+
     QUEUED = "queued"
     INSTALLING = "installing"
     COMPLETED = "completed"
@@ -993,6 +1012,7 @@ class InstallStatus(Enum):
 @dataclass
 class QueuedEngine:
     """An engine in the install queue."""
+
     name: str
     status: InstallStatus = InstallStatus.QUEUED
     progress: str = ""
@@ -1176,7 +1196,6 @@ ENGINES = {
         estimated_install_minutes=15,  # NNUE engine with limited parallelism
         has_prebuilt=True,
     ),
-    
     # === Tournament-level engines ===
     # NOTE: Fire engine removed - uses Windows-specific <intrin.h> header, doesn't compile on ARM/Linux
     # NOTE: Laser engine removed - uses x86-specific flags (-msse3, -mpopcnt), doesn't compile on ARM
@@ -1274,8 +1293,7 @@ ENGINES = {
             # Parallelism is no longer pinned here (-j1 was for OOM avoidance);
             # MAKEFLAGS (see _build_env) sets it, and the temporary build-memory
             # swap covers the memory the parallel NNUE compile uses.
-            'cd src && make CC=clang++ EXE=arasan BUILD_TYPE=neon '
-            'LDFLAGS="-O3 -fno-rtti -DNDEBUG"',
+            'cd src && make CC=clang++ EXE=arasan BUILD_TYPE=neon LDFLAGS="-O3 -fno-rtti -DNDEBUG"',
             # Stage the embedded NNUE network next to where the binary is installed.
             # Arasan loads the network from the executable's own directory and embeds
             # its filename, which is version-specific (changes per release). A glob
@@ -1283,7 +1301,7 @@ ENGINES = {
             # tag picker could not build any ref other than the one whose exact
             # filename was hardcoded. Each release's network/ holds exactly the one
             # network its binary expects, so the glob installs the correct file.
-            'cp -f network/*.nnue ./',
+            "cp -f network/*.nnue ./",
         ],
         binary_path="bin/arasan",
         is_system_package=False,
@@ -1303,7 +1321,6 @@ ENGINES = {
         # be built on armhf at all (mirrors the gating used for Berserk/Weiss).
         supported_archs=frozenset({"arm64"}),
     ),
-    
     # === SPECIALTY ENGINES ===
     "rodentIV": EngineDefinition(
         name="rodentIV",
@@ -1371,7 +1388,6 @@ ENGINES = {
         estimated_install_minutes=3,  # Simple C engine
         has_prebuilt=True,
     ),
-    
     # === NEURAL NETWORK - HUMAN-LIKE ===
     # Maia uses a custom build script because:
     # 1. lc0 compilation is very memory-intensive (needs swap on Pi)
@@ -1435,9 +1451,7 @@ ENGINES = {
             # Kept in lockstep with MAIA_WEIGHTS in build-maia.sh: this set is
             # what "complete" means, so missing_nets can name the exact ELO a
             # flaky download skipped and the top-up can re-fetch just it.
-            expected_files=frozenset(
-                f"maia-{elo}.pb.gz" for elo in range(1100, 2000, 100)
-            ),
+            expected_files=frozenset(f"maia-{elo}.pb.gz" for elo in range(1100, 2000, 100)),
         ),
         # In-place repair: re-download just the nets (no 45-60 min lc0 rebuild)
         # into the existing install. This heals the broken state an install left
@@ -1455,7 +1469,6 @@ ENGINES = {
         # the user is choosing.
         info_url="https://github.com/CSSLab/maia-chess",
     ),
-    
     # === LIGHTWEIGHT/FAST COMPILE ===
     "zahak": EngineDefinition(
         name="zahak",
@@ -1603,7 +1616,6 @@ ENGINES = {
         estimated_install_minutes=60,
         has_prebuilt=True,
     ),
-
     # === BUNDLED (Stockfish-derived novelty engines) ===
     # These are not compiled: each is a Python UCI wrapper (services.
     # derived_engines) that drives the installed Stockfish and applies a
@@ -1694,6 +1706,7 @@ def playable_engines() -> List[str]:
 
     Returns:
         Playable engine ids, sorted.
+
     """
     global _playable_engines
 
@@ -1746,10 +1759,10 @@ def engine_display_name(engine_id: str) -> str:
 
 class EngineManager:
     """Manages installation and removal of chess engines.
-    
+
     Supports queueing multiple engines for sequential installation.
     """
-    
+
     def __init__(
         self,
         engines_dir: str = ENGINES_DIR,
@@ -1757,7 +1770,7 @@ class EngineManager:
         tag_cache: Optional[GitHubTagCacheStore] = None,
     ):
         """Initialize the engine manager.
-        
+
         Args:
             engines_dir: Directory where engines are installed
             record_store: Store for the durable installed-ref / working-ref
@@ -1766,6 +1779,7 @@ class EngineManager:
             tag_cache: Cache of GitHub tag lists for the release picker, used as a
                 fallback when a fresh fetch fails. Defaults to the module-level
                 singleton; injectable so tests run against a temp file.
+
         """
         self.engines_dir = Path(engines_dir)
         self.build_tmp = Path(BUILD_TMP)
@@ -1788,7 +1802,7 @@ class EngineManager:
         self._queue_worker_thread: Optional[threading.Thread] = None
         self._queue_running = False
         self._progress_callbacks: List[Callable[[str, str, str], None]] = []
-        
+
         log.info(f"[EngineManager] Initialized with engines_dir={engines_dir}")
         log.debug(f"[EngineManager] Build temp directory: {BUILD_TMP}")
         log.debug(f"[EngineManager] Available engines: {list(ENGINES.keys())}")
@@ -1815,73 +1829,80 @@ class EngineManager:
 
     def is_installed(self, engine_name: str) -> bool:
         """Check if an engine is installed.
-        
+
         Args:
             engine_name: Name of the engine to check
-            
+
         Returns:
             True if the engine executable exists
+
         """
         if engine_name not in ENGINES:
             log.warning(f"[EngineManager] is_installed: Unknown engine '{engine_name}'")
             return False
-        
+
         engine = ENGINES[engine_name]
-        
+
         if engine.is_system_package:
             # Check if system command exists
             system_path = shutil.which(engine_name)
             is_installed = system_path is not None
-            log.debug(f"[EngineManager] is_installed: {engine_name} (system package) = {is_installed}, path={system_path}")
+            log.debug(
+                f"[EngineManager] is_installed: {engine_name} (system package) = {is_installed}, path={system_path}"
+            )
             return is_installed
-        else:
-            # Check if binary exists in engines directory. Most engines are a
-            # single file at engines_dir/engine_name; custom-script engines
-            # (repo_url=None, e.g. Maia) install into a subdirectory and their
-            # executable lives at engines_dir/engine_name/<binary_path>. The one
-            # layout rule is defined once in engine_binary_subpath so this check
-            # and paths.get_engine_path stay in agreement.
-            # engine_name reaches here from request data (the management API),
-            # so the binary path is resolved through safe_under_base -- the
-            # shared CWE-22 containment guard -- before any filesystem probe. A
-            # name that would escape engines_dir yields None and reads as not
-            # installed. The membership check above already limits names to known
-            # engines; this keeps the path access itself provably contained.
-            parts = [engine_name]
-            subpath = engine_binary_subpath(engine_name)
-            if subpath:
-                parts.append(subpath)
-            engine_path = safe_under_base(self.engines_dir, *parts)
-            if engine_path is None:
-                log.warning(f"[EngineManager] is_installed: rejected out-of-base path for '{engine_name}'")
-                return False
-            exists = os.path.exists(engine_path)
-            executable = os.access(engine_path, os.X_OK) if exists else False
-            is_installed = exists and executable
-            log.debug(f"[EngineManager] is_installed: {engine_name} = {is_installed} (exists={exists}, executable={executable}, path={engine_path})")
-            return is_installed
-    
+        # Check if binary exists in engines directory. Most engines are a
+        # single file at engines_dir/engine_name; custom-script engines
+        # (repo_url=None, e.g. Maia) install into a subdirectory and their
+        # executable lives at engines_dir/engine_name/<binary_path>. The one
+        # layout rule is defined once in engine_binary_subpath so this check
+        # and paths.get_engine_path stay in agreement.
+        # engine_name reaches here from request data (the management API),
+        # so the binary path is resolved through safe_under_base -- the
+        # shared CWE-22 containment guard -- before any filesystem probe. A
+        # name that would escape engines_dir yields None and reads as not
+        # installed. The membership check above already limits names to known
+        # engines; this keeps the path access itself provably contained.
+        parts = [engine_name]
+        subpath = engine_binary_subpath(engine_name)
+        if subpath:
+            parts.append(subpath)
+        engine_path = safe_under_base(self.engines_dir, *parts)
+        if engine_path is None:
+            log.warning(
+                f"[EngineManager] is_installed: rejected out-of-base path for '{engine_name}'"
+            )
+            return False
+        exists = os.path.exists(engine_path)
+        executable = os.access(engine_path, os.X_OK) if exists else False
+        is_installed = exists and executable
+        log.debug(
+            f"[EngineManager] is_installed: {engine_name} = {is_installed} (exists={exists}, executable={executable}, path={engine_path})"
+        )
+        return is_installed
+
     def is_available(self, engine_name: str) -> bool:
         """Whether an engine can be selected to play.
-        
+
         Single definition shared by the on-device engine picker and the web
         dropdowns/management list, so they never disagree on which engines are
         offered. An engine is available when it is a system package (e.g.
         Stockfish, provided via apt and resolved at launch regardless of the
         current PATH) or its binary is physically present (``is_installed``).
-        
+
         This differs from ``is_installed``, which is strictly "the binary is
         present" and drives the management UI's install/uninstall state. System
         packages are always available even though their PATH-based
         ``is_installed`` check can fail under a service environment whose PATH
         omits ``/usr/games`` -- the reason the board previously dropped Stockfish
         from the picker.
-        
+
         Args:
             engine_name: Name of the engine to check.
-        
+
         Returns:
             True if the engine can be offered for selection.
+
         """
         if engine_name not in ENGINES:
             return False
@@ -1916,9 +1937,7 @@ class EngineManager:
         if engine is None or engine.required_net is None:
             return frozenset()
         net = engine.required_net
-        return frozenset(
-            path.name for path in (self.engines_dir / net.subdir).glob(net.glob)
-        )
+        return frozenset(path.name for path in (self.engines_dir / net.subdir).glob(net.glob))
 
     def missing_nets(self, engine_name: str) -> FrozenSet[str]:
         """Expected companion nets that are declared but absent on disk.
@@ -2014,12 +2033,16 @@ class EngineManager:
             if tags_resp.status_code == 200:
                 tags = [t.get("name") for t in tags_resp.json() if t.get("name")]
             else:
-                log.info(f"[EngineManager] _fetch_github_tags: tags request returned {tags_resp.status_code} for {owner}/{repo}")
+                log.info(
+                    f"[EngineManager] _fetch_github_tags: tags request returned {tags_resp.status_code} for {owner}/{repo}"
+                )
             repo_resp = requests.get(api, timeout=15)
             if repo_resp.status_code == 200:
                 default_branch = repo_resp.json().get("default_branch")
         except requests.RequestException as e:
-            log.warning(f"[EngineManager] _fetch_github_tags: network error for {owner}/{repo}: {e}")
+            log.warning(
+                f"[EngineManager] _fetch_github_tags: network error for {owner}/{repo}: {e}"
+            )
             # Keep whatever was gathered before the failure (possibly nothing).
         return tags, default_branch
 
@@ -2055,7 +2078,9 @@ class EngineManager:
         if repo_key:
             cached = self._tag_cache.get(repo_key)
             if cached and cached.get("tags"):
-                log.info(f"[EngineManager] _tags_with_cache: fetch failed for {repo_key}; using cached tags")
+                log.info(
+                    f"[EngineManager] _tags_with_cache: fetch failed for {repo_key}; using cached tags"
+                )
                 # Prefer the freshly-fetched default branch if we got one, else the
                 # cached value (a fetch can fail after the tags request succeeds).
                 return cached["tags"], default_branch or cached.get("default_branch")
@@ -2119,10 +2144,10 @@ class EngineManager:
         reuse_tree_at_ref: Optional[str] = None,
     ) -> bool:
         """Install an engine.
-        
+
         For system packages, uses apt-get.
         For source engines, clones repo and builds.
-        
+
         Args:
             engine_name: Name of the engine to install
             progress_callback: Optional callback for free-text progress messages
@@ -2147,16 +2172,19 @@ class EngineManager:
         Returns:
             True if installation succeeded. False covers both a failure and a
             user-requested stop; call :meth:`was_stopped` to tell them apart.
+
         """
         log.info(f"[EngineManager] install_engine: Starting installation of '{engine_name}'")
-        
+
         if engine_name not in ENGINES:
-            log.error(f"[EngineManager] install_engine: Unknown engine '{engine_name}' - not in ENGINES dict")
+            log.error(
+                f"[EngineManager] install_engine: Unknown engine '{engine_name}' - not in ENGINES dict"
+            )
             self._install_error = f"Unknown engine: {engine_name}"
             return False
-        
+
         engine = ENGINES[engine_name]
-        
+
         self._installing_engine = engine_name
         self._install_error = None
         # Clear any stop left over from a previous install. Without this a stopped
@@ -2164,9 +2192,11 @@ class EngineManager:
         # command for no reason the user could see.
         self._stop_requested.clear()
         self._was_stopped = False
-        
-        log.info(f"[EngineManager] install_engine: Engine details - display_name='{engine.display_name}', "
-                 f"is_system_package={engine.is_system_package}, repo_url={engine.repo_url}")
+
+        log.info(
+            f"[EngineManager] install_engine: Engine details - display_name='{engine.display_name}', "
+            f"is_system_package={engine.is_system_package}, repo_url={engine.repo_url}"
+        )
 
         # Reject unsupported architectures up front. Without this, an engine that
         # cannot build on this CPU (e.g. Berserk on 32-bit ARM) would fall through
@@ -2189,8 +2219,10 @@ class EngineManager:
         # canonical; any other ref must build from source.
         resolved_ref = resolve_requested_ref(engine, ref)
         use_prebuilt = prebuilt_allowed_for_ref(engine, ref)
-        log.info(f"[EngineManager] install_engine: requested ref={ref!r}, resolved={resolved_ref!r}, "
-                 f"prebuilt_allowed={use_prebuilt}")
+        log.info(
+            f"[EngineManager] install_engine: requested ref={ref!r}, resolved={resolved_ref!r}, "
+            f"prebuilt_allowed={use_prebuilt}"
+        )
 
         # Time the whole attempt for the event log (the operator-facing "how long
         # did installing X take" record). `success` is initialized here so the
@@ -2201,17 +2233,29 @@ class EngineManager:
 
         try:
             if engine.is_system_package:
-                log.info(f"[EngineManager] install_engine: Using system package installation for '{engine_name}'")
+                log.info(
+                    f"[EngineManager] install_engine: Using system package installation for '{engine_name}'"
+                )
                 success = self._install_system_package(engine, update_progress)
             elif engine.is_bundled:
-                log.info(f"[EngineManager] install_engine: Writing bundled launcher for '{engine_name}'")
+                log.info(
+                    f"[EngineManager] install_engine: Writing bundled launcher for '{engine_name}'"
+                )
                 success = self._install_bundled(engine, update_progress)
-            elif engine.has_prebuilt and use_prebuilt and self._try_install_prebuilt(engine, update_progress):
+            elif (
+                engine.has_prebuilt
+                and use_prebuilt
+                and self._try_install_prebuilt(engine, update_progress)
+            ):
                 # Pre-built binary downloaded and installed successfully
-                log.info(f"[EngineManager] install_engine: Installed pre-built binary for '{engine_name}'")
+                log.info(
+                    f"[EngineManager] install_engine: Installed pre-built binary for '{engine_name}'"
+                )
                 success = True
             else:
-                log.info(f"[EngineManager] install_engine: Using source build installation for '{engine_name}'")
+                log.info(
+                    f"[EngineManager] install_engine: Using source build installation for '{engine_name}'"
+                )
                 # A source build is the only install path that compiles, so it is
                 # the only one that can OOM on a constrained board. Hold extra swap
                 # (zram + temporary SD backstop) just for its duration; the apt and
@@ -2241,7 +2285,9 @@ class EngineManager:
                         success = False
                     else:
                         success = self._install_from_source(
-                            engine, update_progress, ref_label=resolved_ref,
+                            engine,
+                            update_progress,
+                            ref_label=resolved_ref,
                             reuse_tree_at_ref=reuse_tree_at_ref,
                         )
 
@@ -2252,7 +2298,9 @@ class EngineManager:
                 self._record_store.record_install(engine_name, resolved_ref)
 
             if success:
-                log.info(f"[EngineManager] install_engine: Successfully installed '{engine_name}' (ref={resolved_ref})")
+                log.info(
+                    f"[EngineManager] install_engine: Successfully installed '{engine_name}' (ref={resolved_ref})"
+                )
                 # Probe-seed the writable .uci now so the Elo picker has a ladder
                 # without waiting for first open (and without racing a client that
                 # opened levels while the binary was still missing). Failure is
@@ -2261,17 +2309,21 @@ class EngineManager:
                 # because an engine that installs and then will not start is
                 # otherwise indistinguishable from a healthy one in the UI.
                 from universalchess.services import engine_bootstrap, uci_schema
+
                 # The binary was just replaced, so any cached UCI probe for it
                 # describes the previous build. Dropping the cache here means a
                 # reinstall that adds or removes options is reflected immediately
                 # instead of relying on the binary's mtime having changed.
                 uci_schema.clear_probe_cache()
                 engine_bootstrap.initialize_profiles(
-                    engine_name, display_name=engine.display_name,
+                    engine_name,
+                    display_name=engine.display_name,
                 )
             else:
-                log.error(f"[EngineManager] install_engine: Failed to install '{engine_name}' - error: {self._install_error}")
-            
+                log.error(
+                    f"[EngineManager] install_engine: Failed to install '{engine_name}' - error: {self._install_error}"
+                )
+
             return success
         except InstallCancelled:
             # A deliberate stop, not an error. Caught ahead of the generic handlers
@@ -2279,24 +2331,35 @@ class EngineManager:
             # which is what the user would otherwise be told for pressing Stop.
             self._was_stopped = True
             self._install_error = f"{engine.display_name} install stopped"
-            log.info(f"[EngineManager] install_engine: '{engine_name}' stopped at the user's request")
+            log.info(
+                f"[EngineManager] install_engine: '{engine_name}' stopped at the user's request"
+            )
             return False
         except subprocess.TimeoutExpired as e:
             self._install_error = f"Command timed out: {e.cmd}"
-            log.error(f"[EngineManager] install_engine: Timeout during installation of '{engine_name}': {e}")
+            log.error(
+                f"[EngineManager] install_engine: Timeout during installation of '{engine_name}': {e}"
+            )
             return False
         except subprocess.SubprocessError as e:
             self._install_error = f"Subprocess error: {e}"
-            log.error(f"[EngineManager] install_engine: Subprocess error during installation of '{engine_name}': {e}")
+            log.error(
+                f"[EngineManager] install_engine: Subprocess error during installation of '{engine_name}': {e}"
+            )
             return False
         except OSError as e:
             self._install_error = f"OS error: {e}"
-            log.error(f"[EngineManager] install_engine: OS error during installation of '{engine_name}': {e}")
+            log.error(
+                f"[EngineManager] install_engine: OS error during installation of '{engine_name}': {e}"
+            )
             return False
         except Exception as e:
             self._install_error = str(e)
-            log.error(f"[EngineManager] install_engine: Unexpected exception during installation of '{engine_name}': {type(e).__name__}: {e}")
+            log.error(
+                f"[EngineManager] install_engine: Unexpected exception during installation of '{engine_name}': {type(e).__name__}: {e}"
+            )
             import traceback
+
             log.error(f"[EngineManager] install_engine: Traceback:\n{traceback.format_exc()}")
             return False
         finally:
@@ -2334,23 +2397,26 @@ class EngineManager:
                     level="error",
                     duration_ms=elapsed_ms,
                 )
-    
+
     def _install_system_package(
-        self,
-        engine: EngineDefinition,
-        update_progress: Callable[..., None]
+        self, engine: EngineDefinition, update_progress: Callable[..., None]
     ) -> bool:
         """Install engine from system package.
-        
+
         Args:
             engine: Engine definition
             update_progress: Callback for progress messages (msg, stage, fraction)
-            
+
         Returns:
             True if installation succeeded
+
         """
-        log.info(f"[EngineManager] _install_system_package: Installing '{engine.name}' via apt package '{engine.package_name}'")
-        update_progress(f"Installing {engine.display_name} from system package...", InstallStage.INSTALLING_DEPS)
+        log.info(
+            f"[EngineManager] _install_system_package: Installing '{engine.name}' via apt package '{engine.package_name}'"
+        )
+        update_progress(
+            f"Installing {engine.display_name} from system package...", InstallStage.INSTALLING_DEPS
+        )
 
         # Heal any interrupted dpkg transaction first; otherwise both the update
         # and install below abort on "dpkg was interrupted".
@@ -2362,7 +2428,9 @@ class EngineManager:
         # sudo apt-get) is what makes this work on a board without blanket
         # passwordless sudo.
         update_progress(f"Installing {engine.package_name}...")
-        log.info(f"[EngineManager] _install_system_package: Installing {engine.package_name} via {ENGINE_DEPS_HELPER.name}")
+        log.info(
+            f"[EngineManager] _install_system_package: Installing {engine.package_name} via {ENGINE_DEPS_HELPER.name}"
+        )
         returncode, apt_output = self._install_packages(
             [engine.package_name], engine.display_name, update_progress
         )
@@ -2371,43 +2439,59 @@ class EngineManager:
                 apt_recovery.summarize_apt_error(apt_output, apt_output)
                 or f"apt-get install failed with code {returncode}"
             )
-            log.error(f"[EngineManager] _install_system_package: apt-get install failed with code {returncode}")
+            log.error(
+                f"[EngineManager] _install_system_package: apt-get install failed with code {returncode}"
+            )
             log.error(f"[EngineManager] _install_system_package: output: {apt_output.strip()}")
             return False
 
-        log.info(f"[EngineManager] _install_system_package: apt-get install completed successfully")
+        log.info("[EngineManager] _install_system_package: apt-get install completed successfully")
         if apt_output.strip():
-            log.debug(f"[EngineManager] _install_system_package: output: {apt_output.strip()[:200]}")
-        
+            log.debug(
+                f"[EngineManager] _install_system_package: output: {apt_output.strip()[:200]}"
+            )
+
         # Create symlink in engines directory
         system_path = shutil.which(engine.name)
         if system_path:
-            log.info(f"[EngineManager] _install_system_package: Found system binary at {system_path}")
+            log.info(
+                f"[EngineManager] _install_system_package: Found system binary at {system_path}"
+            )
             link_path = self.engines_dir / engine.name
-            
+
             # Ensure engines directory exists
             if not self.engines_dir.exists():
-                log.info(f"[EngineManager] _install_system_package: Creating engines directory {self.engines_dir}")
+                log.info(
+                    f"[EngineManager] _install_system_package: Creating engines directory {self.engines_dir}"
+                )
                 self.engines_dir.mkdir(parents=True, exist_ok=True)
-            
+
             if link_path.exists() or link_path.is_symlink():
-                log.debug(f"[EngineManager] _install_system_package: Removing existing file/symlink at {link_path}")
+                log.debug(
+                    f"[EngineManager] _install_system_package: Removing existing file/symlink at {link_path}"
+                )
                 link_path.unlink(missing_ok=True)
-            
+
             link_path.symlink_to(system_path)
-            log.info(f"[EngineManager] _install_system_package: Created symlink {link_path} -> {system_path}")
-            update_progress(f"Created symlink: {link_path} -> {system_path}", InstallStage.INSTALLING_FILES)
+            log.info(
+                f"[EngineManager] _install_system_package: Created symlink {link_path} -> {system_path}"
+            )
+            update_progress(
+                f"Created symlink: {link_path} -> {system_path}", InstallStage.INSTALLING_FILES
+            )
         else:
-            log.warning(f"[EngineManager] _install_system_package: Could not find '{engine.name}' in PATH after installation")
-        
-        update_progress(f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES)
+            log.warning(
+                f"[EngineManager] _install_system_package: Could not find '{engine.name}' in PATH after installation"
+            )
+
+        update_progress(
+            f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES
+        )
         log.info(f"[EngineManager] _install_system_package: Successfully installed '{engine.name}'")
         return True
 
     def _install_bundled(
-        self,
-        engine: EngineDefinition,
-        update_progress: Callable[..., None]
+        self, engine: EngineDefinition, update_progress: Callable[..., None]
     ) -> bool:
         """Install a bundled engine by writing its launcher shim.
 
@@ -2424,6 +2508,7 @@ class EngineManager:
 
         Returns:
             True once the launcher is written.
+
         """
         # Imported here (not at module top) to keep engine_manager's import graph
         # unchanged; the shim only needs paths, which is already a dependency.
@@ -2436,7 +2521,9 @@ class EngineManager:
         launcher = install_shim(self.engines_dir, engine.name, engine.name)
         log.info(f"[EngineManager] _install_bundled: Wrote launcher {launcher}")
 
-        update_progress(f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES)
+        update_progress(
+            f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES
+        )
         return True
 
     def _get_arch(self) -> str:
@@ -2447,6 +2534,7 @@ class EngineManager:
 
         Returns:
             'arm64' for 64-bit ARM, 'armhf' for 32-bit ARM
+
         """
         return get_current_arch()
 
@@ -2465,10 +2553,15 @@ class EngineManager:
 
         Returns:
             The names that are not fully installed, preserving input order.
+
         """
         missing: List[str] = []
         for pkg in packages:
-            result = subprocess.run(["dpkg-query", "-W", "-f=${Status}", pkg], capture_output=True, text=True)  # noqa: S603, S607  # nosec B603 B607
+            result = subprocess.run(  # noqa: S603  # nosec B603 B607
+                ["dpkg-query", "-W", "-f=${Status}", pkg],  # noqa: S607
+                capture_output=True,
+                text=True,
+            )
             if result.returncode != 0 or "install ok installed" not in result.stdout:
                 missing.append(pkg)
         return missing
@@ -2493,6 +2586,7 @@ class EngineManager:
         Args:
             action: what the user was doing, phrased to complete "You will need to
                 <action> after the service restarts" (e.g. "install Arasan").
+
         """
         outcome = apt_recovery.recover_interrupted_dpkg()
         if outcome is RecoveryOutcome.DEFERRED_RESTART:
@@ -2524,7 +2618,9 @@ class EngineManager:
         for pattern in patterns:
             is_glob = any(ch in pattern for ch in "*?[")
             if not is_glob and not (src_base / pattern).exists():
-                log.warning(f"[EngineManager] _copy_extra_files: Declared extra not found: {src_base / pattern}")
+                log.warning(
+                    f"[EngineManager] _copy_extra_files: Declared extra not found: {src_base / pattern}"
+                )
         for match in expand_extra_files(src_base, patterns):
             dst = self.engines_dir / match.name
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -2534,39 +2630,48 @@ class EngineManager:
                 shutil.copytree(match, dst)
             else:
                 shutil.copy2(match, dst)
-            log.info(f"[EngineManager] _copy_extra_files: Installed extra '{match.name}' from {match}")
+            log.info(
+                f"[EngineManager] _copy_extra_files: Installed extra '{match.name}' from {match}"
+            )
 
     def _try_install_prebuilt(
-        self,
-        engine: EngineDefinition,
-        update_progress: Callable[..., None]
+        self, engine: EngineDefinition, update_progress: Callable[..., None]
     ) -> bool:
         """Try to install engine from pre-built binary.
-        
+
         Downloads the engine binary from the latest GitHub release if available.
         Falls back to building from source if download fails.
-        
+
         Args:
             engine: Engine definition
             update_progress: Callback for progress messages (msg, stage, fraction)
-            
+
         Returns:
             True if pre-built binary was installed successfully
+
         """
         if not engine.has_prebuilt:
-            log.debug(f"[EngineManager] _try_install_prebuilt: Engine '{engine.name}' has no pre-built binary")
+            log.debug(
+                f"[EngineManager] _try_install_prebuilt: Engine '{engine.name}' has no pre-built binary"
+            )
             return False
-        
+
         if not HAS_REQUESTS:
-            log.warning("[EngineManager] _try_install_prebuilt: 'requests' module not available, cannot download pre-built")
+            log.warning(
+                "[EngineManager] _try_install_prebuilt: 'requests' module not available, cannot download pre-built"
+            )
             return False
-        
+
         arch = self._get_arch()
         archive_name = PREBUILT_ARCHIVE_NAME_TEMPLATE.format(arch=arch)
-        
-        log.info(f"[EngineManager] _try_install_prebuilt: Attempting to download pre-built '{engine.name}' for {arch}")
-        update_progress(f"Checking for pre-built {engine.display_name}...", InstallStage.CHECKING_PREBUILT)
-        
+
+        log.info(
+            f"[EngineManager] _try_install_prebuilt: Attempting to download pre-built '{engine.name}' for {arch}"
+        )
+        update_progress(
+            f"Checking for pre-built {engine.display_name}...", InstallStage.CHECKING_PREBUILT
+        )
+
         # Declared up front so the finally can reclaim them on every exit path
         # (including the early "binary not found" / network-error returns, which
         # previously leaked the downloaded archive and extract tree under
@@ -2579,33 +2684,39 @@ class EngineManager:
             # that actually carries this arch's engine archive.
             response = requests.get(GITHUB_RELEASES_URL, timeout=30)
             if response.status_code != 200:
-                log.warning(f"[EngineManager] _try_install_prebuilt: GitHub API returned {response.status_code}")
+                log.warning(
+                    f"[EngineManager] _try_install_prebuilt: GitHub API returned {response.status_code}"
+                )
                 return False
 
             releases = response.json()
             download_url = find_prebuilt_archive_url(releases, archive_name)
 
             if not download_url:
-                log.info(f"[EngineManager] _try_install_prebuilt: No pre-built archive '{archive_name}' in any release")
+                log.info(
+                    f"[EngineManager] _try_install_prebuilt: No pre-built archive '{archive_name}' in any release"
+                )
                 return False
-            
+
             # Download the archive
             update_progress(f"Downloading {engine.display_name}...", InstallStage.DOWNLOADING, 0.0)
             log.info(f"[EngineManager] _try_install_prebuilt: Downloading from {download_url}")
-            
+
             download_response = requests.get(download_url, stream=True, timeout=300)
             if download_response.status_code != 200:
-                log.warning(f"[EngineManager] _try_install_prebuilt: Download returned {download_response.status_code}")
+                log.warning(
+                    f"[EngineManager] _try_install_prebuilt: Download returned {download_response.status_code}"
+                )
                 return False
-            
+
             # Save to temp file
             tmp_archive = Path(BUILD_TMP) / archive_name
             tmp_archive.parent.mkdir(parents=True, exist_ok=True)
-            
-            total_size = int(download_response.headers.get('content-length', 0))
+
+            total_size = int(download_response.headers.get("content-length", 0))
             downloaded = 0
-            
-            with open(tmp_archive, 'wb') as f:
+
+            with open(tmp_archive, "wb") as f:
                 for chunk in download_response.iter_content(chunk_size=8192):
                     f.write(chunk)
                     downloaded += len(chunk)
@@ -2613,48 +2724,55 @@ class EngineManager:
                         pct = (downloaded * 100) // total_size
                         update_progress(
                             f"Downloading {engine.display_name}... {pct}%",
-                            InstallStage.DOWNLOADING, downloaded / total_size,
+                            InstallStage.DOWNLOADING,
+                            downloaded / total_size,
                         )
-            
+
             # Extract the archive
             update_progress(f"Extracting {engine.display_name}...", InstallStage.INSTALLING_FILES)
             log.info(f"[EngineManager] _try_install_prebuilt: Extracting {tmp_archive}")
-            
+
             extract_dir = Path(BUILD_TMP) / "prebuilt"
             extract_dir.mkdir(parents=True, exist_ok=True)
-            
-            with tarfile.open(tmp_archive, 'r:gz') as tar:
+
+            with tarfile.open(tmp_archive, "r:gz") as tar:
                 _safe_extract_tar(tar, extract_dir)
-            
+
             # Find and copy the engine binary
             # For most engines: arch/engine_name (single binary)
             # For maia: arch/maia/ (directory with lc0 + maia_weights/)
             source_path = extract_dir / arch / engine.name
-            
+
             if source_path.is_dir():
                 # Engine is a directory (e.g., maia with lc0 + weights)
                 dest_path = Path(self.engines_dir) / engine.name
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
-                
-                update_progress(f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES)
-                
+
+                update_progress(
+                    f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES
+                )
+
                 # Copy entire directory
                 if dest_path.exists():
                     shutil.rmtree(dest_path)
                 shutil.copytree(source_path, dest_path)
-                
+
                 # Make binaries executable
-                for binary in dest_path.glob('*'):
+                for binary in dest_path.glob("*"):
                     if binary.is_file() and not binary.suffix:
                         os.chmod(binary, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine binary must be world-executable to run
-                
-                log.info(f"[EngineManager] _try_install_prebuilt: Installed directory '{engine.name}'")
+
+                log.info(
+                    f"[EngineManager] _try_install_prebuilt: Installed directory '{engine.name}'"
+                )
             elif source_path.exists():
                 # Single binary file
                 dest_path = Path(self.engines_dir) / engine.name
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
-                
-                update_progress(f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES)
+
+                update_progress(
+                    f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES
+                )
                 shutil.copy2(source_path, dest_path)
                 os.chmod(dest_path, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine binary must be world-executable to run
 
@@ -2667,13 +2785,20 @@ class EngineManager:
                 # version-specific names (e.g. *.nnue) resolve identically.
                 self._copy_extra_files(extract_dir / arch, engine.extra_files)
             else:
-                log.warning(f"[EngineManager] _try_install_prebuilt: Binary not found at {source_path}")
+                log.warning(
+                    f"[EngineManager] _try_install_prebuilt: Binary not found at {source_path}"
+                )
                 return False
-            
-            log.info(f"[EngineManager] _try_install_prebuilt: Successfully installed pre-built '{engine.name}'")
-            update_progress(f"{engine.display_name} installed successfully (pre-built)", InstallStage.INSTALLING_FILES)
+
+            log.info(
+                f"[EngineManager] _try_install_prebuilt: Successfully installed pre-built '{engine.name}'"
+            )
+            update_progress(
+                f"{engine.display_name} installed successfully (pre-built)",
+                InstallStage.INSTALLING_FILES,
+            )
             return True
-            
+
         except requests.RequestException as e:
             log.warning(f"[EngineManager] _try_install_prebuilt: Network error: {e}")
             return False
@@ -2764,7 +2889,7 @@ class EngineManager:
             cmd,
             # A shell only for the static build recipes, which need &&/pipes/redirects.
             # Package installs pass an argv sequence and so never reach a shell.
-            shell=use_shell,  # noqa: S602  # nosec B602  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
+            shell=use_shell,  # nosec B602  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
             cwd=str(cwd),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -2774,7 +2899,7 @@ class EngineManager:
             # Centralized compile parallelism (MAKEFLAGS/GOFLAGS); see _build_env.
             env=_build_env(),
         )
-        tail: "deque[str]" = deque(maxlen=_BUILD_TAIL_LINES)
+        tail: deque[str] = deque(maxlen=_BUILD_TAIL_LINES)
         line_q: Queue = Queue()
 
         def _reader() -> None:
@@ -2788,9 +2913,7 @@ class EngineManager:
 
         sample_processes = read_processes or (lambda _root_pid: read_process_table())
         started_at = time.monotonic()
-        tracker = BuildProgressTracker(
-            root_pid=proc.pid, source_root=cwd, started_at=started_at
-        )
+        tracker = BuildProgressTracker(root_pid=proc.pid, source_root=cwd, started_at=started_at)
         ceiling = BuildCeiling(started_at=started_at, base_seconds=ceiling_seconds)
         last_sampled_at = 0.0
 
@@ -2803,12 +2926,10 @@ class EngineManager:
             # shell) is what stops the compiler underneath it.
             if self._stop_requested.is_set():
                 self._kill_process_group(proc)
-                raise InstallCancelled()
+                raise InstallCancelled
             if now >= ceiling.deadline():
                 self._kill_process_group(proc)
-                raise subprocess.TimeoutExpired(
-                    cmd, int(now - started_at), output="\n".join(tail)
-                )
+                raise subprocess.TimeoutExpired(cmd, int(now - started_at), output="\n".join(tail))
             # Sampled about once a second: fine enough to catch short translation
             # units, cheap enough to be irrelevant beside a compile.
             if now - last_sampled_at >= 1.0:
@@ -2824,9 +2945,7 @@ class EngineManager:
                 ceiling.note_progress(now, fraction, eta_seconds)
                 if now - tracker.last_activity_at >= stall_seconds:
                     self._kill_process_group(proc)
-                    raise subprocess.TimeoutExpired(
-                        cmd, stall_seconds, output="\n".join(tail)
-                    )
+                    raise subprocess.TimeoutExpired(cmd, stall_seconds, output="\n".join(tail))
             try:
                 item = line_q.get(timeout=0.5)
             except Empty:  # noqa: S112  # nosec B112  # expected hot path; logging each empty poll slice would flood logs during a multi-minute silent compile
@@ -2885,9 +3004,12 @@ class EngineManager:
         """
         current_stage = InstallStage.STARTING
 
-        def update_progress(msg: str, stage: Optional[InstallStage] = None,
-                            fraction: Optional[float] = None,
-                            **measurements: Optional[float]) -> None:
+        def update_progress(
+            msg: str,
+            stage: Optional[InstallStage] = None,
+            fraction: Optional[float] = None,
+            **measurements: Optional[float],
+        ) -> None:
             nonlocal current_stage
             if stage is not None:
                 current_stage = stage
@@ -2930,9 +3052,7 @@ class EngineManager:
             if carries_progress:
                 # Before apt's first measurement there is a known step but no
                 # reading, so name the step rather than showing a placeholder.
-                detail = progress.activity or _DEPS_PHASE_TEXT.get(
-                    progress.phase, "working"
-                )
+                detail = progress.activity or _DEPS_PHASE_TEXT.get(progress.phase, "working")
                 update_progress(
                     f"Installing {display_name} dependencies: {detail}",
                     InstallStage.INSTALLING_DEPS,
@@ -3009,9 +3129,14 @@ class EngineManager:
                 # marked as approximate. Without the mark that rise reads as the
                 # "module 1 of 1, module 2 of 2" fault it replaced.
                 total = (
-                    f"{progress.units_total}" if progress.total_is_exact
-                    else f"~{progress.units_total}"
-                ) if progress.units_total else "?"
+                    (
+                        f"{progress.units_total}"
+                        if progress.total_is_exact
+                        else f"~{progress.units_total}"
+                    )
+                    if progress.units_total
+                    else "?"
+                )
                 # Elapsed on this module rather than a percentage of it: a compiler
                 # exposes no progress within a translation unit, so any percentage
                 # here would be modelled, not measured. A percent of the overall
@@ -3119,7 +3244,8 @@ class EngineManager:
 
             stage = download_stage if fetching["started"] else default_stage
             update_progress(
-                f"{_STAGE_VERBS[stage]} {display_name}: {text[:80]}", stage,
+                f"{_STAGE_VERBS[stage]} {display_name}: {text[:80]}",
+                stage,
             )
 
         return on_line
@@ -3153,6 +3279,7 @@ class EngineManager:
         Returns:
             True only when every repair command succeeds AND the required nets are
             present afterward.
+
         """
         log.info(f"[EngineManager] repair_engine: Starting repair of '{engine_name}'")
 
@@ -3169,9 +3296,7 @@ class EngineManager:
 
         self._installing_engine = engine_name
         self._install_error = None
-        update_progress = self._make_progress_publisher(
-            progress_callback, stage_callback, "Repair"
-        )
+        update_progress = self._make_progress_publisher(progress_callback, stage_callback, "Repair")
 
         try:
             update_progress(f"Repairing {engine.display_name}...", InstallStage.DOWNLOADING)
@@ -3183,30 +3308,35 @@ class EngineManager:
             # has stopped moving bytes is what should end it, not a wall-clock budget
             # (Maia's was 2 hours for what measures ~12MB over Wi-Fi).
             on_line = self._make_output_progress_updater(
-                engine.display_name, update_progress,
+                engine.display_name,
+                update_progress,
                 download_stage=InstallStage.DOWNLOADING,
                 default_stage=InstallStage.DOWNLOADING,
             )
             ceiling_seconds = build_ceiling_seconds(engine)
             for i, cmd in enumerate(engine.repair_commands):
-                log.info(f"[EngineManager] repair_engine: Running repair command "
-                         f"{i+1}/{len(engine.repair_commands)}: {cmd}")
+                log.info(
+                    f"[EngineManager] repair_engine: Running repair command "
+                    f"{i + 1}/{len(engine.repair_commands)}: {cmd}"
+                )
                 try:
                     returncode, tail = self._run_monitored_command(
-                        cmd, self.engines_dir, on_line,
+                        cmd,
+                        self.engines_dir,
+                        on_line,
                         stall_seconds=BUILD_STALL_SECONDS,
                         ceiling_seconds=ceiling_seconds,
                     )
                 except subprocess.TimeoutExpired as timeout:
-                    self._install_error = (
-                        f"Repair stalled: no progress for {int(timeout.timeout)}s"
-                    )
+                    self._install_error = f"Repair stalled: no progress for {int(timeout.timeout)}s"
                     log.error(f"[EngineManager] repair_engine: {self._install_error}: {cmd}")
                     return False
                 if returncode != 0:
                     detail = tail.strip()[-160:] or f"exit code {returncode}"
                     self._install_error = f"Repair failed: {detail}"
-                    log.error(f"[EngineManager] repair_engine: command failed ({returncode}): {cmd}")
+                    log.error(
+                        f"[EngineManager] repair_engine: command failed ({returncode}): {cmd}"
+                    )
                     log.error(f"[EngineManager] repair_engine: output tail:\n{tail[-1000:]}")
                     return False
 
@@ -3218,11 +3348,14 @@ class EngineManager:
                     f"{engine.display_name} repair completed but its required "
                     f"files are still missing."
                 )
-                log.error(f"[EngineManager] repair_engine: nets still missing after repair of '{engine_name}'")
+                log.error(
+                    f"[EngineManager] repair_engine: nets still missing after repair of '{engine_name}'"
+                )
                 return False
 
-            update_progress(f"{engine.display_name} repaired successfully",
-                            InstallStage.INSTALLING_FILES)
+            update_progress(
+                f"{engine.display_name} repaired successfully", InstallStage.INSTALLING_FILES
+            )
             log.info(f"[EngineManager] repair_engine: Successfully repaired '{engine_name}'")
             return True
         finally:
@@ -3236,7 +3369,7 @@ class EngineManager:
         reuse_tree_at_ref: Optional[str] = None,
     ) -> bool:
         """Install engine by building from source.
-        
+
         Args:
             engine: Engine definition
             update_progress: Callback for progress messages (msg, stage, fraction)
@@ -3248,26 +3381,33 @@ class EngineManager:
             reuse_tree_at_ref: Ref that an existing, preserved build tree is known
                 to hold. Only when it equals ``ref_label`` is that tree kept and
                 built on; see the clean-clone rule below.
-            
+
         Returns:
             True if installation succeeded
+
         """
         # The effective git ref drives the clone: a real tag/branch is passed to
         # ``--branch``; None clones the default branch. When the caller requests a
         # ref it overrides the catalog pin (that is the point of the tag picker).
-        effective_git_ref = git_ref_for_label(ref_label) if ref_label is not None else engine.git_ref
-        log.info(f"[EngineManager] _install_from_source: ref_label={ref_label!r} -> effective_git_ref={effective_git_ref!r}")
+        effective_git_ref = (
+            git_ref_for_label(ref_label) if ref_label is not None else engine.git_ref
+        )
+        log.info(
+            f"[EngineManager] _install_from_source: ref_label={ref_label!r} -> effective_git_ref={effective_git_ref!r}"
+        )
         log.info(f"[EngineManager] _install_from_source: Starting source build for '{engine.name}'")
         log.info(f"[EngineManager] _install_from_source: Repo URL: {engine.repo_url}")
         log.info(f"[EngineManager] _install_from_source: Build commands: {engine.build_commands}")
         log.info(f"[EngineManager] _install_from_source: Binary path: {engine.binary_path}")
-        
+
         # Ensure build directory exists
-        log.debug(f"[EngineManager] _install_from_source: Creating build temp directory {self.build_tmp}")
+        log.debug(
+            f"[EngineManager] _install_from_source: Creating build temp directory {self.build_tmp}"
+        )
         self.build_tmp.mkdir(parents=True, exist_ok=True)
         repo_dir = self.build_tmp / engine.name
         log.debug(f"[EngineManager] _install_from_source: Repo directory: {repo_dir}")
-        
+
         # Install build dependencies.
         #
         # A failed dependency install must abort the build. Previously this only
@@ -3280,7 +3420,7 @@ class EngineManager:
         # packages are actually present after the install and stop with a clear
         # message naming what is missing if not.
         if engine.dependencies:
-            update_progress(f"Installing build dependencies...", InstallStage.INSTALLING_DEPS)
+            update_progress("Installing build dependencies...", InstallStage.INSTALLING_DEPS)
             # Heal any interrupted dpkg transaction first; otherwise the apt-get
             # below aborts on "dpkg was interrupted" (the Zahak golang failure).
             if not self._recover_dpkg_or_abort(f"install {engine.display_name}"):
@@ -3289,7 +3429,8 @@ class EngineManager:
 
             def run_apt_install() -> Tuple[int, str]:
                 """Run the dependency install. Isolated so the fix-broken retry
-                reuses the exact command instead of duplicating it."""
+                reuses the exact command instead of duplicating it.
+                """
                 return self._install_packages(
                     engine.dependencies, engine.display_name, update_progress
                 )
@@ -3297,10 +3438,16 @@ class EngineManager:
             log.info(f"[EngineManager] _install_from_source: Installing dependencies: {deps}")
             returncode, apt_output = run_apt_install()
             if returncode != 0:
-                log.warning(f"[EngineManager] _install_from_source: Dependency install returned non-zero ({returncode})")
-                log.warning(f"[EngineManager] _install_from_source: Dependency output: {apt_output.strip()}")
+                log.warning(
+                    f"[EngineManager] _install_from_source: Dependency install returned non-zero ({returncode})"
+                )
+                log.warning(
+                    f"[EngineManager] _install_from_source: Dependency output: {apt_output.strip()}"
+                )
             else:
-                log.info(f"[EngineManager] _install_from_source: Dependencies installed successfully")
+                log.info(
+                    "[EngineManager] _install_from_source: Dependencies installed successfully"
+                )
 
             missing = self._missing_packages(engine.dependencies)
             if missing:
@@ -3322,7 +3469,9 @@ class EngineManager:
                     )
                     return False
                 if fix_outcome is RecoveryOutcome.PROCEEDED:
-                    log.info("[EngineManager] _install_from_source: retrying dependency install after 'apt-get install -f'")
+                    log.info(
+                        "[EngineManager] _install_from_source: retrying dependency install after 'apt-get install -f'"
+                    )
                     _returncode, apt_output = run_apt_install()
                     missing = self._missing_packages(engine.dependencies)
 
@@ -3337,14 +3486,17 @@ class EngineManager:
                 apt_err = apt_recovery.summarize_apt_error(apt_output, apt_output)
                 self._install_error = (
                     f"Could not install required build dependencies: {', '.join(missing)}. "
-                    f"apt error: {apt_err}" if apt_err else
-                    f"Could not install required build dependencies: {', '.join(missing)}."
+                    f"apt error: {apt_err}"
+                    if apt_err
+                    else f"Could not install required build dependencies: {', '.join(missing)}."
                 )
-                log.error(f"[EngineManager] _install_from_source: Missing dependencies after install: {missing}")
+                log.error(
+                    f"[EngineManager] _install_from_source: Missing dependencies after install: {missing}"
+                )
                 return False
         else:
-            log.debug(f"[EngineManager] _install_from_source: No dependencies to install")
-        
+            log.debug("[EngineManager] _install_from_source: No dependencies to install")
+
         # A build tied to a specific ref must build from exactly that ref. Reusing a
         # leftover checkout from a previous install -- possibly a different ref, or a
         # tree with stale object files from another BUILD_TYPE -- would silently build
@@ -3363,12 +3515,9 @@ class EngineManager:
         # match is required rather than assumed: building v25.5 on a preserved
         # v25.4 checkout would produce a binary of the wrong version while the UI
         # reported the requested one, a failure nothing downstream could detect.
-        resuming_same_ref = (
-            reuse_tree_at_ref is not None and reuse_tree_at_ref == ref_label
-        )
-        must_clean_clone = (
-            not resuming_same_ref
-            and (ref_label is not None or effective_git_ref is not None)
+        resuming_same_ref = reuse_tree_at_ref is not None and reuse_tree_at_ref == ref_label
+        must_clean_clone = not resuming_same_ref and (
+            ref_label is not None or effective_git_ref is not None
         )
         if resuming_same_ref:
             log.info(
@@ -3376,35 +3525,59 @@ class EngineManager:
                 f"reusing the preserved build tree {repo_dir}"
             )
         if must_clean_clone and engine.repo_url is not None and repo_dir.exists():
-            log.info(f"[EngineManager] _install_from_source: Targeting ref {effective_git_ref or 'default branch'}; removing stale checkout {repo_dir}")
+            log.info(
+                f"[EngineManager] _install_from_source: Targeting ref {effective_git_ref or 'default branch'}; removing stale checkout {repo_dir}"
+            )
             shutil.rmtree(repo_dir, ignore_errors=True)
 
         # Clone or update repository (skip if repo_url is None - engine uses custom build script)
         if engine.repo_url is None:
-            log.info(f"[EngineManager] _install_from_source: No repo_url - engine uses custom build script")
+            log.info(
+                "[EngineManager] _install_from_source: No repo_url - engine uses custom build script"
+            )
             # Ensure repo_dir exists for build commands that might need a working directory
             repo_dir.mkdir(parents=True, exist_ok=True)
         elif repo_dir.exists():
             update_progress(f"Updating {engine.display_name} source...", InstallStage.CLONING)
-            log.info(f"[EngineManager] _install_from_source: Repo exists, running git pull in {repo_dir}")
-            result = subprocess.run(["git", "pull"], cwd=repo_dir, capture_output=True, text=True, timeout=120)  # noqa: S607  # nosec B603 B607
+            log.info(
+                f"[EngineManager] _install_from_source: Repo exists, running git pull in {repo_dir}"
+            )
+            result = subprocess.run(  # nosec B603 B607
+                ["git", "pull"],  # noqa: S607
+                cwd=repo_dir,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
             if result.returncode != 0:
-                log.warning(f"[EngineManager] _install_from_source: git pull failed ({result.returncode}): {result.stderr.strip()}")
+                log.warning(
+                    f"[EngineManager] _install_from_source: git pull failed ({result.returncode}): {result.stderr.strip()}"
+                )
                 # Try to continue anyway - maybe just network issue
             else:
-                log.info(f"[EngineManager] _install_from_source: git pull successful")
-            
+                log.info("[EngineManager] _install_from_source: git pull successful")
+
             # Update submodules if needed
             if engine.clone_with_submodules:
-                update_progress(f"Updating submodules...", InstallStage.CLONING)
-                log.info(f"[EngineManager] _install_from_source: Updating submodules")
-                result = subprocess.run(["git", "submodule", "update", "--init", "--recursive"], cwd=repo_dir, capture_output=True, text=True, timeout=300)  # noqa: S607  # nosec B603 B607
+                update_progress("Updating submodules...", InstallStage.CLONING)
+                log.info("[EngineManager] _install_from_source: Updating submodules")
+                result = subprocess.run(  # nosec B603 B607
+                    ["git", "submodule", "update", "--init", "--recursive"],  # noqa: S607
+                    cwd=repo_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
                 if result.returncode != 0:
-                    log.warning(f"[EngineManager] _install_from_source: submodule update failed: {result.stderr.strip()}")
+                    log.warning(
+                        f"[EngineManager] _install_from_source: submodule update failed: {result.stderr.strip()}"
+                    )
         else:
             update_progress(f"Cloning {engine.display_name} repository...", InstallStage.CLONING)
-            log.info(f"[EngineManager] _install_from_source: Cloning {engine.repo_url} to {repo_dir}")
-            
+            log.info(
+                f"[EngineManager] _install_from_source: Cloning {engine.repo_url} to {repo_dir}"
+            )
+
             # Build clone command. Always shallow (--depth 1): we never need history,
             # only a buildable tree, and shallow keeps low-memory devices from cloning
             # large repos (Arasan's book PGNs are sizeable). --branch accepts a tag or
@@ -3415,18 +3588,24 @@ class EngineManager:
             if engine.clone_with_submodules:
                 clone_cmd.extend(["--recurse-submodules", "--shallow-submodules"])
             clone_cmd.extend([engine.repo_url, str(repo_dir)])
-            
+
             log.info(f"[EngineManager] _install_from_source: Clone command: {' '.join(clone_cmd)}")
             # Longer timeout (600s) accommodates submodule checkouts.
             result = subprocess.run(clone_cmd, capture_output=True, text=True, timeout=600)  # noqa: S603  # nosec B603 B607
             if result.returncode != 0:
                 self._install_error = f"Clone failed: {result.stderr.strip()}"
-                log.error(f"[EngineManager] _install_from_source: git clone failed ({result.returncode})")
-                log.error(f"[EngineManager] _install_from_source: git clone stdout: {result.stdout.strip()}")
-                log.error(f"[EngineManager] _install_from_source: git clone stderr: {result.stderr.strip()}")
+                log.error(
+                    f"[EngineManager] _install_from_source: git clone failed ({result.returncode})"
+                )
+                log.error(
+                    f"[EngineManager] _install_from_source: git clone stdout: {result.stdout.strip()}"
+                )
+                log.error(
+                    f"[EngineManager] _install_from_source: git clone stderr: {result.stderr.strip()}"
+                )
                 return False
-            log.info(f"[EngineManager] _install_from_source: git clone successful")
-        
+            log.info("[EngineManager] _install_from_source: git clone successful")
+
         # Build. Both the message and the percent come from the compiler's own
         # processes: a source build on a constrained board runs for minutes and may
         # print nothing at all, so elapsed time cannot place the bar and a static
@@ -3441,7 +3620,8 @@ class EngineManager:
         # along the build is.
         build_reports = BuildReportReader()
         on_build_line = self._make_output_progress_updater(
-            engine.display_name, update_progress,
+            engine.display_name,
+            update_progress,
             download_stage=InstallStage.FETCHING_NETS,
             default_stage=InstallStage.BUILDING,
             build_reports=build_reports,
@@ -3451,17 +3631,21 @@ class EngineManager:
         )
         ceiling_seconds = build_ceiling_seconds(engine)
         for i, cmd in enumerate(engine.build_commands):
-            log.info(f"[EngineManager] _install_from_source: Running build command {i+1}/{len(engine.build_commands)}: {cmd}")
-            log.info(f"[EngineManager] _install_from_source: stall window {BUILD_STALL_SECONDS}s, ceiling {ceiling_seconds}s")
+            log.info(
+                f"[EngineManager] _install_from_source: Running build command {i + 1}/{len(engine.build_commands)}: {cmd}"
+            )
+            log.info(
+                f"[EngineManager] _install_from_source: stall window {BUILD_STALL_SECONDS}s, ceiling {ceiling_seconds}s"
+            )
             try:
                 returncode, tail = self._run_monitored_command(
-                    cmd, repo_dir, on_build_line,
+                    cmd,
+                    repo_dir,
+                    on_build_line,
                     stall_seconds=BUILD_STALL_SECONDS,
                     ceiling_seconds=ceiling_seconds,
                     on_progress=on_build_progress,
-                    read_reported_progress=lambda: build_reports.progress(
-                        time.monotonic()
-                    ),
+                    read_reported_progress=lambda: build_reports.progress(time.monotonic()),
                 )
             except subprocess.TimeoutExpired as timeout:
                 self._install_error = self._describe_build_timeout(timeout)
@@ -3472,18 +3656,26 @@ class EngineManager:
                 # "signal: killed" OOM line); surface its end in the UI message.
                 detail = tail.strip()[-160:] or f"exit code {returncode}"
                 self._install_error = f"Build failed: {detail}"
-                log.error(f"[EngineManager] _install_from_source: Build command failed ({returncode}): {cmd}")
-                log.error(f"[EngineManager] _install_from_source: Build output (last {_BUILD_TAIL_LINES} lines):\n{tail[-1000:]}")
+                log.error(
+                    f"[EngineManager] _install_from_source: Build command failed ({returncode}): {cmd}"
+                )
+                log.error(
+                    f"[EngineManager] _install_from_source: Build output (last {_BUILD_TAIL_LINES} lines):\n{tail[-1000:]}"
+                )
                 return False
-            log.debug(f"[EngineManager] _install_from_source: Build command {i+1} completed successfully")
-        
-        log.info(f"[EngineManager] _install_from_source: All build commands completed successfully")
-        
+            log.debug(
+                f"[EngineManager] _install_from_source: Build command {i + 1} completed successfully"
+            )
+
+        log.info("[EngineManager] _install_from_source: All build commands completed successfully")
+
         # Ensure engines directory exists
         if not self.engines_dir.exists():
-            log.info(f"[EngineManager] _install_from_source: Creating engines directory {self.engines_dir}")
+            log.info(
+                f"[EngineManager] _install_from_source: Creating engines directory {self.engines_dir}"
+            )
             self.engines_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # For engines with repo_url=None (custom build scripts), the script handles installation
         # Check if the binary already exists in the expected final location
         if engine.repo_url is None:
@@ -3491,65 +3683,89 @@ class EngineManager:
             dst_dir = self.engines_dir / engine.name
             dst_binary = dst_dir / engine.binary_path
             if dst_binary.exists() and os.access(dst_binary, os.X_OK):
-                log.info(f"[EngineManager] _install_from_source: Custom script installed binary to {dst_binary}")
-                update_progress(f"Verifying {engine.display_name} installation...", InstallStage.INSTALLING_FILES)
+                log.info(
+                    f"[EngineManager] _install_from_source: Custom script installed binary to {dst_binary}"
+                )
+                update_progress(
+                    f"Verifying {engine.display_name} installation...",
+                    InstallStage.INSTALLING_FILES,
+                )
                 return True
-            else:
-                log.error(f"[EngineManager] _install_from_source: Custom script did not produce binary at {dst_binary}")
-                self._install_error = f"Binary not found after build: {dst_binary}"
-                return False
-        
+            log.error(
+                f"[EngineManager] _install_from_source: Custom script did not produce binary at {dst_binary}"
+            )
+            self._install_error = f"Binary not found after build: {dst_binary}"
+            return False
+
         # Copy binary to engines directory
         update_progress(f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES)
         src_binary = repo_dir / engine.binary_path
         log.debug(f"[EngineManager] _install_from_source: Looking for binary at {src_binary}")
-        
+
         if not src_binary.exists():
             # Try to find the binary
-            log.warning(f"[EngineManager] _install_from_source: Binary not found at expected path {src_binary}")
-            log.info(f"[EngineManager] _install_from_source: Searching for binary named '{engine.name}' in repo")
+            log.warning(
+                f"[EngineManager] _install_from_source: Binary not found at expected path {src_binary}"
+            )
+            log.info(
+                f"[EngineManager] _install_from_source: Searching for binary named '{engine.name}' in repo"
+            )
             possible_paths = list(repo_dir.glob(f"**/{engine.name}"))
-            log.debug(f"[EngineManager] _install_from_source: Found {len(possible_paths)} potential matches: {possible_paths}")
-            
+            log.debug(
+                f"[EngineManager] _install_from_source: Found {len(possible_paths)} potential matches: {possible_paths}"
+            )
+
             if possible_paths:
                 src_binary = possible_paths[0]
-                log.info(f"[EngineManager] _install_from_source: Using found binary at {src_binary}")
+                log.info(
+                    f"[EngineManager] _install_from_source: Using found binary at {src_binary}"
+                )
             else:
                 # List directory contents for debugging
-                log.error(f"[EngineManager] _install_from_source: Binary not found anywhere in repo")
+                log.error("[EngineManager] _install_from_source: Binary not found anywhere in repo")
                 try:
                     all_files = list(repo_dir.rglob("*"))
                     executables = [f for f in all_files if f.is_file() and os.access(f, os.X_OK)]
-                    log.error(f"[EngineManager] _install_from_source: Executable files in repo: {executables[:20]}")
+                    log.error(
+                        f"[EngineManager] _install_from_source: Executable files in repo: {executables[:20]}"
+                    )
                 except Exception as e:
-                    log.error(f"[EngineManager] _install_from_source: Could not list repo files: {e}")
-                
+                    log.error(
+                        f"[EngineManager] _install_from_source: Could not list repo files: {e}"
+                    )
+
                 self._install_error = f"Binary not found: {engine.binary_path}"
                 return False
-        
+
         dst_binary = self.engines_dir / engine.name
-        log.info(f"[EngineManager] _install_from_source: Copying binary {src_binary} -> {dst_binary}")
+        log.info(
+            f"[EngineManager] _install_from_source: Copying binary {src_binary} -> {dst_binary}"
+        )
         shutil.copy2(src_binary, dst_binary)
         os.chmod(dst_binary, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine binary must be world-executable to run
-        log.info(f"[EngineManager] _install_from_source: Binary installed and made executable")
-        
+        log.info("[EngineManager] _install_from_source: Binary installed and made executable")
+
         # Copy extra files (personalities, books, weights, NNUE networks, etc.).
         # Shared glob-aware helper so version-specific names (e.g. Arasan's *.nnue)
         # resolve without hardcoding, matching the prebuilt path exactly.
         if engine.extra_files:
-            log.info(f"[EngineManager] _install_from_source: Copying {len(engine.extra_files)} extra files/directories")
+            log.info(
+                f"[EngineManager] _install_from_source: Copying {len(engine.extra_files)} extra files/directories"
+            )
             self._copy_extra_files(repo_dir, engine.extra_files)
-        
+
         # No ownership fixup: the build runs as the service user, which the
         # postinst already grants ownership of engines/, so the files land owned
         # correctly. The previous `sudo chown -R pi:pi` had no sudoers grant (it
         # always failed), hardcoded the wrong user on non-pi installs, and could
         # not be granted safely -- passwordless root chown would let the service
         # user take ownership of any path on the system.
-        update_progress(f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES)
+        update_progress(
+            f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES
+        )
         log.info(f"[EngineManager] _install_from_source: Successfully installed '{engine.name}'")
         return True
-    
+
     def _cleanup_build_dir(self, engine_name: str) -> None:
         """Remove an engine's source clone/build tree from the build temp dir.
 
@@ -3577,39 +3793,48 @@ class EngineManager:
 
     def uninstall_engine(self, engine_name: str) -> bool:
         """Uninstall an engine.
-        
+
         Args:
             engine_name: Name of the engine to uninstall
-            
+
         Returns:
             True if uninstallation succeeded
+
         """
         log.info(f"[EngineManager] uninstall_engine: Starting uninstallation of '{engine_name}'")
-        
+
         if engine_name not in ENGINES:
-            log.error(f"[EngineManager] uninstall_engine: Unknown engine '{engine_name}' - not in ENGINES dict")
+            log.error(
+                f"[EngineManager] uninstall_engine: Unknown engine '{engine_name}' - not in ENGINES dict"
+            )
             return False
-        
+
         engine = ENGINES[engine_name]
-        
+
         if not engine.can_uninstall:
-            log.warning(f"[EngineManager] uninstall_engine: Engine '{engine_name}' cannot be uninstalled (can_uninstall=False)")
+            log.warning(
+                f"[EngineManager] uninstall_engine: Engine '{engine_name}' cannot be uninstalled (can_uninstall=False)"
+            )
             return False
-        
+
         if engine.is_system_package:
             # Don't uninstall system packages - just remove symlink
-            log.info(f"[EngineManager] uninstall_engine: '{engine_name}' is system package, only removing symlink")
+            log.info(
+                f"[EngineManager] uninstall_engine: '{engine_name}' is system package, only removing symlink"
+            )
             link_path = self.engines_dir / engine.name
             if link_path.is_symlink():
                 link_path.unlink()
                 log.info(f"[EngineManager] uninstall_engine: Removed symlink {link_path}")
             elif link_path.exists():
-                log.warning(f"[EngineManager] uninstall_engine: {link_path} exists but is not a symlink")
+                log.warning(
+                    f"[EngineManager] uninstall_engine: {link_path} exists but is not a symlink"
+                )
             else:
                 log.debug(f"[EngineManager] uninstall_engine: No symlink found at {link_path}")
             log_event("engine_uninstall", f"Uninstalled {engine.display_name}", level="info")
             return True
-        
+
         install_path = self.engines_dir / engine.name
         if engine_binary_subpath(engine_name):
             # Custom-script engine (e.g. Maia): the whole engines/<name>/ tree is
@@ -3622,9 +3847,13 @@ class EngineManager:
                     shutil.rmtree(install_path)
                     log.info(f"[EngineManager] uninstall_engine: Removed directory {install_path}")
                 except OSError as e:
-                    log.error(f"[EngineManager] uninstall_engine: Failed to remove directory {install_path}: {e}")
+                    log.error(
+                        f"[EngineManager] uninstall_engine: Failed to remove directory {install_path}: {e}"
+                    )
             else:
-                log.debug(f"[EngineManager] uninstall_engine: Install directory not found at {install_path}")
+                log.debug(
+                    f"[EngineManager] uninstall_engine: Install directory not found at {install_path}"
+                )
         else:
             # Single-file engine: remove the binary and any declared extra files.
             if install_path.exists():
@@ -3632,7 +3861,9 @@ class EngineManager:
                     install_path.unlink()
                     log.info(f"[EngineManager] uninstall_engine: Removed binary {install_path}")
                 except OSError as e:
-                    log.error(f"[EngineManager] uninstall_engine: Failed to remove binary {install_path}: {e}")
+                    log.error(
+                        f"[EngineManager] uninstall_engine: Failed to remove binary {install_path}: {e}"
+                    )
             else:
                 log.debug(f"[EngineManager] uninstall_engine: Binary not found at {install_path}")
 
@@ -3642,12 +3873,16 @@ class EngineManager:
                 try:
                     if extra_path.is_dir():
                         shutil.rmtree(extra_path)
-                        log.info(f"[EngineManager] uninstall_engine: Removed directory {extra_path}")
+                        log.info(
+                            f"[EngineManager] uninstall_engine: Removed directory {extra_path}"
+                        )
                     else:
                         extra_path.unlink()
                         log.info(f"[EngineManager] uninstall_engine: Removed file {extra_path}")
                 except OSError as e:
-                    log.error(f"[EngineManager] uninstall_engine: Failed to remove {extra_path}: {e}")
+                    log.error(
+                        f"[EngineManager] uninstall_engine: Failed to remove {extra_path}: {e}"
+                    )
 
         # Clean build directory
         build_dir = self.build_tmp / engine.name
@@ -3656,10 +3891,12 @@ class EngineManager:
                 shutil.rmtree(build_dir)
                 log.info(f"[EngineManager] uninstall_engine: Cleaned build directory {build_dir}")
             except OSError as e:
-                log.warning(f"[EngineManager] uninstall_engine: Failed to clean build directory {build_dir}: {e}")
+                log.warning(
+                    f"[EngineManager] uninstall_engine: Failed to clean build directory {build_dir}: {e}"
+                )
         else:
             log.debug(f"[EngineManager] uninstall_engine: No build directory at {build_dir}")
-        
+
         # Clear the current installed ref but keep the working-ref history: an
         # uninstall does not erase the fact that those refs once built here.
         self._record_store.record_uninstall(engine_name)
@@ -3667,46 +3904,51 @@ class EngineManager:
         log.info(f"[EngineManager] uninstall_engine: Successfully uninstalled '{engine_name}'")
         log_event("engine_uninstall", f"Uninstalled {engine.display_name}", level="info")
         return True
-    
+
     def is_installing(self) -> bool:
         """Check if an installation is in progress."""
         is_running = self._install_thread is not None and self._install_thread.is_alive()
         return is_running
-    
+
     def get_installing_engine(self) -> Optional[str]:
         """Get the name of the engine currently being installed, if any."""
         if self.is_installing():
             return self._installing_engine
         return None
-    
+
     def get_install_progress(self) -> str:
         """Get the current installation progress message."""
         return self._install_progress
-    
+
     def get_install_error(self) -> Optional[str]:
         """Get the last installation error, if any."""
         return self._install_error
-    
+
     # =========================================================================
     # Install Queue Methods
     # =========================================================================
-    
+
     def add_progress_listener(self, callback: Callable[[str, str, str], None]) -> None:
         """Add a listener for install progress events.
-        
+
         Args:
             callback: Function called with (engine_name, status, message)
                       status is one of: "queued", "installing", "completed", "failed", "cancelled"
+
         """
         self._progress_callbacks.append(callback)
-        log.debug(f"[EngineManager] Added progress listener, total: {len(self._progress_callbacks)}")
-    
+        log.debug(
+            f"[EngineManager] Added progress listener, total: {len(self._progress_callbacks)}"
+        )
+
     def remove_progress_listener(self, callback: Callable[[str, str, str], None]) -> None:
         """Remove a progress listener."""
         if callback in self._progress_callbacks:
             self._progress_callbacks.remove(callback)
-            log.debug(f"[EngineManager] Removed progress listener, remaining: {len(self._progress_callbacks)}")
-    
+            log.debug(
+                f"[EngineManager] Removed progress listener, remaining: {len(self._progress_callbacks)}"
+            )
+
     def _notify_progress(self, engine_name: str, status: str, message: str) -> None:
         """Notify all listeners of progress."""
         for callback in self._progress_callbacks:
@@ -3748,51 +3990,58 @@ class EngineManager:
             return local
         status = INSTALL_STATE_STORE.observed_status_dict()
         return status["engine"] if status["active"] else None
-    
+
     def queue_engine(self, engine_name: str) -> bool:
         """Add an engine to the install queue.
-        
+
         Args:
             engine_name: Name of the engine to queue
-            
+
         Returns:
             True if engine was queued (False if already queued/installing or unknown)
+
         """
         if engine_name not in ENGINES:
             log.warning(f"[EngineManager] queue_engine: Unknown engine '{engine_name}'")
             return False
-        
+
         if self.is_installed(engine_name):
             log.info(f"[EngineManager] queue_engine: '{engine_name}' already installed")
             return False
-        
+
         with self._queue_lock:
             # Check if already in queue
             for item in self._queue:
-                if item.name == engine_name and item.status in (InstallStatus.QUEUED, InstallStatus.INSTALLING):
+                if item.name == engine_name and item.status in (
+                    InstallStatus.QUEUED,
+                    InstallStatus.INSTALLING,
+                ):
                     log.info(f"[EngineManager] queue_engine: '{engine_name}' already in queue")
                     return False
-            
+
             # Add to queue
             queued = QueuedEngine(name=engine_name)
             self._queue.append(queued)
-            log.info(f"[EngineManager] queue_engine: Added '{engine_name}' to queue (position {len(self._queue)})")
-        
-        self._notify_progress(engine_name, "queued", f"Queued for installation")
-        
+            log.info(
+                f"[EngineManager] queue_engine: Added '{engine_name}' to queue (position {len(self._queue)})"
+            )
+
+        self._notify_progress(engine_name, "queued", "Queued for installation")
+
         # Start queue worker if not running
         self._start_queue_worker()
-        
+
         return True
-    
+
     def queue_engines(self, engine_names: List[str]) -> int:
         """Add multiple engines to the install queue.
-        
+
         Args:
             engine_names: List of engine names to queue
-            
+
         Returns:
             Number of engines successfully queued
+
         """
         count = 0
         for name in engine_names:
@@ -3800,28 +4049,30 @@ class EngineManager:
                 count += 1
         log.info(f"[EngineManager] queue_engines: Queued {count}/{len(engine_names)} engines")
         return count
-    
+
     def queue_recommended(self) -> int:
         """Queue recommended engines for a fresh install.
-        
+
         Queues a balanced set of engines covering different strengths and styles.
-        
+
         Returns:
             Number of engines queued
+
         """
         # Recommended set: one top-tier, one specialty, one lightweight
         recommended = ["berserk", "rodentIV", "ct800", "zahak"]
         log.info(f"[EngineManager] queue_recommended: Queueing recommended engines: {recommended}")
         return self.queue_engines(recommended)
-    
+
     def cancel_queued(self, engine_name: str) -> bool:
         """Cancel a queued (not yet installing) engine.
-        
+
         Args:
             engine_name: Engine to cancel
-            
+
         Returns:
             True if cancelled (False if not found or already installing)
+
         """
         with self._queue_lock:
             for item in self._queue:
@@ -3831,12 +4082,13 @@ class EngineManager:
                     self._notify_progress(engine_name, "cancelled", "Installation cancelled")
                     return True
         return False
-    
+
     def clear_queue(self) -> int:
         """Cancel all queued (not yet installing) engines.
-        
+
         Returns:
             Number of engines cancelled
+
         """
         count = 0
         with self._queue_lock:
@@ -3847,72 +4099,85 @@ class EngineManager:
                     self._notify_progress(item.name, "cancelled", "Installation cancelled")
         log.info(f"[EngineManager] clear_queue: Cancelled {count} queued engines")
         return count
-    
+
     def get_queue_status(self) -> List[Dict]:
         """Get the current queue status.
-        
+
         Returns:
             List of dicts with queue item info
+
         """
         with self._queue_lock:
             return [
                 {
                     "name": item.name,
-                    "display_name": ENGINES[item.name].display_name if item.name in ENGINES else item.name,
+                    "display_name": ENGINES[item.name].display_name
+                    if item.name in ENGINES
+                    else item.name,
                     "status": item.status.value,
                     "progress": item.progress,
                     "error": item.error,
-                    "estimated_minutes": ENGINES[item.name].estimated_install_minutes if item.name in ENGINES else 0,
+                    "estimated_minutes": ENGINES[item.name].estimated_install_minutes
+                    if item.name in ENGINES
+                    else 0,
                 }
                 for item in self._queue
                 if item.status in (InstallStatus.QUEUED, InstallStatus.INSTALLING)
             ]
-    
+
     def get_queue_history(self, limit: int = 10) -> List[Dict]:
         """Get recent completed/failed installations.
-        
+
         Args:
             limit: Maximum number of items to return
-            
+
         Returns:
             List of dicts with completed install info
+
         """
         with self._queue_lock:
             completed = [
                 {
                     "name": item.name,
-                    "display_name": ENGINES[item.name].display_name if item.name in ENGINES else item.name,
+                    "display_name": ENGINES[item.name].display_name
+                    if item.name in ENGINES
+                    else item.name,
                     "status": item.status.value,
                     "error": item.error,
-                    "duration_seconds": (item.completed_at - item.started_at) if item.started_at and item.completed_at else None,
+                    "duration_seconds": (item.completed_at - item.started_at)
+                    if item.started_at and item.completed_at
+                    else None,
                 }
                 for item in self._queue
-                if item.status in (InstallStatus.COMPLETED, InstallStatus.FAILED, InstallStatus.CANCELLED)
+                if item.status
+                in (InstallStatus.COMPLETED, InstallStatus.FAILED, InstallStatus.CANCELLED)
             ]
             return completed[-limit:]
-    
+
     def is_queue_active(self) -> bool:
         """Check if the queue is actively processing."""
-        return self._queue_running and self._queue_worker_thread is not None and self._queue_worker_thread.is_alive()
-    
+        return (
+            self._queue_running
+            and self._queue_worker_thread is not None
+            and self._queue_worker_thread.is_alive()
+        )
+
     def _start_queue_worker(self) -> None:
         """Start the queue worker thread if not already running."""
         if self._queue_worker_thread is not None and self._queue_worker_thread.is_alive():
             return
-        
+
         self._queue_running = True
         self._queue_worker_thread = threading.Thread(
-            target=self._queue_worker,
-            name="engine-install-queue",
-            daemon=True
+            target=self._queue_worker, name="engine-install-queue", daemon=True
         )
         self._queue_worker_thread.start()
         log.info("[EngineManager] Queue worker thread started")
-    
+
     def _queue_worker(self) -> None:
         """Background worker that processes the install queue."""
         log.info("[EngineManager] Queue worker: Starting")
-        
+
         while self._queue_running:
             # Find next queued item
             next_item: Optional[QueuedEngine] = None
@@ -3921,42 +4186,48 @@ class EngineManager:
                     if item.status == InstallStatus.QUEUED:
                         next_item = item
                         break
-            
+
             if next_item is None:
                 # No more items, exit worker
                 log.info("[EngineManager] Queue worker: No more items, exiting")
                 break
-            
+
             # Install this engine
             engine_name = next_item.name
             log.info(f"[EngineManager] Queue worker: Processing '{engine_name}'")
-            
+
             with self._queue_lock:
                 next_item.status = InstallStatus.INSTALLING
                 next_item.started_at = time.time()
-            
+
             self._notify_progress(engine_name, "installing", "Starting installation...")
-            
+
             def progress_callback(msg: str):
                 with self._queue_lock:
                     next_item.progress = msg
                 self._notify_progress(engine_name, "installing", msg)
-            
+
             try:
                 success = self.install_engine(engine_name, progress_callback)
-                
+
                 with self._queue_lock:
                     next_item.completed_at = time.time()
                     if success:
                         next_item.status = InstallStatus.COMPLETED
-                        log.info(f"[EngineManager] Queue worker: '{engine_name}' completed successfully")
+                        log.info(
+                            f"[EngineManager] Queue worker: '{engine_name}' completed successfully"
+                        )
                         self._notify_progress(engine_name, "completed", "Installation complete")
                     else:
                         next_item.status = InstallStatus.FAILED
                         next_item.error = self._install_error
-                        log.error(f"[EngineManager] Queue worker: '{engine_name}' failed: {self._install_error}")
-                        self._notify_progress(engine_name, "failed", self._install_error or "Installation failed")
-            
+                        log.error(
+                            f"[EngineManager] Queue worker: '{engine_name}' failed: {self._install_error}"
+                        )
+                        self._notify_progress(
+                            engine_name, "failed", self._install_error or "Installation failed"
+                        )
+
             except Exception as e:
                 log.error(f"[EngineManager] Queue worker: '{engine_name}' exception: {e}")
                 with self._queue_lock:
@@ -3964,7 +4235,7 @@ class EngineManager:
                     next_item.status = InstallStatus.FAILED
                     next_item.error = str(e)
                 self._notify_progress(engine_name, "failed", str(e))
-        
+
         self._queue_running = False
         log.info("[EngineManager] Queue worker: Stopped")
 

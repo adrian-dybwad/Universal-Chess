@@ -47,7 +47,7 @@ CMD_REFRESH = 0x12
 CMD_POWER_OFF = 0x02
 CMD_DEEP_SLEEP = 0x07
 CMD_VCOM_INTERVAL = 0x50
-DATA_VCOM_SETTLE = 0xf7
+DATA_VCOM_SETTLE = 0xF7
 DATA_DEEP_SLEEP = 0xA5
 
 
@@ -61,22 +61,23 @@ def _instrument(epd):
     deep sleep depends on it.
     """
     trace = []
-    epd.send_command = lambda c: trace.append(('C', c))
-    epd.send_data = lambda d: trace.append(('D', d))
-    epd.send_data2 = lambda d: trace.append(('D2', len(d)))
+    epd.send_command = lambda c: trace.append(("C", c))
+    epd.send_data = lambda d: trace.append(("D", d))
+    epd.send_data2 = lambda d: trace.append(("D2", len(d)))
     epd.ReadBusy = lambda *args, **kwargs: None
-    epd.reset = lambda: trace.append(('RESET',))
+    epd.reset = lambda: trace.append(("RESET",))
     return trace
 
 
 def _commands(trace):
     """Extract just the command opcodes from a trace, in order."""
-    return [b for (kind, b) in trace if kind == 'C']
+    return [b for (kind, b) in trace if kind == "C"]
 
 
 # ---------------------------------------------------------------------------
 # Driver-level tests: per-refresh parking (mechanism a)
 # ---------------------------------------------------------------------------
+
 
 def test_turn_on_display_parks_panel_after_refresh():
     """TurnOnDisplay must follow the refresh (0x12) with a power-off (0x02).
@@ -168,6 +169,7 @@ def test_display_partial_wakes_then_parks():
 # Driver-level tests: idle deep-sleep (mechanism b)
 # ---------------------------------------------------------------------------
 
+
 def test_idle_sleep_emits_full_settle_sequence():
     """idle_sleep() must emit VCOM-settle + power-off + deep-sleep, in order.
 
@@ -183,11 +185,11 @@ def test_idle_sleep_emits_full_settle_sequence():
     epd.idle_sleep()
 
     assert trace == [
-        ('C', CMD_VCOM_INTERVAL),
-        ('D', DATA_VCOM_SETTLE),
-        ('C', CMD_POWER_OFF),
-        ('C', CMD_DEEP_SLEEP),
-        ('D', DATA_DEEP_SLEEP),
+        ("C", CMD_VCOM_INTERVAL),
+        ("D", DATA_VCOM_SETTLE),
+        ("C", CMD_POWER_OFF),
+        ("C", CMD_DEEP_SLEEP),
+        ("D", DATA_DEEP_SLEEP),
     ]
 
 
@@ -214,6 +216,7 @@ def test_idle_sleep_keeps_spi_open():
 # ---------------------------------------------------------------------------
 # Scheduler-level tests: idle detection
 # ---------------------------------------------------------------------------
+
 
 def _make_scheduler():
     """Build a Scheduler with mock framebuffer + mock EPD (no real hardware/threads)."""
@@ -300,6 +303,7 @@ def test_enter_idle_sleep_parks_and_sets_state():
 # ---------------------------------------------------------------------------
 # Scheduler-level tests: wake-on-draw
 # ---------------------------------------------------------------------------
+
 
 def test_cold_start_partial_clears_to_establish_baseline():
     """The first ever partial refresh must init()+Clear() once.

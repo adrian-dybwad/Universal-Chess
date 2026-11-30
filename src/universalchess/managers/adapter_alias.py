@@ -54,6 +54,7 @@ def derive_adapter_alias(mac_address: str) -> Optional[str]:
         Returns ``None`` -- rather than a fabricated name -- when the MAC is empty
         or malformed, so callers fall back to their existing identity instead of
         advertising a meaningless alias.
+
     """
     if not mac_address:
         return None
@@ -79,6 +80,7 @@ def resolve_adapter_alias(manager=None, log: Optional[logging.Logger] = None) ->
         The branded alias, or ``None`` when the MAC cannot be read or is
         malformed -- letting callers keep their prior identity. Never raises:
         alias branding must not break Bluetooth bring-up.
+
     """
     try:
         if manager is None:

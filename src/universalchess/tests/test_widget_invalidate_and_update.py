@@ -119,6 +119,7 @@ def test_render_that_is_invalidated_midway_does_not_become_the_cached_sprite():
     refresh blits it, so the e-paper stays a move behind the web. The stale
     sprite must not be cached, and the next draw must render again.
     """
+
     class _MovesDuringRender(Widget):
         def __init__(self):
             super().__init__(0, 0, 10, 10, update_callback=lambda *a, **k: None)
@@ -143,4 +144,5 @@ def test_render_that_is_invalidated_midway_does_not_become_the_cached_sprite():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

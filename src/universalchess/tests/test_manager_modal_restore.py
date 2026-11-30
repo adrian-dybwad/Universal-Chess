@@ -208,8 +208,9 @@ def test_remove_modal_with_no_predecessor_keeps_underlying_widgets(manager):
     How a regression manifests: the frame after remove is missing _StubWidget
     (or is empty), so the menu/board never returns.
     """
-    content = _StubWidget(0, STATUS_BAR_HEIGHT, PANEL_WIDTH,
-                          PANEL_HEIGHT - STATUS_BAR_HEIGHT, manager.update)
+    content = _StubWidget(
+        0, STATUS_BAR_HEIGHT, PANEL_WIDTH, PANEL_HEIGHT - STATUS_BAR_HEIGHT, manager.update
+    )
     manager.add_widget(content)
     countdown = _CountdownSplash(0, 0, PANEL_WIDTH, PANEL_HEIGHT, manager.update)
     manager.add_widget(countdown)

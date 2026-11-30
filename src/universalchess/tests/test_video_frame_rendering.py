@@ -31,7 +31,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -40,23 +40,24 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
 
 # --- Frame sizing -------------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     "requested, expected",
     [
-        (None, (1920, 1080)),          # no width -> canonical Chromecast/OBS size
-        ("", (1920, 1080)),            # empty string is not a width
+        (None, (1920, 1080)),  # no width -> canonical Chromecast/OBS size
+        ("", (1920, 1080)),  # empty string is not a width
         ("not-a-number", (1920, 1080)),  # garbage falls back, never crashes
-        ("960", (960, 540)),           # board-control page: quarter-area, 16:9 kept
-        ("640", (640, 360)),           # arbitrary smaller width keeps 16:9
-        ("100", (320, 180)),           # below floor -> clamped up (avoids absurd tiny)
-        ("4000", (1920, 1080)),        # above native -> clamped down (no upscaling)
+        ("960", (960, 540)),  # board-control page: quarter-area, 16:9 kept
+        ("640", (640, 360)),  # arbitrary smaller width keeps 16:9
+        ("100", (320, 180)),  # below floor -> clamped up (avoids absurd tiny)
+        ("4000", (1920, 1080)),  # above native -> clamped down (no upscaling)
     ],
 )
 def test_target_dimensions_clamps_and_preserves_aspect(requested, expected):
@@ -71,6 +72,7 @@ def test_target_dimensions_clamps_and_preserves_aspect(requested, expected):
 
 
 # --- Fingerprint --------------------------------------------------------------
+
 
 def test_live_board_fingerprint_ignores_snapshot_changes(monkeypatch):
     """The live-board layout depends only on the position, not the snapshot.
@@ -107,6 +109,7 @@ def test_classic_fingerprint_tracks_fen_and_snapshot(monkeypatch):
 
 
 # --- Render-once-per-change cache ---------------------------------------------
+
 
 def test_cache_reuses_frame_until_fingerprint_changes():
     """A stable fingerprint must serve cached bytes without re-rendering.
@@ -196,6 +199,7 @@ def test_cache_renders_once_under_concurrent_clients():
 
 # --- Generator behaviour ------------------------------------------------------
 
+
 class _AdvancingClock:
     """Monotonic stub that advances 2s per call so keepalive always elapses."""
 
@@ -216,7 +220,7 @@ def test_generator_renders_once_when_position_unchanged(monkeypatch):
     regresses, render_calls climbs with the number of frames pulled.
     """
     monkeypatch.setattr(webapp, "get_current_fen", lambda: "8/8/8/8/8/8/8/8")
-    monkeypatch.setattr(webapp, "_get_piece_images", lambda: {})
+    monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "_video_frame_cache", webapp._VideoFrameCache())
     monkeypatch.setattr(webapp.time, "sleep", lambda s: None)
     monkeypatch.setattr(webapp.time, "monotonic", _AdvancingClock())
@@ -245,13 +249,15 @@ def test_generator_rerenders_when_position_changes(monkeypatch):
     feed on the first position. Feeding two different FENs must invoke the
     encoder twice with the matching board strings.
     """
-    fens = iter([
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
-    ])
+    fens = iter(
+        [
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
+        ]
+    )
     monkeypatch.setattr(webapp, "get_current_fen", lambda: next(fens))
-    monkeypatch.setattr(webapp, "_get_piece_images", lambda: {})
+    monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "_video_frame_cache", webapp._VideoFrameCache())
     monkeypatch.setattr(webapp.time, "sleep", lambda s: None)
     monkeypatch.setattr(webapp.time, "monotonic", _AdvancingClock())

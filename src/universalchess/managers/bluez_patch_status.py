@@ -41,9 +41,9 @@ from typing import Optional
 # Active-stack values (closed set). ``unknown`` is the honest default when no
 # marker exists (e.g. the self-heal installer never ran on this image); it is
 # non-alarming -- only ``patched`` raises the warning.
-STACK_STOCK = "stock"        # distribution's bluetoothd, unmodified
-STACK_PATCHED = "patched"    # our locally rebuilt bluetoothd (pre-release fix)
-STACK_UNKNOWN = "unknown"    # no marker written yet / not determined
+STACK_STOCK = "stock"  # distribution's bluetoothd, unmodified
+STACK_PATCHED = "patched"  # our locally rebuilt bluetoothd (pre-release fix)
+STACK_UNKNOWN = "unknown"  # no marker written yet / not determined
 
 _VALID_ACTIVE = (STACK_STOCK, STACK_PATCHED, STACK_UNKNOWN)
 
@@ -73,10 +73,10 @@ DEFAULT_PROGRESS_PATH = "/var/lib/universalchess/bluez-selfheal.progress"
 # Self-heal phases (closed set), in run order. read_progress tolerates any
 # string, but these are the values the installer emits and the ones heal_label
 # has wording for; an unrecognized phase falls back to a generic label.
-HEAL_PROBING_STOCK = "probing-stock"   # checking whether stock bluetoothd advertises
-HEAL_BUILDING = "building"             # compiling patched bluetoothd from distro source
-HEAL_APPLYING = "applying"             # diverting stock aside, installing the patched binary
-HEAL_PROBING_PATCH = "probing-patch"   # re-checking advertising on the patched binary
+HEAL_PROBING_STOCK = "probing-stock"  # checking whether stock bluetoothd advertises
+HEAL_BUILDING = "building"  # compiling patched bluetoothd from distro source
+HEAL_APPLYING = "applying"  # diverting stock aside, installing the patched binary
+HEAL_PROBING_PATCH = "probing-patch"  # re-checking advertising on the patched binary
 
 # Wording shared by the web card and the device screen so the two never drift.
 # ASCII only (no "…") so it renders on the e-paper font as well as the browser.
@@ -208,9 +208,7 @@ def probe_bluetoothd(paths=BLUETOOTHD_PATHS) -> tuple:
     return present, diverted
 
 
-def read_status(
-    path: str = DEFAULT_MARKER_PATH, bluetoothd_paths=BLUETOOTHD_PATHS
-) -> dict:
+def read_status(path: str = DEFAULT_MARKER_PATH, bluetoothd_paths=BLUETOOTHD_PATHS) -> dict:
     """Report the active bluetoothd stack; never raises.
 
     The self-heal's marker is preferred because it is the only thing carrying
@@ -225,7 +223,7 @@ def read_status(
     rather than propagating an error into the status snapshot.
     """
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             marker = json.load(handle)
     except FileNotFoundError:
         return derive_unmarked_status(*probe_bluetoothd(bluetoothd_paths))
@@ -298,9 +296,7 @@ def _parse_iso_utc(value: Optional[str]) -> Optional[float]:
     if not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value.rstrip("Z")).replace(
-            tzinfo=timezone.utc
-        ).timestamp()
+        return datetime.fromisoformat(value.rstrip("Z")).replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         return None
 
@@ -325,7 +321,7 @@ def read_progress(
     heal than to hide one); the per-boot clear in the script covers that path.
     """
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             raw = json.load(handle)
     except FileNotFoundError:
         return idle_progress()

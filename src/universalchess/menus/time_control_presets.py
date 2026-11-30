@@ -67,6 +67,7 @@ def preset_options() -> List[Dict[str, str]]:
 
     Returns:
         Ordered list of ``{"value", "label", "description"}`` dicts.
+
     """
     presets = list_presets()
     options: List[Dict[str, str]] = []
@@ -99,6 +100,7 @@ def preset_label(game_settings) -> str:
 
     Returns:
         The selected preset's short label.
+
     """
     current = str(game_settings.time_control_preset or "")
     for option in preset_options():
@@ -120,6 +122,7 @@ def time_control_label(game_settings) -> str:
 
     Returns:
         The resolved control's description.
+
     """
     from universalchess.state.time_control import build_time_control
 

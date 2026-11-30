@@ -142,9 +142,7 @@ def test_receive_field_disarms_web_mode(gm, monkeypatch):
     decoupled and correction mode would never re-engage after remote play.
     """
     processed = []
-    monkeypatch.setattr(
-        gm, "_process_field_event", lambda pe, f, t: processed.append((pe, f, t))
-    )
+    monkeypatch.setattr(gm, "_process_field_event", lambda pe, f, t: processed.append((pe, f, t)))
     gm._is_ready = True
     gm._web_move_mode = True
 
@@ -164,9 +162,7 @@ def test_on_pending_move_auto_applies_while_web_mode_armed(gm, monkeypatch):
     game would stall waiting for a physical placement that never comes.
     """
     executed = []
-    monkeypatch.setattr(
-        gm, "_execute_pending_move_directly", lambda m: executed.append(m)
-    )
+    monkeypatch.setattr(gm, "_execute_pending_move_directly", lambda m: executed.append(m))
     gm._web_move_mode = True
 
     move = chess.Move.from_uci("e7e5")
@@ -183,9 +179,7 @@ def test_on_pending_move_waits_when_web_mode_disarmed(gm, monkeypatch):
     every engine move would auto-apply even during physical play.
     """
     executed = []
-    monkeypatch.setattr(
-        gm, "_execute_pending_move_directly", lambda m: executed.append(m)
-    )
+    monkeypatch.setattr(gm, "_execute_pending_move_directly", lambda m: executed.append(m))
     gm._web_move_mode = False
 
     gm._on_pending_move(chess.Move.from_uci("e7e5"))

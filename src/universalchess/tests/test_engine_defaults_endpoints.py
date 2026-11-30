@@ -79,9 +79,7 @@ def test_post_engine_defaults_persists_hash(client, monkeypatch):
             stored[key] = value
         return True
 
-    monkeypatch.setattr(
-        "universalchess.utils.settings_persistence.save_setting", fake_save
-    )
+    monkeypatch.setattr("universalchess.utils.settings_persistence.save_setting", fake_save)
     monkeypatch.setattr(ed, "save_setting", fake_save)
     resp = client.post(
         "/api/engine-defaults",

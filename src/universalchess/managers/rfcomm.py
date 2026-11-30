@@ -29,12 +29,13 @@ Usage:
     manager = RfcommManager(device_name="My Device")
     manager.enable_bluetooth()
     manager.start_pairing(timeout=60)
-    
+
     # Context manager usage
     with RfcommManager() as manager:
         manager.start_pairing_thread()
         # Bluetooth automatically enabled and cleaned up
 """
+
 import contextlib
 import time
 import select
@@ -54,7 +55,7 @@ except ImportError:  # pragma: no cover (platform/environment dependent)
 
 def _process_iter(attrs: List[str]):
     """Iterate processes if psutil is available; otherwise return an empty iterator.
-    
+
     This keeps RFCOMM utilities usable in minimal environments (unit tests, non-Linux dev)
     without requiring psutil.
     """
@@ -78,17 +79,17 @@ class RfcommManager:
     - Service incoming pairings (PIN/agent based) for chess apps
     - Device management (list paired/known devices, remove a bonded device)
     - Discoverability control for extended pairing windows
-    
+
     Protocol Support:
         - RFCOMM (Classic Bluetooth): For reliable serial-like communication
-        
+
     Cross-Platform Compatibility:
         - Android: Full support for both RFCOMM and BLE
-        - iOS/iPhone: Full support for both RFCOMM and BLE  
+        - iOS/iPhone: Full support for both RFCOMM and BLE
         - Linux: BlueZ stack (primary target platform)
         - Windows: Limited (requires BlueZ-compatible stack)
         - macOS: Limited (requires BlueZ-compatible stack)
-    
+
     Industry Standards Compliance:
         - Uses BlueZ D-Bus API patterns (via bluetoothctl)
         - Follows Bluetooth Core Specification for pairing
@@ -96,43 +97,42 @@ class RfcommManager:
         - Validates all inputs (MAC addresses, commands)
         - Proper resource management (subprocess cleanup)
     """
-    
+
     PIN_CONF_PATHS = [
         "/etc/bluetooth/pin.conf",
-        str(pathlib.Path(__file__).parent.parent.parent / "etc/bluetooth/pin.conf")
+        str(pathlib.Path(__file__).parent.parent.parent / "etc/bluetooth/pin.conf"),
     ]
-    
+
     # MAC address validation regex (XX:XX:XX:XX:XX:XX format)
-    MAC_ADDRESS_REGEX = re.compile(r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
-    
+    MAC_ADDRESS_REGEX = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+
     @staticmethod
     def _validate_mac_address(address: str) -> bool:
-        """
-        Validate MAC address format.
-        
+        """Validate MAC address format.
+
         Args:
             address: MAC address string to validate
-            
+
         Returns:
             True if valid format, False otherwise
+
         """
         return RfcommManager.MAC_ADDRESS_REGEX.match(address) is not None
-    
+
     @staticmethod
     def _find_bluetoothctl_path() -> str:
-        """
-        Find bluetoothctl executable path.
-        
+        """Find bluetoothctl executable path.
+
         Returns:
             Path to bluetoothctl executable
+
         """
-        path = shutil.which('bluetoothctl') or '/usr/bin/bluetoothctl'
+        path = shutil.which("bluetoothctl") or "/usr/bin/bluetoothctl"
         return path
-    
+
     def __init__(self, device_name: str = "Chess Link", use_external_agent: bool = False):
-        """
-        Initialize Bluetooth controller.
-        
+        """Initialize Bluetooth controller.
+
         Args:
             device_name: Name to use for the Bluetooth device (max 248 chars per Bluetooth spec)
             use_external_agent: If True, this manager does NOT spawn ``bt-agent``;
@@ -143,46 +143,47 @@ class RfcommManager:
                 registers itself as the *default* agent and lacks the
                 ``KeyboardDisplay`` capability, so leaving it running would
                 prevent the host from displaying a passkey.
-            
+
         Raises:
             ValueError: If device_name is invalid
+
         """
         # Validate device name at initialization
         if not device_name or len(device_name) > 248:
             raise ValueError(f"Invalid device name: {device_name} (must be 1-248 characters)")
-        
-        shell_metachars = [';', '&', '|', '`', '$', '(', ')', '<', '>', '\n', '\r']
+
+        shell_metachars = [";", "&", "|", "`", "$", "(", ")", "<", ">", "\n", "\r"]
         if any(char in device_name for char in shell_metachars):
             raise ValueError(f"Device name contains invalid characters: {device_name}")
-        
+
         self.device_name = device_name
         self._use_external_agent = use_external_agent
         self._discovery_thread: Optional[threading.Thread] = None
         self._pairing_thread: Optional[threading.Thread] = None
         self._discovery_running = False
         self._stop_event = threading.Event()  # Interruptible stop signal for pairing thread
-    
+
     def __enter__(self):
         """Context manager entry - enables Bluetooth automatically"""
         self.enable_bluetooth()
         return self
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Context manager exit - stops threads and cleans up"""
         self.stop_pairing_thread()
         return False  # Don't suppress exceptions
-    
+
     @classmethod
     def _create_bluetoothctl_process(cls) -> subprocess.Popen:
-        """
-        Create a bluetoothctl subprocess with standard configuration.
-        
+        """Create a bluetoothctl subprocess with standard configuration.
+
         Returns:
             Configured subprocess.Popen object
-            
+
         Raises:
             FileNotFoundError: If bluetoothctl is not found
             OSError: If process creation fails
+
         """
         bluetoothctl_path = cls._find_bluetoothctl_path()
         try:
@@ -192,48 +193,53 @@ class RfcommManager:
                 stdin=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
-                shell=False  # Security: avoid shell injection
+                shell=False,  # Security: avoid shell injection
             )
         except FileNotFoundError as exc:
             raise FileNotFoundError(f"bluetoothctl not found at {bluetoothctl_path}") from exc
-    
+
     @staticmethod
-    def _send_bluetoothctl_commands(process: subprocess.Popen, commands: List[str], wait_time: float = 2.0):
-        """
-        Send commands to bluetoothctl process and wait.
-        
+    def _send_bluetoothctl_commands(
+        process: subprocess.Popen, commands: List[str], wait_time: float = 2.0
+    ):
+        """Send commands to bluetoothctl process and wait.
+
         Args:
             process: bluetoothctl subprocess
             commands: List of command strings to send
             wait_time: Seconds to wait after sending commands (default 2.0s ensures
                       commands complete on slower hardware like Pi Zero)
-            
+
         Raises:
             ValueError: If commands contain invalid characters
             BrokenPipeError: If process pipe is closed
+
         """
         # Security: Validate commands don't contain shell metacharacters
-        shell_metachars = [';', '&', '|', '`', '$', '(', ')', '<', '>', '\n', '\r']
+        shell_metachars = [";", "&", "|", "`", "$", "(", ")", "<", ">", "\n", "\r"]
         for cmd in commands:
             if any(char in cmd for char in shell_metachars):
                 raise ValueError(f"Invalid characters in command: {cmd}")
             process.stdin.write(f"{cmd}\n")
             process.stdin.flush()
         time.sleep(wait_time)
-    
+
     @staticmethod
-    def _read_bluetoothctl_output(process: subprocess.Popen, timeout: float, 
-                                  line_processor: Optional[Callable[[str], bool]] = None) -> List[str]:
-        """
-        Read output from bluetoothctl process using polling.
-        
+    def _read_bluetoothctl_output(
+        process: subprocess.Popen,
+        timeout: float,
+        line_processor: Optional[Callable[[str], bool]] = None,
+    ) -> List[str]:
+        """Read output from bluetoothctl process using polling.
+
         Args:
             process: bluetoothctl subprocess
             timeout: Maximum time to read (seconds)
             line_processor: Optional function to process each line. Returns True to continue, False to stop.
-            
+
         Returns:
             List of lines read
+
         """
         lines: List[str] = []
 
@@ -280,7 +286,7 @@ class RfcommManager:
                 break
 
         return lines
-    
+
     # Strips the ANSI color codes that interactive bluetoothctl wraps around
     # its [NEW]/[CHG]/[DEL] event tags.
     _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -328,7 +334,7 @@ class RfcommManager:
             end = clean.find("]")
             if end == -1:
                 return None
-            clean = clean[end + 1:].strip()
+            clean = clean[end + 1 :].strip()
 
         if not clean.startswith("Device "):
             return None
@@ -341,7 +347,7 @@ class RfcommManager:
         if not RfcommManager._MAC_RE.match(device_addr):
             return None
 
-        fields: Dict[str, object] = {'address': device_addr}
+        fields: Dict[str, object] = {"address": device_addr}
         remainder = parts[2].strip() if len(parts) > 2 else ""
         if not remainder:
             return fields
@@ -352,23 +358,23 @@ class RfcommManager:
         first_token = remainder.split(" ", 1)[0]
         if first_token.endswith(":"):
             key = first_token[:-1]
-            value = remainder[len(first_token):].strip()
+            value = remainder[len(first_token) :].strip()
             if key == "Name":
-                fields['name'] = value or "Unknown"
+                fields["name"] = value or "Unknown"
             elif key == "Icon":
                 if value:
-                    fields['icon'] = value
+                    fields["icon"] = value
             elif key == "Class":
                 cod = RfcommManager._parse_hex_int(value)
                 if cod is not None:
-                    fields['cod'] = cod
+                    fields["cod"] = cod
             elif key == "Appearance":
                 appearance = RfcommManager._parse_hex_int(value)
                 if appearance is not None:
-                    fields['appearance'] = appearance
+                    fields["appearance"] = appearance
             # Other property updates contribute only the address.
         else:
-            fields['name'] = remainder
+            fields["name"] = remainder
 
         return fields
 
@@ -386,9 +392,9 @@ class RfcommManager:
         line is prefixed with an ANSI-colored ``[NEW]``/``[CHG]`` tag.
         """
         fields = RfcommManager._parse_device_fields(line)
-        if not fields or 'name' not in fields:
+        if not fields or "name" not in fields:
             return None
-        return {'address': fields['address'], 'name': str(fields['name'])}
+        return {"address": fields["address"], "name": str(fields["name"])}
 
     @staticmethod
     def _is_placeholder_name(name: str, address: str) -> bool:
@@ -408,12 +414,12 @@ class RfcommManager:
 
     @staticmethod
     def _safe_terminate(p: Optional[subprocess.Popen]):
-        """
-        Safely terminate a subprocess by closing pipes before termination.
+        """Safely terminate a subprocess by closing pipes before termination.
         Follows industry best practices for subprocess resource management.
-        
+
         Args:
             p: subprocess.Popen object to terminate (None is handled gracefully)
+
         """
         if p is None:
             return
@@ -444,7 +450,7 @@ class RfcommManager:
     def kill_bt_agent():
         """Kill any running bt-agent processes"""
         killed_count = 0
-        for p in _process_iter(attrs=['pid', 'name']):
+        for p in _process_iter(attrs=["pid", "name"]):
             try:
                 if "bt-agent" in p.info["name"]:
                     log.info(f"[RfcommManager] Killing bt-agent process {p.info['pid']}")
@@ -460,14 +466,14 @@ class RfcommManager:
             log.info(f"[RfcommManager] Killed {killed_count} bt-agent process(es)")
         else:
             log.info("[RfcommManager] No bt-agent processes found")
-    
+
     def enable_bluetooth(self):
-        """
-        Enable Bluetooth and make device discoverable and pairable.
-        
+        """Enable Bluetooth and make device discoverable and pairable.
+
         Raises:
             subprocess.SubprocessError: If bluetoothctl command fails
             OSError: If process creation fails
+
         """
         try:
             p = self._create_bluetoothctl_process()
@@ -477,14 +483,14 @@ class RfcommManager:
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error enabling Bluetooth: {e}")
             raise
-    
+
     def disable_bluetooth(self):
-        """
-        Disable Bluetooth.
-        
+        """Disable Bluetooth.
+
         Raises:
             subprocess.SubprocessError: If bluetoothctl command fails
             OSError: If process creation fails
+
         """
         try:
             p = self._create_bluetoothctl_process()
@@ -494,28 +500,28 @@ class RfcommManager:
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error disabling Bluetooth: {e}")
             raise
-    
+
     def set_device_name(self, name: str):
-        """
-        Set the Bluetooth device name.
-        
+        """Set the Bluetooth device name.
+
         Args:
             name: Name to set for the Bluetooth device
-            
+
         Raises:
             ValueError: If name contains invalid characters
             subprocess.SubprocessError: If bluetoothctl command fails
             OSError: If process creation fails
+
         """
         # Validate device name (prevent command injection)
         if not name or len(name) > 248:  # Bluetooth name limit
             raise ValueError(f"Invalid device name: {name}")
-        
+
         # Check for shell metacharacters
-        shell_metachars = [';', '&', '|', '`', '$', '(', ')', '<', '>', '\n', '\r']
+        shell_metachars = [";", "&", "|", "`", "$", "(", ")", "<", ">", "\n", "\r"]
         if any(char in name for char in shell_metachars):
             raise ValueError(f"Device name contains invalid characters: {name}")
-        
+
         try:
             p = self._create_bluetoothctl_process()
             self._send_bluetoothctl_commands(p, ["power on", f"system-alias {name}"], wait_time=1.0)
@@ -525,41 +531,40 @@ class RfcommManager:
         except (subprocess.SubprocessError, OSError, ValueError) as e:
             log.error(f"Error setting device name: {e}")
             raise
-    
+
     def keep_discoverable(self, device_name: Optional[str] = None):
-        """
-        Keep Bluetooth device discoverable and set device name.
+        """Keep Bluetooth device discoverable and set device name.
         This is critical for iPhone compatibility as iPhones need the device
         to be discoverable during the entire pairing window.
-        
+
         Args:
             device_name: Name to set for the Bluetooth device (uses instance default if None)
-            
+
         Raises:
             ValueError: If device_name contains invalid characters
             subprocess.SubprocessError: If bluetoothctl command fails
             OSError: If process creation fails
+
         """
         name = device_name or self.device_name
-        
+
         # Validate device name
         if name and len(name) > 248:
             raise ValueError(f"Device name too long: {name}")
-        
+
         try:
             p = self._create_bluetoothctl_process()
             # Use discoverable on with no timeout for indefinite discoverability
             # This ensures iPhone can discover the device throughout the pairing window
             # Also ensures Android devices can discover during scanning
             self._send_bluetoothctl_commands(
-                p, 
-                ["power on", f"system-alias {name}", "discoverable on", "pairable on"]
+                p, ["power on", f"system-alias {name}", "discoverable on", "pairable on"]
             )
             RfcommManager._safe_terminate(p)
         except (subprocess.SubprocessError, OSError, ValueError) as e:
             log.debug(f"Error keeping Bluetooth discoverable: {e}")
             # Don't raise - this is a maintenance function that may fail occasionally
-    
+
     @staticmethod
     def get_pin_conf_path() -> Optional[str]:
         """Find pin.conf file in standard locations"""
@@ -567,67 +572,69 @@ class RfcommManager:
             if pathlib.Path(path).exists():
                 return path
         return None
-    
-    def start_pairing(self, timeout: int = 60, on_device_detected: Optional[Callable[[], None]] = None) -> bool:
-        """
-        Start Bluetooth pairing mode.
+
+    def start_pairing(
+        self, timeout: int = 60, on_device_detected: Optional[Callable[[], None]] = None
+    ) -> bool:
+        """Start Bluetooth pairing mode.
         Compatible with both Android and iPhone devices.
-        
+
         For Android:
             - Maintains discoverability throughout pairing
             - Uses NoInputNoOutput capability for seamless pairing
-        
+
         For iPhone:
             - Keeps device discoverable indefinitely
             - Handles iPhone's pairing requirements
-        
+
         Args:
             timeout: Seconds to wait for pairing (0 = infinite)
             on_device_detected: Optional callback when pairing device is detected
-            
+
         Returns:
             True if device paired successfully, False if timeout
+
         """
         self.kill_bt_agent()
         self.enable_bluetooth()
-        
+
         # Keep device discoverable from the start (critical for iPhone)
         self.keep_discoverable()
-        
+
         pin_conf = self.get_pin_conf_path()
         if not pin_conf:
             log.warning("Warning: pin.conf not found, using NoInputNoOutput")
-            cmd = ['/usr/bin/bt-agent', '--capability=NoInputNoOutput']
+            cmd = ["/usr/bin/bt-agent", "--capability=NoInputNoOutput"]
         else:
-            cmd = ['/usr/bin/bt-agent', '--capability=NoInputNoOutput', '-p', pin_conf]
-        
+            cmd = ["/usr/bin/bt-agent", "--capability=NoInputNoOutput", "-p", pin_conf]
+
         try:
             p = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed bt-agent argv; pin.conf comes from PIN_CONF_PATHS, no shell
                 cmd,
                 stdout=subprocess.PIPE,
                 stdin=subprocess.PIPE,
-                shell=False  # Security: avoid shell injection
+                shell=False,  # Security: avoid shell injection
             )
             poll_obj = select.poll()
             poll_obj.register(p.stdout, select.POLLIN)
-            
+
             start_time = time.time()
             running = True
             spamyes = False
             spamtime = 0
-            
+
             while running:
                 # Check timeout
                 if timeout > 0 and time.time() - start_time > timeout:
                     RfcommManager._safe_terminate(p)
                     log.info("Pairing timeout")
                     return False
-                
+
                 poll_result = poll_obj.poll(0)
-                
+
                 if spamyes:
                     if time.time() - spamtime < 3:
-                        p.stdin.write(b'yes\n')
+                        p.stdin.write(b"yes\n")
                         p.stdin.flush()
                         time.sleep(1)
                     else:
@@ -637,12 +644,12 @@ class RfcommManager:
                         # Keep device discoverable after pairing (for applications like Hiarcs)
                         self.keep_discoverable()
                         return True
-                
+
                 if poll_result and not spamyes:
                     line = p.stdout.readline()
-                    if b'Device:' in line:
+                    if b"Device:" in line:
                         log.info("Device detected, pairing...")
-                        p.stdin.write(b'yes\n')
+                        p.stdin.write(b"yes\n")
                         p.stdin.flush()
                         if on_device_detected:
                             try:
@@ -651,61 +658,61 @@ class RfcommManager:
                                 log.error(f"Error in on_device_detected callback: {e}")
                         spamyes = True
                         spamtime = time.time()
-                
+
                 r = p.poll()
                 if r is not None:
                     running = False
-                
+
                 time.sleep(0.1)
-            
+
             return False
-            
+
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error during pairing: {e}")
             return False
-    
+
     def _check_bt_agent_running(self) -> bool:
-        """
-        Check if bt-agent process is currently running.
-        
+        """Check if bt-agent process is currently running.
+
         Returns:
             True if bt-agent is running, False otherwise
+
         """
-        for p in _process_iter(attrs=['pid', 'name']):
+        for p in _process_iter(attrs=["pid", "name"]):
             if "bt-agent" in p.info["name"]:
                 return True
         return False
-    
+
     def _maintain_discoverability(self, last_check: float, interval: float = 30.0) -> float:
-        """
-        Maintain device discoverability at regular intervals.
-        
+        """Maintain device discoverability at regular intervals.
+
         Args:
             last_check: Timestamp of last discoverability check
             interval: Seconds between discoverability updates
-            
+
         Returns:
             Updated timestamp of last check
+
         """
         current_time = time.time()
         if current_time - last_check > interval:
             self.keep_discoverable()
             return current_time
         return last_check
-    
+
     def start_pairing_thread(self, timeout: int = 0):
-        """
-        Run pairing in background thread (for continuous pairing support).
+        """Run pairing in background thread (for continuous pairing support).
         Useful for eboard/millennium modes where pairing should be available continuously.
-        
+
         Args:
             timeout: Seconds to wait for each pairing attempt (0 = infinite)
-            
+
         Returns:
             Thread object for the pairing thread
+
         """
         self._stop_event.clear()
-        
+
         def discoverability_loop():
             """Maintain discoverability when an external agent services pairing.
 
@@ -737,20 +744,22 @@ class RfcommManager:
             # Use Event.wait() for interruptible sleep
             if self._stop_event.wait(2.5):
                 return  # Stop requested during initial delay
-            
+
             # Keep device discoverable from the start, not just after pairing
             # This ensures Android devices can discover the service during scanning
             # and iPhone devices can discover throughout the pairing window
             self.keep_discoverable()
             last_discoverable_check = time.time()
-            
+
             while not self._stop_event.is_set():
                 paired = self.start_pairing(timeout=timeout)  # Run indefinitely if timeout=0
                 if paired:
                     # Pairing succeeded - bt-agent is still running
                     # Check periodically if it's still running, only restart if it exits
                     # Also keep device discoverable so applications like Hiarcs can find it
-                    log.info("Pairing succeeded, monitoring bt-agent status and keeping discoverable")
+                    log.info(
+                        "Pairing succeeded, monitoring bt-agent status and keeping discoverable"
+                    )
                     # Set discoverable immediately after pairing
                     self.keep_discoverable()
                     last_discoverable_check = time.time()
@@ -759,27 +768,31 @@ class RfcommManager:
                         if self._stop_event.wait(10):
                             return  # Stop requested
                         # Keep device discoverable every 30 seconds
-                        last_discoverable_check = self._maintain_discoverability(last_discoverable_check)
-                        
+                        last_discoverable_check = self._maintain_discoverability(
+                            last_discoverable_check
+                        )
+
                         if not self._check_bt_agent_running():
                             log.info("bt-agent exited, restarting pairing")
                             break
                 else:
                     # Pairing failed or timed out - restart quickly
                     # Keep device discoverable during retry
-                    last_discoverable_check = self._maintain_discoverability(last_discoverable_check)
+                    last_discoverable_check = self._maintain_discoverability(
+                        last_discoverable_check
+                    )
                 # Use Event.wait() for interruptible short sleep
                 if self._stop_event.wait(0.1):
                     return  # Stop requested
-        
+
         thread = threading.Thread(target=pair_loop, daemon=True)
         thread.start()
         self._pairing_thread = thread
         return thread
-    
+
     def stop_pairing_thread(self):
         """Stop the pairing thread and kill bt-agent process.
-        
+
         Uses Event to immediately interrupt any sleep and signal the thread to exit.
         Also kills any running bt-agent processes to ensure clean shutdown.
         """
@@ -794,164 +807,159 @@ class RfcommManager:
                 log.info("[RfcommManager] Pairing thread exited")
         else:
             log.info("[RfcommManager] Pairing thread was not running")
-        
+
         # Kill bt-agent process to ensure clean shutdown
         log.info("[RfcommManager] Killing bt-agent processes...")
         self.kill_bt_agent()
         log.info("[RfcommManager] Stop complete")
-    
+
     def get_paired_devices(self) -> List[Dict[str, str]]:
-        """
-        Get list of currently paired devices.
-        
+        """Get list of currently paired devices.
+
         Returns:
             List of paired devices with 'address' and 'name' keys
+
         """
         paired_devices = []
-        
+
         try:
             p = self._create_bluetoothctl_process()
             p.stdin.write("paired-devices\n")
             p.stdin.flush()
-            
+
             def process_paired_line(line: str) -> bool:
                 """Process a line from paired-devices output"""
                 device_info = self._parse_device_line(line)
                 if device_info:
                     paired_devices.append(device_info)
                 return True  # Continue reading
-            
+
             self._read_bluetoothctl_output(p, timeout=5.0, line_processor=process_paired_line)
             RfcommManager._safe_terminate(p)
-            
+
             log.debug(f"Found {len(paired_devices)} paired devices")
             return paired_devices
-            
+
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error getting paired devices: {e}")
             return paired_devices
-    
+
     def get_known_devices(self) -> List[Dict[str, str]]:
-        """
-        Get list of all known devices (paired and previously seen).
-        
+        """Get list of all known devices (paired and previously seen).
+
         Returns:
             List of known devices with 'address' and 'name' keys
+
         """
         known_devices = []
-        
+
         try:
             p = self._create_bluetoothctl_process()
             p.stdin.write("devices\n")
             p.stdin.flush()
-            
+
             def process_device_line(line: str) -> bool:
                 """Process a line from devices output"""
                 device_info = self._parse_device_line(line)
                 if device_info:
                     known_devices.append(device_info)
                 return True  # Continue reading
-            
+
             self._read_bluetoothctl_output(p, timeout=5.0, line_processor=process_device_line)
             RfcommManager._safe_terminate(p)
-            
+
             log.debug(f"Found {len(known_devices)} known devices")
             return known_devices
-            
+
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error getting known devices: {e}")
             return known_devices
-    
+
     def find_device_by_name(self, name: str) -> Optional[str]:
-        """
-        Find a device address by name (case-insensitive partial match).
-        
+        """Find a device address by name (case-insensitive partial match).
+
         Args:
             name: Device name to search for (partial match supported)
-            
+
         Returns:
             Device address if found, None otherwise
+
         """
         name_upper = name.upper()
-        
+
         # First check known devices
         for device in self.get_known_devices():
-            if device['name'] and name_upper in device['name'].upper():
+            if device["name"] and name_upper in device["name"].upper():
                 log.info(f"Found {name} in known devices: {device['address']}")
-                return device['address']
-        
+                return device["address"]
+
         return None
-    
+
     def remove_device(self, device_address: str) -> bool:
-        """
-        Remove a paired device.
-        
+        """Remove a paired device.
+
         Args:
             device_address: Bluetooth address of device to remove (e.g., "AA:BB:CC:DD:EE:FF")
-            
+
         Returns:
             True if device was removed, False otherwise
-            
+
         Raises:
             ValueError: If device_address format is invalid
+
         """
         # Validate MAC address format
         if not self._validate_mac_address(device_address):
             raise ValueError(f"Invalid MAC address format: {device_address}")
-        
+
         try:
             p = self._create_bluetoothctl_process()
             self._send_bluetoothctl_commands(p, [f"remove {device_address}"], wait_time=2.0)
             RfcommManager._safe_terminate(p)
-            
+
             log.info(f"Removed device: {device_address}")
             return True
-            
+
         except (subprocess.SubprocessError, OSError, ValueError) as e:
             log.error(f"Error removing device {device_address}: {e}")
             return False
-    
+
     def get_bluetooth_status(self) -> Dict[str, bool]:
-        """
-        Get current Bluetooth status.
-        
+        """Get current Bluetooth status.
+
         Returns:
             Dictionary with 'powered', 'discoverable', and 'pairable' status
+
         """
-        status = {
-            'powered': False,
-            'discoverable': False,
-            'pairable': False
-        }
-        
+        status = {"powered": False, "discoverable": False, "pairable": False}
+
         try:
             p = self._create_bluetoothctl_process()
             p.stdin.write("show\n")
             p.stdin.flush()
-            
+
             def process_status_line(line: str) -> bool:
                 """Process a line from show output"""
                 line_lower = line.lower()
-                if 'powered: yes' in line_lower:
-                    status['powered'] = True
-                elif 'powered: no' in line_lower:
-                    status['powered'] = False
-                elif 'discoverable: yes' in line_lower:
-                    status['discoverable'] = True
-                elif 'discoverable: no' in line_lower:
-                    status['discoverable'] = False
-                elif 'pairable: yes' in line_lower:
-                    status['pairable'] = True
-                elif 'pairable: no' in line_lower:
-                    status['pairable'] = False
+                if "powered: yes" in line_lower:
+                    status["powered"] = True
+                elif "powered: no" in line_lower:
+                    status["powered"] = False
+                elif "discoverable: yes" in line_lower:
+                    status["discoverable"] = True
+                elif "discoverable: no" in line_lower:
+                    status["discoverable"] = False
+                elif "pairable: yes" in line_lower:
+                    status["pairable"] = True
+                elif "pairable: no" in line_lower:
+                    status["pairable"] = False
                 return True  # Continue reading
-            
+
             self._read_bluetoothctl_output(p, timeout=3.0, line_processor=process_status_line)
             RfcommManager._safe_terminate(p)
-            
+
             return status
-            
+
         except (subprocess.SubprocessError, OSError) as e:
             log.error(f"Error getting Bluetooth status: {e}")
             return status
-

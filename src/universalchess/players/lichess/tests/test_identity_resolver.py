@@ -117,6 +117,7 @@ def test_cloudflare_challenge_is_detected_from_cf_mitigated_header_only():
     manifests: a header-only challenge is missed, or HTML that merely mentions
     Cloudflare without the header is treated as a challenge.
     """
+
     class _HeaderOnly:
         headers = {"cf-mitigated": "challenge", "content-type": "application/json"}
         text = ""
@@ -125,7 +126,7 @@ def test_cloudflare_challenge_is_detected_from_cf_mitigated_header_only():
         headers = {"content-type": "text/html; charset=UTF-8", "server": "cloudflare"}
         text = (
             "<!DOCTYPE html><title>Just a moment...</title>"
-            "<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\"></script>"
+            '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'
         )
 
     class _WithHeader(Exception):
@@ -148,6 +149,7 @@ def test_cloudflare_challenge_is_host_blocked_not_auth_failed(fake_berserk):
     ``auth_failed``, so Add Account says "check the token" while org works
     and .dev is unreachable to any API client.
     """
+
     class _Resp:
         headers = {
             "cf-mitigated": "challenge",
@@ -199,9 +201,7 @@ def test_a_failed_lobby_sign_in_closes_the_session_it_opened(fake_berserk):
     """
     fake_berserk["raises"] = RuntimeError("boom")
 
-    connection, username, error = get_lichess_connection(
-        "lip_valid", MagicMock(), host_id="org"
-    )
+    connection, username, error = get_lichess_connection("lip_valid", MagicMock(), host_id="org")
 
     assert (connection, username, error) == (None, None, "network")
     assert [session.closed for session in fake_berserk["sessions"]] == [True]
@@ -214,9 +214,7 @@ def test_a_successful_lobby_sign_in_hands_over_an_open_connection(fake_berserk):
     query through this client after it is returned. A regression manifests as a
     closed session, and on the board as lobby lists that cannot load.
     """
-    connection, username, error = get_lichess_connection(
-        "lip_valid", MagicMock(), host_id="org"
-    )
+    connection, username, error = get_lichess_connection("lip_valid", MagicMock(), host_id="org")
 
     assert (username, error) == ("MagnusC", None)
     assert connection is not None

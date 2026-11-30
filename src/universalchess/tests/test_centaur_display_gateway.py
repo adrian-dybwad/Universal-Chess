@@ -52,7 +52,7 @@ def _frame_records(image, ram_cmd=0x13, refresh_cmd=0x12, chunk=4096):
     packed = bytes(pack_image_to_buffer(image, PANEL_WIDTH, PANEL_HEIGHT))
     blob = encode_record(DC_COMMAND, bytes([ram_cmd]))
     for i in range(0, len(packed), chunk):
-        blob += encode_record(DC_DATA, packed[i:i + chunk])
+        blob += encode_record(DC_DATA, packed[i : i + chunk])
     blob += encode_record(DC_COMMAND, bytes([refresh_cmd]))
     return blob
 
@@ -72,6 +72,7 @@ def _byte_at_a_time_reader(data):
 # ---------------------------------------------------------------------------
 # Wire protocol
 # ---------------------------------------------------------------------------
+
 
 def test_record_round_trips_through_encode_and_read():
     """encode_record + read_record must preserve dc flag and payload exactly.
@@ -143,6 +144,7 @@ def test_gpio_and_spi_observation_records_round_trip():
 # Gateway stream processing
 # ---------------------------------------------------------------------------
 
+
 def test_gateway_renders_decoded_frame_on_refresh():
     """A full frame in the stream must produce exactly one render of that image.
 
@@ -205,13 +207,13 @@ def test_gateway_routes_gpio_and_spi_observations_away_from_the_decoder():
     How a regression manifests: spy.feeds contains kind 2/3, or persisted stays
     empty while a GPIO record was on the stream.
     """
+
     class SpyDecoder:
         def __init__(self):
             self.feeds = []
 
         def feed(self, dc, payload):
             self.feeds.append((dc, payload))
-            return None
 
     persisted = []
     spy = SpyDecoder()
@@ -308,6 +310,7 @@ def test_render_and_signal_does_not_set_event_when_render_raises():
 # ThreadedGatewayServer (real unix-socket boundary)
 # ---------------------------------------------------------------------------
 
+
 def _wait_until(predicate, timeout=5.0):
     """Poll predicate until true or timeout; returns the final boolean."""
     deadline = time.monotonic() + timeout
@@ -339,7 +342,8 @@ def test_threaded_server_renders_frame_from_a_connected_client():
     with tempfile.TemporaryDirectory() as d:
         sock_path = os.path.join(d, "centaur-display.sock")
         server = ThreadedGatewayServer(
-            CentaurDisplayGateway(render_fn=render), socket_path=sock_path)
+            CentaurDisplayGateway(render_fn=render), socket_path=sock_path
+        )
         server.start()
         try:
             assert _wait_until(lambda: os.path.exists(sock_path)), "server never bound"
@@ -353,8 +357,9 @@ def test_threaded_server_renders_frame_from_a_connected_client():
 
     with lock:
         assert len(rendered) == 1
-        assert ImageChops.difference(
-            rendered[0].convert("1"), original.convert("1")).getbbox() is None
+        assert (
+            ImageChops.difference(rendered[0].convert("1"), original.convert("1")).getbbox() is None
+        )
 
 
 def test_threaded_server_stop_joins_the_thread():
@@ -367,7 +372,8 @@ def test_threaded_server_stop_joins_the_thread():
     with tempfile.TemporaryDirectory() as d:
         sock_path = os.path.join(d, "centaur-display.sock")
         server = ThreadedGatewayServer(
-            CentaurDisplayGateway(render_fn=lambda img: None), socket_path=sock_path)
+            CentaurDisplayGateway(render_fn=lambda img: None), socket_path=sock_path
+        )
         server.start()
         assert _wait_until(lambda: os.path.exists(sock_path)), "server never bound"
         thread = server._thread
@@ -382,4 +388,5 @@ def test_threaded_server_stop_joins_the_thread():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

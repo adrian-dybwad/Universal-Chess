@@ -41,7 +41,8 @@ import time
 from contextlib import contextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import List, Optional
+from collections.abc import Iterator
 
 log = logging.getLogger(__name__)
 
@@ -170,6 +171,7 @@ def log_event(
         duration_ms: Elapsed wall time in milliseconds for events that measured
             one; omitted from the record when ``None``.
         path: Override the target file (tests); defaults to :func:`event_log_path`.
+
     """
     target = path if path is not None else event_log_path()
     record = {

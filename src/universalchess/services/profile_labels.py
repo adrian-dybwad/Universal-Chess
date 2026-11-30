@@ -38,19 +38,20 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Tuple
+from collections.abc import Iterable, Mapping, Sequence
 
 __all__ = [
+    "TERM_SEPARATOR",
     "LabelProjection",
     "ProfileLabel",
-    "TERM_SEPARATOR",
     "file_term",
     "rating_in_filename",
-    "term_for",
-    "render_terms",
     "render_label",
-    "selectable_keys",
+    "render_terms",
     "resolve_keys",
+    "selectable_keys",
+    "term_for",
 ]
 
 # Terms are joined with a colon so a composed label reads as a qualification of
@@ -81,6 +82,7 @@ class ProfileLabel:
         keys: Option names in the order their terms appear in the label. Spelling
             need not match the probe exactly -- :func:`resolve_keys` reconciles
             it -- and keys the installed engine does not advertise are dropped.
+
     """
 
     keys: Tuple[str, ...]
@@ -241,6 +243,7 @@ class LabelProjection:
             engine-wide options only (``Hash`` lives in the shared ``[DEFAULT]``
             section, never in a profile) would otherwise label every profile with
             the empty string, and there would be nothing in the picker to pick.
+
     """
 
     keys: Tuple[str, ...]
@@ -272,9 +275,7 @@ def resolve_keys(declared: Sequence[str], fields: Sequence) -> Tuple[str, ...]:
     removed an option, or a hand-written per-install override from composing a
     label out of keys the engine has no values for.
     """
-    allowed = _by_casefolded_key(
-        (key, key) for key in selectable_keys(fields)
-    )
+    allowed = _by_casefolded_key((key, key) for key in selectable_keys(fields))
     resolved: List[str] = []
     for key in declared:
         if not isinstance(key, str):

@@ -55,7 +55,6 @@ def _run_lobby(selections, **kwargs):
                 remaining.pop(0)
                 handle_selection(MenuSelection.from_key(key))
                 drawn.append(build_entries())
-            return None
 
     handle_lichess_menu(
         get_lichess_connection_fn=lambda: (_FakeConnection(), "alice", None),
@@ -102,9 +101,7 @@ def test_rated_sits_in_the_seek_new_game_submenu():
         (False, "Rated\nOff", "checkbox_empty"),
     ],
 )
-def test_the_rated_row_states_what_the_next_seek_will_be(
-    rated, expected_label, expected_icon
-):
+def test_the_rated_row_states_what_the_next_seek_will_be(rated, expected_label, expected_icon):
     """The row reads its stored value, in text and in the checkbox icon.
 
     A toggle that renders the same either way is a control the user cannot read:

@@ -45,8 +45,14 @@ class _FakeMenuManager:
         self._script = list(script)
         self.shown = []
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0,
-                      track_selection=True, on_index_change=None):
+    def run_menu_loop(
+        self,
+        build_entries,
+        handle_selection,
+        initial_index=0,
+        track_selection=True,
+        on_index_change=None,
+    ):
         while True:
             self.shown.append(build_entries())
             selection = MenuSelection.from_key(self._script.pop(0))
@@ -270,7 +276,9 @@ def test_timecontrol_children_gate_base_minutes_and_custom_by_preset():
     # Each inline custom field is gated on the Custom preset (no submenu now).
     custom = catalog.get_node("timecontrol.custom.base")
     assert custom["visibleWhen"] == {
-        "store": "game", "key": "time_control_preset", "equals": "custom",
+        "store": "game",
+        "key": "time_control_preset",
+        "equals": "custom",
     }
 
     # The Preset row is the master and is never gated -- it must always be shown.
@@ -286,14 +294,15 @@ def test_custom_fields_bind_tc_custom_keys():
     """
     catalog = load_catalog()
     custom_fields = [
-        "timecontrol.custom.base", "timecontrol.custom.increment", "timecontrol.custom.delay",
-        "timecontrol.custom.mode", "timecontrol.custom.asymmetric",
-        "timecontrol.custom.black_base", "timecontrol.custom.black_increment",
+        "timecontrol.custom.base",
+        "timecontrol.custom.increment",
+        "timecontrol.custom.delay",
+        "timecontrol.custom.mode",
+        "timecontrol.custom.asymmetric",
+        "timecontrol.custom.black_base",
+        "timecontrol.custom.black_increment",
     ]
-    bindings = {
-        cid: catalog.get_node(cid).get("bind", {}).get("key")
-        for cid in custom_fields
-    }
+    bindings = {cid: catalog.get_node(cid).get("bind", {}).get("key") for cid in custom_fields}
     assert bindings["timecontrol.custom.base"] == "tc_custom_base_seconds"
     assert bindings["timecontrol.custom.increment"] == "tc_custom_increment_seconds"
     assert bindings["timecontrol.custom.delay"] == "tc_custom_delay_seconds"
@@ -307,10 +316,12 @@ def test_custom_fields_bind_tc_custom_keys():
     # Custom submenu that used to imply the preset.
     for black_field in ("timecontrol.custom.black_base", "timecontrol.custom.black_increment"):
         visible_when = catalog.get_node(black_field)["visibleWhen"]
-        assert visible_when == {"allOf": [
-            {"store": "game", "key": "time_control_preset", "equals": "custom"},
-            {"store": "game", "key": "tc_custom_asymmetric", "equals": True},
-        ]}
+        assert visible_when == {
+            "allOf": [
+                {"store": "game", "key": "time_control_preset", "equals": "custom"},
+                {"store": "game", "key": "tc_custom_asymmetric", "equals": True},
+            ]
+        }
 
 
 def test_board_preset_select_forwards_help_and_keeps_single_line_labels():
@@ -326,8 +337,9 @@ def test_board_preset_select_forwards_help_and_keeps_single_line_labels():
     ctx, _ = _preset_context("blitz_5_3")
     mm = _FakeMenuManager(["BACK"])  # open the list, then leave without choosing
 
-    run_node(load_catalog().get_node("settings.timecontrol.preset"), ctx, mm,
-             catalog=load_catalog())
+    run_node(
+        load_catalog().get_node("settings.timecontrol.preset"), ctx, mm, catalog=load_catalog()
+    )
 
     by_key = {e.key: e for e in mm.shown[0]}
     entry = by_key["blitz_5_3"]
@@ -345,8 +357,9 @@ def test_board_preset_select_persists_chosen_preset():
     ctx, state = _preset_context("")
     mm = _FakeMenuManager(["rapid_10_5"])  # pick a preset
 
-    run_node(load_catalog().get_node("settings.timecontrol.preset"), ctx, mm,
-             catalog=load_catalog())
+    run_node(
+        load_catalog().get_node("settings.timecontrol.preset"), ctx, mm, catalog=load_catalog()
+    )
 
     assert state["time_control_preset"] == "rapid_10_5"
 
@@ -363,8 +376,9 @@ def test_board_preset_select_persists_basic_empty_key():
     ctx, state = _preset_context("blitz_5_3")
     mm = _FakeMenuManager([""])  # pick the Basic row (empty key)
 
-    run_node(load_catalog().get_node("settings.timecontrol.preset"), ctx, mm,
-             catalog=load_catalog())
+    run_node(
+        load_catalog().get_node("settings.timecontrol.preset"), ctx, mm, catalog=load_catalog()
+    )
 
     assert state["time_control_preset"] == ""
 

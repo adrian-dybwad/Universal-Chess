@@ -117,6 +117,7 @@ def read_record(read_fn: ReadFn) -> Optional[Tuple[int, bytes]]:
         ValueError: If a record declares a payload larger than ``MAX_PAYLOAD``
             (a corrupt or out-of-spec stream; failing loudly beats allocating
             arbitrary memory or silently desyncing the stream).
+
     """
     header = _read_exact(read_fn, HEADER_SIZE)
     if header is None:

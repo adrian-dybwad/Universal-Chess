@@ -52,9 +52,7 @@ _SAVED_PATTERN = re.compile(r"saved\s+\[(\d+)/(\d+)\]")
 # "UC_DOWNLOAD_FILE index=3 total=10 name=maia-1300.pb.gz" -- published by a script
 # that knows how many files it will fetch. wget cannot supply this: it announces one
 # Length per file and nothing about how many follow.
-_FILE_PATTERN = re.compile(
-    r"^UC_DOWNLOAD_FILE\s+index=(\d+)\s+total=(\d+)\s+name=(\S+)\s*$"
-)
+_FILE_PATTERN = re.compile(r"^UC_DOWNLOAD_FILE\s+index=(\d+)\s+total=(\d+)\s+name=(\S+)\s*$")
 
 
 @dataclass(frozen=True)
@@ -123,8 +121,7 @@ class DownloadProgressReader:
 
         saved = _SAVED_PATTERN.search(text)
         if saved is not None:
-            self._complete_current(written=int(saved.group(1)),
-                                   expected=int(saved.group(2)))
+            self._complete_current(written=int(saved.group(1)), expected=int(saved.group(2)))
             return True
 
         length = _LENGTH_PATTERN.match(text)
@@ -164,9 +161,7 @@ class DownloadProgressReader:
             # current one too. Using only the position loses a file between its
             # summary and the next announcement, sending the bar backwards.
             finished_files = max((self._file_index or 1) - 1, self._files_completed)
-            fraction = min(
-                (finished_files + (file_fraction or 0.0)) / self._file_total, 1.0
-            )
+            fraction = min((finished_files + (file_fraction or 0.0)) / self._file_total, 1.0)
         elif bytes_total:
             # Clamped: the counter is in whole KiB while the total is exact bytes,
             # and they come from different lines, so a resumed transfer or an

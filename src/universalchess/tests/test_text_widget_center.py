@@ -53,12 +53,25 @@ def bundled_fonts():
     set_resource_loader(previous)
 
 
-def _widget(text, *, justify=Justify.CENTER, overflow=Overflow.FIT,
-            width=WIDGET_WIDTH, height=LINE_HEIGHT * 2):
+def _widget(
+    text,
+    *,
+    justify=Justify.CENTER,
+    overflow=Overflow.FIT,
+    width=WIDGET_WIDTH,
+    height=LINE_HEIGHT * 2,
+):
     return TextWidget(
-        0, 0, width, height, lambda **_: None,
-        text=text, font_size=FONT_SIZE, overflow=overflow,
-        justify=justify, transparent=True,
+        0,
+        0,
+        width,
+        height,
+        lambda **_: None,
+        text=text,
+        font_size=FONT_SIZE,
+        overflow=overflow,
+        justify=justify,
+        transparent=True,
     )
 
 
@@ -74,21 +87,14 @@ def _ink_x_range(sprite: Image.Image, y0: int, y1: int):
     pixels = sprite.load()
     height = sprite.size[1]
     width = sprite.size[0]
-    xs = [
-        x
-        for y in range(max(0, y0), min(height, y1))
-        for x in range(width)
-        if pixels[x, y] == 0
-    ]
+    xs = [x for y in range(max(0, y0), min(height, y1)) for x in range(width) if pixels[x, y] == 0]
     if not xs:
         return None
     return min(xs), max(xs)
 
 
 def _line_ink(sprite: Image.Image, line_index: int, line_height: int = LINE_HEIGHT):
-    return _ink_x_range(
-        sprite, line_index * line_height, (line_index + 1) * line_height
-    )
+    return _ink_x_range(sprite, line_index * line_height, (line_index + 1) * line_height)
 
 
 @pytest.mark.usefixtures("bundled_fonts")
@@ -128,9 +134,16 @@ def test_centered_word_wrapped_lines_stay_on_the_midline():
     CENTER_INK_SLACK_PX off the widget center.
     """
     widget = TextWidget(
-        0, 0, 128, 36, lambda **_: None,
-        text="Les blancs gagnent", font_size=16,
-        overflow=Overflow.FIT, justify=Justify.CENTER, transparent=True,
+        0,
+        0,
+        128,
+        36,
+        lambda **_: None,
+        text="Les blancs gagnent",
+        font_size=16,
+        overflow=Overflow.FIT,
+        justify=Justify.CENTER,
+        transparent=True,
     )
     assert widget.fitted_wrap is True
     assert len(widget.wrap_lines()) == 2

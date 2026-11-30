@@ -90,6 +90,7 @@ def test_a_waiting_thread_receives_the_engine_when_a_slow_load_finishes(registry
     consumer that asked for it believes it failed -- the exact split that left
     black unable to move.
     """
+
     def slow_popen(*_args, **_kwargs):
         time.sleep(SLOW_LOAD_SECONDS)
         return MagicMock()
@@ -242,9 +243,7 @@ def failing_player(monkeypatch):
     return player, fake_registry
 
 
-def test_a_player_whose_engine_load_failed_plays_once_a_retry_succeeds(
-    failing_player, monkeypatch
-):
+def test_a_player_whose_engine_load_failed_plays_once_a_retry_succeeds(failing_player, monkeypatch):
     """A move request after a failed load must retry and then serve the move.
 
     Why this test exists: this is the user-visible symptom -- black never

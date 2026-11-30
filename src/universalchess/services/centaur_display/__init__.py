@@ -37,14 +37,14 @@ from .gateway import (
 # ``-m`` run warn (module already in sys.modules). Import it from the submodule.
 
 __all__ = [
-    "CentaurDisplayDecoder",
-    "ControllerProfile",
-    "UC8151D_PROFILE",
-    "SSD1680_PROFILE",
-    "PANEL_WIDTH",
-    "PANEL_HEIGHT",
-    "CentaurDisplayGateway",
-    "ThreadedGatewayServer",
     "DEFAULT_SOCKET_PATH",
+    "PANEL_HEIGHT",
+    "PANEL_WIDTH",
+    "SSD1680_PROFILE",
+    "UC8151D_PROFILE",
+    "CentaurDisplayDecoder",
+    "CentaurDisplayGateway",
+    "ControllerProfile",
+    "ThreadedGatewayServer",
     "render_and_signal",
 ]

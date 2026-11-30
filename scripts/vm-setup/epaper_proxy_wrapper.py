@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Launch a command with the ePaper proxy backend enabled.
+"""Launch a command with the ePaper proxy backend enabled.
 
 Usage:
   ./epaper_proxy_wrapper.py --server-ip 192.168.0.10 -- <command> [args...]
@@ -26,9 +25,15 @@ def _build_env(server_ip: str, port: int) -> dict[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run a command using the ePaper proxy backend")
-    parser.add_argument("--server-ip", required=True, help="IP address of the Raspberry Pi proxy server")
-    parser.add_argument("--server-port", type=int, default=DEFAULT_PROXY_PORT, help="Proxy TCP port")
-    parser.add_argument("command", nargs=argparse.REMAINDER, help="Command to run (prefix with -- to stop parsing)")
+    parser.add_argument(
+        "--server-ip", required=True, help="IP address of the Raspberry Pi proxy server"
+    )
+    parser.add_argument(
+        "--server-port", type=int, default=DEFAULT_PROXY_PORT, help="Proxy TCP port"
+    )
+    parser.add_argument(
+        "command", nargs=argparse.REMAINDER, help="Command to run (prefix with -- to stop parsing)"
+    )
     args = parser.parse_args()
 
     if not args.command:
@@ -49,4 +54,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

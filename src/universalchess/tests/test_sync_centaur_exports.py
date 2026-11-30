@@ -10,7 +10,7 @@ How a regression manifests: the star import raises, or the missing list names
 an exported symbol that does not exist.
 """
 
-import universalchess.board.sync_centaur as sync_centaur
+from universalchess.board import sync_centaur
 
 
 def test_every_exported_name_is_defined():

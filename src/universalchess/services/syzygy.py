@@ -20,7 +20,8 @@ import urllib.parse
 import urllib.request
 from itertools import combinations_with_replacement, product
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Iterable, Mapping
 
 from universalchess.paths import SYZYGY_DIR
 from universalchess.utils.settings_persistence import load_bool, save_setting
@@ -28,29 +29,29 @@ from universalchess.utils.settings_persistence import load_bool, save_setting
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "SETTING_SECTION",
-    "SETTING_KEY",
-    "EXPECTED_TABLES",
-    "EXPECTED_FILES",
     "DOWNLOAD_BYTES",
-    "MIN_FREE_BYTES",
-    "LOW_RAM_MB",
-    "WDL_BASE_URL",
     "DTZ_BASE_URL",
-    "table_names",
-    "table_dir",
-    "is_enabled",
-    "set_enabled",
-    "is_ready",
-    "should_probe",
-    "present_stems",
-    "status",
-    "merge_path",
-    "start_download",
+    "EXPECTED_FILES",
+    "EXPECTED_TABLES",
+    "LOW_RAM_MB",
+    "MIN_FREE_BYTES",
+    "SETTING_KEY",
+    "SETTING_SECTION",
+    "WDL_BASE_URL",
+    "WRITE_REFUSED",
     "cancel_download",
     "delete_tables",
     "download_tables",
-    "WRITE_REFUSED",
+    "is_enabled",
+    "is_ready",
+    "merge_path",
+    "present_stems",
+    "set_enabled",
+    "should_probe",
+    "start_download",
+    "status",
+    "table_dir",
+    "table_names",
 ]
 
 SETTING_SECTION = "engines"
@@ -128,7 +129,7 @@ def _sorted_side(chars: Iterable[str]) -> str:
 
 def _material_key(name: str) -> Tuple[int, ...]:
     """Piece-value order for an equal-count Syzygy side string (Q>R>B>N>P)."""
-    extras = name[1:] if name.startswith("K") else name
+    extras = name.removeprefix("K")
     return tuple("QRBNP".find(piece) for piece in extras)
 
 
@@ -194,12 +195,7 @@ def is_ready(directory: Optional[str] = None) -> bool:
     folder = directory if directory is not None else table_dir()
     mtime, count = _folder_fingerprint(folder)
     cached = _ready_cache
-    if (
-        cached is not None
-        and cached[0] == folder
-        and cached[1] == mtime
-        and cached[2] == count
-    ):
+    if cached is not None and cached[0] == folder and cached[1] == mtime and cached[2] == count:
         return cached[3]
     result = len(present_stems(folder)) == EXPECTED_TABLES
     _ready_cache = (folder, mtime, count, result)
@@ -457,6 +453,7 @@ def start_download(directory: Optional[str] = None) -> Tuple[bool, str]:
 
     def run() -> None:
         try:
+
             def on_progress(done: int, total: int, filename: str) -> None:
                 percent = int(done * 100 / total) if total else 100
                 _set_download_state(percent=percent, message=filename)
@@ -522,6 +519,4 @@ def reset_download_state_for_tests() -> None:
     """Clear in-process download flags. Tests only."""
     _download_stop.clear()
     with _download_lock:
-        _download_state.update(
-            {"active": False, "percent": 0, "message": "", "error": None}
-        )
+        _download_state.update({"active": False, "percent": 0, "message": "", "error": None})

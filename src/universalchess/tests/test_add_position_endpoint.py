@@ -18,9 +18,9 @@ from universalchess.tests.webapp_fixture import make_test_client
 pytest.importorskip("flask")
 pytest.importorskip("chess")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -29,11 +29,11 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
-import universalchess.utils.positions as positions  # noqa: E402
+from universalchess.utils import positions  # noqa: E402
 
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 

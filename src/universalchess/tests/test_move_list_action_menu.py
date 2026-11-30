@@ -134,6 +134,7 @@ def test_players_support_takeback_reads_bool_property_not_a_method():
     regression manifests: this helper raises TypeError on a property-shaped
     object, or returns True for a manager whose property is False.
     """
+
     class _AllowsTakeback:
         supports_takeback = True
 

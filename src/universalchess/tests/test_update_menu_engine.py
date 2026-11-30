@@ -18,8 +18,9 @@ from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import build_rows, dispatch, resolve_icon
 
 
-def _update_ctx(*, auto_update=False, channel="stable", available="", has_pending=False,
-                local_deb_name=""):
+def _update_ctx(
+    *, auto_update=False, channel="stable", available="", has_pending=False, local_deb_name=""
+):
     """Board context mirroring main._build_updates_context over a fake store.
 
     ``has_download`` is derived exactly as production does (available and not yet
@@ -27,8 +28,13 @@ def _update_ctx(*, auto_update=False, channel="stable", available="", has_pendin
     recorded so dispatch wiring can be asserted without running splash flows.
     ``local_deb_name`` backs the Install-Local confirmation's filename label.
     """
-    state = {"auto_update": auto_update, "channel": channel, "available": available,
-             "has_pending": has_pending, "local_deb_name": local_deb_name}
+    state = {
+        "auto_update": auto_update,
+        "channel": channel,
+        "available": available,
+        "has_pending": has_pending,
+        "local_deb_name": local_deb_name,
+    }
 
     def update_get(key):
         if key == "has_download":
@@ -40,12 +46,19 @@ def _update_ctx(*, auto_update=False, channel="stable", available="", has_pendin
 
     ctx = BoardMenuContext()
     ctx.register_store("update", update_get, update_set)
-    ctx.register_value("auto_update_state",
-                       lambda node: "Enabled" if update_get("auto_update") else "Disabled")
+    ctx.register_value(
+        "auto_update_state", lambda node: "Enabled" if update_get("auto_update") else "Disabled"
+    )
     ctx.calls = []
-    for action in ("check_updates", "download_update", "install_pending", "install_local",
-                   "install_local_confirmed", "cancel"):
-        ctx.register_action(action, (lambda a: (lambda: ctx.calls.append(a) or None))(action))
+    for action in (
+        "check_updates",
+        "download_update",
+        "install_pending",
+        "install_local",
+        "install_local_confirmed",
+        "cancel",
+    ):
+        ctx.register_action(action, (lambda a: lambda: ctx.calls.append(a) or None)(action))
     ctx._state = state
     return ctx
 
@@ -114,12 +127,16 @@ def test_auto_update_toggle_icon_and_label_track_state():
     node = catalog.get_node("updates.auto")
 
     on_ctx = _update_ctx(auto_update=True)
-    on_row = {r.key: r for r in build_rows("updates", on_ctx, platform="board", catalog=catalog)}["AutoUpdate"]
+    on_row = {r.key: r for r in build_rows("updates", on_ctx, platform="board", catalog=catalog)}[
+        "AutoUpdate"
+    ]
     assert on_row.label == "Auto Download\nEnabled"
     assert resolve_icon(node, on_ctx) == "checkbox_checked"
 
     off_ctx = _update_ctx(auto_update=False)
-    off_row = {r.key: r for r in build_rows("updates", off_ctx, platform="board", catalog=catalog)}["AutoUpdate"]
+    off_row = {r.key: r for r in build_rows("updates", off_ctx, platform="board", catalog=catalog)}[
+        "AutoUpdate"
+    ]
     assert off_row.label == "Auto Download\nDisabled"
     assert resolve_icon(node, off_ctx) == "checkbox_empty"
 
@@ -139,7 +156,9 @@ def test_channel_row_is_a_select_over_update_channel_set():
     """
     catalog = load_catalog()
     ctx = _update_ctx(channel="nightly")
-    row = {r.key: r for r in build_rows("updates", ctx, platform="board", catalog=catalog)}["Channel"]
+    row = {r.key: r for r in build_rows("updates", ctx, platform="board", catalog=catalog)}[
+        "Channel"
+    ]
     assert row.label == "Channel\nNightly (Development)"
 
     outcome = dispatch(catalog.get_node("updates.channel"), ctx)
@@ -184,8 +203,10 @@ def test_install_local_confirm_yes_row_shows_discovered_filename():
     """
     catalog = load_catalog()
     ctx = _update_ctx(local_deb_name="universal-chess_2.5.0.deb")
-    rows = {r.key: r for r in build_rows("updates.install_local.confirm", ctx,
-                                         platform="board", catalog=catalog)}
+    rows = {
+        r.key: r
+        for r in build_rows("updates.install_local.confirm", ctx, platform="board", catalog=catalog)
+    }
     assert rows["confirm"].label == "Install\nuniversal-chess_2.5.0.deb?"
     assert rows["cancel"].label == "Cancel"
 

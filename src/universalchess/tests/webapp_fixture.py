@@ -27,7 +27,9 @@ def configure_for_testing(webapp):
     stays active everywhere else instead of being disabled tree-wide, and a future
     test file inherits the suppression rather than tripping the CI gate.
     """
-    webapp.app.config.update(TESTING=True)  # nosemgrep: python.flask.security.audit.hardcoded-config.avoid_hardcoded_config_TESTING
+    webapp.app.config.update(  # nosemgrep: python.flask.security.audit.hardcoded-config.avoid_hardcoded_config_TESTING
+        TESTING=True
+    )
 
 
 def make_test_client(webapp):
@@ -47,7 +49,7 @@ def load_webapp():
     """
     from PIL import Image
 
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     uri.get_database_uri = lambda: "sqlite:///:memory:"
 

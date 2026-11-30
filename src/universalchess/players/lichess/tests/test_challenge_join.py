@@ -94,9 +94,7 @@ def test_the_outgoing_wait_attaches_the_game_when_the_opponent_accepts():
     # challenge is still an offer, and streaming its id answers 404.
     assert player._game_id is None
 
-    player._handle_incoming_event(
-        {"type": "gameStart", "game": {"id": CHALLENGE_ID}}
-    )
+    player._handle_incoming_event({"type": "gameStart", "game": {"id": CHALLENGE_ID}})
 
     assert player._game_id == CHALLENGE_ID
     player._start_game_stream.assert_called_once()

@@ -32,6 +32,7 @@ TILE = 16
 # Synthetic sheets
 # ---------------------------------------------------------------------------
 
+
 def _split_sheet():
     """A 192x32 SPLIT sheet: every piece's INK = left 8px black, MASK = full tile.
 
@@ -44,10 +45,10 @@ def _split_sheet():
     px = sheet.load()
     for col in range(12):
         x0 = col * TILE
-        for y in range(TILE):                 # row 0 INK: left half black
+        for y in range(TILE):  # row 0 INK: left half black
             for x in range(x0, x0 + TILE // 2):
                 px[x, y] = 0
-        for y in range(TILE, 2 * TILE):        # row 1 MASK: full tile black
+        for y in range(TILE, 2 * TILE):  # row 1 MASK: full tile black
             for x in range(x0, x0 + TILE):
                 px[x, y] = 0
     return sheet
@@ -72,10 +73,10 @@ def _colorway_sheet():
     px = sheet.load()
     for col in range(6):
         x0 = col * TILE
-        for y in range(TILE):                      # row 0 = black colourway
+        for y in range(TILE):  # row 0 = black colourway
             for x in range(x0, x0 + TILE):
                 px[x, y] = (0, 0, 0, 255)
-        for y in range(TILE, 2 * TILE):            # row 1 = white colourway
+        for y in range(TILE, 2 * TILE):  # row 1 = white colourway
             for x in range(x0, x0 + TILE):
                 v = 0 if (x - x0) < TILE // 2 else 255
                 px[x, y] = (v, v, v, 255)
@@ -85,8 +86,10 @@ def _colorway_sheet():
 def _widget(fen, sheet, flip=False):
     from universalchess.state.chess_game import reset_chess_game
     from universalchess.epaper.chess_board import ChessBoardWidget
-    w = ChessBoardWidget(0, 0, MagicMock(return_value=Future()),
-                         reset_chess_game(), flip=flip, sprites=sheet)
+
+    w = ChessBoardWidget(
+        0, 0, MagicMock(return_value=Future()), reset_chess_game(), flip=flip, sprites=sheet
+    )
     w.fen = fen
     return w
 
@@ -115,6 +118,7 @@ CHECK_FEN = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"
 # detect_sheet_layout
 # ---------------------------------------------------------------------------
 
+
 class TestDetectSheetLayout:
     """The drawing path is chosen from the sheet's dimensions alone."""
 
@@ -122,6 +126,7 @@ class TestDetectSheetLayout:
         # 13 columns (empty-square + 12 pieces) is the historical baked sheet.
         # Regression: mis-detecting it as SPLIT would draw squares over the art.
         from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+
         layout = detect_sheet_layout(208, 32)
         assert layout.mode is SheetMode.LEGACY
         assert (layout.columns, layout.rows, layout.tile) == (13, 2, TILE)
@@ -132,6 +137,7 @@ class TestDetectSheetLayout:
         # Regression: mis-detecting it as LEGACY would crop a non-existent
         # empty-square column and shift every piece one column left.
         from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+
         layout = detect_sheet_layout(192, 32)
         assert layout.mode is SheetMode.SPLIT
         assert (layout.columns, layout.rows) == (12, 2)
@@ -141,12 +147,14 @@ class TestDetectSheetLayout:
         # A split sheet needs the mask row; one 16px row cannot be split.
         # Regression: treating it as split would crop the mask past the image.
         from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+
         assert detect_sheet_layout(192, 16).mode is SheetMode.LEGACY
 
     def test_piece_column_x_differs_by_mode(self):
         # LEGACY reserves column 0 for the empty square (pawn at 16); SPLIT has
         # no empty column (pawn at 0). A wrong offset misaligns every piece.
         from universalchess.epaper.chess_board import detect_sheet_layout
+
         legacy = detect_sheet_layout(208, 32)
         split = detect_sheet_layout(192, 32)
         assert legacy.piece_column_x("P") == 16
@@ -159,6 +167,7 @@ class TestDetectSheetLayout:
 # ---------------------------------------------------------------------------
 # Split render: squares
 # ---------------------------------------------------------------------------
+
 
 class TestSplitSquares:
     """Empty squares are drawn in code: white light, 50% dither dark."""
@@ -244,6 +253,7 @@ class TestSplitFlipAndFilters:
 # Red overlay
 # ---------------------------------------------------------------------------
 
+
 class TestSplitRenderRed:
     """The red overlay reddens the piece silhouette from the MASK row in SPLIT."""
 
@@ -264,11 +274,13 @@ class TestSplitRenderRed:
 # Preview + figurine glyphs
 # ---------------------------------------------------------------------------
 
+
 class TestSplitPreview:
     """get_chess_piece_preview composes a real tile for SPLIT sheets."""
 
     def test_split_preview_composes_tile(self):
         from universalchess.resources import ResourceLoader
+
         loader = ResourceLoader("/unused")
         loader.get_chess_sprites = lambda name="default": _split_sheet()
 
@@ -284,6 +296,7 @@ class TestSplitPreview:
         # A 208x48 sheet with the black king baked solid on its dark-square row
         # must still crop that opaque tile (regression guard for the legacy path).
         from universalchess.resources import ResourceLoader
+
         sheet = Image.new("1", (208, 48), 255)
         px = sheet.load()
         for y in range(16, 32):
@@ -301,6 +314,7 @@ class TestSplitFigurineGlyph:
 
     def test_split_glyph_reads_ink_column(self):
         from universalchess.epaper import move_render
+
         # SPLIT knight column is index 2 -> x=32; put black there in row 0 ink.
         sheet = Image.new("1", (192, 32), 255)
         ImageDraw.Draw(sheet).rectangle([32, 0, 47, 15], fill=0)
@@ -310,6 +324,7 @@ class TestSplitFigurineGlyph:
 
     def test_legacy_glyph_reads_offset_column(self):
         from universalchess.epaper import move_render
+
         # LEGACY knight column is x=48 (empty-square column shifts it by one).
         sheet = Image.new("1", (208, 32), 255)
         ImageDraw.Draw(sheet).rectangle([48, 0, 63, 15], fill=0)
@@ -322,11 +337,13 @@ class TestSplitFigurineGlyph:
 # Legacy backward-compat
 # ---------------------------------------------------------------------------
 
+
 class TestLegacyClassification:
     """A 208x32 sheet takes the LEGACY path unchanged."""
 
     def test_widget_classifies_legacy(self):
         from universalchess.epaper.chess_board import SheetMode
+
         w = _widget(START_FEN, _legacy_sheet())
         assert w._layout is not None
         assert w._layout.mode is SheetMode.LEGACY
@@ -346,6 +363,7 @@ class TestLegacyClassification:
 # COLORWAY layout (RGBA PNG: alpha = mask, RGB = ink, rows = colourways)
 # ---------------------------------------------------------------------------
 
+
 class TestColorwayLayout:
     """RGBA 6-column sheets are detected as COLORWAY; type-column order is pinned."""
 
@@ -354,6 +372,7 @@ class TestColorwayLayout:
         # it falls back to LEGACY. Regression: detecting COLORWAY without alpha
         # would later crash trying to read a non-existent alpha channel.
         from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+
         assert detect_sheet_layout(96, 32, has_alpha=True).mode is SheetMode.COLORWAY
         assert detect_sheet_layout(96, 32, has_alpha=False).mode is SheetMode.LEGACY
 
@@ -361,15 +380,17 @@ class TestColorwayLayout:
         # A 12-column sheet stays SPLIT even if it has alpha (only 6 columns is
         # COLORWAY). Regression: over-broad alpha detection would hijack SPLIT.
         from universalchess.epaper.chess_board import detect_sheet_layout, SheetMode
+
         assert detect_sheet_layout(192, 32, has_alpha=True).mode is SheetMode.SPLIT
 
     def test_piece_type_column_order_is_kqbnrp(self):
         # The itch.io pack ships columns in K Q B N R P order, colour-agnostic.
         # A wrong mapping would draw the wrong piece for every square.
         from universalchess.epaper.chess_board import detect_sheet_layout
+
         layout = detect_sheet_layout(96, 32, has_alpha=True)
         assert layout.piece_type_column("K") == 0
-        assert layout.piece_type_column("k") == 0     # colour-agnostic
+        assert layout.piece_type_column("k") == 0  # colour-agnostic
         assert layout.piece_type_column("Q") == 16
         assert layout.piece_type_column("B") == 32
         assert layout.piece_type_column("N") == 48
@@ -421,6 +442,7 @@ class TestColorwayPreview:
 
     def test_colorway_preview_composes_white_king_tile(self):
         from universalchess.resources import ResourceLoader
+
         loader = ResourceLoader("/unused")
         loader.get_chess_sprites = lambda name="default": _colorway_sheet()
 
@@ -438,6 +460,7 @@ class TestColorwayFigurine:
 
     def test_white_piece_glyph_is_hollow_black_piece_is_filled(self):
         from universalchess.epaper import move_render
+
         sheet = _colorway_sheet()
         # White king: outline (black) + body (white) -> both values present.
         white = move_render._piece_glyph_image(sheet, "K", TILE)

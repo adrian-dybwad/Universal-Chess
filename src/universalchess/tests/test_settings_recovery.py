@@ -26,9 +26,7 @@ from universalchess.board.settings import Settings
 
 
 _VALID_DEFAULTS = (
-    "[system]\ninactivity_timeout = 900\n\n"
-    "[sound]\nsound = on\n\n"
-    "[update]\nchannel = stable\n"
+    "[system]\ninactivity_timeout = 900\n\n[sound]\nsound = on\n\n[update]\nchannel = stable\n"
 )
 
 # 151 null bytes - the exact corruption shape observed on hardware after an
@@ -49,7 +47,6 @@ def cfg_paths(tmp_path, monkeypatch):
 
 
 class TestCorruptConfigRecovery:
-
     def test_get_config_recovers_from_null_filled_file(self, cfg_paths):
         """A zero-filled live config is restored from defaults instead of
         raising.
@@ -94,8 +91,7 @@ class TestCorruptConfigRecovery:
         live = tmp_path / "centaur.ini"
         live.write_bytes(_NULL_CORRUPTION)
         monkeypatch.setattr(Settings, "configfile", str(live))
-        monkeypatch.setattr(
-            Settings, "defconfigfile", str(tmp_path / "nonexistent.ini"))
+        monkeypatch.setattr(Settings, "defconfigfile", str(tmp_path / "nonexistent.ini"))
 
         config = Settings.get_config()  # must not raise
 
@@ -109,7 +105,6 @@ class TestCorruptConfigRecovery:
 
 
 class TestAtomicWrite:
-
     def test_written_config_is_parseable_and_leaves_no_temp(self, cfg_paths):
         """A normal write produces a parseable file and leaves no temp files
         behind in the config directory.
@@ -124,8 +119,7 @@ class TestAtomicWrite:
         reparsed.read(str(live))
         assert reparsed["sound"]["sound"] == "off"
 
-        leftovers = [p for p in os.listdir(os.path.dirname(str(live)))
-                     if p.endswith(".tmp")]
+        leftovers = [p for p in os.listdir(os.path.dirname(str(live))) if p.endswith(".tmp")]
         assert leftovers == [], f"atomic write left temp files: {leftovers}"
 
     def test_failed_replace_leaves_original_intact(self, cfg_paths, monkeypatch):
@@ -155,11 +149,11 @@ class TestAtomicWrite:
         reparsed.read(str(live))
         assert reparsed["sound"]["sound"] == "on"
         # And the failed write left no temp file behind.
-        leftovers = [p for p in os.listdir(os.path.dirname(str(live)))
-                     if p.endswith(".tmp")]
+        leftovers = [p for p in os.listdir(os.path.dirname(str(live))) if p.endswith(".tmp")]
         assert leftovers == []
 
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(pytest.main([__file__, "-v"]))

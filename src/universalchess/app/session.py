@@ -17,8 +17,8 @@ from typing import Any, Optional
 class AppState(Enum):
     """The screens the board dispatches input for."""
 
-    MENU = auto()      # Showing main menu
-    GAME = auto()      # In game/chess mode
+    MENU = auto()  # Showing main menu
+    GAME = auto()  # In game/chess mode
     SETTINGS = auto()  # In settings submenu
 
 
@@ -79,5 +79,6 @@ class Session:
 
     def forget_menu_path(self) -> None:
         """Discard the captured position, for a game that ended rather than
-        suspended: its submenu is no longer where the user should land."""
+        suspended: its submenu is no longer where the user should land.
+        """
         self.menu_restore_path = None

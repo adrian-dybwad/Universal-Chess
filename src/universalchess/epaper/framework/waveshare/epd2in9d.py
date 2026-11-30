@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# -*- coding:utf-8 -*-
 
 # *****************************************************************************
 # * | File        :   epd2in9d.py
@@ -50,50 +49,226 @@ log = logging.getLogger(__name__)
 # Transcribed from that file. These bytes are the Good Display demo waveform
 # and are not adjusted. Loaded only when gray_levels is 4 (GDEW029I6FD).
 LUT_4G_VCOM = (
-    0x00, 0x0A, 0x00, 0x00, 0x00, 0x01,
-    0x00, 0x14, 0x14, 0x00, 0x00, 0x01,
-    0x00, 0x14, 0x00, 0x00, 0x00, 0x01,
-    0x00, 0x13, 0x0A, 0x01, 0x00, 0x01,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00,
+    0x00,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x14,
+    0x14,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x14,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x13,
+    0x0A,
+    0x01,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
 )
 LUT_4G_WW = (
-    0x40, 0x0A, 0x00, 0x00, 0x00, 0x01,
-    0x90, 0x14, 0x14, 0x00, 0x00, 0x01,
-    0x10, 0x14, 0x0A, 0x00, 0x00, 0x01,
-    0xA0, 0x13, 0x01, 0x00, 0x00, 0x01,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x40,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x90,
+    0x14,
+    0x14,
+    0x00,
+    0x00,
+    0x01,
+    0x10,
+    0x14,
+    0x0A,
+    0x00,
+    0x00,
+    0x01,
+    0xA0,
+    0x13,
+    0x01,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
 )
 LUT_4G_BW = (
-    0x40, 0x0A, 0x00, 0x00, 0x00, 0x01,
-    0x90, 0x14, 0x14, 0x00, 0x00, 0x01,
-    0x00, 0x14, 0x0A, 0x00, 0x00, 0x01,
-    0x99, 0x0C, 0x01, 0x03, 0x04, 0x01,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x40,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x90,
+    0x14,
+    0x14,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x14,
+    0x0A,
+    0x00,
+    0x00,
+    0x01,
+    0x99,
+    0x0C,
+    0x01,
+    0x03,
+    0x04,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
 )
 LUT_4G_WB = (
-    0x40, 0x0A, 0x00, 0x00, 0x00, 0x01,
-    0x90, 0x14, 0x14, 0x00, 0x00, 0x01,
-    0x00, 0x14, 0x0A, 0x00, 0x00, 0x01,
-    0x99, 0x0B, 0x04, 0x04, 0x01, 0x01,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x40,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x90,
+    0x14,
+    0x14,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x14,
+    0x0A,
+    0x00,
+    0x00,
+    0x01,
+    0x99,
+    0x0B,
+    0x04,
+    0x04,
+    0x01,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
 )
 LUT_4G_BB = (
-    0x80, 0x0A, 0x00, 0x00, 0x00, 0x01,
-    0x90, 0x14, 0x14, 0x00, 0x00, 0x01,
-    0x20, 0x14, 0x0A, 0x00, 0x00, 0x01,
-    0x50, 0x13, 0x01, 0x00, 0x00, 0x01,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x80,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x90,
+    0x14,
+    0x14,
+    0x00,
+    0x00,
+    0x01,
+    0x20,
+    0x14,
+    0x0A,
+    0x00,
+    0x00,
+    0x01,
+    0x50,
+    0x13,
+    0x01,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
 )
 
 # --- Three-color (red/white/black) mode ------------------------------------
@@ -149,8 +324,8 @@ class RefreshInterrupted(RuntimeError):
 
 
 # Display resolution
-EPD_WIDTH       = 128
-EPD_HEIGHT      = 296
+EPD_WIDTH = 128
+EPD_HEIGHT = 296
 
 # Debug flag for buffer diagnostics in DisplayPartial
 # Set to True to print buffer statistics on each partial refresh
@@ -204,9 +379,10 @@ def pack_image_to_buffer(image, width, height):
         A list of ``(width // 8) * height`` ints (0-255). A list (not an
         ndarray) is returned because callers store it as the partial-refresh
         baseline and re-send it to the controller.
+
     """
     # mode '1' -> uint8 array shape (rows, cols) with white=1, black=0.
-    mono = np.array(image.convert('1'), dtype=np.uint8)
+    mono = np.array(image.convert("1"), dtype=np.uint8)
     imheight, imwidth = mono.shape
     if imwidth == width and imheight == height:
         return np.packbits(mono, axis=1).reshape(-1).tolist()
@@ -247,9 +423,13 @@ class EPD(PanelDriver):
         # no longer what the glass shows.
         self._shown_gray = None
 
-    def __init__(self, profile: WaveformProfile = None,
-                 three_color: bool = False, panel: Optional[PanelModel] = None,
-                 partial_only: bool = False):
+    def __init__(
+        self,
+        profile: WaveformProfile = None,
+        three_color: bool = False,
+        panel: Optional[PanelModel] = None,
+        partial_only: bool = False,
+    ):
         self._adopt_panel(panel, partial_only)
         self.reset_pin = epdconfig.RST_PIN
         self.dc_pin = epdconfig.DC_PIN
@@ -322,19 +502,19 @@ class EPD(PanelDriver):
     def reset(self):
         print("Resetting display")
         epdconfig.digital_write(self.reset_pin, 1)
-        epdconfig.delay_ms(20) 
+        epdconfig.delay_ms(20)
         epdconfig.digital_write(self.reset_pin, 0)
         epdconfig.delay_ms(5)
         epdconfig.digital_write(self.reset_pin, 1)
-        epdconfig.delay_ms(20)  
+        epdconfig.delay_ms(20)
         epdconfig.digital_write(self.reset_pin, 0)
         epdconfig.delay_ms(5)
         epdconfig.digital_write(self.reset_pin, 1)
-        epdconfig.delay_ms(20)  
+        epdconfig.delay_ms(20)
         epdconfig.digital_write(self.reset_pin, 0)
         epdconfig.delay_ms(5)
         epdconfig.digital_write(self.reset_pin, 1)
-        epdconfig.delay_ms(20)  
+        epdconfig.delay_ms(20)
 
     def send_command(self, command):
         epdconfig.digital_write(self.dc_pin, 0)
@@ -348,13 +528,13 @@ class EPD(PanelDriver):
         epdconfig.spi_writebyte([data])
         epdconfig.digital_write(self.cs_pin, 1)
 
-    # send a lot of data   
+    # send a lot of data
     def send_data2(self, data):
         epdconfig.digital_write(self.dc_pin, 1)
         epdconfig.digital_write(self.cs_pin, 0)
         epdconfig.spi_writebyte2(data)
         epdconfig.digital_write(self.cs_pin, 1)
-        
+
     def ReadBusy(self, should_abort=None, require_activity=False):
         """Poll the panel BUSY line until idle, bounded by BUSY_TIMEOUT_SECONDS.
 
@@ -384,6 +564,7 @@ class EPD(PanelDriver):
             EPDTimeoutError: if BUSY does not reach idle within the timeout,
                 or (when require_activity) never left idle.
             RefreshInterrupted: if should_abort() returns True during the wait.
+
         """
         deadline = time.monotonic() + BUSY_TIMEOUT_SECONDS
         activity_deadline = time.monotonic() + BUSY_ACTIVITY_WINDOW_SECONDS
@@ -402,13 +583,11 @@ class EPD(PanelDriver):
             if should_abort is not None and should_abort():
                 raise RefreshInterrupted("BUSY wait aborted: newer frame pending")
             if saw_busy and time.monotonic() >= deadline:
-                raise EPDTimeoutError(
-                    f"BUSY not released within {BUSY_TIMEOUT_SECONDS}s"
-                )
+                raise EPDTimeoutError(f"BUSY not released within {BUSY_TIMEOUT_SECONDS}s")
             if saw_busy:
                 self.send_command(0x71)
                 epdconfig.delay_ms(10)
-        
+
     def TurnOnDisplay(self, should_abort=None):
         self.send_command(0x12)
         epdconfig.delay_ms(10)
@@ -422,15 +601,15 @@ class EPD(PanelDriver):
         # without a hardware reset (unlike deep sleep 0x07/0xA5).
         self.send_command(0x02)
         self.ReadBusy()
-        
+
     def init(self):
         self.busy_timeout_occurred = False
         self.init_error = None
-        if (epdconfig.module_init() != 0):
+        if epdconfig.module_init() != 0:
             return -1
         # EPD hardware init start
         self.reset()
-        
+
         self.send_command(0x04)
         try:
             # First init on this instance must see BUSY leave idle after POWER
@@ -451,24 +630,26 @@ class EPD(PanelDriver):
             return -1
         self._busy_activity_confirmed = True
 
-        self.send_command(0x00)     #panel setting
+        self.send_command(0x00)  # panel setting
         if self.three_color:
             # BWR-from-OTP waveform: drives the black/white (0x10) and red (0x13)
             # channels from the panel's on-chip tri-color waveform.
             self.send_data(UC8151D_BWR_PANEL_SETTING)
         else:
-            self.send_data(0x1f)    # LUT from OTP，KW-BF   KWR-AF    BWROTP 0f   BWOTP 1f
+            self.send_data(0x1F)  # LUT from OTP，KW-BF   KWR-AF    BWROTP 0f   BWOTP 1f
 
-        self.send_command(0x61)     #resolution setting
-        self.send_data (0x80)       
-        self.send_data (0x01)       
-        self.send_data (0x28)       
+        self.send_command(0x61)  # resolution setting
+        self.send_data(0x80)
+        self.send_data(0x01)
+        self.send_data(0x28)
 
-        self.send_command(0X50)     #VCOM AND DATA INTERVAL SETTING
-        self.send_data(0x97)        #WBmode  VBDF 17|D7 VBDW 97  VBDB 57   WBRmode  VBDF F7 VBDW 77  VBDB 37  VBDR B7
+        self.send_command(0x50)  # VCOM AND DATA INTERVAL SETTING
+        self.send_data(
+            0x97
+        )  # WBmode  VBDF 17|D7 VBDW 97  VBDB 57   WBRmode  VBDF F7 VBDW 77  VBDB 37  VBDR B7
 
         return 0
-    
+
     def SetPartReg(self):
         """Program the partial-refresh registers from the active profile.
 
@@ -485,45 +666,45 @@ class EPD(PanelDriver):
         self.send_command(0x01)
         self.send_data(0x03)
         self.send_data(0x00)
-        self.send_data(0x2b)
-        self.send_data(0x2b)
+        self.send_data(0x2B)
+        self.send_data(0x2B)
         self.send_data(0x03)
 
-        self.send_command(0x06) #boost soft start
-        self.send_data(0x17)     #A
-        self.send_data(0x17)     #B
-        self.send_data(0x17)     #C
+        self.send_command(0x06)  # boost soft start
+        self.send_data(0x17)  # A
+        self.send_data(0x17)  # B
+        self.send_data(0x17)  # C
 
         self.send_command(0x04)
         self.ReadBusy()
 
-        self.send_command(0x00) #panel setting
-        self.send_data(0xbf)     #LUT from register, 128x296
+        self.send_command(0x00)  # panel setting
+        self.send_data(0xBF)  # LUT from register, 128x296
 
         if wf.pll is not None:
-            self.send_command(0x30) #PLL setting
-            self.send_data(wf.pll)   # 3a 100HZ   29 150Hz 39 200HZ 31 171HZ
+            self.send_command(0x30)  # PLL setting
+            self.send_data(wf.pll)  # 3a 100HZ   29 150Hz 39 200HZ 31 171HZ
 
-        self.send_command(0x61) #resolution setting
+        self.send_command(0x61)  # resolution setting
         self.send_data(self.width)
-        self.send_data((self.height >> 8) & 0xff)
-        self.send_data(self.height & 0xff)
+        self.send_data((self.height >> 8) & 0xFF)
+        self.send_data(self.height & 0xFF)
 
-        self.send_command(0x82) #vcom_DC setting
+        self.send_command(0x82)  # vcom_DC setting
         self.send_data(self.profile.uc8151d.vcom_dc)
 
-        self.send_command(0X50)     #VCOM AND DATA INTERVAL SETTING
+        self.send_command(0x50)  # VCOM AND DATA INTERVAL SETTING
         self.send_data(wf.interval)
 
-        self.send_command(0x20)         #vcom
+        self.send_command(0x20)  # vcom
         self.send_data2(list(wf.vcom))
-        self.send_command(0x21)         # ww --
+        self.send_command(0x21)  # ww --
         self.send_data2(list(wf.ww))
-        self.send_command(0x22)         # bw r
+        self.send_command(0x22)  # bw r
         self.send_data2(list(wf.bw))
-        self.send_command(0x23)         # wb w
+        self.send_command(0x23)  # wb w
         self.send_data2(list(wf.wb))
-        self.send_command(0x24)         # bb b
+        self.send_command(0x24)  # bb b
         self.send_data2(list(wf.bb))
 
     def getbuffer(self, image):
@@ -554,7 +735,10 @@ class EPD(PanelDriver):
         """
         shown = self._shown_gray
         return shown is not None and bw_partial_keeps_gray(
-            shown.mono, frame.mono, shown.gray_mask, frame.gray_mask,
+            shown.mono,
+            frame.mono,
+            shown.gray_mask,
+            frame.gray_mask,
         )
 
     def getbuffer_red(self, image):
@@ -593,6 +777,7 @@ class EPD(PanelDriver):
             should_abort: optional predicate; when it returns True during the
                 final refresh wait, TurnOnDisplay raises RefreshInterrupted so the
                 scheduler can restart with newer data.
+
         """
         # Wake the panel in case it was parked after a prior refresh.
         self.send_command(0x04)
@@ -624,7 +809,7 @@ class EPD(PanelDriver):
         partial tables. Power-on follows the tables, as in that init.
         """
         self.send_command(0x00)
-        self.send_data(0xbf)
+        self.send_data(0xBF)
         self.send_command(0x50)
         self.send_data(0x17)
         self.send_command(0x20)
@@ -701,12 +886,12 @@ class EPD(PanelDriver):
         # compute the diff, so it must match what is physically on the panel.
         # (Previously reset to all-white, which forced a Clear() flash on the
         # following partial to reconcile the mismatch.)
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
         self.TurnOnDisplay(should_abort=should_abort)
-        
+
     def _dump_buffer(self, label, buf):
         """Debug helper: print buffer statistics.
-        
+
         Prints byte counts for black (0x00), white (0xFF), and other (gray) values,
         plus first 16 bytes as hex. Useful for diagnosing partial refresh issues.
         """
@@ -714,10 +899,12 @@ class EPD(PanelDriver):
         black = sum(1 for b in buf_bytes if b == 0x00)
         white = sum(1 for b in buf_bytes if b == 0xFF)
         other = len(buf_bytes) - black - white
-        sample = ' '.join(f'{b:02x}' for b in buf_bytes[:16])
-        print(f"EPD [{label}] len={len(buf_bytes)} black_bytes={black} white_bytes={white} other={other}")
+        sample = " ".join(f"{b:02x}" for b in buf_bytes[:16])
+        print(
+            f"EPD [{label}] len={len(buf_bytes)} black_bytes={black} white_bytes={white} other={other}"
+        )
         print(f"EPD [{label}] first 16: {sample}")
-    
+
     def _display_bw_fast(self, image):
         """Fast black/white-only refresh on a tri-color panel (three_color mode).
 
@@ -740,8 +927,8 @@ class EPD(PanelDriver):
         contract that fixes the bleed.
         """
         self.SetPartReg()
-        self.send_command(0x91)             # partial in
-        self.send_command(0x90)             # partial window
+        self.send_command(0x91)  # partial in
+        self.send_command(0x90)  # partial window
         self.send_data(0)
         self.send_data(self.width - 1)
         self.send_data(0)
@@ -751,24 +938,24 @@ class EPD(PanelDriver):
         self.send_data(0x28)
 
         red_blank = self._red_for_panel(self._red_blank())
-        self.send_command(0x10)             # B/W channel <- new frame
+        self.send_command(0x10)  # B/W channel <- new frame
         self.send_data2(image)
         epdconfig.delay_ms(10)
-        self.send_command(0x13)             # RED channel <- no-red blank (never the B/W image)
+        self.send_command(0x13)  # RED channel <- no-red blank (never the B/W image)
         self.send_data2(red_blank)
         epdconfig.delay_ms(10)
 
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
         self.red_buffer = self._red_blank()
         self.TurnOnDisplay()
 
     def DisplayPartial(self, image, should_abort=None):
-        """
-        Display partial refresh following Waveshare pattern.
-        
+        """Display partial refresh following Waveshare pattern.
+
         Args:
             image: Buffer containing the new/current content (sent to 0x13)
             should_abort: optional predicate forwarded to the refresh wait
+
         """
         gray_frame = None
         if self.gray_levels == 4:
@@ -791,7 +978,7 @@ class EPD(PanelDriver):
         if DEBUG_DISPLAY_PARTIAL:
             self._dump_buffer("OLD_BUFFER_0x10", self.buffer)
             self._dump_buffer("NEW_IMAGE_0x13", image)
-        
+
         self.SetPartReg()
         self.send_command(0x91)
         self.send_command(0x90)
@@ -800,22 +987,22 @@ class EPD(PanelDriver):
 
         self.send_data(0)
         self.send_data(0)
-        self.send_data((self.height - 1) >> 8)      # High byte of (height - 1)
-        self.send_data((self.height - 1) & 0xFF)    # Low byte of (height - 1)
+        self.send_data((self.height - 1) >> 8)  # High byte of (height - 1)
+        self.send_data((self.height - 1) & 0xFF)  # Low byte of (height - 1)
         self.send_data(0x28)
-        
+
         # Send old/previous content to 0x10
         self.send_command(0x10)
         self.send_data2(self.buffer)
         epdconfig.delay_ms(10)
-        
+
         # Send new/current content to 0x13
         self.send_command(0x13)
         self.send_data2(image)
         epdconfig.delay_ms(10)
-          
+
         # Store image as buffer for next partial refresh
-        self.buffer = image.copy() if hasattr(image, 'copy') else list(image)
+        self.buffer = image.copy() if hasattr(image, "copy") else list(image)
 
         self.TurnOnDisplay(should_abort=should_abort)
         if gray_frame is not None:
@@ -860,17 +1047,17 @@ class EPD(PanelDriver):
         self.send_data2([0xFF] * int(self.width * self.height / 8))
         epdconfig.delay_ms(10)
         self.TurnOnDisplay()
-        
+
         # Update internal buffer to match cleared display state (all white).
         # Without this, the next DisplayPartial() would use stale buffer content
         # as the "old" image, causing ghosting artifacts.
         self.buffer = [0xFF] * int(self.width * self.height / 8)
 
     def sleep(self):
-        self.send_command(0X50)
-        self.send_data(0xf7)
-        self.send_command(0X02)
-        self.send_command(0X07)
+        self.send_command(0x50)
+        self.send_data(0xF7)
+        self.send_command(0x02)
+        self.send_command(0x07)
         self.send_data(0xA5)
         epdconfig.delay_ms(2000)
         epdconfig.module_exit()
@@ -892,9 +1079,9 @@ class EPD(PanelDriver):
         hard power cut. The shorter delay (vs sleep()'s 2000 ms) is sufficient because
         power is not being removed.
         """
-        self.send_command(0X50)
-        self.send_data(0xf7)
-        self.send_command(0X02)
-        self.send_command(0X07)
+        self.send_command(0x50)
+        self.send_data(0xF7)
+        self.send_command(0x02)
+        self.send_command(0x07)
         self.send_data(0xA5)
         epdconfig.delay_ms(100)

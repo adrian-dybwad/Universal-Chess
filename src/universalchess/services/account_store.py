@@ -101,7 +101,7 @@ def parse_section(section: str) -> Optional[Tuple[str, str]]:
     """
     if not section.startswith(SECTION_PREFIX):
         return None
-    rest = section[len(SECTION_PREFIX):]
+    rest = section[len(SECTION_PREFIX) :]
     type_id, sep, account_id = rest.partition(":")
     if not sep or not type_id or not account_id:
         return None
@@ -211,7 +211,9 @@ def add_account(
             return AddAccountResult(None, "no_resolver", "Cannot verify this account type")
         resolved = resolver(fields)
         if resolved.error:
-            return AddAccountResult(None, resolved.error, resolved.message or "Could not verify account")
+            return AddAccountResult(
+                None, resolved.error, resolved.message or "Could not verify account"
+            )
         identity = resolved.identity
         extra_values = resolved.extra_values
     else:

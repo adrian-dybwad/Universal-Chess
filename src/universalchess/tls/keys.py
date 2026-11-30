@@ -14,9 +14,7 @@ PUBLIC_EXPONENT = 65537
 
 def generate_private_key() -> rsa.RSAPrivateKey:
     """Return a fresh RSA private key using the module's size policy."""
-    return rsa.generate_private_key(
-        public_exponent=PUBLIC_EXPONENT, key_size=KEY_SIZE
-    )
+    return rsa.generate_private_key(public_exponent=PUBLIC_EXPONENT, key_size=KEY_SIZE)
 
 
 def load_or_create_private_key(key_path: Path) -> rsa.RSAPrivateKey:
@@ -26,9 +24,7 @@ def load_or_create_private_key(key_path: Path) -> rsa.RSAPrivateKey:
     certificate clients have already pinned.
     """
     if key_path.exists():
-        return serialization.load_pem_private_key(
-            key_path.read_bytes(), password=None
-        )
+        return serialization.load_pem_private_key(key_path.read_bytes(), password=None)
 
     key = generate_private_key()
     key_path.parent.mkdir(parents=True, exist_ok=True)

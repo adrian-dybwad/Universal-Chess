@@ -66,7 +66,7 @@ def main() -> None:
 
     print("[harness] launching centaur under shim (as current user)", flush=True)
     try:
-        subprocess.run(["./centaur"], cwd=CENTAUR_DIR, env=env, check=False)  # noqa: S607  # nosec B603 B607 - dev harness, fixed local binary
+        subprocess.run(["./centaur"], cwd=CENTAUR_DIR, env=env, check=False)  # nosec B603 B607 - dev harness, fixed local binary
     finally:
         print(f"[harness] centaur exited; {rendered['n']} frames rendered", flush=True)
         server.stop()

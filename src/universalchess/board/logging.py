@@ -28,7 +28,7 @@ DEBUG_LOG_BACKUP_COUNT = 3
 
 # Force line-buffered stdout to prevent interleaved output from multiple threads
 # This is particularly important on 64-bit systems where buffer behavior differs
-if hasattr(sys.stdout, 'reconfigure'):
+if hasattr(sys.stdout, "reconfigure"):
     # Python 3.7+ - reconfigure to line-buffered mode
     try:
         sys.stdout.reconfigure(line_buffering=True)
@@ -38,10 +38,10 @@ elif not isinstance(sys.stdout, io.TextIOWrapper):
     # Fallback for older Python - wrap stdout with line buffering
     try:
         sys.stdout = io.TextIOWrapper(
-            sys.stdout.buffer, 
+            sys.stdout.buffer,
             encoding=sys.stdout.encoding,
             errors=sys.stdout.errors,
-            line_buffering=True
+            line_buffering=True,
         )
     except Exception:  # noqa: S110  # nosec B110 - best-effort stdout wrap; failure is non-fatal and intentionally ignored
         pass
@@ -49,27 +49,27 @@ elif not isinstance(sys.stdout, io.TextIOWrapper):
 
 class ColoredFormatter(logging.Formatter):
     """Formatter that adds colors to log levels for console output."""
-    
+
     # ANSI color codes
     COLORS = {
-        'DEBUG': '\033[36m',      # Cyan
-        'INFO': '\033[32m',       # Green
-        'WARNING': '\033[33m',    # Yellow
-        'ERROR': '\033[31m',      # Red
-        'CRITICAL': '\033[35m',   # Magenta
+        "DEBUG": "\033[36m",  # Cyan
+        "INFO": "\033[32m",  # Green
+        "WARNING": "\033[33m",  # Yellow
+        "ERROR": "\033[31m",  # Red
+        "CRITICAL": "\033[35m",  # Magenta
     }
-    RESET = '\033[0m'
-    
+    RESET = "\033[0m"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.use_colors = sys.stdout.isatty()
-    
+
     def format(self, record):
         if self.use_colors:
             original_levelname = record.levelname
             # Pad to 8 characters before adding color codes
             padded_levelname = f"{original_levelname:>8}"
-            color = self.COLORS.get(original_levelname, '')
+            color = self.COLORS.get(original_levelname, "")
             record.levelname = f"{color}{padded_levelname}{self.RESET}"
             result = super().format(record)
             record.levelname = original_levelname
@@ -97,7 +97,7 @@ def _default_log_path():
 
 def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=None):
     """Configure logging with colored console output and file output.
-    
+
     Args:
         log_file_path: Path to the log file. Defaults to the per-process path
                        from :func:`_default_log_path` (``~/debug.log`` for the
@@ -109,9 +109,10 @@ def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=No
                         machine protocol (e.g. a UCI engine subprocess) must
                         pass ``sys.stderr`` here: any log line on ``stdout``
                         would corrupt that protocol stream for its reader.
-    
+
     Returns:
         The configured logger instance.
+
     """
     if console_stream is None:
         console_stream = sys.stdout
@@ -122,10 +123,13 @@ def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=No
 
     if log_file_path is None:
         log_file_path = _default_log_path()
-    
+
     # File handler with plain formatter
-    _fmt = logging.Formatter("%(asctime)s.%(msecs)03d %(levelname)-8s [%(filename)s:%(lineno)d] %(message)s", "%Y-%m-%d %H:%M:%S")
-    
+    _fmt = logging.Formatter(
+        "%(asctime)s.%(msecs)03d %(levelname)-8s [%(filename)s:%(lineno)d] %(message)s",
+        "%Y-%m-%d %H:%M:%S",
+    )
+
     if log_file_path:
         try:
             # Append + rotate (not mode="w"): the log survives restarts and is
@@ -140,21 +144,25 @@ def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=No
             log.addHandler(_fh)
         except Exception:  # noqa: S110  # nosec B110 - best-effort file logging; a log-file failure must not prevent startup
             pass
-    
+
     # Console handler with colored formatter
     # Use '\r\n' terminator to ensure cursor returns to column 0 on all terminals.
     # Plain '\n' can cause staircase output when D-Bus/GLib callbacks log from
     # their mainloop thread, as some terminals only interpret '\n' as line feed
     # without carriage return.
     _ch = logging.StreamHandler(console_stream)
-    _ch.terminator = '\r\n'
+    _ch.terminator = "\r\n"
     _ch.setLevel(log_level)
-    _ch.setFormatter(ColoredFormatter("%(asctime)s.%(msecs)03d %(levelname)s [%(filename)s:%(lineno)d] %(message)s", "%Y-%m-%d %H:%M:%S"))
+    _ch.setFormatter(
+        ColoredFormatter(
+            "%(asctime)s.%(msecs)03d %(levelname)s [%(filename)s:%(lineno)d] %(message)s",
+            "%Y-%m-%d %H:%M:%S",
+        )
+    )
     log.addHandler(_ch)
-    
+
     return log
 
 
 # Automatically configure and export log on module import
 log = setup_logging()
-

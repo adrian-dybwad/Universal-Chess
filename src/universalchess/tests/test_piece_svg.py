@@ -24,5 +24,3 @@ def test_generate_piece_svg_should_reject_invalid_piece_codes(piece_code: str):
     # Why: the web route must not accept arbitrary paths/inputs.
     with pytest.raises(ValueError):
         generate_piece_svg(piece_code)
-
-

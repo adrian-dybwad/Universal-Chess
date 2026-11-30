@@ -57,7 +57,6 @@ class _FakeContext:
         # provider rows); plain action nodes still record the bare name so the
         # existing assertions hold.
         self.actions_run.append((name, arg) if arg is not None else name)
-        return None
 
     def compute(self, name, node):
         return self._computes[name](node)
@@ -81,6 +80,7 @@ def _ctx(**state):
 
 
 # -- label resolution -------------------------------------------------------
+
 
 def test_resolve_label_static_uses_web_label_when_no_board_label():
     """A node without boardLabel must render its web label on the board.
@@ -205,7 +205,9 @@ def test_resolve_label_provider_value_falls_back_to_raw_when_unmatched():
     }
     ctx = _FakeContext(
         state={"player": {"elo": "1800 ELO"}},
-        providers={"engine_levels": [MenuRow(key="Default", label="Default (Unlimited)", icon="elo")]},
+        providers={
+            "engine_levels": [MenuRow(key="Default", label="Default (Unlimited)", icon="elo")]
+        },
     )
     assert resolve_label(node, ctx, platform="board") == "Profile\n1800 ELO"
 
@@ -251,6 +253,7 @@ def test_resolve_label_uses_value_default_only_when_value_unset():
 
 # -- icon resolution --------------------------------------------------------
 
+
 def test_resolve_icon_static_string():
     """A plain string icon is returned unchanged."""
     node = {"id": "f", "type": "submenu", "icon": "engine"}
@@ -275,6 +278,7 @@ def test_resolve_icon_toggle_maps_bool_state_to_icon():
 
 
 # -- visibility -------------------------------------------------------------
+
 
 def test_is_visible_true_without_condition():
     """A node with no visibleWhen is always visible."""
@@ -353,6 +357,7 @@ def test_is_visible_in_list_condition():
 
 # -- row building -----------------------------------------------------------
 
+
 def test_build_rows_filters_invisible_and_resolves_each_row():
     """build_rows must skip hidden rows and resolve label/icon for the rest.
 
@@ -363,12 +368,18 @@ def test_build_rows_filters_invisible_and_resolves_each_row():
     container = {"id": "c", "type": "menu", "children": ["a", "b"]}
     nodes = {
         "a": {
-            "id": "a", "key": "enabled", "type": "toggle", "label": "Sound Enabled",
+            "id": "a",
+            "key": "enabled",
+            "type": "toggle",
+            "label": "Sound Enabled",
             "icon": {"true": "checkbox_checked", "false": "checkbox_empty"},
             "bind": {"store": "sound", "key": "enabled"},
         },
         "b": {
-            "id": "b", "key": "name", "type": "text", "label": "Name",
+            "id": "b",
+            "key": "name",
+            "type": "text",
+            "label": "Name",
             "visibleWhen": {"store": "player", "key": "type", "in": ["human"]},
         },
     }
@@ -432,14 +443,22 @@ def test_build_rows_tags_provider_rows_with_item_action():
     nodes = {"d": {"id": "d", "type": "dynamic", "provider": "nets", "itemAction": "wifi_connect"}}
     provided = [
         MenuRow(key="HomeNet", label="HomeNet", icon="wifi_strong"),
-        MenuRow(key="__none__", label="No networks", icon="wifi_disconnected", selectable=False, action="noop"),
+        MenuRow(
+            key="__none__",
+            label="No networks",
+            icon="wifi_disconnected",
+            selectable=False,
+            action="noop",
+        ),
     ]
 
     class _Catalog:
         def children(self, cid):
             return [nodes[c] for c in container["children"]]
 
-    rows = build_rows("c", _FakeContext(providers={"nets": provided}), platform="board", catalog=_Catalog())
+    rows = build_rows(
+        "c", _FakeContext(providers={"nets": provided}), platform="board", catalog=_Catalog()
+    )
 
     assert rows[0].action == "wifi_connect"  # tagged from itemAction
     assert rows[1].action == "noop"  # pre-set action preserved
@@ -497,6 +516,7 @@ def test_build_rows_item_bind_makes_provider_rows_a_radio_set():
 
 # -- dispatch ---------------------------------------------------------------
 
+
 def test_dispatch_toggle_flips_and_saves_bound_value():
     """Selecting a toggle flips and persists its bound value, staying in place.
 
@@ -520,7 +540,8 @@ def test_dispatch_cycle_advances_to_next_option_and_wraps():
     incorrectly.
     """
     node = {
-        "id": "f", "type": "cycle",
+        "id": "f",
+        "type": "cycle",
         "bind": {"store": "game", "key": "time_control"},
         "optionSet": "time_control",
     }
@@ -590,7 +611,8 @@ def test_dispatch_select_returns_select_descriptor():
     the chosen value because the binding/optionSet is missing from the outcome.
     """
     node = {
-        "id": "field.game.time_control", "type": "select",
+        "id": "field.game.time_control",
+        "type": "select",
         "bind": {"store": "game", "key": "time_control"},
         "optionSet": "time_control",
     }
@@ -671,6 +693,7 @@ def test_dispatch_unknown_type_raises():
 
 
 # -- dispatch_row (actionable provider items) -------------------------------
+
 
 def test_dispatch_row_runs_item_action_with_row_key():
     """An actionable provider row runs its action with its own key as the argument.

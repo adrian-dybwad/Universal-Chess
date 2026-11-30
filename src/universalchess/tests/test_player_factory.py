@@ -46,6 +46,7 @@ def recorded_configs(monkeypatch):
         def _build(config=None, *args):
             captured[kind] = config
             return f"{kind}-player"
+
         return _build
 
     for kind in ("EnginePlayer", "HandBrainPlayer", "HumanPlayer"):
@@ -62,9 +63,7 @@ class TestSlotNumber:
         assert PLAYER1_SECTION == "PlayerOne"
         assert PLAYER2_SECTION == "PlayerTwo"
 
-    @pytest.mark.parametrize(
-        ("section", "expected"), [(PLAYER1_SECTION, 1), (PLAYER2_SECTION, 2)]
-    )
+    @pytest.mark.parametrize(("section", "expected"), [(PLAYER1_SECTION, 1), (PLAYER2_SECTION, 2)])
     def test_the_slot_comes_from_the_section_it_was_loaded_from(self, section, expected):
         # The slot number is only recoverable from the section name, and it decides
         # the default name and the board's Name row. It used to be derived at each
@@ -185,9 +184,7 @@ class TestEnginePlayers:
         # The other half of the branch: a normal engine must run as itself. Sending
         # every engine through the policy path would silently replace the chosen
         # engine's play with Stockfish's.
-        player = build_player(
-            _slot(type="engine", engine="stockfish"), chess.BLACK, ponder=False
-        )
+        player = build_player(_slot(type="engine", engine="stockfish"), chess.BLACK, ponder=False)
 
         assert type(player) is EnginePlayer
         assert "stockfish" not in SPECS
@@ -246,9 +243,7 @@ class TestLichessPlayers:
             seen.update(seek=seek, color=color, join=join)
             return "lichess-player"
 
-        monkeypatch.setattr(
-            "universalchess.players.lichess.lichess_player_from_seek", _from_seek
-        )
+        monkeypatch.setattr("universalchess.players.lichess.lichess_player_from_seek", _from_seek)
         seek = object()
         join = {"mode": "NEW"}
 

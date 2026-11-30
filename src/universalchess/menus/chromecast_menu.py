@@ -49,8 +49,9 @@ def handle_chromecast_menu(
     if get_use_live_board is None:
         from universalchess.board.settings import Settings
 
-        get_use_live_board = lambda: _config_bool(Settings.read(
-            "chromecast", "use_live_board", "True"), default=True)
+        get_use_live_board = lambda: _config_bool(
+            Settings.read("chromecast", "use_live_board", "True"), default=True
+        )
     if set_use_live_board is None:
         from universalchess.board.settings import Settings
 
@@ -103,9 +104,17 @@ def handle_chromecast_menu(
             )
             for name in active
         ]
-        entries.append(IconMenuEntry(key=_ADD, label=t("chromecast.add_device"), icon_name="cast", enabled=True))
+        entries.append(
+            IconMenuEntry(
+                key=_ADD, label=t("chromecast.add_device"), icon_name="cast", enabled=True
+            )
+        )
         if len(active) > 1:
-            entries.append(IconMenuEntry(key=_STOP_ALL, label=t("chromecast.stop_all"), icon_name="cast", enabled=True))
+            entries.append(
+                IconMenuEntry(
+                    key=_STOP_ALL, label=t("chromecast.stop_all"), icon_name="cast", enabled=True
+                )
+            )
 
         result = show_menu(entries)
         if is_break_result(result):
@@ -122,7 +131,7 @@ def handle_chromecast_menu(
             board.beep(board.SOUND_GENERAL)
             return None
         if result.startswith(_STOP_PREFIX):
-            device = result[len(_STOP_PREFIX):]
+            device = result[len(_STOP_PREFIX) :]
             cc_service.stop_streaming(device)
             log.info(f"[Chromecast] Streaming stopped by user: {device}")
             splash(t("chromecast.streaming_stopped"), hold=1.0)
@@ -132,7 +141,9 @@ def handle_chromecast_menu(
     else:
         entries = [
             source_entry(),
-            IconMenuEntry(key=_ADD, label=t("chromecast.find_device"), icon_name="cast", enabled=True),
+            IconMenuEntry(
+                key=_ADD, label=t("chromecast.find_device"), icon_name="cast", enabled=True
+            ),
         ]
         result = show_menu(entries)
         if is_break_result(result):
@@ -147,6 +158,7 @@ def handle_chromecast_menu(
 
     try:
         import pychromecast
+
         chromecasts, browser = pychromecast.get_chromecasts()
     except ImportError:
         log.error("[Chromecast] pychromecast library not installed")

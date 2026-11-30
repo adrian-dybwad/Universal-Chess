@@ -29,9 +29,7 @@ HEIGHT = 128
 
 def _widget(**kwargs) -> PagedTextWidget:
     """A paged view the size of the board area, with a no-op update callback."""
-    return PagedTextWidget(
-        0, 0, WIDTH, HEIGHT, lambda *_a, **_k: None, **kwargs
-    )
+    return PagedTextWidget(0, 0, WIDTH, HEIGHT, lambda *_a, **_k: None, **kwargs)
 
 
 def _numbered_lines(count: int) -> str:

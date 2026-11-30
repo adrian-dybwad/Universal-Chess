@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-DGT_NOTIFY_EVENTS probe
+"""DGT_NOTIFY_EVENTS probe
 
 Behavior:
 - Discover board address using 0x46:
@@ -17,6 +16,7 @@ Notes:
 - Outbound framing (short bus command): [cmd][addr1][addr2][data...][checksum]
 - Inbound framing (typical): [type][len_hi][len_lo][addr1][addr2][payload...][checksum]
   where length is 14-bit: ((len_hi & 0x7F) << 7) | (len_lo & 0x7F)
+
 """
 
 import contextlib
@@ -35,7 +35,7 @@ except Exception as e:
 
 
 def hexrow(b: bytes) -> str:
-    return ' '.join(f"{x:02x}" for x in b)
+    return " ".join(f"{x:02x}" for x in b)
 
 
 def checksum(barr: bytes) -> int:
@@ -49,8 +49,7 @@ SUBSEC_DIVISOR = 256.0  # 1 tick = 1/256 s
 
 
 def decode_time(packet: bytes) -> float:
-    """
-    Decode a time packet.
+    """Decode a time packet.
     Rules:
       - Search for b'\x7c\x03' in the packet, if found treat bytes after it as time bytes.
       - Otherwise, the whole packet is time bytes (no header present).
@@ -69,7 +68,7 @@ def decode_time(packet: bytes) -> float:
     marker_pos = packet.find(header_marker)
     if marker_pos != -1:
         # Take bytes after the marker
-        time_bytes = packet[marker_pos + len(header_marker):]
+        time_bytes = packet[marker_pos + len(header_marker) :]
         # Add 1 second if header marker is present
         result = 1.0
 
@@ -80,7 +79,7 @@ def decode_time(packet: bytes) -> float:
     b3 = time_bytes[3] if len(time_bytes) > 3 else 0
 
     result += (b0 / SUBSEC_DIVISOR) + b1 + (60 * b2) + (3600 * b3)
-    
+
     return result
 
 
@@ -95,8 +94,7 @@ def out(msg: str):
 
 
 class PacketReader:
-    """
-    Serial packet reader that parses framed packets and exposes:
+    """Serial packet reader that parses framed packets and exposes:
     - log of all packets (timestamp, bytes)
     - wait_for_type(type_byte, timeout)
     - notice handler invoked on 0x8e or 0xa3
@@ -148,13 +146,12 @@ class PacketReader:
                 time.sleep(0.01)
 
     def _calculate_position(self) -> int:
-        """
-        Calculate the position of the next byte to be appended,
+        """Calculate the position of the next byte to be appended,
         relative to the most recent packet start in the buffer.
         """
         if len(self._buf) < 3:
             return len(self._buf)
-        
+
         # Search backwards from the end to find the most recent packet start
         packet_start = -1
         for start_idx in range(len(self._buf) - 2, -1, -1):
@@ -169,17 +166,15 @@ class PacketReader:
                 if expected_end >= len(self._buf):  # Packet still incomplete or just completed
                     packet_start = start_idx
                     break
-        
+
         if packet_start >= 0:
             # Position relative to the packet start (len(_buf) is current length before append)
             return len(self._buf) - packet_start
-        else:
-            # No valid packet start found, use buffer length
-            return len(self._buf)
+        # No valid packet start found, use buffer length
+        return len(self._buf)
 
     def _format_byte_annotation(self, byte_val: int, position: int) -> str:
-        """
-        Format byte annotation based on position and value.
+        """Format byte annotation based on position and value.
         Position 0: TYPE
         Position 1-2: LEN
         Position 3: ADDR1
@@ -188,20 +183,18 @@ class PacketReader:
         """
         if position == 0:
             return "TYPE"
-        elif position == 1 or position == 2:
+        if position == 1 or position == 2:
             return "LEN"
-        elif position == 3:
+        if position == 3:
             return "ADDR1"
-        elif position == 4:
+        if position == 4:
             return "ADDR2"
-        else:
-            # Payload byte
-            if byte_val == 0x40:
-                return "LIFT"
-            elif byte_val == 0x41:
-                return "PLACE"
-            else:
-                return str(byte_val)
+        # Payload byte
+        if byte_val == 0x40:
+            return "LIFT"
+        if byte_val == 0x41:
+            return "PLACE"
+        return str(byte_val)
 
     def _append(self, v: int):
         with self._lock:
@@ -223,7 +216,7 @@ class PacketReader:
                 break
             pkt = bytes(self._buf[i:end])
             # Accept packet even if checksum mismatches for notice-like frames
-            bad_csum = (checksum(pkt[:-1]) != pkt[-1])
+            bad_csum = checksum(pkt[:-1]) != pkt[-1]
             ts = time.monotonic()
             with self._cv:
                 self.log.append((ts, pkt))
@@ -242,25 +235,26 @@ class PacketReader:
                             decoded_time = decode_time(time_bytes)
                             time_str = f"  [decoded_time={decoded_time:.3f}s]"
                 out(f"raw packet ({label}): {hexrow(pkt)}{time_str}")
-                
+
                 # Handle 0x85 (board changes) payload logging
                 if pkt and pkt[0] == 0x85:
                     self.packet_count += 1
                     payload = pkt[5:-1] if len(pkt) >= 6 else b""
                     if payload:
                         self.handle_board_payload(payload)
-                
+
                 if pkt and pkt[0] in (0x8E, 0xA3) and self._notice_handler is not None:
+
                     def _dispatch(p=pkt):
                         with contextlib.suppress(Exception):
                             self._notice_handler(p)
+
                     threading.Thread(target=_dispatch, daemon=True).start()
             del self._buf[:end]
             i = 0
 
     def handle_board_payload(self, payload: bytes):
-        """
-        Handle board payload logging (from async_centaur.handle_board_payload).
+        """Handle board payload logging (from async_centaur.handle_board_payload).
         Only includes logging, no callbacks.
         """
         try:
@@ -272,7 +266,7 @@ class PacketReader:
                     time_formatted = self._format_time_display(time_bytes)
                     if time_formatted:
                         time_str = f"  [TIME: {time_formatted}]"
-                hex_row = ' '.join(f'{b:02x}' for b in payload)
+                hex_row = " ".join(f"{b:02x}" for b in payload)
                 out(f"[P{self.packet_count:03d}] {hex_row}{time_str}")
                 self._draw_piece_events_from_payload(payload)
 
@@ -286,9 +280,11 @@ class PacketReader:
                             piece_event_type = 0 if piece_event == 0x40 else 1
                             field_hex = payload[i + 1]
                             try:
-                                event_name = 'LIFT' if piece_event_type == 0 else 'PLACE'
+                                event_name = "LIFT" if piece_event_type == 0 else "PLACE"
                                 time_in_seconds = self._get_seconds_from_time_bytes(time_bytes)
-                                out(f"[P{self.packet_count:03d}] piece_event={event_name} field_hex={field_hex} time_in_seconds={time_in_seconds}")
+                                out(
+                                    f"[P{self.packet_count:03d}] piece_event={event_name} field_hex={field_hex} time_in_seconds={time_in_seconds}"
+                                )
                             except Exception as e:
                                 out(f"Error processing piece event: {e}")
                             i += 2
@@ -301,8 +297,7 @@ class PacketReader:
             out(f"Error in handle_board_payload: {e}")
 
     def _extract_time_from_payload(self, payload: bytes) -> bytes:
-        """
-        Return the time bytes prefix from a board payload.
+        """Return the time bytes prefix from a board payload.
         The board payload layout is:
             [optional time bytes ...] [events ...]
         where events are pairs of bytes starting with 0x40 (lift) or 0x41 (place),
@@ -317,9 +312,7 @@ class PacketReader:
         return bytes(out_bytes)
 
     def _get_seconds_from_time_bytes(self, time_bytes):
-        """
-        Return the seconds from the time bytes.
-        """
+        """Return the seconds from the time bytes."""
         if len(time_bytes) == 0:
             return 0
         time_in_seconds = time_bytes[0] / 256.0
@@ -329,8 +322,7 @@ class PacketReader:
         return time_in_seconds
 
     def _format_time_display(self, time_bytes):
-        """
-        Format time bytes as human-readable time string.
+        """Format time bytes as human-readable time string.
         Time format: .ss ss mm [hh]
         - Byte 0: Subseconds (0x00-0xFF = 0.00-0.99)
         - Byte 1: Seconds (0-59)
@@ -339,24 +331,22 @@ class PacketReader:
         """
         if len(time_bytes) == 0:
             return ""
-        
+
         subsec = time_bytes[0] if len(time_bytes) > 0 else 0
         seconds = time_bytes[1] if len(time_bytes) > 1 else 0
         minutes = time_bytes[2] if len(time_bytes) > 2 else 0
         hours = time_bytes[3] if len(time_bytes) > 3 else 0
-        
+
         # Convert subsec to hundredths
         subsec_decimal = subsec / 256.0 * 100
-        
+
         # Format based on highest unit
         if hours > 0:
             return f"{hours}:{minutes:02d}:{seconds:02d}.{int(subsec_decimal):02d}"
-        else:
-            return f"{minutes}:{seconds:02d}.{int(subsec_decimal):02d}"
+        return f"{minutes}:{seconds:02d}.{int(subsec_decimal):02d}"
 
     def _draw_piece_events_from_payload(self, payload: bytes):
-        """
-        Print a compact list of piece events extracted from the payload.
+        """Print a compact list of piece events extracted from the payload.
         Each event in the payload is encoded as two bytes:
           - 0x40: lift,  followed by the square byte (controller indexing)
           - 0x41: place, followed by the square byte (controller indexing)
@@ -400,7 +390,7 @@ def drain_serial(ser: serial.Serial):
         ser.reset_input_buffer()
     except Exception:
         try:
-            n = getattr(ser, 'in_waiting', 0) or 0
+            n = getattr(ser, "in_waiting", 0) or 0
             if n:
                 ser.read(n)
         except Exception:
@@ -409,14 +399,17 @@ def drain_serial(ser: serial.Serial):
 
 
 def build_short(cmd: int, addr1: int, addr2: int, data: bytes = b"") -> bytes:
-    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big') + (data or b""))
+    tosend = bytearray(
+        bytes([cmd]) + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big") + (data or b"")
+    )
     tosend.append(checksum(tosend))
     return bytes(tosend)
 
 
-def discover_with_0x46(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0) -> Tuple[int, int]:
-    """
-    Discovery flow matching async_centaur.py logic using 0x46.
+def discover_with_0x46(
+    ser: serial.Serial, reader: PacketReader, timeout: float = 5.0
+) -> Tuple[int, int]:
+    """Discovery flow matching async_centaur.py logic using 0x46.
     1) Send 0x46 with addr=00 00 → expect 0x90; set (addr1, addr2) from packet.
     2) Send 0x46 again with (addr1, addr2) → expect 0x90 that matches.
     Returns (addr1, addr2) or raises RuntimeError on failure.
@@ -453,28 +446,28 @@ def discover_with_0x46(ser: serial.Serial, reader: PacketReader, timeout: float 
 
 
 def send_notify_events(ser: serial.Serial, addr1: int, addr2: int):
-    """
-    Send DGT_NOTIFY_EVENTS (0x58) to enable notifications.
-    """
+    """Send DGT_NOTIFY_EVENTS (0x58) to enable notifications."""
     pkt = build_short(0x58, addr1, addr2)
     out(f"send DGT_NOTIFY_EVENTS (0x58): {hexrow(pkt)}")
     ser.write(pkt)
 
 
 def send_bus_send_changes(ser: serial.Serial, addr1: int, addr2: int):
-    """
-    Send DGT_BUS_SEND_CHANGES (0x83).
-    """
+    """Send DGT_BUS_SEND_CHANGES (0x83)."""
     pkt = build_short(0x83, addr1, addr2)
     out(f"send DGT_BUS_SEND_CHANGES (0x83): {hexrow(pkt)}")
     ser.write(pkt)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="DGT_NOTIFY_EVENTS probe: discover → 0x58 → log events → 0x83 → 0x85 → reissue 0x58")
+    ap = argparse.ArgumentParser(
+        description="DGT_NOTIFY_EVENTS probe: discover → 0x58 → log events → 0x83 → 0x85 → reissue 0x58"
+    )
     ap.add_argument("--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0)")
     ap.add_argument("--baud", type=int, default=1000000, help="Baud rate")
-    ap.add_argument("--listen", type=float, default=300.0, help="Seconds to listen for notifications")
+    ap.add_argument(
+        "--listen", type=float, default=300.0, help="Seconds to listen for notifications"
+    )
     args = ap.parse_args()
 
     try:
@@ -495,14 +488,22 @@ def main():
         def on_notice(pkt: bytes):
             try:
                 event_type = pkt[0] if pkt else 0
-                event_name = "PIECE_EVENT" if event_type == 0x8E else "KEY_EVENT" if event_type == 0xA3 else "UNKNOWN"
+                event_name = (
+                    "PIECE_EVENT"
+                    if event_type == 0x8E
+                    else "KEY_EVENT"
+                    if event_type == 0xA3
+                    else "UNKNOWN"
+                )
                 payload = pkt[5:-1] if len(pkt) >= 6 else b""
-                out(f"event received: type=0x{event_type:02x} ({event_name}) payload={hexrow(payload)}")
-                
+                out(
+                    f"event received: type=0x{event_type:02x} ({event_name}) payload={hexrow(payload)}"
+                )
+
                 # Send DGT_BUS_SEND_CHANGES and wait for response
                 time.sleep(0.01)  # Small delay before sending
                 send_bus_send_changes(ser, addr1, addr2)
-                
+
                 # Wait for 0x85 response
                 resp = reader.wait_for_type(0x85, timeout=2.0)
                 if resp is not None:
@@ -510,7 +511,7 @@ def main():
                     out(f"changes response (0x85) payload: {hexrow(resp_payload)}")
                 else:
                     out("warning: timeout waiting for 0x85 response")
-                
+
                 # Reissue DGT_NOTIFY_EVENTS after receiving changes response
                 time.sleep(0.01)  # Small delay before reissuing
                 send_notify_events(ser, addr1, addr2)
@@ -539,4 +540,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

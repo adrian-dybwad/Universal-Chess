@@ -45,10 +45,27 @@ def build_system_info_entries(system_info: Optional[SystemInfo]) -> List[MenuRow
     )
 
     return [
-        MenuRow(key="SysCpu", label=t("about.cpu", value=f"{cpu_value} / {temp_value}"), icon="engine", selectable=False),
-        MenuRow(key="SysMemory", label=t("about.memory", value=memory_value), icon="system", selectable=False),
-        MenuRow(key="SysDisk", label=t("about.storage", value=disk_value), icon="info", selectable=False),
-        MenuRow(key="SysUptime", label=t("about.uptime", value=format_uptime(system_info.uptime_seconds)), icon="timer", selectable=False),
+        MenuRow(
+            key="SysCpu",
+            label=t("about.cpu", value=f"{cpu_value} / {temp_value}"),
+            icon="engine",
+            selectable=False,
+        ),
+        MenuRow(
+            key="SysMemory",
+            label=t("about.memory", value=memory_value),
+            icon="system",
+            selectable=False,
+        ),
+        MenuRow(
+            key="SysDisk", label=t("about.storage", value=disk_value), icon="info", selectable=False
+        ),
+        MenuRow(
+            key="SysUptime",
+            label=t("about.uptime", value=format_uptime(system_info.uptime_seconds)),
+            icon="timer",
+            selectable=False,
+        ),
     ]
 
 
@@ -65,8 +82,11 @@ def build_shutdown_warning_entries(shutdown_was_incomplete: bool) -> List[MenuRo
     if not shutdown_was_incomplete:
         return []
 
-    return [MenuRow(key="SysShutdown", label=t("about.incomplete_shutdown"),
-                    icon="info", selectable=False)]
+    return [
+        MenuRow(
+            key="SysShutdown", label=t("about.incomplete_shutdown"), icon="info", selectable=False
+        )
+    ]
 
 
 def read_system_info_safely(log=None) -> Optional[SystemInfo]:

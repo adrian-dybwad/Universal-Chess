@@ -31,17 +31,14 @@ _WGET_LENGTH_LINE = f"Length: {_TOTAL_BYTES} (20M) [application/octet-stream]"
 _WGET_HALFWAY_LINE = "  10240K .......... .......... .......... .......... 50%  120K 9s"
 _WGET_EARLY_LINE = "   1024K ..........  5%  120K 9s"
 _WGET_SAVED_LINE = (
-    f"2026-08-02 10:20:31 (120 KB/s) - 'maia-1100.pb.gz' "
-    f"saved [{_TOTAL_BYTES}/{_TOTAL_BYTES}]"
+    f"2026-08-02 10:20:31 (120 KB/s) - 'maia-1100.pb.gz' saved [{_TOTAL_BYTES}/{_TOTAL_BYTES}]"
 )
 
 # The sentinel build-maia.sh emits per ninja edge, newline-terminated so the
 # installer's line reader actually sees it.
 _REPORTED_UNITS_DONE = 130
 _REPORTED_UNITS_TOTAL = 259
-_REPORTED_PROGRESS_LINE = (
-    f"UC_BUILD_PROGRESS units={_REPORTED_UNITS_DONE}/{_REPORTED_UNITS_TOTAL}"
-)
+_REPORTED_PROGRESS_LINE = f"UC_BUILD_PROGRESS units={_REPORTED_UNITS_DONE}/{_REPORTED_UNITS_TOTAL}"
 
 
 @pytest.fixture(autouse=True)
@@ -52,9 +49,7 @@ def _no_throttle(monkeypatch):
     would otherwise collapse a multi-line test to a single recorded update and hide
     the per-line behaviour being asserted.
     """
-    monkeypatch.setattr(
-        engine_manager_module, "_BUILD_PROGRESS_THROTTLE_SECONDS", 0.0
-    )
+    monkeypatch.setattr(engine_manager_module, "_BUILD_PROGRESS_THROTTLE_SECONDS", 0.0)
 
 
 @pytest.fixture
@@ -70,12 +65,14 @@ class _Recorder:
         self.calls = []
 
     def __call__(self, message, stage=None, download_fraction=None, **kwargs):
-        self.calls.append({
-            "message": message,
-            "stage": stage,
-            "download_fraction": download_fraction,
-            **kwargs,
-        })
+        self.calls.append(
+            {
+                "message": message,
+                "stage": stage,
+                "download_fraction": download_fraction,
+                **kwargs,
+            }
+        )
 
     @property
     def last(self):
@@ -105,7 +102,9 @@ class TestSharedDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
         _feed(updater, [_WGET_LENGTH_LINE, _WGET_HALFWAY_LINE])
@@ -128,7 +127,9 @@ class TestSharedDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.DOWNLOADING,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.DOWNLOADING,
         )
 
         _feed(updater, [_WGET_LENGTH_LINE, _WGET_HALFWAY_LINE])
@@ -154,7 +155,9 @@ class TestMultiFileDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
         _feed(updater, ["UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz"])
@@ -177,14 +180,19 @@ class TestMultiFileDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
-        _feed(updater, [
-            "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
-            _WGET_LENGTH_LINE,
-            _WGET_HALFWAY_LINE,
-        ])
+        _feed(
+            updater,
+            [
+                "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
+                _WGET_LENGTH_LINE,
+                _WGET_HALFWAY_LINE,
+            ],
+        )
 
         # Half of this file: 10 MiB of its 20 MiB, regardless of the wider job.
         assert "50%" in recorder.last["message"]
@@ -202,20 +210,26 @@ class TestMultiFileDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
-        _feed(updater, [
-            "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
-            _WGET_LENGTH_LINE,
-            _WGET_HALFWAY_LINE,
-            "UC_DOWNLOAD_FILE index=2 total=10 name=maia-1200.pb.gz",
-            _WGET_LENGTH_LINE,
-            _WGET_EARLY_LINE,
-        ])
+        _feed(
+            updater,
+            [
+                "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
+                _WGET_LENGTH_LINE,
+                _WGET_HALFWAY_LINE,
+                "UC_DOWNLOAD_FILE index=2 total=10 name=maia-1200.pb.gz",
+                _WGET_LENGTH_LINE,
+                _WGET_EARLY_LINE,
+            ],
+        )
 
         fractions = [
-            call["download_fraction"] for call in recorder.calls
+            call["download_fraction"]
+            for call in recorder.calls
             if call["download_fraction"] is not None
         ]
         assert fractions == sorted(fractions), fractions
@@ -236,14 +250,19 @@ class TestMultiFileDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
-        _feed(updater, [
-            "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
-            _WGET_LENGTH_LINE,
-            _WGET_HALFWAY_LINE,
-        ])
+        _feed(
+            updater,
+            [
+                "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
+                _WGET_LENGTH_LINE,
+                _WGET_HALFWAY_LINE,
+            ],
+        )
         halfway = recorder.last["download_fraction"]
         _feed(updater, [_WGET_SAVED_LINE])
 
@@ -266,13 +285,18 @@ class TestMultiFileDownloadReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
-        _feed(updater, [
-            "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
-            "Resolving github.com (github.com)... 140.82.121.4",
-        ])
+        _feed(
+            updater,
+            [
+                "UC_DOWNLOAD_FILE index=1 total=10 name=maia-1100.pb.gz",
+                "Resolving github.com (github.com)... 140.82.121.4",
+            ],
+        )
 
         assert recorder.last["stage"] == InstallStage.FETCHING_NETS
         assert "Building" not in recorder.last["message"]
@@ -294,7 +318,9 @@ class TestSharedBuildReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
         _feed(updater, [_REPORTED_PROGRESS_LINE])
@@ -317,7 +343,9 @@ class TestSharedBuildReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
         _feed(updater, ["Configuring meson build"])
@@ -340,14 +368,19 @@ class TestSharedBuildReporting:
         """
         recorder = _Recorder()
         updater = manager._make_output_progress_updater(
-            "Maia", recorder, download_stage=InstallStage.FETCHING_NETS,
+            "Maia",
+            recorder,
+            download_stage=InstallStage.FETCHING_NETS,
         )
 
-        _feed(updater, [
-            f"UC_BUILD_PROGRESS units={_REPORTED_UNITS_TOTAL}/{_REPORTED_UNITS_TOTAL}",
-            _WGET_LENGTH_LINE,
-            _WGET_EARLY_LINE,
-        ])
+        _feed(
+            updater,
+            [
+                f"UC_BUILD_PROGRESS units={_REPORTED_UNITS_TOTAL}/{_REPORTED_UNITS_TOTAL}",
+                _WGET_LENGTH_LINE,
+                _WGET_EARLY_LINE,
+            ],
+        )
 
         assert recorder.last["stage"] == InstallStage.FETCHING_NETS
         assert recorder.last["download_fraction"] == pytest.approx(0.05, abs=0.02)

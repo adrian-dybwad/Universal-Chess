@@ -59,9 +59,7 @@ def _info(uci: str, score: chess.engine.Score, turn: chess.Color):
 
 def _player(engine_name: str, uci_options=None, rng_seed=None) -> PolicyEnginePlayer:
     """Build a PolicyEnginePlayer for a derived engine with given saved options."""
-    config = EnginePlayerConfig(
-        name=engine_name, color=chess.WHITE, engine_name=engine_name
-    )
+    config = EnginePlayerConfig(name=engine_name, color=chess.WHITE, engine_name=engine_name)
     player = PolicyEnginePlayer(config, SPECS[engine_name])
     player._uci_options = dict(uci_options or {})
     if rng_seed is not None:

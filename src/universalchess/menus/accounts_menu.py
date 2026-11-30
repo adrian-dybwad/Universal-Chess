@@ -99,7 +99,14 @@ def confirm_delete_account(menu_manager, identity: str = "") -> bool:
         else t("accounts.confirm_unnamed")
     )
     entries = [
-        IconMenuEntry(key="prompt", label=prompt, icon_name="cancel", enabled=True, selectable=False, font_size=12),
+        IconMenuEntry(
+            key="prompt",
+            label=prompt,
+            icon_name="cancel",
+            enabled=True,
+            selectable=False,
+            font_size=12,
+        ),
         IconMenuEntry(key="Delete", label=t("accounts.delete"), icon_name="cancel", enabled=True),
         IconMenuEntry(key="Cancel", label=t("common.cancel"), icon_name="undo", enabled=True),
     ]
@@ -184,11 +191,15 @@ def handle_account_detail(
             selectable=False,
             font_size=12,
         ),
-        IconMenuEntry(key="Delete", label=t("accounts.delete_account"), icon_name="cancel", enabled=True),
+        IconMenuEntry(
+            key="Delete", label=t("accounts.delete_account"), icon_name="cancel", enabled=True
+        ),
     ]
     result = menu_manager.show_menu(entries, initial_index=1)
     key = result.key if hasattr(result, "key") else result
-    if key == "Delete" and confirm_delete_account(menu_manager, account.identity or account.account_id):
+    if key == "Delete" and confirm_delete_account(
+        menu_manager, account.identity or account.account_id
+    ):
         delete_account_fn(account.type_id, account.account_id)
 
 
@@ -210,6 +221,7 @@ def handle_accounts_menu(
         add_account_fn: Runs the board's Add flow for a chosen type id (keyboard
             field capture + save). Injected so this module holds no keyboard code.
         delete_account_fn: Removes an account by ``(type_id, account_id)``.
+
     """
 
     def build_entries():
@@ -221,7 +233,7 @@ def handle_accounts_menu(
             type_id = choose_account_type(menu_manager, account_type_choices())
             if type_id:
                 add_account_fn(type_id)
-            return None
+            return
         parsed = parse_account_row_key(key)
         if parsed is not None:
             type_id, account_id = parsed
@@ -231,7 +243,7 @@ def handle_accounts_menu(
             )
             if account is not None:
                 handle_account_detail(menu_manager, account, delete_account_fn)
-            return None
-        return None
+            return
+        return
 
     return menu_manager.run_menu_loop(build_entries, handle_selection)

@@ -17,9 +17,9 @@ from universalchess.tests.webapp_fixture import configure_for_testing
 pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -28,7 +28,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -122,9 +122,9 @@ def test_status_derived_from_result(client):
     # Resume on a resumable game or offer it on a finished one. Seeded newest-last
     # so the newest-first response orders them finished, abandoned, in_progress.
     test_client, add_game = client
-    add_game(white="W", black="B", result=None)   # in progress
-    add_game(white="W", black="B", result="*")     # abandoned
-    add_game(white="W", black="B", result="1-0")   # finished
+    add_game(white="W", black="B", result=None)  # in progress
+    add_game(white="W", black="B", result="*")  # abandoned
+    add_game(white="W", black="B", result="1-0")  # finished
 
     games = test_client.get("/api/games").get_json()["games"]
     statuses = [g["status"] for g in games]

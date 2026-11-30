@@ -200,6 +200,7 @@ class _Game:
 # King-first castling is recognised and executed
 # ---------------------------------------------------------------------------
 
+
 def test_king_first_kingside_is_recognised_and_arms_rook_follow():
     """King e1->g1 must be accepted as castling and arm the rook-follow.
 
@@ -265,6 +266,7 @@ def test_king_first_black_kingside_arms_correct_rook_follow():
 # Full physical sequence: king two squares, then rook follows
 # ---------------------------------------------------------------------------
 
+
 def test_full_kingside_sequence_completes_without_wrong_move_beep():
     """Lift e1, place g1, lift h1, place f1 must castle cleanly.
 
@@ -322,6 +324,7 @@ def test_rook_follow_completes_even_while_engine_move_pending():
 # ---------------------------------------------------------------------------
 # Invalid castling must be rejected (no rights / through check / king-onto-rook)
 # ---------------------------------------------------------------------------
+
 
 def test_castling_without_rights_is_rejected():
     """King e1->g1 with no castling rights is rejected, not pushed.
@@ -383,6 +386,7 @@ def test_king_onto_rook_gesture_is_rejected():
 # ---------------------------------------------------------------------------
 # A rook moved first is just a rook move - never rescued into a castle
 # ---------------------------------------------------------------------------
+
 
 def test_rook_first_is_not_rescued_into_a_castle():
     """Rf1 then e1g1 must NOT retroactively castle.

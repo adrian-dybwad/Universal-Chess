@@ -31,7 +31,11 @@ from universalchess.epaper.text_scale import scale_font
 def _widget(text_size: str = "medium"):
     """A 128x128 coach-text widget with a no-op update callback."""
     return CoachTextWidget(
-        0, 16, 128, 128, lambda *_a, **_k: None,
+        0,
+        16,
+        128,
+        128,
+        lambda *_a, **_k: None,
         text_size=text_size,
     )
 
@@ -108,9 +112,7 @@ def test_only_current_page_lines_are_shown_in_body():
 
     widget.next_page()
     second_page_body = widget.page_text
-    assert second_page_body == "\n".join(
-        f"Line{i}" for i in range(per_page, per_page * 2)
-    )
+    assert second_page_body == "\n".join(f"Line{i}" for i in range(per_page, per_page * 2))
     assert first_page_body != second_page_body
 
 

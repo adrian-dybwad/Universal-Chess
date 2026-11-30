@@ -19,8 +19,8 @@ def test_new_move_is_recorded_but_reeval_is_not():
     # is re-analysed (e.g. resume refresh), inflating the move count.
     state = reset_analysis()
 
-    state.set_score(0.3, add_to_history=False, mover_white=True)   # ply 1 (white)
-    state.set_score(0.3, add_to_history=False)                     # re-eval, no move
+    state.set_score(0.3, add_to_history=False, mover_white=True)  # ply 1 (white)
+    state.set_score(0.3, add_to_history=False)  # re-eval, no move
 
     summary = state.accuracy_summary()
     assert summary.white is not None
@@ -33,13 +33,13 @@ def test_accuracy_uses_complete_record_including_first_move():
     # accuracy. Regression: sourcing accuracy from the graph history would drop
     # White's first move, leaving White's accuracy based only on later plies.
     state = reset_analysis()
-    state.set_score(0.3, add_to_history=False, mover_white=True)   # ply 1 (white)
-    state.set_score(0.1, add_to_history=True, mover_white=False)   # ply 2 (black)
+    state.set_score(0.3, add_to_history=False, mover_white=True)  # ply 1 (white)
+    state.set_score(0.1, add_to_history=True, mover_white=False)  # ply 2 (black)
 
     summary = state.accuracy_summary()
-    assert summary.white is not None   # white's first move counted
+    assert summary.white is not None  # white's first move counted
     assert summary.black is not None
-    assert state.history_length == 1   # graph still omits the first move
+    assert state.history_length == 1  # graph still omits the first move
 
 
 def test_mate_score_records_mover():
@@ -67,8 +67,8 @@ def test_takeback_pops_accuracy_record():
 
     state.remove_last()
     after = state.accuracy_summary()
-    assert after.black is None            # black's move removed
-    assert after.white is not None        # white's first move remains
+    assert after.black is None  # black's move removed
+    assert after.white is not None  # white's first move remains
 
 
 def test_reset_clears_accuracy_record():

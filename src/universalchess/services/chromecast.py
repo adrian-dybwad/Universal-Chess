@@ -1,5 +1,4 @@
-"""
-Chromecast streaming service.
+"""Chromecast streaming service.
 
 Manages the Chromecast connection and streaming lifecycle. The board can stream
 to several devices at once, so the service holds one independent connection
@@ -29,6 +28,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 # Path for e-paper static JPEG (used by web and Chromecast streaming)
@@ -94,48 +94,50 @@ def compose_epaper_rgb(bw_image, red_image):
 
     Returns:
         An RGB PIL Image.
+
     """
     from PIL import Image
 
-    bw = bw_image.convert('1')
-    rgb = Image.new('RGB', bw.size, (255, 255, 255))
+    bw = bw_image.convert("1")
+    rgb = Image.new("RGB", bw.size, (255, 255, 255))
     width, height = bw.size
     box = (0, 0, width, height)
 
     # Black where the B/W plane is black (mask = 255 at black pixels).
-    black_mask = bw.point(lambda p: 255 if p == 0 else 0, mode='1')
+    black_mask = bw.point(lambda p: 255 if p == 0 else 0, mode="1")
     rgb.paste((0, 0, 0), box, black_mask)
 
     # Red where the red plane is set (painted after black so red wins).
-    red_mask = red_image.convert('1').point(lambda p: 255 if p == 0 else 0, mode='1')
+    red_mask = red_image.convert("1").point(lambda p: 255 if p == 0 else 0, mode="1")
     rgb.paste((220, 0, 0), box, red_mask)
     return rgb
 
 
 def write_epaper_jpg(image, red_image=None) -> str:
     """Write the provided Pillow Image to web/static/epaper.jpg for streaming.
-    
+
     The image will be converted to a JPEG-compatible mode if needed.
     The image is rotated 180 degrees before saving to correct orientation
     for Chromecast streaming.
-    
+
     Args:
         image: PIL Image to save (the black/white plane).
         red_image: Optional RED-plane mask (three-color mode). When provided, the
             saved preview is composed in RGB (white/black/red) so the dashboard
             mirrors the red ink; None saves the plain B/W image as before.
-        
+
     Returns:
         Path where image was saved
-        
+
     Raises:
         TypeError: If image is not a PIL Image
+
     """
     from PIL import Image
-    
+
     if not isinstance(image, Image.Image):
         raise TypeError("write_epaper_jpg expects a PIL Image")
-    
+
     # Ensure parent directory exists
     parent = os.path.dirname(EPAPER_STATIC_JPG)
     if parent and not os.path.isdir(parent):
@@ -144,14 +146,14 @@ def write_epaper_jpg(image, red_image=None) -> str:
         except PermissionError:
             log.error(f"Permission denied creating directory: {parent}")
             raise
-    
+
     if red_image is not None:
         img = compose_epaper_rgb(image, red_image)
     else:
         img = image
         if img.mode not in ("L", "RGB"):
             img = img.convert("L")
-    
+
     # Rotate 180 degrees to correct orientation for streaming
     img = img.rotate(180)
     img.save(EPAPER_STATIC_JPG, format="JPEG")
@@ -270,8 +272,9 @@ class _DeviceStream:
                 mc = cc.media_controller
                 from universalchess.board.settings import Settings
 
-                use_live_board = _config_bool(Settings.read(
-                    "chromecast", "use_live_board", "True"), default=True)
+                use_live_board = _config_bool(
+                    Settings.read("chromecast", "use_live_board", "True"), default=True
+                )
                 stream_url = f"http://{ip}{stream_path_for_source(use_live_board)}&t={time.time()}"
                 log.info(f"[ChromecastService] {self.name}: streaming {stream_url}")
                 mc.play_media(stream_url, _CAST_CONTENT_TYPE, stream_type="LIVE", autoplay=True)
@@ -299,7 +302,9 @@ class _DeviceStream:
                             log.info(f"[ChromecastService] {self.name}: media idle, reconnecting")
                             break
                     except Exception as e:
-                        log.debug(f"[ChromecastService] {self.name}: media status check failed: {e}")
+                        log.debug(
+                            f"[ChromecastService] {self.name}: media status check failed: {e}"
+                        )
                     if self._stop_event.wait(_MONITOR_POLL):
                         break
 
@@ -346,6 +351,7 @@ class ChromecastService:
             stream_factory: Optional factory ``name -> stream`` used to create a
                 per-device stream. Injected in tests; defaults to a real
                 ``_DeviceStream`` bound to the shared state.
+
         """
         self._state = get_chromecast_state()
         self._streams: Dict[str, object] = {}
@@ -415,6 +421,7 @@ class ChromecastService:
         Returns:
             True if the device is (now) streaming/connecting, False if the name
             was empty.
+
         """
         if not device_name:
             return False

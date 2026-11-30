@@ -48,7 +48,7 @@ class DelayMode(Enum):
     BRONSTEIN = "bronstein"
 
     @classmethod
-    def from_str(cls, value: str) -> "DelayMode":
+    def from_str(cls, value: str) -> DelayMode:
         """Resolve a stored/menu string to a DelayMode, defaulting to NONE.
 
         The mode is persisted as a free string in centaur.ini and chosen from a
@@ -74,6 +74,7 @@ class Stage:
             The first stage's base is the game's starting time.
         increment_seconds: Fischer increment applied after each move played while
             in this stage.
+
     """
 
     moves: int
@@ -179,7 +180,7 @@ class TimeControl:
     # -- construction helpers -------------------------------------------------
 
     @classmethod
-    def sudden_death_minutes(cls, minutes: int) -> "TimeControl":
+    def sudden_death_minutes(cls, minutes: int) -> TimeControl:
         """Symmetric single-stage control of ``minutes`` per side, no increment.
 
         ``minutes == 0`` produces an untimed control.
@@ -188,18 +189,25 @@ class TimeControl:
         return cls(white_stages=stage, black_stages=stage)
 
     @classmethod
-    def fischer_minutes(cls, minutes: int, increment_seconds: int) -> "TimeControl":
+    def fischer_minutes(cls, minutes: int, increment_seconds: int) -> TimeControl:
         """Symmetric single-stage control with a Fischer increment."""
-        stage = (Stage(moves=0, base_seconds=minutes * 60,
-                       increment_seconds=increment_seconds),)
+        stage = (Stage(moves=0, base_seconds=minutes * 60, increment_seconds=increment_seconds),)
         return cls(white_stages=stage, black_stages=stage)
 
     @classmethod
-    def symmetric(cls, stages: Tuple[Stage, ...], delay_seconds: int = 0,
-                  delay_mode: DelayMode = DelayMode.NONE) -> "TimeControl":
+    def symmetric(
+        cls,
+        stages: Tuple[Stage, ...],
+        delay_seconds: int = 0,
+        delay_mode: DelayMode = DelayMode.NONE,
+    ) -> TimeControl:
         """Control with identical stages for both sides."""
-        return cls(white_stages=tuple(stages), black_stages=tuple(stages),
-                   delay_seconds=delay_seconds, delay_mode=delay_mode)
+        return cls(
+            white_stages=tuple(stages),
+            black_stages=tuple(stages),
+            delay_seconds=delay_seconds,
+            delay_mode=delay_mode,
+        )
 
     # -- queries --------------------------------------------------------------
 
@@ -209,8 +217,7 @@ class TimeControl:
     @property
     def is_timed(self) -> bool:
         """Whether either side has a positive starting time (countdown runs)."""
-        return (_per_side_initial(self.white_stages) > 0
-                or _per_side_initial(self.black_stages) > 0)
+        return _per_side_initial(self.white_stages) > 0 or _per_side_initial(self.black_stages) > 0
 
     @property
     def is_symmetric(self) -> bool:
@@ -242,8 +249,10 @@ class TimeControl:
         if self.is_symmetric:
             text = _describe_side(self.white_stages)
         else:
-            text = (f"White {_describe_side(self.white_stages)}"
-                    f" / Black {_describe_side(self.black_stages)}")
+            text = (
+                f"White {_describe_side(self.white_stages)}"
+                f" / Black {_describe_side(self.black_stages)}"
+            )
         if self.delay_mode is DelayMode.SIMPLE and self.delay_seconds:
             text += f", {self.delay_seconds} sec delay"
         elif self.delay_mode is DelayMode.BRONSTEIN and self.delay_seconds:
@@ -260,6 +269,7 @@ class TimeControlPreset:
         label: Short menu label (e.g. "5|3 Blitz").
         description: One-line help text shown when the option is selected.
         time_control: The resolved control.
+
     """
 
     key: str
@@ -277,78 +287,117 @@ def _fischer(minutes: int, increment: int) -> TimeControl:
 # both delay modes, and representative multi-stage tournament controls.
 _PRESET_LIST: Tuple[TimeControlPreset, ...] = (
     TimeControlPreset(
-        "untimed", "Untimed", "No clock; the display shows only whose turn it is.",
-        TimeControl.sudden_death_minutes(0)),
+        "untimed",
+        "Untimed",
+        "No clock; the display shows only whose turn it is.",
+        TimeControl.sudden_death_minutes(0),
+    ),
     TimeControlPreset(
-        "bullet_1_0", "1|0 Bullet", "1 minute per side, no increment.",
-        _fischer(1, 0)),
+        "bullet_1_0", "1|0 Bullet", "1 minute per side, no increment.", _fischer(1, 0)
+    ),
     TimeControlPreset(
-        "bullet_1_1", "1|1 Bullet", "1 minute per side plus 1 second added each move.",
-        _fischer(1, 1)),
+        "bullet_1_1",
+        "1|1 Bullet",
+        "1 minute per side plus 1 second added each move.",
+        _fischer(1, 1),
+    ),
     TimeControlPreset(
-        "bullet_2_1", "2|1 Bullet", "2 minutes per side plus 1 second added each move.",
-        _fischer(2, 1)),
+        "bullet_2_1",
+        "2|1 Bullet",
+        "2 minutes per side plus 1 second added each move.",
+        _fischer(2, 1),
+    ),
     TimeControlPreset(
-        "blitz_3_0", "3|0 Blitz", "3 minutes per side, no increment.",
-        _fischer(3, 0)),
+        "blitz_3_0", "3|0 Blitz", "3 minutes per side, no increment.", _fischer(3, 0)
+    ),
     TimeControlPreset(
-        "blitz_3_2", "3|2 Blitz", "3 minutes per side plus 2 seconds added each move.",
-        _fischer(3, 2)),
+        "blitz_3_2",
+        "3|2 Blitz",
+        "3 minutes per side plus 2 seconds added each move.",
+        _fischer(3, 2),
+    ),
     TimeControlPreset(
-        "blitz_5_0", "5|0 Blitz", "5 minutes per side, no increment.",
-        _fischer(5, 0)),
+        "blitz_5_0", "5|0 Blitz", "5 minutes per side, no increment.", _fischer(5, 0)
+    ),
     TimeControlPreset(
-        "blitz_5_3", "5|3 Blitz", "5 minutes per side plus 3 seconds added each move.",
-        _fischer(5, 3)),
+        "blitz_5_3",
+        "5|3 Blitz",
+        "5 minutes per side plus 3 seconds added each move.",
+        _fischer(5, 3),
+    ),
     TimeControlPreset(
-        "rapid_10_0", "10|0 Rapid", "10 minutes per side, no increment.",
-        _fischer(10, 0)),
+        "rapid_10_0", "10|0 Rapid", "10 minutes per side, no increment.", _fischer(10, 0)
+    ),
     TimeControlPreset(
-        "rapid_10_5", "10|5 Rapid", "10 minutes per side plus 5 seconds added each move.",
-        _fischer(10, 5)),
+        "rapid_10_5",
+        "10|5 Rapid",
+        "10 minutes per side plus 5 seconds added each move.",
+        _fischer(10, 5),
+    ),
     TimeControlPreset(
-        "rapid_15_10", "15|10 Rapid", "15 minutes per side plus 10 seconds added each move.",
-        _fischer(15, 10)),
+        "rapid_15_10",
+        "15|10 Rapid",
+        "15 minutes per side plus 10 seconds added each move.",
+        _fischer(15, 10),
+    ),
     TimeControlPreset(
-        "classical_30_0", "30|0 Classical", "30 minutes per side, no increment.",
-        _fischer(30, 0)),
+        "classical_30_0", "30|0 Classical", "30 minutes per side, no increment.", _fischer(30, 0)
+    ),
     TimeControlPreset(
-        "classical_30_20", "30|20 Classical",
+        "classical_30_20",
+        "30|20 Classical",
         "30 minutes per side plus 20 seconds added each move.",
-        _fischer(30, 20)),
+        _fischer(30, 20),
+    ),
     TimeControlPreset(
-        "classical_60_30", "60|30 Classical",
+        "classical_60_30",
+        "60|30 Classical",
         "60 minutes per side plus 30 seconds added each move.",
-        _fischer(60, 30)),
+        _fischer(60, 30),
+    ),
     TimeControlPreset(
-        "classical_90_30", "90|30 Classical",
+        "classical_90_30",
+        "90|30 Classical",
         "90 minutes per side plus 30 seconds added each move.",
-        _fischer(90, 30)),
+        _fischer(90, 30),
+    ),
     TimeControlPreset(
-        "delay_5_3_simple", "5 min + 3s Delay",
-        "5 minutes per side; the clock waits 3 seconds each move before counting "
-        "down (US delay).",
-        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3,
-                              delay_mode=DelayMode.SIMPLE)),
+        "delay_5_3_simple",
+        "5 min + 3s Delay",
+        "5 minutes per side; the clock waits 3 seconds each move before counting down (US delay).",
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE),
+    ),
     TimeControlPreset(
-        "delay_5_3_bronstein", "5 min + 3s Bronstein",
+        "delay_5_3_bronstein",
+        "5 min + 3s Bronstein",
         "5 minutes per side; up to 3 seconds of the time used each move is given "
         "back (Bronstein delay).",
-        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3,
-                              delay_mode=DelayMode.BRONSTEIN)),
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN),
+    ),
     TimeControlPreset(
-        "tournament_40_90_30", "40/90 + 30 (Tournament)",
+        "tournament_40_90_30",
+        "40/90 + 30 (Tournament)",
         "40 moves in 90 minutes, then 30 minutes for the rest, with 30 seconds "
         "added each move (FIDE classical).",
-        TimeControl.symmetric((Stage(moves=40, base_seconds=5400, increment_seconds=30),
-                               Stage(moves=0, base_seconds=1800, increment_seconds=30)))),
+        TimeControl.symmetric(
+            (
+                Stage(moves=40, base_seconds=5400, increment_seconds=30),
+                Stage(moves=0, base_seconds=1800, increment_seconds=30),
+            )
+        ),
+    ),
     TimeControlPreset(
-        "tournament_40_120_20_60_30", "40/120, 20/60, 30 (Tournament)",
-        "40 moves in 120 minutes, then 20 moves in 60 minutes, then 30 minutes "
-        "for the rest.",
-        TimeControl.symmetric((Stage(moves=40, base_seconds=7200, increment_seconds=0),
-                               Stage(moves=20, base_seconds=3600, increment_seconds=0),
-                               Stage(moves=0, base_seconds=1800, increment_seconds=0)))),
+        "tournament_40_120_20_60_30",
+        "40/120, 20/60, 30 (Tournament)",
+        "40 moves in 120 minutes, then 20 moves in 60 minutes, then 30 minutes for the rest.",
+        TimeControl.symmetric(
+            (
+                Stage(moves=40, base_seconds=7200, increment_seconds=0),
+                Stage(moves=20, base_seconds=3600, increment_seconds=0),
+                Stage(moves=0, base_seconds=1800, increment_seconds=0),
+            )
+        ),
+    ),
 )
 
 PRESETS = {preset.key: preset for preset in _PRESET_LIST}
@@ -371,18 +420,26 @@ def _custom_time_control(settings) -> TimeControl:
     """Build a TimeControl from the ``tc_custom_*`` settings fields."""
     delay_mode = DelayMode.from_str(getattr(settings, "tc_custom_delay_mode", "none"))
     delay_seconds = int(getattr(settings, "tc_custom_delay_seconds", 0))
-    white = (Stage(moves=0,
-                   base_seconds=int(getattr(settings, "tc_custom_base_seconds", 0)),
-                   increment_seconds=int(getattr(settings, "tc_custom_increment_seconds", 0))),)
+    white = (
+        Stage(
+            moves=0,
+            base_seconds=int(getattr(settings, "tc_custom_base_seconds", 0)),
+            increment_seconds=int(getattr(settings, "tc_custom_increment_seconds", 0)),
+        ),
+    )
     if getattr(settings, "tc_custom_asymmetric", False):
-        black = (Stage(moves=0,
-                       base_seconds=int(getattr(settings, "tc_custom_black_base_seconds", 0)),
-                       increment_seconds=int(
-                           getattr(settings, "tc_custom_black_increment_seconds", 0))),)
+        black = (
+            Stage(
+                moves=0,
+                base_seconds=int(getattr(settings, "tc_custom_black_base_seconds", 0)),
+                increment_seconds=int(getattr(settings, "tc_custom_black_increment_seconds", 0)),
+            ),
+        )
     else:
         black = white
-    return TimeControl(white_stages=white, black_stages=black,
-                       delay_seconds=delay_seconds, delay_mode=delay_mode)
+    return TimeControl(
+        white_stages=white, black_stages=black, delay_seconds=delay_seconds, delay_mode=delay_mode
+    )
 
 
 def build_time_control(settings) -> TimeControl:

@@ -228,7 +228,7 @@ def resolve_label(node: dict, ctx: MenuContext, *, platform: str) -> str:
         if token == "value":  # noqa: S105  # nosec B105 - a template placeholder name, not a credential
             return _display_value(node, ctx)
         if token.startswith(_COMPUTE_PREFIX):
-            return ctx.compute(token[len(_COMPUTE_PREFIX):], node)
+            return ctx.compute(token[len(_COMPUTE_PREFIX) :], node)
         return match.group(0)
 
     return _TOKEN_PATTERN.sub(_replace, template)
@@ -334,6 +334,7 @@ def build_rows(container_id: str, ctx: MenuContext, *, platform: str, catalog) -
         ctx: Platform context supplying values, option sets, and providers.
         platform: ``"board"`` or ``"web"`` (selects board label override).
         catalog: Object exposing ``children(container_id) -> list[node]``.
+
     """
     rows: List[MenuRow] = []
     for child in catalog.children(container_id):
@@ -422,7 +423,9 @@ def dispatch(node: dict, ctx: MenuContext) -> DispatchOutcome:
 
     if node_type == "cycle":
         bind = node["bind"]
-        nxt = _next_option_value(ctx.options(node["optionSet"]), ctx.get(bind["store"], bind["key"]))
+        nxt = _next_option_value(
+            ctx.options(node["optionSet"]), ctx.get(bind["store"], bind["key"])
+        )
         ctx.set(bind["store"], bind["key"], nxt)
         return DispatchOutcome(kind="stay")
 

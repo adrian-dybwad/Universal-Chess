@@ -124,7 +124,7 @@ def test_stored_result_for_a_different_position_is_not_used(hint_setup, monkeypa
     hints = []
     manager.request_hint(chess.Board(), hints.append)
 
-    assert hints == []          # nothing yet -- it waits for this position
+    assert hints == []  # nothing yet -- it waits for this position
     assert handle.play_calls == []
 
 

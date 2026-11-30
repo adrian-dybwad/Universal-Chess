@@ -71,7 +71,7 @@ class WidgetRedHookTests(unittest.TestCase):
     def test_plain_widget_contributes_no_red(self):
         # A widget that does not override render_red must leave the red canvas
         # untouched. Regression: black content would bleed red on the panel.
-        canvas = Image.new('1', (32, 32), 255)
+        canvas = Image.new("1", (32, 32), 255)
         _PlainWidget(0, 0, 16, 16).draw_red_on(canvas, 0, 0)
         self.assertEqual(_count_red(canvas), 0)
 
@@ -79,7 +79,7 @@ class WidgetRedHookTests(unittest.TestCase):
         # An overriding widget paints red only within its own 16x16 area, placed
         # at the canvas offset it is drawn at. Regression in geometry would put
         # red on the wrong squares.
-        canvas = Image.new('1', (32, 32), 255)
+        canvas = Image.new("1", (32, 32), 255)
         _RedWidget(0, 0, 16, 16).draw_red_on(canvas, 8, 8)
         self.assertEqual(_count_red(canvas), 16 * 16)
         # Spot-check the corners of the painted region.
@@ -93,16 +93,16 @@ class WidgetRedHookTests(unittest.TestCase):
         # Compositing must be additive: a not-red area of an upper widget must
         # not overwrite red already placed by a lower widget. Regression: a plain
         # paste (no mask) blanks the lower highlight.
-        canvas = Image.new('1', (32, 32), 255)
-        _RedWidget(0, 0, 16, 16).draw_red_on(canvas, 0, 0)        # lower: red top-left
-        _PlainWidget(0, 0, 32, 32).draw_red_on(canvas, 0, 0)      # upper: no red
+        canvas = Image.new("1", (32, 32), 255)
+        _RedWidget(0, 0, 16, 16).draw_red_on(canvas, 0, 0)  # lower: red top-left
+        _PlainWidget(0, 0, 32, 32).draw_red_on(canvas, 0, 0)  # upper: no red
         self.assertEqual(_count_red(canvas), 16 * 16)
 
     def test_invalidate_cache_clears_red_sprite(self):
         # invalidate_cache must drop the cached red sprite so a changed highlight
         # re-renders. Regression: the previous red lingers after state changes.
         w = _RedWidget(0, 0, 16, 16)
-        canvas = Image.new('1', (16, 16), 255)
+        canvas = Image.new("1", (16, 16), 255)
         w.draw_red_on(canvas, 0, 0)
         self.assertEqual(w.render_red_calls, 1)
         w.draw_red_on(canvas, 0, 0)  # served from cache, no re-render
@@ -118,13 +118,16 @@ class _FakeScheduler:
     def __init__(self):
         self.calls = []
 
-    def submit(self, full=False, immediate=False, image=None, red_image=None,
-               clock_source=False):
-        self.calls.append({
-            "full": full, "immediate": immediate,
-            "image": image, "red_image": red_image,
-            "clock_source": clock_source,
-        })
+    def submit(self, full=False, immediate=False, image=None, red_image=None, clock_source=False):
+        self.calls.append(
+            {
+                "full": full,
+                "immediate": immediate,
+                "image": image,
+                "red_image": red_image,
+                "clock_source": clock_source,
+            }
+        )
         f = Future()
         f.set_result("recorded")
         return f
@@ -162,8 +165,8 @@ class ManagerRedCompositingTests(unittest.TestCase):
         mgr._widgets.append(_RedWidget(0, 0, 16, 16))
         mgr.update()
         call = mgr._scheduler.calls[-1]
-        self.assertIsNotNone(call["image"])          # B/W plane always sent
-        self.assertIsNone(call["red_image"])          # no red plane on mono
+        self.assertIsNotNone(call["image"])  # B/W plane always sent
+        self.assertIsNone(call["red_image"])  # no red plane on mono
 
     def test_three_color_panel_composites_red_plane(self):
         # On a three-color panel the Manager must forward a red snapshot whose

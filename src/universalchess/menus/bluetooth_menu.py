@@ -50,8 +50,7 @@ def show_splash(board, message: str, hold_seconds: float = 0.0) -> None:
     """
     board.display_manager.clear_widgets(addStatusBar=False)
     board.display_manager.add_widget(
-        SplashScreen(board.display_manager.update, message=message,
-                     leave_room_for_status_bar=False)
+        SplashScreen(board.display_manager.update, message=message, leave_room_for_status_bar=False)
     )
     promise = board.display_manager.update(full=True, immediate=True)
     if promise:
@@ -89,11 +88,15 @@ def paired_device_rows(devices: List[dict]) -> List[MenuRow]:
     rows: List[MenuRow] = []
     for dev in devices[:_PAIRED_DEVICE_LIST_LIMIT]:
         name = str(dev.get("name") or dev.get("address") or "")
-        rows.append(MenuRow(key=dev["address"], label=name[:_DEVICE_LABEL_MAX_CHARS],
-                            icon="bluetooth"))
+        rows.append(
+            MenuRow(key=dev["address"], label=name[:_DEVICE_LABEL_MAX_CHARS], icon="bluetooth")
+        )
     if not rows:
-        rows.append(MenuRow(key="__none__", label=t("common.no_devices"), icon="bluetooth",
-                            selectable=False))
+        rows.append(
+            MenuRow(
+                key="__none__", label=t("common.no_devices"), icon="bluetooth", selectable=False
+            )
+        )
     return rows
 
 
@@ -117,12 +120,16 @@ def keyboard_rows(named_devices: List[dict], scanning: bool) -> List[MenuRow]:
     rows: List[MenuRow] = []
     for dev in named_devices[:_KEYBOARD_LIST_LIMIT]:
         name = str(dev.get("name") or "")
-        rows.append(MenuRow(key=dev["address"], label=name[:_DEVICE_LABEL_MAX_CHARS],
-                            icon="bluetooth"))
+        rows.append(
+            MenuRow(key=dev["address"], label=name[:_DEVICE_LABEL_MAX_CHARS], icon="bluetooth")
+        )
     if not rows:
-        rows.append(MenuRow(
-            key="__scanning__" if scanning else "__none__",
-            label=t("common.scanning") if scanning else t("common.no_devices"),
-            icon="bluetooth", selectable=False))
+        rows.append(
+            MenuRow(
+                key="__scanning__" if scanning else "__none__",
+                label=t("common.scanning") if scanning else t("common.no_devices"),
+                icon="bluetooth",
+                selectable=False,
+            )
+        )
     return rows
-

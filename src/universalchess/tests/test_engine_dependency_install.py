@@ -98,9 +98,7 @@ def _record_commands(monkeypatch, manager):
         raise AssertionError(f"build must not proceed past missing deps; ran: {cmd}")
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_monitored)
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.subprocess.run", fake_run
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
     return seen
 
 
@@ -132,15 +130,14 @@ def test_missing_packages_reports_uninstalled(monkeypatch):
     checking the return code, or substring-matching "installed" anywhere), bc would
     wrongly be treated as present and the cryptic build error would return.
     """
+
     def fake_run(cmd, **kwargs):
         pkg = cmd[-1]
         if pkg == "git":
             return _FakeProc(returncode=0, stdout="install ok installed")
         return _FakeProc(returncode=1, stdout="")  # unknown package
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.subprocess.run", fake_run
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
     assert EngineManager._missing_packages(["git", "bc"]) == ["bc"]
 
 
@@ -155,12 +152,11 @@ def test_missing_packages_treats_half_configured_as_missing(monkeypatch):
     How the regression manifests: matching on return code alone (0) would accept a
     half-configured package as installed.
     """
+
     def fake_run(cmd, **kwargs):
         return _FakeProc(returncode=0, stdout="install ok half-configured")
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.subprocess.run", fake_run
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
     assert EngineManager._missing_packages(["foo"]) == ["foo"]
 
 
@@ -260,7 +256,8 @@ def test_helper_refreshes_apt_index_before_installing_deps():
     # whole-text search matches before the real command and inverts the ordering
     # assertion.
     commands = [
-        line for line in ENGINE_DEPS_HELPER.read_text().splitlines()
+        line
+        for line in ENGINE_DEPS_HELPER.read_text().splitlines()
         if not line.lstrip().startswith("#")
     ]
     update_lines = [i for i, line in enumerate(commands) if "apt-get update" in line]
@@ -268,9 +265,7 @@ def test_helper_refreshes_apt_index_before_installing_deps():
 
     assert update_lines, "helper does not refresh the apt index"
     assert install_lines, "helper does not install anything"
-    assert update_lines[0] < install_lines[0], (
-        "the index refresh must precede the install"
-    )
+    assert update_lines[0] < install_lines[0], "the index refresh must precede the install"
 
 
 def test_install_from_source_continues_when_dependencies_present(monkeypatch, tmp_path):
@@ -301,9 +296,7 @@ def test_install_from_source_continues_when_dependencies_present(monkeypatch, tm
             raise RuntimeError("stop after reaching clone")
         return _FakeProc(returncode=0)
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.subprocess.run", fake_run
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
     monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: [])
 
     # The fake clone raises this sentinel to stop the build once the dependency
@@ -338,9 +331,7 @@ def test_install_from_source_aborts_with_friendly_message_on_deferred_restart(
     def fake_run(cmd, **kwargs):
         raise AssertionError(f"apt/clone must not run when a restart is imminent; ran: {cmd}")
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.subprocess.run", fake_run
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
 
     result = manager._install_from_source(engine, lambda *a, **k: None)
 

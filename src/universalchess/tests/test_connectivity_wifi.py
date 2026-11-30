@@ -72,11 +72,7 @@ CONNECTION_LISTING_UUID = (
     "e4d330f6:DISPLAY:bluetooth\n"  # same name, wrong type - must NOT be deleted
 )
 
-CONNECTION_LISTING_NAME = (
-    "preconfigured:802-11-wireless\n"
-    "HomeNet:802-11-wireless\n"
-    "docker0:bridge\n"
-)
+CONNECTION_LISTING_NAME = "preconfigured:802-11-wireless\nHomeNet:802-11-wireless\ndocker0:bridge\n"
 
 # nmcli's terse AP list (`-t -f SSID device wifi list`): one SSID per line, with
 # ":" escaped as "\\:". The blank line is a hidden AP, which nmcli reports with an
@@ -149,15 +145,14 @@ class TestRemoveProfiles(unittest.TestCase):
         """
         mock_run.side_effect = [
             _proc(stdout=CONNECTION_LISTING_UUID),  # listing
-            _proc(returncode=0),                    # delete uuid cd7a1f56
+            _proc(returncode=0),  # delete uuid cd7a1f56
         ]
 
         deleted = wifi.remove_profiles("DISPLAY", MagicMock())
 
         assert deleted == 1
         delete_calls = [
-            c for c in mock_run.call_args_list
-            if c.args[0][: len(FORGET_ARGV)] == FORGET_ARGV
+            c for c in mock_run.call_args_list if c.args[0][: len(FORGET_ARGV)] == FORGET_ARGV
         ]
         assert len(delete_calls) == 1
         assert delete_calls[0].args[0] == [*FORGET_ARGV, "cd7a1f56"]
@@ -187,7 +182,7 @@ class TestSavedNetworks(unittest.TestCase):
         network they are connected through without warning.
         """
         mock_run.side_effect = [
-            _proc(stdout="HomeNet\n"),          # iwgetid -r (active ssid)
+            _proc(stdout="HomeNet\n"),  # iwgetid -r (active ssid)
             _proc(stdout=CONNECTION_LISTING_NAME),  # nmcli connection show
         ]
 
@@ -248,7 +243,9 @@ class TestSavedNetworks(unittest.TestCase):
         ]
         assert wifi.forget_network("DISPLAY", MagicMock()) is True
         assert mock_run.call_args_list[-1].args[0] == [
-            *HELPER_PREFIX, "forget-ssid", "DISPLAY",
+            *HELPER_PREFIX,
+            "forget-ssid",
+            "DISPLAY",
         ]
 
 
@@ -263,8 +260,8 @@ class TestConnectNetwork(unittest.TestCase):
         """
         mock_run.side_effect = [
             _proc(stdout=CONNECTION_LISTING_UUID),  # remove: listing
-            _proc(returncode=0),                    # remove: delete uuid
-            _proc(returncode=0),                    # connect: success
+            _proc(returncode=0),  # remove: delete uuid
+            _proc(returncode=0),  # connect: success
         ]
 
         ok, message = wifi.connect_network("DISPLAY", password="secret", log=MagicMock())
@@ -272,10 +269,8 @@ class TestConnectNetwork(unittest.TestCase):
         assert ok is True
         assert message == "Connected"
         argvs = [c.args[0] for c in mock_run.call_args_list]
-        delete_idx = next(i for i, a in enumerate(argvs)
-                          if a[: len(FORGET_ARGV)] == FORGET_ARGV)
-        connect_idx = next(i for i, a in enumerate(argvs)
-                           if a[: len(CONNECT_ARGV)] == CONNECT_ARGV)
+        delete_idx = next(i for i, a in enumerate(argvs) if a[: len(FORGET_ARGV)] == FORGET_ARGV)
+        connect_idx = next(i for i, a in enumerate(argvs) if a[: len(CONNECT_ARGV)] == CONNECT_ARGV)
         assert delete_idx < connect_idx
 
     @patch("universalchess.connectivity.wifi.subprocess.run")
@@ -324,9 +319,7 @@ class TestConnectNetwork(unittest.TestCase):
         profile. Asserts the "Wrong password" text after the full auto->fallback
         path.
         """
-        mock_run.side_effect = _sequenced_run(
-            _fallback_procs(wpa2_rc=4, wpa2_stderr=SECRETS_ERROR)
-        )
+        mock_run.side_effect = _sequenced_run(_fallback_procs(wpa2_rc=4, wpa2_stderr=SECRETS_ERROR))
 
         ok, message = wifi.connect_network("STARLINK_5G", password="wrongpw", log=MagicMock())
 
@@ -347,7 +340,9 @@ class TestConnectNetwork(unittest.TestCase):
         """
         mock_run.side_effect = [
             _proc(stdout=CONNECTION_LISTING_UUID),  # pre-connect remove: listing
-            _proc(returncode=10, stderr="Error: No network with SSID 'STARLINK_5G' found."),  # auto fails (not auth)
+            _proc(
+                returncode=10, stderr="Error: No network with SSID 'STARLINK_5G' found."
+            ),  # auto fails (not auth)
             _proc(stdout=CONNECTION_LISTING_UUID),  # post-fail remove: listing
         ]
 
@@ -355,8 +350,9 @@ class TestConnectNetwork(unittest.TestCase):
 
         assert ok is False
         assert message == "Connection failed"
-        assert [c for c in mock_run.call_args_list
-                if c.args[0][: len(WPA2_ARGV)] == WPA2_ARGV] == []
+        assert [
+            c for c in mock_run.call_args_list if c.args[0][: len(WPA2_ARGV)] == WPA2_ARGV
+        ] == []
 
     @patch("universalchess.connectivity.wifi.subprocess.run")
     def test_no_password_secrets_failure_does_not_fall_back(self, mock_run):
@@ -381,8 +377,9 @@ class TestConnectNetwork(unittest.TestCase):
 
         assert ok is False
         assert message == "Connection failed"
-        assert [c for c in mock_run.call_args_list
-                if c.args[0][: len(WPA2_ARGV)] == WPA2_ARGV] == []
+        assert [
+            c for c in mock_run.call_args_list if c.args[0][: len(WPA2_ARGV)] == WPA2_ARGV
+        ] == []
 
     def test_format_connect_error_categories(self):
         """key-mgmt and unknown failures map to distinct, non-misleading text.
@@ -390,9 +387,12 @@ class TestConnectNetwork(unittest.TestCase):
         Failure manifestation: a catch-all would hide the password case and make
         a profile fault indistinguishable from an auth failure when debugging.
         """
-        assert wifi.format_connect_error(
-            "Error: 802-11-wireless-security.key-mgmt: property is missing", True
-        ) == "Profile error, try again"
+        assert (
+            wifi.format_connect_error(
+                "Error: 802-11-wireless-security.key-mgmt: property is missing", True
+            )
+            == "Profile error, try again"
+        )
         assert wifi.format_connect_error("Some other failure", True) == "Connection failed"
         # Without a password a "secrets" message is not a user password error.
         assert wifi.format_connect_error("secrets", False) == "Connection failed"

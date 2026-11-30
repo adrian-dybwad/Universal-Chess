@@ -32,7 +32,7 @@ from universalchess.board.system_info import (
 )
 
 
-GIB = 1024 ** 3
+GIB = 1024**3
 
 
 def _fake_source(
@@ -64,7 +64,6 @@ def _fake_source(
 
 
 class TestCollectSystemInfo:
-
     def test_copies_every_field_from_source(self):
         """Each reader's value must land in the matching SystemInfo field.
 
@@ -104,7 +103,6 @@ class TestCollectSystemInfo:
 
 
 class TestToDict:
-
     def test_emits_exact_json_contract(self):
         """``to_dict`` is the web endpoint's payload; its keys/values are a
         contract the React client reads by name.
@@ -136,9 +134,7 @@ class TestToDict:
         Regression manifestation: if ``to_dict`` coerced None to 0, the JSON
         would carry 0 and the UI would display "0 °C" / "0.00 load".
         """
-        info = collect_system_info(
-            _fake_source(cpu_temperature_celsius=None, load_average_1m=None)
-        )
+        info = collect_system_info(_fake_source(cpu_temperature_celsius=None, load_average_1m=None))
 
         payload = info.to_dict()
         assert payload["cpu_temperature_celsius"] is None
@@ -146,7 +142,6 @@ class TestToDict:
 
 
 class TestFormatTemperatureCelsius:
-
     def test_rounds_to_whole_degrees(self):
         """The About screen is narrow; temperature is shown as whole degrees.
 
@@ -165,7 +160,6 @@ class TestFormatTemperatureCelsius:
 
 
 class TestFormatPercent:
-
     def test_rounds_to_whole_percent(self):
         """CPU/memory/disk percentages are shown as whole numbers.
 
@@ -180,16 +174,15 @@ class TestFormatPercent:
 
 
 class TestFormatUptime:
-
     @pytest.mark.parametrize(
         "seconds,expected",
         [
-            (0, "0m"),          # just booted: floor to whole minutes
-            (59, "0m"),         # sub-minute still reads 0m (no rounding up)
-            (90, "1m"),         # 1.5 min floors to 1m
-            (3600, "1h 0m"),    # exactly one hour shows the trailing 0m
-            (3661, "1h 1m"),    # hours + minutes
-            (90061, "1d 1h"),   # >= 1 day switches to day/hour granularity
+            (0, "0m"),  # just booted: floor to whole minutes
+            (59, "0m"),  # sub-minute still reads 0m (no rounding up)
+            (90, "1m"),  # 1.5 min floors to 1m
+            (3600, "1h 0m"),  # exactly one hour shows the trailing 0m
+            (3661, "1h 1m"),  # hours + minutes
+            (90061, "1d 1h"),  # >= 1 day switches to day/hour granularity
             (172800, "2d 0h"),  # exactly two days keeps the trailing 0h
         ],
     )
@@ -205,7 +198,6 @@ class TestFormatUptime:
 
 
 class TestFormatGibibytes:
-
     @pytest.mark.parametrize(
         "num_bytes,expected",
         [

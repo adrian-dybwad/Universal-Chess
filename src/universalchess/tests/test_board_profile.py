@@ -182,7 +182,14 @@ def test_h3_h5_40pin_orangepi_uses_vendor_header_offsets_not_h618(model):
 
 @pytest.mark.parametrize(
     "model",
-    [MODEL_ORANGEPI_5, MODEL_ORANGEPI_5_PLUS, MODEL_ORANGEPI_ZERO, MODEL_ORANGEPI_ZERO3, "Orange Pi 3B", "Orange Pi 800"],
+    [
+        MODEL_ORANGEPI_5,
+        MODEL_ORANGEPI_5_PLUS,
+        MODEL_ORANGEPI_ZERO,
+        MODEL_ORANGEPI_ZERO3,
+        "Orange Pi 3B",
+        "Orange Pi 800",
+    ],
 )
 def test_orangepi_without_a_40pin_map_does_not_use_h618_epaper_offsets(model):
     # Why: Orange Pi 5 is RK3588 (26-pin or a non-Pi 40-pin). Zero / Zero 3

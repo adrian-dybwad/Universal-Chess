@@ -40,12 +40,12 @@ from universalchess.epaper.framework.waveshare.panel_models import PanelDriver
 
 def _bw_image():
     """A full-size B/W frame (content irrelevant to the routing decision)."""
-    return Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+    return Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
 
 
 def _red_image(has_red):
     """A full-size red mask: all not-red (255), or with a red block (0)."""
-    img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+    img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
     if has_red:
         img.paste(0, (0, 0, 16, 16))
     return img
@@ -53,7 +53,7 @@ def _red_image(has_red):
 
 def _red_image_at(box):
     """A full-size red mask with a red block at the given (l, t, r, b) box."""
-    img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+    img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
     img.paste(0, box)
     return img
 
@@ -82,16 +82,16 @@ class _FakeEpd(PanelDriver):
         self.calls.append("Clear")
 
     def display(self, buf, should_abort=None):
-        self.calls.append("display")              # mono full (must NOT run in 3-color)
-        if should_abort and should_abort():       # simulate driver aborting mid-wait
+        self.calls.append("display")  # mono full (must NOT run in 3-color)
+        if should_abort and should_abort():  # simulate driver aborting mid-wait
             raise RefreshInterrupted("newer data")
 
     def DisplayPartial(self, buf):
-        self.calls.append("DisplayPartial")        # fast B/W path
+        self.calls.append("DisplayPartial")  # fast B/W path
 
     def display_color(self, bw, red, should_abort=None):
-        self.calls.append("display_color")         # full tri-color path
-        if should_abort and should_abort():       # simulate driver aborting mid-wait
+        self.calls.append("display_color")  # full tri-color path
+        if should_abort and should_abort():  # simulate driver aborting mid-wait
             raise RefreshInterrupted("newer data")
 
 
@@ -155,8 +155,10 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         i3 = _item(False, _bw_image(), None)
         sched._process_batch([i1, i2, i3])
         self.assertEqual(
-            epd.calls.count("DisplayPartial"), 1,
-            f"burst must collapse to one partial, got calls={epd.calls}")
+            epd.calls.count("DisplayPartial"),
+            1,
+            f"burst must collapse to one partial, got calls={epd.calls}",
+        )
         self.assertEqual(i1[1].result(), "coalesced")
         self.assertEqual(i2[1].result(), "coalesced")
         # The LAST frame is the one actually rendered (not a superseded one).
@@ -167,10 +169,10 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         # full refresh of the final frame, not be lost to coalescing. Regression:
         # the full request is dropped and the transition ghosts over a partial.
         sched, epd = _make_scheduler(three_color=False)
-        i1 = _item(True, _bw_image(), None)   # full requested (e.g. screen change)
+        i1 = _item(True, _bw_image(), None)  # full requested (e.g. screen change)
         i2 = _item(False, _bw_image(), None)
         sched._process_batch([i1, i2])
-        self.assertIn("display", epd.calls)            # mono full path on last frame
+        self.assertIn("display", epd.calls)  # mono full path on last frame
         self.assertNotIn("DisplayPartial", epd.calls)
         self.assertEqual(i1[1].result(), "coalesced")
         self.assertEqual(i2[1].result(), "full")
@@ -192,14 +194,18 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         # no-op and the user cannot get the show-every-frame behavior back.
         epd = _FakeEpd(three_color=False)
         sched = Scheduler(MagicMock(), epd, batch_updates=False)
-        sched._process_batch([
-            _item(False, _bw_image(), None),
-            _item(False, _bw_image(), None),
-            _item(False, _bw_image(), None),
-        ])
+        sched._process_batch(
+            [
+                _item(False, _bw_image(), None),
+                _item(False, _bw_image(), None),
+                _item(False, _bw_image(), None),
+            ]
+        )
         self.assertEqual(
-            epd.calls.count("DisplayPartial"), 3,
-            f"batching off must replay each frame, got calls={epd.calls}")
+            epd.calls.count("DisplayPartial"),
+            3,
+            f"batching off must replay each frame, got calls={epd.calls}",
+        )
 
     def test_batch_updates_defaults_on(self):
         # The option ships ON: a scheduler built without the flag coalesces. This
@@ -207,10 +213,12 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         # default flips to off and every panel regains the lag.
         epd = _FakeEpd(three_color=False)
         sched = Scheduler(MagicMock(), epd)
-        sched._process_batch([
-            _item(False, _bw_image(), None),
-            _item(False, _bw_image(), None),
-        ])
+        sched._process_batch(
+            [
+                _item(False, _bw_image(), None),
+                _item(False, _bw_image(), None),
+            ]
+        )
         self.assertEqual(epd.calls.count("DisplayPartial"), 1)
 
     def test_set_batch_updates_live_toggle(self):
@@ -220,13 +228,11 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         # nothing until reboot.
         sched, epd = _make_scheduler(three_color=False)
         sched.set_batch_updates(False)
-        sched._process_batch([_item(False, _bw_image(), None),
-                              _item(False, _bw_image(), None)])
+        sched._process_batch([_item(False, _bw_image(), None), _item(False, _bw_image(), None)])
         self.assertEqual(epd.calls.count("DisplayPartial"), 2)
         epd.calls.clear()
         sched.set_batch_updates(True)
-        sched._process_batch([_item(False, _bw_image(), None),
-                              _item(False, _bw_image(), None)])
+        sched._process_batch([_item(False, _bw_image(), None), _item(False, _bw_image(), None)])
         self.assertEqual(epd.calls.count("DisplayPartial"), 1)
 
     def test_three_color_always_coalesces_regardless_of_flag(self):
@@ -237,11 +243,13 @@ class MonoBatchCoalesceTests(unittest.TestCase):
         # three-color path and a single move queues several ~14s refreshes.
         epd = _FakeEpd(three_color=True)
         sched = Scheduler(MagicMock(), epd, batch_updates=False)
-        sched._process_batch([
-            _item(False, _bw_image(), _red_image(has_red=False)),
-            _item(False, _bw_image(), _red_image(has_red=False)),
-            _item(False, _bw_image(), _red_image(has_red=True)),
-        ])
+        sched._process_batch(
+            [
+                _item(False, _bw_image(), _red_image(has_red=False)),
+                _item(False, _bw_image(), _red_image(has_red=False)),
+                _item(False, _bw_image(), _red_image(has_red=True)),
+            ]
+        )
         # Still exactly one refresh (the final frame had red -> color path).
         self.assertEqual(epd.calls.count("display_color"), 1)
         self.assertEqual(epd.calls.count("DisplayPartial"), 0)
@@ -283,8 +291,10 @@ class ThreeColorHybridTests(unittest.TestCase):
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=False))])
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=False))])
         self.assertEqual(
-            epd.calls.count("display_color"), 2,
-            f"expected 2 color refreshes (onset + clear), got calls={epd.calls}")
+            epd.calls.count("display_color"),
+            2,
+            f"expected 2 color refreshes (onset + clear), got calls={epd.calls}",
+        )
         self.assertIn("DisplayPartial", epd.calls)
 
 
@@ -306,8 +316,10 @@ class StaticRedRidesPartialTests(unittest.TestCase):
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=True))])
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=True))])
         self.assertEqual(
-            epd.calls.count("display_color"), 1,
-            f"static red must refresh color once, got calls={epd.calls}")
+            epd.calls.count("display_color"),
+            1,
+            f"static red must refresh color once, got calls={epd.calls}",
+        )
         self.assertIn("DisplayPartial", epd.calls)
 
     def test_changed_red_triggers_second_color_refresh(self):
@@ -317,8 +329,10 @@ class StaticRedRidesPartialTests(unittest.TestCase):
         sched._process_batch([_item(False, _bw_image(), _red_image_at((0, 0, 16, 16)))])
         sched._process_batch([_item(False, _bw_image(), _red_image_at((32, 32, 48, 48)))])
         self.assertEqual(
-            epd.calls.count("display_color"), 2,
-            f"changed red must refresh color twice, got calls={epd.calls}")
+            epd.calls.count("display_color"),
+            2,
+            f"changed red must refresh color twice, got calls={epd.calls}",
+        )
         self.assertNotIn("DisplayPartial", epd.calls)
 
 
@@ -348,7 +362,7 @@ class BatchCoalesceTests(unittest.TestCase):
         # If any item in the batch requested a full refresh, the coalesced refresh
         # must be a full color refresh even if the final red plane is empty.
         sched, epd = _make_scheduler(three_color=True)
-        i1 = _item(True, _bw_image(), _red_image(has_red=False))   # full requested
+        i1 = _item(True, _bw_image(), _red_image(has_red=False))  # full requested
         i2 = _item(False, _bw_image(), _red_image(has_red=False))
         sched._process_batch([i1, i2])
         self.assertIn("display_color", epd.calls)
@@ -449,8 +463,9 @@ class InterruptRefreshTests(unittest.TestCase):
         # the future resolves "interrupted" and _force_reinit is armed instead of
         # completing as "color".
         sched, epd = _make_scheduler(three_color=True)
-        sched._queue.put_nowait(_item(False, _bw_image(),
-                                      _red_image(has_red=True), clock_source=True))
+        sched._queue.put_nowait(
+            _item(False, _bw_image(), _red_image(has_red=True), clock_source=True)
+        )
         item = _item(False, _bw_image(), _red_image(has_red=True))
         sched._process_three_color(item[0], item[1], item[2], item[3])
         self.assertEqual(item[1].result(), "color")
@@ -463,8 +478,9 @@ class InterruptRefreshTests(unittest.TestCase):
         # interrupt it so the freshest state wins promptly. Regression (over-broad
         # suppression): a genuine update is ignored and the stale frame completes.
         sched, epd = _make_scheduler(three_color=True)
-        sched._queue.put_nowait(_item(False, _bw_image(),
-                                      _red_image(has_red=True), clock_source=False))
+        sched._queue.put_nowait(
+            _item(False, _bw_image(), _red_image(has_red=True), clock_source=False)
+        )
         item = _item(False, _bw_image(), _red_image(has_red=True))
         sched._process_three_color(item[0], item[1], item[2], item[3])
         self.assertEqual(item[1].result(), "interrupted")
@@ -481,7 +497,7 @@ class InterruptRefreshTests(unittest.TestCase):
         sched._queue.put_nowait(_item(False, _bw_image(), None, clock_source=True))
         self.assertFalse(sched._refresh_should_abort())  # only clock frames
         sched._queue.put_nowait(_item(False, _bw_image(), None, clock_source=False))
-        self.assertTrue(sched._refresh_should_abort())   # a real frame is waiting
+        self.assertTrue(sched._refresh_should_abort())  # a real frame is waiting
 
 
 class MirrorCallbackTests(unittest.TestCase):

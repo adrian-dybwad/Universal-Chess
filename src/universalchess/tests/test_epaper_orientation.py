@@ -41,9 +41,7 @@ from universalchess.epaper.orientation import (
         ("BLACK", "WHITE", EpaperOrientation(False, True)),
     ],
 )
-def test_epaper_orientation_splits_diagram_and_panel_turn(
-    player1_color, seated_color, expect
-):
+def test_epaper_orientation_splits_diagram_and_panel_turn(player1_color, seated_color, expect):
     """Black at the e-paper is not a panel turn; a far-side human is.
 
     Failure: face_far_end tracks Player 1 Color, or board_from_black ignores
@@ -68,9 +66,7 @@ def test_epaper_orientation_splits_diagram_and_panel_turn(
         ("human", "white", "lichess", "white"),
     ],
 )
-def test_seated_human_color_is_the_solo_person_at_the_board(
-    p1_type, p1_color, p2_type, expect
-):
+def test_seated_human_color_is_the_solo_person_at_the_board(p1_type, p1_color, p2_type, expect):
     """One seated slot yields that slot's colour; two or none yield None.
 
     Why: local panel turn uses this. Treating Lichess or Engine as seated

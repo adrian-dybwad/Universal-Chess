@@ -114,10 +114,21 @@ def _compile_command(compiler: str, src, out) -> List[str]:
     ABI. Keep in sync with ``tools/centaur-display-shim/build.sh``.
     """
     return [
-        compiler, "-shared", "-fPIC", "-O2", "-Wall", "-Wextra",
-        "-U_FILE_OFFSET_BITS", "-D_FILE_OFFSET_BITS=32",
-        "-U_TIME_BITS", "-D_TIME_BITS=32",
-        str(src), "-o", str(out), "-ldl", "-lpthread",
+        compiler,
+        "-shared",
+        "-fPIC",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-U_FILE_OFFSET_BITS",
+        "-D_FILE_OFFSET_BITS=32",
+        "-U_TIME_BITS",
+        "-D_TIME_BITS=32",
+        str(src),
+        "-o",
+        str(out),
+        "-ldl",
+        "-lpthread",
     ]
 
 

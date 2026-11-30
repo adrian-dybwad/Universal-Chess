@@ -60,9 +60,7 @@ def _incomplete_for_startup(incomplete: Optional[dict]) -> Optional[dict]:
     return incomplete
 
 
-def choose_resume_target(
-    recorded: Optional[dict], incomplete: Optional[dict]
-) -> Optional[dict]:
+def choose_resume_target(recorded: Optional[dict], incomplete: Optional[dict]) -> Optional[dict]:
     """Pick which game a restart should resume.
 
     Args:
@@ -91,6 +89,7 @@ def choose_resume_target(
     auto-resumed. Home-rank confirm marks the leftover correspondence game
     abandoned; * is not a finished result, so the snapshot used to restore it
     as Human vs Engine. Correspondence continues from the Lichess menu.
+
     """
     recorded = _recorded_for_startup(recorded)
     incomplete = _incomplete_for_startup(incomplete)

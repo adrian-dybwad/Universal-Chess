@@ -1,5 +1,4 @@
-"""
-State module - lightweight observable state objects.
+"""State module - lightweight observable state objects.
 
 State objects hold application data with observer patterns for change notifications.
 """
@@ -12,10 +11,16 @@ from .analysis import AnalysisState, get_analysis
 from .players import PlayersState, get_players_state
 
 __all__ = [
-    'ChessGameState', 'get_chess_game',
-    'ChessClockState', 'get_chess_clock',
-    'ChromecastState', 'get_chromecast',
-    'SystemState', 'get_system',
-    'AnalysisState', 'get_analysis',
-    'PlayersState', 'get_players_state',
+    "AnalysisState",
+    "ChessClockState",
+    "ChessGameState",
+    "ChromecastState",
+    "PlayersState",
+    "SystemState",
+    "get_analysis",
+    "get_chess_clock",
+    "get_chess_game",
+    "get_chromecast",
+    "get_players_state",
+    "get_system",
 ]

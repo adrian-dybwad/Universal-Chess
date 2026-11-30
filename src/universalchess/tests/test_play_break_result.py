@@ -85,7 +85,9 @@ def test_run_menu_loop_returns_on_play_without_invoking_handler():
 
     # show_menu is the boundary to the e-paper widget/selection wait; stub it to
     # deterministically yield the PLAY cancel result.
-    manager.show_menu = lambda entries, initial_index=0, on_index_change=None: MenuSelection.from_key("PLAY")
+    manager.show_menu = lambda entries, initial_index=0, on_index_change=None: (
+        MenuSelection.from_key("PLAY")
+    )
 
     result = manager.run_menu_loop(build_entries, handle_selection)
 

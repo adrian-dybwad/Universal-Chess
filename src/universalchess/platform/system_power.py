@@ -30,6 +30,7 @@ def request_poweroff(os_system: Callable[[str], int] = os.system) -> int:
 
     Returns:
         Return code from the underlying os_system call.
+
     """
     return os_system(POWEROFF_CMD)
 
@@ -42,7 +43,6 @@ def request_reboot(os_system: Callable[[str], int] = os.system) -> int:
 
     Returns:
         Return code from the underlying os_system call.
+
     """
     return os_system(REBOOT_CMD)
-
-

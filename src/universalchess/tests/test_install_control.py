@@ -53,8 +53,7 @@ class _Web:
     long before the install it dispatched has finished.
     """
 
-    def __init__(self, *, accepted=True, message="Installing Reckless",
-                 reply=True, delivered=True):
+    def __init__(self, *, accepted=True, message="Installing Reckless", reply=True, delivered=True):
         self.requests = []
         self._accepted = accepted
         self._message = message
@@ -68,11 +67,13 @@ class _Web:
             # The web process is not running, so the datagram goes nowhere.
             return False
         if self._reply:
-            self.client.deliver_reply({
-                "request_id": data["request_id"],
-                "accepted": self._accepted,
-                "message": self._message,
-            })
+            self.client.deliver_reply(
+                {
+                    "request_id": data["request_id"],
+                    "accepted": self._accepted,
+                    "message": self._message,
+                }
+            )
         return True
 
     @property
@@ -87,9 +88,7 @@ def web():
 
 @pytest.fixture
 def client(web):
-    client = InstallControlClient(
-        send_request=web.send, reply_timeout_seconds=TEST_TIMEOUT_SECONDS
-    )
+    client = InstallControlClient(send_request=web.send, reply_timeout_seconds=TEST_TIMEOUT_SECONDS)
     web.client = client
     return client
 
@@ -115,14 +114,16 @@ class TestRequests:
         assert data["engine"] == ENGINE
         assert data["ref"] == REF
 
-    @pytest.mark.parametrize("call,expected_action", [
-        (lambda c: c.install(ENGINE), "install"),
-        (lambda c: c.stop(), "stop"),
-        (lambda c: c.resume(ENGINE), "resume"),
-        (lambda c: c.discard(ENGINE), "discard"),
-    ])
-    def test_each_action_is_named_on_the_wire(self, client, web, call,
-                                              expected_action):
+    @pytest.mark.parametrize(
+        "call,expected_action",
+        [
+            (lambda c: c.install(ENGINE), "install"),
+            (lambda c: c.stop(), "stop"),
+            (lambda c: c.resume(ENGINE), "resume"),
+            (lambda c: c.discard(ENGINE), "discard"),
+        ],
+    )
+    def test_each_action_is_named_on_the_wire(self, client, web, call, expected_action):
         """Every action the board can take sends its own request.
 
         Why: these four are the whole control surface, and the web dispatches on
@@ -220,11 +221,13 @@ class TestReplies:
         "accepted" from a timed-out request makes the next refusal look like a
         success.
         """
-        client.deliver_reply({
-            "request_id": "not-a-pending-request",
-            "accepted": True,
-            "message": "Installing something else",
-        })
+        client.deliver_reply(
+            {
+                "request_id": "not-a-pending-request",
+                "accepted": True,
+                "message": "Installing something else",
+            }
+        )
 
         # Nothing was waiting, so nothing may have been resolved. The next real
         # request must still get its own answer rather than this stale one.
@@ -267,9 +270,7 @@ class TestReplies:
         timeout before reporting a failure it already knew about.
         """
         web = _Web(delivered=False)
-        client = InstallControlClient(
-            send_request=web.send, reply_timeout_seconds=10.0
-        )
+        client = InstallControlClient(send_request=web.send, reply_timeout_seconds=10.0)
         web.client = client
 
         started = time.monotonic()
@@ -297,11 +298,13 @@ class TestReplies:
         def reply_soon():
             while not web.requests:
                 time.sleep(0.005)
-            client.deliver_reply({
-                "request_id": web.last_request["request_id"],
-                "accepted": True,
-                "message": "Resuming Reckless",
-            })
+            client.deliver_reply(
+                {
+                    "request_id": web.last_request["request_id"],
+                    "accepted": True,
+                    "message": "Resuming Reckless",
+                }
+            )
 
         threading.Thread(target=reply_soon, daemon=True).start()
         result = client.resume(ENGINE)

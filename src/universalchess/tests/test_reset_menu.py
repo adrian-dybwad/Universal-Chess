@@ -8,7 +8,7 @@ settings are reloaded. The confirmation gate itself now lives in the catalog/
 engine and is covered by test_system_menu.
 """
 
-import universalchess.menus.reset_menu as reset_menu
+from universalchess.menus import reset_menu
 from universalchess.menus.reset_menu import reset_all_settings
 
 
@@ -45,7 +45,9 @@ def test_reset_all_settings_clears_three_sections_then_reloads(monkeypatch):
     values), both of which change the recorded order below.
     """
     events = []
-    monkeypatch.setattr(reset_menu, "clear_section", lambda section: events.append(("clear", section)))
+    monkeypatch.setattr(
+        reset_menu, "clear_section", lambda section: events.append(("clear", section))
+    )
 
     reset_all_settings(
         load_game_settings=lambda: events.append(("reload", None)),
@@ -74,6 +76,7 @@ def test_reset_all_settings_beeps_error_and_does_not_raise(monkeypatch):
     How a regression manifests: the exception propagates (no beep recorded, or
     the call raises), crashing the menu/endpoint instead of signalling the error.
     """
+
     def _boom(section):
         raise OSError("disk full")
 

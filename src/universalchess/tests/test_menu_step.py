@@ -39,9 +39,7 @@ SUSPENDED_ROOT_PATH = [("Universal", 0)]
 
 def _claim(pending, session, restore):
     """Claim a step with the token mapper wired to SETTINGS_ENTRY."""
-    return claim_menu_step(
-        pending, session, restore, settings_entry_for_token=SETTINGS_ENTRY.get
-    )
+    return claim_menu_step(pending, session, restore, settings_entry_for_token=SETTINGS_ENTRY.get)
 
 
 @pytest.fixture
@@ -136,9 +134,7 @@ class TestASingleCondition:
         assert _claim(pending, session, restore).action is EXPECTED[name]
 
     @pytest.mark.parametrize("name", CONSUMED_CONDITIONS)
-    def test_a_condition_is_claimed_so_it_fires_once(
-        self, pending, session, restore, name
-    ):
+    def test_a_condition_is_claimed_so_it_fires_once(self, pending, session, restore, name):
         # A condition that survives its own claim re-enters the same screen on every
         # pass: the startup restore would make Settings impossible to back out of.
         ARRANGE[name](pending, session, restore)
@@ -148,9 +144,7 @@ class TestASingleCondition:
         assert _claim(pending, session, restore).action is MenuAction.SHOW_MENU
 
     @pytest.mark.parametrize("name", sorted(PERSISTS_AFTER_CLAIM))
-    def test_the_two_handed_on_conditions_are_left_intact(
-        self, pending, session, restore, name
-    ):
+    def test_the_two_handed_on_conditions_are_left_intact(self, pending, session, restore, name):
         # The deliberate exceptions, asserted rather than left as an accident of the
         # implementation: whoever performs the work reads these, so claiming them
         # here would leave the handler with nothing to act on.
@@ -161,12 +155,8 @@ class TestASingleCondition:
 
 
 class TestPriority:
-    @pytest.mark.parametrize(
-        ("higher", "lower"), list(itertools.combinations(CONDITION_NAMES, 2))
-    )
-    def test_the_higher_ranked_of_any_pair_wins(
-        self, pending, session, restore, higher, lower
-    ):
+    @pytest.mark.parametrize(("higher", "lower"), list(itertools.combinations(CONDITION_NAMES, 2)))
+    def test_the_higher_ranked_of_any_pair_wins(self, pending, session, restore, higher, lower):
         # Requested in the losing order, so a ladder that honours arrival order
         # fails. CONDITIONS is the intended ranking, so this pins all of it.
         ARRANGE[lower](pending, session, restore)
@@ -174,12 +164,8 @@ class TestPriority:
 
         assert _claim(pending, session, restore).action is EXPECTED[higher]
 
-    @pytest.mark.parametrize(
-        ("higher", "lower"), list(itertools.combinations(CONDITION_NAMES, 2))
-    )
-    def test_the_losing_condition_survives(
-        self, pending, session, restore, higher, lower
-    ):
+    @pytest.mark.parametrize(("higher", "lower"), list(itertools.combinations(CONDITION_NAMES, 2)))
+    def test_the_losing_condition_survives(self, pending, session, restore, higher, lower):
         # The half that breaks quietly. Claiming everything while acting on one
         # drops the rest -- a client connecting during the startup restore would
         # never get its game. Checked against the losing condition's own state,
@@ -202,9 +188,7 @@ class TestEnteringAGame:
         assert step.action is MenuAction.ENTER_GAME
         assert step.client_transport == "rfcomm"
 
-    def test_queued_piece_events_are_left_for_the_game_to_receive(
-        self, pending, session, restore
-    ):
+    def test_queued_piece_events_are_left_for_the_game_to_receive(self, pending, session, restore):
         # The events must survive the claim: the game forwards them once its handler
         # is wired, and they are usually the lift half of the user's first move.
         # Draining them here loses that move with no error anywhere.
@@ -246,9 +230,7 @@ class TestTheStartupRestore:
 
         assert restore.settings_submenu is None
 
-    def test_positions_opens_at_the_top_not_the_last_position(
-        self, pending, session, restore
-    ):
+    def test_positions_opens_at_the_top_not_the_last_position(self, pending, session, restore):
         # A startup restore reopens the Positions list itself. Returning to the last
         # position would skip the list and drop the user straight onto a board they
         # did not choose this session.
@@ -261,9 +243,7 @@ class TestTheStartupRestore:
 
 
 class TestTheSuspendedMenuPath:
-    def test_a_settings_path_reopens_the_mapped_submenu(
-        self, pending, session, restore
-    ):
+    def test_a_settings_path_reopens_the_mapped_submenu(self, pending, session, restore):
         # PLAY pressed inside a Settings submenu suspends the game there, so backing
         # out of the game must land in that submenu. The level-1 token is a catalog
         # container id, which only the mapper can turn into a Settings entry.
@@ -287,9 +267,7 @@ class TestTheSuspendedMenuPath:
         assert step.action is MenuAction.OPEN_SETTINGS
         assert step.settings_submenu is None
 
-    def test_an_unmappable_token_opens_the_settings_root(
-        self, pending, session, restore
-    ):
+    def test_an_unmappable_token_opens_the_settings_root(self, pending, session, restore):
         # A container renamed since the path was saved. Falling back to the root is
         # what keeps a stale saved path from blocking entry into Settings entirely.
         session.capture_menu_path([(SETTINGS_MENU_TOKEN, 0), ("removed-container", 1)])
@@ -312,9 +290,7 @@ class TestTheSuspendedMenuPath:
         assert step.at_last_position
         assert step.restore_path == SUSPENDED_POSITIONS_PATH
 
-    def test_a_path_from_elsewhere_just_shows_the_menu(
-        self, pending, session, restore
-    ):
+    def test_a_path_from_elsewhere_just_shows_the_menu(self, pending, session, restore):
         # PLAY pressed at the root captures a path with nothing to reopen. It must
         # still be consumed: left pending it would be re-examined every pass.
         session.capture_menu_path(SUSPENDED_ROOT_PATH)
@@ -331,9 +307,7 @@ class TestTheSuspendedMenuPath:
 
 
 class TestAFinishedPositionGame:
-    def test_it_reopens_positions_at_the_position_played(
-        self, pending, session, restore
-    ):
+    def test_it_reopens_positions_at_the_position_played(self, pending, session, restore):
         # Leaving a position game lands back where the position was chosen rather
         # than at the top of the main menu.
         pending.positions_menu_return.request()
@@ -387,9 +361,7 @@ class TestPlanningTheStartupRestore:
         # No saved path, an empty one, and one rooted somewhere with no screen to
         # reopen. All three reached this code, and indexing the empty one would raise
         # during startup -- before the display exists to report it.
-        restore = plan_startup_restore(
-            path, settings_entry_for_token=SETTINGS_ENTRY.get
-        )
+        restore = plan_startup_restore(path, settings_entry_for_token=SETTINGS_ENTRY.get)
 
         assert not restore.to_settings
         assert not restore.to_positions

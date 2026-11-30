@@ -58,9 +58,7 @@ def section(stdout, header, *following_headers):
 
 def undescribed_section(stdout):
     """Return only the candidates with no changelog commit after them."""
-    return section(
-        stdout, UNDESCRIBED_HEADER, POSSIBLY_DESCRIBED_HEADER, DECLARED_EXEMPT_HEADER
-    )
+    return section(stdout, UNDESCRIBED_HEADER, POSSIBLY_DESCRIBED_HEADER, DECLARED_EXEMPT_HEADER)
 
 
 def declared_exempt_section(stdout):
@@ -78,12 +76,18 @@ class Repo:
         return subprocess.run(  # noqa: S603 - fixed argv, no shell
             [  # noqa: S607
                 "git",
-                "-c", "user.email=tests@example.invalid",
-                "-c", "user.name=Changelog Audit Tests",
-                "-c", "commit.gpgsign=false",
+                "-c",
+                "user.email=tests@example.invalid",
+                "-c",
+                "user.name=Changelog Audit Tests",
+                "-c",
+                "commit.gpgsign=false",
                 *args,
             ],
-            cwd=str(self.path), capture_output=True, text=True, check=check,
+            cwd=str(self.path),
+            capture_output=True,
+            text=True,
+            check=check,
         )
 
     def commit(self, subject, files, body=None):
@@ -107,8 +111,12 @@ class Repo:
     def audit(self, *args):
         return subprocess.run(  # noqa: S603 - test invokes the repo's own script
             ["bash", str(SCRIPT), *args],  # noqa: S607
-            cwd=str(self.path), capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=60, check=False,
+            cwd=str(self.path),
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=60,
+            check=False,
         )
 
 

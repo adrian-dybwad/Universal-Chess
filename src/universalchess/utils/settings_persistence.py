@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 def _get_settings_module():
     """Lazy import of Settings to avoid circular imports."""
     from universalchess.board.settings import Settings
+
     return Settings
 
 
@@ -24,6 +25,7 @@ def load_str(section: str, key: str, default: str = "") -> str:
 
     Returns:
         String value of the setting
+
     """
     Settings = _get_settings_module()
     return Settings.read(section, key, default)
@@ -39,6 +41,7 @@ def load_bool(section: str, key: str, default: bool = True) -> bool:
 
     Returns:
         Boolean value of the setting
+
     """
     Settings = _get_settings_module()
     value = Settings.read(section, key, "true" if default else "false")
@@ -57,6 +60,7 @@ def load_int(section: str, key: str, default: int = 0) -> int:
 
     Returns:
         Integer value of the setting
+
     """
     Settings = _get_settings_module()
     value = Settings.read(section, key, str(default))
@@ -125,10 +129,12 @@ def load_section(section: str, defaults: Dict[str, Any]) -> Dict[str, Any]:
 
     Returns:
         Dict with loaded values (same keys as defaults)
+
     """
     Settings = _get_settings_module()
     raw = Settings.read_section(
-        section, {key: _raw_default(default) for key, default in defaults.items()})
+        section, {key: _raw_default(default) for key, default in defaults.items()}
+    )
     return {key: _coerce(raw[key], default) for key, default in defaults.items()}
 
 
@@ -143,6 +149,7 @@ def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) 
 
     Returns:
         True if saved successfully, False otherwise
+
     """
     try:
         Settings = _get_settings_module()
@@ -151,14 +158,15 @@ def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) 
         else:
             str_value = str(value)
         Settings.write(section, key, str_value)
-        
+
         if broadcast:
             try:
                 from universalchess.services.game_broadcast import broadcast_settings_changed
+
                 broadcast_settings_changed()
             except Exception:  # noqa: S110  # nosec B110 - broadcast is an optional enhancement; a failure must not block the settings write
                 pass  # Broadcast is optional enhancement
-        
+
         return True
     except Exception:
         return False
@@ -172,10 +180,12 @@ def clear_section(section: str) -> bool:
 
     Returns:
         True if cleared successfully, False otherwise
+
     """
     try:
         Settings = _get_settings_module()
         import configparser
+
         config = configparser.ConfigParser()
         config.read(Settings.configfile)
         if config.has_section(section):
@@ -205,6 +215,7 @@ class MenuContext:
         _nav_depth: Current navigation depth (how deep we've navigated during runtime)
         _log: Optional logger for debug output
         _section: Section name for persistence
+
     """
 
     path_stack: List[str] = field(default_factory=list)
@@ -235,6 +246,7 @@ class MenuContext:
         Args:
             menu_name: Name of the menu being entered
             index: Initial selected index in that menu (default 0)
+
         """
         self.path_stack.append(menu_name)
         self.index_stack.append(index)
@@ -245,6 +257,7 @@ class MenuContext:
 
         Returns:
             Tuple of (menu_name, index) that was popped, or (None, 0) if empty
+
         """
         if not self.path_stack:
             return (None, 0)
@@ -258,6 +271,7 @@ class MenuContext:
 
         Args:
             index: New selected index to store
+
         """
         idx = self._nav_depth - 1 if self._nav_depth > 0 else 0
         if idx < len(self.index_stack):
@@ -269,6 +283,7 @@ class MenuContext:
 
         Returns:
             Current level's index, or 0 if at invalid depth
+
         """
         idx = self._nav_depth - 1 if self._nav_depth > 0 else 0
         if idx < len(self.index_stack):
@@ -280,6 +295,7 @@ class MenuContext:
 
         Returns:
             Current menu name, or None if at root
+
         """
         return self.path_stack[-1] if self.path_stack else None
 
@@ -288,6 +304,7 @@ class MenuContext:
 
         Returns:
             Number of menus in the stack (0 = at main menu)
+
         """
         return len(self.path_stack)
 
@@ -296,6 +313,7 @@ class MenuContext:
 
         Returns:
             Path string like "Settings/Players/Player1"
+
         """
         return "/".join(self.path_stack)
 
@@ -304,6 +322,7 @@ class MenuContext:
 
         Returns:
             Indices string like "2:0:1"
+
         """
         return ":".join(str(i) for i in self.index_stack) if self.index_stack else "0"
 
@@ -350,6 +369,7 @@ class MenuContext:
 
         Returns:
             MenuContext with restored path and index stacks
+
         """
         try:
             path = load_str(section, "path", "")
@@ -399,6 +419,7 @@ class MenuContext:
 
         Returns:
             List of (menu_name, index) tuples from root to current position
+
         """
         return list(zip(self.path_stack, self.index_stack))
 
@@ -412,6 +433,7 @@ class MenuContext:
 
         Args:
             path: List of (menu_name, index) tuples from root to target level.
+
         """
         self.path_stack = [name for name, _ in path]
         self.index_stack = [index for _, index in path]
@@ -463,6 +485,7 @@ class MenuContext:
 
         Returns:
             The index to use for initial selection in the submenu
+
         """
         current_depth = self._nav_depth
 
@@ -479,22 +502,21 @@ class MenuContext:
                     f"(depth now {self._nav_depth})"
                 )
             return saved_index
-        else:
-            # Fresh navigation or path diverged - truncate saved state and push new menu
-            self.path_stack = self.path_stack[:current_depth]
-            self.index_stack = self.index_stack[:current_depth]
+        # Fresh navigation or path diverged - truncate saved state and push new menu
+        self.path_stack = self.path_stack[:current_depth]
+        self.index_stack = self.index_stack[:current_depth]
 
-            # Push the new menu
-            self.path_stack.append(menu_name)
-            self.index_stack.append(default_index)
-            self._nav_depth += 1
-            self.save()
-            if self._log:
-                self._log.debug(
-                    f"[MenuContext] Fresh nav to {menu_name} with index {default_index} "
-                    f"(depth now {self._nav_depth})"
-                )
-            return default_index
+        # Push the new menu
+        self.path_stack.append(menu_name)
+        self.index_stack.append(default_index)
+        self._nav_depth += 1
+        self.save()
+        if self._log:
+            self._log.debug(
+                f"[MenuContext] Fresh nav to {menu_name} with index {default_index} "
+                f"(depth now {self._nav_depth})"
+            )
+        return default_index
 
     def leave_menu(self) -> None:
         """Leave the current submenu.

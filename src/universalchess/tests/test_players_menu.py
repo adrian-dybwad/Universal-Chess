@@ -34,7 +34,14 @@ class _FakeMenuManager:
         self._script = list(script)
         self.shown = []
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0, track_selection=True, on_index_change=None):
+    def run_menu_loop(
+        self,
+        build_entries,
+        handle_selection,
+        initial_index=0,
+        track_selection=True,
+        on_index_change=None,
+    ):
         while True:
             self.shown.append(build_entries())
             selection = MenuSelection.from_key(self._script.pop(0))
@@ -88,7 +95,9 @@ def _detail_ctx(state, *, has_color=True, calls=None):
     ctx = BoardMenuContext()
     ctx.register_store("player", player_get, player_set)
     game = {"lichess_rated": False, "lichess_use_dev": False}
-    ctx.register_store("game", lambda key: game[key], lambda key, value: game.__setitem__(key, value))
+    ctx.register_store(
+        "game", lambda key: game[key], lambda key, value: game.__setitem__(key, value)
+    )
     ctx.register_provider(
         "installed_engines",
         lambda: [
@@ -175,7 +184,9 @@ def test_think_time_row_visibility_and_board_label():
     human slot, disappears for an engine slot, or the label shows the raw
     value ("Think\\n5") or the long web label instead of "Think\\n5 sec".
     """
-    engine_rows = {r.node["id"]: r for r in _detail_rows(_player_state(type="engine", think_time=5))}
+    engine_rows = {
+        r.node["id"]: r for r in _detail_rows(_player_state(type="engine", think_time=5))
+    }
     assert engine_rows["field.player.think_time"].label == "Think\n5 sec"
 
     hb_ids = [r.node["id"] for r in _detail_rows(_player_state(type="hand_brain"))]
@@ -210,13 +221,19 @@ def test_hand_brain_shows_mode_row_with_checkbox_icon():
     mode (checked when reverse). How a regression manifests: the mode row is
     missing for hand_brain, or its icon does not track the reverse/normal state.
     """
-    by_id = {r.node["id"]: r for r in _detail_rows(_player_state(type="hand_brain", hand_brain_mode="reverse"))}
+    by_id = {
+        r.node["id"]: r
+        for r in _detail_rows(_player_state(type="hand_brain", hand_brain_mode="reverse"))
+    }
     assert "field.player.hand_brain_mode" in by_id
     mode_row = by_id["field.player.hand_brain_mode"]
     assert mode_row.label == "Reverse"
     assert mode_row.icon == "checkbox_checked"
 
-    normal = {r.node["id"]: r for r in _detail_rows(_player_state(type="hand_brain", hand_brain_mode="normal"))}
+    normal = {
+        r.node["id"]: r
+        for r in _detail_rows(_player_state(type="hand_brain", hand_brain_mode="normal"))
+    }
     assert normal["field.player.hand_brain_mode"].icon == "checkbox_empty"
 
 
@@ -281,7 +298,9 @@ def test_detail_rows_use_board_abbreviations_and_bound_values():
     """
     by_id = {
         r.node["id"]: r
-        for r in _detail_rows(_player_state(type="engine", color="black", engine="maia", elo="1900"))
+        for r in _detail_rows(
+            _player_state(type="engine", color="black", engine="maia", elo="1900")
+        )
     }
     assert by_id["field.player.type"].label == "Type\nEngine"
     assert by_id["field.player.color"].label == "Color\nBlack"
@@ -416,9 +435,7 @@ def test_hand_brain_mode_cycles_between_normal_and_reverse():
     """
     state = _player_state(type="hand_brain", hand_brain_mode="normal")
     # Cycle once (normal -> reverse), again (reverse -> normal), then exit.
-    mm = _FakeMenuManager(
-        ["field.player.hand_brain_mode", "field.player.hand_brain_mode", "BACK"]
-    )
+    mm = _FakeMenuManager(["field.player.hand_brain_mode", "field.player.hand_brain_mode", "BACK"])
     run_engine_menu("settings.player_detail", _detail_ctx(state), mm, catalog=load_catalog())
     assert state["hand_brain_mode"] == "normal"
 
@@ -507,16 +524,16 @@ def _players_ctx(p1, p2, *, calls=None, p1_summary="P1", p2_summary="P2"):
     ctx.register_action("open_accounts", lambda: calls.append("open_accounts") or None)
     ctx.register_action("start_game", lambda: "START_GAME")
     game = {"lichess_use_dev": False, "lichess_rated": False}
-    ctx.register_store(
-        "game", lambda k: game[k], lambda k, v: game.__setitem__(k, v)
-    )
+    ctx.register_store("game", lambda k: game[k], lambda k, v: game.__setitem__(k, v))
     ctx._recorded_calls = calls
     ctx._game = game
     return ctx
 
 
 def _players_rows(p1, p2, **kwargs):
-    return build_rows("settings.players", _players_ctx(p1, p2, **kwargs), platform="board", catalog=load_catalog())
+    return build_rows(
+        "settings.players", _players_ctx(p1, p2, **kwargs), platform="board", catalog=load_catalog()
+    )
 
 
 def test_top_level_lists_two_players_then_start():

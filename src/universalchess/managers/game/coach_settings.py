@@ -28,7 +28,8 @@ No I/O lives here; callers own persistence.
 
 from __future__ import annotations
 
-from typing import Dict, Mapping, Tuple
+from typing import Dict, Tuple
+from collections.abc import Mapping
 
 # Effective field base names. ``coach_base_url`` is only meaningful for agents that
 # have no fixed endpoint (they require a base URL), so it is stored per agent only
@@ -98,7 +99,7 @@ def per_provider_keys() -> Tuple[str, ...]:
 
 def default_namespaced_settings() -> Dict[str, str]:
     """Return all namespaced coach keys defaulted to empty strings."""
-    return {key: "" for key in per_provider_keys()}
+    return dict.fromkeys(per_provider_keys(), "")
 
 
 def migrate_legacy(game: Mapping[str, str]) -> Dict[str, str]:
@@ -183,12 +184,12 @@ def writes_for_effective(provider: str, base: str, value: str) -> Dict[str, str]
 
 __all__ = [
     "API_KEY_BASE",
-    "MODEL_BASE",
     "BASE_URL_BASE",
-    "namespaced_key",
-    "per_provider_keys",
+    "MODEL_BASE",
     "default_namespaced_settings",
     "migrate_legacy",
+    "namespaced_key",
+    "per_provider_keys",
     "resolve_effective",
     "writes_for_effective",
 ]

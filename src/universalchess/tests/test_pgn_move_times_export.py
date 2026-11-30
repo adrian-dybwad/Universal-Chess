@@ -25,7 +25,7 @@ import chess
 import chess.pgn
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -34,7 +34,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -61,7 +61,10 @@ def _seed_game(session, *, moves, time_control):
     from universalchess.db import models
 
     game = models.Game(
-        source="local.py", white="W", black="B", result="*",
+        source="local.py",
+        white="W",
+        black="B",
+        result="*",
         created_at=datetime.datetime(2026, 8, 8, 12, 0, 0),
         time_control=time_control,
     )
@@ -72,11 +75,16 @@ def _seed_game(session, *, moves, time_control):
     board = chess.Board()
     for uci, white_clock, black_clock, duration_ms in moves:
         board.push(chess.Move.from_uci(uci))
-        session.add(models.GameMove(
-            gameid=game.id, move=uci, fen=board.fen(),
-            white_clock=white_clock, black_clock=black_clock,
-            move_duration_ms=duration_ms,
-        ))
+        session.add(
+            models.GameMove(
+                gameid=game.id,
+                move=uci,
+                fen=board.fen(),
+                white_clock=white_clock,
+                black_clock=black_clock,
+                move_duration_ms=duration_ms,
+            )
+        )
     session.commit()
     return game.id
 

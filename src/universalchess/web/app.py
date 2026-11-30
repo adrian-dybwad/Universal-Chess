@@ -27,7 +27,20 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from flask import Flask, render_template, Response, request, redirect, send_file, send_from_directory, abort, stream_with_context, url_for, jsonify, current_app
+from flask import (
+    Flask,
+    render_template,
+    Response,
+    request,
+    redirect,
+    send_file,
+    send_from_directory,
+    abort,
+    stream_with_context,
+    url_for,
+    jsonify,
+    current_app,
+)
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 from universalchess.board import display_settings
@@ -68,6 +81,7 @@ from xml.sax.saxutils import escape  # nosec B406  # nosemgrep: python.lang.secu
 from universalchess.web.piece_svg import (
     get_piece_images,
 )
+
 # Shared with the import service so the upload endpoint, the background worker
 # and the installer all stamp the same Event Log category (Settings > System).
 from universalchess.services.centaur_import.events import format_bytes, log_import_event
@@ -75,6 +89,7 @@ from universalchess.services.centaur_import.events import format_bytes, log_impo
 # Conditionally import crypt (removed in Python 3.13+, may not be available)
 try:
     import crypt
+
     HAS_CRYPT = True
 except ImportError:
     HAS_CRYPT = False
@@ -82,6 +97,7 @@ except ImportError:
 # Conditionally import spwd (removed in Python 3.13+, may not be available)
 try:
     import spwd
+
     HAS_SPWD = True
 except ImportError:
     HAS_SPWD = False
@@ -131,6 +147,7 @@ def _crypt_hash_matches(password, stored_hash, *, crypt_fn=None):
         return False
     return hmac.compare_digest(computed, stored_hash)
 
+
 # Preferred password-auth backend: the PyPI "python-pam" module, whose
 # pam.pam().authenticate(username, password) API is what verify_webdav_authentication
 # relies on. This is required on Python 3.13+ where the crypt/spwd fallbacks below
@@ -144,9 +161,11 @@ def _crypt_hash_matches(password, stored_hash, *, crypt_fn=None):
 HAS_PAM = False
 try:
     import pam
+
     HAS_PAM = True
 except ImportError as e:
     import sys
+
     print(
         f"Warning: python-pam module not available: {e}. "
         "Install it into the venv with: pip install python-pam",
@@ -161,6 +180,7 @@ app = Flask(__name__)
 REACT_APP_DIR = pathlib.Path(__file__).parent.parent / "web" / "react-app"
 REACT_DEV_DIR = pathlib.Path(__file__).parent.parent / "web-app" / "dist"
 
+
 def get_react_app_dir():
     """Get the React app directory, preferring production path."""
     if REACT_APP_DIR.exists():
@@ -168,6 +188,7 @@ def get_react_app_dir():
     if REACT_DEV_DIR.exists():
         return REACT_DEV_DIR
     return None
+
 
 # A year, which is as long as browsers treat a freshness lifetime as meaningful.
 # Paired with ``immutable``: while the entry is fresh the browser does not
@@ -253,6 +274,7 @@ def build_content_security_policy(
 
     Returns:
         The header value.
+
     """
     script_src = ["'self'", "'unsafe-inline'"]
     connect_src = ["'self'", *extra_connect_src]
@@ -262,18 +284,20 @@ def build_content_security_policy(
         connect_src.extend(["blob:", DEEP_ANALYSIS_CDN_ORIGIN])
         worker_src.append("blob:")
 
-    return "; ".join([
-        "default-src 'self'",
-        f"script-src {' '.join(script_src)}",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
-        "font-src 'self' data:",
-        f"connect-src {' '.join(connect_src)}",
-        f"worker-src {' '.join(worker_src)}",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "frame-ancestors 'self'",
-    ])
+    return "; ".join(
+        [
+            "default-src 'self'",
+            f"script-src {' '.join(script_src)}",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "font-src 'self' data:",
+            f"connect-src {' '.join(connect_src)}",
+            f"worker-src {' '.join(worker_src)}",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "frame-ancestors 'self'",
+        ]
+    )
 
 
 # Cached (config mtime, flag) for deep_analysis. The CSP is emitted on every
@@ -328,11 +352,11 @@ def apply_security_headers(response):
     Applied to all responses so API/SSE/media paths are covered too; the CSP
     only constrains document/script execution contexts.
     """
-    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
-    response.headers.setdefault('Referrer-Policy', 'no-referrer')
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault(
-        'Content-Security-Policy',
+        "Content-Security-Policy",
         build_content_security_policy(
             deep_analysis_enabled(),
             extra_connect_src=tls_check_connect_origins(request.host),
@@ -346,7 +370,7 @@ def apply_security_headers(response):
 # fonts). The service worker, the manifest, and the HTML shell keep stable
 # names, so they are not in this list: a year-long cache of those would keep
 # the previous version until the year ended.
-STATIC_ASSET_PREFIXES = ('/assets/',)
+STATIC_ASSET_PREFIXES = ("/assets/",)
 
 # Packaged images keep their filenames. The build appends ``?v=<content hash>``
 # and the browser's cache key includes that query, so a replaced file is a new
@@ -354,34 +378,34 @@ STATIC_ASSET_PREFIXES = ('/assets/',)
 # is immutable. A bare URL still revalidates, and so does anything that is not
 # an image (the SPA shell falls through to these paths when the file is
 # missing). ``/screen.jpg`` is not here: the board rewrites it in place.
-_PACKAGED_IMAGE_PREFIXES = ('/icons/', '/images/')
-_PACKAGED_IMAGE_PATHS = frozenset({'/logo'})
+_PACKAGED_IMAGE_PREFIXES = ("/icons/", "/images/")
+_PACKAGED_IMAGE_PATHS = frozenset({"/logo"})
 
 
 def _is_versioned_packaged_image(path, response):
     """True when this response is a packaged image addressed by its content hash."""
-    if not request.args.get('v'):
+    if not request.args.get("v"):
         return False
     if path not in _PACKAGED_IMAGE_PATHS and not path.startswith(_PACKAGED_IMAGE_PREFIXES):
         return False
-    content_type = response.content_type or ''
-    return content_type.startswith('image/')
+    content_type = response.content_type or ""
+    return content_type.startswith("image/")
 
 
 # Sprite previews are generated, and the sheet id in the path does not change
 # when the file does. The list endpoint puts a hash of that file in ``?v=``.
 # Only a request that carries it is immutable. ``/screen.jpg`` is unrelated.
-_SPRITE_PREVIEW_PATH = re.compile(r'^/api/sprites/[^/]+/image$')
+_SPRITE_PREVIEW_PATH = re.compile(r"^/api/sprites/[^/]+/image$")
 
 
 def _is_versioned_sprite_preview(path, response):
     """True when this response is a sprite preview addressed by its content hash."""
-    if not request.args.get('v'):
+    if not request.args.get("v"):
         return False
     if _SPRITE_PREVIEW_PATH.match(path) is None:
         return False
-    content_type = response.content_type or ''
-    return content_type.startswith('image/')
+    content_type = response.content_type or ""
+    return content_type.startswith("image/")
 
 
 @app.after_request
@@ -405,19 +429,19 @@ def add_cache_headers(response):
         or _is_versioned_packaged_image(path, response)
         or _is_versioned_sprite_preview(path, response)
     ):
-        response.headers['Cache-Control'] = IMMUTABLE_CACHE_CONTROL
+        response.headers["Cache-Control"] = IMMUTABLE_CACHE_CONTROL
         return response
 
     # A view that chose its own policy (the event stream, the video feed) keeps
     # it. send_file's ``no-cache`` on everything else is also left as-is: those
     # names do not change between versions, so the browser may store them but
     # must revalidate (a conditional GET, not a year-long copy).
-    if 'Cache-Control' in response.headers:
+    if "Cache-Control" in response.headers:
         return response
 
     # HTML pages - always revalidate so a new build/SPA shell is picked up.
-    if response.content_type and 'text/html' in response.content_type:
-        response.headers['Cache-Control'] = 'no-cache, must-revalidate'
+    if response.content_type and "text/html" in response.content_type:
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
         return response
 
     # Everything else is dynamic: the JSON API (including the legacy non-/api/
@@ -432,9 +456,9 @@ def add_cache_headers(response):
     # genuinely gone from the DB, so opening it 404'd). Caching is now opt-in for
     # static assets only; a newly added data endpoint is safe by default instead
     # of silently cacheable.
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Pragma'] = 'no-cache'
-    response.headers['Expires'] = '0'
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     return response
 
 
@@ -461,7 +485,8 @@ def add_cache_headers(response):
 _INACTIVITY_RESET_PREFIXES = ("/api/",)
 _INACTIVITY_RESET_EXACT = (
     "/deletegame/",
-    "/uploadengine", "/delengine/",
+    "/uploadengine",
+    "/delengine/",
 )
 _INACTIVITY_RESET_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -473,10 +498,12 @@ def reset_board_inactivity(response):
     if request.method not in _INACTIVITY_RESET_METHODS:
         return response
     path = request.path
-    if any(path.startswith(p) for p in _INACTIVITY_RESET_PREFIXES) or \
-            any(path.startswith(p) for p in _INACTIVITY_RESET_EXACT):
+    if any(path.startswith(p) for p in _INACTIVITY_RESET_PREFIXES) or any(
+        path.startswith(p) for p in _INACTIVITY_RESET_EXACT
+    ):
         try:
             from universalchess.services.game_broadcast import send_board_command
+
             send_board_command("reset_inactivity")
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
@@ -502,24 +529,24 @@ def _internal_error(exception):
 
 
 def verify_webdav_authentication():
-    """
-    Verifies HTTP Basic Authentication for WebDAV requests.
+    """Verifies HTTP Basic Authentication for WebDAV requests.
     Checks that the user is a valid local system user and password is correct.
-    
+
     Returns:
         Tuple (is_authenticated, username) where is_authenticated is True if
         the request has valid credentials for a local system user, username is
         the authenticated username or None.
+
     """
     auth_header = request.headers.get("Authorization", "")
-    
+
     if not auth_header.startswith("Basic "):
         return (False, None)
-    
+
     try:
         # Decode Basic Auth credentials
         encoded_credentials = auth_header[6:]  # Remove "Basic "
-        
+
         # Decode base64
         try:
             decoded_bytes = base64.b64decode(encoded_credentials, validate=True)
@@ -527,39 +554,43 @@ def verify_webdav_authentication():
         except Exception as e:
             app.logger.warning(f"WebDAV auth: Base64 decode failed: {e}")
             return (False, None)
-        
+
         # Split username and password
         if ":" not in decoded_credentials:
-            app.logger.warning(f"WebDAV auth: Invalid credential format")
+            app.logger.warning("WebDAV auth: Invalid credential format")
             return (False, None)
-        
+
         username, password = decoded_credentials.split(":", 1)
         username = username.strip()
         password = password.strip()
-        
+
         if not username:
             return (False, None)
-        
+
         # Detect macOS Finder placeholder credentials and reject early
-        if username.lower().startswith("no user") or (len(username) > 0 and len(password) == 0 and username.lower() in ["", "guest", "anonymous"]):
+        if username.lower().startswith("no user") or (
+            len(username) > 0
+            and len(password) == 0
+            and username.lower() in ["", "guest", "anonymous"]
+        ):
             return (False, None)
-        
+
         # Reject empty passwords for security
         if len(password) == 0:
             return (False, None)
     except Exception as e:
         app.logger.warning(f"WebDAV auth: Failed to decode credentials: {e}")
         return (False, None)
-    
+
     # Verify user exists in system
     try:
         pwd_entry = pwd.getpwnam(username)
     except KeyError:
         return (False, None)
-    
+
     # Verify password using available authentication method
     password_valid = False
-    
+
     # Try PAM authentication first (most reliable on Linux systems)
     if HAS_PAM:
         try:
@@ -568,12 +599,12 @@ def verify_webdav_authentication():
                 password_valid = True
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
-    
+
     # If PAM not available, try crypt-based verification
     if not password_valid:
         try:
             hashed_password = None
-            
+
             # Try shadow password first if available
             if HAS_SPWD:
                 try:
@@ -581,32 +612,34 @@ def verify_webdav_authentication():
                     hashed_password = spwd_entry.sp_pwd
                 except (KeyError, PermissionError, OSError):  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
                     pass
-            
+
             # Fall back to regular password database if shadow not available or accessible
             if hashed_password is None:
                 hashed_password = pwd_entry.pw_passwd
                 # If password hash is 'x', it means password is in shadow file
                 # If spwd is not available, we'll need to use subprocess fallback
-                if hashed_password == 'x':  # noqa: S105  # nosec B105 - shadow-file sentinel 'x' (password lives in /etc/shadow), not a credential
-                    hashed_password = None  # Set to None to skip crypt verification and use subprocess
-            
+                if hashed_password == "x":  # noqa: S105  # nosec B105 - shadow-file sentinel 'x' (password lives in /etc/shadow), not a credential
+                    hashed_password = (
+                        None  # Set to None to skip crypt verification and use subprocess
+                    )
+
             # Only check for empty/disabled passwords if hashed_password is not None
             # (None means we're skipping crypt verification to use subprocess fallback)
             if hashed_password is not None:
                 # Empty password hash means no password set - deny for security
-                if not hashed_password or hashed_password == '*':  # noqa: S105  # nosec B105 - shadow-file sentinel '*' (account disabled), not a credential
+                if not hashed_password or hashed_password == "*":  # noqa: S105  # nosec B105 - shadow-file sentinel '*' (account disabled), not a credential
                     return (False, None)
-            
+
             # Use crypt module if available (and hashed_password is not None).
             # Salt handling and the constant-time comparison live in
             # _crypt_hash_matches, which denies rather than raising.
             if HAS_CRYPT and hashed_password is not None:
                 if _crypt_hash_matches(password, hashed_password):
                     password_valid = True
-        
+
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
-    
+
     # Final fallback: use subprocess to verify via system authentication
     # This is less reliable as su may require TTY
     if not password_valid:
@@ -614,15 +647,15 @@ def verify_webdav_authentication():
         try:
             # Use expect-like approach via subprocess
             proc = subprocess.Popen(  # noqa: S603  # nosec B603 B607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
-                ['su', username, '-c', 'echo SUCCESS'],  # noqa: S607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
+                ["su", username, "-c", "echo SUCCESS"],  # noqa: S607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True
+                text=True,
             )
-            stdout, stderr = proc.communicate(input=password + '\n', timeout=2)
+            stdout, stderr = proc.communicate(input=password + "\n", timeout=2)
             # If authentication succeeded, we should see "SUCCESS" in output
-            if proc.returncode == 0 and 'SUCCESS' in stdout:
+            if proc.returncode == 0 and "SUCCESS" in stdout:
                 password_valid = True
         except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, OSError):  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
@@ -647,86 +680,90 @@ def verify_webdav_authentication():
                             proc.wait()
                 except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
                     pass
-    
+
     if password_valid:
         return (True, username)
-    
+
     return (False, None)
 
+
 def require_webdav_authentication():
-    """
-    Checks if WebDAV request is authenticated. If not, returns 401 response.
-    
+    """Checks if WebDAV request is authenticated. If not, returns 401 response.
+
     Returns:
         Response object with 401 status if not authenticated, None if authenticated
+
     """
     is_authenticated, username = verify_webdav_authentication()
     if not is_authenticated:
-        response = Response('Authentication required', mimetype='text/plain', status=401)
-        response.headers['WWW-Authenticate'] = 'Basic realm="WebDAV"'
+        response = Response("Authentication required", mimetype="text/plain", status=401)
+        response.headers["WWW-Authenticate"] = 'Basic realm="WebDAV"'
         # Add CORS headers if needed for browser-based clients
-        response.headers['Access-Control-Allow-Origin'] = '*'
-        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PROPFIND, MOVE, MKCOL, LOCK, UNLOCK, PROPPATCH'
-        response.headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, Depth'
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Allow-Methods"] = (
+            "GET, POST, PUT, DELETE, OPTIONS, PROPFIND, MOVE, MKCOL, LOCK, UNLOCK, PROPPATCH"
+        )
+        response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, Depth"
         return response
     return None
 
 
 def requires_auth(f):
     """Decorator to require HTTP Basic Auth for API endpoints.
-    
+
     Uses the same authentication mechanism as WebDAV (Linux system users).
     Returns 401 if not authenticated.
-    
+
     Note: Uses 'xBasic' instead of 'Basic' to prevent browser from showing
     its native login dialog. The React app handles authentication UI instead.
     """
     from functools import wraps
-    
+
     @wraps(f)
     def decorated(*args, **kwargs):
         is_authenticated, username = verify_webdav_authentication()
         if not is_authenticated:
             response = Response(
                 json.dumps({"error": "Authentication required"}),
-                mimetype='application/json',
-                status=401
+                mimetype="application/json",
+                status=401,
             )
             # Use 'xBasic' to suppress browser's native auth dialog
             # The frontend React app shows its own LoginDialog instead
-            response.headers['WWW-Authenticate'] = 'xBasic realm="Universal Chess"'
+            response.headers["WWW-Authenticate"] = 'xBasic realm="Universal Chess"'
             return response
         return f(*args, **kwargs)
+
     return decorated
 
 
 def sanitize_path(request_path):
-    """
-    Sanitizes and validates a request path to prevent path traversal attacks.
-    
+    """Sanitizes and validates a request path to prevent path traversal attacks.
+
     Args:
         request_path: The raw path from the request
-        
+
     Returns:
         A tuple (is_valid, sanitized_path) where is_valid is True if the path
         is safe, and sanitized_path is the normalized path.
+
     """
     if not request_path:
         return (False, None)
-    
+
     # Remove newlines and other control characters
     sanitized = request_path.replace("\n", "").replace("\r", "").replace("\t", "")
-    
+
     # Decode URL encoding to detect encoded path traversal attempts
     try:
         sanitized = urllib.parse.unquote(sanitized)
     except Exception:
         return (False, None)
-    
+
     # Check for path traversal attempts before normalization
     if ".." in request_path or ".." in sanitized:
         return (False, None)
-    
+
     # Normalize and contain under the WebDAV base using the shared guard. This
     # avoids pathlib.Path.resolve()/relative_to (not recognized as a path
     # sanitizer by static analysis) in favour of os.path.realpath + startswith.
@@ -741,37 +778,39 @@ def sanitize_path(request_path):
     except Exception:
         return (False, None)
 
+
 def escape_xml(text):
-    """
-    Escapes XML special characters to prevent XML injection attacks.
-    
+    """Escapes XML special characters to prevent XML injection attacks.
+
     Args:
         text: The text to escape
-        
+
     Returns:
         Escaped text safe for XML
+
     """
     if text is None:
         return ""
     return escape(str(text), {"'": "&apos;", '"': "&quot;"})
 
+
 def normalize_path(path):
-    """
-    Normalizes a path by removing trailing slashes.
-    
+    """Normalizes a path by removing trailing slashes.
+
     Args:
         path: The path to normalize
-        
+
     Returns:
         Normalized path
+
     """
     if path != "/" and path[-1:] == "/":
-        return path[:len(path)-1]
+        return path[: len(path) - 1]
     return path
 
+
 def format_date_iso(timestamp):
-    """
-    Formats a Unix timestamp as an ISO 8601 UTC string (``...Z``).
+    """Formats a Unix timestamp as an ISO 8601 UTC string (``...Z``).
 
     Uses ``time.gmtime`` (not ``localtime``) so the ``Z`` designator is
     truthful: the value is UTC. A ``localtime`` value labelled ``Z`` is local
@@ -783,12 +822,13 @@ def format_date_iso(timestamp):
 
     Returns:
         ISO 8601 UTC date string, e.g. ``2026-07-10T01:22:33Z``
+
     """
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(timestamp))
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp))
+
 
 def format_date_rfc(timestamp):
-    """
-    Formats a Unix timestamp as an RFC 1123 date string in GMT.
+    """Formats a Unix timestamp as an RFC 1123 date string in GMT.
 
     HTTP dates must be GMT (RFC 7231); ``time.gmtime`` with a literal ``GMT``
     keeps the value and its label consistent. A ``localtime``/``%Z`` value emits
@@ -800,146 +840,166 @@ def format_date_rfc(timestamp):
 
     Returns:
         RFC 1123 date string, e.g. ``Fri, 10 Jul 2026 01:22:33 GMT``
+
     """
-    return time.strftime('%a, %d %b %Y %H:%M:%S GMT', time.gmtime(timestamp))
+    return time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(timestamp))
+
 
 def build_file_properties_xml(file_path, href_path):
-    """
-    Builds XML properties for a file or directory.
-    
+    """Builds XML properties for a file or directory.
+
     Args:
         file_path: Full filesystem path to the file/directory
         href_path: WebDAV path for href (will be escaped)
-        
+
     Returns:
         XML string with file properties
+
     """
     props = []
-    props.append('<D:response>')
-    props.append('<D:href>' + escape_xml(href_path) + '</D:href>')
-    props.append('<D:propstat>')
-    props.append('<D:prop>')
-    
+    props.append("<D:response>")
+    props.append("<D:href>" + escape_xml(href_path) + "</D:href>")
+    props.append("<D:propstat>")
+    props.append("<D:prop>")
+
     if os.path.isfile(file_path):
-        props.append('<D:getcontentlength>' + str(os.path.getsize(file_path)) + '</D:getcontentlength>')
-    
-    props.append('<D:resourcetype>')
+        props.append(
+            "<D:getcontentlength>" + str(os.path.getsize(file_path)) + "</D:getcontentlength>"
+        )
+
+    props.append("<D:resourcetype>")
     if os.path.isdir(file_path):
-        props.append('<D:collection/>')
-    props.append('</D:resourcetype>')
-    
-    props.append('<D:creationdate>' + format_date_iso(os.path.getctime(file_path)) + '</D:creationdate>')
-    props.append('<D:lastmodified>' + format_date_rfc(os.path.getmtime(file_path)) + '</D:lastmodified>')
-    
-    props.append('</D:prop>')
-    props.append('<D:status>HTTP/1.1 200 OK</D:status>')
-    props.append('</D:propstat>')
-    props.append('</D:response>')
-    
-    return '\n'.join(props)
+        props.append("<D:collection/>")
+    props.append("</D:resourcetype>")
+
+    props.append(
+        "<D:creationdate>" + format_date_iso(os.path.getctime(file_path)) + "</D:creationdate>"
+    )
+    props.append(
+        "<D:lastmodified>" + format_date_rfc(os.path.getmtime(file_path)) + "</D:lastmodified>"
+    )
+
+    props.append("</D:prop>")
+    props.append("<D:status>HTTP/1.1 200 OK</D:status>")
+    props.append("</D:propstat>")
+    props.append("</D:response>")
+
+    return "\n".join(props)
+
 
 def build_collection_properties_xml(href_path, creation_date=None, last_modified=None):
-    """
-    Builds XML properties for a virtual collection (like /PGNs).
-    
+    """Builds XML properties for a virtual collection (like /PGNs).
+
     Args:
         href_path: WebDAV path for href (will be escaped)
         creation_date: Optional creation date string (ISO format)
         last_modified: Optional last modified date string (RFC format)
-        
+
     Returns:
         XML string with collection properties
+
     """
     if creation_date is None:
-        creation_date = '2003-07-01T01:01:00Z'
+        creation_date = "2003-07-01T01:01:00Z"
     if last_modified is None:
-        last_modified = 'Thu, 21 Sep 2023 18:50:14 BST'
-    
+        last_modified = "Thu, 21 Sep 2023 18:50:14 BST"
+
     props = []
-    props.append('<D:response>')
-    props.append('<D:href>' + escape_xml(href_path) + '</D:href>')
-    props.append('<D:propstat>')
-    props.append('<D:prop>')
-    props.append('<D:resourcetype>')
-    props.append('<D:collection/>')
-    props.append('</D:resourcetype>')
-    props.append('<D:creationdate>' + creation_date + '</D:creationdate>')
-    props.append('<D:lastmodified>' + last_modified + '</D:lastmodified>')
-    props.append('</D:prop>')
-    props.append('<D:status>HTTP/1.1 200 OK</D:status>')
-    props.append('</D:propstat>')
-    props.append('</D:response>')
-    
-    return '\n'.join(props)
+    props.append("<D:response>")
+    props.append("<D:href>" + escape_xml(href_path) + "</D:href>")
+    props.append("<D:propstat>")
+    props.append("<D:prop>")
+    props.append("<D:resourcetype>")
+    props.append("<D:collection/>")
+    props.append("</D:resourcetype>")
+    props.append("<D:creationdate>" + creation_date + "</D:creationdate>")
+    props.append("<D:lastmodified>" + last_modified + "</D:lastmodified>")
+    props.append("</D:prop>")
+    props.append("<D:status>HTTP/1.1 200 OK</D:status>")
+    props.append("</D:propstat>")
+    props.append("</D:response>")
+
+    return "\n".join(props)
+
 
 def build_pgn_properties_xml(gameitem, href_base="/PGNs/"):
-    """
-    Builds XML properties for a PGN file entry.
-    
+    """Builds XML properties for a PGN file entry.
+
     Args:
         gameitem: Dictionary with game data (id, source, event, created_at)
         href_base: Base path for href (default "/PGNs/")
-        
+
     Returns:
         XML string with PGN file properties
+
     """
     pgn_name = f"{gameitem['id']}_{gameitem['source']}_{gameitem['event'].replace(' ', '_')}.pgn"
     safe_pgn_name = escape_xml(pgn_name)
     href_path = href_base + safe_pgn_name
-    
+
     # created_at is already an ISO-8601 UTC string (e.g. 2026-07-10T01:22:33+00:00),
     # which is a valid WebDAV creationdate; use it directly. Empty when absent.
     creation_date_iso = gameitem["created_at"]
-    
+
     props = []
-    props.append('<D:response>')
-    props.append('<D:href>' + href_path + '</D:href>')
-    props.append('<D:propstat>')
-    props.append('<D:prop>')
-    props.append('<D:getcontentlength>0</D:getcontentlength>')
-    props.append('<D:resourcetype></D:resourcetype>')
-    props.append('<D:creationdate>' + creation_date_iso + '</D:creationdate>')
-    props.append('<D:lastmodified>' + creation_date_iso + '</D:lastmodified>')
-    props.append('</D:prop>')
-    props.append('<D:status>HTTP/1.1 200 OK</D:status>')
-    props.append('</D:propstat>')
-    props.append('</D:response>')
-    
-    return '\n'.join(props)
+    props.append("<D:response>")
+    props.append("<D:href>" + href_path + "</D:href>")
+    props.append("<D:propstat>")
+    props.append("<D:prop>")
+    props.append("<D:getcontentlength>0</D:getcontentlength>")
+    props.append("<D:resourcetype></D:resourcetype>")
+    props.append("<D:creationdate>" + creation_date_iso + "</D:creationdate>")
+    props.append("<D:lastmodified>" + creation_date_iso + "</D:lastmodified>")
+    props.append("</D:prop>")
+    props.append("<D:status>HTTP/1.1 200 OK</D:status>")
+    props.append("</D:propstat>")
+    props.append("</D:response>")
+
+    return "\n".join(props)
+
 
 def build_multistatus_xml(responses):
-    """
-    Builds a complete WebDAV multistatus XML response.
-    
+    """Builds a complete WebDAV multistatus XML response.
+
     Args:
         responses: List of XML response strings
-        
+
     Returns:
         Complete multistatus XML string
+
     """
     xml = ['<?xml version="1.0" encoding="utf-8" ?><D:multistatus xmlns:D="DAV:">']
     xml.extend(responses)
-    xml.append('</D:multistatus>')
-    return '\n'.join(xml)
+    xml.append("</D:multistatus>")
+    return "\n".join(xml)
+
 
 def get_game_data_from_session(session, game_id):
-    """
-    Retrieves game data from the database session.
-    
+    """Retrieves game data from the database session.
+
     Args:
         session: SQLAlchemy session
         game_id: Game ID to retrieve
-        
+
     Returns:
         Tuple of game data or None if not found
+
     """
     gamedata = session.execute(
-        select(models.Game.created_at, models.Game.source, models.Game.event, 
-               models.Game.site, models.Game.round, models.Game.white, 
-               models.Game.black, models.Game.result, models.Game.id).
-        where(models.Game.id == game_id)
+        select(
+            models.Game.created_at,
+            models.Game.source,
+            models.Game.event,
+            models.Game.site,
+            models.Game.round,
+            models.Game.white,
+            models.Game.black,
+            models.Game.result,
+            models.Game.id,
+        ).where(models.Game.id == game_id)
     ).first()
     return gamedata
+
 
 def _game_status_from_result(result):
     """Classify a game's lifecycle status from its stored PGN result.
@@ -957,14 +1017,14 @@ def _game_status_from_result(result):
 
 
 def build_gameitem_from_gamedata(gamedata):
-    """
-    Builds a gameitem dictionary from database gamedata tuple.
-    
+    """Builds a gameitem dictionary from database gamedata tuple.
+
     Args:
         gamedata: Tuple from database query
-        
+
     Returns:
         Dictionary with game item data
+
     """
     gameitem = {}
     # An integer, not a string: the web client posts these ids back to
@@ -975,8 +1035,7 @@ def build_gameitem_from_gamedata(gamedata):
     # Empty string (not "None") when absent so the UI can omit it cleanly.
     gameitem["created_at"] = to_utc_iso(gamedata[0]) or ""
     src = os.path.basename(str(gamedata[1]))
-    if src.endswith('.py'):
-        src = src[:-3]
+    src = src.removesuffix(".py")
     gameitem["source"] = src
     gameitem["event"] = str(gamedata[2])
     gameitem["site"] = str(gamedata[3])
@@ -992,33 +1051,35 @@ def build_gameitem_from_gamedata(gamedata):
     gameitem["status"] = _game_status_from_result(raw_result)
     return gameitem
 
+
 def join_path(base_path, *parts):
-    """
-    Safely joins path components, handling edge cases.
-    
+    """Safely joins path components, handling edge cases.
+
     Args:
         base_path: Base path (should not end with /)
         *parts: Additional path components
-        
+
     Returns:
         Joined path string
+
     """
     if base_path == "/":
         return "/" + "/".join(str(p) for p in parts if p)
-    else:
-        parts_str = "/".join(str(p) for p in parts if p)
-        if parts_str:
-            return base_path + "/" + parts_str
-        return base_path
+    parts_str = "/".join(str(p) for p in parts if p)
+    if parts_str:
+        return base_path + "/" + parts_str
+    return base_path
+
 
 def get_engine_path():
-    """
-    Gets the engine directory path.
-    
+    """Gets the engine directory path.
+
     Returns:
         Path string to the engines directory
+
     """
     return str(pathlib.Path(__file__).parent.resolve()) + "/../engines/"
+
 
 def resolve_engine_file(filename):
     """Resolve an engine filename to a safe path inside the engines directory.
@@ -1040,33 +1101,35 @@ def resolve_engine_file(filename):
         return None
     return target
 
+
 def extract_game_id_from_path(path):
-    """
-    Extracts game ID from a PGN path string.
-    
+    """Extracts game ID from a PGN path string.
+
     Args:
         path: Path like "/PGNs/123_source_event.pgn"
-        
+
     Returns:
         Game ID as integer if valid, None otherwise
+
     """
     if not path or len(path) < 7:
         return None
     idnum = path[6:]  # Skip "/PGNs/"
-    idnum = idnum[:idnum.find("_")] if "_" in idnum else idnum[:idnum.find(".")]
+    idnum = idnum[: idnum.find("_")] if "_" in idnum else idnum[: idnum.find(".")]
     if idnum.isdigit():
         return int(idnum)
     return None
 
+
 def parse_fen_to_board_string(fen):
-    """
-    Converts FEN notation to a board string representation.
-    
+    """Converts FEN notation to a board string representation.
+
     Args:
         fen: FEN string
-        
+
     Returns:
         Board string with pieces in order
+
     """
     board = fen.replace("/", "")
     # Replace numbers with spaces
@@ -1074,10 +1137,10 @@ def parse_fen_to_board_string(fen):
         board = board.replace(str(num), " " * num)
     return board
 
+
 def paste_chess_piece(image, piece_char, piece_image, x_offset, y_offset, col, row, sqsize):
-    """
-    Pastes a chess piece image onto the board if the piece character matches.
-    
+    """Pastes a chess piece image onto the board if the piece character matches.
+
     Args:
         image: PIL Image to paste onto
         piece_char: Character representing the piece ('r', 'b', 'n', 'q', 'k', 'p', or uppercase)
@@ -1087,31 +1150,37 @@ def paste_chess_piece(image, piece_char, piece_image, x_offset, y_offset, col, r
         col: Column (0-7)
         row: Row (0-7)
         sqsize: Size of each square
+
     """
     x_pos = x_offset + 18 + int(col * sqsize + 1)
     y_pos = y_offset + 16 + int(row * sqsize + 1)
     image.paste(piece_image, (x_pos, y_pos), piece_image)
 
+
 def draw_chess_board(draw, x_offset, y_offset, sqsize):
-    """
-    Draws a chess board background with alternating square colors.
-    
+    """Draws a chess board background with alternating square colors.
+
     Args:
         draw: PIL ImageDraw object
         x_offset: X offset for board position
         y_offset: Y offset for board position
         sqsize: Size of each square
+
     """
     col = 229
     xp = x_offset + 16
     yp = y_offset + 16
-    for r in range(0, 8):
+    for r in range(8):
         if r / 2 == r // 2:
             col = 229
         else:
             col = 178
-        for c in range(0, 8):
-            draw.rectangle([(xp, yp), (xp + sqsize, yp + sqsize)], fill=(col, col, col), outline=(col, col, col))
+        for c in range(8):
+            draw.rectangle(
+                [(xp, yp), (xp + sqsize, yp + sqsize)],
+                fill=(col, col, col),
+                outline=(col, col, col),
+            )
             xp = xp + sqsize
             if col == 178:
                 col = 229
@@ -1120,10 +1189,10 @@ def draw_chess_board(draw, x_offset, y_offset, sqsize):
         yp = yp + sqsize
         xp = x_offset + 16
 
+
 def render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize):
-    """
-    Renders chess pieces onto the board image based on FEN board string.
-    
+    """Renders chess pieces onto the board image based on FEN board string.
+
     Args:
         image: PIL Image to render onto
         curfen: Board string from FEN (64 characters)
@@ -1131,10 +1200,11 @@ def render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
         x_offset: X offset for board position
         y_offset: Y offset for board position
         sqsize: Size of each square
+
     """
     row = 0
     col = 0
-    for r in range(0, 64):
+    for r in range(64):
         item = curfen[r]
         if item in piece_images:
             paste_chess_piece(image, item, piece_images[item], x_offset, y_offset, col, row, sqsize)
@@ -1143,9 +1213,9 @@ def render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
             col = 0
             row = row + 1
 
+
 def build_chess_game_from_id(session, game_id):
-    """
-    Builds a chess.pgn.Game object from a game ID in the database.
+    """Builds a chess.pgn.Game object from a game ID in the database.
 
     The game is rooted at the stored ``start_fen`` (with the ``chess960`` flag),
     not at the standard opening: a Chess960 or "play from here" game replayed
@@ -1167,25 +1237,33 @@ def build_chess_game_from_id(session, game_id):
 
     Returns:
         chess.pgn.Game object or None if not found
+
     """
     gamedata = session.execute(
-        select(models.Game.created_at, models.Game.source, models.Game.event, 
-               models.Game.site, models.Game.round, models.Game.white, 
-               models.Game.black, models.Game.result, models.Game.start_fen,
-               models.Game.chess960, models.Game.time_control).
-        where(models.Game.id == game_id)
+        select(
+            models.Game.created_at,
+            models.Game.source,
+            models.Game.event,
+            models.Game.site,
+            models.Game.round,
+            models.Game.white,
+            models.Game.black,
+            models.Game.result,
+            models.Game.start_fen,
+            models.Game.chess960,
+            models.Game.time_control,
+        ).where(models.Game.id == game_id)
     ).first()
-    
+
     if not gamedata:
         return None
-    
+
     g = chess.pgn.Game()
-    
+
     # Build source name
     src = os.path.basename(str(gamedata[1]))
-    if src.endswith('.py'):
-        src = src[:-3]
-    
+    src = src.removesuffix(".py")
+
     # Set headers. created_at is a naive UTC datetime; emit standard PGN date/time
     # tags in UTC (Date is the PGN YYYY.MM.DD form, plus the explicit UTCDate/
     # UTCTime tags) instead of the raw datetime string. Unknown -> PGN placeholder.
@@ -1203,7 +1281,7 @@ def build_chess_game_from_id(session, game_id):
     g.headers["White"] = str(gamedata[5])
     g.headers["Black"] = str(gamedata[6])
     g.headers["Result"] = str(gamedata[7])
-    
+
     # Clean up None values
     for key in g.headers:
         if g.headers[key] == "None":
@@ -1228,12 +1306,16 @@ def build_chess_game_from_id(session, game_id):
 
     # Get moves in the order they were played
     moves = session.execute(
-        select(models.GameMove.move, models.GameMove.white_clock,
-               models.GameMove.black_clock, models.GameMove.move_duration_ms).
-        where(models.GameMove.gameid == game_id).
-        order_by(models.GameMove.id)
+        select(
+            models.GameMove.move,
+            models.GameMove.white_clock,
+            models.GameMove.black_clock,
+            models.GameMove.move_duration_ms,
+        )
+        .where(models.GameMove.gameid == game_id)
+        .order_by(models.GameMove.id)
     ).all()
-    
+
     # Add moves to game
     # First record is initial position (empty move), subsequent records are actual moves
     node = g
@@ -1252,7 +1334,8 @@ def build_chess_game_from_id(session, game_id):
             # Replaying past this point would compute every later SAN from a
             # position that never occurred. Truncate instead.
             app.logger.warning(
-                "Stopping PGN replay of game %s at illegal move %s", game_id, move_str)
+                "Stopping PGN replay of game %s at illegal move %s", game_id, move_str
+            )
             break
 
         # [%clk] belongs to the side that made this move, so read the remainder
@@ -1262,38 +1345,39 @@ def build_chess_game_from_id(session, game_id):
             clock_seconds = white_clock if board.turn == chess.WHITE else black_clock
 
         node = node.add_variation(move)
-        annotate_node_times(
-            node, clock_seconds=clock_seconds, duration_ms=move_duration_ms)
+        annotate_node_times(node, clock_seconds=clock_seconds, duration_ms=move_duration_ms)
         board.push(move)
 
     return g
 
+
 def get_db_session():
-    """
-    Creates and returns a new database session.
-    
+    """Creates and returns a new database session.
+
     Returns:
         SQLAlchemy session object
+
     """
     Session = sessionmaker(bind=models.engine)
     return Session()
 
+
 def generate_pgn_string(game_id):
-    """
-    Generates a PGN string for a given game ID.
-    
+    """Generates a PGN string for a given game ID.
+
     Args:
         game_id: Game ID to export
-        
+
     Returns:
         PGN string or None if game not found
+
     """
     session = get_db_session()
     try:
         g = build_chess_game_from_id(session, game_id)
         if not g:
             return None
-        
+
         exporter = chess.pgn.StringExporter(headers=True, variations=True, comments=True)
         return g.accept(exporter)
     except Exception:
@@ -1301,24 +1385,27 @@ def generate_pgn_string(game_id):
     finally:
         session.close()
 
+
 @app.before_request
 def handle_preflight():
     # WebDAV methods that require authentication
     webdav_methods = ["PROPFIND", "DELETE", "PUT", "MOVE", "MKCOL", "LOCK", "UNLOCK", "PROPPATCH"]
-    
+
     # OPTIONS method doesn't require auth (needed for WebDAV discovery)
     if request.method == "OPTIONS":
         res = Response()
-        res.headers['Allow'] = 'OPTIONS, GET, HEAD, PROPFIND, DELETE, PUT, MOVE, MKCOL, LOCK, UNLOCK, PROPPATCH'
-        res.headers['DAV'] = "1,2"
+        res.headers["Allow"] = (
+            "OPTIONS, GET, HEAD, PROPFIND, DELETE, PUT, MOVE, MKCOL, LOCK, UNLOCK, PROPPATCH"
+        )
+        res.headers["DAV"] = "1,2"
         return res
-    
+
     # Check authentication for all WebDAV methods except OPTIONS
     if request.method in webdav_methods:
         auth_response = require_webdav_authentication()
         if auth_response:
             return auth_response
-    
+
     # GET method for WebDAV (when User-Agent indicates WebDAV client)
     if request.method == "GET":
         user_agent = request.headers.get("User-Agent", "").lower()
@@ -1333,25 +1420,24 @@ def handle_preflight():
         # Sanitize and validate the path
         is_valid, thispath = sanitize_path(request.path)
         if not is_valid:
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         thispath = normalize_path(thispath)
-        
+
         if thispath == "/":
             responses = []
             # Root directory properties - build as collection with explicit 0 size
             root_props = build_collection_properties_xml(
-                "/", 
+                "/",
                 creation_date=format_date_iso(os.path.getctime(WEBDAV_BASE_PATH)),
-                last_modified=format_date_rfc(os.path.getctime(WEBDAV_BASE_PATH))
+                last_modified=format_date_rfc(os.path.getctime(WEBDAV_BASE_PATH)),
             )
             # Insert getcontentlength after resourcetype
             root_props = root_props.replace(
-                '</D:resourcetype>',
-                '</D:resourcetype>\n<D:getcontentlength>0</D:getcontentlength>'
+                "</D:resourcetype>", "</D:resourcetype>\n<D:getcontentlength>0</D:getcontentlength>"
             )
             responses.append(root_props)
-            
+
             # Depth 1: list contents
             if int(request.headers.get("Depth", 0)) == 1:
                 full_base_dir = safe_under_base(WEBDAV_BASE_PATH, thispath)
@@ -1360,28 +1446,35 @@ def handle_preflight():
                         full_file_path = join_path(WEBDAV_BASE_PATH, fn)
                         href_path = join_path(thispath, fn)
                         responses.append(build_file_properties_xml(full_file_path, href_path))
-                
+
                 # Add virtual PGNs directory
                 responses.append(build_collection_properties_xml("/PGNs"))
-            
+
             xml_response = build_multistatus_xml(responses)
-            return Response(xml_response, mimetype='application/xml', status=207)
-        elif thispath == "/PGNs":
+            return Response(xml_response, mimetype="application/xml", status=207)
+        if thispath == "/PGNs":
             # Return a list of PGN games
             responses = []
             responses.append(build_collection_properties_xml("/PGNs"))
-            
+
             # Depth 1: list PGN files
             if int(request.headers.get("Depth", 0)) == 1:
                 session = get_db_session()
                 try:
                     gamedata = session.execute(
-                        select(models.Game.created_at, models.Game.source, models.Game.event, 
-                               models.Game.site, models.Game.round, models.Game.white, 
-                               models.Game.black, models.Game.result, models.Game.id).
-                        order_by(models.Game.id.desc())
+                        select(
+                            models.Game.created_at,
+                            models.Game.source,
+                            models.Game.event,
+                            models.Game.site,
+                            models.Game.round,
+                            models.Game.white,
+                            models.Game.black,
+                            models.Game.result,
+                            models.Game.id,
+                        ).order_by(models.Game.id.desc())
                     ).all()
-                    
+
                     for x in range(min(100, len(gamedata))):
                         gameitem = build_gameitem_from_gamedata(gamedata[x])
                         responses.append(build_pgn_properties_xml(gameitem))
@@ -1389,56 +1482,56 @@ def handle_preflight():
                     pass
                 finally:
                     session.close()
-            
+
             xml_response = build_multistatus_xml(responses)
-            return Response(xml_response, mimetype='application/xml', status=207)
-        elif thispath.find("/PGNs/") >= 0:
+            return Response(xml_response, mimetype="application/xml", status=207)
+        if thispath.find("/PGNs/") >= 0:
             # A PGN file properties request
             idnum = extract_game_id_from_path(thispath)
-            
+
             if idnum is None:
-                return Response("", mimetype='text/plain', status=404)
+                return Response("", mimetype="text/plain", status=404)
             session = get_db_session()
             try:
                 gamedata = get_game_data_from_session(session, idnum)
                 if not gamedata:
-                    return Response("", mimetype='text/plain', status=404)
-                
+                    return Response("", mimetype="text/plain", status=404)
+
                 gameitem = build_gameitem_from_gamedata(gamedata)
                 responses = [build_pgn_properties_xml(gameitem)]
                 xml_response = build_multistatus_xml(responses)
-                return Response(xml_response, mimetype='application/xml', status=207)
+                return Response(xml_response, mimetype="application/xml", status=207)
             except Exception:
-                return Response("", mimetype='text/plain', status=404)
+                return Response("", mimetype="text/plain", status=404)
             finally:
-                session.close()            
+                session.close()
         else:
             # Regular file or directory
             full_path = safe_under_base(WEBDAV_BASE_PATH, thispath)
             if full_path is None or not os.path.exists(full_path):
-                return Response('', mimetype='application/xml', status=404)
-            
+                return Response("", mimetype="application/xml", status=404)
+
             responses = []
             responses.append(build_file_properties_xml(full_path, thispath))
-            
+
             # Depth 1: list directory contents
             if int(request.headers.get("Depth", 0)) == 1 and os.path.isdir(full_path):
                 for fn in os.listdir(full_path):
                     full_file_path = join_path(full_path, fn)
                     href_path = join_path(thispath, fn)
                     responses.append(build_file_properties_xml(full_file_path, href_path))
-            
+
             xml_response = build_multistatus_xml(responses)
-            return Response(xml_response, mimetype='application/xml', status=207)        
-    
+            return Response(xml_response, mimetype="application/xml", status=207)
+
     if request.method == "DELETE":
         # Deletes file or folder
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid or sanitized_path == "/":
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
         if full_path is None:
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         try:
             if os.path.isfile(full_path):
                 os.remove(full_path)
@@ -1447,92 +1540,95 @@ def handle_preflight():
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
         res = Response()
-        return res   
-    
-    if request.method == "MOVE":     
+        return res
+
+    if request.method == "MOVE":
         # Validate source path
         is_valid_src, sanitized_src = sanitize_path(request.path)
         if not is_valid_src or sanitized_src == "/":
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         # Validate destination path
         destination = request.headers.get("Destination", "")
         if not destination:
-            return Response('', mimetype='application/xml', status=400)
-        
+            return Response("", mimetype="application/xml", status=400)
+
         # Extract path from destination header (format: http://host/path or /path)
         if destination.startswith("http://") or destination.startswith("https://"):
-            destination = destination[destination.find("/", 8):]
+            destination = destination[destination.find("/", 8) :]
         elif not destination.startswith("/"):
             destination = "/" + destination
-        
+
         is_valid_dst, sanitized_dst = sanitize_path(destination)
         if not is_valid_dst or sanitized_dst == "/":
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         full_src = safe_under_base(WEBDAV_BASE_PATH, sanitized_src)
         full_dst = safe_under_base(WEBDAV_BASE_PATH, sanitized_dst)
         if full_src is None or full_dst is None:
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         try:
             os.rename(full_src, full_dst)
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass
-        res = Response(status = 200)
-        return res 
+        res = Response(status=200)
+        return res
 
-    if request.method == "PUT":    
+    if request.method == "PUT":
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid or sanitized_path == "/":
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         # Block writes to PGNs directory
         if sanitized_path.find("/PGNs/") >= 0:
-            return Response('', mimetype='application/xml', status=404)
-        
+            return Response("", mimetype="application/xml", status=404)
+
         full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
         if full_path is None:
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         try:
             # Create parent directories if needed
             os.makedirs(os.path.dirname(full_path), exist_ok=True)
             with open(full_path, "wb") as f:
-                f.write(request.data)  # nosemgrep: python.django.security.injection.request-data-write.request-data-write  # WebDAV PUT body into path already contained by safe_under_base
-            
+                # WebDAV PUT body into a path already contained by safe_under_base.
+                # nosemgrep: python.django.security.injection.request-data-write.request-data-write
+                f.write(request.data)
+
             # NOTE: a DGT Centaur legacy feature used to interpret an uploaded
             # "777.txt" as a list of paths to chmod 0o777. It was removed: nothing
             # in Universal-Chess needs it, and its only effect was to make files
             # world-writable, which hands anyone with brief write access a
             # persistence foothold. A PUT now just stores the file like any other.
         except Exception:
-            return Response('', mimetype='application/xml', status=500)
-        
-        res = Response(status = 201)
-        return res         
-    
+            return Response("", mimetype="application/xml", status=500)
+
+        res = Response(status=201)
+        return res
+
     if request.method == "MKCOL":
         # Makes a folder
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid or sanitized_path == "/":
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
         if full_path is None:
-            return Response('', mimetype='application/xml', status=403)
+            return Response("", mimetype="application/xml", status=403)
         try:
             os.makedirs(full_path, exist_ok=True)
         except Exception:
-            return Response('', mimetype='application/xml', status=500)
+            return Response("", mimetype="application/xml", status=500)
         res = Response()
-        return res  
-    
+        return res
+
     if request.method == "LOCK":
         # Validate path
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid:
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         # Extract lock data from request
         s = str(request.data)
+
         def extract_xml_tag(content, tag):
             start_tag = "<D:" + tag + ">"
             end_tag = "</D:" + tag + ">"
@@ -1544,92 +1640,96 @@ def handle_preflight():
             if end_idx < 0:
                 return ""
             return content[start_idx:end_idx]
-        
+
         locktype = escape_xml(extract_xml_tag(s, "locktype"))
         lockscope = escape_xml(extract_xml_tag(s, "lockscope"))
         lockowner = escape_xml(extract_xml_tag(s, "owner"))
         safe_path = escape_xml(sanitized_path)
-        
+
         # Build lock response XML
         lock_response = []
-        lock_response.append('<D:response>')
-        lock_response.append('<D:href>' + safe_path + '</D:href>')  # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format,python.flask.security.injection.raw-html-concat.raw-html-format  # safe_path is escape_xml(sanitized_path); WebDAV XML not HTML
-        lock_response.append('<D:propstat>')
-        lock_response.append('<D:prop>')
-        lock_response.append('<D:lockdiscovery>')
-        lock_response.append('<D:activelock>')
+        lock_response.append("<D:response>")
+        # safe_path is escape_xml(sanitized_path); this is WebDAV XML, not HTML.
+        # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format,python.flask.security.injection.raw-html-concat.raw-html-format
+        lock_response.append("<D:href>" + safe_path + "</D:href>")
+        lock_response.append("<D:propstat>")
+        lock_response.append("<D:prop>")
+        lock_response.append("<D:lockdiscovery>")
+        lock_response.append("<D:activelock>")
         lock_response.append(locktype)
         lock_response.append(lockscope)
-        lock_response.append('<D:depth>Infinity</D:depth>')
+        lock_response.append("<D:depth>Infinity</D:depth>")
         lock_response.append(lockowner)
-        lock_response.append('<D:timeout>Second-3600</D:timeout>')
-        lock_response.append('<D:locktoken>')
-        lock_response.append('<D:href>opaquelocktoken:e71d4fae-5dec-22d6-fea5-00a0c91e6be4</D:href>')
-        lock_response.append('</D:locktoken>')
-        lock_response.append('</D:activelock>')
-        lock_response.append('</D:lockdiscovery>')
-        lock_response.append('</D:prop>')
-        lock_response.append('<D:status>HTTP/1.1 200 OK</D:status>')
-        lock_response.append('</D:propstat>')
-        lock_response.append('</D:response>')
-        
-        xml_response = build_multistatus_xml(['\n'.join(lock_response)])
-        return Response(xml_response, mimetype='application/xml', status=207)
-    
-    if request.method == "UNLOCK":        
-        return Response("", mimetype='text/html', status=204)     
-    
+        lock_response.append("<D:timeout>Second-3600</D:timeout>")
+        lock_response.append("<D:locktoken>")
+        lock_response.append(
+            "<D:href>opaquelocktoken:e71d4fae-5dec-22d6-fea5-00a0c91e6be4</D:href>"
+        )
+        lock_response.append("</D:locktoken>")
+        lock_response.append("</D:activelock>")
+        lock_response.append("</D:lockdiscovery>")
+        lock_response.append("</D:prop>")
+        lock_response.append("<D:status>HTTP/1.1 200 OK</D:status>")
+        lock_response.append("</D:propstat>")
+        lock_response.append("</D:response>")
+
+        xml_response = build_multistatus_xml(["\n".join(lock_response)])
+        return Response(xml_response, mimetype="application/xml", status=207)
+
+    if request.method == "UNLOCK":
+        return Response("", mimetype="text/html", status=204)
+
     if request.method == "PROPPATCH":
         # Validate path
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid:
-            return Response('', mimetype='application/xml', status=403)
-        
+            return Response("", mimetype="application/xml", status=403)
+
         # Build simple success response
         prop_response = []
-        prop_response.append('<D:response>')
-        prop_response.append('<D:href>' + escape_xml(sanitized_path) + '</D:href>')  # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format,python.flask.security.injection.raw-html-concat.raw-html-format  # escape_xml applied; WebDAV XML not HTML
-        prop_response.append('<D:propstat>')
-        prop_response.append('<D:status>HTTP/1.1 200 OK</D:status>')
-        prop_response.append('</D:propstat>')
-        prop_response.append('</D:response>')
-        
-        xml_response = build_multistatus_xml(['\n'.join(prop_response)])
-        return Response(xml_response, mimetype='application/xml', status=207)        
+        prop_response.append("<D:response>")
+        # escape_xml is applied; this is WebDAV XML, not HTML.
+        # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format,python.flask.security.injection.raw-html-concat.raw-html-format
+        prop_response.append("<D:href>" + escape_xml(sanitized_path) + "</D:href>")
+        prop_response.append("<D:propstat>")
+        prop_response.append("<D:status>HTTP/1.1 200 OK</D:status>")
+        prop_response.append("</D:propstat>")
+        prop_response.append("</D:response>")
 
-    if request.method == "GET":       
+        xml_response = build_multistatus_xml(["\n".join(prop_response)])
+        return Response(xml_response, mimetype="application/xml", status=207)
+
+    if request.method == "GET":
         # a webdav request
         is_valid, sanitized_path = sanitize_path(request.path)
         if not is_valid:
-            return Response("", mimetype='text/plain', status=403)
-        
+            return Response("", mimetype="text/plain", status=403)
+
         if sanitized_path.find("/PGNs/") >= 0 and sanitized_path != "/PGNs/desktop.ini":
             # PGN file
             game_id = extract_game_id_from_path(sanitized_path)
             if game_id is None:
-                return Response("", mimetype='text/plain', status=404)
-            
+                return Response("", mimetype="text/plain", status=404)
+
             pgn_string = generate_pgn_string(game_id)
             if pgn_string is None:
-                return Response("", mimetype='text/plain', status=404)
-            
-            return Response(pgn_string, mimetype='application/xml', status=207)
-        else:
-            user_agent = request.headers.get("User-Agent", "").lower()
-            if user_agent.find("webdav") >= 0 or user_agent.find("cyberduck") >= 0:
-                full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
-                if full_path is None:
-                    return Response("", mimetype='text/plain', status=403)
-                try:
-                    if os.path.isfile(full_path):
-                        with open(full_path, "rb") as f:
-                            contents = f.read()
-                        resp = Response(contents, mimetype='application/binary', status=200)   
-                        return resp
-                    else:
-                        return Response("", mimetype='text/plain', status=404)
-                except Exception:
-                    return Response("", mimetype='text/plain', status=500)          
+                return Response("", mimetype="text/plain", status=404)
+
+            return Response(pgn_string, mimetype="application/xml", status=207)
+        user_agent = request.headers.get("User-Agent", "").lower()
+        if user_agent.find("webdav") >= 0 or user_agent.find("cyberduck") >= 0:
+            full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
+            if full_path is None:
+                return Response("", mimetype="text/plain", status=403)
+            try:
+                if os.path.isfile(full_path):
+                    with open(full_path, "rb") as f:
+                        contents = f.read()
+                    resp = Response(contents, mimetype="application/binary", status=200)
+                    return resp
+                return Response("", mimetype="text/plain", status=404)
+            except Exception:
+                return Response("", mimetype="text/plain", status=500)
 
 
 @app.route("/", methods=["GET"])
@@ -1692,6 +1792,7 @@ def react_service_worker():
 def fen():
     return get_current_placement()
 
+
 @app.route("/deletegame/<gameid>", methods=["POST"])
 @requires_auth
 def deletegame(gameid):
@@ -1742,20 +1843,29 @@ def api_games_bulk_delete():
         session.close()
     return jsonify({"success": True, "deleted": deleted})
 
+
 @app.route("/getgames/<page>")
 def getGames(page):
     # Return batches of 10 games by listing games in reverse order
     session = get_db_session()
     try:
         gamedata = session.execute(
-            select(models.Game.created_at, models.Game.source, models.Game.event, models.Game.site, models.Game.round,
-                   models.Game.white, models.Game.black, models.Game.result, models.Game.id).
-                order_by(models.Game.id.desc())
+            select(
+                models.Game.created_at,
+                models.Game.source,
+                models.Game.event,
+                models.Game.site,
+                models.Game.round,
+                models.Game.white,
+                models.Game.black,
+                models.Game.result,
+                models.Game.id,
+            ).order_by(models.Game.id.desc())
         ).all()
         t = (int(page) * 10) - 10
         games = {}
         try:
-            for x in range(0, 10):
+            for x in range(10):
                 if x + t < len(gamedata):
                     gameitem = build_gameitem_from_gamedata(gamedata[x + t])
                     games[x] = gameitem
@@ -1781,15 +1891,23 @@ def api_games_list():
     session = get_db_session()
     try:
         gamedata = session.execute(
-            select(models.Game.created_at, models.Game.source, models.Game.event,
-                   models.Game.site, models.Game.round, models.Game.white,
-                   models.Game.black, models.Game.result, models.Game.id).
-            order_by(models.Game.id.desc())
+            select(
+                models.Game.created_at,
+                models.Game.source,
+                models.Game.event,
+                models.Game.site,
+                models.Game.round,
+                models.Game.white,
+                models.Game.black,
+                models.Game.result,
+                models.Game.id,
+            ).order_by(models.Game.id.desc())
         ).all()
         games = [build_gameitem_from_gamedata(row) for row in gamedata]
         return jsonify({"games": games})
     finally:
         session.close()
+
 
 @app.route("/engines")
 def engines():
@@ -1801,11 +1919,12 @@ def engines():
         files[x] = str(f)
     return jsonify(files)
 
-@app.route("/uploadengine", methods=['POST'])
+
+@app.route("/uploadengine", methods=["POST"])
 @requires_auth
 def uploadengine():
-    file = request.files.get('file')
-    if file is None or file.filename == '':
+    file = request.files.get("file")
+    if file is None or file.filename == "":
         abort(400)
     target = resolve_engine_file(file.filename)
     if target is None:
@@ -1817,6 +1936,7 @@ def uploadengine():
     os.chmod(str(target), 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions  # engine needs the exec bit; 0o755 is least-permissive; path contained by safe_under_base
     return "ok"
 
+
 @app.route("/delengine/<enginename>", methods=["POST"])
 @requires_auth
 def delengine(enginename):
@@ -1825,6 +1945,7 @@ def delengine(enginename):
         abort(404)
     os.remove(str(target))
     return "ok"
+
 
 @app.route("/getpgn/<gameid>")
 def makePGN(gameid):
@@ -1890,10 +2011,15 @@ def api_game_positions(gameid):
         board = chess.Board(start_fen, chess960=chess960)
         initial_eval = initial_row[2] if initial_row is not None else None
         initial_best = initial_row[3] if initial_row is not None else None
-        positions = [{
-            "fen": board.fen(), "san": None, "uci": None,
-            "eval": initial_eval, "best_move": initial_best,
-        }]
+        positions = [
+            {
+                "fen": board.fen(),
+                "san": None,
+                "uci": None,
+                "eval": initial_eval,
+                "best_move": initial_best,
+            }
+        ]
         for move_uci, stored_fen, eval_score, best_move in played:
             try:
                 move = chess.Move.from_uci(move_uci)
@@ -1909,19 +2035,19 @@ def api_game_positions(gameid):
             except (ValueError, AssertionError):
                 san = move_uci
             board.push(move)
-            positions.append({
-                "fen": stored_fen or board.fen(),
-                "san": san,
-                "uci": move_uci,
-                # NULL stays NULL: an unanalysed ply must draw a gap in the
-                # chart, not a point at 0.0 (a real "dead equal" evaluation).
-                "eval": eval_score,
-                "best_move": best_move,
-            })
+            positions.append(
+                {
+                    "fen": stored_fen or board.fen(),
+                    "san": san,
+                    "uci": move_uci,
+                    # NULL stays NULL: an unanalysed ply must draw a gap in the
+                    # chart, not a point at 0.0 (a real "dead equal" evaluation).
+                    "eval": eval_score,
+                    "best_move": best_move,
+                }
+            )
 
-        return jsonify(
-            {"chess960": chess960, "start_fen": start_fen, "positions": positions}
-        )
+        return jsonify({"chess960": chess960, "start_fen": start_fen, "positions": positions})
     finally:
         session.close()
 
@@ -1936,11 +2062,11 @@ def logo_image():
     """
     png_path = get_resource_path("knight_logo.png")
     if os.path.exists(png_path):
-        return send_file(png_path, mimetype='image/png')
+        return send_file(png_path, mimetype="image/png")
     bmp_path = get_resource_path("knight_logo.bmp")
     if os.path.exists(bmp_path):
-        return send_file(bmp_path, mimetype='image/bmp')
-    return redirect(url_for('static', filename='icons/icon.svg'))
+        return send_file(bmp_path, mimetype="image/bmp")
+    return redirect(url_for("static", filename="icons/icon.svg"))
 
 
 # Piece images are generated from SVGs on-demand (lazy-loaded and cached)
@@ -1950,9 +2076,10 @@ _piece_images: dict[str, Image.Image] | None = None
 
 def _get_piece_images() -> dict[str, Image.Image]:
     """Lazy-load piece images from SVG generation.
-    
+
     Returns:
         Dictionary mapping FEN piece characters to PIL Images.
+
     """
     global _piece_images
     if _piece_images is None:
@@ -2179,9 +2306,19 @@ def _render_classic_cast_frame(curfen, piece_images):
 
     image = Image.new(mode="RGB", size=(1920, 1080), color=(255, 255, 255))
     draw = ImageDraw.Draw(image)
-    draw.rectangle([(x_offset, 0), (x_offset + 1329 - 100, 1080)], fill=(33, 33, 33), outline=(33, 33, 33))
-    draw.rectangle([(x_offset + 9, 9), (x_offset + 1220 - 149, 1071)], fill=(225, 225, 225), outline=(225, 225, 225))
-    draw.rectangle([(x_offset + 12, 12), (x_offset + 1216 - 149, 1067)], fill=(33, 33, 33), outline=(33, 33, 33))
+    draw.rectangle(
+        [(x_offset, 0), (x_offset + 1329 - 100, 1080)], fill=(33, 33, 33), outline=(33, 33, 33)
+    )
+    draw.rectangle(
+        [(x_offset + 9, 9), (x_offset + 1220 - 149, 1071)],
+        fill=(225, 225, 225),
+        outline=(225, 225, 225),
+    )
+    draw.rectangle(
+        [(x_offset + 12, 12), (x_offset + 1216 - 149, 1067)],
+        fill=(33, 33, 33),
+        outline=(33, 33, 33),
+    )
 
     draw_chess_board(draw, x_offset, 0, sqsize)
     render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
@@ -2230,10 +2367,12 @@ def _render_encoded_frame(source, curfen, piece_images, dimensions):
 
 def _build_multipart_frame(jpeg: bytes) -> bytes:
     """Wrap encoded JPEG bytes as one multipart/x-mixed-replace part."""
-    return (b'--frame\r\n'
-            b'Content-Type: image/jpeg\r\n'
-            b'Content-Length: ' + f"{len(jpeg)}".encode() + b'\r\n'
-            b'\r\n' + jpeg + b'\r\n')
+    return (
+        b"--frame\r\n"
+        b"Content-Type: image/jpeg\r\n"
+        b"Content-Length: " + f"{len(jpeg)}".encode() + b"\r\n"
+        b"\r\n" + jpeg + b"\r\n"
+    )
 
 
 def generateVideoFrame(source="classic", dimensions=(VIDEO_NATIVE_WIDTH, VIDEO_NATIVE_HEIGHT)):
@@ -2259,9 +2398,7 @@ def generateVideoFrame(source="classic", dimensions=(VIDEO_NATIVE_WIDTH, VIDEO_N
         loop_started = time.monotonic()
         curfen = parse_fen_to_board_string(get_current_fen())
         fingerprint = _video_frame_fingerprint(source, curfen)
-        render = functools.partial(
-            _render_encoded_frame, source, curfen, piece_images, dimensions
-        )
+        render = functools.partial(_render_encoded_frame, source, curfen, piece_images, dimensions)
         jpeg, rendered = _video_frame_cache.get(key, fingerprint, render)
 
         now = time.monotonic()
@@ -2273,6 +2410,7 @@ def generateVideoFrame(source="classic", dimensions=(VIDEO_NATIVE_WIDTH, VIDEO_N
         remaining = VIDEO_POLL_INTERVAL_SECONDS - elapsed
         if remaining > 0:
             time.sleep(remaining)
+
 
 # Buttons the interactive board-control page may press. Mirrors
 # board.INJECTABLE_KEYS but kept local so the web process validates names without
@@ -2288,18 +2426,18 @@ _REMOTE_KEYS = frozenset({"BACK", "TICK", "UP", "DOWN", "HELP", "PLAY"})
 _UCI_MOVE_RE = re.compile(r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 
-@app.route('/video')
+@app.route("/video")
 def video_feed():
     source = _selected_chromecast_video_source()
     dimensions = _video_target_dimensions(request.args.get("w"))
     return Response(
         stream_with_context(generateVideoFrame(source, dimensions)),
-        mimetype='multipart/x-mixed-replace; boundary=frame',
+        mimetype="multipart/x-mixed-replace; boundary=frame",
         headers={
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Pragma': 'no-cache',
-            'Expires': '0',
-            'X-Accel-Buffering': 'no',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+            "X-Accel-Buffering": "no",
         },
     )
 
@@ -2322,7 +2460,7 @@ def _read_epaper_snapshot_bytes():
     return data
 
 
-@app.route('/screen.jpg')
+@app.route("/screen.jpg")
 def screen_snapshot():
     """Return the board's current e-paper snapshot as a single JPEG.
 
@@ -2343,11 +2481,11 @@ def screen_snapshot():
         abort(503)
     return Response(
         data,
-        mimetype='image/jpeg',
+        mimetype="image/jpeg",
         headers={
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Pragma': 'no-cache',
-            'Expires': '0',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
         },
     )
 
@@ -2413,6 +2551,7 @@ def api_board_move():
     except Exception as e:
         return _internal_error(e)
 
+
 def fenToImage(fen):
     global logo
     piece_images = _get_piece_images()
@@ -2422,16 +2561,17 @@ def fenToImage(fen):
     draw.rectangle([(0, 0), (1329 - 100, 1080)], fill=(33, 33, 33), outline=(33, 33, 33))
     draw.rectangle([(9, 9), (1220 - 149, 1071)], fill=(225, 225, 225), outline=(225, 225, 225))
     draw.rectangle([(12, 12), (1216 - 149, 1067)], fill=(33, 33, 33), outline=(33, 33, 33))
-    
+
     x_offset = 0
     y_offset = 16
     sqsize = 130.9
     draw_chess_board(draw, x_offset, 0, sqsize)
     render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
-    
+
     image.paste(logo, (1216 - 145, 0), logo)
     image = image.resize((400, 360))
     return image
+
 
 @app.route("/getgif/<gameid>")
 def getgif(gameid):
@@ -2441,19 +2581,26 @@ def getgif(gameid):
         g = build_chess_game_from_id(session, int(gameid))
         if not g:
             return "", 404
-        
+
         imlist = []
         board = g.board()
         imlist.append(fenToImage(board.fen()))
         for move in g.mainline_moves():
             board.push(move)
             imlist.append(fenToImage(board.fen()))
-        
+
         membuf = io.BytesIO()
-        imlist[0].save(membuf,
-                   save_all=True, append_images=imlist[1:], optimize=False, duration=1000, loop=0, format='gif')
+        imlist[0].save(
+            membuf,
+            save_all=True,
+            append_images=imlist[1:],
+            optimize=False,
+            duration=1000,
+            loop=0,
+            format="gif",
+        )
         membuf.seek(0)
-        return send_file(membuf, mimetype='image/gif')
+        return send_file(membuf, mimetype="image/gif")
     except Exception:
         return "", 404
     finally:
@@ -2464,18 +2611,19 @@ def getgif(gameid):
 # Settings API
 # ==============================================================================
 
+
 def get_all_settings():
     """Read all settings from centaur.ini as a nested dictionary."""
     from universalchess.board.settings import Settings
     import configparser
-    
+
     config = configparser.ConfigParser()
     config.read(Settings.configfile)
-    
+
     result = {}
     for section in config.sections():
         result[section] = dict(config.items(section))
-    
+
     # Also read from defaults for any missing sections
     defconfig = configparser.ConfigParser()
     defconfig.read(Settings.defconfigfile)
@@ -2499,6 +2647,7 @@ def get_all_settings():
     # Settings open, and every other page that reads /api/settings, wait on work
     # it does not show.
     from universalchess.services.language_service import get_language
+
     result.setdefault("system", {})["ui_language"] = get_language()
 
     # Coach settings: expose the non-secret selection (coach_id/coach_provider) and
@@ -2670,18 +2819,19 @@ def _translate_game_coach_writes(config, values):
 
 def save_all_settings(settings_dict, *, broadcast: bool = True):
     """Save all settings to centaur.ini from a nested dictionary.
-    
+
     Args:
         settings_dict: Nested dict of settings to save.
         broadcast: If True, broadcast settings_changed event to SSE clients
                    and notify the main process to reload settings.
+
     """
     from universalchess.board.settings import Settings
     import configparser
-    
+
     config = configparser.ConfigParser()
     config.read(Settings.configfile)
-    
+
     for section, values in settings_dict.items():
         if not config.has_section(section):
             config.add_section(section)
@@ -2705,17 +2855,18 @@ def save_all_settings(settings_dict, *, broadcast: bool = True):
         for key, value in values.items():
             # Handle booleans
             if isinstance(value, bool):
-                value = 'True' if value else 'False'
+                value = "True" if value else "False"
             config.set(section, key, str(value))
-    
+
     Settings.write_config(config)
-    
+
     if broadcast:
         # Notify SSE clients (React app)
         broadcast_sse_event("settings_changed")
         # Notify main process to reload settings (hot reload)
         try:
             from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
             notify_main_process_settings_changed()
         except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
             pass  # Main process notification is optional
@@ -2739,7 +2890,7 @@ def api_save_settings():
         settings = request.get_json()
         if not settings:
             return jsonify({"success": False, "error": "No settings provided"}), 400
-        
+
         save_all_settings(settings)
         return jsonify({"success": True})
     except Exception as e:
@@ -2762,15 +2913,18 @@ def api_apply_settings():
     """
     try:
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notified = notify_main_process_settings_changed()
         if notified:
             return jsonify({"success": True, "message": "Settings reloaded"})
         # The main process may not be running (e.g. board service stopped); the
         # settings are still persisted and will load on next start.
-        return jsonify({
-            "success": True,
-            "message": "Settings saved; board not running to reload",
-        })
+        return jsonify(
+            {
+                "success": True,
+                "message": "Settings saved; board not running to reload",
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -2948,25 +3102,27 @@ def api_agents():
         agent_id = info["id"]
         api_key_set = bool(_slot(agent_id, coach_settings.API_KEY_BASE))
         base_url = (
-            _slot(agent_id, coach_settings.BASE_URL_BASE)
-            if info.get("requires_base_url")
-            else ""
+            _slot(agent_id, coach_settings.BASE_URL_BASE) if info.get("requires_base_url") else ""
         )
         # An agent is offerable in the Game > Agent selector only once it can power
         # the coach: an API key plus a base URL for agents that require one. The
         # frontend uses this to list configured agents only.
         configured = api_key_set and (not info.get("requires_base_url") or bool(base_url))
-        agents_out.append({
-            **info,
-            "api_key_set": api_key_set,
-            "configured": configured,
-            "model": _slot(agent_id, coach_settings.MODEL_BASE),
-            "base_url": base_url,
-        })
-    return jsonify({
-        "agents": agents_out,
-        "selected": Settings.read("game", "coach_provider", "none"),
-    })
+        agents_out.append(
+            {
+                **info,
+                "api_key_set": api_key_set,
+                "configured": configured,
+                "model": _slot(agent_id, coach_settings.MODEL_BASE),
+                "base_url": base_url,
+            }
+        )
+    return jsonify(
+        {
+            "agents": agents_out,
+            "selected": Settings.read("game", "coach_provider", "none"),
+        }
+    )
 
 
 # Uses POST, not DELETE: the app's WebDAV before_request (handle_preflight)
@@ -3000,6 +3156,7 @@ def api_clear_agent_key(agent_id):
     broadcast_sse_event("settings_changed")
     try:
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
     except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
         pass
@@ -3118,9 +3275,7 @@ def api_add_account():
     if type_id == "lichess":
         from universalchess.players.lichess.accounts import add_lichess_credential
 
-        result = add_lichess_credential(
-            fields, resolver=_account_resolver(type_id)
-        )
+        result = add_lichess_credential(fields, resolver=_account_resolver(type_id))
     else:
         result = account_store.add_account(
             account_type, fields, resolver=_account_resolver(type_id)
@@ -3202,9 +3357,7 @@ def api_lichess_ongoing():
     )
 
     log = current_app.logger
-    connection, _username, error = lichess_connection_from_settings(
-        _lichess_ini_settings(), log
-    )
+    connection, _username, error = lichess_connection_from_settings(_lichess_ini_settings(), log)
     if connection is None:
         return jsonify({"error": error or "unavailable", "games": []}), _lichess_client_http_status(
             error
@@ -3235,9 +3388,7 @@ def api_lichess_challenges():
     )
 
     log = current_app.logger
-    connection, _username, error = lichess_connection_from_settings(
-        _lichess_ini_settings(), log
-    )
+    connection, _username, error = lichess_connection_from_settings(_lichess_ini_settings(), log)
     if connection is None:
         return jsonify(
             {"error": error or "unavailable", "challenges": []}
@@ -3306,6 +3457,7 @@ def _broadcast_settings_changed():
     broadcast_sse_event("settings_changed")
     try:
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
     except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
         pass
@@ -3328,14 +3480,14 @@ def api_coaches():
 
     player1, player2 = _read_player_dicts()
     selected = Settings.read("game", "coach_id", coaches.AUTO)
-    resolved = coaches.resolve_coach_info(
-        selected, coaches.resolve_opponent_elo(player1, player2)
+    resolved = coaches.resolve_coach_info(selected, coaches.resolve_opponent_elo(player1, player2))
+    return jsonify(
+        {
+            "coaches": coaches.list_coaches(),
+            "selected": selected,
+            "resolved": resolved,
+        }
     )
-    return jsonify({
-        "coaches": coaches.list_coaches(),
-        "selected": selected,
-        "resolved": resolved,
-    })
 
 
 @app.route("/api/coach/models", methods=["GET"])
@@ -3365,11 +3517,13 @@ def api_coach_models():
     provider = config.provider
 
     if not config.is_configured():
-        return jsonify({
-            "provider": provider,
-            "models": fallback_models(provider),
-            "error": "not_configured",
-        })
+        return jsonify(
+            {
+                "provider": provider,
+                "models": fallback_models(provider),
+                "error": "not_configured",
+            }
+        )
 
     try:
         models = list_models(config)
@@ -3378,11 +3532,13 @@ def api_coach_models():
         # Log the detail server-side; return a fixed token so the response never
         # leaks internal error text (paths, URLs, library internals) to the client.
         app.logger.info(f"Coach model list failed for {provider}: {exc}")
-        return jsonify({
-            "provider": provider,
-            "models": fallback_models(provider),
-            "error": "unavailable",
-        })
+        return jsonify(
+            {
+                "provider": provider,
+                "models": fallback_models(provider),
+                "error": "unavailable",
+            }
+        )
 
 
 @app.route("/api/coach/statement/<int:gameid>/<int:ply>", methods=["GET"])
@@ -3434,10 +3590,10 @@ def sprite_preview_version(loader, sheet: str) -> str:
     """
     path = loader.chess_sprite_sheet_path(sheet)
     if not path:
-        return ''
+        return ""
     digest = hashlib.sha256()
-    digest.update(f'{SPRITE_PREVIEW_SCALE}:{SPRITE_PREVIEW_REVISION}:'.encode())
-    with open(path, 'rb') as handle:
+    digest.update(f"{SPRITE_PREVIEW_SCALE}:{SPRITE_PREVIEW_REVISION}:".encode())
+    with open(path, "rb") as handle:
         digest.update(handle.read())
     return digest.hexdigest()[:12]
 
@@ -3453,7 +3609,7 @@ def sprite_catalog(loader) -> list[dict[str, str]]:
     sheets = loader.list_chess_sprite_sheets()
     if not sheets:
         sheets = [ResourceLoader.DEFAULT_SPRITE_SHEET]
-    return [{'id': sheet, 'version': sprite_preview_version(loader, sheet)} for sheet in sheets]
+    return [{"id": sheet, "version": sprite_preview_version(loader, sheet)} for sheet in sheets]
 
 
 @app.route("/api/sprites", methods=["GET"])
@@ -3513,6 +3669,7 @@ def api_get_menu_schema():
         # gadget help names this board -- e.g. http://dgt-cm5-64.local/ -- not a
         # generic http://dgt.local/ example.
         from universalchess.menus.catalog.loader import fill_option_runtime_placeholders
+
         option_sets = {
             name: fill_option_runtime_placeholders(list(options))
             for name, options in option_sets.items()
@@ -3534,8 +3691,7 @@ def _position_category_payload(category, entries):
         "name": category,
         "count": len(entries),
         "positions": [
-            {"name": name, "fen": fen, "hint": hint}
-            for name, (fen, hint) in entries.items()
+            {"name": name, "fen": fen, "hint": hint} for name, (fen, hint) in entries.items()
         ],
     }
 
@@ -3569,18 +3725,20 @@ def api_get_positions():
                 return jsonify({"category": None}), 404
             return jsonify({"category": _position_category_payload(category, entries)})
         if request.args.get("summary") == "1":
-            return jsonify({
+            return jsonify(
+                {
+                    "categories": [
+                        {"name": name, "count": len(entries)} for name, entries in raw.items()
+                    ],
+                }
+            )
+        return jsonify(
+            {
                 "categories": [
-                    {"name": name, "count": len(entries)}
-                    for name, entries in raw.items()
+                    _position_category_payload(name, entries) for name, entries in raw.items()
                 ],
-            })
-        return jsonify({
-            "categories": [
-                _position_category_payload(name, entries)
-                for name, entries in raw.items()
-            ],
-        })
+            }
+        )
     except Exception as e:
         app.logger.warning(f"Failed to load positions: {e}")
         return _internal_error(e)
@@ -3673,9 +3831,7 @@ def api_board_setup_position():
 
         player1, player2 = _read_player_dicts()
         if position_unavailable_with_lichess(player1["type"], player2["type"]):
-            return jsonify(
-                {"success": False, "error": position_unavailable_message()}
-            ), 409
+            return jsonify({"success": False, "error": position_unavailable_message()}), 409
 
         name = (body.get("name") or "Position").strip()
         hint = body.get("hint")
@@ -3697,9 +3853,7 @@ def api_board_setup_position():
                 try:
                     chess.Board(start_fen, chess960=bool(body.get("chess960")))
                 except ValueError:
-                    return jsonify(
-                        {"success": False, "error": "Invalid start_fen"}
-                    ), 400
+                    return jsonify({"success": False, "error": "Invalid start_fen"}), 400
                 params["moves"] = moves
                 params["start_fen"] = start_fen
                 params["chess960"] = bool(body.get("chess960"))
@@ -3715,10 +3869,12 @@ def api_board_setup_position():
         sent = send_board_command("setup_position", params)
         if sent:
             return jsonify({"success": True, "message": f"Setting up {name}"})
-        return jsonify({
-            "success": False,
-            "error": "Board not running",
-        }), 503
+        return jsonify(
+            {
+                "success": False,
+                "error": "Board not running",
+            }
+        ), 503
     except Exception as e:
         return _internal_error(e)
 
@@ -3808,8 +3964,7 @@ def api_game_analyze(game_id):
     try:
         session = get_db_session()
         try:
-            exists = session.query(models.Game.id).filter(
-                models.Game.id == game_id).first()
+            exists = session.query(models.Game.id).filter(models.Game.id == game_id).first()
         finally:
             session.close()
         if exists is None:
@@ -3839,8 +3994,9 @@ def api_game_analyze(game_id):
 # the web UI unavailable; the UI confirms first.
 
 
-def _system_board_action(command: str, success_message: str,
-                         local_fallback: Optional[Callable[[], object]] = None):
+def _system_board_action(
+    command: str, success_message: str, local_fallback: Optional[Callable[[], object]] = None
+):
     """Forward a system action to the board and shape the JSON response.
 
     Returns success when the board accepted the command and 500 on unexpected
@@ -3865,6 +4021,7 @@ def _system_board_action(command: str, success_message: str,
         local_fallback: Performs the action in this process when the board did
             not accept the command. Injected so the route keeps the policy and
             this helper stays free of any power-specific knowledge.
+
     """
     try:
         from universalchess.services.game_broadcast import send_board_command
@@ -3884,8 +4041,11 @@ def _system_board_action(command: str, success_message: str,
         # Log before acting: the fallback powers the Pi down, so anything after
         # it may never run. Warning level because the board service being absent
         # is itself worth seeing in the log next to this action.
-        log_event("system", f"{success_message} (board offline, run from the web service)",
-                  level="warning")
+        log_event(
+            "system",
+            f"{success_message} (board offline, run from the web service)",
+            level="warning",
+        )
         local_fallback()
         return jsonify({"success": True, "message": success_message})
     except Exception as e:
@@ -3922,13 +4082,15 @@ def api_system_info():
     try:
         system_user = pwd.getpwuid(os.getuid()).pw_name
         capability = wireless_capability.get_wireless_capability()
-        return jsonify({
-            "centaur_available": centaur_app_installed(),
-            "centaur_needs_epaper_recapture": needs_epaper_settings_recapture(),
-            "username": system_user,
-            "has_wifi": capability.has_wifi,
-            "has_bluetooth": capability.has_bluetooth,
-        })
+        return jsonify(
+            {
+                "centaur_available": centaur_app_installed(),
+                "centaur_needs_epaper_recapture": needs_epaper_settings_recapture(),
+                "username": system_user,
+                "has_wifi": capability.has_wifi,
+                "has_bluetooth": capability.has_bluetooth,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -3936,8 +4098,9 @@ def api_system_info():
 def _read_debug_serial_enabled() -> bool:
     """Return whether [system] debug_serial is enabled (tolerant of spellings)."""
     from universalchess.board.settings import Settings
-    value = Settings.read('system', 'debug_serial', 'False')
-    return str(value).strip().lower() in ('1', 'true', 'on', 'yes')
+
+    value = Settings.read("system", "debug_serial", "False")
+    return str(value).strip().lower() in ("1", "true", "on", "yes")
 
 
 @app.route("/api/system/debug-serial", methods=["GET"])
@@ -3986,6 +4149,7 @@ def _active_waveform_controller():
     """
     from universalchess.board import hardware_info
     from universalchess.epaper.framework.waveshare import panel_models
+
     status = hardware_info.read_display_status()
     if not status or not status.get("initialized"):
         return None
@@ -4002,9 +4166,12 @@ def _read_selected_profile_key(controller=None) -> str:
     panel -- resolves to that family's verified default.
     """
     from universalchess.epaper.framework.waveshare import panel_models
+
     panel = panel_models.get_model(display_settings.read_panel_key())
     profile = panel_models.waveform_for(
-        panel, display_settings.read_waveform_profile_key(), controller,
+        panel,
+        display_settings.read_waveform_profile_key(),
+        controller,
     )
     return profile.key if profile is not None else ""
 
@@ -4047,6 +4214,7 @@ def api_get_display_tuning():
     try:
         from universalchess.epaper.framework.waveshare import panel_models
         from universalchess.epaper.framework.waveshare import waveform_profiles as wp
+
         controller = _active_waveform_controller()
         panel = panel_models.get_model(display_settings.read_panel_key())
         # An explicit panel lists its own family and recipes even before the
@@ -4057,28 +4225,30 @@ def api_get_display_tuning():
             profiles = wp.profiles_metadata(panel.waveform_controller, panel=panel.key)
         else:
             profiles = []
-        return jsonify({
-            "available": _display_tuning_available(),
-            "active_controller": controller,
-            "profiles": profiles,
-            "selected": _read_selected_profile_key(controller),
-            "panels": panel_models.panels_metadata(),
-            "selected_panel": panel.key,
-            "panel_mode": panel.panel_mode,
-            "waveform_applicable": panel.waveform_applicable or not panel.explicit,
-            # Three-color (red) mode, offered only for glass with red ink
-            # (GDEY029Z95 and the four-color panels). The value is what the
-            # selected panel runs: a switch left on from another panel is off.
-            "three_color": _three_color_for(panel),
-            "three_color_supported": panel.three_color_supported,
-            # Update batching (default on): coalesce a rapid burst of refreshes to
-            # one refresh of the final frame so the panel does not lag behind when
-            # updates arrive faster than it can draw. Applies to every panel, so
-            # it is reported whenever the card is available.
-            "batch_updates": display_settings.read_flag("batch_updates", default=True),
-            "partial_only": display_settings.read_flag("partial_only"),
-            "partial_only_supported": panel.partial_only_supported,
-        })
+        return jsonify(
+            {
+                "available": _display_tuning_available(),
+                "active_controller": controller,
+                "profiles": profiles,
+                "selected": _read_selected_profile_key(controller),
+                "panels": panel_models.panels_metadata(),
+                "selected_panel": panel.key,
+                "panel_mode": panel.panel_mode,
+                "waveform_applicable": panel.waveform_applicable or not panel.explicit,
+                # Three-color (red) mode, offered only for glass with red ink
+                # (GDEY029Z95 and the four-color panels). The value is what the
+                # selected panel runs: a switch left on from another panel is off.
+                "three_color": _three_color_for(panel),
+                "three_color_supported": panel.three_color_supported,
+                # Update batching (default on): coalesce a rapid burst of refreshes to
+                # one refresh of the final frame so the panel does not lag behind when
+                # updates arrive faster than it can draw. Applies to every panel, so
+                # it is reported whenever the card is available.
+                "batch_updates": display_settings.read_flag("batch_updates", default=True),
+                "partial_only": display_settings.read_flag("partial_only"),
+                "partial_only_supported": panel.partial_only_supported,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -4123,13 +4293,17 @@ def api_set_display_tuning():
             # controller's family (any Centaur recipe when none has reported).
             # A panel without a dropdown runs its manufacturer recipe only.
             if target_panel.explicit and not target_panel.waveform_applicable:
-                return jsonify({
-                    "success": False,
-                    "error": f"panel {target_panel.key} has no waveform choice",
-                }), 400
+                return jsonify(
+                    {
+                        "success": False,
+                        "error": f"panel {target_panel.key} has no waveform choice",
+                    }
+                ), 400
             if target_panel.explicit:
                 known = wp.is_known_profile(
-                    key, target_panel.waveform_controller, panel=target_panel.key,
+                    key,
+                    target_panel.waveform_controller,
+                    panel=target_panel.key,
                 )
             else:
                 known = wp.is_known_profile(key, controller)
@@ -4139,20 +4313,24 @@ def api_set_display_tuning():
         if "three_color" in body:
             three_color = bool(body["three_color"])
             if three_color and not target_panel.three_color_supported:
-                return jsonify({
-                    "success": False,
-                    "error": f"panel {target_panel.key} has no red ink",
-                }), 400
+                return jsonify(
+                    {
+                        "success": False,
+                        "error": f"panel {target_panel.key} has no red ink",
+                    }
+                ), 400
             updates["three_color"] = three_color
         if "batch_updates" in body:
             updates["batch_updates"] = bool(body["batch_updates"])
         if "partial_only" in body:
             updates["partial_only"] = bool(body["partial_only"])
         if not updates:
-            return jsonify({
-                "success": False,
-                "error": "no profile, panel, three_color, batch_updates or partial_only given",
-            }), 400
+            return jsonify(
+                {
+                    "success": False,
+                    "error": "no profile, panel, three_color, batch_updates or partial_only given",
+                }
+            ), 400
 
         save_all_settings({"display": updates})
 
@@ -4160,26 +4338,32 @@ def api_set_display_tuning():
         # a full refresh. Best-effort -- if the board is not running, the change
         # still takes effect on the next boot from the persisted settings.
         from universalchess.services.game_broadcast import send_board_command
-        applied_live = send_board_command("display_profile", {
-            "profile": _read_selected_profile_key(controller),
-        })
+
+        applied_live = send_board_command(
+            "display_profile",
+            {
+                "profile": _read_selected_profile_key(controller),
+            },
+        )
 
         selected_panel = panel_models.get_model(display_settings.read_panel_key())
-        return jsonify({
-            "success": True,
-            "applied_live": bool(applied_live),
-            "selected": _read_selected_profile_key(controller),
-            "selected_panel": selected_panel.key,
-            "panel_mode": selected_panel.panel_mode,
-            "waveform_applicable": (
-                selected_panel.waveform_applicable or not selected_panel.explicit
-            ),
-            "three_color": _three_color_for(selected_panel),
-            "three_color_supported": selected_panel.three_color_supported,
-            "batch_updates": display_settings.read_flag("batch_updates", default=True),
-            "partial_only": display_settings.read_flag("partial_only"),
-            "partial_only_supported": selected_panel.partial_only_supported,
-        })
+        return jsonify(
+            {
+                "success": True,
+                "applied_live": bool(applied_live),
+                "selected": _read_selected_profile_key(controller),
+                "selected_panel": selected_panel.key,
+                "panel_mode": selected_panel.panel_mode,
+                "waveform_applicable": (
+                    selected_panel.waveform_applicable or not selected_panel.explicit
+                ),
+                "three_color": _three_color_for(selected_panel),
+                "three_color_supported": selected_panel.three_color_supported,
+                "batch_updates": display_settings.read_flag("batch_updates", default=True),
+                "partial_only": display_settings.read_flag("partial_only"),
+                "partial_only_supported": selected_panel.partial_only_supported,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -4414,6 +4598,7 @@ def _after_stopping_any_install(power_action):
     too would terminate the build from two directions, before the board had shown
     anything on screen.
     """
+
     def stop_install_then_act():
         from universalchess.services.install_quiesce import stop_install_for_power_off
 
@@ -4441,8 +4626,8 @@ def api_system_shutdown():
     from universalchess.platform.system_power import request_poweroff
 
     return _system_board_action(
-        "shutdown", "Shutting down",
-        local_fallback=_after_stopping_any_install(request_poweroff))
+        "shutdown", "Shutting down", local_fallback=_after_stopping_any_install(request_poweroff)
+    )
 
 
 @app.route("/api/system/reboot", methods=["POST"])
@@ -4460,8 +4645,8 @@ def api_system_reboot():
     from universalchess.platform.system_power import request_reboot
 
     return _system_board_action(
-        "reboot", "Rebooting",
-        local_fallback=_after_stopping_any_install(request_reboot))
+        "reboot", "Rebooting", local_fallback=_after_stopping_any_install(request_reboot)
+    )
 
 
 @app.route("/api/system/run-centaur", methods=["POST"])
@@ -4516,6 +4701,7 @@ def api_get_centaur_mode():
     try:
         from universalchess.board.settings import Settings
         from universalchess.services.power import centaur_direct_mode_enabled
+
         return jsonify({"direct_mode": centaur_direct_mode_enabled(Settings.read)})
     except Exception as e:
         return _internal_error(e)
@@ -4590,9 +4776,7 @@ def api_get_centaur_engine():
 
         config = load_proxy_config(Settings.read)
         level = str(Settings.read(CONFIG_SECTION, LEVEL_KEY, DEFAULT_LEVEL)) or DEFAULT_LEVEL
-        return jsonify(
-            {"engine": config.engine_name, "level": level, "options": config.options}
-        )
+        return jsonify({"engine": config.engine_name, "level": level, "options": config.options})
     except Exception as e:
         return _internal_error(e)
 
@@ -4625,13 +4809,15 @@ def api_set_centaur_engine():
             return jsonify({"success": False, "error": "level must be a string"}), 400
         level = level.strip() or DEFAULT_LEVEL
         options = _resolve_centaur_engine_options(engine, level)
-        save_all_settings({
-            CONFIG_SECTION: {
-                ENGINE_KEY: engine,
-                LEVEL_KEY: level,
-                OPTIONS_KEY: json.dumps(options),
-            },
-        })
+        save_all_settings(
+            {
+                CONFIG_SECTION: {
+                    ENGINE_KEY: engine,
+                    LEVEL_KEY: level,
+                    OPTIONS_KEY: json.dumps(options),
+                },
+            }
+        )
         return jsonify({"success": True, "engine": engine, "level": level, "options": options})
     except Exception as e:
         return _internal_error(e)
@@ -4649,8 +4835,11 @@ def _centaur_is_running() -> bool:
     process can see a root-owned direct-mode centaur too.
     """
     import subprocess  # nosec B404 - fixed, trusted 'pgrep' invocation, no user input
+
     result = subprocess.run(  # nosec B603 B607
-        ["pgrep", "-x", "centaur"], capture_output=True, timeout=5  # noqa: S607
+        ["pgrep", "-x", "centaur"],  # noqa: S607
+        capture_output=True,
+        timeout=5,
     )
     return result.returncode == 0
 
@@ -4696,6 +4885,7 @@ def api_system_return_to_universal():
     try:
         import subprocess  # nosec B404 - fixed, trusted commands below, no user input
         from universalchess.services.power import CENTAUR_STOP_CMD
+
         # Centaur is a child of universal-chess.service. Once it exits, the
         # main process runs the handoff's teardown, closes SerialTap and
         # restores /dev/ttyS0 *before* restarting itself. Do not restart the
@@ -4806,9 +4996,7 @@ def _run_centaur_import(image_path):
         _centaur_import_store.finish(success=False, error=str(e))
     except Exception as e:
         app.logger.exception("Centaur import failed: %s", e)
-        log_import_event(
-            f"Import failed unexpectedly: {type(e).__name__}: {e}", level="error"
-        )
+        log_import_event(f"Import failed unexpectedly: {type(e).__name__}: {e}", level="error")
         _centaur_import_store.finish(success=False, error="Import failed")
     finally:
         try:
@@ -4818,8 +5006,7 @@ def _run_centaur_import(image_path):
             # A tmp dir accumulating ~200 MB images is itself a cause of the next
             # upload failing, so the leak is recorded rather than swallowed.
             log_import_event(
-                f"Could not delete the uploaded image after the import: "
-                f"{type(e).__name__}: {e}",
+                f"Could not delete the uploaded image after the import: {type(e).__name__}: {e}",
                 level="warning",
             )
 
@@ -4877,19 +5064,19 @@ def api_system_import_centaur():
     if not safe.endswith(".gz"):
         log_import_event(f"Upload rejected: '{safe}' is not a .gz image", level="warning")
         return (
-            jsonify({
-                "success": False,
-                "error": "Upload must be the .img.gz image produced by make-centaur-image.sh.",
-            }),
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Upload must be the .img.gz image produced by make-centaur-image.sh.",
+                }
+            ),
             400,
         )
 
     if _centaur_import_store.status_dict()["active"]:
         # Ties the rejected retries to the earlier import: repeated 409s are the
         # symptom of one import that never finished, not of the file being sent.
-        log_import_event(
-            "Upload rejected: an import is already in progress", level="warning"
-        )
+        log_import_event("Upload rejected: an import is already in progress", level="warning")
         return jsonify({"success": False, "error": "A Centaur import is already in progress."}), 409
 
     os.makedirs(TMP_DIR, exist_ok=True)
@@ -5134,15 +5321,19 @@ def api_bt_connect():
         if status == "ok":
             return jsonify({"success": True})
         if status == "auth_failed":
-            return jsonify({
+            return jsonify(
+                {
+                    "success": False,
+                    "stalePairing": True,
+                    "error": "Saved pairing was rejected. Remove it and pair again?",
+                }
+            )
+        return jsonify(
+            {
                 "success": False,
-                "stalePairing": True,
-                "error": "Saved pairing was rejected. Remove it and pair again?",
-            })
-        return jsonify({
-            "success": False,
-            "error": "Could not connect. Make sure the device is on and nearby.",
-        })
+                "error": "Could not connect. Make sure the device is on and nearby.",
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -5341,7 +5532,9 @@ def api_get_sprite_image(sheet):
         from universalchess.resources import ResourceLoader
         from universalchess.paths import RESOURCES_DIR, USER_RESOURCES_DIR
         from universalchess.epaper.chess_board import (
-            detect_sheet_layout, image_has_alpha, compose_preview_strip,
+            detect_sheet_layout,
+            image_has_alpha,
+            compose_preview_strip,
         )
 
         loader = ResourceLoader(RESOURCES_DIR, USER_RESOURCES_DIR)
@@ -5463,8 +5656,10 @@ def _custom_engine_payload(row):
         # Custom engines are probed for their schema just like catalog engines,
         # so they are editable whenever their binary is present.
         "has_profiles": row.installed,
-        "profiles_ready": row.installed and uci_schema.has_seeded_profiles(
-            row.name, config_path=_config_uci_path(row.name),
+        "profiles_ready": row.installed
+        and uci_schema.has_seeded_profiles(
+            row.name,
+            config_path=_config_uci_path(row.name),
         ),
         "last_failure": row.last_failure,
         "supported": row.supported,
@@ -5520,26 +5715,33 @@ def api_get_engine_uci_schema(engine_name):
     try:
         groups = _seed_and_probe_schema(engine_name, config_path)
     except uci_schema.EngineProbeError as probe_error:
-        return jsonify({
-            "engine": engine_name, "editable": False, "schema": [], "profiles": [],
-            "case_collisions": [],
-            "unavailable_reason": sanitize_reason_code(probe_error.reason_code),
-        })
+        return jsonify(
+            {
+                "engine": engine_name,
+                "editable": False,
+                "schema": [],
+                "profiles": [],
+                "case_collisions": [],
+                "unavailable_reason": sanitize_reason_code(probe_error.reason_code),
+            }
+        )
     from universalchess.services import engine_defaults
 
     advertised = [field.key for group in groups for field in group.fields]
-    return jsonify({
-        "engine": engine_name,
-        "editable": True,
-        "unavailable_reason": None,
-        "schema": engine_profiles.schema_to_json(groups),
-        "shared": engine_defaults.engine_shared_state(config_path, advertised),
-        # Enrich with the same display labels the Elo picker uses
-        # (Default (Unlimited) / Default (1500 ELO)) so the profile editor list
-        # never drifts from Players/board strength rows.
-        "profiles": _profiles_with_labels(engine_name, config_path),
-        "case_collisions": _case_collisions(config_path),
-    })
+    return jsonify(
+        {
+            "engine": engine_name,
+            "editable": True,
+            "unavailable_reason": None,
+            "schema": engine_profiles.schema_to_json(groups),
+            "shared": engine_defaults.engine_shared_state(config_path, advertised),
+            # Enrich with the same display labels the Elo picker uses
+            # (Default (Unlimited) / Default (1500 ELO)) so the profile editor list
+            # never drifts from Players/board strength rows.
+            "profiles": _profiles_with_labels(engine_name, config_path),
+            "case_collisions": _case_collisions(config_path),
+        }
+    )
 
 
 def _profiles_with_labels(engine_name, config_path):
@@ -5557,9 +5759,7 @@ def _profiles_with_labels(engine_name, config_path):
 
 def _case_collisions(config_path):
     """Case-only duplicate profile name groups for the reconcile UI."""
-    return engine_profiles.case_collision_groups(
-        engine_profiles.read_profile_names(config_path)
-    )
+    return engine_profiles.case_collision_groups(engine_profiles.read_profile_names(config_path))
 
 
 def _repointed_payload(references):
@@ -5620,32 +5820,36 @@ def api_reset_engine_profiles(engine_name):
         return jsonify({"success": False, "error": "Invalid engine"}), 400
     try:
         engine_bootstrap.reset_profiles(
-            engine_name, config_path=config_path, store=_engine_failure_store,
+            engine_name,
+            config_path=config_path,
+            store=_engine_failure_store,
         )
         groups = uci_schema.get_schema(engine_name)
     except uci_schema.EngineProbeError as probe_error:
         if probe_error.reason_code == LOAD_FAILURE_BINARY_MISSING:
             return jsonify({"success": False, "error": "Engine is not installed"}), 404
-        return jsonify({
-            "success": False,
-            "error": "Engine is installed but did not start",
-            "reason_code": sanitize_reason_code(probe_error.reason_code),
-            "detail": sanitize_detail(probe_error.detail),
-        }), 409
-    return jsonify({
-        "success": True,
-        "engine": engine_name,
-        "editable": True,
-        "schema": engine_profiles.schema_to_json(groups),
-        "profiles": _profiles_with_labels(engine_name, config_path),
-        "case_collisions": _case_collisions(config_path),
-        # Reset discards custom profiles and re-derives the ladder from a fresh
-        # probe, so a stored reference to a discarded profile -- or to a rung this
-        # engine version no longer advertises -- would dangle.
-        "repointed": _repointed_payload(
-            _repair_profile_references(engine_name, config_path)
-        ),
-    })
+        return jsonify(
+            {
+                "success": False,
+                "error": "Engine is installed but did not start",
+                "reason_code": sanitize_reason_code(probe_error.reason_code),
+                "detail": sanitize_detail(probe_error.detail),
+            }
+        ), 409
+    return jsonify(
+        {
+            "success": True,
+            "engine": engine_name,
+            "editable": True,
+            "schema": engine_profiles.schema_to_json(groups),
+            "profiles": _profiles_with_labels(engine_name, config_path),
+            "case_collisions": _case_collisions(config_path),
+            # Reset discards custom profiles and re-derives the ladder from a fresh
+            # probe, so a stored reference to a discarded profile -- or to a rung this
+            # engine version no longer advertises -- would dangle.
+            "repointed": _repointed_payload(_repair_profile_references(engine_name, config_path)),
+        }
+    )
 
 
 @app.route("/api/engines/<engine_name>/profiles", methods=["POST"])
@@ -5675,16 +5879,16 @@ def api_create_engine_profile(engine_name):
     value_error = engine_profiles.validation_error(groups, values)
     if value_error is not None:
         return jsonify({"success": False, "error": value_error}), 400
-    profile_id = engine_profiles.new_profile_id(
-        engine_profiles.read_profile_names(config_path)
-    )
+    profile_id = engine_profiles.new_profile_id(engine_profiles.read_profile_names(config_path))
     engine_profiles.write_profile(config_path, profile_id, values, groups)
-    return jsonify({
-        "success": True,
-        "id": profile_id,
-        "profiles": _profiles_with_labels(engine_name, config_path),
-        "case_collisions": _case_collisions(config_path),
-    })
+    return jsonify(
+        {
+            "success": True,
+            "id": profile_id,
+            "profiles": _profiles_with_labels(engine_name, config_path),
+            "case_collisions": _case_collisions(config_path),
+        }
+    )
 
 
 @app.route("/api/engines/<engine_name>/profiles/reconcile-case", methods=["POST"])
@@ -5712,10 +5916,12 @@ def api_reconcile_engine_profile_case(engine_name):
         None,
     )
     if group is None:
-        return jsonify({
-            "success": False,
-            "error": "No case-variant duplicates for that profile",
-        }), 400
+        return jsonify(
+            {
+                "success": False,
+                "error": "No case-variant duplicates for that profile",
+            }
+        ), 400
     for twin in group:
         if twin == keep:
             continue
@@ -5723,13 +5929,15 @@ def api_reconcile_engine_profile_case(engine_name):
         if blocked is not None:
             return jsonify({"success": False, "error": blocked}), 400
     removed = engine_profiles.reconcile_case_duplicate(config_path, keep)
-    return jsonify({
-        "success": True,
-        "keep": keep,
-        "removed": removed,
-        "profiles": _profiles_with_labels(engine_name, config_path),
-        "case_collisions": _case_collisions(config_path),
-    })
+    return jsonify(
+        {
+            "success": True,
+            "keep": keep,
+            "removed": removed,
+            "profiles": _profiles_with_labels(engine_name, config_path),
+            "case_collisions": _case_collisions(config_path),
+        }
+    )
 
 
 @app.route("/api/engines/<engine_name>/profiles/<profile_id>", methods=["POST"])
@@ -5774,10 +5982,12 @@ def api_save_engine_profile(engine_name, profile_id):
             isinstance(profile_id, str)
             and profile_id.casefold() == engine_profiles.SEEDED_DEFAULT_PROFILE.casefold()
         ):
-            return jsonify({
-                "success": False,
-                "error": "Default is reserved; save your changes as a new profile",
-            }), 400
+            return jsonify(
+                {
+                    "success": False,
+                    "error": "Default is reserved; save your changes as a new profile",
+                }
+            ), 400
         return jsonify({"success": False, "error": "Invalid profile id"}), 400
     value_error = engine_profiles.validation_error(groups, values)
     if value_error is not None:
@@ -5791,14 +6001,16 @@ def api_save_engine_profile(engine_name, profile_id):
         # refused rather than overwriting the wrong one.
         matches = engine_profiles.casefold_matches(names, profile_id)
         if len(matches) > 1:
-            return jsonify({
-                "success": False,
-                "error": (
-                    f"Ambiguous profile name: case variants {matches} exist. "
-                    "Keep one spelling first."
-                ),
-                "case_collisions": _case_collisions(config_path),
-            }), 409
+            return jsonify(
+                {
+                    "success": False,
+                    "error": (
+                        f"Ambiguous profile name: case variants {matches} exist. "
+                        "Keep one spelling first."
+                    ),
+                    "case_collisions": _case_collisions(config_path),
+                }
+            ), 409
         if not matches:
             return jsonify({"success": False, "error": "Profile not found"}), 404
         written = matches[0]
@@ -5806,12 +6018,14 @@ def api_save_engine_profile(engine_name, profile_id):
     # The written id is echoed, not the requested one: a legacy reference reaching
     # a section by case-insensitive match must leave the editor holding the
     # spelling that is actually on disk.
-    return jsonify({
-        "success": True,
-        "id": written,
-        "profiles": _profiles_with_labels(engine_name, config_path),
-        "case_collisions": _case_collisions(config_path),
-    })
+    return jsonify(
+        {
+            "success": True,
+            "id": written,
+            "profiles": _profiles_with_labels(engine_name, config_path),
+            "case_collisions": _case_collisions(config_path),
+        }
+    )
 
 
 @app.route("/api/engines/<engine_name>/profiles/<profile_id>/delete", methods=["POST"])
@@ -5836,25 +6050,27 @@ def api_delete_engine_profile(engine_name, profile_id):
     if profile_id not in names:
         matches = engine_profiles.casefold_matches(names, profile_id)
         if len(matches) > 1:
-            return jsonify({
-                "success": False,
-                "error": (
-                    f"Ambiguous profile name: case variants {matches} exist. "
-                    "Keep one spelling first."
-                ),
-                "case_collisions": _case_collisions(config_path),
-            }), 409
+            return jsonify(
+                {
+                    "success": False,
+                    "error": (
+                        f"Ambiguous profile name: case variants {matches} exist. "
+                        "Keep one spelling first."
+                    ),
+                    "case_collisions": _case_collisions(config_path),
+                }
+            ), 409
         if not matches:
             return jsonify({"success": False, "error": "Profile not found"}), 404
     removed = engine_profiles.delete_profile(config_path, profile_id)
     if not removed:
         return jsonify({"success": False, "error": "Profile not found"}), 404
-    return jsonify({
-        "success": True,
-        "repointed": _repointed_payload(
-            _repair_profile_references(engine_name, config_path)
-        ),
-    })
+    return jsonify(
+        {
+            "success": True,
+            "repointed": _repointed_payload(_repair_profile_references(engine_name, config_path)),
+        }
+    )
 
 
 @app.route("/api/engines/<engine_name>/levels", methods=["GET"])
@@ -5916,8 +6132,12 @@ def api_get_all_engines():
     """Get full details of all engines for management UI."""
     try:
         from universalchess.managers.engine_manager import (
-            EngineManager, ENGINES, get_current_arch, canonical_ref,
-            documentation_url, host_has_neon,
+            EngineManager,
+            ENGINES,
+            get_current_arch,
+            canonical_ref,
+            documentation_url,
+            host_has_neon,
         )
         from universalchess.services.engine_catalog_view import build_engine_rows
 
@@ -5952,76 +6172,85 @@ def api_get_all_engines():
             # bundled engines (no repo_url) do not. Reported here so the list view
             # can decide whether to fetch/show the picker without a per-engine
             # network round-trip (tags come from the dedicated /refs endpoint).
-            source_installable = not engine_def.is_system_package and engine_def.repo_url is not None
+            source_installable = (
+                not engine_def.is_system_package and engine_def.repo_url is not None
+            )
             installed = row.installed
             needs_repair = row.needs_repair
             resume_point = row.resume_point
-            engines_list.append({
-                "name": name,
-                "resume_point": None if resume_point is None else asdict(resume_point),
-                "display_name": row.display_name,
-                "summary": row.summary,
-                "description": row.description,
-                # Page describing the engine, for the card's "learn more" link;
-                # empty when the engine has none (the bundled novelty engines,
-                # which exist only inside this project). Resolved here so the
-                # frontend keeps no table of engine URLs.
-                "info_url": documentation_url(engine_def) or "",
-                "installed": installed,
-                # A net-backed engine missing its nets is installed but broken:
-                # `needs_repair` drives the UI's Repair affordance and a "needs
-                # repair" badge; `can_repair` is True only when an in-place repair
-                # procedure exists. False for every ordinary engine.
-                "needs_repair": needs_repair,
-                "can_repair": engine_manager.can_repair(name),
-                # How many expected companion nets are still missing. 0 for a
-                # complete or non-net engine. Drives the quiet "download N missing
-                # weights" top-up label for a usable-but-incomplete engine (one
-                # that can_repair yet does NOT need_repair).
-                "missing_net_count": len(engine_manager.missing_nets(name)),
-                "is_system_package": row.is_system_package,
-                # Which group the list presents this engine in, derived from its
-                # rating server-side. Sent rather than worked out in the client:
-                # the client used to group by hardcoded engine-name arrays, and
-                # anything missing from them fell through to "specialty" -- which
-                # is how the catalog's strongest engine came to be listed among
-                # the novelty ones.
-                "tier": row.tier,
-                "can_uninstall": row.can_uninstall,
-                "estimated_install_minutes": row.estimated_install_minutes,
-                "has_prebuilt": engine_def.has_prebuilt,
-                # Every installed engine is editable now: its option schema is
-                # discovered by probing the binary, not gated by a curated list.
-                # A net-backed engine that needs repair is excluded: with no nets
-                # its schema has nothing to offer (only an empty Default), so the
-                # Repair action is surfaced instead of a broken profile editor.
-                "has_profiles": installed and not needs_repair,
-                # Whether the engine actually produced a strength ladder. Read
-                # from the seeded .uci on disk, never by launching anything: this
-                # list renders every catalog engine at once. `installed` only
-                # says a file exists and stays true forever once written, so an
-                # engine that installs and then fails to start would otherwise
-                # keep reporting itself healthy -- the contradiction between the
-                # card's badge and the profile editor's error.
-                "profiles_ready": installed and not needs_repair and uci_schema.has_seeded_profiles(
-                    name, config_path=_config_uci_path(name),
-                ),
-                # The last install/initialize failure, or None. Fixed tokens only
-                # (see _failure_payload).
-                "last_failure": row.last_failure,
-                # Architecture support for THIS device. `supported` drives the UI's
-                # install button state; `unsupported_reason` explains why when False.
-                "supported": row.supported,
-                "unsupported_reason": row.unsupported_reason,
-                # Ref tracking (local-only, no network): whether the engine supports
-                # the picker, the canonical/recommended ref, and the ref currently
-                # installed (None if unknown/not installed). The selectable tag list
-                # is served by GET /api/engines/<name>/refs.
-                "source_installable": source_installable,
-                "recommended_ref": canonical_ref(engine_def) if source_installable else None,
-                "installed_ref": engine_manager.get_installed_ref(name) if source_installable else None,
-                "is_custom": False,
-            })
+            engines_list.append(
+                {
+                    "name": name,
+                    "resume_point": None if resume_point is None else asdict(resume_point),
+                    "display_name": row.display_name,
+                    "summary": row.summary,
+                    "description": row.description,
+                    # Page describing the engine, for the card's "learn more" link;
+                    # empty when the engine has none (the bundled novelty engines,
+                    # which exist only inside this project). Resolved here so the
+                    # frontend keeps no table of engine URLs.
+                    "info_url": documentation_url(engine_def) or "",
+                    "installed": installed,
+                    # A net-backed engine missing its nets is installed but broken:
+                    # `needs_repair` drives the UI's Repair affordance and a "needs
+                    # repair" badge; `can_repair` is True only when an in-place repair
+                    # procedure exists. False for every ordinary engine.
+                    "needs_repair": needs_repair,
+                    "can_repair": engine_manager.can_repair(name),
+                    # How many expected companion nets are still missing. 0 for a
+                    # complete or non-net engine. Drives the quiet "download N missing
+                    # weights" top-up label for a usable-but-incomplete engine (one
+                    # that can_repair yet does NOT need_repair).
+                    "missing_net_count": len(engine_manager.missing_nets(name)),
+                    "is_system_package": row.is_system_package,
+                    # Which group the list presents this engine in, derived from its
+                    # rating server-side. Sent rather than worked out in the client:
+                    # the client used to group by hardcoded engine-name arrays, and
+                    # anything missing from them fell through to "specialty" -- which
+                    # is how the catalog's strongest engine came to be listed among
+                    # the novelty ones.
+                    "tier": row.tier,
+                    "can_uninstall": row.can_uninstall,
+                    "estimated_install_minutes": row.estimated_install_minutes,
+                    "has_prebuilt": engine_def.has_prebuilt,
+                    # Every installed engine is editable now: its option schema is
+                    # discovered by probing the binary, not gated by a curated list.
+                    # A net-backed engine that needs repair is excluded: with no nets
+                    # its schema has nothing to offer (only an empty Default), so the
+                    # Repair action is surfaced instead of a broken profile editor.
+                    "has_profiles": installed and not needs_repair,
+                    # Whether the engine actually produced a strength ladder. Read
+                    # from the seeded .uci on disk, never by launching anything: this
+                    # list renders every catalog engine at once. `installed` only
+                    # says a file exists and stays true forever once written, so an
+                    # engine that installs and then fails to start would otherwise
+                    # keep reporting itself healthy -- the contradiction between the
+                    # card's badge and the profile editor's error.
+                    "profiles_ready": installed
+                    and not needs_repair
+                    and uci_schema.has_seeded_profiles(
+                        name,
+                        config_path=_config_uci_path(name),
+                    ),
+                    # The last install/initialize failure, or None. Fixed tokens only
+                    # (see _failure_payload).
+                    "last_failure": row.last_failure,
+                    # Architecture support for THIS device. `supported` drives the UI's
+                    # install button state; `unsupported_reason` explains why when False.
+                    "supported": row.supported,
+                    "unsupported_reason": row.unsupported_reason,
+                    # Ref tracking (local-only, no network): whether the engine supports
+                    # the picker, the canonical/recommended ref, and the ref currently
+                    # installed (None if unknown/not installed). The selectable tag list
+                    # is served by GET /api/engines/<name>/refs.
+                    "source_installable": source_installable,
+                    "recommended_ref": canonical_ref(engine_def) if source_installable else None,
+                    "installed_ref": engine_manager.get_installed_ref(name)
+                    if source_installable
+                    else None,
+                    "is_custom": False,
+                }
+            )
 
         return jsonify(engines_list)
     except Exception as e:
@@ -6035,6 +6264,7 @@ def api_get_all_engines():
 # `interrupted` so the UI can offer a manual resume instead of polling a dead
 # install.
 from universalchess.services import engine_install_state
+
 _engine_install_store = engine_install_state.STORE
 
 # Paused installs, one record per engine, each stored inside that engine's own
@@ -6044,6 +6274,7 @@ _engine_install_store = engine_install_state.STORE
 # record used to be lost when a different engine was installed.
 from universalchess.managers.engine_manager import BUILD_TMP as _ENGINE_BUILD_TMP
 from universalchess.services import install_resume
+
 _engine_resume_store = install_resume.ResumePointStore(build_root=_ENGINE_BUILD_TMP)
 
 # The EngineManager running the install in flight, so a stop request reaches the
@@ -6062,15 +6293,17 @@ def _record_resume_point(state, reason: str) -> None:
     """
     if state is None:
         return
-    _engine_resume_store.write(install_resume.ResumePoint(
-        engine=state.engine,
-        ref=state.ref,
-        stage=state.stage.value,
-        message=state.message,
-        percent=engine_install_state.compute_percent(state, state.updated_at),
-        stopped_at=state.updated_at,
-        reason=reason,
-    ))
+    _engine_resume_store.write(
+        install_resume.ResumePoint(
+            engine=state.engine,
+            ref=state.ref,
+            stage=state.stage.value,
+            message=state.message,
+            percent=engine_install_state.compute_percent(state, state.updated_at),
+            stopped_at=state.updated_at,
+            reason=reason,
+        )
+    )
 
 
 # An install that was running when the process stopped was killed by a restart.
@@ -6088,6 +6321,7 @@ _record_resume_point(
 # banner/panel stop waiting on a dead install (there is no resume; the operator
 # re-imports).
 from universalchess.services.centaur_import import import_state as centaur_import_state
+
 _centaur_import_store = centaur_import_state.STORE
 
 
@@ -6332,17 +6566,23 @@ def _tell_board_install_status(engine_name: str, status: str, message: str) -> N
     from universalchess.services.game_broadcast import send_board_command
 
     try:
-        send_board_command("engine_install_status", {
-            "engine": engine_name, "status": status, "message": message,
-        })
+        send_board_command(
+            "engine_install_status",
+            {
+                "engine": engine_name,
+                "status": status,
+                "message": message,
+            },
+        )
     except OSError as e:
         # A stale or unwritable socket path. The board simply does not learn about
         # this install; the state file it also reads keeps it eventually right.
         app.logger.debug("Could not tell the board about %s: %s", engine_name, e)
 
 
-def _run_engine_install(engine_name: str, ref: Optional[str] = None,
-                        reuse_tree_at_ref: Optional[str] = None):
+def _run_engine_install(
+    engine_name: str, ref: Optional[str] = None, reuse_tree_at_ref: Optional[str] = None
+):
     """Background thread to install an engine, persisting structured progress.
 
     The stage_callback writes each update to the store so a concurrent
@@ -6369,13 +6609,13 @@ def _run_engine_install(engine_name: str, ref: Optional[str] = None,
     _active_install_manager = engine_manager
     try:
         success = engine_manager.install_engine(
-            engine_name, stage_callback=on_stage, ref=ref,
+            engine_name,
+            stage_callback=on_stage,
+            ref=ref,
             reuse_tree_at_ref=reuse_tree_at_ref,
         )
         if not success and engine_manager.was_stopped():
-            _record_resume_point(
-                _engine_install_store.stopped(), install_resume.REASON_STOPPED
-            )
+            _record_resume_point(_engine_install_store.stopped(), install_resume.REASON_STOPPED)
             _tell_board_install_status(engine_name, "cancelled", "Installation stopped")
             return
         error = None if success else (engine_manager.get_install_error() or "Installation failed")
@@ -6393,8 +6633,9 @@ def _run_engine_install(engine_name: str, ref: Optional[str] = None,
         _active_install_manager = None
 
 
-def _start_engine_install(engine_name: str, ref: Optional[str] = None,
-                          reuse_tree_at_ref: Optional[str] = None):
+def _start_engine_install(
+    engine_name: str, ref: Optional[str] = None, reuse_tree_at_ref: Optional[str] = None
+):
     """Initialize the persisted state and spawn the install thread.
 
     Caller is responsible for validating the engine name, the ref, and that no
@@ -6414,6 +6655,7 @@ def _start_engine_install(engine_name: str, ref: Optional[str] = None,
     is the whole point of keeping them per engine.
     """
     from universalchess.managers.engine_manager import ENGINES, resolve_requested_ref
+
     engine = ENGINES[engine_name]
     _engine_resume_store.clear(engine_name)
     _engine_install_store.start(
@@ -6422,9 +6664,7 @@ def _start_engine_install(engine_name: str, ref: Optional[str] = None,
         estimated_seconds=engine.estimated_install_minutes * 60,
         ref=resolve_requested_ref(engine, ref),
     )
-    _tell_board_install_status(
-        engine_name, "installing", f"Installing {engine.display_name}"
-    )
+    _tell_board_install_status(engine_name, "installing", f"Installing {engine.display_name}")
     thread = threading.Thread(
         target=_run_engine_install,
         args=(engine_name, ref, reuse_tree_at_ref),
@@ -6468,7 +6708,8 @@ def _run_engine_repair(engine_name: str):
             except uci_schema.EngineProbeError as reconcile_error:
                 app.logger.warning(
                     "Repair of %s succeeded but profile reconcile failed: %s",
-                    engine_name, reconcile_error,
+                    engine_name,
+                    reconcile_error,
                 )
         _engine_install_store.finish(success=success, error=error)
     except Exception as e:
@@ -6484,6 +6725,7 @@ def _start_engine_repair(engine_name: str):
     repair is a few minutes of downloads, not a full build.
     """
     from universalchess.managers.engine_manager import ENGINES
+
     engine = ENGINES[engine_name]
     _engine_install_store.start(
         engine_name,
@@ -6505,6 +6747,7 @@ def api_get_engine_refs(engine_name):
     """
     try:
         from universalchess.managers.engine_manager import EngineManager, ENGINES
+
         if engine_name not in ENGINES:
             return jsonify({"error": f"Unknown engine: {engine_name}"}), 404
         engine_manager = EngineManager()
@@ -6550,20 +6793,25 @@ def api_repair_engine():
             return jsonify({"success": False, "error": "No engine specified"}), 400
 
         from universalchess.managers.engine_manager import ENGINES, EngineManager
+
         if engine_name not in ENGINES:
             return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
 
         if not EngineManager().can_repair(engine_name):
-            return jsonify({
-                "success": False,
-                "error": f"{engine_name} has nothing to repair.",
-            }), 400
+            return jsonify(
+                {
+                    "success": False,
+                    "error": f"{engine_name} has nothing to repair.",
+                }
+            ), 400
 
         if _engine_install_store.status_dict()["active"]:
-            return jsonify({
-                "success": False,
-                "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
-            }), 409
+            return jsonify(
+                {
+                    "success": False,
+                    "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
+                }
+            ), 409
 
         _start_engine_repair(engine_name)
         return jsonify({"success": True, "message": f"Repairing {engine_name}"})
@@ -6587,6 +6835,7 @@ def api_upload_engine():
         display_name = (request.form.get("display_name") or "").strip()
 
         from universalchess.managers.engine_manager import ENGINES
+
         existing_ids = {e.id for e in _custom_engine_store.list()}
         id_err = _custom_engines.validate_engine_id(
             engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
@@ -6660,6 +6909,7 @@ def api_install_engine_from_url():
         url = (data.get("url") or "").strip()
 
         from universalchess.managers.engine_manager import ENGINES
+
         existing_ids = {e.id for e in _custom_engine_store.list()}
         id_err = _custom_engines.validate_engine_id(
             engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
@@ -6674,10 +6924,12 @@ def api_install_engine_from_url():
             return jsonify({"success": False, "error": url_err}), 400
 
         if _engine_install_store.status_dict()["active"]:
-            return jsonify({
-                "success": False,
-                "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
-            }), 409
+            return jsonify(
+                {
+                    "success": False,
+                    "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
+                }
+            ), 409
 
         _engine_install_store.start(engine_id, display_name, estimated_seconds=120)
         thread = threading.Thread(
@@ -6698,10 +6950,10 @@ def api_uninstall_engine():
     try:
         data = request.get_json()
         engine_name = data.get("engine")
-        
+
         if not engine_name:
             return jsonify({"success": False, "error": "No engine specified"}), 400
-        
+
         from universalchess.managers.engine_manager import EngineManager, ENGINES
 
         # Custom (operator-added) engines are not in the catalog: remove the
@@ -6715,18 +6967,17 @@ def api_uninstall_engine():
 
         if engine_name not in ENGINES:
             return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
-        
+
         engine_def = ENGINES[engine_name]
         if not engine_def.can_uninstall:
             return jsonify({"success": False, "error": "This engine cannot be uninstalled"}), 400
-        
+
         engine_manager = EngineManager()
         success = engine_manager.uninstall_engine(engine_name)
-        
+
         if success:
             return jsonify({"success": True})
-        else:
-            return jsonify({"success": False, "error": "Uninstall failed"})
+        return jsonify({"success": False, "error": "Uninstall failed"})
     except Exception as e:
         return _internal_error(e)
 
@@ -6839,9 +7090,7 @@ def api_engine_shared_defaults(engine_name):
     advertised = []
     try:
         schema_groups = _seed_and_probe_schema(engine_name, config_path)
-        advertised = [
-            field.key for schema_group in schema_groups for field in schema_group.fields
-        ]
+        advertised = [field.key for schema_group in schema_groups for field in schema_group.fields]
     except uci_schema.EngineProbeError as probe_error:
         # Toggle still saved; advertised stays empty so the response omits
         # unadvertised names instead of failing the write.
@@ -6850,10 +7099,12 @@ def api_engine_shared_defaults(engine_name):
             engine_name,
             probe_error,
         )
-    return jsonify({
-        "success": True,
-        "shared": engine_defaults.engine_shared_state(config_path, advertised),
-    })
+    return jsonify(
+        {
+            "success": True,
+            "shared": engine_defaults.engine_shared_state(config_path, advertised),
+        }
+    )
 
 
 @app.route("/api/engines/status", methods=["GET"])
@@ -6881,11 +7132,13 @@ def api_system_activity():
     from universalchess.managers.bluez_patch_status import read_progress
     from universalchess.services.background_activity import activity_snapshot
 
-    return jsonify(activity_snapshot(
-        _engine_install_store.status_dict(),
-        read_progress(),
-        _centaur_import_store.status_dict(),
-    ))
+    return jsonify(
+        activity_snapshot(
+            _engine_install_store.status_dict(),
+            read_progress(),
+            _centaur_import_store.status_dict(),
+        )
+    )
 
 
 @app.route("/api/engines/stop", methods=["POST"])
@@ -6919,6 +7172,7 @@ def _paused_install(engine_name):
     did not already ask for.
     """
     from universalchess.managers.engine_manager import ENGINES
+
     if not engine_name or engine_name not in ENGINES:
         return None, InstallAction.refused(f"Unknown engine: {engine_name}")
     point = _engine_resume_store.read(engine_name)
@@ -6945,11 +7199,11 @@ class InstallAction:
     status_code: int
 
     @classmethod
-    def taken(cls, message: str) -> "InstallAction":
+    def taken(cls, message: str) -> InstallAction:
         return cls(True, message, 200)
 
     @classmethod
-    def refused(cls, message: str, status_code: int = 400) -> "InstallAction":
+    def refused(cls, message: str, status_code: int = 400) -> InstallAction:
         return cls(False, message, status_code)
 
 
@@ -7023,9 +7277,7 @@ def _discard_action(engine_name: Optional[str]) -> InstallAction:
 
     status = _engine_install_store.status_dict()
     if status["active"] and status["engine"] == engine_name:
-        return InstallAction.refused(
-            f"Stop the {engine_name} install before discarding it", 409
-        )
+        return InstallAction.refused(f"Stop the {engine_name} install before discarding it", 409)
 
     _engine_resume_store.discard(engine_name)
     return InstallAction.taken(f"Discarded {engine_name}")
@@ -7063,11 +7315,15 @@ def _on_engine_install_request(parsed: dict) -> None:
             result = InstallAction.refused("Internal server error", 500)
 
     from universalchess.services.game_broadcast import send_board_command
-    send_board_command("engine_install_reply", {
-        "request_id": parsed.get("request_id"),
-        "accepted": result.accepted,
-        "message": result.message,
-    })
+
+    send_board_command(
+        "engine_install_reply",
+        {
+            "request_id": parsed.get("request_id"),
+            "accepted": result.accepted,
+            "message": result.message,
+        },
+    )
 
 
 @app.route("/api/engines/resume", methods=["POST"])
@@ -7136,15 +7392,18 @@ def api_cancel_engine_install():
 # Update System API
 # -----------------------------------------------------------------------------
 
+
 @app.route("/api/updates/status", methods=["GET"])
 def api_update_status():
     """Get current update system status.
-    
+
     Returns:
         JSON with channel, versions, pending update status, etc.
+
     """
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
         return jsonify(service.get_status_dict())
     except Exception as e:
@@ -7155,41 +7414,48 @@ def api_update_status():
 @requires_auth
 def api_update_check():
     """Check for available updates.
-    
+
     Returns:
         JSON with update availability and version info
+
     """
     try:
         from universalchess.services.update_service import (
             UpdateCheckError,
             get_update_service,
         )
+
         service = get_update_service()
         release = service.check_for_updates()
-        
+
         if release:
-            return jsonify({
-                "update_available": True,
-                "version": release.version,
-                "tag": release.tag,
-                "name": release.name,
-                "published_at": release.published_at,
-                "is_nightly": release.is_nightly,
-                "download_size": release.download_size,
-                "body": release.body,
-            })
-        else:
-            return jsonify({
+            return jsonify(
+                {
+                    "update_available": True,
+                    "version": release.version,
+                    "tag": release.tag,
+                    "name": release.name,
+                    "published_at": release.published_at,
+                    "is_nightly": release.is_nightly,
+                    "download_size": release.download_size,
+                    "body": release.body,
+                }
+            )
+        return jsonify(
+            {
                 "update_available": False,
                 "current_version": service.get_current_version(),
-            })
+            }
+        )
     except UpdateCheckError:
         # Fixed message: a GitHub/DNS failure is not "no update", and the
         # exception text must not reach the client (CWE-209).
-        return jsonify({
-            "success": False,
-            "error": "Could not check for updates.",
-        }), 503
+        return jsonify(
+            {
+                "success": False,
+                "error": "Could not check for updates.",
+            }
+        ), 503
     except Exception as e:
         return _internal_error(e)
 
@@ -7198,25 +7464,30 @@ def api_update_check():
 @requires_auth
 def api_update_download():
     """Download the available update.
-    
+
     Returns:
         JSON with success status and download path
+
     """
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
-        
+
         deb_path = service.download_update()
         if deb_path:
-            return jsonify({
-                "success": True,
-                "path": str(deb_path),
-            })
-        else:
-            return jsonify({
+            return jsonify(
+                {
+                    "success": True,
+                    "path": str(deb_path),
+                }
+            )
+        return jsonify(
+            {
                 "success": False,
                 "error": "Download failed",
-            }), 500
+            }
+        ), 500
     except Exception as e:
         return _internal_error(e)
 
@@ -7225,28 +7496,33 @@ def api_update_download():
 @requires_auth
 def api_update_install():
     """Install the pending update.
-    
+
     Returns:
         JSON with success status
+
     """
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
-        
+
         if service.install_pending_update():
             # The install runs asynchronously in a transient systemd unit, so
             # success here means it was *launched*, not completed. The board
             # and web service are restarted by the package postinst when the
             # install finishes; the client should expect a brief disconnect.
-            return jsonify({
-                "success": True,
-                "message": "Update installation started. The board will restart when it completes.",
-            })
-        else:
-            return jsonify({
+            return jsonify(
+                {
+                    "success": True,
+                    "message": "Update installation started. The board will restart when it completes.",
+                }
+            )
+        return jsonify(
+            {
                 "success": False,
                 "error": "Could not start the update installation",
-            }), 500
+            }
+        ), 500
     except Exception as e:
         return _internal_error(e)
 
@@ -7256,10 +7532,13 @@ def api_update_channel_get():
     """Get current update channel."""
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
-        return jsonify({
-            "channel": service.get_channel().value,
-        })
+        return jsonify(
+            {
+                "channel": service.get_channel().value,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7268,27 +7547,30 @@ def api_update_channel_get():
 @requires_auth
 def api_update_channel_set():
     """Set update channel.
-    
+
     Body:
         {"channel": "stable" | "nightly"}
     """
     try:
         from universalchess.services.update_service import get_update_service, UpdateChannel
+
         service = get_update_service()
-        
+
         data = request.get_json(force=True)
         channel_str = data.get("channel", "stable")
-        
+
         try:
             channel = UpdateChannel(channel_str)
         except ValueError:
             return jsonify({"error": f"Invalid channel: {channel_str}"}), 400
-        
+
         service.set_channel(channel)
-        return jsonify({
-            "success": True,
-            "channel": channel.value,
-        })
+        return jsonify(
+            {
+                "success": True,
+                "channel": channel.value,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7303,9 +7585,12 @@ def api_timezones_list():
     """
     try:
         from universalchess.services.timezone_service import list_timezones
-        return jsonify({
-            "timezones": [{"value": tz, "label": tz} for tz in list_timezones()],
-        })
+
+        return jsonify(
+            {
+                "timezones": [{"value": tz, "label": tz} for tz in list_timezones()],
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7315,6 +7600,7 @@ def api_timezone_get():
     """Return the device's configured timezone (IANA name, defaults to UTC)."""
     try:
         from universalchess.services.timezone_service import get_timezone
+
         return jsonify({"timezone": get_timezone()})
     except Exception as e:
         return _internal_error(e)
@@ -7335,6 +7621,7 @@ def api_timezone_set():
     """
     try:
         from universalchess.services.timezone_service import set_timezone
+
         data = request.get_json(force=True)
         tz = (data or {}).get("timezone", "")
         try:
@@ -7342,6 +7629,7 @@ def api_timezone_set():
         except ValueError:
             return jsonify({"error": f"Invalid timezone: {tz}"}), 400
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
         return jsonify({"success": True, "timezone": tz, "applied": applied})
     except Exception as e:
@@ -7361,13 +7649,16 @@ def api_system_time_get():
     try:
         from universalchess.services.system_time_service import get_status
         from universalchess.services.timezone_service import get_timezone
+
         status = get_status()
-        return jsonify({
-            "epoch_seconds": status.epoch_seconds,
-            "timezone": get_timezone(),
-            "ntp_enabled": status.ntp_enabled,
-            "ntp_synchronised": status.ntp_synchronised,
-        })
+        return jsonify(
+            {
+                "epoch_seconds": status.epoch_seconds,
+                "timezone": get_timezone(),
+                "ntp_enabled": status.ntp_enabled,
+                "ntp_synchronised": status.ntp_synchronised,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7387,12 +7678,14 @@ def api_system_ntp_set():
     """
     try:
         from universalchess.services.system_time_service import set_ntp_enabled
+
         data = request.get_json(force=True, silent=True) or {}
         enabled = data.get("enabled")
         if not isinstance(enabled, bool):
             return jsonify({"error": "enabled must be true or false"}), 400
         applied = set_ntp_enabled(enabled)
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
         return jsonify({"success": True, "ntp_enabled": enabled, "applied": applied})
     except Exception as e:
@@ -7416,18 +7709,21 @@ def api_system_usb_gadget_get():
     """
     try:
         from universalchess.services.usb_gadget_service import get_status
+
         status = get_status()
-        return jsonify({
-            "desired": status.desired,
-            "live": status.live,
-            "prepared": status.prepared,
-            "in_expected_state": status.in_expected_state,
-            "reboot_required": status.reboot_required,
-            "attachment": status.attachment,
-            "ipv4": status.ipv4,
-            "dhcp_lease_count": status.dhcp_lease_count,
-            "auto_switching": status.auto_switching,
-        })
+        return jsonify(
+            {
+                "desired": status.desired,
+                "live": status.live,
+                "prepared": status.prepared,
+                "in_expected_state": status.in_expected_state,
+                "reboot_required": status.reboot_required,
+                "attachment": status.attachment,
+                "ipv4": status.ipv4,
+                "dhcp_lease_count": status.dhcp_lease_count,
+                "auto_switching": status.auto_switching,
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7439,6 +7735,7 @@ def api_system_usb_gadget_get():
 # ignored -- boards without the helper/sudo grant must still serve the API.
 try:
     from universalchess.services import usb_gadget_service as _usb_gadget_service
+
     if _usb_gadget_service.reconcile_desired_mode():
         app.logger.info("USB gadget: reconciled desired mode to live state")
 except Exception as _usb_gadget_reconcile_exc:  # noqa: BLE001 - startup best-effort
@@ -7459,12 +7756,14 @@ def api_system_usb_gadget_set():
     """
     try:
         from universalchess.services.usb_gadget_service import MODES, set_mode
+
         data = request.get_json(force=True, silent=True) or {}
         mode = data.get("mode")
         if not isinstance(mode, str) or mode.strip().lower() not in MODES:
             return jsonify({"error": "mode must be off, auto, client, or shared"}), 400
         applied = set_mode(mode.strip().lower())
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
         return jsonify({"success": True, "mode": mode.strip().lower(), "applied": applied})
     except Exception as e:
@@ -7486,8 +7785,11 @@ def api_system_time_set():
     """
     try:
         from universalchess.services.system_time_service import (
-            NetworkTimeSyncEnabledError, get_status, set_clock,
+            NetworkTimeSyncEnabledError,
+            get_status,
+            set_clock,
         )
+
         data = request.get_json(force=True, silent=True) or {}
         epoch_seconds = data.get("epoch_seconds")
         # bool is a subclass of int, so it has to be excluded explicitly or True
@@ -7499,9 +7801,7 @@ def api_system_time_set():
             # few seconds to keep the unauthenticated settings read cheap, but
             # this flag decides whether stepping the clock is permissible and
             # sync may have been switched on inside that window.
-            applied = set_clock(
-                epoch_seconds, ntp_enabled=get_status(use_cache=False).ntp_enabled
-            )
+            applied = set_clock(epoch_seconds, ntp_enabled=get_status(use_cache=False).ntp_enabled)
         except NetworkTimeSyncEnabledError:
             return jsonify({"error": "Network time sync must be turned off first."}), 409
         except ValueError:
@@ -7516,6 +7816,7 @@ def api_language_get():
     """Return the device's current UI language (locale code, defaults to en)."""
     try:
         from universalchess.services.language_service import get_language
+
         return jsonify({"language": get_language()})
     except Exception as e:
         return _internal_error(e)
@@ -7536,6 +7837,7 @@ def api_language_set():
     """
     try:
         from universalchess.services.language_service import set_language
+
         data = request.get_json(force=True)
         code = (data or {}).get("language", "")
         try:
@@ -7543,6 +7845,7 @@ def api_language_set():
         except ValueError:
             return jsonify({"error": f"Invalid language: {code}"}), 400
         from universalchess.services.game_broadcast import notify_main_process_settings_changed
+
         notify_main_process_settings_changed()
         return jsonify({"success": True, "language": code})
     except Exception as e:
@@ -7554,10 +7857,13 @@ def api_update_auto_get():
     """Get auto-update setting."""
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
-        return jsonify({
-            "auto_update": service.is_auto_update_enabled(),
-        })
+        return jsonify(
+            {
+                "auto_update": service.is_auto_update_enabled(),
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7566,22 +7872,25 @@ def api_update_auto_get():
 @requires_auth
 def api_update_auto_set():
     """Set auto-update setting.
-    
+
     Body:
         {"enabled": true | false}
     """
     try:
         from universalchess.services.update_service import get_update_service
+
         service = get_update_service()
-        
+
         data = request.get_json(force=True)
         enabled = data.get("enabled", False)
-        
+
         service.set_auto_update(bool(enabled))
-        return jsonify({
-            "success": True,
-            "auto_update": service.is_auto_update_enabled(),
-        })
+        return jsonify(
+            {
+                "success": True,
+                "auto_update": service.is_auto_update_enabled(),
+            }
+        )
     except Exception as e:
         return _internal_error(e)
 
@@ -7590,11 +7899,13 @@ def api_update_auto_set():
 # Raspberry Pi OS package upgrades (apt), distinct from Universal Chess OTA
 # -----------------------------------------------------------------------------
 
+
 @app.route("/api/system/os-upgrade", methods=["GET"])
 def api_os_upgrade_status():
     """Status of the OS package check/upgrade (unauthenticated, polled)."""
     try:
         from universalchess.services.os_upgrade_service import get_status
+
         return jsonify(get_status())
     except Exception as e:
         return _internal_error(e)
@@ -7609,13 +7920,16 @@ def api_os_upgrade_check():
             OsUpgradeBusyError,
             start_check,
         )
+
         start_check()
         return jsonify({"success": True})
     except OsUpgradeBusyError:
-        return jsonify({
-            "success": False,
-            "error": "An operating system update is already running.",
-        }), 409
+        return jsonify(
+            {
+                "success": False,
+                "error": "An operating system update is already running.",
+            }
+        ), 409
     except Exception as e:
         return _internal_error(e)
 
@@ -7630,18 +7944,23 @@ def api_os_upgrade_apply():
             OsUpgradeBusyError,
             start_apply,
         )
+
         start_apply()
         return jsonify({"success": True})
     except OsUpgradeBusyError:
-        return jsonify({
-            "success": False,
-            "error": "An operating system update is already running.",
-        }), 409
+        return jsonify(
+            {
+                "success": False,
+                "error": "An operating system update is already running.",
+            }
+        ), 409
     except OsUpgradeBlockedError:
-        return jsonify({
-            "success": False,
-            "error": "A Universal Chess update is installing. Try again after it finishes.",
-        }), 409
+        return jsonify(
+            {
+                "success": False,
+                "error": "A Universal Chess update is installing. Try again after it finishes.",
+            }
+        ), 409
     except Exception as e:
         return _internal_error(e)
 
@@ -7649,6 +7968,7 @@ def api_os_upgrade_apply():
 # -----------------------------------------------------------------------------
 # TLS trust-anchor (leaf) certificate endpoints + legacy CA cleanup
 # -----------------------------------------------------------------------------
+
 
 def _tls_manager():
     from universalchess.tls import CertManager
@@ -7786,6 +8106,7 @@ def ca_download():
     if qr == "1":
         try:
             import segno
+
             download_url = f"http://{request.host}/ca.pem"  # nosemgrep: python.flask.security.injection.tainted-url-host.tainted-url-host  # QR encodes this board's own Host so phones fetch /ca.pem from the same device
             qr_code = segno.make(download_url)
             buffer = io.BytesIO()
@@ -7800,11 +8121,7 @@ def ca_download():
         return Response(
             profile_data,
             mimetype="application/x-apple-aspen-config",
-            headers={
-                "Content-Disposition": (
-                    "attachment; filename=UniversalChess.mobileconfig"
-                )
-            },
+            headers={"Content-Disposition": ("attachment; filename=UniversalChess.mobileconfig")},
         )
 
     if fmt == "der":
@@ -7816,17 +8133,13 @@ def ca_download():
         return Response(
             cert_der,
             mimetype="application/x-x509-ca-cert",
-            headers={
-                "Content-Disposition": "attachment; filename=UniversalChess.crt"
-            },
+            headers={"Content-Disposition": "attachment; filename=UniversalChess.crt"},
         )
 
     return Response(
         cert_path.read_bytes(),
         mimetype="application/x-pem-file",
-        headers={
-            "Content-Disposition": "attachment; filename=UniversalChess.pem"
-        },
+        headers={"Content-Disposition": "attachment; filename=UniversalChess.pem"},
     )
 
 
@@ -7964,9 +8277,7 @@ try:
 
     _start_legacy_probe(_TlsCertManager(pathlib.Path(CONFIG_DIR)))
 except Exception as _legacy_probe_exc:  # noqa: BLE001 - startup best-effort
-    app.logger.warning(
-        "Legacy CA probe listener not started: %s", _legacy_probe_exc
-    )
+    app.logger.warning("Legacy CA probe listener not started: %s", _legacy_probe_exc)
 
 
 # -----------------------------------------------------------------------------
@@ -8014,9 +8325,9 @@ def api_change_password():
     if not new_password:
         return jsonify({"error": "New password is required"}), 400
     if len(new_password) < _MIN_PASSWORD_LENGTH:
-        return jsonify({
-            "error": f"New password must be at least {_MIN_PASSWORD_LENGTH} characters"
-        }), 400
+        return jsonify(
+            {"error": f"New password must be at least {_MIN_PASSWORD_LENGTH} characters"}
+        ), 400
     # chpasswd(8) reads newline-delimited "user:password" records from stdin and
     # offers no escaping. A newline/CR/NUL in the password would append a second
     # record, letting an authenticated caller set another account's password
@@ -8069,15 +8380,13 @@ _sse_clients_lock = threading.Lock()
 
 def broadcast_sse_event(event_type: str, data: dict = None) -> None:
     """Broadcast a custom SSE event to all connected clients.
-    
+
     Args:
         event_type: Type of event (e.g., 'settings_changed').
         data: Optional data payload (JSON-serializable).
+
     """
-    message = json.dumps({
-        "type": event_type,
-        **(data or {})
-    })
+    message = json.dumps({"type": event_type, **(data or {})})
     with _sse_clients_lock:
         for client_queue in _sse_clients:
             try:
@@ -8088,7 +8397,7 @@ def broadcast_sse_event(event_type: str, data: dict = None) -> None:
 
 def _on_game_state_update(state: GameState) -> None:
     """Callback invoked when game state is received from main app.
-    
+
     Broadcasts the state to all connected SSE clients.
     """
     message = state.to_json()
@@ -8103,7 +8412,7 @@ def _on_game_state_update(state: GameState) -> None:
 
 def _on_raw_message(parsed: dict) -> None:
     """Callback for raw messages from main app (including generic events).
-    
+
     Forwards non-game-state events to SSE clients.
     Game state events are handled by _on_game_state_update.
     """
@@ -8141,7 +8450,9 @@ _init_game_subscriber()
 
 def _publish_live_status(snapshot: dict) -> None:
     """Put one live_status snapshot on every connected /events client."""
-    broadcast_sse_event("live_status", {key: value for key, value in snapshot.items() if key != "type"})
+    broadcast_sse_event(
+        "live_status", {key: value for key, value in snapshot.items() if key != "type"}
+    )
 
 
 def _configure_live_status() -> None:
@@ -8170,10 +8481,11 @@ def sse_events():
             console.log('PGN:', state.pgn);
         };
     """
+
     def generate():
         # Create a queue for this client
         client_queue = queue.Queue(maxsize=10)
-        
+
         with _sse_clients_lock:
             _sse_clients.append(client_queue)
 
@@ -8184,7 +8496,7 @@ def sse_events():
             # Without this, onopen only fires after the first real data arrives,
             # causing the connection status to remain "Reconnecting..." for up to 30s.
             yield ": connected\n\n"
-            
+
             # Send initial state if available
             subscriber = get_subscriber()
             last_state = subscriber.get_last_state()
@@ -8196,6 +8508,7 @@ def sse_events():
                 # re-broadcast now. This client_queue is already registered, so
                 # the response arrives on it below within milliseconds.
                 from universalchess.services.game_broadcast import request_game_state_broadcast
+
                 request_game_state_broadcast()
 
             # Battery and clock use the same one-way board->web path as game
@@ -8206,6 +8519,7 @@ def sse_events():
                 request_battery_status_broadcast,
                 request_clock_status_broadcast,
             )
+
             last_battery = subscriber.get_last_battery_status()
             if last_battery:
                 yield f"data: {json.dumps(last_battery)}\n\n"
@@ -8247,7 +8561,7 @@ def sse_events():
             with _sse_clients_lock:
                 if client_queue in _sse_clients:
                     _sse_clients.remove(client_queue)
-    
+
     return Response(
         stream_with_context(generate()),
         mimetype="text/event-stream",
@@ -8255,7 +8569,7 @@ def sse_events():
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",  # Disable nginx buffering
-        }
+        },
     )
 
 
@@ -8264,7 +8578,7 @@ def sse_events():
 @app.route("/<path:path>")
 def react_catch_all(path):
     """Serve React app for client-side routing.
-    
+
     This catches any path not matched by other routes and serves the React
     index.html, allowing React Router to handle the route.
     """

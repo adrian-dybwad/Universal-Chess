@@ -351,9 +351,7 @@ class TestBrokenAndPausedEnginesAreVisibleInTheList:
         install marks the whole catalog as failed.
         """
         failure = {"phase": "install", "reason_code": "build_failed"}
-        rows = build_rows(
-            failure_payload=lambda name: failure if name == "zahak" else None
-        )
+        rows = build_rows(failure_payload=lambda name: failure if name == "zahak" else None)
 
         assert row_named(rows, "zahak").last_failure == failure
         assert row_named(rows, SUPPORTED_ENGINE).last_failure is None

@@ -99,7 +99,9 @@ class RemoteAppPlayer(Player):
             return
         if self._submit_if_transcribes(move, pending):
             return
-        log.warning(f"[RemoteAppPlayer] {move.uci()} is not the {pending.uci()} {self.name} asked for")
+        log.warning(
+            f"[RemoteAppPlayer] {move.uci()} is not the {pending.uci()} {self.name} asked for"
+        )
         self._report_error("move_mismatch")
 
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
@@ -126,5 +128,5 @@ class RemoteAppPlayer(Player):
     def get_info(self) -> dict:
         """Get information about this player."""
         info = super().get_info()
-        info.update({'description': 'Connected chess app'})
+        info.update({"description": "Connected chess app"})
         return info

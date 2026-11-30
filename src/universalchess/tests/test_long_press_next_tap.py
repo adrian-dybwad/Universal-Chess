@@ -92,11 +92,8 @@ def test_held_ok_fires_at_the_one_second_boundary_and_ignores_the_release():
 
     def on_threshold():
         fired.append(clock.t)
-        return None
 
-    result = _wait(
-        clock, Key.TICK_DOWN, Key.TICK, release_at=1.3, on_threshold=on_threshold
-    )
+    result = _wait(clock, Key.TICK_DOWN, Key.TICK, release_at=1.3, on_threshold=on_threshold)
     assert len(fired) == 1
     assert fired[0] >= 1.0
     assert fired[0] < 1.0 + 0.05

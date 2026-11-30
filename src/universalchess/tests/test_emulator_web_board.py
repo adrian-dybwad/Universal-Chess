@@ -177,7 +177,6 @@ def _unreadable_through_manager(game_manager, _board_stub, _monkeypatch):
 
 def _unreadable_hardware_without_manager(_game_manager, board_stub, monkeypatch):
     monkeypatch.setattr(board_stub, "getBoardState", lambda: None)
-    return None
 
 
 @pytest.mark.parametrize(

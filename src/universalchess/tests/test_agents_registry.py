@@ -64,7 +64,9 @@ def test_framework_base_classes_are_not_registered_as_agents():
 def test_user_agent_is_discovered_from_directory(tmp_path):
     # A user Python module in the agents folder must be picked up so the framework is
     # actually expandable; failure means user agents never appear.
-    _write_agent(tmp_path, "together.py", class_name="Together", agent_id="together", name="Together")
+    _write_agent(
+        tmp_path, "together.py", class_name="Together", agent_id="together", name="Together"
+    )
     agents = registry.discover_agents(user_dir=str(tmp_path))
     assert "together" in agents
     assert agents["together"].name == "Together"
@@ -73,7 +75,9 @@ def test_user_agent_is_discovered_from_directory(tmp_path):
 def test_user_agent_overrides_builtin_with_same_id(tmp_path):
     # A user agent sharing an id must override the built-in, so users can customize a
     # shipped agent by shadowing it rather than editing the package.
-    _write_agent(tmp_path, "openai.py", class_name="MyOpenAI", agent_id="openai", name="Custom OpenAI")
+    _write_agent(
+        tmp_path, "openai.py", class_name="MyOpenAI", agent_id="openai", name="Custom OpenAI"
+    )
     agents = registry.discover_agents(user_dir=str(tmp_path))
     assert agents["openai"].name == "Custom OpenAI"
 
@@ -138,6 +142,6 @@ def test_list_agents_sorted_by_name_with_field_info():
     names = [i["name"] for i in ordered]
     assert names == sorted(names)
     for info in ordered:
-        assert "fields" in info and info["fields"]
+        assert info.get("fields")
     # Sanity: the built-in ids are represented.
     assert {"openai", "anthropic", "custom"}.issubset({i["id"] for i in ordered})

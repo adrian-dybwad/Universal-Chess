@@ -57,11 +57,13 @@ class _Recorder:
         self.calls: list[dict] = []
 
     def __call__(self, message, stage=None, download_fraction=None, **kwargs) -> None:
-        self.calls.append({
-            "message": message,
-            "stage": stage,
-            "deps_fraction": kwargs.get("deps_fraction"),
-        })
+        self.calls.append(
+            {
+                "message": message,
+                "stage": stage,
+                "deps_fraction": kwargs.get("deps_fraction"),
+            }
+        )
 
     @property
     def messages(self) -> list[str]:
@@ -73,9 +75,7 @@ def manager(tmp_path, monkeypatch):
     """An EngineManager whose progress updates are not throttled away."""
     # The throttle exists to spare the SD card, but it would drop most of a short
     # scripted session and hide exactly what these tests assert.
-    monkeypatch.setattr(
-        engine_manager_module, "_BUILD_PROGRESS_THROTTLE_SECONDS", 0.0
-    )
+    monkeypatch.setattr(engine_manager_module, "_BUILD_PROGRESS_THROTTLE_SECONDS", 0.0)
     return EngineManager(engines_dir=str(tmp_path))
 
 
@@ -100,15 +100,12 @@ class TestDependencyOutputReachesTheUser:
             on_line(line)
 
         fractions = [
-            call["deps_fraction"] for call in recorder.calls
-            if call["deps_fraction"] is not None
+            call["deps_fraction"] for call in recorder.calls if call["deps_fraction"] is not None
         ]
         assert fractions == sorted(fractions), fractions
         assert fractions[-1] == pytest.approx(1.0)
         assert any("Unpacking clang" in message for message in recorder.messages)
-        assert all(
-            call["stage"] is InstallStage.INSTALLING_DEPS for call in recorder.calls
-        )
+        assert all(call["stage"] is InstallStage.INSTALLING_DEPS for call in recorder.calls)
 
     def test_plain_helper_output_is_shown_too(self, manager):
         """Lines that are not apt status reports still reach the banner.
@@ -223,8 +220,7 @@ class TestReadingsSurviveTheRealCallbackChain:
             store.update(stage, message, fraction, **measurements)
 
         publish = manager._make_progress_publisher(None, on_stage, "Progress")
-        publish("half way", InstallStage.BUILDING, build_fraction=0.5,
-                build_eta_seconds=120)
+        publish("half way", InstallStage.BUILDING, build_fraction=0.5, build_eta_seconds=120)
 
         state = store.get()
         assert state.build_fraction == pytest.approx(0.5)
@@ -332,6 +328,7 @@ class TestDependencyLimits:
         How a regression manifests: the timeout message loses the diagnostic and
         the next failure is undiagnosable again.
         """
+
         def fake_monitored(cmd, cwd, on_line, **kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, DEPS_STALL_SECONDS, output="Unpacking clang (1:14.0)"

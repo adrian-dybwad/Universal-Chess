@@ -64,11 +64,7 @@ def test_overlay_translates_only_provided_node_keys(base_menu):
     regression manifests: an omitted key is blanked or the whole node is skipped,
     dropping either the translation or the English fallback.
     """
-    overlay = {
-        "nodes": {
-            "main.play": {"label": "JUGAR", "label_in_progress": "REANUDAR"}
-        }
-    }
+    overlay = {"nodes": {"main.play": {"label": "JUGAR", "label_in_progress": "REANUDAR"}}}
     localized = localize_catalog(base_menu, "es", overlay=overlay)
     by_id = {n["id"]: n for n in localized["nodes"]}
     play = by_id["main.play"]
@@ -239,7 +235,9 @@ def test_overlay_keys_reference_real_catalog_entries(base_menu, locale):
 
     account_ids = {a["id"] for a in base_menu.get("accountTypes", [])}
     for account_id in overlay.get("accountTypes", {}):
-        assert account_id in account_ids, f"{locale}.json accountType id not in catalog: {account_id}"
+        assert account_id in account_ids, (
+            f"{locale}.json accountType id not in catalog: {account_id}"
+        )
 
 
 # -- get_localized_catalog / get_catalog -------------------------------------

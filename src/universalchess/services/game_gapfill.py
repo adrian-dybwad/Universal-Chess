@@ -13,7 +13,8 @@ FEN. The mapping from a result back to a particular stored game belongs here.
 
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Tuple
+from collections.abc import Sequence
 
 import chess
 
@@ -21,6 +22,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:  # pragma: no cover - board logging is absent off-device
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.services.analysis import PositionAnalysis
@@ -32,8 +34,9 @@ from universalchess.services.analysis import PositionAnalysis
 MoveRow = Tuple[str, str, object]
 
 
-def plies_needing_analysis(rows: Sequence[MoveRow], start_fen: str,
-                           chess960: bool) -> List[chess.Board]:
+def plies_needing_analysis(
+    rows: Sequence[MoveRow], start_fen: str, chess960: bool
+) -> List[chess.Board]:
     """Return a board for each played ply that has no stored evaluation.
 
     Pure. Replays the game from ``start_fen`` on a board carrying the variant
@@ -79,10 +82,10 @@ class GameGapFiller:
             and ``remove_position_listener``.
         persist: Called as ``persist(game_db_id, PositionAnalysis)`` for each
             result belonging to a requested ply.
+
     """
 
-    def __init__(self, analysis_service,
-                 persist: Callable[[int, PositionAnalysis], None]):
+    def __init__(self, analysis_service, persist: Callable[[int, PositionAnalysis], None]):
         self._service = analysis_service
         self._persist = persist
         # FEN -> game id, for the plies this filler is still waiting on. Results
@@ -92,8 +95,7 @@ class GameGapFiller:
         self._awaiting: Dict[str, int] = {}
         self._listening = False
 
-    def fill(self, game_db_id: int, rows: Sequence[MoveRow], start_fen: str,
-             chess960: bool) -> int:
+    def fill(self, game_db_id: int, rows: Sequence[MoveRow], start_fen: str, chess960: bool) -> int:
         """Queue every unanalysed ply of a stored game.
 
         Returns the number of positions queued. Zero means the game is already

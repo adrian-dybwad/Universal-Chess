@@ -121,7 +121,9 @@ def test_changes_with_no_observable_effect_are_not_listed(repo, exempt_file):
     base = repo.git("rev-parse", "HEAD").stdout.strip()
     repo.commit("Add a guard for the scoring rule.", [exempt_file])
     result = repo.audit(base)
-    assert "Add a guard for the scoring rule." not in candidate_section(result.stdout), result.stdout
+    assert "Add a guard for the scoring rule." not in candidate_section(result.stdout), (
+        result.stdout
+    )
 
 
 def test_scripts_are_not_exempt(repo):
@@ -215,9 +217,7 @@ class TestCandidatesAreSplitByWhetherAnEntryCanExist:
         base = repo.git("rev-parse", "HEAD").stdout.strip()
         repo.commit("Change how a game is scored.", [_SOURCE_FILE])
         result = repo.audit(base)
-        assert "Change how a game is scored." in undescribed_section(result.stdout), (
-            result.stdout
-        )
+        assert "Change how a game is scored." in undescribed_section(result.stdout), result.stdout
 
     def test_candidate_followed_by_a_changelog_commit_is_not_called_undescribed(self, repo):
         # The shape this repo actually uses: the change lands, a "Note ..." commit
@@ -260,8 +260,11 @@ def test_runs_under_the_system_bash(repo):
     repo.commit("Change how a game is scored.", [_SOURCE_FILE])
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell
         [str(system_bash), str(SCRIPT), base],
-        cwd=str(repo.path), capture_output=True, text=True,
-        stdin=subprocess.DEVNULL, timeout=60,
+        cwd=str(repo.path),
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
     )
     assert result.returncode == 0, result.stderr
     assert "Change how a game is scored." in undescribed_section(result.stdout), (
@@ -314,9 +317,7 @@ class TestACommitCanDeclareThatNoEntryIsOwed:
         base = repo.git("rev-parse", "HEAD").stdout.strip()
         repo.commit("Change the audit's own output.", [_SOURCE_FILE], body=self._EXEMPT_BODY)
         result = repo.audit(base)
-        assert "no user-visible change" in declared_exempt_section(result.stdout), (
-            result.stdout
-        )
+        assert "no user-visible change" in declared_exempt_section(result.stdout), result.stdout
 
     def test_strict_passes_when_every_finding_is_declared(self, repo):
         # The point of the trailer: --strict becomes wirable to a hook.
@@ -359,7 +360,5 @@ class TestACommitCanDeclareThatNoEntryIsOwed:
         )
         repo.commit("Change how a game is scored.", [_SOURCE_FILE], body=body)
         result = repo.audit(base)
-        assert "Change how a game is scored." in undescribed_section(result.stdout), (
-            result.stdout
-        )
+        assert "Change how a game is scored." in undescribed_section(result.stdout), result.stdout
         assert repo.audit("--strict", base).returncode != 0

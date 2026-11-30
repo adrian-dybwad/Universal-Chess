@@ -108,8 +108,14 @@ def test_settings_order_matches_board_layout():
     catalog = load_catalog()
     keys = [c["key"] for c in catalog.children("settings")]
     assert keys == [
-        "Players", "Game", "Display", "Sound",
-        "Connectivity", "Engines", "Agents", "System",
+        "Players",
+        "Game",
+        "Display",
+        "Sound",
+        "Connectivity",
+        "Engines",
+        "Agents",
+        "System",
     ]
 
 
@@ -166,8 +172,7 @@ def test_every_web_settings_tab_has_a_section_to_name_it():
     catalog = load_catalog()
     section_ids = {s["id"] for s in catalog.sections()}
     # Positions is deliberately absent: the web renders it as its own page.
-    tabbed = {"players", "game", "display", "sound", "connectivity", "engines",
-              "agents", "system"}
+    tabbed = {"players", "game", "display", "sound", "connectivity", "engines", "agents", "system"}
 
     assert tabbed <= section_ids, f"sections missing for tabs: {tabbed - section_ids}"
     assert "accounts" in section_ids
@@ -256,9 +261,7 @@ def test_usb_gadget_options_match_the_service_modes_and_all_describe_themselves(
     assert set(values) == set(MODES)
     for option in options:
         assert option.get("label"), f"{option['value']} has no label"
-        assert option.get("description", "").strip(), (
-            f"{option['value']} has no description"
-        )
+        assert option.get("description", "").strip(), f"{option['value']} has no description"
 
 
 def test_usb_gadget_help_says_which_physical_port_the_cable_needs():
@@ -481,7 +484,9 @@ def test_sprites_node_is_one_cross_platform_radio_set():
     platform so one UI stops rendering the picker.
     """
     catalog = load_catalog()
-    assert not catalog.has_node("field.display.chess_sprites"), "duplicate web sprite node must be removed"
+    assert not catalog.has_node("field.display.chess_sprites"), (
+        "duplicate web sprite node must be removed"
+    )
     node = catalog.get_node("field.display.sprites")
     assert node["type"] == "dynamic"
     assert node["provider"] == "sprite_sheets"
@@ -645,9 +650,7 @@ def test_lichess_catalog_hosts_match_plugin():
     from universalchess.players.lichess.hosts import LICHESS_HOSTS
 
     catalog = load_catalog()
-    catalog_hosts = [
-        (h["id"], h["baseUrl"]) for h in catalog.account_type("lichess")["hosts"]
-    ]
+    catalog_hosts = [(h["id"], h["baseUrl"]) for h in catalog.account_type("lichess")["hosts"]]
     plugin_hosts = [(h.id, h.base_url) for h in LICHESS_HOSTS]
     assert catalog_hosts == plugin_hosts
 

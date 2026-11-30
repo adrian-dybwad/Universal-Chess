@@ -28,6 +28,7 @@ from universalchess.utils.timeutils import utcnow_naive
 
 Base = declarative_base()
 
+
 class Game(Base):
     # A chess game
     __tablename__ = "game"
@@ -38,7 +39,7 @@ class Game(Base):
     # device's configured OS timezone; server_default is kept as a raw-INSERT
     # safety net. See universalchess.utils.timeutils.
     created_at = Column(DateTime, default=utcnow_naive, server_default=func.now())
-    source = Column(String(255), nullable=False) # centaur, lichess, eboard, ct800, etc
+    source = Column(String(255), nullable=False)  # centaur, lichess, eboard, ct800, etc
     event = Column(String(255), nullable=True)
     site = Column(String(255), nullable=True)
     round = Column(String(255), nullable=True)
@@ -88,7 +89,12 @@ class Game(Base):
     time_control = Column(String(64), nullable=True)
 
     def __repr__(self):
-        return "<Game(id='%s', created_at='%s', source='%s')>" % (str(self.id), str(self.created_at), self.source)
+        return "<Game(id='%s', created_at='%s', source='%s')>" % (
+            str(self.id),
+            str(self.created_at),
+            self.source,
+        )
+
 
 class GameMove(Base):
     # A move/board state in a chess game
@@ -137,26 +143,32 @@ class GameMove(Base):
     game = relationship("Game")
 
     def __repr__(self):
-        return "<GameMove(id='%s', move_at='%s', move='%s', fen='%s')>" % (str(self.id), str(self.move_at), self.move, self.fen)
+        return "<GameMove(id='%s', move_at='%s', move='%s', fen='%s')>" % (
+            str(self.id),
+            str(self.move_at),
+            self.move,
+            self.fen,
+        )
+
 
 # Columns added after the original schema, as (table, column, DDL type). Applied
 # by ALTER TABLE because create_all() only creates missing *tables*, never
 # missing columns on a table that already exists. Each entry is guarded by a
 # column-existence check, so the whole set is idempotent and may be re-run.
 _ADDED_COLUMNS = (
-    ('gameMove', 'white_clock', 'INTEGER'),
-    ('gameMove', 'black_clock', 'INTEGER'),
-    ('gameMove', 'eval_score', 'INTEGER'),
-    ('gameMove', 'best_move', 'VARCHAR(10)'),
-    ('gameMove', 'coach_statement', 'TEXT'),
-    ('gameMove', 'move_duration_ms', 'INTEGER'),
-    ('game', 'termination', 'VARCHAR(255)'),
-    ('game', 'start_fen', 'VARCHAR(255)'),
-    ('game', 'chess960', 'BOOLEAN'),
-    ('game', 'time_control', 'VARCHAR(64)'),
-    ('game', 'web_play', 'BOOLEAN'),
-    ('game', 'live_white_clock', 'INTEGER'),
-    ('game', 'live_black_clock', 'INTEGER'),
+    ("gameMove", "white_clock", "INTEGER"),
+    ("gameMove", "black_clock", "INTEGER"),
+    ("gameMove", "eval_score", "INTEGER"),
+    ("gameMove", "best_move", "VARCHAR(10)"),
+    ("gameMove", "coach_statement", "TEXT"),
+    ("gameMove", "move_duration_ms", "INTEGER"),
+    ("game", "termination", "VARCHAR(255)"),
+    ("game", "start_fen", "VARCHAR(255)"),
+    ("game", "chess960", "BOOLEAN"),
+    ("game", "time_control", "VARCHAR(64)"),
+    ("game", "web_play", "BOOLEAN"),
+    ("game", "live_white_clock", "INTEGER"),
+    ("game", "live_black_clock", "INTEGER"),
 )
 
 
@@ -175,7 +187,7 @@ def apply_pending_migrations(target_engine) -> None:
 
     inspector = inspect(target_engine)
     existing = {
-        table: {col['name'] for col in inspector.get_columns(table)}
+        table: {col["name"] for col in inspector.get_columns(table)}
         for table in {name for name, _, _ in _ADDED_COLUMNS}
         if inspector.has_table(table)
     }
@@ -190,8 +202,11 @@ def apply_pending_migrations(target_engine) -> None:
                 # parameters cannot carry identifiers. Keeping every entry a
                 # literal is therefore what makes this safe, so a future entry
                 # must not be built from input.
-                conn.execute(text(  # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                    f'ALTER TABLE {table} ADD COLUMN {column} {ddl_type}'))
+                conn.execute(
+                    text(  # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+                        f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"
+                    )
+                )
                 conn.commit()
 
 

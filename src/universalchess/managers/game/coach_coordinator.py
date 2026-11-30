@@ -87,9 +87,7 @@ class CoachCoordinator:
         fetch: Optional[Callable[[CoachConfig, CoachRequest], str]] = None,
         load_statement: Optional[Callable[[int, int], Optional[str]]] = None,
         save_statement: Optional[Callable[[int, int, str], Optional[str]]] = None,
-        enrich_request: Optional[
-            Callable[[CoachRequest, int, int], CoachRequest]
-        ] = None,
+        enrich_request: Optional[Callable[[CoachRequest, int, int], CoachRequest]] = None,
         run_async: Optional[Callable[[Callable[[], None]], None]] = None,
     ):
         """Create a coordinator.
@@ -119,6 +117,7 @@ class CoachCoordinator:
                 just before the fetch and returns the request to send. When None,
                 the request from ``build_request`` is used unchanged.
             run_async: Runs a job off-thread (defaults to a daemon thread).
+
         """
         self._build_request = build_request
         self._get_config = get_config
@@ -131,12 +130,15 @@ class CoachCoordinator:
             # regenerates if it names an illegal move, so the board never shows a
             # hallucinated line. Tests inject a plain fetch to bypass validation.
             from .coach_generation import generate_validated_statement
+
             fetch = generate_validated_statement
         if load_statement is None:
             from .coach_persistence import get_coach_statement
+
             load_statement = get_coach_statement
         if save_statement is None:
             from .coach_persistence import save_coach_statement_if_absent
+
             save_statement = save_coach_statement_if_absent
         self._fetch = fetch
         self._load_statement = load_statement
@@ -251,7 +253,7 @@ class CoachCoordinator:
         # it so both surfaces show identical coaching. Fall back to our own text when
         # nothing was stored (e.g. game not yet persisted, game_db_id < 0).
         canonical = self._save_statement(game_db_id, ply, statement)
-        final = canonical if canonical else statement
+        final = canonical or statement
         self._cache[key] = final
         del self._inflight[key]
         if self._current_key == key:
@@ -280,13 +282,13 @@ class CoachCoordinator:
 
 
 __all__ = [
+    "AUTH_TEXT",
+    "ERROR_TEXT",
+    "LOADING_TEXT",
+    "NOT_CONFIGURED_TEXT",
+    "QUOTA_TEXT",
+    "RATE_LIMIT_TEXT",
+    "UNAVAILABLE_TEXT",
     "CoachCoordinator",
     "coach_error_text",
-    "NOT_CONFIGURED_TEXT",
-    "LOADING_TEXT",
-    "ERROR_TEXT",
-    "UNAVAILABLE_TEXT",
-    "QUOTA_TEXT",
-    "AUTH_TEXT",
-    "RATE_LIMIT_TEXT",
 ]

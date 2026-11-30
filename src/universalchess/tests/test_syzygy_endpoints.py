@@ -55,7 +55,11 @@ def syzygy_stub(monkeypatch, tmp_path):
 
     monkeypatch.setattr(syzygy, "start_download", start_download)
     monkeypatch.setattr(syzygy, "cancel_download", lambda: state.update(cancelled=True))
-    monkeypatch.setattr(syzygy, "delete_tables", lambda directory=None: state.update(deleted=state["deleted"] + 1) or 0)
+    monkeypatch.setattr(
+        syzygy,
+        "delete_tables",
+        lambda directory=None: state.update(deleted=state["deleted"] + 1) or 0,
+    )
     monkeypatch.setattr(
         syzygy,
         "status",

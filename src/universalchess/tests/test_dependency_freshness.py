@@ -107,11 +107,7 @@ def test_pinned_requirements_are_not_under_a_path_github_treats_as_vendored():
     nothing in any build or test output to indicate it.
     """
     relative = _repo_relative(PINNED_REQUIREMENTS)
-    offenders = [
-        pattern
-        for pattern in VENDORED_DIRECTORY_PATTERNS
-        if re.search(pattern, relative)
-    ]
+    offenders = [pattern for pattern in VENDORED_DIRECTORY_PATTERNS if re.search(pattern, relative)]
     assert not offenders, (
         f"{relative} sits under a directory GitHub excludes as vendored code "
         f"(matched {offenders}); the dependency graph will not parse it and no "
@@ -168,8 +164,7 @@ def test_a_workflow_regenerates_the_whole_pinned_closure():
         "can be answered without waiting for the next scheduled run"
     )
     assert "schedule" in triggers, (
-        "the refresh workflow must run on a schedule so pins do not age silently "
-        "between advisories"
+        "the refresh workflow must run on a schedule so pins do not age silently between advisories"
     )
 
     body = REFRESH_WORKFLOW.read_text()

@@ -32,7 +32,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -41,7 +41,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -127,9 +127,13 @@ def no_active_manager():
 def _pause(store: ResumePointStore, engine: str, ref: str, percent: int = 61) -> ResumePoint:
     """Record a paused install the way a stop would."""
     point = ResumePoint(
-        engine=engine, ref=ref, stage=InstallStage.BUILDING.value,
-        message=f"Building {engine}", percent=percent,
-        stopped_at=1_700_000_000.0, reason="stopped",
+        engine=engine,
+        ref=ref,
+        stage=InstallStage.BUILDING.value,
+        message=f"Building {engine}",
+        percent=percent,
+        stopped_at=1_700_000_000.0,
+        reason="stopped",
     )
     store.write(point)
     return point
@@ -218,7 +222,8 @@ class TestResume:
         _pause(resume_store, OTHER_ENGINE, OTHER_REF)
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(
                 (name, ref, reuse_tree_at_ref)
             ),
@@ -263,9 +268,7 @@ class TestResume:
         # retire another engine's paused state.
         assert resume_store.read(OTHER_ENGINE) is not None
 
-    def test_resuming_an_engine_with_no_paused_install_is_rejected(
-        self, client, monkeypatch
-    ):
+    def test_resuming_an_engine_with_no_paused_install_is_rejected(self, client, monkeypatch):
         """Resume without a resume point returns 400.
 
         Why: the resume point is the authorization record -- it exists only because
@@ -278,7 +281,8 @@ class TestResume:
         """
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
@@ -299,7 +303,8 @@ class TestResume:
         """
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
@@ -323,7 +328,8 @@ class TestResume:
         install_store.start(OTHER_ENGINE, "Berserk", estimated_seconds=900.0)
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
@@ -355,9 +361,7 @@ class TestResume:
 class TestDiscard:
     """POST /api/engines/discard throws a paused install away."""
 
-    def test_discarding_removes_only_that_engines_paused_work(
-        self, client, resume_store
-    ):
+    def test_discarding_removes_only_that_engines_paused_work(self, client, resume_store):
         """Discard reclaims one tree and leaves the others paused.
 
         Why: this is the only way to reclaim a preserved tree, and it runs an
@@ -551,17 +555,15 @@ class TestRequestsFromTheBoard:
     @staticmethod
     def _request(action, **params):
         """Deliver one board request the way the game-socket listener does."""
-        webapp._on_engine_install_request(dict(
-            type="engine_install_request", action=action,
-            request_id="req-1", **params
-        ))
+        webapp._on_engine_install_request(
+            dict(type="engine_install_request", action=action, request_id="req-1", **params)
+        )
 
     @staticmethod
     def _reply(replies):
         # Filtered because ordinary HTTP traffic also sends reset_inactivity on
         # this channel; the count assertion is about answers, not about the socket.
-        answers = [params for command, params in replies
-                   if command == "engine_install_reply"]
+        answers = [params for command, params in replies if command == "engine_install_reply"]
         assert len(answers) == 1, "every request must be answered exactly once"
         assert answers[0]["request_id"] == "req-1"
         return answers[0]
@@ -577,7 +579,8 @@ class TestRequestsFromTheBoard:
         """
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(
                 (name, ref, reuse_tree_at_ref)
             ),
@@ -608,8 +611,9 @@ class TestRequestsFromTheBoard:
         assert manager.stop_requests == 1
         assert self._reply(replies)["accepted"] is True
 
-    def test_a_resume_request_rebuilds_at_the_recorded_ref(self, resume_store,
-                                                           replies, monkeypatch):
+    def test_a_resume_request_rebuilds_at_the_recorded_ref(
+        self, resume_store, replies, monkeypatch
+    ):
         """A board resume reuses the paused tree, like the HTTP route.
 
         Why: the ref decides whether the preserved tree can be reused at all.
@@ -623,7 +627,8 @@ class TestRequestsFromTheBoard:
         _pause(resume_store, ENGINE, ENGINE_REF)
         dispatched = []
         monkeypatch.setattr(
-            webapp, "_start_engine_install",
+            webapp,
+            "_start_engine_install",
             lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(
                 (name, ref, reuse_tree_at_ref)
             ),
@@ -634,8 +639,7 @@ class TestRequestsFromTheBoard:
         assert dispatched == [(ENGINE, ENGINE_REF, ENGINE_REF)]
         assert self._reply(replies)["accepted"] is True
 
-    def test_a_discard_request_removes_the_paused_install(self, resume_store,
-                                                          replies, tmp_path):
+    def test_a_discard_request_removes_the_paused_install(self, resume_store, replies, tmp_path):
         """A board discard reclaims the tree and its resume point.
 
         Why: the board is the only interface some users have, and a preserved tree
@@ -701,9 +705,9 @@ class TestRequestsFromTheBoard:
 
         assert self._reply(replies)["accepted"] is False
 
-    def test_the_routes_and_the_socket_share_one_implementation(self, client,
-                                                                install_store,
-                                                                replies):
+    def test_the_routes_and_the_socket_share_one_implementation(
+        self, client, install_store, replies
+    ):
         """Both entry points refuse a concurrent install identically.
 
         Why: two implementations of these rules would drift, and the safety
@@ -717,8 +721,7 @@ class TestRequestsFromTheBoard:
         """
         install_store.start(OTHER_ENGINE, "Berserk", estimated_seconds=3600.0)
 
-        http_error = _post(client, "/api/engines/install",
-                           {"engine": ENGINE}).get_json()["error"]
+        http_error = _post(client, "/api/engines/install", {"engine": ENGINE}).get_json()["error"]
         self._request("install", engine=ENGINE)
 
         assert self._reply(replies)["message"] == http_error

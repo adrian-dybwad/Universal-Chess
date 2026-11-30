@@ -26,18 +26,14 @@ def reset_i18n_state(monkeypatch):
     """
     i18n._active_locale = None
     i18n._bundles.clear()
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "en"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
     i18n._active_locale = None
     i18n._bundles.clear()
 
 
 def _set_locale(monkeypatch, code):
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: code
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: code)
     i18n.refresh_active_language()
 
 

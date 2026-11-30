@@ -17,7 +17,8 @@ Pixel conventions match the drivers that already ship:
 """
 
 from dataclasses import dataclass
-from typing import Optional, Sequence, Tuple
+from typing import Optional, Tuple
+from collections.abc import Sequence
 
 import numpy as np
 

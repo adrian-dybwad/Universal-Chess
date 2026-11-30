@@ -31,7 +31,8 @@ import math
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional
+from collections.abc import Sequence
 
 log = logging.getLogger(__name__)
 
@@ -103,7 +104,11 @@ def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.Complete
     # argv list (no shell); args is always either the fixed timedatectl read
     # command or ["sudo", "-n", <pinned helper>, <verb>, <validated argument>].
     return subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv list (no shell); validated input
-        args, capture_output=True, text=True, timeout=timeout, check=False,
+        args,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
 
 
@@ -125,9 +130,12 @@ def _read_ntp_properties(run: CommandRunner) -> tuple[Optional[bool], Optional[b
     would silently swap the two flags on a version that reorders them.
     """
     args = [
-        _TIMEDATECTL, "show",
-        "--property", _PROP_NTP_ENABLED,
-        "--property", _PROP_NTP_SYNCHRONISED,
+        _TIMEDATECTL,
+        "show",
+        "--property",
+        _PROP_NTP_ENABLED,
+        "--property",
+        _PROP_NTP_SYNCHRONISED,
     ]
     try:
         proc = run(args, _READ_TIMEOUT_SECONDS)
@@ -267,7 +275,8 @@ def _run_helper(run: CommandRunner, helper_args: Sequence[str]) -> bool:
     if proc.returncode != 0:
         log.warning(
             "system time: clock helper exited %s; not applied. stderr=%s",
-            proc.returncode, (getattr(proc, "stderr", "") or "").strip(),
+            proc.returncode,
+            (getattr(proc, "stderr", "") or "").strip(),
         )
         return False
     log.info("system time: applied %s", " ".join(helper_args[1:]))

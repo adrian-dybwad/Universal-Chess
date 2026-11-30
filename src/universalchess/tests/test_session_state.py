@@ -62,6 +62,7 @@ def ini_store(monkeypatch):
 # SessionSnapshot persistence
 # ---------------------------------------------------------------------------
 
+
 def test_load_defaults_when_nothing_stored(ini_store):
     """A first boot with no saved section loads as unrecorded, not a real view.
 
@@ -139,6 +140,7 @@ def test_load_clamps_negative_selection(ini_store):
 # Crash-loop guard
 # ---------------------------------------------------------------------------
 
+
 def test_attempts_not_exhausted_below_threshold():
     """One short of the threshold is still allowed to restore.
 
@@ -194,9 +196,7 @@ def test_exhausted_guard_no_game_skips_menu_path_restore(ini_store):
     Regression manifestation: restoring the path under the tripped guard keeps
     crashing on the same submenu.
     """
-    snapshot = SessionSnapshot(
-        app_view=VIEW_MENU, restore_attempts=MAX_RESTORE_ATTEMPTS
-    )
+    snapshot = SessionSnapshot(app_view=VIEW_MENU, restore_attempts=MAX_RESTORE_ATTEMPTS)
 
     plan = plan_startup(snapshot, has_resumable_game=False)
 
@@ -208,6 +208,7 @@ def test_exhausted_guard_no_game_skips_menu_path_restore(ini_store):
 # ---------------------------------------------------------------------------
 # plan_startup decision matrix
 # ---------------------------------------------------------------------------
+
 
 def test_game_view_with_game_resumes_to_board_and_coach_ply():
     """Game view + resumable game restores the board and the saved coach ply.

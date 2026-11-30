@@ -40,7 +40,7 @@ MAX_ENGINE_LOAD_RETRIES = 3
 @dataclass
 class EnginePlayerConfig(PlayerConfig):
     """Configuration for UCI engine player.
-    
+
     Attributes:
         name: Engine name for display.
         color: The color this player plays.
@@ -53,7 +53,9 @@ class EnginePlayerConfig(PlayerConfig):
         ponder: When True, the engine thinks on the opponent's time (UCI
             pondering) using a dedicated engine process so its background search
             is not interrupted by analysis or the opponent. Costs extra CPU/power.
+
     """
+
     time_limit_seconds: float = 5.0
     engine_name: str = "stockfish"
     engine_path: Optional[str] = None
@@ -64,24 +66,24 @@ class EnginePlayerConfig(PlayerConfig):
 
 class EnginePlayer(Player):
     """A player that uses a UCI chess engine to compute moves.
-    
+
     The engine runs as a subprocess and communicates via UCI protocol.
     Engine initialization is done in a background thread to avoid
     blocking game startup.
-    
+
     Move Flow:
     1. request_move() - engine starts computing in background
     2. Engine finishes - stores pending_move, notifies for LED display
     3. on_piece_event() - forms move from lift/place
     4. If move matches pending_move - submits via callback
     5. If move doesn't match - board needs correction, no submission
-    
+
     Thread Safety:
     - start() spawns initialization thread
     - request_move() spawns thinking thread
     - stop() waits for threads to complete
     """
-    
+
     # Draw-offer decision (see consider_draw_offer). The engine declines while
     # ahead by more than this margin (from its own perspective), so it will not
     # sign off on a draw in a position it is winning.
@@ -89,23 +91,24 @@ class EnginePlayer(Player):
     # Fixed analysis budget for judging a draw offer, independent of the engine's
     # configured move time so the decision is quick and consistent.
     DRAW_OFFER_ANALYSIS_SECONDS = 1.0
-    
+
     def __init__(self, config: Optional[EnginePlayerConfig] = None):
         """Initialize the engine player.
-        
+
         Args:
             config: Engine configuration. If None, uses defaults.
+
         """
         super().__init__(config or EnginePlayerConfig())
         self._engine_config: EnginePlayerConfig = self._config
-        
+
         # Engine handle from registry (shared, serialized access)
         self._engine_handle: Optional[EngineHandle] = None
-        
+
         # Load attempts spent on the current episode of failure; reset whenever
         # an engine becomes ready. See MAX_ENGINE_LOAD_RETRIES.
         self._load_retries = 0
-        
+
         # Threading
         self._init_thread: Optional[threading.Thread] = None
         self._think_thread: Optional[threading.Thread] = None
@@ -120,10 +123,10 @@ class EnginePlayer(Player):
         # bump it so an in-flight computation discards a now-stale result instead
         # of resurrecting a pending move.
         self._think_generation = 0
-        
+
         # UCI options loaded from config file
         self._uci_options: Dict[str, str] = {}
-        
+
         # Pending move from engine computation (for LED display)
         self._pending_move: Optional[chess.Move] = None
 
@@ -131,76 +134,85 @@ class EnginePlayer(Player):
         # issues ponderhit across moves of the same game. Refreshed on_new_game so
         # pondering never carries over between games. Unused when ponder is off.
         self._game_token: object = object()
-    
+
     @property
     def player_type(self) -> PlayerType:
         """Engine player type."""
         return PlayerType.ENGINE
-    
+
     @property
     def engine_name(self) -> str:
         """Name of the engine."""
         return self._engine_config.engine_name
-    
+
     @property
     def elo_section(self) -> str:
         """ELO section being used."""
         return self._engine_config.elo_section
-    
+
     @property
     def pending_move(self) -> Optional[chess.Move]:
         """The computed move waiting to be executed on the board."""
         return self._pending_move
-    
+
     def start(self) -> bool:
         """Initialize and start the engine.
-        
+
         Spawns a background thread to load the engine, allowing the
         game to start immediately while the engine initializes.
-        
+
         Returns:
             True if initialization started, False on immediate error.
+
         """
         if self._state not in (PlayerState.UNINITIALIZED, PlayerState.STOPPED):
             log.warning(f"[EnginePlayer] Cannot start - already in state {self._state}")
             return False
-        
+
         self._set_state(PlayerState.INITIALIZING)
         self._report_status(f"Loading {self.engine_name}...")
-        
+
         # Find engine path
         engine_path = self._resolve_engine_path()
         if not engine_path:
             self._set_state(PlayerState.ERROR, f"Engine not found: {self.engine_name}")
             return False
-        
+
         # Load UCI options from config file (synchronous, fast)
         # UCI files are in config/engines/ or defaults/engines/, not next to binaries
         uci_file_path = self._resolve_uci_file_path()
         if uci_file_path:
             self._load_uci_options(uci_file_path)
-        
+
         # Acquire engine from registry (async)
         def _on_engine_ready(handle: EngineHandle):
             # Apply UCI options (subclasses may route options elsewhere)
             self._configure_handle(handle)
-            
+
             with self._lock:
                 self._engine_handle = handle
                 self._load_retries = 0
-            
-            color_name = 'White' if self._color == chess.WHITE else 'Black' if self._color == chess.BLACK else ''
-            log.info(f"[EnginePlayer] {color_name} engine ready: {self.engine_name} @ {self.elo_section}")
+
+            color_name = (
+                "White"
+                if self._color == chess.WHITE
+                else "Black"
+                if self._color == chess.BLACK
+                else ""
+            )
+            log.info(
+                f"[EnginePlayer] {color_name} engine ready: {self.engine_name} @ {self.elo_section}"
+            )
             self._report_status(f"{self.engine_name} ready")
-            
+
             # Set state OUTSIDE lock - _set_state may call _do_request_move
             # which needs to acquire the lock
             self._set_state(PlayerState.READY)
-        
+
         def _on_engine_error(e: Exception):
             log.error(f"[EnginePlayer] Failed to initialize engine: {e}")
             self._set_state(PlayerState.ERROR, str(e))
-        
+
         if self._engine_config.ponder:
             # Pondering needs a dedicated engine process (acquire_dedicated), since
             # the background ponder search must not be interrupted by other
@@ -225,13 +237,11 @@ class EnginePlayer(Player):
 
         log.info(f"[EnginePlayer] Requesting engine from registry: {engine_path}")
         get_engine_registry().acquire_async(
-            str(engine_path),
-            on_ready=_on_engine_ready,
-            on_error=_on_engine_error
+            str(engine_path), on_ready=_on_engine_ready, on_error=_on_engine_error
         )
-        
+
         return True
-    
+
     def _recover_from_error(self) -> bool:
         """Retry a failed engine load so a transient failure is not permanent.
 
@@ -252,14 +262,14 @@ class EnginePlayer(Player):
                 attempt = None
             else:
                 self._load_retries = attempt
-        
+
         if attempt is None:
             log.warning(
                 f"[EnginePlayer] Not retrying {self.engine_name}: "
                 f"{MAX_ENGINE_LOAD_RETRIES} load attempts already failed"
             )
             return False
-        
+
         log.warning(
             f"[EnginePlayer] Retrying failed engine load for {self.engine_name} "
             f"(attempt {attempt} of {MAX_ENGINE_LOAD_RETRIES})"
@@ -267,7 +277,7 @@ class EnginePlayer(Player):
         # start() refuses to run from any state but uninitialized or stopped.
         self._set_state(PlayerState.UNINITIALIZED)
         return self.start()
-    
+
     def stop(self) -> None:
         """Stop the engine and release resources.
 
@@ -281,11 +291,11 @@ class EnginePlayer(Player):
         cleared = self._invalidate_pending()
         if cleared is not None:
             log.info(f"[EnginePlayer] Discarding pending move {cleared.uci()} on stop")
-        
+
         # Wait for init thread if running
         if self._init_thread and self._init_thread.is_alive():
             self._init_thread.join(timeout=1.0)
-        
+
         # Detach the handle under the lock, then release it back to the registry
         # outside the lock. The release is guarded so a registry error cannot leak
         # the handle reference or skip the STOPPED transition (the local reference
@@ -293,7 +303,7 @@ class EnginePlayer(Player):
         with self._lock:
             handle = self._engine_handle
             self._engine_handle = None
-        
+
         try:
             if handle is not None:
                 get_engine_registry().release(handle)
@@ -302,7 +312,7 @@ class EnginePlayer(Player):
             log.error(f"[EnginePlayer] Error releasing engine {self.engine_name}: {e}")
         finally:
             self._set_state(PlayerState.STOPPED)
-    
+
     def _invalidate_pending(self) -> Optional[chess.Move]:
         """Cancel any in-flight computation and clear the pending move.
 
@@ -326,23 +336,24 @@ class EnginePlayer(Player):
 
     def clear_pending_move(self) -> None:
         """Clear any pending move.
-        
+
         Called when an external app connects and takes over game control.
         The engine may have computed a move that should now be discarded.
         """
         cleared = self._invalidate_pending()
         if cleared is not None:
             log.info(f"[EnginePlayer] Clearing pending move: {cleared.uci()}")
-    
+
     def _do_request_move(self, board: chess.Board) -> None:
         """Request the engine to compute a move.
-        
+
         Spawns a background thread for thinking. When done, stores the
         pending move and notifies via pending_move_callback for LED display.
         The actual move submission happens via on_piece_event.
-        
+
         Args:
             board: Current chess position.
+
         """
         # Atomic guard + claim: the thinking/pending checks and the _thinking
         # set must not interleave with the background thread clearing them.
@@ -351,7 +362,9 @@ class EnginePlayer(Player):
                 log.debug("[EnginePlayer] Already thinking, ignoring duplicate call")
                 return
             if self._pending_move is not None:
-                log.debug(f"[EnginePlayer] Already have pending move {self._pending_move.uci()}, ignoring request")
+                log.debug(
+                    f"[EnginePlayer] Already have pending move {self._pending_move.uci()}, ignoring request"
+                )
                 return
             if not self._engine_handle:
                 log.warning("[EnginePlayer] Engine not initialized")
@@ -360,15 +373,15 @@ class EnginePlayer(Player):
             self._think_generation += 1
             generation = self._think_generation
             self._thinking = True
-        
+
         # Reset state for new turn
         self._lifted_squares = []
-        
+
         self._set_state(PlayerState.THINKING)
-        
+
         # Copy board immediately to capture current state
         board_copy = board.copy()
-        
+
         def _think():
             move = None
             try:
@@ -377,8 +390,9 @@ class EnginePlayer(Player):
             except Exception as e:
                 log.error(f"[EnginePlayer] Error getting move: {e}")
                 import traceback
+
                 traceback.print_exc()
-            
+
             # Commit the result only if this computation is still current. An
             # invalidation (move made / takeback / new game / external clear) or
             # a newer request bumps the generation, in which case the successor
@@ -397,24 +411,22 @@ class EnginePlayer(Player):
                     self._pending_move = move
                     callback = self._pending_move_callback
                     committed = True
-            
+
             if committed:
                 log.info(f"[EnginePlayer] {self.engine_name} computed: {move.uci()}")
                 if callback:
                     callback(move)
             elif move is None:
                 log.warning("[EnginePlayer] Engine returned no move")
-            
+
             if self._state == PlayerState.THINKING:
                 self._set_state(PlayerState.READY)
-        
+
         self._think_thread = threading.Thread(
-            target=_think,
-            name=f"engine-think-{self.engine_name}",
-            daemon=True
+            target=_think, name=f"engine-think-{self.engine_name}", daemon=True
         )
         self._think_thread.start()
-    
+
     def _configure_handle(self, handle: EngineHandle) -> None:
         """Apply this player's UCI options to its engine handle.
 
@@ -428,9 +440,7 @@ class EnginePlayer(Player):
             log.info(f"[EnginePlayer] Configuring with options: {self._uci_options}")
             handle.configure(self._uci_options)
 
-    def _compute_move(
-        self, handle: EngineHandle, board: chess.Board
-    ) -> Optional[chess.Move]:
+    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> Optional[chess.Move]:
         """Compute the move to play for ``board`` using ``handle``.
 
         The single seam a subclass overrides to change HOW a move is chosen
@@ -444,6 +454,7 @@ class EnginePlayer(Player):
 
         Returns:
             The chosen move, or None when no move could be produced.
+
         """
         time_limit = self._engine_config.time_limit_seconds
         ponder = self._engine_config.ponder
@@ -451,7 +462,7 @@ class EnginePlayer(Player):
         # applied once at startup (see _configure_handle), and issuing setoption
         # while the dedicated engine is running its background ponder search
         # would disrupt it. Options don't change mid-game.
-        play_options = None if ponder else (self._uci_options if self._uci_options else None)
+        play_options = None if ponder else (self._uci_options or None)
         result = handle.play(
             board,
             chess.engine.Limit(time=time_limit),
@@ -463,34 +474,37 @@ class EnginePlayer(Player):
 
     def _on_move_formed(self, move: chess.Move) -> None:
         """Validate formed move matches engine's computed move.
-        
+
         Only submits if the move matches the pending move. If it doesn't
         match, the board state is wrong and needs correction.
-        
+
         Handles destination-only moves (from_square == to_square) which indicate
         a missed lift event. If the destination matches the pending move's to_square,
         we trust the move was executed correctly.
-        
+
         Args:
             move: The formed move from piece events.
+
         """
         log.debug(f"[EnginePlayer] Move formed: {move.uci()}")
-        
+
         # Snapshot once: the think thread may set, and invalidations may clear,
         # _pending_move concurrently. Use the local for the whole comparison so it
         # cannot be cleared mid-method (which would raise on .to_square).
         pending = self._pending_move
         if pending is None:
             # Engine still computing - user moved pieces prematurely
-            log.warning(f"[EnginePlayer] Move formed but no pending move - engine still thinking")
+            log.warning("[EnginePlayer] Move formed but no pending move - engine still thinking")
             self._report_error("move_mismatch")
             return
-        
+
         if self._submit_if_transcribes(move, pending):
             return
 
         if move.from_square == move.to_square:
-            log.warning(f"[EnginePlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {pending.uci()}")
+            log.warning(
+                f"[EnginePlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {pending.uci()}"
+            )
             self._report_error("move_mismatch")
             return
 
@@ -499,11 +513,13 @@ class EnginePlayer(Player):
         # and wait for the board state check to validate the move.
         # The field_events.py "board state as source of truth" check will
         # execute the move when the physical board matches the expected state.
-        log.warning(f"[EnginePlayer] Move {move.uci()} does not match pending {pending.uci()} - "
-                   "resetting and waiting for correct placement")
+        log.warning(
+            f"[EnginePlayer] Move {move.uci()} does not match pending {pending.uci()} - "
+            "resetting and waiting for correct placement"
+        )
         self._lifted_squares = []
         # Don't report error - let the board state check handle it
-    
+
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made.
 
@@ -524,10 +540,10 @@ class EnginePlayer(Player):
                 return
             self._pending_move = None
         self._lifted_squares = []
-    
+
     def on_new_game(self) -> None:
         """Notification that a new game is starting.
-        
+
         Resets engine state for the new game. If the engine failed to initialize
         previously (ERROR state), attempts to re-initialize it.
         """
@@ -536,18 +552,18 @@ class EnginePlayer(Player):
         # New game: refresh the ponder token so python-chess never issues a
         # ponderhit against a search from the previous game.
         self._game_token = object()
-        
+
         # If engine is in error state, attempt to re-initialize
         if self._state == PlayerState.ERROR:
-            log.info(f"[EnginePlayer] Engine was in ERROR state, attempting to re-initialize")
+            log.info("[EnginePlayer] Engine was in ERROR state, attempting to re-initialize")
             self._set_state(PlayerState.UNINITIALIZED)
             self._error_message = None
             self.start()
         # The chess.engine library handles ucinewgame automatically
-    
+
     def on_takeback(self, board: chess.Board) -> None:
         """Notification that a takeback occurred.
-        
+
         Clear any pending move since the position has changed and the
         computed move is no longer valid.
         """
@@ -556,26 +572,27 @@ class EnginePlayer(Player):
             log.info(f"[EnginePlayer] Takeback - clearing pending move {cleared.uci()}")
         else:
             log.debug("[EnginePlayer] Takeback - no pending move to clear")
-    
+
     def consider_draw_offer(self, board: chess.Board) -> bool:
         """Decide whether to accept the human's draw offer for this position.
-        
+
         Runs a short fixed-budget analysis and reads the evaluation from this
         engine's own colour. The engine accepts only when it is not clearly
         better: it declines while ahead by more than
         ``DRAW_OFFER_ACCEPT_MAX_CENTIPAWNS`` and while it has a forced mate, and
         accepts equal, worse, or being-mated positions.
-        
+
         Falls back to accepting when no evaluation can be obtained (engine not
         ready, analysis failure, or a scoreless result). Accepting on failure
         preserves the pre-existing behaviour (offers were always accepted) rather
         than fabricating a decline the position does not justify.
-        
+
         Args:
             board: Current position at the time of the offer.
-        
+
         Returns:
             True to accept the draw, False to decline and keep playing.
+
         """
         handle = self._engine_handle
         if handle is None:
@@ -584,7 +601,7 @@ class EnginePlayer(Player):
         if self._color is None:
             log.warning("[EnginePlayer] Draw offer received but engine has no colour - accepting")
             return True
-        
+
         try:
             info = handle.analyse(
                 board,
@@ -593,16 +610,16 @@ class EnginePlayer(Player):
         except Exception as e:
             log.warning(f"[EnginePlayer] Draw offer analysis failed, accepting: {e}")
             return True
-        
+
         score = info.get("score")
         if score is None:
             log.warning("[EnginePlayer] Draw offer analysis returned no score - accepting")
             return True
-        
+
         # Evaluate from the engine's own perspective: a winning engine should
         # refuse, a losing/equal engine should accept.
         pov_score = score.pov(self._color)
-        
+
         if pov_score.is_mate():
             mate_in = pov_score.mate()
             # mate_in > 0: engine delivers mate -> decline; < 0: engine gets
@@ -613,12 +630,12 @@ class EnginePlayer(Player):
                 f"{'accept' if accept else 'decline'}"
             )
             return accept
-        
+
         centipawns = pov_score.score()
         if centipawns is None:
             log.warning("[EnginePlayer] Draw offer score not numeric - accepting")
             return True
-        
+
         accept = centipawns <= self.DRAW_OFFER_ACCEPT_MAX_CENTIPAWNS
         log.info(
             f"[EnginePlayer] Draw offer eval {centipawns}cp (engine POV), "
@@ -626,41 +643,45 @@ class EnginePlayer(Player):
             f"{'accept' if accept else 'decline'}"
         )
         return accept
-    
+
     def get_info(self) -> dict:
         """Get information about this engine for display."""
         info = super().get_info()
-        info.update({
-            'engine': self.engine_name,
-            'elo': self.elo_section,
-            'description': f"{self.engine_name} @ {self.elo_section}",
-        })
+        info.update(
+            {
+                "engine": self.engine_name,
+                "elo": self.elo_section,
+                "description": f"{self.engine_name} @ {self.elo_section}",
+            }
+        )
         return info
-    
+
     def _resolve_engine_path(self) -> Optional[pathlib.Path]:
         """Find the engine executable.
-        
+
         Searches in standard locations if not explicitly configured.
         Uses paths.get_engine_path() which checks installed location first,
         then falls back to development location.
-        
+
         Returns:
             Path to engine executable, or None if not found.
+
         """
         if self._engine_config.engine_path:
             path = pathlib.Path(self._engine_config.engine_path)
             if path.exists():
                 return path
             log.warning(f"[EnginePlayer] Configured path not found: {path}")
-        
+
         from universalchess.paths import get_engine_path
+
         engine_path = get_engine_path(self._engine_config.engine_name)
         if engine_path:
             return pathlib.Path(engine_path)
-        
+
         log.error(f"[EnginePlayer] Engine not found: {self._engine_config.engine_name}")
         return None
-    
+
     def _resolve_uci_file_path(self) -> Optional[str]:
         """Find (generating if needed) the UCI configuration file for this engine.
 
@@ -674,6 +695,7 @@ class EnginePlayer(Player):
         Returns:
             Path to the UCI file, or None if it could not be resolved/generated
             (in which case the engine plays at its built-in defaults).
+
         """
         engine_name = self._engine_config.engine_name
 
@@ -683,6 +705,7 @@ class EnginePlayer(Player):
 
         try:
             from universalchess.services import uci_schema
+
             seeded = uci_schema.seed_config(engine_name)
             if os.path.exists(seeded):
                 return seeded
@@ -693,7 +716,7 @@ class EnginePlayer(Player):
 
         log.debug(f"[EnginePlayer] No UCI config resolved for {engine_name}")
         return None
-    
+
     def _load_uci_options(self, uci_file_path: str) -> None:
         """Load the UCI options for the configured strength profile.
 
@@ -703,11 +726,10 @@ class EnginePlayer(Player):
 
         Args:
             uci_file_path: Path to the .uci config file.
+
         """
         section = self._engine_config.elo_section
-        self._uci_options.update(
-            engine_profiles.uci_options_for_section(uci_file_path, section)
-        )
+        self._uci_options.update(engine_profiles.uci_options_for_section(uci_file_path, section))
         log.info(f"[EnginePlayer] UCI options for '{section}': {self._uci_options}")
 
         # Merge with explicitly configured options (override file settings)
@@ -718,26 +740,28 @@ def create_engine_player(
     color: chess.Color,
     engine_name: str = "stockfish",
     elo_section: str = "Default",
-    time_limit: float = 5.0
+    time_limit: float = 5.0,
 ) -> EnginePlayer:
     """Factory function to create an engine player.
-    
+
     Args:
         color: The color this engine plays (WHITE or BLACK).
         engine_name: Name of the engine (e.g., "stockfish", "maia").
         elo_section: ELO section from .uci config file.
         time_limit: Maximum thinking time per move in seconds.
-    
+
     Returns:
         Configured EnginePlayer instance.
+
     """
     # Get display name from engine manager if available
     try:
         from universalchess.managers.engine_manager import ENGINES
+
         display_name = ENGINES[engine_name].display_name if engine_name in ENGINES else engine_name
     except ImportError:
         display_name = engine_name
-    
+
     config = EnginePlayerConfig(
         name=f"{display_name} ({elo_section})",
         color=color,
@@ -745,5 +769,5 @@ def create_engine_player(
         engine_name=engine_name,
         elo_section=elo_section,
     )
-    
+
     return EnginePlayer(config)

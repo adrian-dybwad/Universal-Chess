@@ -70,11 +70,10 @@ def _fake_game(turn="white", plies=0):
 
 def _live_countdown_threads():
     """Every countdown thread currently alive, across all service instances."""
-    return [t for t in threading.enumerate()
-            if t.name == COUNTDOWN_THREAD_NAME and t.is_alive()]
+    return [t for t in threading.enumerate() if t.name == COUNTDOWN_THREAD_NAME and t.is_alive()]
 
 
-@pytest.fixture()
+@pytest.fixture
 def service_and_game():
     """A ChessClockService on a fresh singleton state, with guaranteed teardown.
 
@@ -124,6 +123,7 @@ def _play_in_place_new_game(service, game):
 # ---------------------------------------------------------------------------
 # Countdown-thread ownership
 # ---------------------------------------------------------------------------
+
 
 def test_configure_stops_the_running_countdown_thread(service_and_game):
     """configure() must not leave an orphaned countdown thread behind.
@@ -218,6 +218,7 @@ def test_stop_reaps_a_thread_whose_running_flag_was_already_cleared(service_and_
 # Resume: applied-ply baselining
 # ---------------------------------------------------------------------------
 
+
 def test_resume_does_not_credit_increments_for_replayed_history(service_and_game):
     """Resuming an advanced game must not grant an increment per historical ply.
 
@@ -249,8 +250,7 @@ def test_resume_does_not_credit_increments_for_replayed_history(service_and_game
     service.sync_move_counters_to_position()
 
     repaints = []
-    state.on_state_change(lambda: repaints.append((state.white_time,
-                                                   state.black_time)))
+    state.on_state_change(lambda: repaints.append((state.white_time, state.black_time)))
     service.notify_move_completed()  # the single post-resume turn event
 
     assert state.white_time == persisted_white
@@ -302,10 +302,12 @@ def test_resume_baseline_preserves_stage_progress(service_and_game):
     service, state, game = service_and_game
     stage_moves = 40
     stage_two_base = 1800
-    tc = TimeControl.symmetric((
-        Stage(moves=stage_moves, base_seconds=5400, increment_seconds=30),
-        Stage(moves=0, base_seconds=stage_two_base, increment_seconds=30),
-    ))
+    tc = TimeControl.symmetric(
+        (
+            Stage(moves=stage_moves, base_seconds=5400, increment_seconds=30),
+            Stage(moves=0, base_seconds=stage_two_base, increment_seconds=30),
+        )
+    )
 
     service.configure(tc)
     # Resumed at 39 completed moves each (78 plies), white to move.

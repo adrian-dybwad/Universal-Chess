@@ -20,11 +20,12 @@ import pytest
 
 class TestEngineRegistry:
     """Tests for EngineRegistry singleton and EngineHandle."""
-    
+
     @pytest.fixture(autouse=True)
     def reset_registry(self):
         """Reset the registry singleton between tests."""
         from universalchess.services.engine_registry import EngineRegistry
+
         # Clear singleton and engines
         EngineRegistry._instance = None
         yield
@@ -32,212 +33,215 @@ class TestEngineRegistry:
         if EngineRegistry._instance is not None:
             EngineRegistry._instance._engines.clear()
             EngineRegistry._instance = None
-    
+
     def test_singleton_returns_same_instance(self):
         """Test that get_instance() always returns the same registry.
-        
+
         Expected: Multiple calls return identical object.
         Reason: Singleton pattern ensures single point of engine management.
         """
         from universalchess.services.engine_registry import EngineRegistry
-        
+
         r1 = EngineRegistry.get_instance()
         r2 = EngineRegistry.get_instance()
-        
+
         assert r1 is r2
-    
+
     def test_get_engine_registry_returns_singleton(self):
         """Test that get_engine_registry() helper returns the singleton.
-        
+
         Expected: Helper function returns same instance as get_instance().
         Reason: Convenience function should behave identically.
         """
-        from universalchess.services.engine_registry import (
-            get_engine_registry,
-            EngineRegistry
-        )
-        
+        from universalchess.services.engine_registry import get_engine_registry, EngineRegistry
+
         r1 = get_engine_registry()
         r2 = EngineRegistry.get_instance()
-        
+
         assert r1 is r2
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_loads_engine_on_first_request(self, mock_popen):
         """Test that acquire() loads engine on first request.
-        
+
         Expected: popen_uci called once, handle returned.
         Reason: First acquire should trigger engine initialization.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
         handle = registry.acquire("/usr/games/stockfish")
-        
+
         assert handle is not None
         assert handle.engine is mock_engine
         assert handle.ref_count == 1
         mock_popen.assert_called_once()
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_reuses_engine_on_second_request(self, mock_popen):
         """Test that acquire() reuses engine for same path.
-        
+
         Expected: popen_uci called once, same handle returned twice.
         Reason: Engine sharing avoids duplicate processes.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
         handle1 = registry.acquire("/usr/games/stockfish")
         handle2 = registry.acquire("/usr/games/stockfish")
-        
+
         assert handle1 is handle2
         assert handle1.ref_count == 2
         mock_popen.assert_called_once()
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_different_paths_different_engines(self, mock_popen):
         """Test that different paths get different engine instances.
-        
+
         Expected: Each unique path gets its own engine.
         Reason: Different engine binaries need separate processes.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         engines = []
+
         def make_engine(path, **kwargs):
             e = MagicMock()
             e.path = path
             engines.append(e)
             return e
+
         mock_popen.side_effect = make_engine
-        
+
         registry = get_engine_registry()
         handle1 = registry.acquire("/usr/games/stockfish")
         handle2 = registry.acquire("/usr/games/ct800")
-        
+
         assert handle1 is not handle2
         assert handle1.engine is not handle2.engine
         assert mock_popen.call_count == 2
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_release_decrements_ref_count(self, mock_popen):
         """Test that release() decrements reference count.
-        
+
         Expected: Ref count decremented, engine kept alive.
         Reason: Other consumers may still need the engine.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
         handle = registry.acquire("/usr/games/stockfish")
         assert handle.ref_count == 1
-        
+
         registry.release(handle)
         assert handle.ref_count == 0
-        
+
         # Engine should still exist in registry
         assert "/usr/games/stockfish" in str(registry.get_loaded_engines())
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_shutdown_closes_all_engines(self, mock_popen):
         """Test that shutdown() closes all loaded engines.
-        
+
         Expected: All engine.quit() called, registry cleared.
         Reason: Clean shutdown requires terminating all engine processes.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine1 = MagicMock()
         mock_engine2 = MagicMock()
         mock_popen.side_effect = [mock_engine1, mock_engine2]
-        
+
         registry = get_engine_registry()
         registry.acquire("/usr/games/stockfish")
         registry.acquire("/usr/games/ct800")
-        
+
         registry.shutdown()
-        
+
         mock_engine1.quit.assert_called_once()
         mock_engine2.quit.assert_called_once()
         assert len(registry.get_loaded_engines()) == 0
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_handle_play_acquires_lock(self, mock_popen):
         """Test that EngineHandle.play() acquires lock for serialized access.
-        
+
         Expected: Lock is held during play() call.
         Reason: UCI engines are stateful, concurrent access would corrupt state.
         """
         import chess
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_result = MagicMock()
         mock_engine.play.return_value = mock_result
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
         handle = registry.acquire("/usr/games/stockfish")
-        
+
         board = chess.Board()
         limit = chess.engine.Limit(time=1.0)
-        
+
         # Track if lock was held during call
         lock_held_during_call = []
         original_play = mock_engine.play
+
         def track_lock(*args, **kwargs):
             lock_held_during_call.append(handle.lock.locked())
             return mock_result
+
         mock_engine.play.side_effect = track_lock
-        
+
         handle.play(board, limit)
-        
+
         assert lock_held_during_call == [True]
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_handle_analyse_acquires_lock(self, mock_popen):
         """Test that EngineHandle.analyse() acquires lock for serialized access.
-        
+
         Expected: Lock is held during analyse() call.
         Reason: Analysis must not run concurrently with other operations.
         """
         import chess
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_info = {"score": MagicMock()}
         mock_engine.analyse.return_value = mock_info
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
         handle = registry.acquire("/usr/games/stockfish")
-        
+
         board = chess.Board()
         limit = chess.engine.Limit(time=0.1)
-        
+
         # Track if lock was held during call
         lock_held_during_call = []
+
         def track_lock(*args, **kwargs):
             lock_held_during_call.append(handle.lock.locked())
             return mock_info
+
         mock_engine.analyse.side_effect = track_lock
-        
+
         handle.analyse(board, limit)
-        
+
         assert lock_held_during_call == [True]
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_handle_analyse_defaults_to_single_info_not_list(self, mock_popen):
         """EngineHandle.analyse() must forward multipv=None by default.
 
@@ -277,86 +281,82 @@ class TestEngineRegistry:
         assert isinstance(result, dict), "default analyse must return a single InfoDict, not a list"
         assert "score" in result
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_returns_none_on_failure(self, mock_popen):
         """Test that acquire() returns None when engine fails to load.
-        
+
         Expected: None returned, no crash.
         Reason: Graceful degradation when engine unavailable.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_popen.side_effect = Exception("Engine not found")
-        
+
         registry = get_engine_registry()
         handle = registry.acquire("/nonexistent/engine")
-        
+
         assert handle is None
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_async_calls_on_ready(self, mock_popen):
         """Test that acquire_async() calls on_ready callback.
-        
+
         Expected: Callback invoked with handle.
         Reason: Async pattern needs callback notification.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_engine = MagicMock()
         mock_popen.return_value = mock_engine
-        
+
         registry = get_engine_registry()
-        
+
         received_handle = []
         event = threading.Event()
-        
+
         def on_ready(handle):
             received_handle.append(handle)
             event.set()
-        
+
         registry.acquire_async("/usr/games/stockfish", on_ready=on_ready)
-        
+
         # Wait for async completion
         event.wait(timeout=2.0)
-        
+
         assert len(received_handle) == 1
         assert received_handle[0].engine is mock_engine
-    
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_async_calls_on_error(self, mock_popen):
         """Test that acquire_async() calls on_error callback on failure.
-        
+
         Expected: Error callback invoked with exception.
         Reason: Caller needs to know when async load fails.
         """
         from universalchess.services.engine_registry import get_engine_registry
-        
+
         mock_popen.side_effect = Exception("Engine not found")
-        
+
         registry = get_engine_registry()
-        
+
         received_error = []
         event = threading.Event()
-        
+
         def on_ready(handle):
             pass  # Should not be called
-        
+
         def on_error(e):
             received_error.append(e)
             event.set()
-        
-        registry.acquire_async(
-            "/nonexistent/engine",
-            on_ready=on_ready,
-            on_error=on_error
-        )
-        
+
+        registry.acquire_async("/nonexistent/engine", on_ready=on_ready, on_error=on_error)
+
         # Wait for async completion
         event.wait(timeout=2.0)
-        
+
         assert len(received_error) == 1
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_dedicated_is_private_not_pooled(self, mock_popen):
         """acquire_dedicated must return a private instance, never the shared pool.
 
@@ -386,7 +386,7 @@ class TestEngineRegistry:
         assert shared is not d1 and shared is not d2
         assert mock_popen.call_count == 3
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_release_dedicated_quits_engine(self, mock_popen):
         """Releasing a dedicated handle must quit its engine process.
 
@@ -410,7 +410,7 @@ class TestEngineRegistry:
 
         mock_engine.quit.assert_called_once()
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_release_shared_does_not_quit_engine(self, mock_popen):
         """Releasing a shared handle must NOT quit the engine (kept for reuse).
 
@@ -434,7 +434,7 @@ class TestEngineRegistry:
         mock_engine.quit.assert_not_called()
         assert handle.ref_count == 0
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_shutdown_quits_unreleased_dedicated_engine(self, mock_popen):
         """shutdown() must quit dedicated engines a consumer failed to release.
 
@@ -456,7 +456,7 @@ class TestEngineRegistry:
 
         mock_engine.quit.assert_called_once()
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_handle_play_forwards_ponder_and_game(self, mock_popen):
         """EngineHandle.play must forward ponder and the game token to the engine.
 
@@ -489,7 +489,7 @@ class TestEngineRegistry:
         assert captured.get("ponder") is True
         assert captured.get("game") is token
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_handle_play_defaults_to_no_ponder(self, mock_popen):
         """EngineHandle.play must default ponder off so normal play is unaffected.
 
@@ -520,7 +520,7 @@ class TestEngineRegistry:
         assert captured.get("ponder") is False
         assert captured.get("game") is None
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_reloads_dead_cached_engine(self, mock_popen):
         """A cached engine whose event loop has died is evicted and reloaded.
 
@@ -546,6 +546,7 @@ class TestEngineRegistry:
             e._shutdown = False
             created.append(e)
             return e
+
         mock_popen.side_effect = make
 
         registry = get_engine_registry()
@@ -564,7 +565,7 @@ class TestEngineRegistry:
         assert second.engine._shutdown is False, "reloaded engine must be live"
         assert mock_popen.call_count == 2, "dead engine must trigger a reload"
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_dead_cached_engine_does_not_leak_refs(self, mock_popen):
         """Reacquiring after a death yields a fresh handle at ref 1, not a leak.
 
@@ -584,6 +585,7 @@ class TestEngineRegistry:
             e = MagicMock()
             e._shutdown = False
             return e
+
         mock_popen.side_effect = make
 
         registry = get_engine_registry()
@@ -598,7 +600,7 @@ class TestEngineRegistry:
         assert second is not first
         assert second.ref_count == 1, "fresh handle must start at one reference"
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_quits_evicted_dead_engine(self, mock_popen):
         """Evicting a dead cached engine quits its (defunct) process handle.
 
@@ -615,6 +617,7 @@ class TestEngineRegistry:
             e = MagicMock()
             e._shutdown = False
             return e
+
         mock_popen.side_effect = make
 
         registry = get_engine_registry()
@@ -626,7 +629,7 @@ class TestEngineRegistry:
 
         dead.quit.assert_called_once()
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_unused_quits_and_removes_ref_zero_engine(self, mock_popen):
         """evict_unused() unloads a pooled engine no consumer references.
 
@@ -643,8 +646,10 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        e_ethereal = MagicMock(); e_ethereal._shutdown = False
-        e_stock = MagicMock(); e_stock._shutdown = False
+        e_ethereal = MagicMock()
+        e_ethereal._shutdown = False
+        e_stock = MagicMock()
+        e_stock._shutdown = False
         mock_popen.side_effect = [e_ethereal, e_stock]
 
         registry = get_engine_registry()
@@ -661,7 +666,7 @@ class TestEngineRegistry:
         assert not any("ethereal" in path for path in loaded), "ethereal must be dropped"
         assert any("stockfish" in path for path in loaded), "stockfish must remain pooled"
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_unused_keeps_referenced_engine(self, mock_popen):
         """evict_unused() must not touch an engine a consumer still holds.
 
@@ -673,7 +678,8 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_engine = MagicMock(); mock_engine._shutdown = False
+        mock_engine = MagicMock()
+        mock_engine._shutdown = False
         mock_popen.return_value = mock_engine
 
         registry = get_engine_registry()
@@ -685,7 +691,7 @@ class TestEngineRegistry:
         mock_engine.quit.assert_not_called()
         assert any("stockfish" in path for path in registry.get_loaded_engines())
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_unused_ignores_dedicated_engines(self, mock_popen):
         """evict_unused() must ignore dedicated (ponder) engines.
 
@@ -698,7 +704,8 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_engine = MagicMock(); mock_engine._shutdown = False
+        mock_engine = MagicMock()
+        mock_engine._shutdown = False
         mock_popen.return_value = mock_engine
 
         registry = get_engine_registry()
@@ -709,7 +716,7 @@ class TestEngineRegistry:
         assert evicted == 0
         mock_engine.quit.assert_not_called()
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_if_unused_reaps_only_the_named_ref_zero_engine(self, mock_popen):
         """evict_if_unused() quits one named pooled engine, leaving others pooled.
 
@@ -727,8 +734,10 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        e_ct800 = MagicMock(); e_ct800._shutdown = False
-        e_arasan = MagicMock(); e_arasan._shutdown = False
+        e_ct800 = MagicMock()
+        e_ct800._shutdown = False
+        e_arasan = MagicMock()
+        e_arasan._shutdown = False
         mock_popen.side_effect = [e_ct800, e_arasan]
 
         registry = get_engine_registry()
@@ -746,7 +755,7 @@ class TestEngineRegistry:
         assert not any("ct800" in path for path in loaded), "probed engine must be dropped"
         assert any("arasan" in path for path in loaded), "unnamed engine must stay pooled"
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_if_unused_keeps_engine_another_consumer_holds(self, mock_popen):
         """evict_if_unused() must not quit an engine still referenced.
 
@@ -761,13 +770,14 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_engine = MagicMock(); mock_engine._shutdown = False
+        mock_engine = MagicMock()
+        mock_engine._shutdown = False
         mock_popen.return_value = mock_engine
 
         registry = get_engine_registry()
-        registry.acquire("/usr/games/stockfish")            # the game's reference
+        registry.acquire("/usr/games/stockfish")  # the game's reference
         probe_handle = registry.acquire("/usr/games/stockfish")  # the probe's
-        registry.release(probe_handle)                      # back to ref 1
+        registry.release(probe_handle)  # back to ref 1
 
         reaped = registry.evict_if_unused("/usr/games/stockfish")
 
@@ -792,7 +802,7 @@ class TestEngineRegistry:
 
         assert registry.evict_if_unused("/opt/universalchess/engines/never-loaded") is False
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_evict_if_unused_ignores_dedicated_engines(self, mock_popen):
         """evict_if_unused() must not reach a dedicated (ponder) engine.
 
@@ -806,7 +816,8 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_engine = MagicMock(); mock_engine._shutdown = False
+        mock_engine = MagicMock()
+        mock_engine._shutdown = False
         mock_popen.return_value = mock_engine
 
         registry = get_engine_registry()
@@ -881,9 +892,7 @@ class TestEngineRegistry:
 
         limited = MagicMock()
         limited.options = chess.engine.UciOptionMap([("Randomness", object())])
-        limited_handle = EngineHandle(
-            path="/opt/universalchess/engines/reckless", engine=limited
-        )
+        limited_handle = EngineHandle(path="/opt/universalchess/engines/reckless", engine=limited)
         limited_handle.configure({"Randomness": "10"})
         limited.configure.assert_called_once_with({"Randomness": "10"})
 
@@ -994,7 +1003,7 @@ class TestEngineRegistry:
 
         engine.configure.assert_called_once_with({"Randomness": "50"})
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_async_acquire_releases_handle_when_on_ready_raises(self, mock_popen):
         """A failed on_ready must not leak the just-loaded pooled engine.
 
@@ -1058,6 +1067,7 @@ class TestCanonicalizePath:
     def reset_registry(self):
         """Reset the registry singleton between tests."""
         from universalchess.services.engine_registry import EngineRegistry
+
         EngineRegistry._instance = None
         yield
         if EngineRegistry._instance is not None:
@@ -1096,7 +1106,8 @@ class TestCanonicalizePath:
         found = tmp_path / "stockfish"
         found.write_text("binary")
         monkeypatch.setattr(
-            engine_registry.shutil, "which",
+            engine_registry.shutil,
+            "which",
             lambda name: str(found) if name == "stockfish" else None,
         )
 
@@ -1140,13 +1151,17 @@ class TestCanonicalizePath:
 class TestClassifyLoadFailure:
     """Pure mapping from a launch exception to a stable, path-free reason code."""
 
-    @pytest.mark.parametrize("exc,expected", [
-        (FileNotFoundError(errno.ENOENT, "No such file or directory"), "binary_missing"),
-        (PermissionError(errno.EACCES, "Permission denied"), "not_executable"),
-        (OSError(errno.ENOEXEC, "Exec format error"), "incompatible_binary"),
-        (OSError(errno.EIO, "Input/output error"), "launch_failed"),
-        (ValueError("something else entirely"), "launch_failed"),
-    ], ids=["enoent", "eacces", "enoexec", "other-oserror", "non-oserror"])
+    @pytest.mark.parametrize(
+        "exc,expected",
+        [
+            (FileNotFoundError(errno.ENOENT, "No such file or directory"), "binary_missing"),
+            (PermissionError(errno.EACCES, "Permission denied"), "not_executable"),
+            (OSError(errno.ENOEXEC, "Exec format error"), "incompatible_binary"),
+            (OSError(errno.EIO, "Input/output error"), "launch_failed"),
+            (ValueError("something else entirely"), "launch_failed"),
+        ],
+        ids=["enoent", "eacces", "enoexec", "other-oserror", "non-oserror"],
+    )
     def test_maps_launch_exception_to_reason_code(self, exc, expected):
         """Each launch failure mode maps to the code describing its repair.
 
@@ -1180,9 +1195,10 @@ class TestClassifyLoadFailure:
 
         from universalchess.services.engine_registry import classify_load_failure
 
-        assert classify_load_failure(
-            chess.engine.EngineTerminatedError("engine process died")
-        ) == "crashed_at_startup"
+        assert (
+            classify_load_failure(chess.engine.EngineTerminatedError("engine process died"))
+            == "crashed_at_startup"
+        )
 
     def test_maps_timeout_to_handshake_timeout(self):
         """A handshake that never completes is distinguished from a crash.
@@ -1235,9 +1251,9 @@ class TestDescribeLoadFailure:
         """
         from universalchess.services.engine_registry import describe_load_failure
 
-        assert describe_load_failure(
-            OSError(errno.ENOEXEC, "Exec format error")
-        ) == "OSError ENOEXEC"
+        assert (
+            describe_load_failure(OSError(errno.ENOEXEC, "Exec format error")) == "OSError ENOEXEC"
+        )
 
     def test_names_the_exception_alone_when_there_is_no_errno(self):
         """A non-OS exception is described by its class name only.
@@ -1252,9 +1268,10 @@ class TestDescribeLoadFailure:
 
         from universalchess.services.engine_registry import describe_load_failure
 
-        assert describe_load_failure(
-            chess.engine.EngineTerminatedError("engine process died")
-        ) == "EngineTerminatedError"
+        assert (
+            describe_load_failure(chess.engine.EngineTerminatedError("engine process died"))
+            == "EngineTerminatedError"
+        )
 
     def test_omits_the_exception_message_and_any_path(self):
         """The token is built from types and errno, never from the message.
@@ -1270,9 +1287,7 @@ class TestDescribeLoadFailure:
         from universalchess.services.engine_registry import describe_load_failure
 
         secret_path = "/opt/universalchess/engines/ct800"
-        detail = describe_load_failure(
-            OSError(errno.ENOEXEC, "Exec format error", secret_path)
-        )
+        detail = describe_load_failure(OSError(errno.ENOEXEC, "Exec format error", secret_path))
 
         assert secret_path not in detail
         assert "Exec format error" not in detail
@@ -1281,14 +1296,17 @@ class TestDescribeLoadFailure:
 class TestSanitizeReasonCode:
     """The allowlist applied where a reason code is published to a client."""
 
-    @pytest.mark.parametrize("code", [
-        "binary_missing",
-        "not_executable",
-        "incompatible_binary",
-        "crashed_at_startup",
-        "handshake_timeout",
-        "launch_failed",
-    ])
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "binary_missing",
+            "not_executable",
+            "incompatible_binary",
+            "crashed_at_startup",
+            "handshake_timeout",
+            "launch_failed",
+        ],
+    )
     def test_passes_through_every_published_reason(self, code):
         """Each code the UI can localize survives the boundary unchanged.
 
@@ -1304,12 +1322,16 @@ class TestSanitizeReasonCode:
 
         assert sanitize_reason_code(code) == code
 
-    @pytest.mark.parametrize("code", [
-        None,
-        "",
-        "made_up_code",
-        "/opt/universalchess/engines/ct800: Exec format error",
-    ], ids=["none", "empty", "unknown-token", "exception-text"])
+    @pytest.mark.parametrize(
+        "code",
+        [
+            None,
+            "",
+            "made_up_code",
+            "/opt/universalchess/engines/ct800: Exec format error",
+        ],
+        ids=["none", "empty", "unknown-token", "exception-text"],
+    )
     def test_replaces_anything_outside_the_vocabulary(self, code):
         """Unrecognized values are reported as the generic reason, not echoed.
 
@@ -1331,11 +1353,14 @@ class TestSanitizeReasonCode:
 class TestSanitizeDetail:
     """The character allowlist for the free-form half of a failure record."""
 
-    @pytest.mark.parametrize("detail", [
-        "OSError ENOEXEC",
-        "EngineTerminatedError",
-        "TimeoutError",
-    ])
+    @pytest.mark.parametrize(
+        "detail",
+        [
+            "OSError ENOEXEC",
+            "EngineTerminatedError",
+            "TimeoutError",
+        ],
+    )
     def test_passes_through_tokens_describe_load_failure_produces(self, detail):
         """Everything the producer emits is publishable.
 
@@ -1350,15 +1375,19 @@ class TestSanitizeDetail:
 
         assert sanitize_detail(detail) == detail
 
-    @pytest.mark.parametrize("detail", [
-        "/opt/universalchess/engines/ct800",
-        "failed to open '/opt/universalchess/engines/ct800'",
-        "https://example.test/engines.tar.gz",
-        "OSError: Exec format error",
-        "a" * 64 + "b",
-        "",
-        None,
-    ], ids=["path", "message-with-path", "url", "message", "over-length", "empty", "none"])
+    @pytest.mark.parametrize(
+        "detail",
+        [
+            "/opt/universalchess/engines/ct800",
+            "failed to open '/opt/universalchess/engines/ct800'",
+            "https://example.test/engines.tar.gz",
+            "OSError: Exec format error",
+            "a" * 64 + "b",
+            "",
+            None,
+        ],
+        ids=["path", "message-with-path", "url", "message", "over-length", "empty", "none"],
+    )
     def test_drops_anything_that_could_carry_a_path_or_message(self, detail):
         """Values outside the token shape are dropped rather than truncated.
 
@@ -1382,13 +1411,14 @@ class TestAcquireOrRaise:
     @pytest.fixture(autouse=True)
     def reset_registry(self):
         from universalchess.services.engine_registry import EngineRegistry
+
         EngineRegistry._instance = None
         yield
         if EngineRegistry._instance is not None:
             EngineRegistry._instance._engines.clear()
             EngineRegistry._instance = None
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_raises_typed_error_carrying_the_reason_code(self, mock_popen):
         """A failed load raises EngineLoadError with the classified reason.
 
@@ -1413,7 +1443,7 @@ class TestAcquireOrRaise:
 
         assert excinfo.value.reason_code == "incompatible_binary"
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_acquire_still_returns_none_on_failure(self, mock_popen):
         """acquire() keeps its None-on-failure contract for existing callers.
 
@@ -1433,7 +1463,7 @@ class TestAcquireOrRaise:
 
         assert registry.acquire("/opt/universalchess/engines/ct800") is None
 
-    @patch('universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci')
+    @patch("universalchess.services.engine_registry.chess.engine.SimpleEngine.popen_uci")
     def test_pools_and_reuses_like_acquire_on_success(self, mock_popen):
         """A successful acquire_or_raise pools the engine exactly as acquire does.
 
@@ -1446,7 +1476,8 @@ class TestAcquireOrRaise:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_engine = MagicMock(); mock_engine._shutdown = False
+        mock_engine = MagicMock()
+        mock_engine._shutdown = False
         mock_popen.return_value = mock_engine
 
         registry = get_engine_registry()
@@ -1456,4 +1487,3 @@ class TestAcquireOrRaise:
         assert first is second
         assert first.ref_count == 2
         mock_popen.assert_called_once()
-

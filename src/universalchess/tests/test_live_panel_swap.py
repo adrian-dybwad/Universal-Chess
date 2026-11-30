@@ -115,10 +115,16 @@ class ReplaceEpdTests(unittest.TestCase):
         # finishes during the blocked refresh (still_waiting is False), or its
         # first step lands before old.display in the order.
         operations = (
-            ("replace_epd", lambda manager, order: manager.replace_epd(_FakeEpd("new", order)),
-             "new.init"),
-            ("apply_partial_only", lambda manager, order: manager.apply_partial_only(True),
-             "old.apply_partial_only"),
+            (
+                "replace_epd",
+                lambda manager, order: manager.replace_epd(_FakeEpd("new", order)),
+                "new.init",
+            ),
+            (
+                "apply_partial_only",
+                lambda manager, order: manager.apply_partial_only(True),
+                "old.apply_partial_only",
+            ),
         )
         for label, operation, first_step in operations:
             with self.subTest(operation=label):
@@ -127,7 +133,8 @@ class ReplaceEpdTests(unittest.TestCase):
                 old.display_release.clear()
                 manager = Manager(epd=old)
                 refresh = threading.Thread(
-                    target=manager._scheduler._process_batch, args=([_full_refresh_item()],),
+                    target=manager._scheduler._process_batch,
+                    args=([_full_refresh_item()],),
                 )
                 refresh.start()
                 self.assertTrue(old.display_entered.wait(THREAD_JOIN_SECONDS))
@@ -160,14 +167,20 @@ class SwitchPanelTests(unittest.TestCase):
                 manager = self._manager(lambda epd, result=replaced: result)
                 with patch("universalchess.board.hardware_info.write_display_status") as write:
                     switched = display_boot.switch_to_panel(
-                        manager, model, "gdey029t94", False, False,
+                        manager,
+                        model,
+                        "gdey029t94",
+                        False,
+                        False,
                     )
                 self.assertEqual(switched, replaced)
                 self.assertEqual(write.call_count, expected_calls)
                 if replaced:
                     write.assert_called_once_with(
-                        initialized=True, busy_timeout=False,
-                        controller=panels.CONTROLLER_SSD1680, panel=model.key,
+                        initialized=True,
+                        busy_timeout=False,
+                        controller=panels.CONTROLLER_SSD1680,
+                        panel=model.key,
                     )
                     self.assertEqual(manager.replace_epd.call_args[0][0].PANEL_KEY, model.key)
 
@@ -182,16 +195,22 @@ class SwitchPanelTests(unittest.TestCase):
             return len(tried) == 2
 
         manager = self._manager(replace)
-        with patch.object(ds, "controller_order", return_value=(ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680)), \
-                patch("universalchess.board.hardware_info.read_display_status", return_value=None), \
-                patch("universalchess.board.hardware_info.write_display_status") as write:
+        with (
+            patch.object(
+                ds, "controller_order", return_value=(ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680)
+            ),
+            patch("universalchess.board.hardware_info.read_display_status", return_value=None),
+            patch("universalchess.board.hardware_info.write_display_status") as write,
+        ):
             switched = display_boot.switch_to_automatic(manager, "", False)
 
         self.assertTrue(switched)
         self.assertEqual(tried, ["epd2in9d", "epd2in9_ssd1680"])
         write.assert_called_once_with(
-            initialized=True, busy_timeout=False,
-            controller=ds.CONTROLLER_SSD1680, panel=panels.PANEL_AUTO,
+            initialized=True,
+            busy_timeout=False,
+            controller=ds.CONTROLLER_SSD1680,
+            panel=panels.PANEL_AUTO,
         )
 
     def test_automatic_keeps_the_current_driver_when_no_controller_answers(self):
@@ -199,9 +218,13 @@ class SwitchPanelTests(unittest.TestCase):
         # the only working one. How a regression manifests: a status write
         # claiming a controller, or fewer than two attempts.
         manager = self._manager(lambda epd: False)
-        with patch.object(ds, "controller_order", return_value=(ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680)), \
-                patch("universalchess.board.hardware_info.read_display_status", return_value=None), \
-                patch("universalchess.board.hardware_info.write_display_status") as write:
+        with (
+            patch.object(
+                ds, "controller_order", return_value=(ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680)
+            ),
+            patch("universalchess.board.hardware_info.read_display_status", return_value=None),
+            patch("universalchess.board.hardware_info.write_display_status") as write,
+        ):
             switched = display_boot.switch_to_automatic(manager, "", False)
 
         self.assertFalse(switched)
@@ -259,12 +282,17 @@ class LiveWaveformTests(unittest.TestCase):
         pending.display_profile.request({})
         three_color = epd.three_color if stored_three_color is None else stored_three_color
         flags = {"three_color": three_color, "partial_only": False}
-        with patch.object(board_app, "_pending", pending), \
-                patch.object(board, "display_manager", manager, create=True), \
-                patch.object(display_settings, "read_waveform_profile_key", return_value=stored_key), \
-                patch.object(display_settings, "read_panel_key", return_value=panel_key), \
-                patch.object(display_settings, "read_flag",
-                             side_effect=lambda name, default=False: flags.get(name, default)):
+        with (
+            patch.object(board_app, "_pending", pending),
+            patch.object(board, "display_manager", manager, create=True),
+            patch.object(display_settings, "read_waveform_profile_key", return_value=stored_key),
+            patch.object(display_settings, "read_panel_key", return_value=panel_key),
+            patch.object(
+                display_settings,
+                "read_flag",
+                side_effect=lambda name, default=False: flags.get(name, default),
+            ),
+        ):
             board_app._process_pending_display_profile()
         return manager.applied_profiles, epd, manager
 
@@ -302,7 +330,9 @@ class LiveWaveformTests(unittest.TestCase):
         for panel_key, expected in cases:
             with self.subTest(panel=panel_key):
                 _applied, _epd, manager = self._apply_with_manager(
-                    panel_key, "gdem029t94", stored_three_color=True,
+                    panel_key,
+                    "gdem029t94",
+                    stored_three_color=True,
                 )
                 self.assertEqual(manager.applied_three_color, expected)
 

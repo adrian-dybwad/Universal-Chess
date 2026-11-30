@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from typing import Callable, Mapping, Optional, Sequence
+from typing import Callable, Optional
+from collections.abc import Mapping, Sequence
 
 import chess
 import chess.engine
@@ -132,9 +133,7 @@ def _select_from_ranked(
     if randomness <= 0 or rng is None or len(ranked) <= 1:
         return ranked[0].move
     best_objective = objective(ranked[0])
-    within_window = [
-        c for c in ranked if objective(c) - best_objective <= RANDOMNESS_TOLERANCE_CP
-    ]
+    within_window = [c for c in ranked if objective(c) - best_objective <= RANDOMNESS_TOLERANCE_CP]
     return rng.choice(within_window[: randomness + 1]).move
 
 

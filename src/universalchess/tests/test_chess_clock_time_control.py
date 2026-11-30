@@ -50,6 +50,7 @@ def _state(tc, turn="white"):
 # Fischer increment
 # ---------------------------------------------------------------------------
 
+
 def test_fischer_increment_added_to_mover_only():
     """A completed move grants the mover their increment; the opponent unchanged.
 
@@ -70,6 +71,7 @@ def test_fischer_increment_added_to_mover_only():
 # Simple / US delay
 # ---------------------------------------------------------------------------
 
+
 def test_simple_delay_freezes_main_clock_then_counts():
     """Simple delay must freeze the main clock for delay_seconds each move.
 
@@ -77,8 +79,9 @@ def test_simple_delay_freezes_main_clock_then_counts():
     regression manifests: if tick decremented main time during the delay, a
     player would lose their delay seconds every move.
     """
-    state = _state(TimeControl.symmetric(
-        (Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE))
+    state = _state(
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE)
+    )
     for _ in range(3):
         state.tick()  # consumes the 3-second delay, not main time
     assert state.white_time == 300
@@ -92,8 +95,9 @@ def test_simple_delay_resets_each_move():
     Why: the delay is per-move, not per-game. How a regression manifests: if the
     delay were not reset, only the first move would benefit from it.
     """
-    state = _state(TimeControl.symmetric(
-        (Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE))
+    state = _state(
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.SIMPLE)
+    )
     for _ in range(4):
         state.tick()  # 3 delay + 1 main -> white 299
     assert state.white_time == 299
@@ -110,6 +114,7 @@ def test_simple_delay_resets_each_move():
 # Bronstein delay
 # ---------------------------------------------------------------------------
 
+
 def test_bronstein_gives_back_time_used_capped_at_delay():
     """Bronstein returns min(delay, time used) after the move.
 
@@ -117,8 +122,9 @@ def test_bronstein_gives_back_time_used_capped_at_delay():
     How a regression manifests: refunding the full delay regardless of use would
     let a fast mover gain time; refunding nothing would make it sudden death.
     """
-    state = _state(TimeControl.symmetric(
-        (Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN))
+    state = _state(
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN)
+    )
     for _ in range(2):
         state.tick()  # used 2 seconds (< delay) -> white 298
     assert state.white_time == 298
@@ -132,8 +138,9 @@ def test_bronstein_giveback_capped():
     Why: the refund is capped at delay_seconds. How a regression manifests: an
     uncapped refund would return all used time, making the clock never decrease.
     """
-    state = _state(TimeControl.symmetric(
-        (Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN))
+    state = _state(
+        TimeControl.symmetric((Stage(0, 300, 0),), delay_seconds=3, delay_mode=DelayMode.BRONSTEIN)
+    )
     for _ in range(5):
         state.tick()  # used 5 seconds -> white 295
     assert state.white_time == 295
@@ -145,6 +152,7 @@ def test_bronstein_giveback_capped():
 # Tournament stages
 # ---------------------------------------------------------------------------
 
+
 def test_stage_base_time_added_at_boundary_move():
     """Reaching the stage move requirement adds the next stage's base time.
 
@@ -152,10 +160,12 @@ def test_stage_base_time_added_at_boundary_move():
     regression manifests: no base addition would leave the player short after
     move 40; adding it every move would inflate the clock.
     """
-    tc = TimeControl.symmetric((
-        Stage(moves=40, base_seconds=5400, increment_seconds=30),
-        Stage(moves=0, base_seconds=1800, increment_seconds=30),
-    ))
+    tc = TimeControl.symmetric(
+        (
+            Stage(moves=40, base_seconds=5400, increment_seconds=30),
+            Stage(moves=0, base_seconds=1800, increment_seconds=30),
+        )
+    )
     state = _state(tc)
     state.set_times(1000, 5400)  # white low on time at the boundary
     state.apply_move_completed("white", 40)
@@ -167,6 +177,7 @@ def test_stage_base_time_added_at_boundary_move():
 # ---------------------------------------------------------------------------
 # Untimed passthrough
 # ---------------------------------------------------------------------------
+
 
 def test_untimed_apply_move_is_noop():
     """In an untimed control, completing a move changes no clock value.
@@ -185,7 +196,8 @@ def test_untimed_apply_move_is_noop():
 # Service: configure + notify_move_completed
 # ---------------------------------------------------------------------------
 
-@pytest.fixture()
+
+@pytest.fixture
 def clock_service():
     """A ChessClockService bound to a fresh singleton state and fake game.
 
@@ -196,6 +208,7 @@ def clock_service():
     game = _fake_game()
     state.set_game_state(game)
     from universalchess.services.chess_clock import ChessClockService
+
     service = ChessClockService()
     return service, state, game
 

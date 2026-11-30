@@ -1,5 +1,4 @@
-"""
-Chess clock service.
+"""Chess clock service.
 
 Manages the countdown thread and lifecycle for the chess clock.
 The actual state is held in state/chess_clock.py - this service owns
@@ -16,6 +15,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_chess_clock as get_clock_state
@@ -53,6 +53,7 @@ def _elapsed_whole_seconds(last_anchor: float, now: float) -> tuple:
         (ticks, new_anchor): number of whole seconds to decrement and the
         advanced anchor. Returns (0, last_anchor) if no whole second has elapsed
         or the clock appears to have gone backwards.
+
     """
     if now <= last_anchor:
         return 0, last_anchor
@@ -60,8 +61,9 @@ def _elapsed_whole_seconds(last_anchor: float, now: float) -> tuple:
     return whole, last_anchor + whole
 
 
-def _rephased_anchor(last_anchor: Optional[float], last_active: Optional[str],
-                     active: Optional[str], now: float) -> float:
+def _rephased_anchor(
+    last_anchor: Optional[float], last_active: Optional[str], active: Optional[str], now: float
+) -> float:
     """Return the tick anchor for this cycle, re-phasing on a turn switch.
 
     Returns ``now`` (a fresh phase) when there is no anchor yet (the first
@@ -85,8 +87,9 @@ def _rephased_anchor(last_anchor: Optional[float], last_active: Optional[str],
     return last_anchor
 
 
-def _seconds_until_next_boundary(last_anchor: Optional[float], now: float,
-                                 period_seconds: float = 1.0) -> float:
+def _seconds_until_next_boundary(
+    last_anchor: Optional[float], now: float, period_seconds: float = 1.0
+) -> float:
     """Return how long to wait until the next whole-second tick boundary.
 
     Phase-locks the countdown to boundaries anchored at ``last_anchor`` instead
@@ -109,11 +112,12 @@ def _seconds_until_next_boundary(last_anchor: Optional[float], now: float,
         Seconds to wait, clamped to ``0.0``. Zero when the anchor is unset, the
         boundary is already due, or a cycle overran it -- in every zero case the
         caller should tick immediately.
+
     """
     if last_anchor is None:
         return 0.0
     delay = (last_anchor + period_seconds) - now
-    return delay if delay > 0.0 else 0.0
+    return max(0.0, delay)
 
 
 def _bounded_wait(delay: float, poll_seconds: float = _IDLE_POLL_SECONDS) -> float:
@@ -130,24 +134,24 @@ def _bounded_wait(delay: float, poll_seconds: float = _IDLE_POLL_SECONDS) -> flo
     """
     if delay <= 0.0:
         return 0.0
-    return delay if delay < poll_seconds else poll_seconds
+    return min(poll_seconds, delay)
 
 
 class ChessClockService:
     """Service managing chess clock countdown thread.
-    
+
     The service:
     - Owns the countdown thread
     - Manages clock lifecycle (start, stop, pause, resume)
     - Updates the state object which notifies observers
-    
+
     Widgets should import from state/, not this service.
     """
-    
+
     def __init__(self):
         """Initialize the clock service."""
         self._lock = threading.RLock()
-        
+
         # Initial times (for reset)
         self._initial_white_time: int = 0
         self._initial_black_time: int = 0
@@ -170,7 +174,7 @@ class ChessClockService:
         # Highest game ply already applied, so notify_move_completed is
         # idempotent (a repeated turn event or a resume adds no phantom moves).
         self._last_ply: int = 0
-        
+
         # Countdown thread and the stop event belonging to it. The service is the
         # sole owner of this thread: liveness is read from the thread object, NOT
         # from the observable ChessClockState._is_running flag, which other code
@@ -178,7 +182,7 @@ class ChessClockService:
         # a start can never revive a thread a previous stop failed to join.
         self._countdown_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
-    
+
     # -------------------------------------------------------------------------
     # Properties (delegate to state for reads)
     # -------------------------------------------------------------------------
@@ -193,32 +197,32 @@ class ChessClockService:
         (``active_color`` then defaults to White after every ply).
         """
         return get_clock_state()
-    
+
     @property
     def white_time(self) -> int:
         """White's remaining time in seconds."""
         return self._state.white_time
-    
+
     @property
     def black_time(self) -> int:
         """Black's remaining time in seconds."""
         return self._state.black_time
-    
+
     @property
     def active_color(self) -> Optional[str]:
         """Which player's clock is active."""
         return self._state.active_color
-    
+
     @property
     def is_running(self) -> bool:
         """Whether the clock is running."""
         return self._state.is_running
-    
+
     @property
     def is_paused(self) -> bool:
         """Whether the clock is paused."""
         return self._state.is_paused
-    
+
     @property
     def timed_mode(self) -> bool:
         """Whether in timed mode (countdown) vs untimed."""
@@ -238,11 +242,11 @@ class ChessClockService:
     def time_control(self) -> TimeControl:
         """The control this clock was configured with (untimed until configured)."""
         return self._time_control
-    
+
     # -------------------------------------------------------------------------
     # Configuration methods
     # -------------------------------------------------------------------------
-    
+
     def configure(self, time_control: TimeControl) -> None:
         """Configure the clock for a new game from a time control.
 
@@ -263,6 +267,7 @@ class ChessClockService:
             time_control: Resolved time control (see state/time_control.py).
 
         Note: Player names are managed by PlayersState, not the clock service.
+
         """
         self.stop()
 
@@ -293,10 +298,10 @@ class ChessClockService:
         Args:
             seconds: Seconds during which neither side counts after an engine
                 shows its move (before the human's clock starts). Clamped to >= 0.
+
         """
         self._engine_move_delay_seconds = max(0, int(seconds))
-        log.info(f"[ChessClockService] Engine-move clock delay: "
-                 f"{self._engine_move_delay_seconds}s")
+        log.info(f"[ChessClockService] Engine-move clock delay: {self._engine_move_delay_seconds}s")
 
     def begin_opponent_turn(self, receiving_color: str) -> None:
         """Hand the clock to ``receiving_color`` after the configured grace delay.
@@ -309,10 +314,10 @@ class ChessClockService:
 
         Args:
             receiving_color: 'white' or 'black' -- the side that should count.
+
         """
         with self._lock:
-            self._state.begin_forced_active_color(
-                receiving_color, self._engine_move_delay_seconds)
+            self._state.begin_forced_active_color(receiving_color, self._engine_move_delay_seconds)
 
     def clear_forced_active_color(self) -> None:
         """Drop any engine-move hand-off override, restoring turn-derived counting."""
@@ -338,6 +343,7 @@ class ChessClockService:
 
         Returns:
             The ply count baselined to.
+
         """
         ply = self._current_ply()
         self._last_ply = ply
@@ -369,8 +375,10 @@ class ChessClockService:
             white_moves = self._white_moves
             black_moves = self._black_moves
 
-        log.info(f"[ChessClockService] Baselined to ply {ply} "
-                 f"(white {white_moves} moves, black {black_moves} moves)")
+        log.info(
+            f"[ChessClockService] Baselined to ply {ply} "
+            f"(white {white_moves} moves, black {black_moves} moves)"
+        )
 
     def notify_move_completed(self) -> None:
         """Apply time-control effects for moves completed since the last call.
@@ -398,7 +406,7 @@ class ChessClockService:
         # so it does not leak into the human's own move. Idempotent when no
         # override is active.
         self._state.clear_forced_active_color_if_reached()
-    
+
     def apply_remote_ticking(self, ticking_color: str) -> None:
         """Count ``ticking_color`` from a Lichess remaining snapshot.
 
@@ -414,9 +422,7 @@ class ChessClockService:
             return
         with self._lock:
             natural = (
-                self._state._game_state.turn_name
-                if self._state._game_state is not None
-                else None
+                self._state._game_state.turn_name if self._state._game_state is not None else None
             )
             if natural == ticking_color:
                 self._state.clear_forced_active_color()
@@ -425,17 +431,18 @@ class ChessClockService:
 
     def set_times(self, white_seconds: int, black_seconds: int) -> None:
         """Set the remaining time for both players.
-        
+
         Args:
             white_seconds: White's remaining time
             black_seconds: Black's remaining time
+
         """
         self._state.set_times(white_seconds, black_seconds)
-    
+
     # -------------------------------------------------------------------------
     # Clock control methods
     # -------------------------------------------------------------------------
-    
+
     def _signal_countdown_thread(self) -> Optional[threading.Thread]:
         """Tell the current countdown thread to exit and drop our reference.
 
@@ -446,6 +453,7 @@ class ChessClockService:
 
         Returns:
             The detached thread, or None if there was none.
+
         """
         thread = self._countdown_thread
         self._countdown_thread = None
@@ -467,8 +475,10 @@ class ChessClockService:
             return
         thread.join(timeout=_THREAD_JOIN_TIMEOUT_SECONDS)
         if thread.is_alive():
-            log.warning("[ChessClockService] Countdown thread did not exit within "
-                        f"{_THREAD_JOIN_TIMEOUT_SECONDS}s")
+            log.warning(
+                "[ChessClockService] Countdown thread did not exit within "
+                f"{_THREAD_JOIN_TIMEOUT_SECONDS}s"
+            )
 
     def start(self) -> None:
         """Start the clock countdown running.
@@ -505,13 +515,13 @@ class ChessClockService:
                     target=self._countdown_loop,
                     args=(stop_event,),
                     name=_COUNTDOWN_THREAD_NAME,
-                    daemon=True
+                    daemon=True,
                 )
                 self._countdown_thread.start()
 
         self._join_countdown_thread(stale)
         log.info("[ChessClockService] Started")
-    
+
     def set_kept_by_app(self, kept: bool) -> None:
         """Record whether a connected app keeps the game's clock (see ChessClockState)."""
         with self._lock:
@@ -523,12 +533,12 @@ class ChessClockService:
             if not self._state._is_running:
                 return
             self._state.set_paused(True)
-        
+
         log.info("[ChessClockService] Paused")
-    
+
     def resume(self) -> None:
         """Resume the clock after a pause.
-        
+
         Note: Turn indicator is managed by ChessGameState, not here.
         """
         with self._lock:
@@ -540,11 +550,11 @@ class ChessClockService:
                 finally:
                     self._lock.acquire()
                 return
-            
+
             self._state.set_paused(False)
-        
+
         log.info("[ChessClockService] Resumed")
-    
+
     def stop(self) -> None:
         """Stop the clock completely, reaping the countdown thread.
 
@@ -568,7 +578,7 @@ class ChessClockService:
 
         if was_running or thread is not None:
             log.info("[ChessClockService] Stopped")
-    
+
     def reset(self) -> None:
         """Reset the clock to initial times."""
         self.stop()
@@ -582,19 +592,20 @@ class ChessClockService:
             self._state.set_paused(False)
 
         log.info("[ChessClockService] Reset")
-    
+
     def get_times(self) -> tuple:
         """Get the current times for both players.
-        
+
         Returns:
             Tuple of (white_seconds, black_seconds)
+
         """
         return (self._state.white_time, self._state.black_time)
-    
+
     # -------------------------------------------------------------------------
     # Internal methods
     # -------------------------------------------------------------------------
-    
+
     def _countdown_loop(self, stop_event: threading.Event) -> None:
         """Background thread that decrements the active player's time.
 
@@ -635,9 +646,7 @@ class ChessClockService:
             active = self._state.active_color
             # Re-anchor when not actively counting so idle/paused time is not
             # charged, and poll (interruptibly) for the clock to resume.
-            if (not self._state._is_running
-                    or self._state._is_paused
-                    or active is None):
+            if not self._state._is_running or self._state._is_paused or active is None:
                 last_anchor = None
                 last_active = None
                 if stop_event.wait(timeout=_IDLE_POLL_SECONDS):
@@ -647,8 +656,7 @@ class ChessClockService:
             # Establish the phase (first cycle) or restart it at a turn switch so
             # the newly active player's first whole second is measured from the
             # move, not inherited from the previous player's boundary phase.
-            last_anchor = _rephased_anchor(last_anchor, last_active, active,
-                                           time.monotonic())
+            last_anchor = _rephased_anchor(last_anchor, last_active, active, time.monotonic())
             last_active = active
 
             # Decrement once per whole second elapsed on the current segment.
@@ -676,15 +684,16 @@ _lock = threading.Lock()
 
 def get_chess_clock_service() -> ChessClockService:
     """Get the singleton ChessClockService instance.
-    
+
     Returns:
         The global ChessClockService instance.
+
     """
     global _instance
-    
+
     if _instance is None:
         with _lock:
             if _instance is None:
                 _instance = ChessClockService()
-    
+
     return _instance

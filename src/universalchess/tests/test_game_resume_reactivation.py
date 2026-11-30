@@ -18,7 +18,7 @@ pytest.importorskip("sqlalchemy")
 
 # db.models builds an engine from the database URI and opens it at import time;
 # point it at an in-memory SQLite so a checkout without /opt can import it.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 
@@ -40,7 +40,7 @@ def db(monkeypatch):
     the module-global binding to this fixture's models so the policy is exercised
     deterministically, independent of test order or the background importer.
     """
-    import universalchess.managers.game.database as database
+    from universalchess.managers.game import database
 
     monkeypatch.setattr(database, "_get_models", lambda: models)
 
@@ -139,7 +139,7 @@ def test_missing_game_is_not_resumable(db):
 @pytest.mark.parametrize(
     "session_value,game_id",
     [
-        (None, 1),   # no session (persistence disabled)
+        (None, 1),  # no session (persistence disabled)
         ("SESSION", -1),  # uninitialized/negative id
     ],
 )

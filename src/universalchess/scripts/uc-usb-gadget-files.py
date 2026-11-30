@@ -226,10 +226,7 @@ def disarmed_tokens(tokens: list[str]) -> list[str]:
     index = modules_index(updated)
     if index is None:
         return updated
-    values = [
-        value for value in modules_values(updated[index])
-        if value not in GADGET_MODULES
-    ]
+    values = [value for value in modules_values(updated[index]) if value not in GADGET_MODULES]
     if values:
         updated[index] = MODULES_PREFIX + ",".join(values)
     else:
@@ -410,7 +407,6 @@ def restore_one(backup: Path) -> int:
     return OK
 
 
-
 def arm_modules_load(path: Path) -> int:
     """Write a modules-load.d file that loads g_ether only (no dwc2).
 
@@ -475,9 +471,7 @@ def main(argv: list[str]) -> int:  # noqa: PLR0911 - one return per verb, plus u
     if verb in (ARM, DISARM) and not rest:
         return edit_command_line(Path(target), arming=verb == ARM)
     if verb == DETACH and rest in (["--eth0-present"], ["--eth0-absent"]):
-        return detach_netplan_eth0(
-            Path(target), eth0_present=rest == ["--eth0-present"]
-        )
+        return detach_netplan_eth0(Path(target), eth0_present=rest == ["--eth0-present"])
     if verb == RESTORE and not rest:
         return restore_netplan_eth0(Path(target))
     if verb == ARM_MODULES and not rest:

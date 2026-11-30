@@ -63,7 +63,11 @@ class OsUpgradeBlockedError(Exception):
 
 def _default_runner(args: Sequence[str], timeout: float) -> subprocess.CompletedProcess:
     return subprocess.run(  # noqa: S603  # nosec B603 - fixed argv list (no shell)
-        args, capture_output=True, text=True, timeout=timeout, check=False,
+        args,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
 
 

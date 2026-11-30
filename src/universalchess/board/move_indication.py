@@ -14,7 +14,8 @@ say which piece a pawn promotes to. Pure functions only; callers decide what to 
 with the result.
 """
 
-from typing import Callable, Hashable, Iterable, List, Set
+from typing import Callable, List, Set
+from collections.abc import Hashable, Iterable
 
 import chess
 
@@ -58,6 +59,7 @@ def find_moves_lighting(
 
     Returns:
         The matching legal moves, empty when the lights describe no move.
+
     """
     lit: Set[Hashable] = set(lit_marks)
     if not lit:
@@ -82,6 +84,7 @@ def find_indicated_moves(lit_squares: Iterable[int], game_fen: str) -> List[ches
     Args:
         lit_squares: Square indices (0=a1 .. 63=h8) the app lit.
         game_fen: Current game FEN; only the side to move's moves are considered.
+
     """
     return find_moves_lighting(lit_squares, game_fen, lambda square: (square,))
 

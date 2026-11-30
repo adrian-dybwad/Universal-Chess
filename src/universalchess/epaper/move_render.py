@@ -21,6 +21,7 @@ _FIGURINE_TO_LETTER = {
     "\u2658": "N",
 }
 
+
 def sprite_sheet(explicit: Optional[Image.Image] = None) -> Optional[Image.Image]:
     """The piece sprite sheet to composite from.
 
@@ -31,6 +32,7 @@ def sprite_sheet(explicit: Optional[Image.Image] = None) -> Optional[Image.Image
     if explicit is not None:
         return explicit
     from . import chess_board
+
     return chess_board._chess_sprites
 
 
@@ -47,11 +49,13 @@ def _piece_glyph_image(sheet, letter: str, size: int) -> Optional[Image.Image]:
     if sheet is None:
         return None
     from .chess_board import (
-        TILE, detect_sheet_layout, image_has_alpha, composite_piece,
+        TILE,
+        detect_sheet_layout,
+        image_has_alpha,
+        composite_piece,
     )
 
-    layout = detect_sheet_layout(sheet.width, sheet.height,
-                                 has_alpha=image_has_alpha(sheet))
+    layout = detect_sheet_layout(sheet.width, sheet.height, has_alpha=image_has_alpha(sheet))
     if layout.is_colorway:
         glyph = Image.new("1", (TILE, TILE), 255)  # 255 == white
         if not composite_piece(glyph, 0, 0, TILE, sheet, layout, letter):
@@ -88,8 +92,18 @@ def measure_move_string(draw, text: str, font, glyph_size: int) -> int:
     return width
 
 
-def draw_move_string(sprite, draw, x: int, y: int, text: str, white_side: bool,
-                     font, glyph_size: int, sheet, fill: int = 0) -> int:
+def draw_move_string(
+    sprite,
+    draw,
+    x: int,
+    y: int,
+    text: str,
+    white_side: bool,
+    font,
+    glyph_size: int,
+    sheet,
+    fill: int = 0,
+) -> int:
     """Draw ``text`` at ``(x, y)``, compositing piece sprites for figurine glyphs.
 
     White art is used for a white move, black art for a black move. When no

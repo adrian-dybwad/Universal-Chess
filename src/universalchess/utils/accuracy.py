@@ -24,7 +24,8 @@ White-perspective eval down) is credited to Black rather than penalised.
 
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Tuple
+from collections.abc import Sequence
 
 # Logistic win-probability model over centipawns and the accuracy curve fitted
 # to it (Lichess' published constants). ``win_percent`` maps a centipawn eval to
@@ -64,6 +65,7 @@ class AccuracySummary:
         last_word: Quality label for the last move ("Blunder", "Mistake",
             "Inaccuracy", "Good", "Brilliant"), or "" when the move is
             unremarkable or no move has been played.
+
     """
 
     white: Optional[float]
@@ -82,6 +84,7 @@ def win_percent(pawns_white_pov: float) -> float:
     Returns:
         Win probability as a percentage in [0, 100]. An even position (0.0)
         returns 50.0; large magnitudes saturate towards 100 or 0.
+
     """
     centipawns = pawns_white_pov * 100.0
     return 50.0 + 50.0 * (2.0 / (1.0 + math.exp(_WIN_LOGISTIC_K * centipawns)) - 1.0)
@@ -103,12 +106,12 @@ def move_accuracy(win_before: float, win_after: float) -> float:
     Returns:
         Accuracy in [0, 100]. A move that holds or improves the mover's win
         probability scores 100; larger drops score progressively lower.
+
     """
     if win_after >= win_before:
         return 100.0
     accuracy = (
-        _ACCURACY_SCALE * math.exp(_ACCURACY_DECAY * (win_before - win_after))
-        + _ACCURACY_OFFSET
+        _ACCURACY_SCALE * math.exp(_ACCURACY_DECAY * (win_before - win_after)) + _ACCURACY_OFFSET
     )
     return max(0.0, min(100.0, accuracy))
 
@@ -124,6 +127,7 @@ def classify_move(before_white_pov: float, after_white_pov: float, mover_white: 
     Returns:
         One of "Blunder", "Mistake", "Inaccuracy", "Good", "Brilliant", or ""
         for an unremarkable move.
+
     """
     before = before_white_pov if mover_white else -before_white_pov
     after = after_white_pov if mover_white else -after_white_pov
@@ -159,6 +163,7 @@ def summarize(
     Returns:
         An :class:`AccuracySummary`. Empty input yields all-None fields and an
         empty word.
+
     """
     white_accuracies: List[float] = []
     black_accuracies: List[float] = []

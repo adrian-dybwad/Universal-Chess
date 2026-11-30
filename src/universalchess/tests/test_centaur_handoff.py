@@ -58,6 +58,7 @@ def _make_manager_with_mock_epd():
 # Manager.release_hardware()
 # ---------------------------------------------------------------------------
 
+
 def test_release_hardware_closes_spi_and_gpio_with_cleanup_true():
     """release_hardware() must call module_exit(cleanup=True).
 
@@ -68,9 +69,7 @@ def test_release_hardware_closes_spi_and_gpio_with_cleanup_true():
     """
     manager, epd = _make_manager_with_mock_epd()
 
-    with patch(
-        "universalchess.epaper.framework.manager.epdconfig.module_exit"
-    ) as mock_exit:
+    with patch("universalchess.epaper.framework.manager.epdconfig.module_exit") as mock_exit:
         manager.release_hardware()
 
     mock_exit.assert_called_once_with(cleanup=True)
@@ -91,9 +90,7 @@ def test_release_hardware_stops_scheduler_before_closing_hardware():
     manager._scheduler.stop.side_effect = lambda: order.append("scheduler_stop")
     epd.idle_sleep.side_effect = lambda: order.append("idle_sleep")
 
-    with patch(
-        "universalchess.epaper.framework.manager.epdconfig.module_exit"
-    ) as mock_exit:
+    with patch("universalchess.epaper.framework.manager.epdconfig.module_exit") as mock_exit:
         mock_exit.side_effect = lambda **kw: order.append(("module_exit", kw))
         manager.release_hardware()
 
@@ -112,9 +109,7 @@ def test_release_hardware_continues_when_panel_settle_fails():
     manager, epd = _make_manager_with_mock_epd()
     epd.idle_sleep.side_effect = RuntimeError("panel unresponsive")
 
-    with patch(
-        "universalchess.epaper.framework.manager.epdconfig.module_exit"
-    ) as mock_exit:
+    with patch("universalchess.epaper.framework.manager.epdconfig.module_exit") as mock_exit:
         manager.release_hardware()
 
     mock_exit.assert_called_once_with(cleanup=True)
@@ -123,6 +118,7 @@ def test_release_hardware_continues_when_panel_settle_fails():
 # ---------------------------------------------------------------------------
 # Manager.reacquire_hardware()
 # ---------------------------------------------------------------------------
+
 
 def test_reacquire_hardware_forces_reinit_before_restarting_the_scheduler():
     """Taking the panel back must arm a re-init, and do it before the thread runs.
@@ -181,6 +177,7 @@ def test_reacquire_hardware_lets_the_panel_accept_updates_again():
 # ---------------------------------------------------------------------------
 # perform_centaur_handoff()
 # ---------------------------------------------------------------------------
+
 
 def test_handoff_releases_display_before_launching_centaur():
     """The display must be released BEFORE centaur is launched.
@@ -241,6 +238,7 @@ def test_handoff_does_not_release_or_launch_when_binary_absent():
 # ---------------------------------------------------------------------------
 # perform_centaur_translate_handoff()
 # ---------------------------------------------------------------------------
+
 
 def test_translate_handoff_starts_gateway_before_launch_and_stops_after():
     """Translate mode must start the gateway, launch, then stop the gateway.
@@ -369,6 +367,7 @@ def test_translate_handoff_does_nothing_when_binary_absent():
 # centaur_direct_mode_enabled()
 # ---------------------------------------------------------------------------
 
+
 def test_direct_mode_defaults_to_false_translate_mode():
     """An unset [centaur] direct_mode must mean translate mode (False).
 
@@ -380,6 +379,7 @@ def test_direct_mode_defaults_to_false_translate_mode():
     The fake read_setting_fn returns the default it is given, emulating a missing
     key; the test asserts that default ('False') parses to False.
     """
+
     def read_missing(section, key, default):
         assert (section, key) == ("centaur", "direct_mode")
         return default
@@ -390,10 +390,19 @@ def test_direct_mode_defaults_to_false_translate_mode():
 @pytest.mark.parametrize(
     "stored,expected",
     [
-        ("True", True), ("true", True), ("1", True), ("on", True),
-        ("yes", True), ("  TRUE  ", True),
-        ("False", False), ("false", False), ("0", False), ("off", False),
-        ("no", False), ("", False), ("garbage", False),
+        ("True", True),
+        ("true", True),
+        ("1", True),
+        ("on", True),
+        ("yes", True),
+        ("  TRUE  ", True),
+        ("False", False),
+        ("false", False),
+        ("0", False),
+        ("off", False),
+        ("no", False),
+        ("", False),
+        ("garbage", False),
     ],
 )
 def test_direct_mode_parses_stored_value_leniently(stored, expected):
@@ -412,22 +421,23 @@ def test_direct_mode_parses_stored_value_leniently(stored, expected):
 # classify_centaur_exit()
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     "returncode,expected_level",
     [
         # Clean exit and expected terminations (return/exit chord, shutdown) are
         # info -- they are how a user normally leaves centaur, not failures.
         (0, "info"),
-        (-signal.SIGTERM, "info"),                 # translate: killed directly
-        (128 + int(signal.SIGTERM), "info"),        # direct: killed via sudo child
+        (-signal.SIGTERM, "info"),  # translate: killed directly
+        (128 + int(signal.SIGTERM), "info"),  # direct: killed via sudo child
         (-signal.SIGINT, "info"),
         (-signal.SIGHUP, "info"),
         (-signal.SIGKILL, "info"),
         # Crash signals and any other non-zero exit are errors worth surfacing.
         (-signal.SIGSEGV, "error"),
-        (128 + int(signal.SIGSEGV), "error"),       # sudo-wrapped crash
+        (128 + int(signal.SIGSEGV), "error"),  # sudo-wrapped crash
         (1, "error"),
-        (2, "error"),                               # exit code 2 != killed by SIGINT
+        (2, "error"),  # exit code 2 != killed by SIGINT
     ],
 )
 def test_classify_centaur_exit_levels(returncode, expected_level):
@@ -486,7 +496,9 @@ def test_classify_centaur_exit_keeps_the_generic_code_without_epaper_log():
     How the regression manifests: a non-epaper code-1 is labelled as Invalid
     epaper definition file.
     """
-    level, message = classify_centaur_exit(1, log_text="a terminal is required to read the password")
+    level, message = classify_centaur_exit(
+        1, log_text="a terminal is required to read the password"
+    )
     assert level == "error"
     assert message == "Original Centaur exited with code 1"
     assert "epaper.info" not in message
@@ -495,6 +507,7 @@ def test_classify_centaur_exit_keeps_the_generic_code_without_epaper_log():
 # ---------------------------------------------------------------------------
 # return_to_universal_chess()
 # ---------------------------------------------------------------------------
+
 
 def test_return_to_universal_chess_restarts_not_stops():
     """Returning from centaur must RESTART the service, never `stop` it.
@@ -526,7 +539,11 @@ def test_return_to_universal_chess_restarts_not_stops():
     # ``-n`` keeps a board missing the sudoers grant from stalling on a password
     # prompt it has no terminal to answer.
     assert RESTART_UNIVERSAL_CHESS_CMD == [
-        "sudo", "-n", "systemctl", "restart", "universal-chess.service",
+        "sudo",
+        "-n",
+        "systemctl",
+        "restart",
+        "universal-chess.service",
     ]
 
 
@@ -555,15 +572,16 @@ def test_return_to_universal_chess_exits_nonzero_as_restart_fallback():
 # restart_exit_code()
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     "pending,expected",
     [
-        (SystemExit(1), 1),      # the return-from-Centaur fallback code
-        (SystemExit(2), 2),      # any non-zero code is preserved verbatim
-        (SystemExit(0), 0),      # explicit clean exit stays clean
-        (SystemExit(None), 0),   # bare sys.exit() -> code None -> clean
-        (SystemExit("boom"), 0), # string code (exit 1 + msg) is not our contract
-        (None, 0),               # no exception in flight (normal loop end)
+        (SystemExit(1), 1),  # the return-from-Centaur fallback code
+        (SystemExit(2), 2),  # any non-zero code is preserved verbatim
+        (SystemExit(0), 0),  # explicit clean exit stays clean
+        (SystemExit(None), 0),  # bare sys.exit() -> code None -> clean
+        (SystemExit("boom"), 0),  # string code (exit 1 + msg) is not our contract
+        (None, 0),  # no exception in flight (normal loop end)
         (RuntimeError("x"), 0),  # a non-SystemExit that was already handled
         (KeyboardInterrupt(), 0),
     ],
@@ -607,4 +625,5 @@ def test_process_exit_code_restarts_after_main_loop_crash():
 
 if __name__ == "__main__":
     import pytest
+
     pytest.main([__file__, "-v"])

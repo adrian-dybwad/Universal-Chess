@@ -20,6 +20,7 @@ _SOURCE_ENGINE = "zahak"
 
 def _patch_build_memory(monkeypatch, *, acquired):
     """Replace build_memory with a context manager yielding the given outcome."""
+
     @contextlib.contextmanager
     def fake_build_memory(*args, **kwargs):
         yield acquired

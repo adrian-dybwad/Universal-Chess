@@ -56,9 +56,7 @@ CENTAUR_STOP_CMD = ["sudo", "-n", CENTAUR_LAUNCH, "stop"]
 # pkills it (SIGTERM), or a shutdown/reboot terminates it -- rather than a crash.
 # These are reported at info; every other non-zero exit is an error worth
 # surfacing in the Event Log so a handed-over centaur that dies is not silent.
-_EXPECTED_EXIT_SIGNALS = frozenset(
-    {signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGKILL}
-)
+_EXPECTED_EXIT_SIGNALS = frozenset({signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGKILL})
 
 
 def classify_centaur_exit(returncode: int, *, log_text: Optional[str] = None) -> tuple[str, str]:
@@ -134,6 +132,7 @@ def return_to_universal_chess(
         exit_fn: Exits the process with the given code (typically ``sys.exit``).
         sleep_fn: Sleep primitive (injectable for tests).
         settle_seconds: Seconds to wait before restarting.
+
     """
     sleep_fn(settle_seconds)
     run_fn(RESTART_UNIVERSAL_CHESS_CMD)
@@ -166,9 +165,7 @@ def restart_exit_code(pending_exception: Optional[BaseException]) -> int:
     so a string-coded ``SystemExit`` (which shells treat as exit 1 + message) is
     treated as clean here rather than guessed at.
     """
-    if isinstance(pending_exception, SystemExit) and isinstance(
-        pending_exception.code, int
-    ):
+    if isinstance(pending_exception, SystemExit) and isinstance(pending_exception.code, int):
         return pending_exception.code
     return 0
 
@@ -214,6 +211,7 @@ def centaur_direct_mode_enabled(
 
     Returns:
         True if direct mode is enabled, else False (translate mode).
+
     """
     value = str(read_setting_fn("centaur", "direct_mode", "False")).strip().lower()
     return value in _TRUTHY
@@ -238,9 +236,8 @@ def perform_reboot(board, shutdown_fn: Callable[[str, bool], None]) -> None:
     block the reboot, so it is best-effort.
     """
     try:
-        for i in range(0, 8):
-            board.led(i, intensity=LED_INTENSITY_DEFAULT,
-                      speed=LED_SPEED_NORMAL, repeat=0)
+        for i in range(8):
+            board.led(i, intensity=LED_INTENSITY_DEFAULT, speed=LED_SPEED_NORMAL, repeat=0)
             time.sleep(0.2)
     except Exception:  # noqa: BLE001,S110 - best-effort LED sweep; reboot must not be blocked  # nosec B110
         pass
@@ -284,6 +281,7 @@ def perform_centaur_handoff(
         True if centaur was launched; False (without releasing the display or
         launching) when the binary is absent, so the caller stays in Universal
         Chess.
+
     """
     if not path_exists_fn(software_path):
         return False
@@ -338,6 +336,7 @@ def perform_centaur_translate_handoff(
     Returns:
         True if centaur was launched; False (without starting the gateway/tap or
         launching) when the binary is absent.
+
     """
     if not path_exists_fn(software_path):
         return False

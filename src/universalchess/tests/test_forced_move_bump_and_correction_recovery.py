@@ -76,7 +76,9 @@ def test_forced_move_bump_after_source_lift_does_not_enter_correction_mode() -> 
     enter_correction_mode_fn.assert_not_called()
 
 
-def test_pending_move_executes_even_if_correction_mode_active_when_board_matches_post_move() -> None:
+def test_pending_move_executes_even_if_correction_mode_active_when_board_matches_post_move() -> (
+    None
+):
     # Expected failure message if broken: "execute_pending_move_fn not called while in correction mode"
     # Why: If correction mode is active and the forced move is physically completed, the move must be accepted.
     chess_board = chess.Board("rnbqkb1r/pppp1ppp/8/4p3/2P1n3/PP6/3P1PPP/RNBQKBNR b KQkq - 0 4")
@@ -339,11 +341,11 @@ def test_takeback_detected_on_place_when_board_matches_previous_position() -> No
     # Expected failure message if broken: "check_takeback_fn not called or takeback not executed"
     # Why: When a PLACE event results in a board state matching the position before the last move,
     # the takeback should be detected and executed immediately, without forwarding to the player.
-    
+
     # Start with a position after 1. e4
     chess_board = chess.Board()
     chess_board.push(chess.Move.from_uci("e2e4"))  # After 1. e4
-    
+
     # Now the move_stack has one move, so takeback is possible
     assert len(chess_board.move_stack) == 1
 
@@ -396,7 +398,7 @@ def test_takeback_detected_on_place_when_board_matches_previous_position() -> No
 def test_takeback_not_checked_on_lift_events() -> None:
     # Expected failure message if broken: "check_takeback_fn was called on LIFT event"
     # Why: Takeback detection should only happen after PLACE events, not LIFT events.
-    
+
     chess_board = chess.Board()
     chess_board.push(chess.Move.from_uci("e2e4"))  # After 1. e4
 
@@ -444,7 +446,7 @@ def test_takeback_not_checked_on_lift_events() -> None:
 def test_takeback_not_checked_when_no_moves_in_stack() -> None:
     # Expected failure message if broken: "check_takeback_fn was called with empty move stack"
     # Why: Takeback detection should be skipped when there are no moves to take back.
-    
+
     chess_board = chess.Board()  # Starting position, no moves made
     assert len(chess_board.move_stack) == 0
 
@@ -487,5 +489,3 @@ def test_takeback_not_checked_when_no_moves_in_stack() -> None:
     process_field_event(ctx, piece_event=1, field=chess.E4, time_in_seconds=0.0)
 
     check_takeback_fn.assert_not_called()
-
-

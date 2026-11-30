@@ -21,7 +21,7 @@ from PIL import Image
 
 # Mirror test_web_security: the app module builds a DB engine against /opt and
 # opens a packaged logo at import time, neither of which exist in a checkout.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -30,7 +30,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -135,9 +135,7 @@ def test_menu_schema_fills_mdns_url_in_usb_gadget_client_description(client, mon
     Client description still contains ``dgt.local`` or the raw ``{mdns_url}``
     token.
     """
-    monkeypatch.setattr(
-        "universalchess.tls.current_mdns_name", lambda: "dgt-cm5-64.local"
-    )
+    monkeypatch.setattr("universalchess.tls.current_mdns_name", lambda: "dgt-cm5-64.local")
     monkeypatch.setattr(
         "universalchess.board.wireless_capability.get_wireless_capability",
         lambda: type("C", (), {"has_wifi": True})(),
@@ -153,10 +151,8 @@ def test_menu_schema_fills_mdns_url_in_usb_gadget_client_description(client, mon
 
     # The cached catalog must still hold the token so a rename refreshes correctly.
     from universalchess.menus.catalog import get_catalog
-    cached = {
-        o["value"]: o
-        for o in get_catalog().raw_menu()["optionSets"]["usb_gadget_mode"]
-    }
+
+    cached = {o["value"]: o for o in get_catalog().raw_menu()["optionSets"]["usb_gadget_mode"]}
     assert "{mdns_url}" in cached["client"]["description"]
 
 

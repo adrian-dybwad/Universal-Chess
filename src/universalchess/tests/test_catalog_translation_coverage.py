@@ -119,9 +119,7 @@ def _untranslated_paths(menu: dict, overlay: dict) -> list:
         for option in options:
             value = str(option.get("value"))
             entry = translated.get(value)
-            label_missing = entry is None or (
-                isinstance(entry, dict) and "label" not in entry
-            )
+            label_missing = entry is None or (isinstance(entry, dict) and "label" not in entry)
             if _carries_words(option.get("label")) and label_missing:
                 missing.append(f"optionSet:{name}[{value}]")
             description_missing = not isinstance(entry, dict) or "description" not in entry

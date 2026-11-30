@@ -76,16 +76,18 @@ def rewrite_setoption_line(line: str) -> str:
     return f"setoption name {name} value {value}"
 
 
-_UCI_ENGINE_OUTPUT_TOKENS = frozenset({
-    "uciok",
-    "readyok",
-    "info",
-    "bestmove",
-    "id",
-    "option",
-    "copyprotection",
-    "registration",
-})
+_UCI_ENGINE_OUTPUT_TOKENS = frozenset(
+    {
+        "uciok",
+        "readyok",
+        "info",
+        "bestmove",
+        "id",
+        "option",
+        "copyprotection",
+        "registration",
+    }
+)
 
 
 def is_uci_engine_output_line(line: str) -> bool:
@@ -189,7 +191,7 @@ def parse_advertised_option_name(line: str) -> Optional[str]:
     prefix = "option name "
     if not lowered.startswith(prefix):
         return None
-    rest = stripped[len(prefix):]
+    rest = stripped[len(prefix) :]
     type_at = rest.lower().find(" type ")
     name = rest[:type_at].strip() if type_at != -1 else rest.strip()
     return name or None

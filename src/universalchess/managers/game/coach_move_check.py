@@ -39,11 +39,11 @@ import chess
 # file rank, optionally promoting), a pawn promotion, or a 4-5 char UCI move. A
 # bare pawn destination ("d4") is intentionally excluded -- see the module doc.
 _TOKEN_RE = re.compile(
-    r"O-O-O|O-O|0-0-0|0-0"                       # castling (long before short)
+    r"O-O-O|O-O|0-0-0|0-0"  # castling (long before short)
     r"|[KQRBN][a-h1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?"  # piece move/capture
-    r"|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?"        # pawn capture (optional promo)
-    r"|[a-h][18]=[QRBN][+#]?"                    # pawn promotion (non-capture)
-    r"|[a-h][1-8][a-h][1-8][qrbn]?"             # UCI
+    r"|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?"  # pawn capture (optional promo)
+    r"|[a-h][18]=[QRBN][+#]?"  # pawn promotion (non-capture)
+    r"|[a-h][1-8][a-h][1-8][qrbn]?"  # UCI
 )
 
 
@@ -126,6 +126,7 @@ def find_unsupported_moves(
             position is used.
         chess960: True for a Fischer Random game so castling (king-onto-rook) is
             legal for parsing.
+
     """
     board_before, board_after = _both_boards(fen_before, move_uci, chess960)
     if board_before is None:
@@ -154,9 +155,7 @@ def has_unsupported_move(
     chess960: bool = False,
 ) -> bool:
     """True when ``statement`` names at least one move illegal in the position."""
-    return bool(
-        find_unsupported_moves(statement, fen_before, move_uci, chess960=chess960)
-    )
+    return bool(find_unsupported_moves(statement, fen_before, move_uci, chess960=chess960))
 
 
 def _both_boards(fen_before: str, move_uci: str, chess960: bool):
@@ -214,9 +213,7 @@ def find_unsupported_claims(
         piece_type = _PIECE_WORDS[piece_word]
         if _square_has_piece_type(board_before, square, piece_type):
             continue
-        if board_after is not None and _square_has_piece_type(
-            board_after, square, piece_type
-        ):
+        if board_after is not None and _square_has_piece_type(board_after, square, piece_type):
             continue
         flagged.append(phrase)
     return flagged

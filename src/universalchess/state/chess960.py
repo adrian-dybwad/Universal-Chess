@@ -27,6 +27,7 @@ def chess960_fen(position_number: int) -> str:
 
     Raises:
         ValueError: If ``position_number`` is outside ``0..959``.
+
     """
     if not 0 <= position_number < CHESS960_POSITION_COUNT:
         raise ValueError(
@@ -46,6 +47,7 @@ def random_chess960_fen(rng: Optional[random.Random] = None) -> Tuple[str, int]:
 
     Returns:
         Tuple of ``(fen, position_number)`` for the chosen position.
+
     """
     source = rng if rng is not None else random
     position_number = source.randint(0, CHESS960_POSITION_COUNT - 1)

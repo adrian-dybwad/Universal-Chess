@@ -74,13 +74,20 @@ class PagedTextWidget(Widget):
 
     DEFAULT_FONT_SIZE = 12
 
-    def __init__(self, x: int, y: int, width: int, height: int,  # noqa: PLR0913 - a widget's geometry (4) plus its refresh callback is the framework's own constructor shape; the rest are keyword-only options
-                 update_callback: Callable[..., object],
-                 *,
-                 text: str = "", font_size: int = DEFAULT_FONT_SIZE,
-                 justify: Justify = Justify.LEFT,
-                 hint: NavigationHint = NavigationHint.NONE,
-                 footer_on_single_page: bool = True) -> None:
+    def __init__(  # noqa: PLR0913 - a widget's geometry (4) plus its refresh callback is the framework's own constructor shape; the rest are keyword-only options
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback: Callable[..., object],
+        *,
+        text: str = "",
+        font_size: int = DEFAULT_FONT_SIZE,
+        justify: Justify = Justify.LEFT,
+        hint: NavigationHint = NavigationHint.NONE,
+        footer_on_single_page: bool = True,
+    ) -> None:
         """Initialize the paged view.
 
         Args:
@@ -112,7 +119,10 @@ class PagedTextWidget(Widget):
         # breaks that will appear. It never asks for a refresh of its own: its
         # text only changes from here, which requests the one refresh needed.
         self._body = TextWidget(
-            0, 0, width, height - self.FOOTER_HEIGHT,
+            0,
+            0,
+            width,
+            height - self.FOOTER_HEIGHT,
             ignore_updates,
             text="",
             font_size=font_size,
@@ -180,8 +190,7 @@ class PagedTextWidget(Widget):
             return []
         per_page = self.lines_per_page
         return [
-            "\n".join(lines[start:start + per_page])
-            for start in range(0, len(lines), per_page)
+            "\n".join(lines[start : start + per_page]) for start in range(0, len(lines), per_page)
         ]
 
     # ------------------------------------------------------------------
@@ -267,8 +276,9 @@ class PagedTextWidget(Widget):
         self._draw_triangle(draw, right - half, center_y, up=False)
 
     @staticmethod
-    def _draw_triangle(draw: ImageDraw.ImageDraw, center_x: int, center_y: int, *,
-                       up: bool) -> None:
+    def _draw_triangle(
+        draw: ImageDraw.ImageDraw, center_x: int, center_y: int, *, up: bool
+    ) -> None:
         """Draw a small filled triangle pointing up or down at ``center_x``."""
         half = 4
         tip_y = center_y - half if up else center_y + half

@@ -22,10 +22,19 @@ from universalchess.services.engine_install_record import DEFAULT_REF
 def _engine(git_ref=None, repo_url="https://github.com/owner/repo.git", has_prebuilt=True):
     """Minimal source-build engine definition for ref-logic tests."""
     return EngineDefinition(
-        name="x", display_name="X", summary="", description="",
-        repo_url=repo_url, build_commands=[], binary_path="x",
-        is_system_package=False, package_name=None, extra_files=[], dependencies=[],
-        git_ref=git_ref, has_prebuilt=has_prebuilt,
+        name="x",
+        display_name="X",
+        summary="",
+        description="",
+        repo_url=repo_url,
+        build_commands=[],
+        binary_path="x",
+        is_system_package=False,
+        package_name=None,
+        extra_files=[],
+        dependencies=[],
+        git_ref=git_ref,
+        has_prebuilt=has_prebuilt,
     )
 
 
@@ -200,8 +209,12 @@ class TestMergeRefList:
         known-good release the user previously ran.
         """
         result = merge_ref_list(
-            recommended=DEFAULT_REF, installed_ref=None, pin=None,
-            working_refs=["v1.0"], tags=["v3.0", "v2.0"], default_branch="main",
+            recommended=DEFAULT_REF,
+            installed_ref=None,
+            pin=None,
+            working_refs=["v1.0"],
+            tags=["v3.0", "v2.0"],
+            default_branch="main",
         )
         assert any(r["ref"] == "v1.0" and r["known_working"] for r in result)
 

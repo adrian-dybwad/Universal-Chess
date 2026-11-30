@@ -36,9 +36,7 @@ REQUEST = CoachRequest(fen_before="fen", move_text="e4", side_to_move="white")
 class _Harness:
     """Collects coordinator side effects with injectable behavior."""
 
-    def __init__(
-        self, *, config=CONFIGURED, stored=None, request=REQUEST, sync=True, enrich=None
-    ):
+    def __init__(self, *, config=CONFIGURED, stored=None, request=REQUEST, sync=True, enrich=None):
         self.texts = []
         self.fetch_calls = []
         self.saved = []
@@ -92,12 +90,12 @@ def test_cache_hit_after_first_fetch_does_not_refetch():
     # cache with no second fetch. Regression: refetching every revisit would incur
     # repeated cost/latency for an already-known statement.
     h = _Harness(stored=None)
-    h.coordinator.on_selection(1)            # miss -> fetch + cache
+    h.coordinator.on_selection(1)  # miss -> fetch + cache
     assert len(h.fetch_calls) == 1
 
-    h.coordinator.on_selection(None)         # move to the analysis view
-    h.coordinator.on_selection(1)            # revisit ply 1 -> cache hit
-    assert len(h.fetch_calls) == 1           # still only the original fetch
+    h.coordinator.on_selection(None)  # move to the analysis view
+    h.coordinator.on_selection(1)  # revisit ply 1 -> cache hit
+    assert len(h.fetch_calls) == 1  # still only the original fetch
     assert h.texts[-1] == "Coached: play in the center."
 
 
@@ -109,13 +107,13 @@ def test_cache_does_not_leak_across_games_for_the_same_ply():
     # Before the fix this returned game A's cached text for game B's move.
     h = _Harness(stored=None)
 
-    h.coordinator.on_selection(1)                 # game A, ply 1 -> fetch + cache
+    h.coordinator.on_selection(1)  # game A, ply 1 -> fetch + cache
     assert len(h.fetch_calls) == 1
     assert h.saved == [(GAME_ID, 1, "Coached: play in the center.")]
 
-    h.game_id = GAME_ID + 1                        # a new game reuses the coordinator
-    h.coordinator.on_selection(None)              # leave the move view
-    h.coordinator.on_selection(1)                 # game B, ply 1
+    h.game_id = GAME_ID + 1  # a new game reuses the coordinator
+    h.coordinator.on_selection(None)  # leave the move view
+    h.coordinator.on_selection(1)  # game B, ply 1
 
     # A second fetch happened for game B (no stale cache hit), and it was
     # persisted against game B's id -- not served from game A's cache.
@@ -133,9 +131,9 @@ def test_canonical_statement_from_persistence_is_shown_not_local_generation():
     h.canonical = "Web already coached this move."
     h.coordinator.on_selection(2)
 
-    assert len(h.fetch_calls) == 1                       # we still generated
+    assert len(h.fetch_calls) == 1  # we still generated
     assert h.saved == [(GAME_ID, 2, "Coached: play in the center.")]  # attempted save
-    assert h.texts[-1] == "Web already coached this move."           # but show canonical
+    assert h.texts[-1] == "Web already coached this move."  # but show canonical
 
     # A revisit serves the canonical text from cache, never our discarded generation.
     h.coordinator.on_selection(None)
@@ -229,15 +227,15 @@ def test_stale_result_is_discarded_when_selection_moved_on():
     # must not overwrite the panel with the now-stale statement, though it is still
     # persisted for later. Regression: a late result would flash the wrong move's
     # coaching over the restored board.
-    h = _Harness(stored=None, sync=False)     # jobs run manually
-    h.coordinator.on_selection(1)             # starts fetch, shows loading
+    h = _Harness(stored=None, sync=False)  # jobs run manually
+    h.coordinator.on_selection(1)  # starts fetch, shows loading
     assert h.texts == [LOADING_TEXT]
 
-    h.coordinator.on_selection(None)          # move to analysis view before result
-    h.jobs[0]()                               # the background fetch completes now
+    h.coordinator.on_selection(None)  # move to analysis view before result
+    h.jobs[0]()  # the background fetch completes now
 
     assert h.saved == [(GAME_ID, 1, "Coached: play in the center.")]  # persisted
-    assert "Coached: play in the center." not in h.texts              # not shown
+    assert "Coached: play in the center." not in h.texts  # not shown
 
 
 def test_enrichment_augments_request_before_fetch():
@@ -264,11 +262,11 @@ def test_enrichment_runs_on_the_worker_not_the_display_thread():
     # run_async would block move stepping on a database read.
     h = _Harness(stored=None, sync=False, enrich=lambda req, gid, ply: req)
     h.coordinator.on_selection(1)
-    assert h.enrich_calls == []       # nothing enriched yet: only the job is queued
+    assert h.enrich_calls == []  # nothing enriched yet: only the job is queued
     assert len(h.jobs) == 1
 
-    h.jobs[0]()                       # run the worker job
-    assert len(h.enrich_calls) == 1   # enrichment happened on the worker
+    h.jobs[0]()  # run the worker job
+    assert len(h.enrich_calls) == 1  # enrichment happened on the worker
 
 
 def test_enrichment_failure_falls_back_to_unenriched_request():
@@ -283,7 +281,7 @@ def test_enrichment_failure_falls_back_to_unenriched_request():
 
     assert len(h.fetch_calls) == 1
     _, fetched_request = h.fetch_calls[0]
-    assert fetched_request is REQUEST                 # fell back to the original
+    assert fetched_request is REQUEST  # fell back to the original
     assert h.texts[-1] == "Coached: play in the center."
 
 
@@ -294,14 +292,14 @@ def test_invalidate_ply_drops_cache_so_a_reused_ply_refetches():
     # fresh (DB then fetch) for the new move. Before the fix the stale cache hit
     # coached the move that is no longer on the board.
     h = _Harness(stored=None)
-    h.coordinator.on_selection(3)                 # miss -> fetch + cache ply 3
+    h.coordinator.on_selection(3)  # miss -> fetch + cache ply 3
     assert len(h.fetch_calls) == 1
 
-    h.coordinator.invalidate_ply(3)               # takeback removes ply 3
-    h.coordinator.on_selection(None)              # leave the move view
-    h.coordinator.on_selection(3)                 # a new move now occupies ply 3
+    h.coordinator.invalidate_ply(3)  # takeback removes ply 3
+    h.coordinator.on_selection(None)  # leave the move view
+    h.coordinator.on_selection(3)  # a new move now occupies ply 3
 
-    assert len(h.fetch_calls) == 2                # refetched, not served from cache
+    assert len(h.fetch_calls) == 2  # refetched, not served from cache
 
 
 def test_invalidate_ply_drops_an_inflight_result_and_does_not_persist_it():
@@ -309,19 +307,19 @@ def test_invalidate_ply_drops_an_inflight_result_and_does_not_persist_it():
     # it is neither shown, cached, nor persisted against the (now-different) ply.
     # Regression: caching/persisting the in-flight result would re-introduce the
     # undone move's coaching for the reused ply.
-    h = _Harness(stored=None, sync=False)         # jobs run manually
-    h.coordinator.on_selection(2)                 # starts fetch, shows loading
+    h = _Harness(stored=None, sync=False)  # jobs run manually
+    h.coordinator.on_selection(2)  # starts fetch, shows loading
     assert h.texts == [LOADING_TEXT]
 
-    h.coordinator.invalidate_ply(2)               # takeback before the fetch returns
-    h.jobs[0]()                                    # the background fetch completes now
+    h.coordinator.invalidate_ply(2)  # takeback before the fetch returns
+    h.jobs[0]()  # the background fetch completes now
 
-    assert h.saved == []                          # not persisted for the stale ply
+    assert h.saved == []  # not persisted for the stale ply
     assert "Coached: play in the center." not in h.texts  # not shown
 
     # And the ply resolves fresh on the next selection (no stale cache entry left).
     h.coordinator.on_selection(2)
-    assert len(h.jobs) == 2                        # a new fetch job was started
+    assert len(h.jobs) == 2  # a new fetch job was started
 
 
 def test_duplicate_selection_does_not_start_a_second_fetch():

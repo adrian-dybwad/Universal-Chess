@@ -61,6 +61,7 @@ class EngineFailure:
         dismissed: True once the user acknowledged this particular failure. The
             notice is hidden, but the record is kept: the engine is still
             broken, so the card's badge and the reason must both survive.
+
     """
 
     phase: str
@@ -111,6 +112,7 @@ class EngineFailureStore:
                 of the record -- a failure the UI cannot explain looks like the
                 system knows something it does not, which is worse than the
                 silent failure this replaces.
+
         """
         if not reason_code:
             raise ValueError("reason_code must be a non-empty failure token")
@@ -172,7 +174,7 @@ class EngineFailureStore:
         if not self._path.is_file():
             return self._records
         try:
-            with open(self._path, "r", encoding="utf-8") as handle:
+            with open(self._path, encoding="utf-8") as handle:
                 data = json.load(handle)
             for name, raw in data.items():
                 self._records[name] = EngineFailure(
@@ -206,7 +208,7 @@ STORE = EngineFailureStore()
 __all__ = [
     "PHASE_INITIALIZE",
     "PHASE_INSTALL",
+    "STORE",
     "EngineFailure",
     "EngineFailureStore",
-    "STORE",
 ]

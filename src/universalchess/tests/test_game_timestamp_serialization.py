@@ -18,7 +18,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -27,7 +27,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -99,6 +99,7 @@ def test_format_date_iso_is_utc_not_local():
     epoch so the test does not depend on the runner's zone.
     """
     import time as _time
+
     # 2026-07-10T01:22:33Z as a Unix timestamp (calendar_timegm is UTC-based).
     ts = calendar.timegm((2026, 7, 10, 1, 22, 33, 0, 0, 0))
     assert webapp.format_date_iso(ts) == _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime(ts))
@@ -132,8 +133,13 @@ def test_pgn_headers_have_standard_utc_date_tags(private_db_session):
     """
     from universalchess.db import models
 
-    game = models.Game(source="local.py", white="W", black="B", result="1-0",
-                        created_at=datetime.datetime(2026, 7, 10, 1, 22, 33))
+    game = models.Game(
+        source="local.py",
+        white="W",
+        black="B",
+        result="1-0",
+        created_at=datetime.datetime(2026, 7, 10, 1, 22, 33),
+    )
     private_db_session.add(game)
     private_db_session.commit()
 

@@ -21,6 +21,7 @@ try:
     from universalchess.board.logging import log as _default_log
 except ImportError:  # pragma: no cover - logging shim for isolated test envs
     import logging
+
     _default_log = logging.getLogger(__name__)
 
 # Menu entry keys. INFO_KEY marks the non-selectable row that displays the code;
@@ -56,6 +57,7 @@ def build_pairing_confirm_entries(
 
     The info row is non-selectable: it conveys the code/prompt only and must not
     be a focusable target, so the default highlight can rest on Reject.
+
     """
     if passkey:
         prompt = t("bluetooth.pair_device_passkey", passkey=passkey)
@@ -98,6 +100,7 @@ def run_pairing_confirmation(
 
     A missing callback or any exception from ``on_confirm`` results in
     ``reject()`` so a UI failure can never silently authorize a pairing.
+
     """
     if auto_accept:
         log.info("[Pairing] Board-initiated keyboard pairing; auto-accepting")

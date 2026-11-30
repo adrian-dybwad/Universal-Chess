@@ -18,8 +18,14 @@ from universalchess.services import profile_labels as pl
 ELO_FIELDS = (
     ProfileField("UCI_LimitStrength", "Limit strength", "bool", False),
     ProfileField(
-        "UCI_Elo", "Elo", "int", 1500, minimum=800, maximum=2800,
-        requires="UCI_LimitStrength", unit="ELO",
+        "UCI_Elo",
+        "Elo",
+        "int",
+        1500,
+        minimum=800,
+        maximum=2800,
+        requires="UCI_LimitStrength",
+        unit="ELO",
     ),
     ProfileField("Ponder", "Ponder", "bool", False),
     ProfileField("UCI_EngineAbout", "About", "info", "Stockfish by the devs"),
@@ -28,19 +34,28 @@ ELO_FIELDS = (
 # A file-backed strength selector (Maia-like nets, Rodent-like personalities).
 FILE_FIELDS = (
     ProfileField(
-        "WeightsFile", "WeightsFile", "select", "/nets/maia-1500.pb.gz",
+        "WeightsFile",
+        "WeightsFile",
+        "select",
+        "/nets/maia-1500.pb.gz",
         options=(("/nets/maia-1500.pb.gz", "maia-1500.pb.gz"),),
         allow_custom=True,
     ),
     ProfileField(
-        "PersonalityFile", "PersonalityFile", "select", "/pers/Defender.txt",
+        "PersonalityFile",
+        "PersonalityFile",
+        "select",
+        "/pers/Defender.txt",
         options=(("/pers/Defender.txt", "Defender.txt"),),
         allow_custom=True,
     ),
 )
 
 STYLE_FIELD = ProfileField(
-    "Style", "Style", "select", "Normal",
+    "Style",
+    "Style",
+    "select",
+    "Normal",
     options=(("Solid", "Solid"), ("Normal", "Normal")),
 )
 
@@ -53,10 +68,10 @@ STYLE_FIELD = ProfileField(
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
-        ("/nets/maia-1500.pb.gz", "1500 ELO"),   # embedded rating wins
+        ("/nets/maia-1500.pb.gz", "1500 ELO"),  # embedded rating wins
         ("maia-1100.pb.gz", "1100 ELO"),
-        ("/pers/Defender.txt", "Defender"),      # no rating: the stem
-        ("Defender", "Defender"),                # already a stem
+        ("/pers/Defender.txt", "Defender"),  # no rating: the stem
+        ("Defender", "Defender"),  # already a stem
         ("/books/rodent.bin", "rodent"),
         ("", ""),
     ],
@@ -83,15 +98,15 @@ def test_a_file_backed_value_renders_as_its_basename_or_embedded_rating(path, ex
 @pytest.mark.parametrize(
     ("field", "value", "expected"),
     [
-        (ELO_FIELDS[1], "1400", "1400 ELO"),          # int with a declared unit
-        (ELO_FIELDS[1], " 1400 ", "1400 ELO"),        # stored text is trimmed
+        (ELO_FIELDS[1], "1400", "1400 ELO"),  # int with a declared unit
+        (ELO_FIELDS[1], " 1400 ", "1400 ELO"),  # stored text is trimmed
         (ProfileField("Hash", "Hash", "int", 16), "256", "256"),  # unitless int
-        (ELO_FIELDS[0], "true", "Limit strength"),    # bool on: renders its label
-        (ELO_FIELDS[0], "false", None),               # bool off: omitted
-        (STYLE_FIELD, "Solid", "Solid"),              # combo: the chosen value
+        (ELO_FIELDS[0], "true", "Limit strength"),  # bool on: renders its label
+        (ELO_FIELDS[0], "false", None),  # bool off: omitted
+        (STYLE_FIELD, "Solid", "Solid"),  # combo: the chosen value
         (FILE_FIELDS[0], "/nets/maia-1500.pb.gz", "1500 ELO"),
-        (ELO_FIELDS[3], "Stockfish", None),           # info is never a term
-        (ELO_FIELDS[1], "", None),                    # unset: nothing to say
+        (ELO_FIELDS[3], "Stockfish", None),  # info is never a term
+        (ELO_FIELDS[1], "", None),  # unset: nothing to say
         (ELO_FIELDS[1], None, None),
     ],
 )
@@ -231,10 +246,10 @@ def test_only_writable_fields_can_be_label_keys():
     ("declared", "expected"),
     [
         (("UCI_Elo",), ("UCI_Elo",)),
-        (("UCI_Elo", "Nonexistent"), ("UCI_Elo",)),      # unknown keys drop
+        (("UCI_Elo", "Nonexistent"), ("UCI_Elo",)),  # unknown keys drop
         (("UCI_EngineAbout", "UCI_Elo"), ("UCI_Elo",)),  # info keys drop
-        (("uci_elo",), ("UCI_Elo",)),                    # resolved to the probe's spelling
-        (("UCI_Elo", "UCI_Elo"), ("UCI_Elo",)),          # no duplicate terms
+        (("uci_elo",), ("UCI_Elo",)),  # resolved to the probe's spelling
+        (("UCI_Elo", "UCI_Elo"), ("UCI_Elo",)),  # no duplicate terms
         ((), ()),
         (("Nonexistent",), ()),
     ],

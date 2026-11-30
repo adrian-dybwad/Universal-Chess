@@ -49,16 +49,23 @@ def test_left_justified_first_glyph_not_clipped():
     )
 
     width, height = 40, 16
-    widget = TextWidget(0, 0, width, height, lambda **_: None,
-                        text=text, font=font, justify=Justify.LEFT,
-                        transparent=True)
+    widget = TextWidget(
+        0,
+        0,
+        width,
+        height,
+        lambda **_: None,
+        text=text,
+        font=font,
+        justify=Justify.LEFT,
+        transparent=True,
+    )
     rendered = widget._get_sprite(0)
 
     # Reference: the full glyph drawn shifted right by the negative bearing so no
     # column falls outside the raster. This is the exact pixel set the widget
     # must preserve once the bearing is compensated.
-    left_bearing = ImageDraw.Draw(Image.new("1", (1, 1), 255)).textbbox(
-        (0, 0), text, font=font)[0]
+    left_bearing = ImageDraw.Draw(Image.new("1", (1, 1), 255)).textbbox((0, 0), text, font=font)[0]
     reference = Image.new("1", (width, height), 255)
     ImageDraw.Draw(reference).text((-left_bearing, -1), text, font=font, fill=0)
 
@@ -74,13 +81,20 @@ def test_left_justified_mask_first_glyph_not_clipped():
     text = "White"
 
     width, height = 40, 16
-    widget = TextWidget(0, 0, width, height, lambda **_: None,
-                        text=text, font=font, justify=Justify.LEFT,
-                        transparent=True)
+    widget = TextWidget(
+        0,
+        0,
+        width,
+        height,
+        lambda **_: None,
+        text=text,
+        font=font,
+        justify=Justify.LEFT,
+        transparent=True,
+    )
     mask = widget.get_mask()
 
-    left_bearing = ImageDraw.Draw(Image.new("1", (1, 1), 255)).textbbox(
-        (0, 0), text, font=font)[0]
+    left_bearing = ImageDraw.Draw(Image.new("1", (1, 1), 255)).textbbox((0, 0), text, font=font)[0]
     reference = Image.new("1", (width, height), 0)
     ImageDraw.Draw(reference).text((-left_bearing, -1), text, font=font, fill=255)
 
@@ -99,7 +113,6 @@ def test_non_negative_bearing_position_unchanged():
     probe = ImageDraw.Draw(Image.new("1", (1, 1), 255))
     assert probe.textbbox((0, 0), text, font=font)[0] >= 0
 
-    widget = TextWidget(0, 0, 40, 16, lambda **_: None,
-                        text=text, font=font, justify=Justify.LEFT)
+    widget = TextWidget(0, 0, 40, 16, lambda **_: None, text=text, font=font, justify=Justify.LEFT)
     draw = ImageDraw.Draw(Image.new("1", (1, 1), 255))
     assert widget._get_x_position(text, draw) == 0

@@ -22,7 +22,8 @@ import logging
 import os
 import subprocess  # nosec B404 - runs only the pinned uc-build-memory helper
 from contextlib import contextmanager
-from typing import Callable, Iterator, Optional, Sequence
+from typing import Callable, Optional
+from collections.abc import Iterator, Sequence
 
 log = logging.getLogger(__name__)
 
@@ -72,14 +73,13 @@ def _acquire(run: CommandRunner, helper_path: str, pid: str) -> bool:
     try:
         proc = run(args, _ACQUIRE_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError) as exc:
-        log.warning(
-            "build_memory: could not run acquire (%s); building without extra swap", exc
-        )
+        log.warning("build_memory: could not run acquire (%s); building without extra swap", exc)
         return False
     if proc.returncode != 0:
         log.warning(
             "build_memory: acquire exited %s; building without extra swap. stderr=%s",
-            proc.returncode, (proc.stderr or "").strip(),
+            proc.returncode,
+            (proc.stderr or "").strip(),
         )
         return False
     log.info("build_memory: acquired extra swap (owner pid %s)", pid)
@@ -96,13 +96,15 @@ def _release(run: CommandRunner, helper_path: str, pid: str) -> None:
         # is bounded rather than permanent.
         log.warning(
             "build_memory: could not run release (%s); swap may persist until the "
-            "next acquire or reboot", exc,
+            "next acquire or reboot",
+            exc,
         )
         return
     if proc.returncode != 0:
         log.warning(
             "build_memory: release exited %s. stderr=%s",
-            proc.returncode, (proc.stderr or "").strip(),
+            proc.returncode,
+            (proc.stderr or "").strip(),
         )
     else:
         log.info("build_memory: released extra swap (owner pid %s)", pid)

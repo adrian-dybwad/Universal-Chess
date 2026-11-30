@@ -93,18 +93,14 @@ def reset_i18n(monkeypatch):
     """Reset the i18n locale cache around each test and default to English."""
     i18n._active_locale = None
     i18n._bundles.clear()
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "en"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
     i18n._active_locale = None
     i18n._bundles.clear()
 
 
 def _set_locale(monkeypatch, code):
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: code
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: code)
     i18n.refresh_active_language()
 
 
@@ -125,9 +121,7 @@ def test_empty_quality_word_stays_empty():
         for word, label in mapping.items()
     ],
 )
-def test_quality_word_localizes_in_every_shipped_locale(
-    monkeypatch, locale, word, expected
-):
+def test_quality_word_localizes_in_every_shipped_locale(monkeypatch, locale, word, expected):
     """Every shipped UI locale translates every quality classifier token.
 
     Why: the quality bar was shipping English tokens on non-English devices;

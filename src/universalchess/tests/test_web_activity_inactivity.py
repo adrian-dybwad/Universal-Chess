@@ -35,6 +35,7 @@ from universalchess.tests.webapp_fixture import configure_for_testing
 # Boundary 1: board.signal_web_activity() sets the event
 # ---------------------------------------------------------------------------
 
+
 def test_signal_web_activity_sets_event():
     """signal_web_activity() must set the _web_activity_event flag.
 
@@ -107,13 +108,15 @@ def capture_commands(monkeypatch):
     return sent
 
 
-@pytest.mark.parametrize("method,path", [
-    ("post", "/api/system/reset"),
-    ("put", "/api/settings"),
-    ("delete", "/api/settings"),
-])
-def test_after_request_sends_reset_inactivity_on_mutations(
-        client, capture_commands, method, path):
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("post", "/api/system/reset"),
+        ("put", "/api/settings"),
+        ("delete", "/api/settings"),
+    ],
+)
+def test_after_request_sends_reset_inactivity_on_mutations(client, capture_commands, method, path):
     """State-changing API requests must trigger a reset_inactivity command.
 
     Why: a mutation (making a move, changing settings, connecting wifi) is an
@@ -168,18 +171,20 @@ def test_after_request_does_not_fire_on_fen_poll(client, capture_commands):
     assert "reset_inactivity" not in capture_commands
 
 
-@pytest.mark.parametrize("poll_path", [
-    "/api/system/activity",       # BackgroundActivityBanner (~4s, always mounted)
-    "/api/system/stats",          # Settings system-stats poll
-    "/api/system/centaur-status",  # Settings centaur-status poll (~3s)
-    "/api/engines/status",        # engine install-status poll
-    "/api/updates/status",        # update indicator/banner
-    "/api/system/os-upgrade",     # Settings OS-upgrade poll
-    "/api/connectivity/wifi/status",       # connectivity indicator/page
-    "/api/connectivity/bluetooth/status",  # connectivity indicator/page
-])
-def test_after_request_does_not_fire_on_background_polls(
-        client, capture_commands, poll_path):
+@pytest.mark.parametrize(
+    "poll_path",
+    [
+        "/api/system/activity",  # BackgroundActivityBanner (~4s, always mounted)
+        "/api/system/stats",  # Settings system-stats poll
+        "/api/system/centaur-status",  # Settings centaur-status poll (~3s)
+        "/api/engines/status",  # engine install-status poll
+        "/api/updates/status",  # update indicator/banner
+        "/api/system/os-upgrade",  # Settings OS-upgrade poll
+        "/api/connectivity/wifi/status",  # connectivity indicator/page
+        "/api/connectivity/bluetooth/status",  # connectivity indicator/page
+    ],
+)
+def test_after_request_does_not_fire_on_background_polls(client, capture_commands, poll_path):
     """Recurring GET status polls must NOT trigger reset_inactivity.
 
     Why: these endpoints are polled on timers by always-mounted components

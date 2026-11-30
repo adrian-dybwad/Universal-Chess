@@ -23,9 +23,7 @@ from pathlib import Path
 
 import pytest
 
-_TOOL = (
-    Path(__file__).resolve().parents[1] / "scripts" / "uc-usb-gadget-files.py"
-)
+_TOOL = Path(__file__).resolve().parents[1] / "scripts" / "uc-usb-gadget-files.py"
 
 # Exit codes the tool promises its bash caller.
 _OK = 0
@@ -142,9 +140,7 @@ def test_arming_extends_an_existing_modules_load_token_in_place(tmp_path):
     How a regression shows: two modules-load tokens, or snd_bcm2835 dropped, and
     the board loses whatever the original token loaded.
     """
-    path = _cmdline_file(
-        tmp_path, f"{_ROOT_PARAM} modules-load=snd_bcm2835 rootwait quiet"
-    )
+    path = _cmdline_file(tmp_path, f"{_ROOT_PARAM} modules-load=snd_bcm2835 rootwait quiet")
     assert _run("arm-cmdline", str(path)).returncode == _OK
     assert _modules_tokens(path) == ["modules-load=snd_bcm2835,dwc2,g_ether"]
 
@@ -327,9 +323,7 @@ def test_disarming_removes_only_the_gadget_modules(tmp_path):
     How a regression shows: snd_bcm2835 disappears (missing sound at boot), or
     the gadget modules survive Off and still load.
     """
-    path = _cmdline_file(
-        tmp_path, f"{_ROOT_PARAM} modules-load=snd_bcm2835,dwc2,g_ether rootwait"
-    )
+    path = _cmdline_file(tmp_path, f"{_ROOT_PARAM} modules-load=snd_bcm2835,dwc2,g_ether rootwait")
     assert _run("disarm-cmdline", str(path)).returncode == _OK
     assert _modules_tokens(path) == ["modules-load=snd_bcm2835"]
 
@@ -446,9 +440,7 @@ def test_detaching_twice_keeps_the_first_backup(tmp_path):
     directory = _netplan_dir(tmp_path)
     assert _run("detach-netplan-eth0", str(directory), "--eth0-present").returncode == _OK
     assert _run("detach-netplan-eth0", str(directory), "--eth0-present").returncode == _OK
-    assert "match: {}" in (directory / "90-NM-1234.yaml.uc-backup").read_text(
-        encoding="utf-8"
-    )
+    assert "match: {}" in (directory / "90-NM-1234.yaml.uc-backup").read_text(encoding="utf-8")
 
 
 def test_detaching_leaves_unrelated_netplan_files_alone(tmp_path):
@@ -481,9 +473,7 @@ def test_restoring_puts_the_removed_profile_back(tmp_path):
     assert _run("detach-netplan-eth0", str(directory), "--eth0-absent").returncode == _OK
     proc = _run("restore-netplan-eth0", str(directory))
     assert proc.returncode == _OK, proc.stderr
-    assert (directory / "90-NM-1234.yaml").read_text(
-        encoding="utf-8"
-    ) == _NETPLAN_ETH0_YAML
+    assert (directory / "90-NM-1234.yaml").read_text(encoding="utf-8") == _NETPLAN_ETH0_YAML
     assert not (directory / "90-NM-1234.yaml.uc-backup").exists()
 
 
@@ -519,7 +509,6 @@ def test_a_missing_netplan_directory_is_not_an_error(tmp_path):
         proc = _run(*args)
         assert proc.returncode == _OK, f"{verb}: {proc.stderr}"
     assert not directory.exists()
-
 
 
 # ---------------------------------------------------------------------------
@@ -618,10 +607,7 @@ def test_rejects_anything_but_its_four_verbs(args):
 
 def _load_card_bootfs():
     """Import tools/sd-card-setup/bootfs.py, which prepares cards host-side."""
-    path = (
-        Path(__file__).resolve().parents[3]
-        / "tools" / "sd-card-setup" / "bootfs.py"
-    )
+    path = Path(__file__).resolve().parents[3] / "tools" / "sd-card-setup" / "bootfs.py"
     spec = importlib.util.spec_from_file_location("card_bootfs", path)
     assert spec is not None
     assert spec.loader is not None

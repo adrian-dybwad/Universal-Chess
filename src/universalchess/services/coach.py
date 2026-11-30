@@ -84,7 +84,7 @@ _CATEGORY_MESSAGES = {
 }
 
 
-def error_category(exc: "CoachError") -> str:
+def error_category(exc: CoachError) -> str:
     """Classify a coach failure so callers can message it appropriately.
 
     Returns one of ``"quota"`` (account out of credit/quota -- a permanent problem
@@ -104,7 +104,7 @@ def error_category(exc: "CoachError") -> str:
     return "unavailable"
 
 
-def error_message(exc: "CoachError") -> str:
+def error_message(exc: CoachError) -> str:
     """Return a full-sentence, user-facing reason for a coach failure."""
     return _CATEGORY_MESSAGES[error_category(exc)]
 
@@ -124,6 +124,7 @@ class CoachConfig:
             well the agent is configured. Defaults True so a config built purely to
             inspect an agent (e.g. listing its models on the Agents tab) is not
             gated by whether coaching happens to be on.
+
     """
 
     provider: str = "none"
@@ -233,6 +234,7 @@ class CoachRequest:
             opening, what the opponent has been doing) -- it is NOT the source of
             truth for the board state (that is ``board_after_text``). Empty when the
             history is unavailable (e.g. a single-position request), adding no block.
+
     """
 
     fen_before: str
@@ -272,7 +274,7 @@ def _language_instruction(language: Optional[str]) -> str:
     )
 
 
-def build_system_prompt(request: "CoachRequest") -> str:
+def build_system_prompt(request: CoachRequest) -> str:
     """Compose the system prompt: persona, guardrails, then a language directive.
 
     The persona (who the coach is and how they coach) comes from the selected
@@ -515,6 +517,7 @@ def generate_coach_statement(
     Raises:
         CoachError: If not configured, on any network/HTTP failure, on an
             empty/malformed response, or when the agent reports an error.
+
     """
     if not config.is_configured():
         raise CoachError("Coach service is not configured")
@@ -563,15 +566,15 @@ def generate_coach_statement(
 
 
 __all__ = [
-    "CoachConfig",
-    "CoachRequest",
-    "CoachError",
     "DEFAULT_LANGUAGE",
+    "CoachConfig",
+    "CoachError",
+    "CoachRequest",
+    "build_system_prompt",
+    "build_user_prompt",
     "error_category",
     "error_message",
-    "generate_coach_statement",
-    "build_user_prompt",
-    "build_system_prompt",
-    "list_models",
     "fallback_models",
+    "generate_coach_statement",
+    "list_models",
 ]

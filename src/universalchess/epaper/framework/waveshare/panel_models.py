@@ -84,6 +84,7 @@ class PanelModel:
         partial_only_supported: Whether the card offers a switch that skips
             the slow waveform and partial-refreshes every update. While that
             switch is on, shades are dithered.
+
     """
 
     key: str
@@ -274,8 +275,9 @@ def is_known_panel(key: str) -> bool:
     return (key or "").strip() in _BY_KEY
 
 
-def waveform_for(model: PanelModel, stored_key: str,
-                 centaur_family: Optional[str]) -> Optional["wp.WaveformProfile"]:
+def waveform_for(
+    model: PanelModel, stored_key: str, centaur_family: Optional[str]
+) -> Optional["wp.WaveformProfile"]:
     """The waveform ``model`` runs with ``stored_key`` saved; the boot and live paths share it.
 
     Automatic resolves the stored key within ``centaur_family``, the family
@@ -288,7 +290,8 @@ def waveform_for(model: PanelModel, stored_key: str,
     if not model.explicit:
         return wp.get_profile(stored_key, centaur_family)
     if model.waveform_applicable and wp.is_known_profile(
-            stored_key, model.waveform_controller, panel=model.key):
+        stored_key, model.waveform_controller, panel=model.key
+    ):
         return wp.get_profile(stored_key, model.waveform_controller, panel=model.key)
     if model.pinned_profile is None:
         return None

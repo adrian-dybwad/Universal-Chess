@@ -87,9 +87,7 @@ def time_control_from_lichess_event(event: dict) -> Optional[TimeControl]:
     base = lichess_millis_to_seconds(initial)
     inc = lichess_millis_to_seconds(increment) or 0
     if base is not None and base > 0:
-        return TimeControl.symmetric(
-            (Stage(moves=0, base_seconds=base, increment_seconds=inc),)
-        )
+        return TimeControl.symmetric((Stage(moves=0, base_seconds=base, increment_seconds=inc),))
     remaining = remaining_from_lichess_state(inner)
     if remaining is None:
         return TimeControl.sudden_death_minutes(0)
@@ -97,6 +95,4 @@ def time_control_from_lichess_event(event: dict) -> Optional[TimeControl]:
     base = max(white, black)
     if base <= 0:
         return TimeControl.sudden_death_minutes(0)
-    return TimeControl.symmetric(
-        (Stage(moves=0, base_seconds=base, increment_seconds=inc),)
-    )
+    return TimeControl.symmetric((Stage(moves=0, base_seconds=base, increment_seconds=inc),))

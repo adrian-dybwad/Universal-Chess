@@ -31,6 +31,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:  # pragma: no cover - board logging is absent off-device
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -55,6 +56,7 @@ class QuiesceOutcome:
         wound_down: Whether no install is running any more. True when there was
             nothing to stop in the first place; False only when one was asked to
             stop and had not finished within the budget.
+
     """
 
     engine: Optional[str]
@@ -87,6 +89,7 @@ def stop_install_for_power_off(
         A :class:`QuiesceOutcome`. The caller should proceed with the power-off
         whatever it says -- ``wound_down=False`` means the install is being cut
         short, which is worth logging but is not a reason to stay powered on.
+
     """
     status = read_status()
     if not status.get("active"):
@@ -106,7 +109,8 @@ def stop_install_for_power_off(
     log.warning(
         "[PowerOff] Install of %s did not stop within %.0fs; powering off anyway. "
         "It will be recovered as an interrupted install at next start.",
-        engine, budget_seconds,
+        engine,
+        budget_seconds,
     )
     return QuiesceOutcome(engine=engine, wound_down=False)
 
@@ -123,12 +127,15 @@ def stop_install_for_board_power_off(control=None, store=None, **kwargs) -> Quie
         control: Install control client. Defaults to the shared one.
         store: Install state store. Defaults to the shared singleton.
         **kwargs: Passed through to :func:`stop_install_for_power_off`.
+
     """
     if control is None:
         from universalchess.services.install_control import get_install_control
+
         control = get_install_control()
     if store is None:
         from universalchess.services.engine_install_state import STORE
+
         store = STORE
 
     return stop_install_for_power_off(

@@ -44,9 +44,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = (
-    Path(__file__).resolve().parents[3] / "scripts" / "lib" / "remote-restart-and-verify.sh"
-)
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "lib" / "remote-restart-and-verify.sh"
 
 _BOARD_UNIT = "universal-chess"
 _WEB_UNIT = "universal-chess-web"
@@ -156,11 +154,16 @@ exit 7
         argv = args or (_BOARD_UNIT, _WEB_UNIT, _WEB_PORT, _AMPLE_TIMEOUT)
         proc = subprocess.run(  # noqa: S603 - test invokes the repo's own script
             ["bash", str(_SCRIPT), *argv],  # noqa: S607
-            env=env, capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=60,
+            env=env,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=60,
         )
-        return proc, _read_calls(state_dir / "systemctl.calls"), _read_calls(
-            state_dir / "curl.calls"
+        return (
+            proc,
+            _read_calls(state_dir / "systemctl.calls"),
+            _read_calls(state_dir / "curl.calls"),
         )
 
     return run
@@ -269,9 +272,7 @@ class TestUnitFailureIsDetected:
     def test_timeout_report_includes_log_diagnostics(self, verify):
         # Same reasoning as the crash case: a timeout is useless without the log
         # that explains it. Regression: operator gets a bare "not ready".
-        proc, _, _ = verify(
-            _BOARD_UNIT, _WEB_UNIT, _WEB_PORT, _SINGLE_PROBE, ready_after="never"
-        )
+        proc, _, _ = verify(_BOARD_UNIT, _WEB_UNIT, _WEB_PORT, _SINGLE_PROBE, ready_after="never")
         assert _JOURNAL_LINE in proc.stdout + proc.stderr
 
 

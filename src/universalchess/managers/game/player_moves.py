@@ -174,7 +174,9 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
     try:
         ctx.game_state.push_move(move)
     except (ValueError, AssertionError) as e:
-        log.error(f"[GameManager._execute_complete_move] Chess engine push failed: {move_uci}. Error: {e}")
+        log.error(
+            f"[GameManager._execute_complete_move] Chess engine push failed: {move_uci}. Error: {e}"
+        )
         _abort_move_attempt(ctx)
         return
 
@@ -221,16 +223,22 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
     )
 
 
-def complete_destination_only_move(ctx: PlayerMoveContext, destination: int) -> Optional[chess.Move]:
+def complete_destination_only_move(
+    ctx: PlayerMoveContext, destination: int
+) -> Optional[chess.Move]:
     """Complete a destination-only move by finding the missing source square."""
     current_state = ctx.board_module.getChessState()
     if current_state is None:
-        log.warning("[GameManager._complete_destination_only_move] Could not get physical board state")
+        log.warning(
+            "[GameManager._complete_destination_only_move] Could not get physical board state"
+        )
         return None
 
     expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
     if expected_state is None:
-        log.warning("[GameManager._complete_destination_only_move] Could not get expected game state")
+        log.warning(
+            "[GameManager._complete_destination_only_move] Could not get expected game state"
+        )
         return None
 
     source_squares = []
@@ -301,7 +309,9 @@ def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> Opti
         if ctx.on_promotion_needed_fn:
             promotion_choice = ctx.on_promotion_needed_fn(is_white_promotion)
         else:
-            log.warning("[GameManager._check_and_handle_promotion] No promotion callback, defaulting to queen")
+            log.warning(
+                "[GameManager._check_and_handle_promotion] No promotion callback, defaulting to queen"
+            )
             promotion_choice = "q"
     finally:
         ctx.set_is_showing_promotion_fn(False)
@@ -315,7 +325,9 @@ def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> Opti
     promotion_piece = promotion_map.get(str(promotion_choice).lower(), chess.QUEEN)
 
     promotion_move = chess.Move(move.from_square, move.to_square, promotion=promotion_piece)
-    log.info(f"[GameManager._check_and_handle_promotion] Created promotion move: {promotion_move.uci()}")
+    log.info(
+        f"[GameManager._check_and_handle_promotion] Created promotion move: {promotion_move.uci()}"
+    )
     return promotion_move
 
 
@@ -339,19 +351,25 @@ def on_player_move(ctx: PlayerMoveContext, move: chess.Move) -> bool:
         promotion_move = check_and_handle_promotion(ctx, move)
         if promotion_move:
             move_to_execute = promotion_move
-            log.info(f"[GameManager._on_player_move] Promotion handled: {move.uci()} -> {move_to_execute.uci()}")
+            log.info(
+                f"[GameManager._on_player_move] Promotion handled: {move.uci()} -> {move_to_execute.uci()}"
+            )
 
     # Map a Chess960 castling gesture (king to its final square, or king onto the
     # rook) to python-chess's canonical king-onto-rook castling move so it is not
     # rejected as illegal. No-op for standard chess and non-castling moves.
     move_to_execute = _resolve_castling_gesture(ctx.chess_board, move_to_execute)
 
-    if move_to_execute in ctx.chess_board.legal_moves and not _is_king_onto_rook_castle(ctx.chess_board, move_to_execute):
+    if move_to_execute in ctx.chess_board.legal_moves and not _is_king_onto_rook_castle(
+        ctx.chess_board, move_to_execute
+    ):
         log.info(f"[GameManager._on_player_move] Legal move, executing: {move_to_execute.uci()}")
         execute_complete_move(ctx, move_to_execute)
         return True
 
-    log.warning(f"[GameManager._on_player_move] Illegal move: {move_to_execute.uci()}, entering correction mode")
+    log.warning(
+        f"[GameManager._on_player_move] Illegal move: {move_to_execute.uci()}, entering correction mode"
+    )
     ctx.board_module.beep(ctx.board_module.SOUND_WRONG_MOVE, event_type="error")
     ctx.enter_correction_mode_fn()
 
@@ -365,13 +383,11 @@ def on_player_move(ctx: PlayerMoveContext, move: chess.Move) -> bool:
 
 __all__ = [
     "PlayerMoveContext",
-    "execute_complete_move",
-    "complete_destination_only_move",
-    "check_and_handle_promotion",
-    "on_player_move",
     "_castling_rook_move",
     "_is_king_onto_rook_castle",
     "_resolve_castling_gesture",
+    "check_and_handle_promotion",
+    "complete_destination_only_move",
+    "execute_complete_move",
+    "on_player_move",
 ]
-
-

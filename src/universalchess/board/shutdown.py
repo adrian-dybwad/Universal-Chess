@@ -135,9 +135,7 @@ def _sleep_controller_for_shutdown(board: ModuleType) -> int:
         )
         return 0
 
-    log.error(
-        "[shutdown.py] Controller did not acknowledge sleep command - battery may drain"
-    )
+    log.error("[shutdown.py] Controller did not acknowledge sleep command - battery may drain")
     _record_outcome(
         "Controller did not acknowledge the sleep command at shutdown; its battery "
         "may drain until it is switched off by hand",

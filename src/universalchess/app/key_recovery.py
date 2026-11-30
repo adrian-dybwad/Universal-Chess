@@ -35,6 +35,7 @@ class KeyRecovery:
             True when the threshold is reached and the caller should recover.
             The count restarts, so a board that stays stuck recovers once per
             further run of presses rather than on every press after the first.
+
         """
         self.unhandled_count += 1
         if self.unhandled_count < self.THRESHOLD:

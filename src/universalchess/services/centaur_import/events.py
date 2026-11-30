@@ -132,7 +132,7 @@ def log_command_failure(
     distinct from a non-zero exit because they have different fixes: a missing
     sudoers grant is a deployment fault, a wedged apt is not.
     """
-    outcome = reason if reason else f"exit code {returncode}"
+    outcome = reason or f"exit code {returncode}"
     detail = describe_output(stdout, stderr) or "no output captured"
     log_import_event(
         f"{step} failed ({outcome}): {format_command(cmd)} -- {detail}",

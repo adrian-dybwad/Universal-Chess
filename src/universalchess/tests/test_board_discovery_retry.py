@@ -117,7 +117,7 @@ def _split_into_probes(writes):
     """
     probes = []
     for index in range(0, len(writes), 3):
-        probes.append(writes[index:index + 3])
+        probes.append(writes[index : index + 3])
     return probes
 
 
@@ -131,9 +131,7 @@ def test_discovery_reprobes_while_board_stays_silent():
     expected_probes = 3
     port = _SleepingBoardSerial(
         on_probe=lambda: (
-            controller._discovery_stop.set()
-            if port.probe_count >= expected_probes
-            else None
+            controller._discovery_stop.set() if port.probe_count >= expected_probes else None
         )
     )
     controller.ser = port

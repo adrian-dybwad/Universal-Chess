@@ -45,9 +45,8 @@ _RODENT_ESTIMATE_SECONDS = 8 * 60
 
 # Engines the installer actually compiles; bundled/system-package entries have no
 # build step, so no build budget applies to them.
-_SOURCE_BUILT_ENGINES = sorted(
-    name for name, engine in ENGINES.items() if engine.build_commands
-)
+_SOURCE_BUILT_ENGINES = sorted(name for name, engine in ENGINES.items() if engine.build_commands)
+
 
 def _live_process_table(root_pid: int, cpu_ticks: int) -> dict:
     """A one-process tree, parented to ``root_pid``, that has consumed CPU.
@@ -58,7 +57,10 @@ def _live_process_table(root_pid: int, cpu_ticks: int) -> dict:
     child_pid = root_pid + 1
     return {
         child_pid: ProcessInfo(
-            pid=child_pid, ppid=root_pid, comm="cc1plus", cpu_ticks=cpu_ticks,
+            pid=child_pid,
+            ppid=root_pid,
+            comm="cc1plus",
+            cpu_ticks=cpu_ticks,
             args=("/usr/libexec/gcc/cc1plus", "-quiet", "src/search.cpp"),
         )
     }
@@ -176,7 +178,8 @@ class TestCeiling:
         catalog entry fails here, naming the engine.
         """
         offenders = [
-            name for name in _SOURCE_BUILT_ENGINES
+            name
+            for name in _SOURCE_BUILT_ENGINES
             if getattr(ENGINES[name], "build_timeout", None) is not None
         ]
 
@@ -207,8 +210,12 @@ class TestStallDetection:
 
         started = time.monotonic()
         returncode, _tail = manager._run_monitored_command(
-            "sleep 3", tmp_path, on_line=lambda _line: None,
-            stall_seconds=1, ceiling_seconds=60, read_processes=read_processes,
+            "sleep 3",
+            tmp_path,
+            on_line=lambda _line: None,
+            stall_seconds=1,
+            ceiling_seconds=60,
+            read_processes=read_processes,
         )
 
         assert returncode == 0
@@ -229,8 +236,11 @@ class TestStallDetection:
 
         with pytest.raises(subprocess.TimeoutExpired):
             manager._run_monitored_command(
-                "sleep 60", tmp_path, on_line=lambda _line: None,
-                stall_seconds=1, ceiling_seconds=300,
+                "sleep 60",
+                tmp_path,
+                on_line=lambda _line: None,
+                stall_seconds=1,
+                ceiling_seconds=300,
                 read_processes=lambda root_pid: _live_process_table(root_pid, cpu_ticks=7),
             )
 
@@ -254,8 +264,12 @@ class TestStallDetection:
 
         with pytest.raises(subprocess.TimeoutExpired):
             manager._run_monitored_command(
-                "sleep 60", tmp_path, on_line=lambda _line: None,
-                stall_seconds=30, ceiling_seconds=1, read_processes=read_processes,
+                "sleep 60",
+                tmp_path,
+                on_line=lambda _line: None,
+                stall_seconds=30,
+                ceiling_seconds=1,
+                read_processes=read_processes,
             )
 
     def test_stall_window_clears_the_worst_measured_quiet_stretch(self):
@@ -306,14 +320,19 @@ class TestAdaptiveCeiling:
         def read_reported_progress():
             units["done"] += 1
             return ReportedBuildProgress(
-                units_finished=units["done"], units_total=100,
-                fraction=units["done"] / 100, eta_seconds=30,
+                units_finished=units["done"],
+                units_total=100,
+                fraction=units["done"] / 100,
+                eta_seconds=30,
             )
 
         started = time.monotonic()
         returncode, _tail = manager._run_monitored_command(
-            "sleep 3", tmp_path, on_line=lambda _line: None,
-            stall_seconds=30, ceiling_seconds=1,
+            "sleep 3",
+            tmp_path,
+            on_line=lambda _line: None,
+            stall_seconds=30,
+            ceiling_seconds=1,
             read_processes=lambda root_pid: _live_process_table(root_pid, cpu_ticks=1),
             read_reported_progress=read_reported_progress,
         )
@@ -342,14 +361,21 @@ class TestAdaptiveCeiling:
             return _live_process_table(root_pid, ticks["value"])
 
         frozen = ReportedBuildProgress(
-            units_finished=50, units_total=100, fraction=0.5, eta_seconds=1,
+            units_finished=50,
+            units_total=100,
+            fraction=0.5,
+            eta_seconds=1,
         )
 
         started = time.monotonic()
         with pytest.raises(subprocess.TimeoutExpired):
             manager._run_monitored_command(
-                "sleep 60", tmp_path, on_line=lambda _line: None,
-                stall_seconds=30, ceiling_seconds=1, read_processes=read_processes,
+                "sleep 60",
+                tmp_path,
+                on_line=lambda _line: None,
+                stall_seconds=30,
+                ceiling_seconds=1,
+                read_processes=read_processes,
                 read_reported_progress=lambda: frozen,
             )
 

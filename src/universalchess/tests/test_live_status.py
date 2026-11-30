@@ -74,6 +74,7 @@ def test_schedule_rereads_only_sources_whose_interval_elapsed():
         def read():
             calls.append(name)
             return payload
+
         return read
 
     schedule = LiveStatusSchedule(

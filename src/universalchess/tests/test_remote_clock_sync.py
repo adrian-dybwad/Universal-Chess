@@ -120,19 +120,21 @@ def test_deferred_widget_paint_keeps_lichess_remaining():
     import universalchess.managers.display as display_module
     from universalchess.managers.display import DisplayManager
 
-    with patch.object(display_module, "_load_widgets"), \
-         patch.object(display_module, "get_chess_game", return_value=fake_game), \
-         patch.object(display_module, "get_chess_clock_service", return_value=service), \
-         patch.object(display_module.board, "display_manager", panel), \
-         patch.object(display_module, "_ChessBoardWidget", return_value=widget), \
-         patch.object(display_module, "_ChessClockWidget", return_value=widget), \
-         patch.object(display_module, "_GameAnalysisWidget", return_value=widget), \
-         patch.object(display_module, "_MoveListWidget", return_value=widget), \
-         patch.object(display_module, "_CoachTextWidget", return_value=widget), \
-         patch.object(display_module, "_AlertWidget", return_value=widget), \
-         patch.object(display_module, "_GameOverWidget", return_value=widget), \
-         patch.object(DisplayManager, "_reload_display_settings"), \
-         patch.object(DisplayManager, "_reload_chess_sprites"):
+    with (
+        patch.object(display_module, "_load_widgets"),
+        patch.object(display_module, "get_chess_game", return_value=fake_game),
+        patch.object(display_module, "get_chess_clock_service", return_value=service),
+        patch.object(display_module.board, "display_manager", panel),
+        patch.object(display_module, "_ChessBoardWidget", return_value=widget),
+        patch.object(display_module, "_ChessClockWidget", return_value=widget),
+        patch.object(display_module, "_GameAnalysisWidget", return_value=widget),
+        patch.object(display_module, "_MoveListWidget", return_value=widget),
+        patch.object(display_module, "_CoachTextWidget", return_value=widget),
+        patch.object(display_module, "_AlertWidget", return_value=widget),
+        patch.object(display_module, "_GameOverWidget", return_value=widget),
+        patch.object(DisplayManager, "_reload_display_settings"),
+        patch.object(DisplayManager, "_reload_chess_sprites"),
+    ):
         dm = DisplayManager(
             time_control_spec=TimeControl.sudden_death_minutes(30),
             defer_widgets=True,
@@ -236,4 +238,3 @@ def test_lichess_echo_remaining_ticks_the_opponent_when_board_turn_already_match
     clock.tick()
     assert clock.white_time == 590
     assert clock.black_time == 599
-

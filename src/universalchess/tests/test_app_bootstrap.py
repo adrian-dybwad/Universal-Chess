@@ -33,14 +33,12 @@ def record_boot_steps(monkeypatch):
     splash = MagicMock(name="splash")
     manager = MagicMock(name="display_manager")
 
-    monkeypatch.setattr(boot_report, "audit_previous_shutdown",
-                        lambda: steps.append("audit"))
-    monkeypatch.setattr(bootstrap, "initialize_resources",
-                        lambda: steps.append("resources"))
-    monkeypatch.setattr(display_boot, "init_display",
-                        lambda: (steps.append("display"), (manager, splash))[1])
-    monkeypatch.setattr(init_callback, "set_callback",
-                        lambda cb: steps.append("init_callback"))
+    monkeypatch.setattr(boot_report, "audit_previous_shutdown", lambda: steps.append("audit"))
+    monkeypatch.setattr(bootstrap, "initialize_resources", lambda: steps.append("resources"))
+    monkeypatch.setattr(
+        display_boot, "init_display", lambda: (steps.append("display"), (manager, splash))[1]
+    )
+    monkeypatch.setattr(init_callback, "set_callback", lambda cb: steps.append("init_callback"))
     monkeypatch.setattr(board, "init_board", lambda: steps.append("init_board"))
     monkeypatch.setattr(board, "display_manager", None, raising=False)
     monkeypatch.setattr(startup_splash, "_splash", None, raising=False)
@@ -66,7 +64,11 @@ def test_the_bring_up_runs_the_steps_in_the_order_the_hardware_requires(record_b
     bootstrap.boot()
 
     assert record_boot_steps == [
-        "audit", "resources", "display", "init_callback", "init_board",
+        "audit",
+        "resources",
+        "display",
+        "init_callback",
+        "init_board",
     ]
 
 
@@ -179,7 +181,10 @@ def test_importing_the_entry_point_starts_nothing():
     )
     result = subprocess.run(  # noqa: S603 - runs this interpreter with a fixed probe
         [sys.executable, "-c", probe],
-        capture_output=True, text=True, timeout=60, cwd=SRC,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=SRC,
     )
 
     assert result.returncode == 0, result.stderr

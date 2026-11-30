@@ -25,8 +25,8 @@ from PIL import Image
 
 # Mirror test_board_command_endpoints: the app module builds a DB engine against
 # /opt and opens a packaged logo at import time, neither present in a checkout.
-import universalchess.db.uri as _uri  # noqa: E402
-from universalchess.services.power import (  # noqa: E402
+import universalchess.db.uri as _uri
+from universalchess.services.power import (
     CENTAUR_STOP_CMD,
     RESTART_UNIVERSAL_CHESS_CMD,
 )
@@ -38,7 +38,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -63,8 +63,8 @@ def capture_commands(monkeypatch):
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
         lambda command, params=None: (
-            sent.append((command, params)) if command != "reset_inactivity" else None
-        ) or True,
+            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     return sent
 
@@ -103,9 +103,7 @@ def capture_system_power(monkeypatch):
 
     called = []
     for name in _SYSTEM_POWER_FUNCTIONS:
-        monkeypatch.setattr(
-            system_power, name, lambda _name=name: called.append(_name) or 0
-        )
+        monkeypatch.setattr(system_power, name, lambda _name=name: called.append(_name) or 0)
     return called
 
 
@@ -191,8 +189,7 @@ class _InstallStore:
         self.active = engine is not None
 
     def status_dict(self, now=None):
-        return {"active": self.active,
-                "engine": self.engine if self.active else None}
+        return {"active": self.active, "engine": self.engine if self.active else None}
 
     def observed_status_dict(self, now=None):
         return self.status_dict()
@@ -250,9 +247,12 @@ def test_power_action_stops_a_running_install_before_acting(
     active_when_powered_off = []
     for name in _SYSTEM_POWER_FUNCTIONS:
         monkeypatch.setattr(
-            system_power, name,
-            lambda: active_when_powered_off.append(
-                webapp._engine_install_store.status_dict()["active"]) or 0,
+            system_power,
+            name,
+            lambda: (
+                active_when_powered_off.append(webapp._engine_install_store.status_dict()["active"])
+                or 0
+            ),
         )
 
     resp = client.post(f"/api/system/{endpoint}")
@@ -341,7 +341,7 @@ def test_system_info_reports_centaur_availability(client, monkeypatch):
     partial import reads as available here and the UI offers an unlaunchable
     Centaur (exactly the splash-hang that was reported).
     """
-    import universalchess.services.centaur_import as centaur_import
+    from universalchess.services import centaur_import
 
     monkeypatch.setattr(centaur_import, "centaur_app_installed", lambda: True)
     resp = client.get("/api/system/info")
@@ -366,7 +366,7 @@ def test_system_info_reports_when_original_centaur_needs_an_epaper_recapture(cli
     board that already imported without the data partition never sees the
     recapture card.
     """
-    import universalchess.services.centaur_import as centaur_import
+    from universalchess.services import centaur_import
 
     monkeypatch.setattr(centaur_import, "centaur_app_installed", lambda: True)
     monkeypatch.setattr(centaur_import, "needs_epaper_settings_recapture", lambda: True)
@@ -420,14 +420,18 @@ def _recording_run(record, returncode=0):
     Returns a CompletedProcess-like object exposing only ``returncode`` (all the
     endpoints under test read), so no real process is spawned in tests.
     """
+
     def _run(args, **kwargs):
         record.append(list(args))
         return types.SimpleNamespace(returncode=returncode, stdout=b"", stderr=b"")
+
     return _run
 
 
 @pytest.mark.parametrize("returncode,expected_running", [(0, True), (1, False)])
-def test_centaur_status_reflects_process_presence(client, monkeypatch, returncode, expected_running):
+def test_centaur_status_reflects_process_presence(
+    client, monkeypatch, returncode, expected_running
+):
     """/api/system/centaur-status must report running from the centaur process check.
 
     Why this test exists: the Original Centaur card shows a single state-aware
@@ -534,7 +538,9 @@ def fresh_import_store(monkeypatch, tmp_path):
     return store
 
 
-def test_import_centaur_starts_background_install_and_accepts(client, monkeypatch, tmp_path, fresh_import_store):
+def test_import_centaur_starts_background_install_and_accepts(
+    client, monkeypatch, tmp_path, fresh_import_store
+):
     """A valid upload streams to tmp and starts the import on a background thread.
 
     Why this test exists: the import is async so the long post-upload work does
@@ -566,7 +572,9 @@ def test_import_centaur_starts_background_install_and_accepts(client, monkeypatc
     assert seen["image_path"] == str(tmp_path / "centaur-sd.img.gz")
 
 
-def test_import_centaur_rejects_second_concurrent_import(client, monkeypatch, tmp_path, fresh_import_store):
+def test_import_centaur_rejects_second_concurrent_import(
+    client, monkeypatch, tmp_path, fresh_import_store
+):
     """A second import while one is active is a 409, and no new import starts.
 
     Why this test exists: two imports would race on the same CENTAUR_HOME and the
@@ -607,7 +615,9 @@ def test_import_centaur_rejects_missing_file(client, monkeypatch, tmp_path, fres
     assert called == []
 
 
-def test_import_centaur_rejects_non_gzip_filename(client, monkeypatch, tmp_path, fresh_import_store):
+def test_import_centaur_rejects_non_gzip_filename(
+    client, monkeypatch, tmp_path, fresh_import_store
+):
     """A non-.gz upload is rejected before any import starts.
 
     Why this test exists: the import only understands the gzip image artifact;
@@ -624,7 +634,9 @@ def test_import_centaur_rejects_non_gzip_filename(client, monkeypatch, tmp_path,
     assert called == []
 
 
-def test_run_centaur_import_records_success_and_cleans_up(monkeypatch, tmp_path, fresh_import_store):
+def test_run_centaur_import_records_success_and_cleans_up(
+    monkeypatch, tmp_path, fresh_import_store
+):
     """The worker installs, records a success result, and deletes the upload.
 
     Why this test exists: the async worker is where the real outcome is produced
@@ -650,7 +662,9 @@ def test_run_centaur_import_records_success_and_cleans_up(monkeypatch, tmp_path,
         # Drive one stage so the callback path is exercised end to end.
         if stage_callback:
             stage_callback(ImportStage.INSTALLING_ARMHF, "Installing 32-bit support...")
-        return types.SimpleNamespace(app_dir="/mnt", installed_path="/home/tester/centaur", file_count=42)
+        return types.SimpleNamespace(
+            app_dir="/mnt", installed_path="/home/tester/centaur", file_count=42
+        )
 
     monkeypatch.setattr(_centaur_import, "install_from_image", fake_install)
 
@@ -664,7 +678,9 @@ def test_run_centaur_import_records_success_and_cleans_up(monkeypatch, tmp_path,
     assert not image.exists()
 
 
-def test_run_centaur_import_records_validation_failure_and_cleans_up(monkeypatch, tmp_path, fresh_import_store):
+def test_run_centaur_import_records_validation_failure_and_cleans_up(
+    monkeypatch, tmp_path, fresh_import_store
+):
     """A CentaurImportError is recorded as a failed result with its message.
 
     Why this test exists: when the image is missing required files the user must
@@ -783,8 +799,14 @@ def test_accepted_upload_is_recorded_with_its_name_and_size(
     ],
 )
 def test_rejected_upload_is_recorded_as_a_warning(
-    client, monkeypatch, tmp_path, fresh_import_store, import_events,
-    kwargs, expect_status, expect_fragment,
+    client,
+    monkeypatch,
+    tmp_path,
+    fresh_import_store,
+    import_events,
+    kwargs,
+    expect_status,
+    expect_fragment,
 ):
     """Each rejected upload must leave a warning naming why it was refused.
 
@@ -942,9 +964,7 @@ def test_interrupted_import_is_recorded_with_the_progress_it_reached(
 # --- Imported Centaur app display-driver probe --------------------------------
 
 
-def test_centaur_display_diagnostics_extracts_from_imported_tree(
-    client, monkeypatch, tmp_path
-):
+def test_centaur_display_diagnostics_extracts_from_imported_tree(client, monkeypatch, tmp_path):
     """GET centaur-display-diagnostics must read the uploaded Centaur tree.
 
     Why this test exists: the Original Centaur card shows SPI/GPIO/panel class
@@ -1037,9 +1057,7 @@ def test_centaur_display_diagnostics_includes_runtime_pins_from_last_translate_r
     (app_dir / "centaur").write_bytes(b"EPaperT5D\0EPAPER_RESET\0BCM\0")
     monkeypatch.setattr(inspect_mod, "CENTAUR_HOME", str(app_dir))
     observed_path = tmp_path / "centaur_io_observed.json"
-    observed_mod.write_observed_io(
-        [18, 7, 12, 16], ["/dev/spidev1.0"], path=observed_path
-    )
+    observed_mod.write_observed_io([18, 7, 12, 16], ["/dev/spidev1.0"], path=observed_path)
     monkeypatch.setattr(observed_mod, "DEFAULT_PATH", str(observed_path))
 
     resp = client.get("/api/system/centaur-display-diagnostics")

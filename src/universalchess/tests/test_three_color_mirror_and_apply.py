@@ -39,15 +39,15 @@ class ComposeEpaperRgbTests(unittest.TestCase):
     def test_planes_map_to_expected_colors(self):
         # 4 px: 0=white+red, 1=black+red, 2=white+nored, 3=black+nored.
         # Expected: red, red (red wins over black), white, black.
-        bw = Image.new('1', (4, 1), 255)
+        bw = Image.new("1", (4, 1), 255)
         bw.putpixel((1, 0), 0)
         bw.putpixel((3, 0), 0)
-        red = Image.new('1', (4, 1), 255)
+        red = Image.new("1", (4, 1), 255)
         red.putpixel((0, 0), 0)
         red.putpixel((1, 0), 0)
 
         rgb = compose_epaper_rgb(bw, red)
-        self.assertEqual(rgb.mode, 'RGB')
+        self.assertEqual(rgb.mode, "RGB")
         self.assertEqual(rgb.getpixel((0, 0)), RED)
         self.assertEqual(rgb.getpixel((1, 0)), RED, "red must win over black")
         self.assertEqual(rgb.getpixel((2, 0)), WHITE)
@@ -59,10 +59,8 @@ class _FakeScheduler:
         self.calls = []
         self.reinit_count = 0
 
-    def submit(self, full=False, immediate=False, image=None, red_image=None,
-               clock_source=False):
-        self.calls.append({"full": full, "immediate": immediate,
-                           "clock_source": clock_source})
+    def submit(self, full=False, immediate=False, image=None, red_image=None, clock_source=False):
+        self.calls.append({"full": full, "immediate": immediate, "clock_source": clock_source})
         f = Future()
         f.set_result("ok")
         return f

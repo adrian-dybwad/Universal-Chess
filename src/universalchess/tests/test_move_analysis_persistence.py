@@ -46,7 +46,7 @@ FEN_AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session with one game: initial position plus two plies."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -87,8 +87,7 @@ def session(monkeypatch):
 
 def _row(session, uci):
     models = session.models
-    return session.query(models.GameMove).filter_by(
-        gameid=session.game_db_id, move=uci).first()
+    return session.query(models.GameMove).filter_by(gameid=session.game_db_id, move=uci).first()
 
 
 # ---------------------------------------------------------------------------
@@ -133,12 +132,14 @@ def test_migration_adds_best_move_to_an_existing_database(tmp_path, monkeypatch)
 
     # A gameMove table shaped like the pre-change schema.
     with engine.connect() as conn:
-        conn.execute(text(
-            "CREATE TABLE gameMove ("
-            "id INTEGER PRIMARY KEY, gameid INTEGER, move_at DATETIME, "
-            "move VARCHAR(10), fen VARCHAR(255), white_clock INTEGER, "
-            "black_clock INTEGER, eval_score INTEGER, coach_statement TEXT)"
-        ))
+        conn.execute(
+            text(
+                "CREATE TABLE gameMove ("
+                "id INTEGER PRIMARY KEY, gameid INTEGER, move_at DATETIME, "
+                "move VARCHAR(10), fen VARCHAR(255), white_clock INTEGER, "
+                "black_clock INTEGER, eval_score INTEGER, coach_statement TEXT)"
+            )
+        )
         conn.commit()
 
     from universalchess.db.models import apply_pending_migrations
@@ -217,8 +218,10 @@ def test_backfill_is_scoped_to_its_own_game(session):
     session.commit()
 
     update_move_analysis(
-        session, game_db_id=session.game_db_id,
-        result=PositionAnalysis(FEN_AFTER_E4, 25, None, "e7e5"))
+        session,
+        game_db_id=session.game_db_id,
+        result=PositionAnalysis(FEN_AFTER_E4, 25, None, "e7e5"),
+    )
 
     other_row = session.query(models.GameMove).filter_by(gameid=other.id).first()
     assert other_row.eval_score is None

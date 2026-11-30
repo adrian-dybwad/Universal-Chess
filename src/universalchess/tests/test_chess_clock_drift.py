@@ -125,20 +125,43 @@ def test_seconds_until_next_boundary_none_anchor_ticks_immediately():
 
 # Each row: (last_anchor, last_active, active, now, expected_anchor, why)
 _REPHASE_CASES = [
-    (None, None, "white", 500.0, 500.0,
-     "first counting cycle: no anchor yet -> phase starts at now"),
-    (100.0, "white", "white", 100.7, 100.0,
-     "same player still on move -> keep the existing phase (do NOT re-anchor)"),
-    (100.0, "white", "black", 100.4, 100.4,
-     "white->black turn switch -> re-phase to now so black's first second is "
-     "measured from the move, not white's inherited boundary"),
-    (100.0, "black", "white", 100.9, 100.9,
-     "black->white turn switch -> re-phase to now (symmetric)"),
+    (
+        None,
+        None,
+        "white",
+        500.0,
+        500.0,
+        "first counting cycle: no anchor yet -> phase starts at now",
+    ),
+    (
+        100.0,
+        "white",
+        "white",
+        100.7,
+        100.0,
+        "same player still on move -> keep the existing phase (do NOT re-anchor)",
+    ),
+    (
+        100.0,
+        "white",
+        "black",
+        100.4,
+        100.4,
+        "white->black turn switch -> re-phase to now so black's first second is "
+        "measured from the move, not white's inherited boundary",
+    ),
+    (
+        100.0,
+        "black",
+        "white",
+        100.9,
+        100.9,
+        "black->white turn switch -> re-phase to now (symmetric)",
+    ),
 ]
 
 
-@pytest.mark.parametrize("last_anchor,last_active,active,now,exp_anchor,why",
-                         _REPHASE_CASES)
+@pytest.mark.parametrize("last_anchor,last_active,active,now,exp_anchor,why", _REPHASE_CASES)
 def test_rephased_anchor_cases(last_anchor, last_active, active, now, exp_anchor, why):
     """The tick phase must restart on a turn switch, else be preserved.
 

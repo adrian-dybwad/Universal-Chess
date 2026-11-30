@@ -76,9 +76,7 @@ def test_apply_setup_position_makes_it_the_authoritative_start(gm):
     state = get_chess_game()
     assert state.fen == PROMOTION_FEN
     assert state.start_fen == PROMOTION_FEN
-    assert state.history_positions() == [
-        {"fen": PROMOTION_FEN, "san": None, "uci": None}
-    ]
+    assert state.history_positions() == [{"fen": PROMOTION_FEN, "san": None, "uci": None}]
 
 
 def test_set_position_leaves_start_unchanged_documenting_loader_requirement():

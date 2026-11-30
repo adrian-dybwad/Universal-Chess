@@ -330,12 +330,12 @@ class TestTheBoardsWiring:
         exists, or asks nobody, and the install dies with the Pi.
         """
         control = self._Control()
-        store = self._Store([{"active": True, "engine": ENGINE},
-                             {"active": False, "engine": None}])
+        store = self._Store([{"active": True, "engine": ENGINE}, {"active": False, "engine": None}])
         clock = _Clock()
 
         outcome = stop_install_for_board_power_off(
-            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic)
+            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic
+        )
 
         assert control.stops == 1
         assert outcome.engine == ENGINE
@@ -355,12 +355,12 @@ class TestTheBoardsWiring:
         not.
         """
         control = self._Control()
-        store = self._Store([{"active": True, "engine": ENGINE},
-                             {"active": False, "engine": None}])
+        store = self._Store([{"active": True, "engine": ENGINE}, {"active": False, "engine": None}])
         clock = _Clock()
 
         stop_install_for_board_power_off(
-            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic)
+            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic
+        )
 
         assert store.disk_reads > 0
         assert store.cached_reads == 0
@@ -381,7 +381,8 @@ class TestTheBoardsWiring:
         clock = _Clock()
 
         outcome = stop_install_for_board_power_off(
-            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic)
+            control=control, store=store, sleep=clock.sleep, monotonic=clock.monotonic
+        )
 
         assert control.stops == 0
         assert outcome.engine is None

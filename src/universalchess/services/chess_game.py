@@ -1,5 +1,4 @@
-"""
-Chess game service.
+"""Chess game service.
 
 Manages game lifecycle, coordinates with ChessGameState, and broadcasts
 game state to web clients via Unix socket.
@@ -17,6 +16,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_chess_game as get_game_state
@@ -34,21 +34,21 @@ from universalchess.services.pgn_time import (
 
 class ChessGameService:
     """Service managing chess game lifecycle and FEN log.
-    
+
     Maintains a chess.pgn.Game in memory for efficient PGN generation.
     The game tree is updated incrementally on moves and takebacks rather
     than rebuilding on every position change.
     """
-    
+
     def __init__(self):
         """Initialize the chess game service."""
         self._state = get_game_state()
-        
+
         # PGN game tree - updated incrementally
         self._pgn_game: chess.pgn.Game = chess.pgn.Game()
         self._pgn_node: chess.pgn.GameNode = self._pgn_game  # Current position in tree
         self._last_move_count: int = 0  # Track move count to detect takebacks
-        
+
         # Register for position changes to write FEN log
         self._state.on_position_change(self._on_position_change)
         # Register for game-over so the web is re-broadcast when the game ends
@@ -71,49 +71,50 @@ class ChessGameService:
     def _on_position_analysed(self, _result) -> None:
         """Push fresh state to the web now that a position has been evaluated."""
         self.broadcast_state()
-    
+
     # -------------------------------------------------------------------------
     # Properties (delegate to state for reads)
     # -------------------------------------------------------------------------
-    
+
     @property
     def fen(self) -> str:
         """Current position in FEN notation."""
         return self._state.fen
-    
+
     @property
     def turn(self):
         """Which player's turn."""
         return self._state.turn
-    
+
     @property
     def is_game_over(self) -> bool:
         """Whether the game has ended."""
         return self._state.is_game_over
-    
+
     @property
     def result(self) -> Optional[str]:
         """Game result, or None if ongoing."""
         return self._state.result
-    
+
     # -------------------------------------------------------------------------
     # Game lifecycle
     # -------------------------------------------------------------------------
-    
+
     def new_game(self, fen: Optional[str] = None) -> None:
         """Start a new game.
-        
+
         Creates a fresh PGN game tree. If a custom FEN is provided, it's set
         as the starting position in the PGN headers.
-        
+
         Args:
             fen: Starting position FEN, or None for standard starting position.
+
         """
         # Reset PGN game tree
         self._pgn_game = chess.pgn.Game()
         self._pgn_node = self._pgn_game
         self._last_move_count = 0
-        
+
         if fen:
             self._state.set_position(fen)
             # Set FEN in PGN headers for non-standard starting positions
@@ -121,78 +122,84 @@ class ChessGameService:
             self._pgn_game.headers["SetUp"] = "1"
         else:
             self._state.reset()
-        
+
         log.info(f"[ChessGameService] New game started: {self._state.fen}")
-    
+
     def end_game(self, result: str, termination: str) -> None:
         """End the current game.
-        
+
         Args:
             result: Game result ('1-0', '0-1', '1/2-1/2')
             termination: How game ended ('resignation', 'time_forfeit', etc.)
+
         """
         self._state.set_result(result, termination)
         log.info(f"[ChessGameService] Game ended: {result} ({termination})")
-    
+
     # -------------------------------------------------------------------------
     # Move operations (delegate to state)
     # -------------------------------------------------------------------------
-    
+
     def push_move(self, move) -> None:
         """Push a move onto the board.
-        
+
         Args:
             move: chess.Move to execute.
+
         """
         self._state.push_move(move)
-    
+
     def push_uci(self, uci: str):
         """Push a move by UCI string.
-        
+
         Args:
             uci: Move in UCI format.
-            
+
         Returns:
             The parsed chess.Move.
+
         """
         return self._state.push_uci(uci)
-    
+
     def pop_move(self):
         """Pop the last move (takeback).
-        
+
         Returns:
             The popped move, or None.
+
         """
         return self._state.pop_move()
-    
+
     def set_position(self, fen: str) -> None:
         """Set the board to a specific position.
-        
+
         Args:
             fen: FEN string of the position.
+
         """
         self._state.set_position(fen)
-    
+
     # -------------------------------------------------------------------------
     # PGN generation
     # -------------------------------------------------------------------------
-    
+
     def get_pgn(self) -> str:
         """Generate PGN string for the current game.
-        
+
         The PGN is generated from the in-memory game tree which is updated
         incrementally on each move/takeback. This is O(n) where n is the
         number of moves, but the game tree itself is already built.
-        
+
         Returns:
             PGN formatted string of the current game.
+
         """
         try:
             # Update headers before export (they may have changed)
             players = get_players_state()
             self._pgn_game.headers["White"] = players.white_name
             self._pgn_game.headers["Black"] = players.black_name
-            
+
             # Set result if game is over
             if self._state.is_game_over:
                 result = self._state.result
@@ -205,8 +212,11 @@ class ChessGameService:
             # count down from. Read at export time because the control can be
             # configured after the game tree already exists.
             try:
-                self._pgn_game.headers.update(pgn_time_control_headers(
-                    pgn_time_control_tag(get_chess_clock_service().time_control)))
+                self._pgn_game.headers.update(
+                    pgn_time_control_headers(
+                        pgn_time_control_tag(get_chess_clock_service().time_control)
+                    )
+                )
             except Exception as e:
                 log.debug(f"[ChessGameService] Error reading time control for PGN: {e}")
 
@@ -218,11 +228,11 @@ class ChessGameService:
         except Exception as e:
             log.debug(f"[ChessGameService] Error generating PGN: {e}")
             return ""
-    
+
     # -------------------------------------------------------------------------
     # Internal
     # -------------------------------------------------------------------------
-    
+
     def _clock_seconds_for_latest_move(self) -> Optional[int]:
         """Remaining clock of the side that just moved, or None if untimed.
 
@@ -248,6 +258,7 @@ class ChessGameService:
         Args:
             node: The node just added for the move.
             move_index: Index of the move in the state's move stack.
+
         """
         durations = self._state.move_durations_ms
         duration_ms = durations[move_index] if move_index < len(durations) else None
@@ -259,12 +270,11 @@ class ChessGameService:
             except Exception as e:
                 log.debug(f"[ChessGameService] Error reading clock for PGN: {e}")
 
-        annotate_node_times(
-            node, clock_seconds=clock_seconds, duration_ms=duration_ms)
+        annotate_node_times(node, clock_seconds=clock_seconds, duration_ms=duration_ms)
 
     def _sync_pgn_tree(self) -> None:
         """Synchronize PGN game tree with current board state.
-        
+
         Detects whether a move was added or taken back by comparing move counts,
         then updates the PGN tree accordingly:
         - Move added: Add variation to current node
@@ -273,7 +283,7 @@ class ChessGameService:
         """
         move_stack = self._state.move_stack
         current_move_count = len(move_stack)
-        
+
         # New game detection: went from having moves to having none
         if current_move_count == 0 and self._last_move_count > 0:
             log.debug("[ChessGameService] Move count went to 0, starting fresh PGN")
@@ -281,7 +291,7 @@ class ChessGameService:
             self._pgn_node = self._pgn_game
             self._last_move_count = 0
             return
-        
+
         if current_move_count > self._last_move_count:
             # Move(s) added - add to PGN tree
             # Handle case where multiple moves were added (shouldn't happen normally)
@@ -289,7 +299,7 @@ class ChessGameService:
                 move = move_stack[i]
                 self._pgn_node = self._pgn_node.add_variation(move)
                 self._annotate_move_time(self._pgn_node, i)
-        
+
         elif current_move_count < self._last_move_count:
             # Takeback - navigate back in tree AND remove the taken-back moves
             moves_to_pop = self._last_move_count - current_move_count
@@ -303,20 +313,22 @@ class ChessGameService:
                 else:
                     # Already at root, can't go further back
                     break
-        
+
         # If move count is same but position changed, this is likely a set_position
         # which should be handled by new_game(). Log a warning.
         elif current_move_count == self._last_move_count and current_move_count > 0:
             # Position changed without move count change - could be set_position
             # without calling new_game(). Rebuild tree from scratch as fallback.
-            log.debug("[ChessGameService] Position changed without move count change, rebuilding PGN tree")
+            log.debug(
+                "[ChessGameService] Position changed without move count change, rebuilding PGN tree"
+            )
             self._rebuild_pgn_tree()
-        
+
         self._last_move_count = current_move_count
-    
+
     def _rebuild_pgn_tree(self) -> None:
         """Rebuild PGN tree from scratch based on current move stack.
-        
+
         Fallback for cases where incremental update isn't possible
         (e.g., set_position called mid-game without new_game).
         """
@@ -328,20 +340,20 @@ class ChessGameService:
             self._annotate_move_time(self._pgn_node, index)
 
         self._last_move_count = len(self._state.move_stack)
-    
+
     def _on_position_change(self) -> None:
         """Called when position changes. Updates PGN tree and broadcasts to web."""
         # Sync PGN tree with board state
         self._sync_pgn_tree()
-        
+
         fen = self._state.fen
-        
+
         # Write FEN log for backwards compatibility (Chromecast, etc)
         try:
             write_fen_log(fen)
         except Exception as e:
             log.debug(f"[ChessGameService] Error writing FEN log: {e}")
-        
+
         # Broadcast to web clients
         self.broadcast_state()
 
@@ -359,7 +371,7 @@ class ChessGameService:
 
     def broadcast_state(self) -> None:
         """Broadcast current game state to web clients.
-        
+
         Called after position changes and also after game end events
         (resignation, draw, flag) that don't change the position but
         do change the game_over/result status.
@@ -369,6 +381,7 @@ class ChessGameService:
                 get_pending_move,
                 set_pending_move,
             )
+
             players = get_players_state()
             move_stack = self._state.move_stack
             last_move = move_stack[-1].uci() if move_stack else None
@@ -496,9 +509,10 @@ _instance: Optional[ChessGameService] = None
 
 def get_chess_game_service() -> ChessGameService:
     """Get the singleton ChessGameService instance.
-    
+
     Returns:
         The global ChessGameService instance.
+
     """
     global _instance
     if _instance is None:

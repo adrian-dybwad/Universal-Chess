@@ -64,9 +64,7 @@ def test_waiting_message_says_who_is_being_waited_for_on_an_outgoing_challenge()
     incoming accept, so the two paths are indistinguishable on the panel.
     """
     incoming = lichess_waiting_message(LichessGameMode.CHALLENGE)
-    outgoing = lichess_waiting_message(
-        LichessGameMode.CHALLENGE, awaiting_opponent=True
-    )
+    outgoing = lichess_waiting_message(LichessGameMode.CHALLENGE, awaiting_opponent=True)
     assert incoming == "Loading\nChallenge..."
     assert "opponent" in outgoing.lower()
     assert "Loading" not in outgoing
@@ -186,9 +184,7 @@ def test_show_lichess_waiting_splash_uses_fullscreen_helper(monkeypatch):
         shown["message"] = message
         return True
 
-    monkeypatch.setattr(
-        "universalchess.epaper.splash_screen.show_fullscreen_splash", fake_splash
-    )
+    monkeypatch.setattr("universalchess.epaper.splash_screen.show_fullscreen_splash", fake_splash)
     panel = object()
 
     rendered = show_lichess_waiting_splash(
@@ -220,9 +216,7 @@ def test_show_lichess_cancelling_splash_updates_existing_and_waits(monkeypatch):
     panel._widgets = [splash]
     panel.update.return_value = promise
     fullscreen = MagicMock(return_value=True)
-    monkeypatch.setattr(
-        "universalchess.epaper.splash_screen.show_fullscreen_splash", fullscreen
-    )
+    monkeypatch.setattr("universalchess.epaper.splash_screen.show_fullscreen_splash", fullscreen)
 
     shown = show_lichess_cancelling_splash(panel)
 
@@ -413,7 +407,6 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
 
         def show_menu(self, entries, **kwargs):
             shown.append(entries)
-            return None
 
     def boom(_config):
         raise ModuleNotFoundError("universalchess.protocol")
@@ -492,7 +485,6 @@ def test_lichess_menu_account_opens_account_picker_and_rebinds():
             usernames.append(build_entries()[0].label)
             handle_selection(MenuSelection.from_key("Account"))
             usernames.append(build_entries()[0].label)
-            return None
 
         def show_menu(self, entries, **kwargs):
             picker_keys.append([e.key for e in entries])
@@ -517,9 +509,7 @@ def test_lichess_menu_account_opens_account_picker_and_rebinds():
     )
 
     assert result is None
-    assert picker_keys == [
-        [DEFAULT_ACCOUNT_MENU_KEY, "org:bob", ACCOUNTS_MENU_KEY]
-    ]
+    assert picker_keys == [[DEFAULT_ACCOUNT_MENU_KEY, "org:bob", ACCOUNTS_MENU_KEY]]
     assert bound == ["org:bob"]
     assert usernames == ["Account\nalice", "Account\nbob"]
     assert client_calls[0] >= 2
@@ -541,7 +531,6 @@ def test_lichess_menu_closes_its_connection_when_it_exits():
     class Menu:
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             build_entries()
-            return None
 
         def show_menu(self, entries, **kwargs):
             return MenuSelection.from_key("BACK")
@@ -606,7 +595,6 @@ def test_account_switch_closes_the_connection_it_replaces():
     class Menu:
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Account"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             return MenuSelection.from_key("org:bob")
@@ -648,7 +636,6 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
     class Menu:
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Account"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             return MenuSelection.from_key("org:bob")
@@ -680,7 +667,6 @@ def test_lichess_menu_account_picker_back_does_not_bind():
     class Menu:
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Account"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             return MenuSelection.from_key("BACK")
@@ -721,7 +707,6 @@ def test_lichess_menu_picker_accounts_opens_accounts_manager():
             keys = [e.key for e in build_entries()]
             assert "Accounts" not in keys
             handle_selection(MenuSelection.from_key("Account"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             picker_shows.append([e.key for e in entries])
@@ -777,7 +762,6 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
 
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             lists.append([e.key for e in entries])
@@ -833,7 +817,6 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(monkeypatch):
 
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             lists.append([e.key for e in entries])
@@ -890,7 +873,6 @@ def test_selecting_challenges_shows_help_then_the_challenge_list():
 
         def run_menu_loop(self, build_entries, handle_selection, **kwargs):
             handle_selection(MenuSelection.from_key("Challenges"))
-            return None
 
         def show_menu(self, entries, **kwargs):
             lists.append([e.key for e in entries])
@@ -930,9 +912,7 @@ def test_started_splash_updates_existing_splash(monkeypatch):
     panel = MagicMock()
     panel._widgets = [splash]
     fullscreen = MagicMock(return_value=True)
-    monkeypatch.setattr(
-        "universalchess.epaper.splash_screen.show_fullscreen_splash", fullscreen
-    )
+    monkeypatch.setattr("universalchess.epaper.splash_screen.show_fullscreen_splash", fullscreen)
 
     shown = show_lichess_started_splash(panel, False)
 

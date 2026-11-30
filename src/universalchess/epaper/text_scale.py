@@ -21,11 +21,11 @@ DEFAULT_TEXT_SIZE = "medium"
 _SCALE = {"small": 0.8, "medium": 1.0, "large": 1.25}
 
 __all__ = [
-    "TEXT_SIZES",
     "DEFAULT_TEXT_SIZE",
+    "TEXT_SIZES",
     "normalize_text_size",
-    "scale_font",
     "read_text_size",
+    "scale_font",
 ]
 
 
@@ -60,6 +60,4 @@ def read_text_size() -> str:
     """
     from universalchess.board.settings import Settings
 
-    return normalize_text_size(
-        Settings.read("game", "text_size", DEFAULT_TEXT_SIZE)
-    )
+    return normalize_text_size(Settings.read("game", "text_size", DEFAULT_TEXT_SIZE))

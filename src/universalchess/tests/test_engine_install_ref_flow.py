@@ -43,9 +43,7 @@ def manager(tmp_path, monkeypatch):
     def _fake_build_memory(*args, **kwargs):
         yield True
 
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.build_memory", _fake_build_memory
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.build_memory", _fake_build_memory)
     return mgr
 
 

@@ -43,12 +43,12 @@ EVENT_TYPE = "bt_status"
 # Closed set of advertising states. ``adv_state`` is unambiguous where
 # ``ActiveInstances`` alone is not (0 means both "registration failed" and
 # "paused because a central is connected").
-ADV_ADVERTISING = "advertising"        # all adverts registered, none paused
+ADV_ADVERTISING = "advertising"  # all adverts registered, none paused
 ADV_PAUSED_CONNECTED = "paused_connected"  # a BLE central is connected (LE adverts pause)
-ADV_HEALING = "healing"                # self-heal running: advertising is being repaired
-ADV_FAILED = "failed"                  # BlueZ rejected one or more adverts
-ADV_RADIO_OFF = "radio_off"            # adapter unpowered or radio soft-blocked
-ADV_UNKNOWN = "unknown"                # nothing attempted yet / still pending
+ADV_HEALING = "healing"  # self-heal running: advertising is being repaired
+ADV_FAILED = "failed"  # BlueZ rejected one or more adverts
+ADV_RADIO_OFF = "radio_off"  # adapter unpowered or radio soft-blocked
+ADV_UNKNOWN = "unknown"  # nothing attempted yet / still pending
 
 # Link transports.
 TRANSPORT_BLE = "ble"
@@ -78,6 +78,7 @@ class BluetoothStatusState:
                 disables broadcasting (used in tests that only read state).
             clock: Source of ``connected_since`` timestamps (injectable so a
                 test can assert a deterministic value).
+
         """
         self._lock = threading.RLock()
         self._broadcast = broadcast
@@ -223,6 +224,7 @@ class BluetoothStatusState:
                 When omitted on a re-record of the same BLE link (board_app
                 mirrors the BleManager update without a peer), an already-bound
                 peer is kept so Device1 disconnect can still match it.
+
         """
         with self._lock:
             preserve_peer = (
@@ -273,9 +275,7 @@ class BluetoothStatusState:
         """Replace the connected-device set (e.g. from an initial enumeration)."""
         with self._lock:
             self._devices = {
-                d["address"]: (d.get("name") or d["address"])
-                for d in devices
-                if d.get("address")
+                d["address"]: (d.get("name") or d["address"]) for d in devices if d.get("address")
             }
         self._publish()
 
@@ -353,8 +353,11 @@ class BluetoothStatusState:
                 "powered": self._powered,
                 "active_instances": self._active_instances,
                 "advertising": make_status(
-                    self._expected, self._registered, self._failed,
-                    error=self._error, names=self._names,
+                    self._expected,
+                    self._registered,
+                    self._failed,
+                    error=self._error,
+                    names=self._names,
                 ),
                 "advertised_names": list(self._names),
                 "adv_state": self._derive_adv_state(),
@@ -364,8 +367,7 @@ class BluetoothStatusState:
                 "peer": dict(self._peer) if self._peer else None,
                 "connected_since": self._connected_since,
                 "devices": [
-                    {"address": addr, "name": name}
-                    for addr, name in self._devices.items()
+                    {"address": addr, "name": name} for addr, name in self._devices.items()
                 ],
                 "stack": dict(self._stack),
                 "heal": self._heal_block(),

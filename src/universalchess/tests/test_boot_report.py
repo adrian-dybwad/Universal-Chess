@@ -38,11 +38,13 @@ def reset_flag():
 
 def _dmesg(*lines, returncode=0):
     """Return a fake ``subprocess.run`` that answers dmesg and nothing else."""
+
     def run(cmd, **kwargs):
         if cmd and cmd[0] == "dmesg":
             return MagicMock(returncode=returncode, stdout="\n".join(lines))
         # Every other probe in the audit is logging only.
         return MagicMock(returncode=1, stdout="")
+
     return run
 
 
@@ -93,6 +95,7 @@ def test_an_unreadable_dmesg_leaves_the_verdict_clean(monkeypatch):
     startup dies on a system without dmesg, or every such board claims an
     unclean shutdown on no evidence at all.
     """
+
     def explode(*args, **kwargs):
         raise OSError("dmesg: not found")
 

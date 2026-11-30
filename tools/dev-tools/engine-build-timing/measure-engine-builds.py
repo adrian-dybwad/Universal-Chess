@@ -27,7 +27,8 @@ import subprocess  # nosec B404  # subprocess use is intentional; each call runs
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional
+from collections.abc import Sequence
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
@@ -45,10 +46,14 @@ _LOCAL_RESULTS = Path(__file__).resolve().parent / "results"
 # Keep ssh from wedging the watcher when a board drops off Wi-Fi mid-build: a
 # hung control connection would look identical to a stalled build.
 _SSH_OPTS = [
-    "-o", "ConnectTimeout=10",
-    "-o", "BatchMode=yes",
-    "-o", "ServerAliveInterval=15",
-    "-o", "ServerAliveCountMax=3",
+    "-o",
+    "ConnectTimeout=10",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ServerAliveInterval=15",
+    "-o",
+    "ServerAliveCountMax=3",
 ]
 
 
@@ -56,7 +61,9 @@ def ssh(host: str, command: str, timeout: Optional[float] = 60.0) -> subprocess.
     """Run a command on the board and return the completed process."""
     return subprocess.run(  # noqa: S603  # nosec B603 B607  # developer-supplied ssh target from a local dev tool, never a request path; ssh comes from PATH like the repo's other board scripts
         ["ssh", *_SSH_OPTS, host, command],  # noqa: S607
-        capture_output=True, text=True, timeout=timeout,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
     )
 
 
@@ -77,8 +84,11 @@ def remote_arch(host: str) -> str:
 
 def describe_board(host: str) -> str:
     """One-line identity of the board, for the run header."""
-    out = ssh(host, "tr -d '\\0' < /proc/device-tree/model; echo; nproc; "
-                    "awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo; uname -m").stdout
+    out = ssh(
+        host,
+        "tr -d '\\0' < /proc/device-tree/model; echo; nproc; "
+        "awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo; uname -m",
+    ).stdout
     parts = [line.strip() for line in out.splitlines() if line.strip()]
     if len(parts) < 4:
         return "unknown board"
@@ -90,7 +100,9 @@ def stage_timer(host: str) -> None:
     local = Path(__file__).resolve().parent / "uc-build-timer"
     proc = subprocess.run(  # noqa: S603  # nosec B603 B607  # developer-supplied ssh target from a local dev tool, never a request path; scp comes from PATH like the repo's other board scripts
         ["scp", *_SSH_OPTS, str(local), f"{host}:{_REMOTE_TIMER}"],  # noqa: S607
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     if proc.returncode != 0:
         raise SystemExit(f"could not copy the timer to {host}: {proc.stderr.strip()}")
@@ -104,7 +116,8 @@ def verify_toolchain(host: str) -> None:
     minutes in and be mistaken for an engine problem.
     """
     missing = [
-        tool for tool in ("git", "gcc", "g++", "make")
+        tool
+        for tool in ("git", "gcc", "g++", "make")
         if ssh(host, f"command -v {tool} >/dev/null 2>&1; echo $?").stdout.strip() != "0"
     ]
     if missing:
@@ -141,10 +154,14 @@ def start_build(host: str, engine_name: str, with_build_memory: bool = True) -> 
     build_command = "\n".join(engine.build_commands)
     argv = [
         _REMOTE_TIMER,
-        "--engine", engine_name,
-        "--build-command", build_command,
-        "--workdir", _REMOTE_WORKDIR,
-        "--job-memory-mb", str(_BUILD_JOB_MB),
+        "--engine",
+        engine_name,
+        "--build-command",
+        build_command,
+        "--workdir",
+        _REMOTE_WORKDIR,
+        "--job-memory-mb",
+        str(_BUILD_JOB_MB),
     ]
     if with_build_memory:
         argv.append("--with-build-memory")
@@ -241,20 +258,24 @@ def watch(host: str, engine_name: str, poll_seconds: float) -> Optional[Dict[str
     while True:
         result = read_result(host, engine_name)
         if result is not None:
-            print(f"\n{engine_name}: {result.get('phase')} in "
-                  f"{_format_duration(result.get('build_seconds'))} "
-                  f"(clone {_format_duration(result.get('clone_seconds'))}, "
-                  f"{result.get('units_compiled')}/{result.get('units_total')} units, "
-                  f"peak RSS {result.get('peak_build_rss_mb')}MB, "
-                  f"longest quiet stretch {result.get('max_gap_seconds_cpu_only')}s cpu-only / "
-                  f"{result.get('max_gap_seconds_with_io')}s with-io)")
+            print(
+                f"\n{engine_name}: {result.get('phase')} in "
+                f"{_format_duration(result.get('build_seconds'))} "
+                f"(clone {_format_duration(result.get('clone_seconds'))}, "
+                f"{result.get('units_compiled')}/{result.get('units_total')} units, "
+                f"peak RSS {result.get('peak_build_rss_mb')}MB, "
+                f"longest quiet stretch {result.get('max_gap_seconds_cpu_only')}s cpu-only / "
+                f"{result.get('max_gap_seconds_with_io')}s with-io)"
+            )
             return result
         progress = read_progress(host, engine_name)
         if progress is None:
             silent_polls += 1
             if silent_polls > 5:
-                print(f"no progress file yet after {silent_polls} polls; "
-                      f"check {_REMOTE_WORKDIR}/{engine_name}/timer.log on the board")
+                print(
+                    f"no progress file yet after {silent_polls} polls; "
+                    f"check {_REMOTE_WORKDIR}/{engine_name}/timer.log on the board"
+                )
                 silent_polls = 0
         else:
             silent_polls = 0
@@ -278,7 +299,8 @@ def source_built_engines(arch: str) -> List[str]:
     short data points before committing hours to the largest build.
     """
     names = [
-        name for name, engine in ENGINES.items()
+        name
+        for name, engine in ENGINES.items()
         if engine.build_commands and engine.repo_url and engine_supports_arch(engine, arch)
     ]
     return sorted(names, key=lambda name: ENGINES[name].estimated_install_minutes)
@@ -289,8 +311,10 @@ def report(results: Sequence[Dict[str, object]]) -> None:
     if not results:
         return
     print("\nmeasured vs catalog")
-    print(f"{'engine':<14}{'measured':>10}{'estimate':>10}{'timeout':>9}"
-          f"{'ratio':>7}{'timeout/measured':>18}")
+    print(
+        f"{'engine':<14}{'measured':>10}{'estimate':>10}{'timeout':>9}"
+        f"{'ratio':>7}{'timeout/measured':>18}"
+    )
     for result in results:
         name = str(result["engine"])
         engine = ENGINES.get(name)
@@ -303,25 +327,37 @@ def report(results: Sequence[Dict[str, object]]) -> None:
         ratio = measured / estimate if estimate else float("inf")
         margin = engine.build_timeout / measured
         flag = "  <-- would time out" if margin < 1.0 else ""
-        print(f"{name:<14}{_format_duration(measured):>10}{_format_duration(estimate):>10}"
-              f"{_format_duration(engine.build_timeout):>9}{ratio:>7.2f}{margin:>18.2f}{flag}")
+        print(
+            f"{name:<14}{_format_duration(measured):>10}{_format_duration(estimate):>10}"
+            f"{_format_duration(engine.build_timeout):>9}{ratio:>7.2f}{margin:>18.2f}{flag}"
+        )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("engines", nargs="*", help="Catalog engine names to measure")
     parser.add_argument("--host", required=True, help="ssh target, e.g. pa@dgt-zero-w.local")
-    parser.add_argument("--all-source-built", action="store_true",
-                        help="Measure every engine that compiles on this board")
-    parser.add_argument("--watch-only", action="store_true",
-                        help="Attach to a build already running on the board")
-    parser.add_argument("--collect", action="store_true",
-                        help="Fetch and report every result already on the board")
-    parser.add_argument("--poll-seconds", type=float, default=20.0,
-                        help="Seconds between progress polls")
-    parser.add_argument("--no-build-memory", action="store_true",
-                        help="Build without the installer's temporary swap, to isolate its effect")
+    parser.add_argument(
+        "--all-source-built",
+        action="store_true",
+        help="Measure every engine that compiles on this board",
+    )
+    parser.add_argument(
+        "--watch-only", action="store_true", help="Attach to a build already running on the board"
+    )
+    parser.add_argument(
+        "--collect", action="store_true", help="Fetch and report every result already on the board"
+    )
+    parser.add_argument(
+        "--poll-seconds", type=float, default=20.0, help="Seconds between progress polls"
+    )
+    parser.add_argument(
+        "--no-build-memory",
+        action="store_true",
+        help="Build without the installer's temporary swap, to isolate its effect",
+    )
     args = parser.parse_args(argv)
 
     arch = remote_arch(args.host)
@@ -355,10 +391,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     results = []
     for name in names:
         if not args.watch_only:
-            print(f"\nstarting {name} "
-                  f"(catalog estimate {ENGINES[name].estimated_install_minutes} min, "
-                  f"timeout {ENGINES[name].build_timeout}s, "
-                  f"build swap {'off' if args.no_build_memory else 'on'})")
+            print(
+                f"\nstarting {name} "
+                f"(catalog estimate {ENGINES[name].estimated_install_minutes} min, "
+                f"timeout {ENGINES[name].build_timeout}s, "
+                f"build swap {'off' if args.no_build_memory else 'on'})"
+            )
             start_build(args.host, name, with_build_memory=not args.no_build_memory)
         result = watch(args.host, name, args.poll_seconds)
         if result is not None:

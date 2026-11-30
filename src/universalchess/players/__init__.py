@@ -24,8 +24,11 @@ from .human import HumanPlayer, HumanPlayerConfig
 from .engine import EnginePlayer, EnginePlayerConfig, create_engine_player
 from .policy_engine import PolicyEnginePlayer
 from .hand_brain import (
-    HandBrainPlayer, HandBrainConfig, HandBrainMode, HandBrainPhase,
-    create_hand_brain_player
+    HandBrainPlayer,
+    HandBrainConfig,
+    HandBrainMode,
+    HandBrainPhase,
+    create_hand_brain_player,
 )
 from .remote_app import RemoteAppPlayer
 from .manager import PlayerManager
@@ -33,30 +36,30 @@ from .settings import PlayerSettings, GameSettings, AllSettings
 
 __all__ = [
     # Base classes
-    'Player',
-    'PlayerConfig',
-    'PlayerState',
-    'PlayerType',
+    "Player",
+    "PlayerConfig",
+    "PlayerState",
+    "PlayerType",
     # Human player
-    'HumanPlayer',
-    'HumanPlayerConfig',
+    "HumanPlayer",
+    "HumanPlayerConfig",
     # Engine player
-    'EnginePlayer',
-    'EnginePlayerConfig',
-    'create_engine_player',
-    'PolicyEnginePlayer',
+    "EnginePlayer",
+    "EnginePlayerConfig",
+    "create_engine_player",
+    "PolicyEnginePlayer",
     # Hand+Brain player
-    'HandBrainPlayer',
-    'HandBrainConfig',
-    'HandBrainMode',
-    'HandBrainPhase',
-    'create_hand_brain_player',
+    "HandBrainPlayer",
+    "HandBrainConfig",
+    "HandBrainMode",
+    "HandBrainPhase",
+    "create_hand_brain_player",
     # Connected chess app's seat
-    'RemoteAppPlayer',
+    "RemoteAppPlayer",
     # Manager
-    'PlayerManager',
+    "PlayerManager",
     # Settings
-    'PlayerSettings',
-    'GameSettings',
-    'AllSettings',
+    "PlayerSettings",
+    "GameSettings",
+    "AllSettings",
 ]

@@ -123,7 +123,11 @@ def invalidate_status_cache() -> None:
 
 def _default_runner(args: Sequence[str], timeout: float) -> subprocess.CompletedProcess:
     return subprocess.run(  # noqa: S603  # nosec B603 - fixed argv list (no shell)
-        args, capture_output=True, text=True, timeout=timeout, check=False,
+        args,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
 
 
@@ -131,9 +135,7 @@ def _cmdline_has_g_ether(cmdline_txt: str) -> bool:
     """Return True when the kernel cmdline loads g_ether (legacy enable_usb_gadget.py)."""
     words = cmdline_txt.replace("\n", " ").split()
     if any(
-        "g_ether" in word
-        for word in words
-        if word.startswith("modules-load=") or word == "g_ether"
+        "g_ether" in word for word in words if word.startswith("modules-load=") or word == "g_ether"
     ):
         return True
     return "g_ether" in cmdline_txt and "modules-load=" in cmdline_txt
@@ -166,9 +168,7 @@ def is_prepared(
     is no dwc2 overlay. Prepared means ``g_ether`` is on the cmdline or in
     modules-load.d.
     """
-    has_g_ether = _cmdline_has_g_ether(cmdline_txt) or _modules_load_has_g_ether(
-        modules_load_txt
-    )
+    has_g_ether = _cmdline_has_g_ether(cmdline_txt) or _modules_load_has_g_ether(modules_load_txt)
     if gadget_stack in (USB_GADGET_STACK_SUNXI_MUSB, USB_GADGET_STACK_DWC3):
         return has_g_ether
     has_overlay = DWC2_OVERLAY in config_txt
@@ -523,7 +523,6 @@ def _resolve_lease_count(
     return read_shared_lease_count()
 
 
-
 def _stack_for_status(
     *,
     gadget_stack: str | None,
@@ -564,9 +563,7 @@ def get_status(  # noqa: PLR0913 - keyword-only probe seams, injected per test
     path = Path(settings_path) if settings_path is not None else DEFAULT_SETTINGS_PATH
     cfg = _default_config_txt() if config_txt is None else config_txt
     cmdline = _default_cmdline_txt() if cmdline_txt is None else cmdline_txt
-    modules = (
-        _default_modules_load_txt() if modules_load_txt is None else modules_load_txt
-    )
+    modules = _default_modules_load_txt() if modules_load_txt is None else modules_load_txt
     stack = _stack_for_status(
         gadget_stack=gadget_stack,
         config_txt=config_txt,
@@ -643,9 +640,7 @@ def get_status(  # noqa: PLR0913 - keyword-only probe seams, injected per test
         else:
             desired = "off"
 
-    expected = in_expected_state(
-        desired=desired, live=live, auto_switching=switching
-    )
+    expected = in_expected_state(desired=desired, live=live, auto_switching=switching)
     # Boot still loads the gadget while the user asked for off (or the reverse
     # for enabling without modules): a reboot finishes persistence. ``off`` also
     # needs a reboot when usb0/g_ether linger after the vendor tool cleared the

@@ -64,9 +64,7 @@ class Anthropic(Agent):
     def parse_chat_response(self, data: dict) -> str:
         try:
             blocks = data["content"]
-            text = "".join(
-                block.get("text", "") for block in blocks if block.get("type") == "text"
-            )
+            text = "".join(block.get("text", "") for block in blocks if block.get("type") == "text")
         except (KeyError, TypeError) as exc:
             raise AgentError("Unexpected Anthropic response shape") from exc
         text = text.strip()

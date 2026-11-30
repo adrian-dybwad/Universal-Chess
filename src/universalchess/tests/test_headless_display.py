@@ -160,8 +160,7 @@ def _external_frame() -> Image.Image:
 # routine widget change (coalesced onto a timer), the clock's tick, and a frame
 # from the original-Centaur display gateway, which bypasses the widget stack.
 _FRAME_SOURCES = {
-    "add_widget": lambda m: m.add_widget(
-        _StubWidget(0, 0, PANEL_WIDTH, PANEL_HEIGHT, m.update)),
+    "add_widget": lambda m: m.add_widget(_StubWidget(0, 0, PANEL_WIDTH, PANEL_HEIGHT, m.update)),
     "priority_update": lambda m: m.update(full=True, immediate=True),
     "routine_update": lambda m: m.update(priority=False),
     "clock_tick": lambda m: m.flush_now(),
@@ -259,21 +258,27 @@ def _probe_finds_no_panel(monkeypatch, tmp_path):
     monkeypatch.setattr(event_log, "_loggers", {})
     monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
     monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
-    monkeypatch.setattr(display_boot, "build_epd",
-                        lambda *_a, **_k: (MagicMock(), MagicMock(key="x")))
     monkeypatch.setattr(
-        display_boot, "attempt_display_init",
-        lambda *_a, **_k: (MagicMock(), DisplayAttempt(ok=False, busy_timeout=False,
-                                                       error="no panel")),
+        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
+    )
+    monkeypatch.setattr(
+        display_boot,
+        "attempt_display_init",
+        lambda *_a, **_k: (
+            MagicMock(),
+            DisplayAttempt(ok=False, busy_timeout=False, error="no panel"),
+        ),
     )
     monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr("universalchess.board.hardware_info.write_display_status",
-                        lambda **_k: None)
+    monkeypatch.setattr(
+        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
+    )
 
 
 @pytest.mark.parametrize("left_by_previous_boot", [True, False])
-def test_boot_discards_the_previous_boots_mirror_frame(monkeypatch, tmp_path,
-                                                       left_by_previous_boot):
+def test_boot_discards_the_previous_boots_mirror_frame(
+    monkeypatch, tmp_path, left_by_previous_boot
+):
     """Display bring-up removes epaper.jpg before the first frame of this boot.
 
     Why: the file lives on disk and survives a reboot, and ``/screen.jpg`` serves
@@ -309,8 +314,11 @@ def test_pairing_is_refused_without_a_prompt_when_the_panel_did_not_initialize(m
     monkeypatch.setattr(board, "display_manager", _manager_after_init(INIT_FAILED), raising=False)
     monkeypatch.setattr(board, "beep", lambda *_a, **_k: None, raising=False)
     monkeypatch.setattr(board_app, "PAIRING_CONFIRM_TIMEOUT_SECONDS", PAIRING_TIMEOUT_SECONDS)
-    monkeypatch.setattr(board_app, "_broadcast_bt_event",
-                        lambda event_type, _data=None: broadcasts.append(event_type))
+    monkeypatch.setattr(
+        board_app,
+        "_broadcast_bt_event",
+        lambda event_type, _data=None: broadcasts.append(event_type),
+    )
 
     accepted = board_app._confirm_pairing_on_board("123456")
 

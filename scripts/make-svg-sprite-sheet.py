@@ -79,8 +79,15 @@ def rasterise(svg_path: Path, sheet_width: int, sheet_height: int) -> Image.Imag
     return Image.open(io.BytesIO(png_bytes)).convert("RGBA")
 
 
-def build_sheet(svg_path: Path, columns: int, cell: int, scale: int,
-                white_row: int, black_row: int, outline: bool) -> Image.Image:
+def build_sheet(
+    svg_path: Path,
+    columns: int,
+    cell: int,
+    scale: int,
+    white_row: int,
+    black_row: int,
+    outline: bool,
+) -> Image.Image:
     """Compose the 96x32 RGBA COLORWAY sheet from the packed SVG grid.
 
     The source cells are rendered at ``cell * scale`` px and downsampled with
@@ -92,8 +99,7 @@ def build_sheet(svg_path: Path, columns: int, cell: int, scale: int,
     """
     if columns != len(COLUMN_ORDER):
         raise ValueError(
-            f"expected {len(COLUMN_ORDER)} columns for order "
-            f"{''.join(COLUMN_ORDER)}, got {columns}"
+            f"expected {len(COLUMN_ORDER)} columns for order {''.join(COLUMN_ORDER)}, got {columns}"
         )
     big = rasterise(svg_path, columns * cell * scale, 2 * cell * scale)
     src_cell = cell * scale
@@ -101,17 +107,15 @@ def build_sheet(svg_path: Path, columns: int, cell: int, scale: int,
     sheet = Image.new("RGBA", (columns * TILE, 2 * TILE), (0, 0, 0, 0))
     for column in range(columns):
         cx = column * src_cell
-        white = big.crop((cx, white_row * src_cell,
-                          cx + src_cell, (white_row + 1) * src_cell))
-        black = big.crop((cx, black_row * src_cell,
-                          cx + src_cell, (black_row + 1) * src_cell))
+        white = big.crop((cx, white_row * src_cell, cx + src_cell, (white_row + 1) * src_cell))
+        black = big.crop((cx, black_row * src_cell, cx + src_cell, (black_row + 1) * src_cell))
         white = white.resize((TILE, TILE), Image.LANCZOS)
         black = black.resize((TILE, TILE), Image.LANCZOS)
         if outline:
             darken_silhouette_edge(white)
             darken_silhouette_edge(black)
-        sheet.paste(black, (column * TILE, 0))          # row 0 = black colourway
-        sheet.paste(white, (column * TILE, TILE))       # row 1 = white colourway
+        sheet.paste(black, (column * TILE, 0))  # row 0 = black colourway
+        sheet.paste(white, (column * TILE, TILE))  # row 1 = white colourway
     return sheet
 
 
@@ -120,32 +124,57 @@ def main(argv=None) -> int:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--svg", type=Path, required=True,
-                        help="Input SVG packing the twelve pieces in a grid.")
-    parser.add_argument("--output", type=Path, required=True,
-                        help="Output PNG path (e.g. resources/chesssprites_default.png).")
-    parser.add_argument("--columns", type=int, default=len(COLUMN_ORDER),
-                        help=f"Columns in the source grid. Default {len(COLUMN_ORDER)} "
-                             f"({''.join(COLUMN_ORDER)}).")
-    parser.add_argument("--cell", type=int, default=45,
-                        help="Source cell size in SVG user units. Default 45.")
-    parser.add_argument("--scale", type=int, default=8,
-                        help="Supersample factor before downsampling to 16px. Default 8.")
-    parser.add_argument("--white-row", type=int, default=0,
-                        help="Grid row holding the white pieces. Default 0.")
-    parser.add_argument("--black-row", type=int, default=1,
-                        help="Grid row holding the black pieces. Default 1.")
-    parser.add_argument("--no-outline", action="store_true",
-                        help="Skip the crisp 1px dark silhouette outline "
-                             "(white pieces get muddy on light squares).")
+    parser.add_argument(
+        "--svg", type=Path, required=True, help="Input SVG packing the twelve pieces in a grid."
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="Output PNG path (e.g. resources/chesssprites_default.png).",
+    )
+    parser.add_argument(
+        "--columns",
+        type=int,
+        default=len(COLUMN_ORDER),
+        help=f"Columns in the source grid. Default {len(COLUMN_ORDER)} ({''.join(COLUMN_ORDER)}).",
+    )
+    parser.add_argument(
+        "--cell", type=int, default=45, help="Source cell size in SVG user units. Default 45."
+    )
+    parser.add_argument(
+        "--scale",
+        type=int,
+        default=8,
+        help="Supersample factor before downsampling to 16px. Default 8.",
+    )
+    parser.add_argument(
+        "--white-row", type=int, default=0, help="Grid row holding the white pieces. Default 0."
+    )
+    parser.add_argument(
+        "--black-row", type=int, default=1, help="Grid row holding the black pieces. Default 1."
+    )
+    parser.add_argument(
+        "--no-outline",
+        action="store_true",
+        help="Skip the crisp 1px dark silhouette outline "
+        "(white pieces get muddy on light squares).",
+    )
     args = parser.parse_args(argv)
 
     if not args.svg.exists():
         print(f"error: SVG not found: {args.svg}", file=sys.stderr)
         return 1
 
-    sheet = build_sheet(args.svg, args.columns, args.cell, args.scale,
-                        args.white_row, args.black_row, not args.no_outline)
+    sheet = build_sheet(
+        args.svg,
+        args.columns,
+        args.cell,
+        args.scale,
+        args.white_row,
+        args.black_row,
+        not args.no_outline,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(args.output, format="PNG")
     print(f"wrote {args.output} ({sheet.width}x{sheet.height}, RGBA COLORWAY sheet)")

@@ -58,6 +58,7 @@ def format_move(board_before: chess.Board, move: chess.Move, notation: str) -> s
             SAN/LAN disambiguation and check/mate suffixes are computed correctly.
         move: The move to format (must be legal in ``board_before``).
         notation: Target notation; unknown values fall back to figurine.
+
     """
     notation = normalize_notation(notation)
     if notation == "uci":
@@ -79,6 +80,7 @@ def format_move_history(board: chess.Board, notation: str) -> List[str]:
 
     Returns:
         One formatted string per played move, in play order.
+
     """
     notation = normalize_notation(notation)
     work = board.root()

@@ -101,7 +101,8 @@ class ReadBusyTimeoutTests(unittest.TestCase):
         # If the timeout were ineffective the call would not return at all; the
         # HANG_GUARD ceiling proves termination is bounded, not merely eventual.
         self.assertLess(
-            elapsed, HANG_GUARD_SECONDS,
+            elapsed,
+            HANG_GUARD_SECONDS,
             "ReadBusy() did not return within the bounded timeout window",
         )
         # The System card shows this string. It must report the wait, not a
@@ -123,7 +124,8 @@ class ReadBusyTimeoutTests(unittest.TestCase):
 
         self.assertIsNone(result)
         self.assertLess(
-            elapsed, TEST_TIMEOUT_SECONDS,
+            elapsed,
+            TEST_TIMEOUT_SECONDS,
             "Idle panel must return well before the timeout deadline",
         )
 
@@ -225,5 +227,5 @@ class InitTimeoutContractTests(unittest.TestCase):
         self.assertEqual(self.epd.init(), 0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

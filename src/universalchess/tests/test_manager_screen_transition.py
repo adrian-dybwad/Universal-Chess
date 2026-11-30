@@ -96,8 +96,7 @@ def manager(monkeypatch):
     mgr._do_update = _record_paint
 
     cleared_pending: List[bool] = []
-    monkeypatch.setattr(mgr._scheduler, "clear_pending",
-                        lambda: cleared_pending.append(True))
+    monkeypatch.setattr(mgr._scheduler, "clear_pending", lambda: cleared_pending.append(True))
 
     mgr._test_painted_stacks = painted_stacks
     mgr._test_cleared_pending = cleared_pending
@@ -116,10 +115,13 @@ def _show_splash(manager) -> _StubModalWidget:
     return splash
 
 
-@pytest.mark.parametrize("add_status_bar,expected_stack", [
-    (True, ["_StubStatusBar"]),
-    (False, []),
-])
+@pytest.mark.parametrize(
+    "add_status_bar,expected_stack",
+    [
+        (True, ["_StubStatusBar"]),
+        (False, []),
+    ],
+)
 def test_clear_widgets_does_not_paint(manager, add_status_bar, expected_stack):
     """clear_widgets must rearrange the widget stack without painting the panel.
 
@@ -140,12 +142,16 @@ def test_clear_widgets_does_not_paint(manager, add_status_bar, expected_stack):
     assert _stack_of(manager) == expected_stack
 
 
-@pytest.mark.parametrize("add_status_bar,expected_frame", [
-    (True, ["_StubStatusBar", "_StubWidget"]),
-    (False, ["_StubWidget"]),
-])
+@pytest.mark.parametrize(
+    "add_status_bar,expected_frame",
+    [
+        (True, ["_StubStatusBar", "_StubWidget"]),
+        (False, ["_StubWidget"]),
+    ],
+)
 def test_transition_paints_one_frame_already_containing_the_new_content(
-        manager, add_status_bar, expected_frame):
+    manager, add_status_bar, expected_frame
+):
     """A splash-to-menu style transition must paint exactly one frame, with content.
 
     Asserting the full stack of every painted frame distinguishes the failure modes:
@@ -157,8 +163,9 @@ def test_transition_paints_one_frame_already_containing_the_new_content(
     _show_splash(manager)
 
     manager.clear_widgets(addStatusBar=add_status_bar)
-    content = _StubWidget(0, STATUS_BAR_HEIGHT, PANEL_WIDTH,
-                          PANEL_HEIGHT - STATUS_BAR_HEIGHT, manager.update)
+    content = _StubWidget(
+        0, STATUS_BAR_HEIGHT, PANEL_WIDTH, PANEL_HEIGHT - STATUS_BAR_HEIGHT, manager.update
+    )
     manager.add_widget(content)
 
     assert manager._test_painted_stacks == [expected_frame]

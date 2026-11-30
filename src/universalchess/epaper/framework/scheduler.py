@@ -1,6 +1,4 @@
-"""
-Refresh scheduler that uses Waveshare DisplayPartial directly.
-"""
+"""Refresh scheduler that uses Waveshare DisplayPartial directly."""
 
 import contextlib
 import threading
@@ -17,18 +15,21 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
+
 
 class Scheduler:
     """Background thread that schedules display refreshes using Waveshare DisplayPartial.
-    
+
     Args:
         framebuffer: The FrameBuffer to read display state from
         epd: The EPD hardware driver
         on_display_updated: Optional callback invoked with the displayed image (PIL Image)
                             after each successful display update. Used for web dashboard mirroring.
+
     """
-    
+
     # Maximum queue size - when full, oldest items are dropped to make room for new ones
     QUEUE_MAX_SIZE = 5
 
@@ -37,9 +38,14 @@ class Scheduler:
     # not to interfere with normal navigation, short enough that a display left
     # unattended settles quickly. Waking costs a reset+Clear, so this is a balance.
     IDLE_SLEEP_SECONDS = 20.0
-    
-    def __init__(self, framebuffer: FrameBuffer, epd: EPD, on_display_updated=None,
-                 batch_updates: bool = True):
+
+    def __init__(
+        self,
+        framebuffer: FrameBuffer,
+        epd: EPD,
+        on_display_updated=None,
+        batch_updates: bool = True,
+    ):
         self._framebuffer = framebuffer
         self._epd = epd
         # Update batching (default on): coalesce a rapid burst of mono partial
@@ -91,7 +97,7 @@ class Scheduler:
         # Held while a refresh or idle sleep drives the panel, and by
         # run_with_panel, so a live driver change never lands mid-refresh.
         self._panel_lock = threading.RLock()
-    
+
     def set_batch_updates(self, enabled: bool) -> None:
         """Enable/disable update batching live (no reboot).
 
@@ -144,7 +150,7 @@ class Scheduler:
             self._stop_event.clear()
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
-    
+
     def stop(self) -> None:
         """Stop the refresh scheduler thread."""
         self._stop_event.set()
@@ -154,10 +160,10 @@ class Scheduler:
         self.clear_pending()
         if self._thread is not None:
             self._thread.join(timeout=5.0)
-    
+
     def clear_pending(self) -> None:
         """Clear all pending refresh requests from the queue.
-        
+
         Marks all pending futures as cancelled. Use when transitioning between
         display states to prevent stale updates from rendering.
         """
@@ -171,28 +177,35 @@ class Scheduler:
                 except queue.Empty:
                     break
         log.debug("Scheduler.clear_pending(): Cleared pending refresh requests")
-    
+
     def submit_deferred(self, callback) -> None:
         """Schedule a callback to run on the scheduler thread.
-        
+
         Used to defer operations that would cause recursion if executed immediately.
         The callback will run on the next scheduler iteration.
-        
+
         Args:
             callback: A callable to execute on the scheduler thread.
+
         """
         # Use a simple threading.Timer with 0 delay to defer to next event loop tick
         timer = threading.Timer(0.001, callback)
         timer.daemon = True
         timer.start()
-    
-    def submit(self, full: bool = False, immediate: bool = False, image: Optional[Image.Image] = None,
-               red_image: Optional[Image.Image] = None, clock_source: bool = False) -> Future:
+
+    def submit(
+        self,
+        full: bool = False,
+        immediate: bool = False,
+        image: Optional[Image.Image] = None,
+        red_image: Optional[Image.Image] = None,
+        clock_source: bool = False,
+    ) -> Future:
         """Submit a refresh request.
-        
+
         If the queue is full, the oldest item is dropped to make room for the new one.
         This ensures the display always shows the latest state.
-        
+
         Args:
             full: If True, force a full refresh instead of partial refresh.
             immediate: If True, wake scheduler immediately to process without batching delay.
@@ -208,10 +221,11 @@ class Scheduler:
                    ~14s, and a once-per-second clock tick would abort and restart it
                    forever so it never completes. Non-clock frames (moves, overlays,
                    transitions) still interrupt so the freshest state wins promptly.
+
         """
         if full:
-            log.warning(f"Scheduler.submit() called with full=True (will cause flashing refresh)")
-        
+            log.warning("Scheduler.submit() called with full=True (will cause flashing refresh)")
+
         future = Future()
         with self._queue_lock:
             # If queue is full, drop oldest item to make room
@@ -223,8 +237,10 @@ class Scheduler:
                     old_future = old_item[1]
                     if not old_future.done():
                         old_future.set_result("evicted")
-                    log.warning("Scheduler.submit(): Queue full, evicted oldest item to make room for new update")
-            
+                    log.warning(
+                        "Scheduler.submit(): Queue full, evicted oldest item to make room for new update"
+                    )
+
             try:
                 self._queue.put_nowait((full, future, image, red_image, clock_source))
                 if immediate:
@@ -235,7 +251,7 @@ class Scheduler:
                 log.warning("Scheduler.submit(): Queue still full after eviction attempt")
                 future.set_result("queue-full")
         return future
-    
+
     def _refresh_should_abort(self) -> bool:
         """Predicate handed to the driver's full-refresh BUSY wait.
 
@@ -289,7 +305,9 @@ class Scheduler:
                 self._epd.idle_sleep()
         except Exception as e:
             error_msg = str(e).lower()
-            is_shutdown_error = 'closed' in error_msg or 'uninitialized' in error_msg or 'gpio' in error_msg
+            is_shutdown_error = (
+                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
+            )
             if not self._stop_event.is_set() and not is_shutdown_error:
                 log.error(f"ERROR entering idle sleep: {e}")
             return
@@ -313,7 +331,7 @@ class Scheduler:
             try:
                 batch = []
                 timeout = 0.1
-                
+
                 # Collect batch of requests
                 while len(batch) < 10:
                     # Check if we should wake up immediately (for urgent updates like menu navigation)
@@ -328,25 +346,26 @@ class Scheduler:
                         except queue.Empty:
                             # No items yet, but wake event was set - process what we have
                             break
-                    
+
                     try:
                         item = self._queue.get(timeout=timeout)
                         batch.append(item)
                         timeout = 0.0
                     except queue.Empty:
                         break
-                
+
                 if batch:
                     self._process_batch(batch)
                 else:
                     # No work this tick: park the panel if it has gone idle.
                     self._maybe_idle_sleep()
-                    
+
             except Exception as e:
                 log.error(f"ERROR in refresh scheduler: {e}")
                 import traceback
+
                 traceback.print_exc()
-    
+
     def _process_batch(self, batch: list) -> None:
         """Process a batch of refresh requests, holding the panel lock throughout."""
         with self._panel_lock:
@@ -354,7 +373,7 @@ class Scheduler:
 
     def _refresh_batch(self, batch: list) -> None:
         """Process a batch of refresh requests.
-        
+
         Each item in the batch is processed separately to ensure rapid updates
         (like menu navigation) display all intermediate states, not just the final state.
         Each item carries its own image snapshot captured at render time.
@@ -454,8 +473,9 @@ class Scheduler:
         """All-no-red buffer in getbuffer_red mask space (every byte 0xFF)."""
         return [0xFF] * ((self._epd.width // 8) * self._epd.height)
 
-    def emit_display_updated(self, image: Image.Image,
-                             red_image: Optional[Image.Image] = None) -> None:
+    def emit_display_updated(
+        self, image: Image.Image, red_image: Optional[Image.Image] = None
+    ) -> None:
         """Notify the refresh callback of the just-displayed frame.
 
         Passes the B/W image and, in three-color mode, the RED-plane snapshot so
@@ -474,9 +494,13 @@ class Scheduler:
         except Exception as cb_e:
             log.debug(f"on_display_updated callback failed: {cb_e}")
 
-    def _process_three_color(self, full: bool, future: Future,
-                             image: Optional[Image.Image],
-                             red_image: Optional[Image.Image]) -> None:
+    def _process_three_color(
+        self,
+        full: bool,
+        future: Future,
+        image: Optional[Image.Image],
+        red_image: Optional[Image.Image],
+    ) -> None:
         """Route one three-color update to the fast B/W or full tri-color path.
 
         Decision (red buffers compared in getbuffer_red mask space):
@@ -522,13 +546,17 @@ class Scheduler:
             "Scheduler three-color: path=%s (full_req=%s has_red=%s red_changed=%s "
             "post_interrupt_full=%s) in_partial=%s deep_asleep=%s force_reinit=%s",
             "FULL_COLOR" if go_full else "BW_PARTIAL",
-            full, has_red, red_changed, force_full,
-            self._in_partial_mode, self._deep_asleep, self._force_reinit,
+            full,
+            has_red,
+            red_changed,
+            force_full,
+            self._in_partial_mode,
+            self._deep_asleep,
+            self._force_reinit,
         )
 
         if go_full:
-            interrupted = self._execute_color_refresh_single(
-                future, image, red_buf, red_image)
+            interrupted = self._execute_color_refresh_single(future, image, red_buf, red_image)
             if interrupted:
                 # The aborted tri-color frame never fully developed on the panel,
                 # so do NOT record it as the baseline. Forgetting it forces the
@@ -541,10 +569,13 @@ class Scheduler:
 
         self._last_red_buffer = red_buf
 
-    def _execute_color_refresh_single(self, future: Future,
-                                      image: Optional[Image.Image],
-                                      red_buf: list,
-                                      red_image: Optional[Image.Image] = None) -> bool:
+    def _execute_color_refresh_single(
+        self,
+        future: Future,
+        image: Optional[Image.Image],
+        red_buf: list,
+        red_image: Optional[Image.Image] = None,
+    ) -> bool:
         """Execute a full three-color (red/white/black) refresh for one request.
 
         The tri-color refresh is the only path that can change the red layer, so
@@ -575,8 +606,7 @@ class Scheduler:
 
             bw_buf = self._epd.getbuffer(full_image)
             log.debug("Scheduler: Sending FULL THREE-COLOR refresh to display")
-            self._epd.display_color(bw_buf, red_buf,
-                                    should_abort=self._refresh_should_abort)
+            self._epd.display_color(bw_buf, red_buf, should_abort=self._refresh_should_abort)
             self._partial_refresh_count = 0
             self._baseline_established = True
             self._mark_activity()
@@ -587,8 +617,10 @@ class Scheduler:
             # mid-transition, so force a re-init before the next draw (its reset()
             # halts the partial update and re-establishes a clean state). The
             # restart with the latest frame happens on the next loop iteration.
-            log.info("Scheduler: three-color refresh interrupted by newer data; "
-                     "will re-init and restart with a FULL refresh")
+            log.info(
+                "Scheduler: three-color refresh interrupted by newer data; "
+                "will re-init and restart with a FULL refresh"
+            )
             self._force_reinit = True
             self._pending_full_after_interrupt = True
             if not future.done():
@@ -596,58 +628,67 @@ class Scheduler:
             return True
         except Exception as e:
             error_msg = str(e).lower()
-            is_shutdown_error = 'closed' in error_msg or 'uninitialized' in error_msg or 'gpio' in error_msg
+            is_shutdown_error = (
+                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
+            )
             if not self._stop_event.is_set() and not is_shutdown_error:
                 log.error(f"ERROR in three-color refresh: {e}")
                 import traceback
+
                 traceback.print_exc()
 
         if not future.done():
             future.set_result("color")
         return False
-    
-    def _execute_full_refresh_single(self, full: bool, future: Future, image: Optional[Image.Image]) -> None:
+
+    def _execute_full_refresh_single(
+        self, full: bool, future: Future, image: Optional[Image.Image]
+    ) -> None:
         """Execute a full screen refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():
             if not future.done():
                 future.set_result("shutdown")
             return
-        
+
         try:
             # Re-initialize when transitioning from partial mode, OR when waking the
             # panel from idle deep sleep. init() calls reset(), which is what exits
             # deep sleep; without it display() would write to an unresponsive panel.
             if self._in_partial_mode or self._deep_asleep or self._force_reinit:
-                log.debug(f"Scheduler._execute_full_refresh_single(): init() (partial->full, idle-sleep wake, or forced re-init)")
+                log.debug(
+                    "Scheduler._execute_full_refresh_single(): init() (partial->full, idle-sleep wake, or forced re-init)"
+                )
                 self._epd.init()
                 self._in_partial_mode = False
                 self._deep_asleep = False
                 self._force_reinit = False
-            
+
             # Use provided image if available, otherwise take snapshot from framebuffer
             if image is not None:
                 full_image = image
             else:
                 full_image = self._framebuffer.snapshot(rotation=epdconfig.ROTATION)
-            
+
             buf = self._epd.getbuffer(full_image)
-            log.debug(f"Scheduler: Sending FULL refresh to display")
+            log.debug("Scheduler: Sending FULL refresh to display")
             self._epd.display(buf, should_abort=self._refresh_should_abort)
             self._partial_refresh_count = 0
             # A full refresh drives every pixel and records the shown image as the
             # driver baseline, so the following partial needs no cold-start Clear().
             self._baseline_established = True
             self._mark_activity()
-            
+
             # Invoke callback after successful display update (mono: no red plane)
             self.emit_display_updated(full_image)
         except RefreshInterrupted:
             # Newer data arrived mid-refresh: abort and force a re-init so the
             # next draw resets the panel (halting the aborted waveform) and
             # restarts with the latest frame on the next loop iteration.
-            log.info("Scheduler: full refresh interrupted by newer data; "
-                     "will re-init and restart with a FULL refresh")
+            log.info(
+                "Scheduler: full refresh interrupted by newer data; "
+                "will re-init and restart with a FULL refresh"
+            )
             self._force_reinit = True
             self._pending_full_after_interrupt = True
             if not future.done():
@@ -657,23 +698,28 @@ class Scheduler:
             # Don't log errors during shutdown (SPI may be closed)
             # Also suppress GPIO-related errors that occur during shutdown race conditions
             error_msg = str(e).lower()
-            is_shutdown_error = 'closed' in error_msg or 'uninitialized' in error_msg or 'gpio' in error_msg
+            is_shutdown_error = (
+                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
+            )
             if not self._stop_event.is_set() and not is_shutdown_error:
                 log.error(f"ERROR in full refresh: {e}")
                 import traceback
+
                 traceback.print_exc()
-        
+
         if not future.done():
             future.set_result("full")
-    
-    def _execute_partial_refresh_single(self, full: bool, future: Future, image: Optional[Image.Image]) -> None:
+
+    def _execute_partial_refresh_single(
+        self, full: bool, future: Future, image: Optional[Image.Image]
+    ) -> None:
         """Execute partial refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():
             if not future.done():
                 future.set_result("shutdown")
             return
-        
+
         try:
             # Prepare the panel for a partial refresh. Three distinct cases:
             #  - Cold start: controller RAM is undefined, so init()+Clear() once to
@@ -685,8 +731,12 @@ class Scheduler:
             #    the partial baseline already matches the panel - skipping Clear()
             #    removes the white flash.
             needs_baseline = not self._baseline_established
-            needs_init = (needs_baseline or self._deep_asleep
-                          or not self._in_partial_mode or self._force_reinit)
+            needs_init = (
+                needs_baseline
+                or self._deep_asleep
+                or not self._in_partial_mode
+                or self._force_reinit
+            )
             if needs_init:
                 self._force_reinit = False
                 # Check again before using hardware (might have been shut down while processing)
@@ -694,48 +744,55 @@ class Scheduler:
                     if not future.done():
                         future.set_result("shutdown")
                     return
-                
+
                 self._epd.init()
                 if needs_baseline:
-                    log.debug("Scheduler._execute_partial_refresh_single(): cold start - init()+Clear() to establish baseline")
+                    log.debug(
+                        "Scheduler._execute_partial_refresh_single(): cold start - init()+Clear() to establish baseline"
+                    )
                     self._epd.Clear()
                     self._baseline_established = True
                 else:
-                    log.debug("Scheduler._execute_partial_refresh_single(): init() without Clear() (deep-sleep wake / full->partial)")
+                    log.debug(
+                        "Scheduler._execute_partial_refresh_single(): init() without Clear() (deep-sleep wake / full->partial)"
+                    )
                 self._in_partial_mode = True
                 self._deep_asleep = False
-            
+
             # Use provided image or take snapshot from framebuffer
             if image is not None:
                 display_image = image
             else:
                 display_image = self._framebuffer.snapshot(rotation=epdconfig.ROTATION)
-            
+
             # Final check before continuing (SPI might be closed during shutdown)
             if self._stop_event.is_set():
                 if not future.done():
                     future.set_result("shutdown")
                 return
-            
+
             # Get buffer from image and display
             buf = self._epd.getbuffer(display_image)
-            log.debug(f"Scheduler: Sending PARTIAL refresh to display (count={self._partial_refresh_count + 1})")
+            log.debug(
+                f"Scheduler: Sending PARTIAL refresh to display (count={self._partial_refresh_count + 1})"
+            )
             self._epd.DisplayPartial(buf)
-            
+
             self._partial_refresh_count += 1
             self._mark_activity()
-            
+
             # Invoke callback after successful display update (fast B/W: no red plane)
             self.emit_display_updated(display_image)
         except Exception as e:
             # Don't log errors during shutdown (SPI may be closed)
             # Also suppress GPIO-related errors that occur during shutdown race conditions
             error_msg = str(e).lower()
-            is_shutdown_error = 'closed' in error_msg or 'uninitialized' in error_msg
+            is_shutdown_error = "closed" in error_msg or "uninitialized" in error_msg
             if not self._stop_event.is_set() and not is_shutdown_error:
                 log.error(f"ERROR in partial refresh: {e}")
                 import traceback
+
                 traceback.print_exc()
-        
+
         if not future.done():
             future.set_result("partial")

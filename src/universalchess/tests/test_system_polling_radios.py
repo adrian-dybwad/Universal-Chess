@@ -43,6 +43,7 @@ def no_subprocess(monkeypatch):
     not have, so the assertion belongs in the boundary itself rather than in a
     call-count check after the fact.
     """
+
     def _forbidden(*args, **kwargs):
         raise AssertionError(f"spawned a radio command for absent hardware: {args!r}")
 

@@ -34,8 +34,7 @@ class FakeOption:
     matching the exact surface ``option_to_field`` consumes.
     """
 
-    def __init__(self, name, type, default=None, min=None, max=None, var=None,
-                 managed=False):
+    def __init__(self, name, type, default=None, min=None, max=None, var=None, managed=False):
         self.name = name
         self.type = type
         self.default = default
@@ -61,7 +60,10 @@ def test_spin_maps_to_int_with_engine_bounds():
     """
     field = us.option_to_field(FakeOption("UCI_Elo", "spin", 1500, 800, 2850))
     assert (field.type, field.default, field.minimum, field.maximum) == (
-        "int", 1500, 800, 2850,
+        "int",
+        1500,
+        800,
+        2850,
     )
 
 
@@ -108,12 +110,15 @@ def test_uci_engine_about_maps_to_info():
     assert field.default == about
 
 
-@pytest.mark.parametrize("name", [
-    "EngineAbout",
-    "engine about",
-    "Copyright",
-    "UCI_EngineAbout",
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "EngineAbout",
+        "engine about",
+        "Copyright",
+        "UCI_EngineAbout",
+    ],
+)
 def test_info_option_names_detected(name):
     """About/copyright option names are classified as informational."""
     assert us.is_info_option(name) is True
@@ -129,9 +134,7 @@ def test_info_option_skips_file_picker_even_if_default_looks_like_path(tmp_path)
     def choices(_option):
         return [str(fake_file)]
 
-    field = us.option_to_field(
-        FakeOption("UCI_EngineAbout", "string", str(fake_file)), choices
-    )
+    field = us.option_to_field(FakeOption("UCI_EngineAbout", "string", str(fake_file)), choices)
     assert field is not None
     assert field.type == "info"
     assert field.options is None
@@ -165,8 +168,9 @@ def test_option_to_field_applies_supplied_help():
     the mapper ignored it, no probed field would ever carry help and the info
     tooltip/inline hint would always be empty.
     """
-    field = us.option_to_field(FakeOption("UCI_Elo", "spin", 1500, 800, 2850),
-                               help="Target strength in Elo.")
+    field = us.option_to_field(
+        FakeOption("UCI_Elo", "spin", 1500, 800, 2850), help="Target strength in Elo."
+    )
     assert field.help == "Target strength in Elo."
 
 
@@ -247,8 +251,8 @@ def test_heuristic_matches_only_same_compound_suffix(tmp_path):
     """
     (tmp_path / "a.pb.gz").write_text("a")
     (tmp_path / "b.pb.gz").write_text("b")
-    (tmp_path / "decoy.gz").write_text("x")     # different suffix
-    (tmp_path / "notes.txt").write_text("y")    # different suffix
+    (tmp_path / "decoy.gz").write_text("x")  # different suffix
+    (tmp_path / "notes.txt").write_text("y")  # different suffix
     default = str(tmp_path / "a.pb.gz")
 
     choices = us.enumerate_file_choices("eng", FakeOption("W", "string", default), str(tmp_path))
@@ -257,16 +261,18 @@ def test_heuristic_matches_only_same_compound_suffix(tmp_path):
 
 def test_heuristic_returns_none_when_default_is_not_a_file(tmp_path):
     """A string whose default is not an existing path is plain text, not a picker."""
-    assert us.enumerate_file_choices(
-        "eng", FakeOption("W", "string", "<autodiscover>"), str(tmp_path)
-    ) is None
+    assert (
+        us.enumerate_file_choices("eng", FakeOption("W", "string", "<autodiscover>"), str(tmp_path))
+        is None
+    )
 
 
 def test_heuristic_returns_none_for_non_string_option(tmp_path):
     """Non file-backed option types never trigger the picker."""
-    assert us.enumerate_file_choices(
-        "eng", FakeOption("Hash", "spin", 16, 1, 1024), str(tmp_path)
-    ) is None
+    assert (
+        us.enumerate_file_choices("eng", FakeOption("Hash", "spin", 16, 1, 1024), str(tmp_path))
+        is None
+    )
 
 
 def test_override_registry_enumerates_when_default_is_not_a_path(tmp_path):
@@ -388,7 +394,8 @@ def test_build_groups_populates_help_from_registry(tmp_path):
     """
     groups = us.build_groups(
         [FakeOption("UCI_Elo", "spin", 1500, 800, 2850)],
-        engine_name="eng", engines_dir=str(tmp_path),
+        engine_name="eng",
+        engines_dir=str(tmp_path),
     )
     field = groups[0].fields[0]
     assert field.help == us.help_for("eng", "UCI_Elo")
@@ -402,7 +409,8 @@ def test_build_groups_omits_empty_groups(tmp_path):
     """Groups with no fields are dropped so the form has no empty sections."""
     groups = us.build_groups(
         [FakeOption("Contempt", "spin", 0, -100, 100)],
-        engine_name="eng", engines_dir=str(tmp_path),
+        engine_name="eng",
+        engines_dir=str(tmp_path),
     )
     assert [g.id for g in groups] == ["advanced"]
 
@@ -417,7 +425,8 @@ def test_file_backed_selector_is_grouped_as_strength(tmp_path):
     default = str(tmp_path / "net-1500.pb.gz")
     groups = us.build_groups(
         [FakeOption("WeightsFile", "string", default)],
-        engine_name="eng", engines_dir=str(tmp_path),
+        engine_name="eng",
+        engines_dir=str(tmp_path),
     )
     assert [g.id for g in groups] == ["strength"]
     assert groups[0].fields[0].key == "WeightsFile"
@@ -428,12 +437,15 @@ def test_file_backed_selector_is_grouped_as_strength(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("minimum,maximum,expected", [
-    (800, 2850, [800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]),
-    (1320, 2850, [1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]),  # start rounded up
-    (2600, 2700, [2600]),      # sub-step range yields the low end
-    (2000, 2000, [2000]),      # single point
-])
+@pytest.mark.parametrize(
+    "minimum,maximum,expected",
+    [
+        (800, 2850, [800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]),
+        (1320, 2850, [1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800]),  # start rounded up
+        (2600, 2700, [2600]),  # sub-step range yields the low end
+        (2000, 2000, [2000]),  # single point
+    ],
+)
 def test_elo_ladder_steps_within_range(minimum, maximum, expected):
     """The ladder stays inside [min,max] and steps by the fixed granularity.
 
@@ -449,11 +461,14 @@ def test_elo_ladder_empty_when_range_unusable(minimum, maximum):
     assert us._elo_ladder(minimum, maximum) == []
 
 
-@pytest.mark.parametrize("path,expected", [
-    ("/x/maia-1100.pb.gz", "1100 ELO"),   # embedded elo preferred
-    ("/x/weights_1900.pb.gz", "1900 ELO"),
-    ("/x/strong.pb.gz", "strong"),        # no number -> stem
-])
+@pytest.mark.parametrize(
+    "path,expected",
+    [
+        ("/x/maia-1100.pb.gz", "1100 ELO"),  # embedded elo preferred
+        ("/x/weights_1900.pb.gz", "1900 ELO"),
+        ("/x/strong.pb.gz", "strong"),  # no number -> stem
+    ],
+)
 def test_a_file_backed_section_is_named_by_the_label_renderer(path, expected):
     """The file naming rule has one implementation, the label projection's.
 
@@ -489,12 +504,15 @@ def test_the_elo_field_carries_the_gate_the_engine_never_advertises():
     assert (elo.requires, elo.unit) == ("UCI_LimitStrength", "ELO")
 
 
-@pytest.mark.parametrize("option", [
-    FakeOption("Hash", "spin", 16, 1, 1024),
-    FakeOption("UCI_LimitStrength", "check", False),
-    FakeOption("Personality", "combo", "Default", var=["Default", "Tal"]),
-    FakeOption("Comment", "string", "hello"),
-])
+@pytest.mark.parametrize(
+    "option",
+    [
+        FakeOption("Hash", "spin", 16, 1, 1024),
+        FakeOption("UCI_LimitStrength", "check", False),
+        FakeOption("Personality", "combo", "Default", var=["Default", "Tal"]),
+        FakeOption("Comment", "string", "hello"),
+    ],
+)
 def test_an_option_with_no_declared_dependency_or_unit_carries_neither(option):
     # Nothing may be invented: a fabricated unit would label Hash's 256 as a
     # rating, and a fabricated gate would silently drop a term from every label.
@@ -528,9 +546,7 @@ def test_label_keys_are_the_axes_the_ladder_is_seeded_from(tmp_path):
         FakeOption("Hash", "spin", 16, 1, 1024),
     ]
 
-    file_groups = us.build_groups(
-        file_options, engine_name="eng", engines_dir=str(tmp_path)
-    )
+    file_groups = us.build_groups(file_options, engine_name="eng", engines_dir=str(tmp_path))
     elo_groups = us.build_groups(elo_options, engine_name="eng")
 
     assert us.default_label_keys(file_groups) == ("WeightsFile",)
@@ -542,9 +558,7 @@ def test_label_keys_are_the_axes_the_ladder_is_seeded_from(tmp_path):
         (elo_options, elo_groups, str(tmp_path / "no-files")),
     ):
         keys = set(us.default_label_keys(groups))
-        seeded = us.derive_sections(
-            options, engine_name="eng", engines_dir=engines_dir
-        )
+        seeded = us.derive_sections(options, engine_name="eng", engines_dir=engines_dir)
         varied = {
             key
             for name, values in seeded
@@ -593,9 +607,7 @@ def test_a_catalog_declaration_chooses_between_ambiguous_file_axes(tmp_path, mon
     # Derived: handshake order, which puts the book first.
     assert us.default_label_keys(groups)[0] == "BookFile"
 
-    monkeypatch.setattr(
-        us, "catalog_label_keys", lambda name: ("PersonalityFile",)
-    )
+    monkeypatch.setattr(us, "catalog_label_keys", lambda name: ("PersonalityFile",))
     assert us.profile_label_keys("rodentIV", groups) == ("PersonalityFile",)
 
     # A declaration the installed engine cannot satisfy falls back to the probe
@@ -618,9 +630,7 @@ def _rodent_options():
         FakeOption("Hash", "spin", 16, 1, 4096),
         FakeOption("UCI_LimitStrength", "check", True),
         FakeOption("UCI_Elo", "spin", 2800, 800, 2800),
-        FakeOption(
-            "Personality", "combo", "---", var=["---", "Defender", "Fischer", "Tal"]
-        ),
+        FakeOption("Personality", "combo", "---", var=["---", "Defender", "Fischer", "Tal"]),
         FakeOption("Contempt", "spin", 0, -500, 500),
     ]
 
@@ -644,23 +654,27 @@ def test_rodents_playing_style_is_part_of_its_profile_labels():
 
     # The style belongs beside the Elo in the form, not among the tuning knobs:
     # for this engine it is how strength is chosen.
-    strength = {
-        field.key for group in groups if group.id == "strength" for field in group.fields
-    }
+    strength = {field.key for group in groups if group.id == "strength" for field in group.fields}
     assert strength == {"UCI_LimitStrength", "UCI_Elo", "Personality"}
 
     projection = us.profile_labels.LabelProjection(
         keys=us.profile_label_keys("rodentIV", groups),
         fields=tuple(field for group in groups for field in group.fields),
     )
-    assert projection.label(
-        {"Personality": "Defender", "UCI_LimitStrength": "true", "UCI_Elo": "1700"}
-    ) == "Defender: 1700 ELO"
+    assert (
+        projection.label(
+            {"Personality": "Defender", "UCI_LimitStrength": "true", "UCI_Elo": "1700"}
+        )
+        == "Defender: 1700 ELO"
+    )
     # Uncapped: the Elo term is suppressed by its own gate, and the style is all
     # that is left to say about the profile.
-    assert projection.label(
-        {"Personality": "Defender", "UCI_LimitStrength": "false", "UCI_Elo": "1700"}
-    ) == "Defender"
+    assert (
+        projection.label(
+            {"Personality": "Defender", "UCI_LimitStrength": "false", "UCI_Elo": "1700"}
+        )
+        == "Defender"
+    )
 
 
 def test_rodent_without_its_personalities_is_labelled_by_elo_alone():
@@ -764,9 +778,7 @@ def test_an_install_with_no_selection_uses_the_catalog_or_derived_keys(tmp_path)
     groups = _elo_groups()
     derived = us.profile_label_keys("eng", groups)
     assert us.label_projection("eng", groups, _write_uci(tmp_path)).keys == derived
-    assert us.label_projection(
-        "eng", groups, str(tmp_path / "absent.uci")
-    ).keys == derived
+    assert us.label_projection("eng", groups, str(tmp_path / "absent.uci")).keys == derived
 
 
 def test_no_catalog_engine_declares_a_label_key_that_is_not_a_string():
@@ -857,8 +869,7 @@ def test_a_rated_file_axis_seeds_one_rung_per_file_with_default_in_the_middle(tm
 
     assert sections[0] == ("Default", {"WeightsFile": str(tmp_path / "net-1500.pb.gz")})
     assert [values for _, values in sections[1:]] == [
-        {"WeightsFile": str(tmp_path / f"net-{elo}.pb.gz")}
-        for elo in ("1100", "1500", "1900")
+        {"WeightsFile": str(tmp_path / f"net-{elo}.pb.gz")} for elo in ("1100", "1500", "1900")
     ]
 
 
@@ -946,12 +957,11 @@ def test_the_declared_axis_decides_which_file_option_seeds_the_ladder(tmp_path, 
     ]
 
     monkeypatch.setattr(us, "catalog_label_keys", lambda name: ("PersonalityFile",))
-    sections = us.derive_sections(
-        options, engine_name="rodentIV", engines_dir=str(tmp_path)
-    )
+    sections = us.derive_sections(options, engine_name="rodentIV", engines_dir=str(tmp_path))
 
     assert [set(values) for _, values in sections[1:]] == [
-        {"PersonalityFile"}, {"PersonalityFile"},
+        {"PersonalityFile"},
+        {"PersonalityFile"},
     ]
 
 
@@ -972,9 +982,13 @@ def test_get_schema_uses_probe_and_returns_groups(monkeypatch):
     Mocks the subprocess boundary (probe_options) only; the mapping/grouping is
     the real code under test.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_Elo", "spin", 1500, 800, 2850),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_Elo", "spin", 1500, 800, 2850),
+        ],
+    )
     groups = us.get_schema("eng", engine_path="/fake/eng")
     assert [g.id for g in groups] == ["strength"]
     assert groups[0].fields[0].key == "UCI_Elo"
@@ -1225,10 +1239,14 @@ def test_seed_config_writes_default_section_and_sections(monkeypatch, tmp_path):
     Hash/Threads are app-wide now, so [DEFAULT] must not pin Threads=1. Sections
     are asserted by their values, because their identities are generated.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_LimitStrength", "check", False),
-        FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_LimitStrength", "check", False),
+            FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
+        ],
+    )
     config = tmp_path / "config" / "engines" / "eng.uci"
 
     result = us.seed_config("eng", engine_path="/fake/eng", config_path=str(config))
@@ -1291,9 +1309,13 @@ def test_seed_config_creates_missing_parent_directories(monkeypatch, tmp_path):
     On first run the directory tree does not exist; a regression that assumed it
     did would raise instead of seeding.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
+        ],
+    )
     config = tmp_path / "brand" / "new" / "tree" / "eng.uci"
     assert not config.parent.exists()
 
@@ -1308,10 +1330,14 @@ def test_reset_config_replaces_existing_file_with_fresh_seed(monkeypatch, tmp_pa
     Reset is the escape hatch. How regression shows: reset leaves the old file
     byte-identical (seed skipped) or drops Elo sections.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_LimitStrength", "check", False),
-        FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_LimitStrength", "check", False),
+            FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
+        ],
+    )
     config = tmp_path / "eng.uci"
     config.write_text("[Default]\nUCI_LimitStrength = false\n", encoding="utf-8")
 
@@ -1331,10 +1357,14 @@ def test_reset_config_seeds_when_absent(monkeypatch, tmp_path):
     Why: first-time reset (or after a failed prior probe left nothing) must still
     produce the ladder. How regression shows: reset raises or writes nothing.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_LimitStrength", "check", False),
-        FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_LimitStrength", "check", False),
+            FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
+        ],
+    )
     config = tmp_path / "config" / "engines" / "eng.uci"
 
     us.reset_config("eng", engine_path="/fake/eng", config_path=str(config))
@@ -1372,9 +1402,13 @@ def test_reconcile_config_seeds_when_absent(monkeypatch, tmp_path):
     (or writes nothing) when the config is absent, so a repaired engine ends up
     with no profiles at all.
     """
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
+        ],
+    )
     config = tmp_path / "config" / "engines" / "eng.uci"
     assert not config.exists()
 
@@ -1406,9 +1440,13 @@ def test_reconcile_config_adds_missing_sections_and_preserves_edits(monkeypatch,
     again under fresh ids.
     """
     nets = _maia_net_paths(tmp_path, [1100, 1300, 1500])
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("WeightsFile", "string", "<autodiscover>"),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("WeightsFile", "string", "<autodiscover>"),
+        ],
+    )
     config = tmp_path / "config" / "engines" / "maia.uci"
     config.parent.mkdir(parents=True)
     # A partial seed: Threads hand-tuned to 2, Default points at a user-chosen
@@ -1421,8 +1459,9 @@ def test_reconcile_config_adds_missing_sections_and_preserves_edits(monkeypatch,
         encoding="utf-8",
     )
 
-    us.reconcile_config("maia", engine_path="/fake/lc0",
-                        config_path=str(config), engines_dir=str(tmp_path))
+    us.reconcile_config(
+        "maia", engine_path="/fake/lc0", config_path=str(config), engines_dir=str(tmp_path)
+    )
 
     raw = configparser.ConfigParser(interpolation=None)
     raw.optionxform = str
@@ -1452,14 +1491,19 @@ def test_reconcile_config_fills_empty_default_weightsfile(monkeypatch, tmp_path)
     it crashes lc0 at move time even though other ELO profiles work.
     """
     nets = _maia_net_paths(tmp_path, [1100, 1500, 1900])
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("WeightsFile", "string", "<autodiscover>"),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("WeightsFile", "string", "<autodiscover>"),
+        ],
+    )
     config = tmp_path / "maia.uci"
     config.write_text("[DEFAULT]\nThreads = 1\n\n[Default]\n\n", encoding="utf-8")
 
-    us.reconcile_config("maia", engine_path="/fake/lc0",
-                        config_path=str(config), engines_dir=str(tmp_path))
+    us.reconcile_config(
+        "maia", engine_path="/fake/lc0", config_path=str(config), engines_dir=str(tmp_path)
+    )
 
     raw = configparser.ConfigParser(interpolation=None)
     raw.optionxform = str
@@ -1467,9 +1511,7 @@ def test_reconcile_config_fills_empty_default_weightsfile(monkeypatch, tmp_path)
     # derive_sections picks the median net (of [1100,1500,1900]) for Default.
     assert raw.get("Default", "WeightsFile") == nets[1]
     seeded_nets = {
-        raw[section].get("WeightsFile")
-        for section in raw.sections()
-        if section != "Default"
+        raw[section].get("WeightsFile") for section in raw.sections() if section != "Default"
     }
     assert seeded_nets == set(nets)
 
@@ -1485,15 +1527,21 @@ def test_reconcile_config_is_noop_when_already_complete(monkeypatch, tmp_path):
     changes on every call even when the net set already matches.
     """
     _maia_net_paths(tmp_path, [1100, 1500])
-    monkeypatch.setattr(us, "probe_options", lambda path: [
-        FakeOption("WeightsFile", "string", "<autodiscover>"),
-    ])
+    monkeypatch.setattr(
+        us,
+        "probe_options",
+        lambda path: [
+            FakeOption("WeightsFile", "string", "<autodiscover>"),
+        ],
+    )
     config = tmp_path / "maia.uci"
-    us.reconcile_config("maia", engine_path="/fake/lc0",
-                        config_path=str(config), engines_dir=str(tmp_path))
+    us.reconcile_config(
+        "maia", engine_path="/fake/lc0", config_path=str(config), engines_dir=str(tmp_path)
+    )
     before = config.read_text(encoding="utf-8")
 
-    us.reconcile_config("maia", engine_path="/fake/lc0",
-                        config_path=str(config), engines_dir=str(tmp_path))
+    us.reconcile_config(
+        "maia", engine_path="/fake/lc0", config_path=str(config), engines_dir=str(tmp_path)
+    )
 
     assert config.read_text(encoding="utf-8") == before

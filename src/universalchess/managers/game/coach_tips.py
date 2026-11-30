@@ -39,7 +39,8 @@ _cache: Dict[Tuple[str, str, str, str, str, str, bool], str] = {}
 
 def _signature(config: CoachConfig) -> str:
     """Account/endpoint/model key so a config change re-generates rather than
-    serving a statement produced by a different provider or model."""
+    serving a statement produced by a different provider or model.
+    """
     return f"{config.provider}|{config.base_url}|{config.api_key}|{config.resolved_model()}"
 
 

@@ -42,7 +42,9 @@ def create_game_db_context_if_enabled(save_to_database: bool) -> Optional[GameDa
     sessionmaker = _get_sessionmaker()
 
     if create_engine is None or sessionmaker is None:
-        log.error("[GameDB] Deferred SQLAlchemy imports unavailable; database disabled for this session")
+        log.error(
+            "[GameDB] Deferred SQLAlchemy imports unavailable; database disabled for this session"
+        )
         return None
 
     # Configure SQLite with check_same_thread=False. Safe because we create and use the
@@ -104,6 +106,7 @@ def update_game_result(
 
     Returns:
         True if the record was found and updated, False otherwise.
+
     """
     if session is None or game_db_id < 0:
         return False
@@ -138,6 +141,7 @@ def clear_game_result(session, game_db_id: int) -> bool:
 
     Returns:
         True if the record was found and cleared, False otherwise.
+
     """
     if session is None or game_db_id < 0:
         return False
@@ -176,6 +180,7 @@ def reactivate_game_for_resume(session, game_db_id: int) -> bool:
     Returns:
         True when the game is resumable for continued play (any "*" result has
         been cleared to NULL), False when the game is missing or finished.
+
     """
     if session is None or game_db_id < 0:
         return False
@@ -219,12 +224,10 @@ def delete_last_move(session) -> bool:
 
 __all__ = [
     "GameDatabaseContext",
-    "create_game_db_context_if_enabled",
-    "close_game_db_context",
-    "update_game_result",
     "clear_game_result",
-    "reactivate_game_for_resume",
+    "close_game_db_context",
+    "create_game_db_context_if_enabled",
     "delete_last_move",
+    "reactivate_game_for_resume",
+    "update_game_result",
 ]
-
-

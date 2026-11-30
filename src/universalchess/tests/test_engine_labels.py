@@ -44,8 +44,9 @@ def test_reverse_hand_brain_shows_the_compatibility_score(monkeypatch):
 
     monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda name: 87.4)
 
-    assert engine_picker_label("stockfish", is_selected=False, show_compat=True) == \
-        "stockfish (87%)"
+    assert (
+        engine_picker_label("stockfish", is_selected=False, show_compat=True) == "stockfish (87%)"
+    )
     assert engine_picker_label("stockfish", is_selected=False, show_compat=False) == "stockfish"
 
 
@@ -87,6 +88,7 @@ def test_an_unprobeable_engine_falls_back_to_the_stored_section(monkeypatch):
     rung the engine may not have. How a regression manifests: the card shows a
     fabricated strength, or raises on the game thread while starting a game.
     """
+
     def refuse(name):
         raise uci_schema.EngineProbeError("no binary")
 

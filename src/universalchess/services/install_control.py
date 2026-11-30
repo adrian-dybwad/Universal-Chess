@@ -91,7 +91,7 @@ class InstallControlClient:
         self._send_request = send_request if send_request is not None else _broadcast_request
         self._reply_timeout_seconds = reply_timeout_seconds
         self._lock = threading.Lock()
-        self._pending: Dict[str, "_PendingRequest"] = {}
+        self._pending: Dict[str, _PendingRequest] = {}
 
     # -- actions ------------------------------------------------------------
     def install(self, engine: str, ref: Optional[str] = None) -> InstallActionResult:
@@ -134,10 +134,12 @@ class InstallControlClient:
         if pending is None:
             log.debug("Ignoring install reply for unknown request %r", request_id)
             return
-        pending.resolve(InstallActionResult(
-            accepted=bool(payload.get("accepted")),
-            message=str(payload.get("message") or ""),
-        ))
+        pending.resolve(
+            InstallActionResult(
+                accepted=bool(payload.get("accepted")),
+                message=str(payload.get("message") or ""),
+            )
+        )
 
     def timeout_for(self, action: str) -> float:
         """Seconds to wait for ``action``'s reply."""

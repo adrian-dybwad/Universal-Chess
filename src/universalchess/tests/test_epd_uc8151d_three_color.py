@@ -66,7 +66,7 @@ class _RecordingEpd:
         """First send_data2 payload following the given command (else None)."""
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind == "data2":
                         return nxt_value
                     if nxt_kind == "cmd":
@@ -76,7 +76,7 @@ class _RecordingEpd:
     def data_after(self, cmd):
         for i, (kind, value) in enumerate(self.ops):
             if kind == "cmd" and value == cmd:
-                for nxt_kind, nxt_value in self.ops[i + 1:]:
+                for nxt_kind, nxt_value in self.ops[i + 1 :]:
                     if nxt_kind in ("data", "data2"):
                         return nxt_value
                     if nxt_kind == "cmd":
@@ -106,7 +106,7 @@ class GetbufferRedTests(unittest.TestCase):
 
     def test_no_red_packs_all_set(self):
         # An all-not-red mask (255) must pack to all-0xFF (no red anywhere).
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
         buf = EPD(three_color=True).getbuffer_red(img)
         self.assertEqual(len(buf), BUFFER_LEN)
         self.assertTrue(all(b == 0xFF for b in buf))
@@ -114,14 +114,14 @@ class GetbufferRedTests(unittest.TestCase):
     def test_all_red_packs_all_clear(self):
         # An all-red mask (0) must pack to all-0x00 (every pixel red), matching
         # the black=0 packing polarity of the B/W plane.
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 0)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 0)
         buf = EPD(three_color=True).getbuffer_red(img)
         self.assertTrue(all(b == 0x00 for b in buf))
 
     def test_matches_shared_packer(self):
         # Red packing reuses the verified shared packer, so it must agree with it
         # byte-for-byte for an asymmetric mask (catches orientation drift).
-        img = Image.new('1', (EPD_WIDTH, EPD_HEIGHT), 255)
+        img = Image.new("1", (EPD_WIDTH, EPD_HEIGHT), 255)
         px = img.load()
         for i in range(min(EPD_WIDTH, EPD_HEIGHT)):
             px[i % EPD_WIDTH, i] = 0
@@ -136,8 +136,8 @@ class DisplayColorChannelTests(unittest.TestCase):
 
     def test_routes_channels_and_refreshes(self):
         rec = _RecordingEpd(three_color=True)
-        bw = [0x00] * BUFFER_LEN          # all black B/W
-        red = [0xFF] * BUFFER_LEN         # no red
+        bw = [0x00] * BUFFER_LEN  # all black B/W
+        red = [0xFF] * BUFFER_LEN  # no red
         rec.epd.display_color(bw, red)
         # B/W on 0x10, red on 0x13.
         self.assertEqual(rec.data2_after(0x10), bw)
@@ -214,7 +214,7 @@ class InitPanelSettingTests(unittest.TestCase):
         # Mono must keep the stock 0x1f (KW-BF, LUT from OTP B/W).
         rec, result = self._run_init(three_color=False)
         self.assertEqual(result, 0)
-        self.assertEqual(rec.data_after(0x00), 0x1f)
+        self.assertEqual(rec.data_after(0x00), 0x1F)
 
 
 if __name__ == "__main__":

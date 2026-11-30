@@ -44,9 +44,7 @@ def manager(tmp_path):
 def shared_store(tmp_path, monkeypatch):
     """Stand in for the install state the web process persists."""
     store = InstallStateStore(path=tmp_path / "engine_install_state.json")
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.INSTALL_STATE_STORE", store
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.INSTALL_STATE_STORE", store)
     return store
 
 
@@ -94,8 +92,7 @@ class TestActivityReportedFromTheWebProcess:
 class TestWhatIsRunningRightNow:
     """The question a freshly built status bar asks."""
 
-    def test_an_install_running_in_the_web_process_is_reported(self, manager,
-                                                               shared_store):
+    def test_an_install_running_in_the_web_process_is_reported(self, manager, shared_store):
         """An active install in the shared state names its engine.
 
         Why: the web process records what it is installing in the shared state
@@ -111,8 +108,7 @@ class TestWhatIsRunningRightNow:
 
         assert manager.active_install_engine() == OTHER_ENGINE
 
-    def test_a_finished_install_in_the_shared_state_is_not_reported(self, manager,
-                                                                    shared_store):
+    def test_a_finished_install_in_the_shared_state_is_not_reported(self, manager, shared_store):
         """A completed install in the shared state reports nothing running.
 
         Why: the state file outlives the install it describes -- it is kept so the
@@ -172,8 +168,9 @@ class TestTheIndicatorWidget:
 
         return build
 
-    def test_a_widget_built_during_an_install_starts_visible(self, manager,
-                                                             monkeypatch, widget_for):
+    def test_a_widget_built_during_an_install_starts_visible(
+        self, manager, monkeypatch, widget_for
+    ):
         """The icon is showing before any push arrives.
 
         Why: the status bar is rebuilt on every screen change, so the widget that
@@ -188,8 +185,7 @@ class TestTheIndicatorWidget:
 
         assert widget_for(manager).visible is True
 
-    def test_a_widget_built_on_an_idle_board_starts_hidden(self, manager,
-                                                           monkeypatch, widget_for):
+    def test_a_widget_built_on_an_idle_board_starts_hidden(self, manager, monkeypatch, widget_for):
         """With nothing installing the icon is absent.
 
         Why: the null case for the same lookup. The status bar is narrow and every
@@ -203,8 +199,7 @@ class TestTheIndicatorWidget:
 
         assert widget_for(manager).visible is False
 
-    def test_the_icon_goes_away_when_the_install_ends(self, manager, monkeypatch,
-                                                      widget_for):
+    def test_the_icon_goes_away_when_the_install_ends(self, manager, monkeypatch, widget_for):
         """A terminal push hides an icon that started visible.
 
         Why: seeding at construction must not outrank later events. A widget that
@@ -221,8 +216,7 @@ class TestTheIndicatorWidget:
 
         assert widget.visible is False
 
-    def test_the_icon_appears_on_a_push_for_an_idle_widget(self, manager,
-                                                           monkeypatch, widget_for):
+    def test_the_icon_appears_on_a_push_for_an_idle_widget(self, manager, monkeypatch, widget_for):
         """A widget that started hidden shows the icon when an install begins.
 
         Why: the ordinary case -- the board is sitting on a menu when someone

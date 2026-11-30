@@ -1,5 +1,4 @@
-"""
-Splash screen widget displayed on startup.
+"""Splash screen widget displayed on startup.
 
 Displays the knight logo with "UNIVERSAL" text below,
 and an updateable message at the bottom.
@@ -16,6 +15,7 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 
@@ -25,12 +25,13 @@ _knight_logo: Optional[Tuple[Image.Image, Image.Image]] = None
 
 def set_knight_logo(logo: Image.Image, mask: Image.Image) -> None:
     """Set the module-level knight logo and mask.
-    
+
     Called once at application startup to provide the logo.
-    
+
     Args:
         logo: PIL Image of the knight logo
         mask: PIL Image mask for transparency
+
     """
     global _knight_logo
     _knight_logo = (logo, mask)
@@ -38,20 +39,20 @@ def set_knight_logo(logo: Image.Image, mask: Image.Image) -> None:
 
 class SplashScreen(Widget):
     """Splash screen widget with knight logo and updateable centered message.
-    
+
     Displays the knight logo centered at the top, with "UNIVERSAL" text below,
     and a customizable message at the bottom.
-    
+
     The message can be updated after creation using set_message().
     Text is automatically centered horizontally using TextWidget with Justify.CENTER.
     Supports multi-line text with wrapping.
-    
+
     This is a modal widget - when present, only this widget is rendered.
     """
-    
+
     # SplashScreen is modal - when present, only it is rendered
     is_modal = True
-    
+
     # Layout configuration.
     #
     # The logo is the full knight piece, which is portrait (taller than wide), so
@@ -90,13 +91,20 @@ class SplashScreen(Widget):
     BATTERY_GAP = 4  # Between the last line of the message and the icon
     BATTERY_PERCENT_HEIGHT = 16  # The "88%" label under the icon
 
-    def __init__(self, update_callback, message: str = "Press [OK]", background_shade: int = 4,
-                 leave_room_for_status_bar: bool = True,
-                 logo: Image.Image = None, logo_mask: Image.Image = None,
-                 show_battery: bool = False, tagline: Optional[str] = None,
-                 dismissible: bool = False):
+    def __init__(
+        self,
+        update_callback,
+        message: str = "Press [OK]",
+        background_shade: int = 4,
+        leave_room_for_status_bar: bool = True,
+        logo: Image.Image = None,
+        logo_mask: Image.Image = None,
+        show_battery: bool = False,
+        tagline: Optional[str] = None,
+        dismissible: bool = False,
+    ):
         """Initialize splash screen widget.
-        
+
         Args:
             update_callback: Callback to trigger display updates. Must not be None.
             message: Initial message to display
@@ -114,6 +122,7 @@ class SplashScreen(Widget):
                 unblock ``wait_for_dismiss`` on any key. Used for error splashes
                 so the user can read the message instead of a non-selectable menu
                 row that cannot be dismissed.
+
         """
         if leave_room_for_status_bar:
             y_pos = STATUS_BAR_HEIGHT
@@ -126,7 +135,7 @@ class SplashScreen(Widget):
         self._show_battery = show_battery
         self._dismissible = dismissible
         self._dismissed = threading.Event()
-        
+
         # Use provided logo or module-level logo
         if logo is not None:
             self._logo = logo
@@ -137,17 +146,23 @@ class SplashScreen(Widget):
             log.error("No knight logo provided and none set at module level")
             self._logo = Image.new("1", (self.LOGO_MAX_WIDTH, self.LOGO_HEIGHT), 255)
             self._logo_mask = None
-        
+
         # Calculate text widget dimensions with margins for centering
         text_width = self.width - (self.TEXT_MARGIN * 2)
-        
+
         # Create child TextWidgets - they use parent's handler so parent controls updates
         self._universal_text = TextWidget(
-            x=0, y=0, width=self.width, height=28,
+            x=0,
+            y=0,
+            width=self.width,
+            height=28,
             update_callback=self._handle_child_update,
-            text="UNIVERSAL", font_size=24, justify=Justify.CENTER, transparent=True
+            text="UNIVERSAL",
+            font_size=24,
+            justify=Justify.CENTER,
+            transparent=True,
         )
-        
+
         # The byline is built first because it decides where the message starts:
         # when one is shown the message is pushed below it, leaving far less room.
         # Present on the boot/idle and shutdown screens; otherwise the message
@@ -155,10 +170,16 @@ class SplashScreen(Widget):
         self._tagline_text = None
         if tagline:
             self._tagline_text = TextWidget(
-                x=0, y=0, width=text_width, height=self.TAGLINE_HEIGHT,
+                x=0,
+                y=0,
+                width=text_width,
+                height=self.TAGLINE_HEIGHT,
                 update_callback=self._handle_child_update,
-                text=tagline, font_size=16, justify=Justify.CENTER,
-                transparent=True, overflow=Overflow.FIT
+                text=tagline,
+                font_size=16,
+                justify=Justify.CENTER,
+                transparent=True,
+                overflow=Overflow.FIT,
             )
             self._message_y = self.TAGLINE_Y + self.TAGLINE_HEIGHT
         else:
@@ -173,13 +194,17 @@ class SplashScreen(Widget):
         if dismissible:
             message_height -= self.DISMISS_RESERVE
         if show_battery:
-            message_height -= (self.BATTERY_GAP + self.BATTERY_H + 2
-                               + self.BATTERY_PERCENT_HEIGHT)
+            message_height -= self.BATTERY_GAP + self.BATTERY_H + 2 + self.BATTERY_PERCENT_HEIGHT
         self._text_widget = TextWidget(
-            x=0, y=0, width=text_width, height=max(1, message_height),
+            x=0,
+            y=0,
+            width=text_width,
+            height=max(1, message_height),
             update_callback=self._handle_child_update,
-            text=message, font_size=18, justify=Justify.CENTER,
-            overflow=Overflow.FIT
+            text=message,
+            font_size=18,
+            justify=Justify.CENTER,
+            overflow=Overflow.FIT,
         )
 
         self._instruction_text = None
@@ -187,19 +212,30 @@ class SplashScreen(Widget):
             from universalchess.i18n import t
 
             self._instruction_text = TextWidget(
-                x=0, y=0, width=self.width, height=self.INSTRUCTION_HEIGHT,
+                x=0,
+                y=0,
+                width=self.width,
+                height=self.INSTRUCTION_HEIGHT,
                 update_callback=self._handle_child_update,
                 text=t("about.press_any_button"),
-                font_size=12, justify=Justify.CENTER, transparent=True
+                font_size=12,
+                justify=Justify.CENTER,
+                transparent=True,
             )
 
         # Percentage label beneath the battery icon, only built when needed.
         self._battery_percent_text = None
         if self._show_battery:
             self._battery_percent_text = TextWidget(
-                x=0, y=0, width=self.width, height=self.BATTERY_PERCENT_HEIGHT,
+                x=0,
+                y=0,
+                width=self.width,
+                height=self.BATTERY_PERCENT_HEIGHT,
                 update_callback=self._handle_child_update,
-                text="", font_size=13, justify=Justify.CENTER, transparent=True
+                text="",
+                font_size=13,
+                justify=Justify.CENTER,
+                transparent=True,
             )
 
     @property
@@ -209,26 +245,26 @@ class SplashScreen(Widget):
         Resolved on each read rather than fixed at construction so it still
         tracks a message replaced later through ``set_message``.
         """
-        return (self._message_y + self._text_widget.used_height()
-                + self.BATTERY_GAP)
+        return self._message_y + self._text_widget.used_height() + self.BATTERY_GAP
 
     @property
     def _battery_percent_y(self) -> int:
         """Top of the percentage label, just below the icon."""
         return self._battery_y + self.BATTERY_H + 2
-    
+
     def _handle_child_update(self, full: bool = False, immediate: bool = False):
         """Handle update requests from child widgets by forwarding to parent callback."""
         return self._update_callback(full, immediate)
-    
+
     def set_message(self, message: str):
         """Update the splash screen message and trigger a re-render.
-        
+
         Only requests a display update if the message actually changes.
         Also logs the message prominently for startup visibility.
-        
+
         Args:
             message: New message to display (will be centered)
+
         """
         if message == self.message:
             return
@@ -236,22 +272,22 @@ class SplashScreen(Widget):
         # Update text widget without triggering its own update (we'll do one update)
         self._text_widget.text = message
         self._text_widget._invalidate_caches()
-        
+
         # Log prominently so startup messages are visible in logs
         log.info("=" * 60)
         log.info(f"[Startup] {message}")
         log.info("=" * 60)
-        
+
         self.invalidate_and_update()
-    
+
     def render(self, sprite: Image.Image) -> None:
         """Render the splash screen with knight logo, UNIVERSAL text, and message.
-        
+
         Uses TextWidget for all text rendering.
         """
         # Draw dithered background
         self.draw_background_on_sprite(sprite)
-        
+
         # Draw knight logo centered horizontally with transparency. The logo is
         # portrait, so center on its actual width rather than a fixed square.
         logo_x = (self.width - self._logo.width) // 2
@@ -259,7 +295,7 @@ class SplashScreen(Widget):
             sprite.paste(self._logo, (logo_x, self.LOGO_Y), self._logo_mask)
         else:
             sprite.paste(self._logo, (logo_x, self.LOGO_Y))
-        
+
         # Draw "UNIVERSAL" text directly onto the sprite
         self._universal_text.draw_on(sprite, 0, self.UNIVERSAL_Y)
 
@@ -271,9 +307,7 @@ class SplashScreen(Widget):
         self._text_widget.draw_on(sprite, self.TEXT_MARGIN, self._message_y)
 
         if self._instruction_text is not None:
-            self._instruction_text.draw_on(
-                sprite, 0, self.height - self.INSTRUCTION_HEIGHT
-            )
+            self._instruction_text.draw_on(sprite, 0, self.height - self.INSTRUCTION_HEIGHT)
 
         if self._show_battery:
             self._render_battery(sprite)
@@ -297,8 +331,15 @@ class SplashScreen(Widget):
         # reads as a battery, and show "--%" so the unknown state is explicit.
         icon_level = level if level is not None else 10
         battery_x = (self.width - self.BATTERY_W) // 2
-        render_battery(sprite, battery_x, self._battery_y,
-                       self.BATTERY_W, self.BATTERY_H, icon_level, charger_connected)
+        render_battery(
+            sprite,
+            battery_x,
+            self._battery_y,
+            self.BATTERY_W,
+            self.BATTERY_H,
+            icon_level,
+            charger_connected,
+        )
 
         if self._battery_percent_text is not None:
             self._battery_percent_text.text = "--%" if percent is None else f"{percent}%"
@@ -324,6 +365,7 @@ class SplashScreen(Widget):
 
         Returns:
             True if dismissed by a key, False if the idle window expired.
+
         """
         return self._dismissed.wait(timeout=timeout)
 
@@ -333,9 +375,13 @@ class SplashScreen(Widget):
         super().stop()
 
 
-def show_fullscreen_splash(manager, message: str, timeout: float = 5.0,
-                           show_battery: bool = False,
-                           tagline: Optional[str] = None) -> bool:
+def show_fullscreen_splash(
+    manager,
+    message: str,
+    timeout: float = 5.0,
+    show_battery: bool = False,
+    tagline: Optional[str] = None,
+) -> bool:
     """Render a full-screen modal splash on the given panel manager.
 
     Replaces whatever widgets are currently on the panel with a single
@@ -363,15 +409,20 @@ def show_fullscreen_splash(manager, message: str, timeout: float = 5.0,
     Returns:
         True if the splash was rendered, False if no manager was available or
         rendering failed.
+
     """
     if manager is None:
         return False
     try:
         manager.clear_widgets(addStatusBar=False)
         promise = manager.add_widget(
-            SplashScreen(manager.update, message=message,
-                         leave_room_for_status_bar=False,
-                         show_battery=show_battery, tagline=tagline)
+            SplashScreen(
+                manager.update,
+                message=message,
+                leave_room_for_status_bar=False,
+                show_battery=show_battery,
+                tagline=tagline,
+            )
         )
         if promise:
             promise.result(timeout=timeout)
@@ -408,6 +459,7 @@ def show_dismissible_splash(
     Returns:
         True if the splash was shown and the wait finished, False if there was
         no manager or rendering failed.
+
     """
     if manager is None:
         return False

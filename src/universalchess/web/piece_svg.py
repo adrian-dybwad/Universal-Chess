@@ -1,5 +1,4 @@
-"""
-Chess piece SVG generation utilities for the web UI.
+"""Chess piece SVG generation utilities for the web UI.
 
 This module provides a small, pure helper around `python-chess`'s SVG rendering
 so the web frontend can serve piece images without shipping a full PNG set.
@@ -20,6 +19,7 @@ if TYPE_CHECKING:
 
 try:
     import cairosvg
+
     CAIROSVG_AVAILABLE = True
 except ImportError:
     CAIROSVG_AVAILABLE = False
@@ -31,6 +31,7 @@ class PieceSvgOptions:
 
     Args:
         size: Pixel size for the generated SVG (square).
+
     """
 
     size: int = 80
@@ -38,12 +39,22 @@ class PieceSvgOptions:
 
 _PIECE_CODES = frozenset({"K", "Q", "R", "B", "N", "P"})
 _SVG_CACHE: dict[tuple[str, int], str] = {}
-_PIL_CACHE: dict[tuple[str, int], "PILImage.Image"] = {}
+_PIL_CACHE: dict[tuple[str, int], PILImage.Image] = {}
 
 # Mapping from FEN piece characters to chessboard.js piece codes
 _FEN_TO_PIECE_CODE: dict[str, str] = {
-    "K": "wK", "Q": "wQ", "R": "wR", "B": "wB", "N": "wN", "P": "wP",
-    "k": "bK", "q": "bQ", "r": "bR", "b": "bB", "n": "bN", "p": "bP",
+    "K": "wK",
+    "Q": "wQ",
+    "R": "wR",
+    "B": "wB",
+    "N": "wN",
+    "P": "wP",
+    "k": "bK",
+    "q": "bQ",
+    "r": "bR",
+    "b": "bB",
+    "n": "bN",
+    "p": "bP",
 }
 
 
@@ -60,8 +71,8 @@ def generate_piece_svg(piece_code: str, options: PieceSvgOptions | None = None) 
 
     Raises:
         ValueError: If the piece_code is invalid.
-    """
 
+    """
     if options is None:
         options = PieceSvgOptions()
 
@@ -90,9 +101,9 @@ def generate_piece_svg(piece_code: str, options: PieceSvgOptions | None = None) 
     return svg
 
 
-def generate_piece_image(piece_code: str, size: int = 120) -> "PILImage.Image":
+def generate_piece_image(piece_code: str, size: int = 120) -> PILImage.Image:
     """Generate a PIL Image for a chessboard.js piece code (e.g., 'wK', 'bQ').
-    
+
     Uses cairosvg to convert the SVG to PNG, then loads as PIL Image.
     Results are cached for performance.
 
@@ -107,15 +118,15 @@ def generate_piece_image(piece_code: str, size: int = 120) -> "PILImage.Image":
     Raises:
         ValueError: If the piece_code is invalid.
         RuntimeError: If cairosvg is not available.
+
     """
     if not CAIROSVG_AVAILABLE:
         raise RuntimeError(
-            "cairosvg is required for piece image generation. "
-            "Install with: pip install cairosvg"
+            "cairosvg is required for piece image generation. Install with: pip install cairosvg"
         )
-    
+
     from PIL import Image
-    
+
     cache_key = (piece_code, size)
     cached = _PIL_CACHE.get(cache_key)
     if cached is not None:
@@ -124,14 +135,14 @@ def generate_piece_image(piece_code: str, size: int = 120) -> "PILImage.Image":
     svg = generate_piece_svg(piece_code, PieceSvgOptions(size=size))
     png_data = cairosvg.svg2png(bytestring=svg.encode("utf-8"))
     image = Image.open(io.BytesIO(png_data)).convert("RGBA")
-    
+
     _PIL_CACHE[cache_key] = image
     return image
 
 
-def get_piece_images(size: int = 120) -> dict[str, "PILImage.Image"]:
+def get_piece_images(size: int = 120) -> dict[str, PILImage.Image]:
     """Get a dictionary of all piece images keyed by FEN piece character.
-    
+
     This returns a dictionary compatible with the video frame generation code,
     mapping FEN characters (r, b, n, q, k, p, R, B, N, Q, K, P) to PIL Images.
 
@@ -143,10 +154,9 @@ def get_piece_images(size: int = 120) -> dict[str, "PILImage.Image"]:
 
     Raises:
         RuntimeError: If cairosvg is not available.
+
     """
     return {
         fen_char: generate_piece_image(piece_code, size)
         for fen_char, piece_code in _FEN_TO_PIECE_CODE.items()
     }
-
-

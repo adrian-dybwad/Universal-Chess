@@ -35,7 +35,6 @@ def _make_widget():
 
     def update_cb(full=False, immediate=False):
         updates.append((full, immediate))
-        return None
 
     widget = AlertWidget(0, 144, 128, 40, update_cb, game_state=game_state)
     return widget, updates
@@ -59,7 +58,7 @@ def test_switch_queen_to_check_while_visible_invalidates_and_updates():
     assert widget._alert_type == AlertWidget.ALERT_QUEEN
 
     # Simulate the Manager having rendered and cached the QUEEN sprite.
-    widget._cached_sprite = Image.new('1', (widget.width, widget.height), 255)
+    widget._cached_sprite = Image.new("1", (widget.width, widget.height), 255)
     updates.clear()
 
     widget.show_check(False, 10, 4)
@@ -68,9 +67,7 @@ def test_switch_queen_to_check_while_visible_invalidates_and_updates():
     assert widget._cached_sprite is None, (
         "stale QUEEN sprite must be invalidated when switching to CHECK"
     )
-    assert len(updates) >= 1, (
-        "switching alert content while visible must request a display update"
-    )
+    assert len(updates) >= 1, "switching alert content while visible must request a display update"
 
 
 def test_switch_check_to_queen_while_visible_invalidates_and_updates():
@@ -83,7 +80,7 @@ def test_switch_check_to_queen_while_visible_invalidates_and_updates():
     widget, updates = _make_widget()
 
     widget.show_check(False, 10, 4)
-    widget._cached_sprite = Image.new('1', (widget.width, widget.height), 255)
+    widget._cached_sprite = Image.new("1", (widget.width, widget.height), 255)
     updates.clear()
 
     widget.show_queen_threat(False, 23, 5)
@@ -162,7 +159,6 @@ def _make_widget_for_state(state):
 
     def update_cb(full=False, immediate=False):
         updates.append((full, immediate))
-        return None
 
     widget = AlertWidget(0, 144, 128, 40, update_cb, game_state=state)
     return widget, updates

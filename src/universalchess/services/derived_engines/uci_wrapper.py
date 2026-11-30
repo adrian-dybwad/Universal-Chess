@@ -74,6 +74,7 @@ def run(
         out_stream: UCI response output (flushed per line).
         rng: RNG for randomised policies; injected for deterministic tests. A
             fresh :class:`random.Random` is created when omitted.
+
     """
     if rng is None:
         # Non-security RNG: it only varies which near-equal move Drawfish plays.
@@ -164,8 +165,8 @@ def _parse_setoption(args: List[str]) -> Tuple[Optional[str], Optional[str]]:
     value_index = args.index("value")
     if name_index > value_index:
         return None, None
-    name = " ".join(args[name_index + 1:value_index])
-    value = " ".join(args[value_index + 1:])
+    name = " ".join(args[name_index + 1 : value_index])
+    value = " ".join(args[value_index + 1 :])
     if not name or not value:
         return None, None
     return name, value
@@ -192,7 +193,7 @@ def _parse_position(args: List[str]) -> chess.Board:
         return chess.Board()
 
     if index < len(args) and args[index] == "moves":
-        for uci in args[index + 1:]:
+        for uci in args[index + 1 :]:
             board.push_uci(uci)
     return board
 

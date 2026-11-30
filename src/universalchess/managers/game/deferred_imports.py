@@ -41,7 +41,9 @@ def _load_deferred_imports():
         _deferred_linear_sum_assignment = _lsa
         log.debug("[GameManager] scipy loaded successfully")
     except Exception as e:
-        log.warning(f"[GameManager] scipy import failed (correction guidance will use fallback): {e}")
+        log.warning(
+            f"[GameManager] scipy import failed (correction guidance will use fallback): {e}"
+        )
 
     try:
         # Import database models (~1.5s)
@@ -83,6 +85,7 @@ def _wait_for_imports(timeout=30.0):
 
     Returns:
         True if imports ready, False if timed out
+
     """
     if _deferred_imports_ready.is_set():
         return True
@@ -127,12 +130,10 @@ def _get_create_engine():
 
 
 __all__ = [
-    "_get_models",
+    "_get_create_engine",
     "_get_linear_sum_assignment",
+    "_get_models",
     "_get_sessionmaker",
     "_get_sqlalchemy_func",
     "_get_sqlalchemy_select",
-    "_get_create_engine",
 ]
-
-

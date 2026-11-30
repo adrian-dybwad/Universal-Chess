@@ -116,8 +116,9 @@ def test_ble_connection_pauses_advertising_not_failed(engine, recorder):
     engine.advertisement_registered()
     engine.advertisement_registered()
     engine.advertisement_registered()
-    engine.client_connected(TRANSPORT_BLE, emulator="pegasus",
-                            peer={"address": "AA:BB", "name": "Phone"})
+    engine.client_connected(
+        TRANSPORT_BLE, emulator="pegasus", peer={"address": "AA:BB", "name": "Phone"}
+    )
 
     snap = recorder.last_payload
     assert snap["adv_state"] == ADV_PAUSED_CONNECTED
@@ -168,8 +169,9 @@ def test_client_connect_then_disconnect_clears_link(engine, recorder):
     # clears them. Each transition emits exactly one broadcast so the web view
     # updates once per event (not zero -> stale, not many -> churn).
     before = len(recorder.calls)
-    engine.client_connected(TRANSPORT_BLE, emulator="chessnut",
-                            peer={"address": "CC:DD", "name": "Tablet"})
+    engine.client_connected(
+        TRANSPORT_BLE, emulator="chessnut", peer={"address": "CC:DD", "name": "Tablet"}
+    )
     assert len(recorder.calls) == before + 1
     assert recorder.last_payload["emulator"] == "chessnut"
 

@@ -220,7 +220,6 @@ class TestPresentedDerClientContext:
         assert ctx.minimum_version == ssl.TLSVersion.TLSv1_2
 
 
-
 class TestClassifyPresented:
     @pytest.mark.parametrize(
         "presented,probe_der,expected",
@@ -259,7 +258,10 @@ class TestFetchPresentedDer:
             serialization.Encoding.DER
         )
 
-        assert fetch_presented_der(LOOPBACK, probe_port, timeout_seconds=CLIENT_TIMEOUT_SECONDS) == expected
+        assert (
+            fetch_presented_der(LOOPBACK, probe_port, timeout_seconds=CLIENT_TIMEOUT_SECONDS)
+            == expected
+        )
 
     def test_raises_when_nothing_listens(self):
         """With nothing on the port the check raises, so the caller reports unknown.

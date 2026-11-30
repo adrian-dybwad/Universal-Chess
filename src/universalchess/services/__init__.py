@@ -1,5 +1,4 @@
-"""
-Services module for long-lived singleton components.
+"""Services module for long-lived singleton components.
 
 Services manage application-level functionality that persists across UI state changes.
 They own threads and resources, using state objects (from the state/ module) for
@@ -15,9 +14,15 @@ from .chess_game import ChessGameService, get_chess_game_service
 from .system import SystemPollingService, get_system_service
 
 __all__ = [
-    'AnalysisService', 'get_analysis_service',
-    'ChromecastService', 'get_chromecast_service', 'write_epaper_jpg',
-    'ChessClockService', 'get_chess_clock_service',
-    'ChessGameService', 'get_chess_game_service',
-    'SystemPollingService', 'get_system_service',
+    "AnalysisService",
+    "ChessClockService",
+    "ChessGameService",
+    "ChromecastService",
+    "SystemPollingService",
+    "get_analysis_service",
+    "get_chess_clock_service",
+    "get_chess_game_service",
+    "get_chromecast_service",
+    "get_system_service",
+    "write_epaper_jpg",
 ]

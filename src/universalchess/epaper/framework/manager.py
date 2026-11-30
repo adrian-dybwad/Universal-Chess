@@ -1,6 +1,4 @@
-"""
-Main display manager coordinating widgets and refresh scheduling.
-"""
+"""Main display manager coordinating widgets and refresh scheduling."""
 
 import functools
 import threading
@@ -17,17 +15,20 @@ from .waveshare import epdconfig
 from ..status_bar import StatusBarWidget
 
 import logging
+
 log = logging.getLogger(__name__)
-#log.setLevel(logging.INFO)
+# log.setLevel(logging.INFO)
+
 
 class Manager:
     """Main coordinator for the ePaper framework.
-    
+
     Args:
         on_refresh: Optional callback invoked with the display image (PIL Image)
                     after each successful display update. Used for web dashboard mirroring.
+
     """
-    
+
     def __init__(self, on_refresh=None, epd=None, batch_updates: bool = True):
         # epd defaults to the UC8151D (V2) driver. The startup selector may
         # inject an alternate driver instance (e.g. the SSD1680 V1 fallback)
@@ -36,9 +37,9 @@ class Manager:
         # here so this coordinator and the scheduler stay free of settings I/O.
         self._epd = epd if epd is not None else EPD()
         self._framebuffer = FrameBuffer(self._epd.width, self._epd.height)
-        self._scheduler = Scheduler(self._framebuffer, self._epd,
-                                    on_display_updated=on_refresh,
-                                    batch_updates=batch_updates)
+        self._scheduler = Scheduler(
+            self._framebuffer, self._epd, on_display_updated=on_refresh, batch_updates=batch_updates
+        )
         self._widgets: List[Widget] = []
         # Modals displaced by a later modal (shutdown/inactivity countdown over a
         # waiting splash). Only one modal is visible; the previous one is parked
@@ -105,23 +106,23 @@ class Manager:
     def output_rotation(self) -> int:
         """Degrees logical content is rotated onto the panel."""
         return (int(epdconfig.ROTATION) + int(self._content_rotation)) % 360
-    
+
     def initialize(self) -> None:
         """Initialize the display hardware.
-        
+
         Initializes the e-paper hardware and scheduler. Does not set any background -
         callers should explicitly call set_background() if they want a dithered background.
         By default, the display will have a plain white background.
-        
+
         The status bar is not added by default during initialization.
         The caller is responsible for adding it when appropriate (e.g., when showing a menu).
-        
+
         Nothing is painted: the panel is left untouched until the first caller adds a
         widget, so boot shows the splash as its first frame rather than a blank screen.
         """
         if self._initialized:
             return
-        
+
         try:
             result = self._epd.init()
             if result != 0:
@@ -129,10 +130,10 @@ class Manager:
                     "e-Paper display init returned failure"
                 )
                 raise RuntimeError(detail)
-            
+
             self._scheduler.start()
             time.sleep(0.1)
-            
+
             self._initialized = True
             self.clear_widgets(addStatusBar=False)
 
@@ -151,7 +152,7 @@ class Manager:
         the user must read, a live driver change) check this.
         """
         return self._initialized
-    
+
     @property
     def epd(self):
         """The active EPD driver instance.
@@ -201,6 +202,7 @@ class Manager:
         already be the new glass, and a foreign command is the thing this swap
         exists to avoid. Reset inside the new init() is the shared wake.
         """
+
         def swap() -> bool:
             if epd.init() != 0:
                 return False
@@ -274,54 +276,57 @@ class Manager:
 
     def add_widget(self, widget: Widget) -> Future:
         """Add a widget on top of the display stack and paint the result.
-        
+
         If the widget has is_modal=True, it takes over the display and all other
         widgets are ignored until this widget is removed. An existing modal is
         parked (not stopped) and restored when this one is removed, so cancelling
         a countdown splash returns the waiting splash that was underneath.
-        
+
         The widget should call request_update() when it's ready to be displayed.
-        
+
         Args:
             widget: The widget to add
-        
+
         Returns:
             Future that completes when the display is updated
+
         """
         self._attach_widget(widget)
         return self.update(full=False)
-    
+
     def add_widget_at(self, widget: Widget, index: int) -> Future:
         """Add a widget at a specific position in the z-order stack and paint.
-        
+
         Widgets are rendered in order, so index 0 is at the bottom (rendered first,
         may be obscured by others) and higher indices are on top.
-        
+
         Args:
             widget: The widget to add
             index: Position in the stack. Clamped to valid range.
-        
+
         Returns:
             Future that completes when the display is updated
+
         """
         self._attach_widget(widget, index=index)
         return self.update(full=False)
-    
+
     def _attach_widget(self, widget: Widget, index: Optional[int] = None) -> None:
         """Register a widget in the stack WITHOUT painting the panel.
-        
+
         Split out from add_widget so a screen transition can compose its entire
         widget stack before any frame reaches the panel -- see clear_widgets, which
         must not paint the half-built screen it leaves behind.
-        
+
         If adding a modal widget when another modal is already present, the previous
         modal is parked (removed from the visible stack, not stopped) so that
         remove_widget can restore it. Only one modal is drawn.
-        
+
         Args:
             widget: The widget to register
             index: Position in the z-order stack (0 = bottom). Clamped to the valid
                    range. None appends the widget on top.
+
         """
         if widget.is_modal:
             for existing in self._widgets:
@@ -333,64 +338,72 @@ class Manager:
                     self._widgets.remove(existing)
                     self._parked_modals.append(existing)
                     break  # Only one modal is visible
-        
+
         # Pass scheduler and update callback to widget so it can trigger updates.
         # The callback is wrapped per widget so the widget's own refresh_priority
         # (and modal status) decides whether its updates refresh immediately or
         # defer to the clock/coalesced flush -- see _widget_update.
         widget.set_scheduler(self._scheduler)
         widget.set_update_callback(functools.partial(self._widget_update, widget))
-        
+
         if index is None:
             self._widgets.append(widget)
         else:
             self._widgets.insert(max(0, min(index, len(self._widgets))), widget)
-        
+
         if widget.is_modal:
-            log.debug(f"Manager._attach_widget() added modal widget {widget.__class__.__name__} at index {self._widgets.index(widget)}")
-    
+            log.debug(
+                f"Manager._attach_widget() added modal widget {widget.__class__.__name__} at index {self._widgets.index(widget)}"
+            )
+
     def set_background(self, shade: int = 0) -> None:
         """Set the background shade level using dithering.
-        
+
         Creates or updates a BackgroundWidget that renders a dithered pattern
         to simulate grayscale on the 1-bit display.
-        
+
         Args:
             shade: Grayscale level 0-16 (0=white, 8=50% gray, 16=black)
+
         """
         from ..background import BackgroundWidget
-        
+
         if self._background is None:
-            self._background = BackgroundWidget(self._epd.width, self._epd.height, self.update, shade)
+            self._background = BackgroundWidget(
+                self._epd.width, self._epd.height, self.update, shade
+            )
         else:
             self._background.set_shade(shade)
-    
+
     def clear_background(self) -> None:
         """Clear the background (revert to plain white)."""
         self._background = None
-    
+
     def remove_widget(self, widget: Widget) -> Future:
         """Remove a widget from the display.
 
         Removing a modal restores the modal it displaced, if any, so a cancelled
         countdown returns the splash that was showing before it.
-        
+
         Args:
             widget: The widget to remove
-            
+
         Returns:
             Future that completes when the display is updated, or None if widget not found
+
         """
         if widget in self._widgets:
             try:
                 widget.stop()
             except Exception as e:
                 log.debug(f"Error stopping widget {widget.__class__.__name__} during remove: {e}")
-            
+
             self._widgets.remove(widget)
-            
+
             if widget.is_modal:
-                log.debug(f"Manager.remove_widget() removed modal widget {widget.__class__.__name__}")
+                log.debug(
+                    f"Manager.remove_widget() removed modal widget {widget.__class__.__name__}"
+                )
                 if self._parked_modals:
                     restored = self._parked_modals.pop()
                     self._widgets.append(restored)
@@ -400,19 +413,18 @@ class Manager:
                     )
             else:
                 log.debug(f"Manager.remove_widget() removed {widget.__class__.__name__}")
-            
+
             return self.update(full=False)
-        else:
-            log.debug(f"Manager.remove_widget() widget {widget.__class__.__name__} not found")
-            return None
-    
+        log.debug(f"Manager.remove_widget() widget {widget.__class__.__name__} not found")
+        return None
+
     def clear_widgets(self, addStatusBar: bool = True) -> None:
         """Clear all widgets and background from the display, WITHOUT painting.
-        
+
         Stops all widget background threads, drops refresh requests queued by those
         widgets, clears the widget list, any parked modals, and the background, and
         optionally seeds the fresh screen with a status bar.
-        
+
         Deliberately paints nothing. This is the first half of a screen transition
         ("clear the old widgets, add the new ones") and the screen it leaves behind
         is empty by construction -- no caller ever wants that state shown. Painting
@@ -423,33 +435,38 @@ class Manager:
         usually drawn first: on the device the screen visibly blanked between the
         boot splash and the main menu, which reads as a fault. The caller's following
         add_widget paints one frame that already contains the new content.
-        
+
         Callers that want a dithered background should call set_background() after this.
         """
         log.debug(f"Manager.clear_widgets() called, clearing {len(self._widgets)} widgets")
-        
+
         # Clear pending refresh requests first to prevent stale updates
         # from widgets that are about to be removed
         self._scheduler.clear_pending()
-        
+
         # Stop all existing widgets before clearing to prevent background threads from continuing
         for widget in list(self._widgets) + list(self._parked_modals):
             try:
                 widget.stop()
             except Exception as e:
                 log.debug(f"Error stopping widget {widget.__class__.__name__} during clear: {e}")
-        
+
         self._widgets.clear()
         self._parked_modals.clear()
-        
+
         # Clear background to revert to plain white
         self._background = None
-        
+
         if addStatusBar:
             self._attach_widget(StatusBarWidget(0, 0, self.update))
-    
-    def update(self, full: bool = False, immediate: bool = False,
-               priority: bool = True, eager: bool = False) -> Future:
+
+    def update(
+        self,
+        full: bool = False,
+        immediate: bool = False,
+        priority: bool = True,
+        eager: bool = False,
+    ) -> Future:
         """Update the display with current widget states.
 
         If any widget has is_modal=True, only that widget is rendered.
@@ -484,6 +501,7 @@ class Manager:
         Returns:
             Future: completes when the refresh finishes (priority path), or a
             resolved placeholder for deferred/coalesced requests.
+
         """
         if full:
             log.debug("Manager.update() called with full=True (will cause flashing refresh)")
@@ -518,8 +536,7 @@ class Manager:
         future.set_result("deferred")
         return future
 
-    def _widget_update(self, widget: Widget, full: bool = False,
-                       immediate: bool = False) -> Future:
+    def _widget_update(self, widget: Widget, full: bool = False, immediate: bool = False) -> Future:
         """Per-widget update entry point installed by add_widget().
 
         Maps a widget's update request onto update()'s flags: a modal or a widget
@@ -534,8 +551,9 @@ class Manager:
         eager = bool(getattr(widget, "eager_refresh", False))
         return self.update(full, immediate, priority=priority, eager=eager)
 
-    def _render_now(self, full: bool = False, immediate: bool = False,
-                    clock_source: bool = False) -> Future:
+    def _render_now(
+        self, full: bool = False, immediate: bool = False, clock_source: bool = False
+    ) -> Future:
         """Render the whole widget stack and submit a refresh immediately.
 
         Folds any deferred dirty state into this render (a full-stack render
@@ -571,8 +589,7 @@ class Manager:
                     pending_full = self._pending_full
                     self._pending_full = False
                     # Replay off-stack to avoid deep recursion.
-                    self._scheduler.submit_deferred(
-                        lambda: self._render_now(pending_full))
+                    self._scheduler.submit_deferred(lambda: self._render_now(pending_full))
 
     def _flush_deferred(self) -> None:
         """Run the single coalesced flush for a burst of routine updates.
@@ -615,19 +632,21 @@ class Manager:
             needs_flush = (not enabled) and self._dirty
         if needs_flush:
             self._render_now(full=False, immediate=False)
-    
-    def _do_update(self, full: bool = False, immediate: bool = False,
-                   clock_source: bool = False) -> Future:
+
+    def _do_update(
+        self, full: bool = False, immediate: bool = False, clock_source: bool = False
+    ) -> Future:
         """Internal method that performs the actual update rendering.
-        
+
         This should only be called from update() with the re-entrancy guard held.
-        
+
         Args:
             full: If True, force a full refresh instead of partial refresh.
             immediate: If True, wake scheduler immediately to bypass batching delay.
             clock_source: True when this render is driven by the clock's tick
                 heartbeat, so the scheduler tags the frame as non-interrupting (it
                 must not abort an in-progress full/tri-color refresh).
+
         """
         # Get canvas and render background
         canvas = self._framebuffer.get_canvas()
@@ -637,29 +656,32 @@ class Manager:
         else:
             # Plain white background
             from PIL import ImageDraw
+
             draw = ImageDraw.Draw(canvas)
             draw.rectangle((0, 0, self._epd.width, self._epd.height), fill=255)
-        
+
         # Find if there's a modal widget
         modal_widget = None
         for widget in self._widgets:
             if widget.is_modal and widget.visible:
                 modal_widget = widget
                 break
-        
+
         # Draw all visible non-modal widgets in z-order (first = bottom, last = top)
         for widget in self._widgets:
             if not widget.visible:
                 continue
             if widget.is_modal:
                 continue  # Modal drawn last, on top
-            log.debug(f"Manager._do_update(): Rendering {widget.__class__.__name__} at ({widget.x}, {widget.y}) size {widget.width}x{widget.height}")
+            log.debug(
+                f"Manager._do_update(): Rendering {widget.__class__.__name__} at ({widget.x}, {widget.y}) size {widget.width}x{widget.height}"
+            )
             widget.draw_on(canvas, widget.x, widget.y)
-        
+
         # Draw modal widget last (on top of everything)
         if modal_widget:
             modal_widget.draw_on(canvas, modal_widget.x, modal_widget.y)
-        
+
         # CRITICAL: Capture snapshot of framebuffer state at this exact moment
         # This ensures each update request carries its own image state, so rapid
         # updates display all intermediate states, not just the final one
@@ -673,12 +695,18 @@ class Manager:
         # an all-white (no-red) plane is produced when no highlight is active.
         red_snapshot = self._render_red_snapshot(modal_widget) if self._is_three_color() else None
 
-        return self._present(snapshot, red_snapshot, full=full, immediate=immediate,
-                             clock_source=clock_source)
+        return self._present(
+            snapshot, red_snapshot, full=full, immediate=immediate, clock_source=clock_source
+        )
 
-    def _present(self, image: Image.Image, red_image: Optional[Image.Image],
-                 full: bool = False, immediate: bool = False,
-                 clock_source: bool = False) -> Future:
+    def _present(
+        self,
+        image: Image.Image,
+        red_image: Optional[Image.Image],
+        full: bool = False,
+        immediate: bool = False,
+        clock_source: bool = False,
+    ) -> Future:
         """Send a panel-oriented frame to the panel, or straight to the mirror.
 
         With a panel the scheduler refreshes it and then invokes ``on_refresh``.
@@ -688,8 +716,13 @@ class Manager:
         would have passed it, so the remote view matches what a panel shows.
         """
         if self._initialized:
-            return self._scheduler.submit(full=full, immediate=immediate, image=image,
-                                          red_image=red_image, clock_source=clock_source)
+            return self._scheduler.submit(
+                full=full,
+                immediate=immediate,
+                image=image,
+                red_image=red_image,
+                clock_source=clock_source,
+            )
         self._scheduler.emit_display_updated(image, red_image)
         future = Future()
         future.set_result("mirrored")
@@ -711,7 +744,7 @@ class Manager:
         a rotated snapshot matching the B/W snapshot so the driver can pack the
         two planes against identical geometry.
         """
-        red_canvas = Image.new('1', (self._framebuffer.width, self._framebuffer.height), 255)
+        red_canvas = Image.new("1", (self._framebuffer.width, self._framebuffer.height), 255)
 
         if modal_widget:
             modal_widget.draw_red_on(red_canvas, modal_widget.x, modal_widget.y)
@@ -725,7 +758,7 @@ class Manager:
         if rotation == 0:
             return red_canvas
         return red_canvas.rotate(-rotation, expand=False)
-    
+
     def display_frame(self, image: Image.Image, red_image: Image.Image = None) -> Future:
         """Render an externally-produced frame, bypassing the widget stack.
 
@@ -760,6 +793,7 @@ class Manager:
         Returns:
             The refresh ``Future`` from the scheduler, so callers can await paint;
             already resolved to "mirrored" on a board without a panel.
+
         """
         rotation = self.output_rotation()
         frame = image if rotation == 0 else image.rotate(-rotation, expand=False)
@@ -770,19 +804,20 @@ class Manager:
 
     def cleanup(self, for_shutdown: bool = False) -> None:
         """Clean up display resources.
-        
+
         Args:
             for_shutdown: If True, also puts display to sleep.
+
         """
         self.shutdown()
-    
+
     def shutdown(self) -> None:
         """Shutdown the display."""
         if self._shutting_down:
             return
-        
+
         self._shutting_down = True
-        
+
         try:
             # Stop all widgets to allow cleanup of background threads and resources
             for widget in list(self._widgets) + list(self._parked_modals):
@@ -791,9 +826,9 @@ class Manager:
                 except Exception as e:
                     log.debug(f"Error stopping widget {widget.__class__.__name__}: {e}")
             self._parked_modals.clear()
-            
+
             self._scheduler.stop()
-            
+
             # Clear display to white before sleeping to leave it in a known state
             # try:
             #     self._epd.Clear()
@@ -805,7 +840,7 @@ class Manager:
             #         self._epd.display(white_buf)
             #     except Exception:
             #         pass
-            
+
             self._epd.sleep()
         except Exception as e:
             log.error(f"Error during shutdown: {e}")

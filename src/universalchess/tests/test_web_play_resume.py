@@ -22,7 +22,7 @@ from universalchess.managers.game.move_persistence import (
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, same isolation as the Chess960 persistence tests."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -74,7 +74,11 @@ def test_website_board_move_is_what_resume_assumes(session):
     for a board the player is using.
     """
     game_db_id, committed = _persist(
-        session, is_first_move=True, game_db_id=-1, move="e2e4", web_play=True,
+        session,
+        is_first_move=True,
+        game_db_id=-1,
+        move="e2e4",
+        web_play=True,
     )
     assert committed is True
     game = session.get(session.models.Game, game_db_id)
@@ -82,7 +86,11 @@ def test_website_board_move_is_what_resume_assumes(session):
     assert resume_assumes_saved_position(game.web_play) is True
 
     _persist(
-        session, is_first_move=False, game_db_id=game_db_id, move="e7e5", web_play=False,
+        session,
+        is_first_move=False,
+        game_db_id=game_db_id,
+        move="e7e5",
+        web_play=False,
     )
     session.refresh(game)
     assert game.web_play is False
@@ -97,7 +105,11 @@ def test_physical_game_is_not_assumed(session):
     resume_assumes_saved_position is false.
     """
     game_db_id, _committed = _persist(
-        session, is_first_move=True, game_db_id=-1, move="d2d4", web_play=False,
+        session,
+        is_first_move=True,
+        game_db_id=-1,
+        move="d2d4",
+        web_play=False,
     )
     game = session.get(session.models.Game, game_db_id)
     assert game.web_play is False

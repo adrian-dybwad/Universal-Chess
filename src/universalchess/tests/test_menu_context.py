@@ -160,9 +160,7 @@ def test_next_restore_token_peeks_the_saved_child_at_current_depth(ctx):
     loop; returning non-None at the leaf would try to descend past the saved
     path and land on a stale/absent row.
     """
-    ctx.restore_from_path(
-        [("Settings", 0), ("connectivity", 0), ("bluetooth", 0)]
-    )
+    ctx.restore_from_path([("Settings", 0), ("connectivity", 0), ("bluetooth", 0)])
 
     # At the root (depth 0) the next level to descend into is "Settings".
     assert ctx.next_restore_token() == "Settings"

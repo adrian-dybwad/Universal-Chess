@@ -37,8 +37,9 @@ from universalchess.services.background_activity import (
 from universalchess.tests.webapp_fixture import make_test_client
 
 
-def _engine_status(active=True, display_name="Koivisto",
-                   message="Building Koivisto...", percent=42):
+def _engine_status(
+    active=True, display_name="Koivisto", message="Building Koivisto...", percent=42
+):
     """An engine-install status dict shaped like engine_install_state.status_dict."""
     return {
         "active": active,
@@ -68,8 +69,9 @@ def _idle_engine_status():
     }
 
 
-def _centaur_import_status(active=True, message="Installing 32-bit support...",
-                           percent=60, interrupted=False):
+def _centaur_import_status(
+    active=True, message="Installing 32-bit support...", percent=60, interrupted=False
+):
     """A Centaur-import status dict shaped like import_state.status_dict."""
     return {
         "active": active,
@@ -113,13 +115,15 @@ def test_active_engine_install_surfaces_one_row():
     # the headline label, the live stage message, and the server-computed
     # percent. A missing field here is what the banner would render blank.
     activities = build_activities(_engine_status(percent=42), make_progress(running=False))
-    assert activities == [{
-        "id": ACTIVITY_ENGINE_INSTALL,
-        "kind": KIND_ENGINE_INSTALL,
-        "label": "Installing Koivisto",
-        "message": "Building Koivisto...",
-        "percent": 42,
-    }]
+    assert activities == [
+        {
+            "id": ACTIVITY_ENGINE_INSTALL,
+            "kind": KIND_ENGINE_INSTALL,
+            "label": "Installing Koivisto",
+            "message": "Building Koivisto...",
+            "percent": 42,
+        }
+    ]
 
 
 def test_interrupted_install_is_not_surfaced():
@@ -138,16 +142,19 @@ def test_active_centaur_import_surfaces_one_row():
     # and the server-computed percent -- the whole point of this feature is that
     # the long post-upload install is visible, not a bar frozen at 100%.
     activities = build_activities(
-        _idle_engine_status(), make_progress(running=False),
+        _idle_engine_status(),
+        make_progress(running=False),
         _centaur_import_status(percent=60),
     )
-    assert activities == [{
-        "id": ACTIVITY_CENTAUR_IMPORT,
-        "kind": KIND_CENTAUR_IMPORT,
-        "label": "Importing original Centaur",
-        "message": "Installing 32-bit support...",
-        "percent": 60,
-    }]
+    assert activities == [
+        {
+            "id": ACTIVITY_CENTAUR_IMPORT,
+            "kind": KIND_CENTAUR_IMPORT,
+            "label": "Importing original Centaur",
+            "message": "Installing 32-bit support...",
+            "percent": 60,
+        }
+    ]
 
 
 def test_interrupted_centaur_import_is_not_surfaced():
@@ -185,13 +192,15 @@ def test_running_selfheal_surfaces_indeterminate_row():
     # percent here would render a fake determinate bar that never completes.
     progress = make_progress(running=True, phase=HEAL_BUILDING, started_at="2026-06-27T06:54:56Z")
     activities = build_activities(_idle_engine_status(), progress)
-    assert activities == [{
-        "id": ACTIVITY_BLUEZ_SELFHEAL,
-        "kind": KIND_BLUEZ_SELFHEAL,
-        "label": "Building Bluetooth fix (up to 45 min)...",
-        "message": None,
-        "percent": None,
-    }]
+    assert activities == [
+        {
+            "id": ACTIVITY_BLUEZ_SELFHEAL,
+            "kind": KIND_BLUEZ_SELFHEAL,
+            "label": "Building Bluetooth fix (up to 45 min)...",
+            "message": None,
+            "percent": None,
+        }
+    ]
 
 
 def test_idle_selfheal_is_not_surfaced():
@@ -216,11 +225,11 @@ def test_both_active_keep_fixed_order():
         (0, 0),
         (42, 42),
         (100, 100),
-        (150, 100),     # over-range clamps to the ceiling, not passed through
-        (-5, 0),        # under-range clamps to the floor
-        (None, None),   # missing percent -> indeterminate
-        ("oops", None), # non-numeric must not become 0
-        (True, None),   # bool must not be read as 1 (it is not a real percent)
+        (150, 100),  # over-range clamps to the ceiling, not passed through
+        (-5, 0),  # under-range clamps to the floor
+        (None, None),  # missing percent -> indeterminate
+        ("oops", None),  # non-numeric must not become 0
+        (True, None),  # bool must not be read as 1 (it is not a real percent)
     ],
 )
 def test_percent_is_coerced_to_usable_value(raw_percent, expected):
@@ -256,7 +265,8 @@ def webapp():
     pytest.importorskip("sqlalchemy")
     from PIL import Image
 
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
+
     uri.get_database_uri = lambda: "sqlite:///:memory:"
     orig_open = Image.open
     Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))

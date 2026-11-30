@@ -48,7 +48,6 @@ def _rows(**kwargs):
 
 
 class TestMainMenuPlayResumeLabel:
-
     def test_no_game_shows_play(self):
         """With no game in progress the top row reads PLAY and keys "Universal".
 
@@ -72,7 +71,6 @@ class TestMainMenuPlayResumeLabel:
 
 
 class TestMainMenuCentaurVisibility:
-
     def test_centaur_shown_when_available(self):
         """Centaur appears when the Centaur software is present.
 
@@ -98,7 +96,6 @@ class TestMainMenuCentaurVisibility:
 
 
 class TestMainMenuLichessVisibility:
-
     def test_lichess_shown_when_an_account_exists(self):
         """Lichess appears on the root menu when a credential is saved.
 

@@ -90,7 +90,8 @@ def test_existing_position_fields_are_preserved():
     their SAN, so losing either breaks the move list and board navigation.
     """
     annotated = annotate_positions_with_analysis(
-        _positions(), lambda fen: PositionAnalysis(fen, 5, None, "a2a3"))
+        _positions(), lambda fen: PositionAnalysis(fen, 5, None, "a2a3")
+    )
 
     assert [p["fen"] for p in annotated] == [START, AFTER_E4, AFTER_E5]
     assert [p["san"] for p in annotated] == [None, "e4", "e5"]
@@ -107,8 +108,7 @@ def test_annotation_does_not_mutate_the_input():
     """
     positions = _positions()
 
-    annotate_positions_with_analysis(
-        positions, lambda fen: PositionAnalysis(fen, 5, None, "a2a3"))
+    annotate_positions_with_analysis(positions, lambda fen: PositionAnalysis(fen, 5, None, "a2a3"))
 
     assert positions == _positions()
 
@@ -121,7 +121,8 @@ def test_mate_is_annotated_with_the_shared_sentinel():
     """
     annotated = annotate_positions_with_analysis(
         [{"fen": AFTER_E4, "san": "e4", "uci": "e2e4"}],
-        lambda fen: PositionAnalysis(fen, None, 2, "d1h5"))
+        lambda fen: PositionAnalysis(fen, None, 2, "d1h5"),
+    )
 
     assert annotated[0]["eval"] == MATE_SCORE_CP
 
@@ -147,10 +148,12 @@ def test_restored_results_are_addressable_immediately():
     reset_analysis()
     service = AnalysisService()
 
-    service.restore_position_results([
-        (AFTER_E4, 30, "e7e5"),
-        (AFTER_E5, None, None),
-    ])
+    service.restore_position_results(
+        [
+            (AFTER_E4, 30, "e7e5"),
+            (AFTER_E5, None, None),
+        ]
+    )
 
     assert service.get_position_analysis(AFTER_E4).score_cp == 30
     assert service.get_position_analysis(AFTER_E4).best_move == "e7e5"

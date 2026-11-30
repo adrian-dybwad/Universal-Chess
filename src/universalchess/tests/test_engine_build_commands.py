@@ -59,10 +59,15 @@ class TestMaiaProgressReporting:
         # build and fires when this sourced shell exits, printing its own log lines;
         # leaving it armed would mix that output into the progress being asserted.
         result = subprocess.run(  # noqa: S603  # nosec B603  # runs the repo's own script through a resolved interpreter, with no external input
-            ["/bin/bash", "-c",
-             f'source "{script}"; trap - EXIT; '
-             f"report_build_progress {completed} {total}"],
-            capture_output=True, text=True, timeout=30, check=False,
+            [
+                "/bin/bash",
+                "-c",
+                f'source "{script}"; trap - EXIT; report_build_progress {completed} {total}',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
         assert result.returncode == 0, result.stderr
         return result.stdout
@@ -83,9 +88,7 @@ class TestMaiaProgressReporting:
         """
         reader = BuildReportReader()
         recognised = [
-            reader.read_line(line)
-            for line in self._emit(130, 259).splitlines()
-            if line.strip()
+            reader.read_line(line) for line in self._emit(130, 259).splitlines() if line.strip()
         ]
 
         assert any(recognised), "no line the reader recognised"
@@ -138,19 +141,27 @@ class TestMaiaProgressReporting:
         """
         script = SCRIPTS_DIR / "build-maia.sh"
         return subprocess.run(  # noqa: S603  # nosec B603  # runs the repo's own script through a resolved interpreter, with no external input
-            ["/bin/bash", "-c",
-             f'source "{script}"; trap - EXIT; '
-             f'uname() {{ echo "{arch}"; }}; {snippet}'],
-            capture_output=True, text=True, timeout=30, check=False,
+            [
+                "/bin/bash",
+                "-c",
+                f'source "{script}"; trap - EXIT; uname() {{ echo "{arch}"; }}; {snippet}',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
 
-    @pytest.mark.parametrize(("arch", "expected"), [
-        ("armv6l", True),
-        ("armv7l", True),
-        ("aarch64", True),
-        ("x86_64", True),
-        ("riscv64", False),
-    ])
+    @pytest.mark.parametrize(
+        ("arch", "expected"),
+        [
+            ("armv6l", True),
+            ("armv7l", True),
+            ("aarch64", True),
+            ("x86_64", True),
+            ("riscv64", False),
+        ],
+    )
     def test_architecture_gate_accepts_the_boards_this_project_targets(self, arch, expected):
         """ARMv6 must pass the gate, since Maia is offered on those boards.
 
@@ -167,11 +178,14 @@ class TestMaiaProgressReporting:
 
         assert (result.returncode == 0) is expected, result.stdout + result.stderr
 
-    @pytest.mark.parametrize(("arch", "targets_armv6"), [
-        ("armv6l", True),
-        ("armv7l", False),
-        ("aarch64", False),
-    ])
+    @pytest.mark.parametrize(
+        ("arch", "targets_armv6"),
+        [
+            ("armv6l", True),
+            ("armv7l", False),
+            ("aarch64", False),
+        ],
+    )
     def test_clang_is_aimed_at_the_actual_cpu_on_armv6(self, arch, targets_armv6):
         """On ARMv6 the compiler must be told to target ARMv6.
 
@@ -199,11 +213,14 @@ class TestMaiaProgressReporting:
             )
             assert targeted is targets_armv6, f"{option} on {arch}: {result.stdout!r}"
 
-    @pytest.mark.parametrize(("arch", "neon_disabled"), [
-        ("armv6l", True),
-        ("armv7l", False),
-        ("aarch64", False),
-    ])
+    @pytest.mark.parametrize(
+        ("arch", "neon_disabled"),
+        [
+            ("armv6l", True),
+            ("armv7l", False),
+            ("aarch64", False),
+        ],
+    )
     def test_neon_is_disabled_only_where_the_cpu_lacks_it(self, arch, neon_disabled):
         """ARMv6 must build without NEON; every other ARM must keep it.
 
@@ -225,11 +242,14 @@ class TestMaiaProgressReporting:
         assert result.returncode == 0, result.stderr
         assert ("-Dneon=false" in result.stdout) is neon_disabled
 
-    @pytest.mark.parametrize(("arch", "lto_disabled"), [
-        ("armv6l", True),
-        ("armv7l", True),
-        ("aarch64", False),
-    ])
+    @pytest.mark.parametrize(
+        ("arch", "lto_disabled"),
+        [
+            ("armv6l", True),
+            ("armv7l", True),
+            ("aarch64", False),
+        ],
+    )
     def test_lto_stays_disabled_on_every_32_bit_arm(self, arch, lto_disabled):
         """The existing 32-bit LTO workaround must still cover ARMv6.
 
@@ -638,9 +658,7 @@ class TestSourceInstallOwnership:
             for line in source.splitlines()
             if "chown" in line and not line.strip().startswith("#")
         ]
-        assert offenders == [], (
-            f"engine install must not change ownership via sudo: {offenders}"
-        )
+        assert offenders == [], f"engine install must not change ownership via sudo: {offenders}"
 
 
 class TestMaiaBuildCommand:
@@ -695,9 +713,7 @@ class TestMaiaBuildCommand:
 
         assert script_packages, "build-maia.sh declares no REQUIRED_PACKAGES"
         missing = script_packages - declared
-        assert not missing, (
-            f"build-maia.sh needs packages Maia does not declare: {sorted(missing)}"
-        )
+        assert not missing, f"build-maia.sh needs packages Maia does not declare: {sorted(missing)}"
 
     def test_build_script_does_not_install_packages_itself(self):
         """build-maia.sh must not run apt.
@@ -712,7 +728,8 @@ class TestMaiaBuildCommand:
         provisioning if the failure is tolerated.
         """
         commands = [
-            line for line in (SCRIPTS_DIR / "build-maia.sh").read_text().splitlines()
+            line
+            for line in (SCRIPTS_DIR / "build-maia.sh").read_text().splitlines()
             if not line.lstrip().startswith("#")
         ]
         offenders = [line.strip() for line in commands if "apt-get " in line]
@@ -755,7 +772,7 @@ class TestMaiaBuildCommand:
         descendant of the package dir that gets deployed.
         """
         package_dir = Path(engine_manager_module.__file__).resolve().parent.parent
-        assert SCRIPTS_DIR == package_dir / "scripts"
+        assert package_dir / "scripts" == SCRIPTS_DIR
         script_path = SCRIPTS_DIR / "build-maia.sh"
         assert package_dir in script_path.parents
 
@@ -941,7 +958,8 @@ class TestRecklessBuildCommand:
         propagation and the on-device build cannot find cargo.
         """
         combined = [
-            cmd for cmd in ENGINES["reckless"].build_commands
+            cmd
+            for cmd in ENGINES["reckless"].build_commands
             if "sh.rustup.rs" in cmd and "cargo rustc" in cmd
         ]
         assert len(combined) == 1, (
@@ -1158,6 +1176,7 @@ class TestCentralizedParallelism:
         or returned 0, the default parallelism path would crash or clamp to 1 on
         the dev box. Simulated by pointing the open at a missing file.
         """
+
         def _boom(*_a, **_k):
             raise FileNotFoundError("/proc/meminfo")
 

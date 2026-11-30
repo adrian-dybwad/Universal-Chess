@@ -147,28 +147,35 @@ class PanelCatalogTests(unittest.TestCase):
         # Each purchased module is a choice, and Automatic remains so a Centaur
         # panel is unchanged. A missing key drops that glass from the dropdown.
         keys = [panel.key for panel in panels.all_panels()]
-        self.assertEqual(keys, [
-            "auto",
-            "gdew029i6fd",
-            "gdey029t94",
-            "gdey029z95",
-            "gdey029t71h",
-            "gdey029f51h",
-            "gdey029f52",
-        ])
+        self.assertEqual(
+            keys,
+            [
+                "auto",
+                "gdew029i6fd",
+                "gdey029t94",
+                "gdey029z95",
+                "gdey029t71h",
+                "gdey029f51h",
+                "gdey029f52",
+            ],
+        )
 
     def test_native_sizes_and_partial_flags(self):
         # 168x384 is the driver orientation (short side first), matching the
         # 128x296 chess frame. Marketing copy says 384x168. Swapping the axes
         # scales the board onto the wrong edge.
         self.assertEqual(
-            (panels.get_model("gdey029t71h").native_width,
-             panels.get_model("gdey029t71h").native_height),
+            (
+                panels.get_model("gdey029t71h").native_width,
+                panels.get_model("gdey029t71h").native_height,
+            ),
             (168, 384),
         )
         self.assertEqual(
-            (panels.get_model("gdey029f51h").native_width,
-             panels.get_model("gdey029f51h").native_height),
+            (
+                panels.get_model("gdey029f51h").native_width,
+                panels.get_model("gdey029f51h").native_height,
+            ),
             (168, 384),
         )
         self.assertFalse(panels.get_model("gdey029f51h").supports_partial)
@@ -176,7 +183,8 @@ class PanelCatalogTests(unittest.TestCase):
         self.assertTrue(panels.get_model("gdey029t94").supports_partial)
         self.assertEqual(panels.get_model("gdey029t94").pinned_profile, "gdey029t94")
         self.assertEqual(
-            panels.get_model("gdew029i6fd").pinned_profile, "uc8151d_gdew029i6fd",
+            panels.get_model("gdew029i6fd").pinned_profile,
+            "uc8151d_gdew029i6fd",
         )
 
     def test_unknown_key_is_automatic(self):
@@ -363,15 +371,21 @@ class Ssd1685Tests(unittest.TestCase):
         # Fast full: bypass-red 0x40, temperature 0x6E 0x00, load 0x91, then
         # after the delay activation 0xC7. Dropping the temperature load runs
         # the slow OTP path.
-        self.assertEqual(ssd1685.full_update_pairs()[:3], (
-            (0x21, (0x40, 0x00)),
-            (0x1A, (0x6E, 0x00)),
-            (0x22, (0x91,)),
-        ))
-        self.assertEqual(ssd1685.full_update_activation_pairs(), (
-            (0x22, (0xC7,)),
-            (0x20, ()),
-        ))
+        self.assertEqual(
+            ssd1685.full_update_pairs()[:3],
+            (
+                (0x21, (0x40, 0x00)),
+                (0x1A, (0x6E, 0x00)),
+                (0x22, (0x91,)),
+            ),
+        )
+        self.assertEqual(
+            ssd1685.full_update_activation_pairs(),
+            (
+                (0x22, (0xC7,)),
+                (0x20, ()),
+            ),
+        )
         self.assertEqual(ssd1685.partial_update_pairs()[1], (0x22, (0xDC,)))
 
     def test_gate_count_is_383(self):
@@ -435,6 +449,7 @@ class ExplicitPanelBootTests(unittest.TestCase):
         # only constructor, and a failed init must not try the other driver.
         # The board then runs headless on the Manager whose init failed.
         from unittest.mock import patch
+
         built = []
         panel_built = []
         dead_panel = MagicMock(name="dead_panel_manager")
@@ -447,17 +462,20 @@ class ExplicitPanelBootTests(unittest.TestCase):
             panel_built.append(model.key)
             return MagicMock()
 
-        with patch.object(display_settings, "read_panel_key", return_value="gdey029f52"), \
-                patch.object(display_boot, "read_waveform_profile_key", return_value=""), \
-                patch.object(display_boot, "read_flag", return_value=False), \
-                patch.object(display_boot, "build_epd", side_effect=_build_epd), \
-                patch.object(display_boot, "build_panel_epd", side_effect=_build_panel), \
-                patch.object(
-                    display_boot, "attempt_display_init",
-                    return_value=(dead_panel, DisplayAttempt(ok=False, error="busy")),
-                ), \
-                patch.object(display_boot, "_log_display_event"), \
-                patch("universalchess.board.hardware_info.write_display_status"):
+        with (
+            patch.object(display_settings, "read_panel_key", return_value="gdey029f52"),
+            patch.object(display_boot, "read_waveform_profile_key", return_value=""),
+            patch.object(display_boot, "read_flag", return_value=False),
+            patch.object(display_boot, "build_epd", side_effect=_build_epd),
+            patch.object(display_boot, "build_panel_epd", side_effect=_build_panel),
+            patch.object(
+                display_boot,
+                "attempt_display_init",
+                return_value=(dead_panel, DisplayAttempt(ok=False, error="busy")),
+            ),
+            patch.object(display_boot, "_log_display_event"),
+            patch("universalchess.board.hardware_info.write_display_status"),
+        ):
             manager, splash = display_boot.init_display()
         self.assertIs(manager, dead_panel)
         self.assertIsNone(splash)
@@ -490,11 +508,14 @@ class SlowPanelSchedulerTests(unittest.TestCase):
         scheduler = Scheduler(MagicMock(), _Epd(), batch_updates=False)
         image = Image.new("1", (128, 296), 1)
         from concurrent.futures import Future
+
         first, second = Future(), Future()
-        scheduler._process_batch([
-            (False, first, image, None, False),
-            (False, second, image, None, False),
-        ])
+        scheduler._process_batch(
+            [
+                (False, first, image, None, False),
+                (False, second, image, None, False),
+            ]
+        )
         self.assertEqual(calls, ["display"])
         self.assertEqual(first.result(), "coalesced")
         self.assertEqual(second.result(), "full")
@@ -540,7 +561,9 @@ class Gdew029I6fdGrayTests(unittest.TestCase):
         self.assertTrue(epd.supports_partial)
         self.assertFalse(epd.three_color)
         other = display_boot.build_panel_epd(
-            panels.get_model("gdey029t94"), "gdey029t94", False,
+            panels.get_model("gdey029t94"),
+            "gdey029t94",
+            False,
         )
         self.assertFalse(other.partial_only_supported)
         self.assertFalse(other.partial_only)
@@ -565,7 +588,10 @@ class Gdew029I6fdGrayTests(unittest.TestCase):
         self.assertFalse(off.partial_only)
         self.assertEqual(off.gray_levels, 4)
         other = display_boot.build_panel_epd(
-            panels.get_model("gdey029t94"), "gdey029t94", False, True,
+            panels.get_model("gdey029t94"),
+            "gdey029t94",
+            False,
+            True,
         )
         self.assertFalse(other.partial_only)
         self.assertEqual(other.gray_levels, 1)
@@ -870,7 +896,9 @@ class PanelWaveformChoiceTests(unittest.TestCase):
         for panel_key, stored_key, expected in cases:
             with self.subTest(panel=panel_key, stored=stored_key):
                 epd = display_boot.build_panel_epd(
-                    panels.get_model(panel_key), stored_key, False,
+                    panels.get_model(panel_key),
+                    stored_key,
+                    False,
                 )
                 self.assertEqual(epd.profile.key, expected)
 
@@ -882,7 +910,9 @@ class PanelWaveformChoiceTests(unittest.TestCase):
         for stored_key in ("gdey029t94", "gdey029z95"):
             with self.subTest(stored=stored_key):
                 _epd, profile = display_boot.build_epd(
-                    panels.CONTROLLER_SSD1680, stored_key, False,
+                    panels.CONTROLLER_SSD1680,
+                    stored_key,
+                    False,
                 )
                 self.assertEqual(profile.key, "gdem029t94")
 
@@ -913,23 +943,24 @@ class FourColorRefreshTests(unittest.TestCase):
                 epdconfig_module_init = epdconfig.module_init
                 epdconfig.module_init = MagicMock(return_value=0)
                 try:
-                    trace = _commands_of(epd, lambda: (
-                        epd.init(),
-                        epd.display([0xFF] * LOGICAL_BYTES),
-                        epd.display([0x00] * LOGICAL_BYTES),
-                    ))
+                    trace = _commands_of(
+                        epd,
+                        lambda: (
+                            epd.init(),
+                            epd.display([0xFF] * LOGICAL_BYTES),
+                            epd.display([0x00] * LOGICAL_BYTES),
+                        ),
+                    )
                 finally:
                     epdconfig.module_init = epdconfig_module_init
-                register_block = [
-                    command for phase in spec.phases for command, _data in phase
-                ]
+                register_block = [command for phase in spec.phases for command, _data in phase]
                 without_power_on = [c for c in register_block if c != POWER_ON]
                 commands = [command for command, _data in trace]
                 data_writes = [i for i, command in enumerate(commands) if command == 0x10]
                 self.assertEqual(len(data_writes), 2)
-                init_part = commands[:len(register_block)]
-                first_frame = commands[len(register_block):data_writes[0]]
-                second_frame = commands[data_writes[0] + 1:data_writes[1]]
+                init_part = commands[: len(register_block)]
+                first_frame = commands[len(register_block) : data_writes[0]]
+                second_frame = commands[data_writes[0] + 1 : data_writes[1]]
                 self.assertEqual(init_part, register_block)
                 self.assertEqual(first_frame, [])
                 refresh = [command for command, _data in spec.refresh_pairs]
@@ -939,8 +970,11 @@ class FourColorRefreshTests(unittest.TestCase):
 
 # Attributes the scheduler, manager and board read from whichever driver is live.
 DRIVER_CAPABILITIES = (
-    "PANEL_KEY", "supports_partial", "gray_levels",
-    "partial_only_supported", "partial_only",
+    "PANEL_KEY",
+    "supports_partial",
+    "gray_levels",
+    "partial_only_supported",
+    "partial_only",
 )
 
 
@@ -964,9 +998,13 @@ class DriverCapabilityTests(unittest.TestCase):
                 epd, _profile = display_boot.build_epd(controller, "", False)
                 self.assertEqual(
                     {name: getattr(epd, name) for name in DRIVER_CAPABILITIES},
-                    {"PANEL_KEY": panels.PANEL_AUTO, "supports_partial": True,
-                     "gray_levels": 1, "partial_only_supported": False,
-                     "partial_only": False},
+                    {
+                        "PANEL_KEY": panels.PANEL_AUTO,
+                        "supports_partial": True,
+                        "gray_levels": 1,
+                        "partial_only_supported": False,
+                        "partial_only": False,
+                    },
                 )
 
     def test_replacement_drivers_report_their_panel_model(self):
@@ -977,10 +1015,13 @@ class DriverCapabilityTests(unittest.TestCase):
                 epd = display_boot.build_panel_epd(model, "", False)
                 self.assertEqual(
                     {name: getattr(epd, name) for name in DRIVER_CAPABILITIES},
-                    {"PANEL_KEY": model.key, "supports_partial": model.supports_partial,
-                     "gray_levels": model.gray_levels,
-                     "partial_only_supported": model.partial_only_supported,
-                     "partial_only": False},
+                    {
+                        "PANEL_KEY": model.key,
+                        "supports_partial": model.supports_partial,
+                        "gray_levels": model.gray_levels,
+                        "partial_only_supported": model.partial_only_supported,
+                        "partial_only": False,
+                    },
                 )
 
     def test_i6fd_driver_restores_its_gray_after_partial_only(self):
@@ -1044,17 +1085,24 @@ class ExplicitPanelProbeLogTests(unittest.TestCase):
 
         model = panels.get_model("gdey029t94")
         failed = ds.DisplayOutcome(
-            initialized=False, busy_timeout=True, active_controller=None, error="busy",
+            initialized=False,
+            busy_timeout=True,
+            active_controller=None,
+            error="busy",
         )
         ok = ds.DisplayOutcome(
-            initialized=True, busy_timeout=False,
-            active_controller=model.controller, error=None,
+            initialized=True,
+            busy_timeout=False,
+            active_controller=model.controller,
+            error=None,
         )
         cases = (
-            (failed, DisplayAttempt(ok=False, busy_timeout=True, error="busy"),
-             ("error", "E-paper init failed (GDEY029T94 (SSD1680)): busy")),
-            (ok, DisplayAttempt(ok=True),
-             ("info", "E-paper panel detected: GDEY029T94 (SSD1680)")),
+            (
+                failed,
+                DisplayAttempt(ok=False, busy_timeout=True, error="busy"),
+                ("error", "E-paper init failed (GDEY029T94 (SSD1680)): busy"),
+            ),
+            (ok, DisplayAttempt(ok=True), ("info", "E-paper panel detected: GDEY029T94 (SSD1680)")),
         )
         for outcome, attempt, expected in cases:
             with self.subTest(initialized=outcome.initialized):

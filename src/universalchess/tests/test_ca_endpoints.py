@@ -437,7 +437,7 @@ LEGACY_CHANGE_ENDPOINTS = [
 @pytest.fixture
 def bridged_board(tmp_path, monkeypatch):
     """A config dir the oneshot has upgraded from the mkcert root (bridge active)."""
-    import universalchess.tls as tls
+    from universalchess import tls
     from universalchess.tests.tls_fixtures import write_legacy_ca
 
     monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
@@ -448,7 +448,7 @@ def bridged_board(tmp_path, monkeypatch):
 
 
 def _request_file(config_dir: Path) -> Path:
-    import universalchess.tls as tls
+    from universalchess import tls
 
     return config_dir / tls.TLS_REQUEST_FILENAME
 
@@ -529,7 +529,7 @@ class TestLegacyChangeRequests:
         through the browser's warning. Regression: bridge_active true,
         bridge_resumable not true, or no ready_url.
         """
-        import universalchess.tls as tls
+        from universalchess import tls
 
         tls.request_tls_change(bridged_board, tls.TlsChange.END_BRIDGE)
         tls.ensure_certificates(bridged_board)
@@ -550,7 +550,7 @@ class TestLegacyChangeRequests:
         banner can never tell this browser to install the certificate; or a
         probe URL for a root that never existed.
         """
-        import universalchess.tls as tls
+        from universalchess import tls
 
         monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
         tls.ensure_certificates(tmp_path)
@@ -595,7 +595,7 @@ class TestLegacyChangeRequests:
         unrecognised connection is named as a certificate, or the check
         connects somewhere other than the board's own 443.
         """
-        import universalchess.tls as tls
+        from universalchess import tls
         from cryptography import x509
 
         ssl_dir = bridged_board / tls.SSL_DIR_NAME
@@ -635,7 +635,7 @@ class TestLegacyChangeRequests:
         shows nothing; or the wrong bridge state, so the switch is offered
         after it happened.
         """
-        import universalchess.tls as tls
+        from universalchess import tls
 
         if switched:
             tls.request_tls_change(bridged_board, tls.TlsChange.END_BRIDGE)

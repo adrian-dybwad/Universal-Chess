@@ -40,9 +40,7 @@ class _RemotePlayerManager:
         player_type: PlayerType = PlayerType.REMOTE,
     ):
         self._pending_move = pending_move
-        self._player = SimpleNamespace(
-            player_type=player_type, pending_move=pending_move
-        )
+        self._player = SimpleNamespace(player_type=player_type, pending_move=pending_move)
 
     def get_current_pending_move(self, _board: chess.Board):
         return self._pending_move
@@ -129,8 +127,8 @@ def test_waiting_remote_legal_pawn_nudge_enters_correction_not_a_local_move() ->
     """
     chess_board = _after_e4()
     physical = _presence(chess_board)
-    ctx, on_player_move_fn, enter_correction, guidance, *_rest, board_module = (
-        _ctx(chess_board, physical=physical)
+    ctx, on_player_move_fn, enter_correction, guidance, *_rest, board_module = _ctx(
+        chess_board, physical=physical
     )
 
     physical[chess.E7] = 0
@@ -162,8 +160,8 @@ def test_waiting_remote_illegal_displacement_enters_correction() -> None:
     """
     chess_board = _after_e4()
     physical = _presence(chess_board)
-    ctx, on_player_move_fn, enter_correction, guidance, *_rest, board_module = (
-        _ctx(chess_board, physical=physical)
+    ctx, on_player_move_fn, enter_correction, guidance, *_rest, board_module = _ctx(
+        chess_board, physical=physical
     )
 
     physical[chess.B8] = 0
@@ -190,8 +188,8 @@ def test_waiting_remote_put_back_does_not_enter_correction() -> None:
     """
     chess_board = _after_e4()
     physical = _presence(chess_board)
-    ctx, on_player_move_fn, enter_correction, _guidance, *_rest, board_module = (
-        _ctx(chess_board, physical=physical)
+    ctx, on_player_move_fn, enter_correction, _guidance, *_rest, board_module = _ctx(
+        chess_board, physical=physical
     )
 
     physical[chess.E7] = 0
@@ -230,15 +228,13 @@ def test_correction_transcribe_of_pending_with_other_mismatch_executes_pending()
     correction_mode = CorrectionMode()
     correction_mode.enter(_presence(chess_board))
     move_state = MoveState()
-    ctx, _on_move, _enter, guidance, execute_pending, handle_correction, board_module = (
-        _ctx(
-            chess_board,
-            pending_move=pending,
-            physical=physical,
-            move_state=move_state,
-            correction_mode=correction_mode,
-            execute_pending_move_fn=execute,
-        )
+    ctx, _on_move, _enter, guidance, execute_pending, handle_correction, board_module = _ctx(
+        chess_board,
+        pending_move=pending,
+        physical=physical,
+        move_state=move_state,
+        correction_mode=correction_mode,
+        execute_pending_move_fn=execute,
     )
 
     process_field_event(ctx, piece_event=0, field=chess.E7, time_in_seconds=0.0)

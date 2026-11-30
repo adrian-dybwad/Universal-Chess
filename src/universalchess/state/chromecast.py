@@ -1,5 +1,4 @@
-"""
-Chromecast connection state.
+"""Chromecast connection state.
 
 Tracks the streaming state of every active Chromecast device. The board can
 stream to several devices at once, so this holds a per-device map of
@@ -132,11 +131,7 @@ class ChromecastState:
 
     def active_device_names(self) -> List[str]:
         """Names of devices currently streaming/connecting/reconnecting."""
-        return [
-            name
-            for name, info in self._devices.items()
-            if info["state"] in _ACTIVE_STATES
-        ]
+        return [name for name, info in self._devices.items() if info["state"] in _ACTIVE_STATES]
 
     # -------------------------------------------------------------------------
     # Observer management

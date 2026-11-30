@@ -19,7 +19,8 @@ database row has no result yet, so a finished forfeit/resign stays recorded.
 
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional
+from collections.abc import Sequence
 
 from universalchess.state.chess_game import ChessGameState
 
@@ -81,6 +82,7 @@ def reset_game_if_starting_position(
 
     Returns:
         True if reset was triggered, False otherwise.
+
     """
     if (
         interpret_physical_start(
@@ -99,7 +101,7 @@ def reset_game_if_starting_position(
 
 
 __all__ = [
-    "is_starting_position_state",
     "interpret_physical_start",
+    "is_starting_position_state",
     "reset_game_if_starting_position",
 ]

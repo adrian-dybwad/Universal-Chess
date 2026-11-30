@@ -74,6 +74,7 @@ def _tools(**stdout_by_tool):
     about. Yielding the mock lets a test assert which binaries were spawned,
     not just what the result was.
     """
+
     def fake_find_tool(name):
         return f"/usr/sbin/{name}" if name in stdout_by_tool else None
 
@@ -82,8 +83,10 @@ def _tools(**stdout_by_tool):
         return MagicMock(returncode=0, stdout=stdout_by_tool[name], stderr="")
 
     run = MagicMock(side_effect=fake_run)
-    with patch.object(wifi_radio, "find_tool", side_effect=fake_find_tool), \
-         patch.object(wifi_radio.subprocess, "run", run):
+    with (
+        patch.object(wifi_radio, "find_tool", side_effect=fake_find_tool),
+        patch.object(wifi_radio.subprocess, "run", run),
+    ):
         yield run
 
 

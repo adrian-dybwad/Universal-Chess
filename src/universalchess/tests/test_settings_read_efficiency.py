@@ -38,23 +38,12 @@ from universalchess.utils.settings_persistence import load_section
 # Live config: deliberately holds only SOME of the keys the tests ask for, so
 # every arm of the resolution chain (live / defaults file / caller default) is
 # exercised by a single fixture.
-_LIVE_CONFIG = (
-    "[game]\n"
-    "notation = figurine\n"
-    "text_size = 14\n"
-    "analysis_mode = false\n"
-)
+_LIVE_CONFIG = "[game]\nnotation = figurine\ntext_size = 14\nanalysis_mode = false\n"
 
 # Defaults file: supplies a key absent from live, and deliberately does NOT
 # supply `only_caller_default` so that key falls through to the caller default.
 _DEFAULTS_CONFIG = (
-    "[game]\n"
-    "notation = algebraic\n"
-    "chess_sprites = classic\n"
-    "\n"
-    "[sound]\n"
-    "sound = on\n"
-    "key_press = on\n"
+    "[game]\nnotation = algebraic\nchess_sprites = classic\n\n[sound]\nsound = on\nkey_press = on\n"
 )
 
 # A section read must cost exactly one parse of the live config. The defaults
@@ -64,10 +53,10 @@ _MAX_LIVE_PARSES_PER_SECTION_READ = 1
 # Keys used by the section-read tests, with the caller-supplied defaults that
 # `load_section` also uses for type inference (bool / int / str).
 _GAME_DEFAULTS: Dict[str, object] = {
-    "notation": "algebraic",       # present in live -> live wins
-    "text_size": 12,               # present in live -> live wins, coerced to int
-    "analysis_mode": True,         # present in live -> live wins, coerced to bool
-    "chess_sprites": "default",    # absent from live, present in defaults file
+    "notation": "algebraic",  # present in live -> live wins
+    "text_size": 12,  # present in live -> live wins, coerced to int
+    "analysis_mode": True,  # present in live -> live wins, coerced to bool
+    "chess_sprites": "default",  # absent from live, present in defaults file
     "only_caller_default": "fallback",  # absent from both -> caller default
 }
 
@@ -254,8 +243,7 @@ class TestResolutionUnchanged:
 
         bulk = Settings.read_section("game", raw_defaults)
         individual = {
-            key: Settings.read("game", key, default)
-            for key, default in raw_defaults.items()
+            key: Settings.read("game", key, default) for key, default in raw_defaults.items()
         }
 
         assert bulk == individual
@@ -274,8 +262,8 @@ class TestResolutionUnchanged:
         assert loaded.keys() == _GAME_DEFAULTS.keys()
         for key, expected in _EXPECTED_GAME_VALUES.items():
             assert type(loaded[key]) is type(expected), (
-                f"{key} coerced to {type(loaded[key]).__name__}, "
-                f"expected {type(expected).__name__}")
+                f"{key} coerced to {type(loaded[key]).__name__}, expected {type(expected).__name__}"
+            )
 
     def test_empty_section_returns_all_caller_defaults(self, cfg_paths):
         """The empty case: a section present in neither file yields the caller
@@ -354,4 +342,5 @@ class TestWritesStillPersist:
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(pytest.main([__file__, "-v"]))

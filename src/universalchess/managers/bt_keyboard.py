@@ -83,23 +83,57 @@ ACTION_BY_KEYCODE: dict[int, str] = {
 #: Letter keycodes (a-z). Used for Caps Lock handling (Caps affects letters
 #: only). Maps keycode -> lowercase letter.
 _LETTER_BY_KEYCODE: dict[int, str] = {
-    16: "q", 17: "w", 18: "e", 19: "r", 20: "t", 21: "y", 22: "u", 23: "i",
-    24: "o", 25: "p",
-    30: "a", 31: "s", 32: "d", 33: "f", 34: "g", 35: "h", 36: "j", 37: "k",
+    16: "q",
+    17: "w",
+    18: "e",
+    19: "r",
+    20: "t",
+    21: "y",
+    22: "u",
+    23: "i",
+    24: "o",
+    25: "p",
+    30: "a",
+    31: "s",
+    32: "d",
+    33: "f",
+    34: "g",
+    35: "h",
+    36: "j",
+    37: "k",
     38: "l",
-    44: "z", 45: "x", 46: "c", 47: "v", 48: "b", 49: "n", 50: "m",
+    44: "z",
+    45: "x",
+    46: "c",
+    47: "v",
+    48: "b",
+    49: "n",
+    50: "m",
 }
 
 #: Non-letter printable keycode -> (unshifted, shifted) glyph for US QWERTY.
 _SYMBOL_BY_KEYCODE: dict[int, tuple[str, str]] = {
-    2: ("1", "!"), 3: ("2", "@"), 4: ("3", "#"), 5: ("4", "$"),
-    6: ("5", "%"), 7: ("6", "^"), 8: ("7", "&"), 9: ("8", "*"),
-    10: ("9", "("), 11: ("0", ")"),
-    12: ("-", "_"), 13: ("=", "+"),
-    26: ("[", "{"), 27: ("]", "}"),
-    39: (";", ":"), 40: ("'", '"'), 41: ("`", "~"),
+    2: ("1", "!"),
+    3: ("2", "@"),
+    4: ("3", "#"),
+    5: ("4", "$"),
+    6: ("5", "%"),
+    7: ("6", "^"),
+    8: ("7", "&"),
+    9: ("8", "*"),
+    10: ("9", "("),
+    11: ("0", ")"),
+    12: ("-", "_"),
+    13: ("=", "+"),
+    26: ("[", "{"),
+    27: ("]", "}"),
+    39: (";", ":"),
+    40: ("'", '"'),
+    41: ("`", "~"),
     43: ("\\", "|"),
-    51: (",", "<"), 52: (".", ">"), 53: ("/", "?"),
+    51: (",", "<"),
+    52: (".", ">"),
+    53: ("/", "?"),
     _KEY_SPACE: (" ", " "),
 }
 
@@ -113,6 +147,7 @@ def map_button_keycode(keycode: int) -> Optional[str]:
     Returns:
         The action name (e.g. ``"UP"``) or ``None`` if the keycode is not a
         navigation key.
+
     """
     return ACTION_BY_KEYCODE.get(keycode)
 
@@ -130,6 +165,7 @@ def keycode_to_char(keycode: int, shift: bool, caps_lock: bool = False) -> Optio
 
     Returns:
         The character, or ``None`` if the keycode is not printable.
+
     """
     letter = _LETTER_BY_KEYCODE.get(keycode)
     if letter is not None:
@@ -154,6 +190,7 @@ def format_passkey(passkey: int) -> str:
 
     Returns:
         Six-character decimal string (e.g. ``"001234"``).
+
     """
     return f"{int(passkey):06d}"
 
@@ -161,6 +198,7 @@ def format_passkey(passkey: int) -> str:
 # ---------------------------------------------------------------------------
 # Text sink protocol
 # ---------------------------------------------------------------------------
+
 
 class TextSink(Protocol):
     """A target that accepts typed characters (e.g. the keyboard widget)."""
@@ -177,6 +215,7 @@ def _resolve_board_key(action: str):
     behaviour: a keyboard event cannot be injected without the board.
     """
     from universalchess.board import board
+
     return board.Key[action]
 
 
@@ -204,14 +243,17 @@ class BluetoothKeyboardManager:
             testability; defaults to resolving against ``board.Key``.
         poll_interval_seconds: How often the reader thread re-scans for newly
             connected keyboards (hot-plug after pairing).
+
     """
 
-    def __init__(self,
-                 on_button: Callable[[object], None],
-                 get_text_sink: Callable[[], Optional[TextSink]] = lambda: None,
-                 resolve_button: Callable[[str], object] = _resolve_board_key,
-                 on_keyboard_connected: Callable[[], None] = None,
-                 poll_interval_seconds: float = 3.0):
+    def __init__(
+        self,
+        on_button: Callable[[object], None],
+        get_text_sink: Callable[[], Optional[TextSink]] = lambda: None,
+        resolve_button: Callable[[str], object] = _resolve_board_key,
+        on_keyboard_connected: Callable[[], None] = None,
+        poll_interval_seconds: float = 3.0,
+    ):
         self._on_button = on_button
         self._get_text_sink = get_text_sink
         self._resolve_button = resolve_button
@@ -233,10 +275,11 @@ class BluetoothKeyboardManager:
         Args:
             keycode: Linux input-event keycode.
             value: evdev key value (0=release, 1=press, 2=auto-repeat).
+
         """
         # Modifier keys only update state; they never inject output.
         if keycode in _SHIFT_KEYCODES:
-            self._shift_active = (value != _VALUE_RELEASE)
+            self._shift_active = value != _VALUE_RELEASE
             return
         if keycode == _KEY_CAPSLOCK:
             if value == _VALUE_PRESS:
@@ -281,7 +324,8 @@ class BluetoothKeyboardManager:
             return
         self._stop_event.clear()
         self._thread = threading.Thread(
-            target=self._reader_loop, name="BTKeyboardReader", daemon=True)
+            target=self._reader_loop, name="BTKeyboardReader", daemon=True
+        )
         self._thread.start()
         log.info("[BTKeyboard] Reader thread started")
 
@@ -304,11 +348,12 @@ class BluetoothKeyboardManager:
             from evdev import ecodes
             from select import select
         except ImportError:
-            log.warning("[BTKeyboard] python-evdev not available; "
-                        "Bluetooth keyboard input disabled")
+            log.warning(
+                "[BTKeyboard] python-evdev not available; Bluetooth keyboard input disabled"
+            )
             return
 
-        open_devices: dict[str, "evdev.InputDevice"] = {}
+        open_devices: dict[str, evdev.InputDevice] = {}
 
         try:
             while not self._stop_event.is_set():
@@ -322,7 +367,8 @@ class BluetoothKeyboardManager:
                 # Block (with timeout) until one of the devices is readable, so
                 # we both react promptly to input and periodically re-scan.
                 readable, _, _ = select(
-                    list(open_devices.values()), [], [], self._poll_interval_seconds)
+                    list(open_devices.values()), [], [], self._poll_interval_seconds
+                )
 
                 for device in readable:
                     self._drain_device(device, ecodes, open_devices)

@@ -10,8 +10,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-"""
-Universal Bluetooth Relay with BLE and RFCOMM Support
+"""Universal Bluetooth Relay with BLE and RFCOMM Support
 
 This relay connects to a target device via Bluetooth Classic SPP (RFCOMM)
 and relays data between that device and a client connected to this relay.
@@ -43,7 +42,14 @@ from dataclasses import dataclass, field
 from universalchess.board.logging import log
 from universalchess.board.wireless_capability import get_wireless_capability
 from universalchess.i18n import t
-from universalchess.epaper import Manager, SplashScreen, IconMenuWidget, IconMenuEntry, KeyboardWidget, show_fullscreen_splash
+from universalchess.epaper import (
+    Manager,
+    SplashScreen,
+    IconMenuWidget,
+    IconMenuEntry,
+    KeyboardWidget,
+    show_fullscreen_splash,
+)
 from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
 from universalchess.menus import (
     _get_player_type_label,
@@ -127,13 +133,16 @@ from universalchess.board import board, display_settings
 # panel. Each note is a no-op when this module is imported without one (tests,
 # tooling), which is the point: nothing here touches hardware.
 import time as _import_time
+
 _import_start = _import_time.time()
 
 try:
     startup_splash.note("splash.bluetooth")
     log.info("[Startup] Importing bluetooth...")
     import bluetooth
-    log.debug(f"[Import timing] bluetooth: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+    log.debug(f"[Import timing] bluetooth: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+    _import_start = _import_time.time()
 except Exception as e:
     log.error(f"[Startup] Failed to import bluetooth: {e}", exc_info=True)
     raise
@@ -142,7 +151,9 @@ try:
     startup_splash.note("splash.glib")
     log.info("[Startup] Importing GLib...")
     from gi.repository import GLib
-    log.debug(f"[Import timing] GLib: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+    log.debug(f"[Import timing] GLib: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+    _import_start = _import_time.time()
 except Exception as e:
     log.error(f"[Startup] Failed to import GLib: {e}", exc_info=True)
     raise
@@ -151,22 +162,30 @@ try:
     startup_splash.note("splash.chess")
     log.info("[Startup] Importing chess...")
     import chess
-    log.debug(f"[Import timing] chess: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+    log.debug(f"[Import timing] chess: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+    _import_start = _import_time.time()
 
     import chess.engine
-    log.debug(f"[Import timing] chess.engine: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+    log.debug(f"[Import timing] chess.engine: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+    _import_start = _import_time.time()
 except Exception as e:
     log.error(f"[Startup] Failed to import chess: {e}", exc_info=True)
     raise
 
 import pathlib
-log.debug(f"[Import timing] pathlib: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+log.debug(f"[Import timing] pathlib: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+_import_start = _import_time.time()
 
 try:
     startup_splash.note("splash.graphics")
     log.info("[Startup] Importing PIL...")
     from PIL import Image, ImageDraw, ImageFont
-    log.debug(f"[Import timing] PIL: {(_import_time.time() - _import_start)*1000:.0f}ms"); _import_start = _import_time.time()
+
+    log.debug(f"[Import timing] PIL: {(_import_time.time() - _import_start) * 1000:.0f}ms")
+    _import_start = _import_time.time()
 except Exception as e:
     log.error(f"[Startup] Failed to import PIL: {e}", exc_info=True)
     raise
@@ -192,7 +211,8 @@ try:
     )
     from universalchess.managers.rfcomm_server import RfcommServer
     from universalchess.controllers import ControllerManager
-    log.debug(f"[Import timing] managers: {(_import_time.time() - _import_start)*1000:.0f}ms")
+
+    log.debug(f"[Import timing] managers: {(_import_time.time() - _import_start) * 1000:.0f}ms")
 except Exception as e:
     log.error(f"[Startup] Failed to import managers: {e}", exc_info=True)
     raise
@@ -201,7 +221,6 @@ log.info("[Startup] All imports completed successfully")
 
 # All imports complete
 startup_splash.note("splash.initializing")
-
 
 
 # Display dimensions
@@ -288,6 +307,7 @@ def _present_menu_help(title: str, body: "Optional[str]") -> None:
     Args:
         title: Focused entry label (used as the dialog heading).
         body: Help tip text, or None when the entry has no tip.
+
     """
     if not body:
         return
@@ -301,8 +321,7 @@ def _present_menu_help(title: str, body: "Optional[str]") -> None:
     from universalchess.epaper.help_dialog import HelpDialogWidget
     from universalchess.epaper.text_scale import read_text_size
 
-    widget = HelpDialogWidget(fdm.update, title=title, body=body,
-                              text_size=read_text_size())
+    widget = HelpDialogWidget(fdm.update, title=title, body=body, text_size=read_text_size())
     _modals.help_dialog.show(widget)
     try:
         fdm.add_widget(widget)
@@ -376,6 +395,7 @@ def _on_display_passkey(passkey) -> None:
                 _active_passkey_widget = None
             return
         from universalchess.epaper.passkey_widget import PasskeyWidget
+
         if _active_passkey_widget is None:
             _active_passkey_widget = PasskeyWidget(display_mgr.update, passkey=passkey)
             display_mgr.add_widget(_active_passkey_widget)
@@ -408,21 +428,28 @@ def _confirm_pairing_on_board(passkey) -> bool:
         return False
     try:
         from universalchess.menus.pairing_confirm import (
-            build_pairing_confirm_entries, is_pairing_accepted, REJECT_KEY)
+            build_pairing_confirm_entries,
+            is_pairing_accepted,
+            REJECT_KEY,
+        )
         from universalchess.epaper.text_scale import read_text_size
 
         def make_entry(key, label, icon_name, selectable):
-            return IconMenuEntry(key=key, label=label, icon_name=icon_name,
-                                 selectable=selectable)
+            return IconMenuEntry(key=key, label=label, icon_name=icon_name, selectable=selectable)
 
         entries = build_pairing_confirm_entries(passkey, make_entry)
-        reject_index = next(i for i, entry in enumerate(entries)
-                            if entry.key == REJECT_KEY)
+        reject_index = next(i for i, entry in enumerate(entries) if entry.key == REJECT_KEY)
 
         confirm_menu = IconMenuWidget(
-            0, 0, 128, 296, display_mgr.update,
-            entries=entries, selected_index=reject_index,
-            text_size=read_text_size())
+            0,
+            0,
+            128,
+            296,
+            display_mgr.update,
+            entries=entries,
+            selected_index=reject_index,
+            text_size=read_text_size(),
+        )
         # Render as a modal overlay so removing it restores whatever screen
         # (menu or game) was underneath without rebuilding it here.
         confirm_menu.is_modal = True
@@ -442,8 +469,8 @@ def _confirm_pairing_on_board(passkey) -> bool:
             log.debug(f"[App] Pairing confirm beep failed: {e}")
 
         timer = threading.Timer(
-            PAIRING_CONFIRM_TIMEOUT_SECONDS,
-            lambda: confirm_menu.cancel_selection("TIMEOUT"))
+            PAIRING_CONFIRM_TIMEOUT_SECONDS, lambda: confirm_menu.cancel_selection("TIMEOUT")
+        )
         timer.daemon = True
         timer.start()
         try:
@@ -480,6 +507,7 @@ def _broadcast_bt_event(event_type: str, data: dict = None) -> None:
     """
     try:
         from universalchess.services.game_broadcast import get_broadcaster
+
         get_broadcaster().broadcast_event(event_type, data)
     except Exception as e:  # noqa: BLE001 - web mirror is best-effort
         log.debug(f"[App] Failed to broadcast {event_type}: {e}")
@@ -505,6 +533,7 @@ def _pair_keyboard_board_initiated(address: str) -> bool:
     global bluez_pairing_manager
     if bluez_pairing_manager is None:
         from universalchess.managers import BluezPairingManager
+
         bluez_pairing_manager = BluezPairingManager()
     if ble_manager is not None:
         ble_manager.begin_keyboard_pairing()
@@ -556,6 +585,7 @@ def _resolve_web_pairing_confirm(accept: bool) -> None:
         log.debug("[App] Web pairing confirm with no active prompt; ignoring")
         return
     from universalchess.menus.pairing_confirm import PAIR_KEY, REJECT_KEY
+
     widget.cancel_selection(PAIR_KEY if accept else REJECT_KEY)
 
 
@@ -570,6 +600,7 @@ def _broadcast_chromecast_state() -> None:
     try:
         from universalchess.state import get_chromecast
         from universalchess.connectivity import chromecast as cast
+
         _broadcast_bt_event("chromecast_state", cast.status_payload(get_chromecast()))
     except Exception as e:  # noqa: BLE001 - web mirror is best-effort
         log.debug(f"[App] Failed to broadcast chromecast state: {e}")
@@ -586,6 +617,7 @@ def _broadcast_battery_status() -> None:
     try:
         from universalchess.state import get_system
         from universalchess.services.game_broadcast import broadcast_battery_status
+
         state = get_system()
         broadcast_battery_status(
             state.battery_level,
@@ -608,6 +640,7 @@ def _broadcast_clock_status() -> None:
     try:
         from universalchess.state import get_chess_clock
         from universalchess.services.game_broadcast import broadcast_clock_status
+
         clock = get_chess_clock()
         broadcast_clock_status(
             clock.white_time,
@@ -666,8 +699,7 @@ def _persist_gap_fill_result(game_db_id: int, result) -> None:
         session.close()
 
     if updated:
-        broadcast_position_analysed(
-            game_db_id, result.fen, result.eval_score_cp, result.best_move)
+        broadcast_position_analysed(game_db_id, result.fen, result.eval_score_cp, result.best_move)
 
 
 def _handle_web_analyze_game(game_id) -> None:
@@ -736,6 +768,7 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
             source = parsed.get("source")
             if source in ("live_board", "classic"):
                 from universalchess.board.settings import Settings
+
                 Settings.write(
                     "chromecast",
                     "use_live_board",
@@ -746,7 +779,7 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
     elif command == "chromecast_stop":
         # Optional device: stop a single cast, or all when omitted ("Stop all").
         device = parsed.get("device")
-        get_chromecast_service().stop_streaming(device if device else None)
+        get_chromecast_service().stop_streaming(device or None)
     elif command == "chromecast_status":
         _broadcast_chromecast_state()
 
@@ -757,7 +790,7 @@ _args = None
 # Settings section names in centaur.ini. The player sections live beside the
 # dataclass that reads them (players/settings.py), so a rename reaches the board,
 # the web app and the Lichess account store together.
-SETTINGS_SECTION = 'game'
+SETTINGS_SECTION = "game"
 
 
 # Menu navigation (path/indices) and the session view-state snapshot share one
@@ -773,23 +806,23 @@ _RESTORE_STABLE_UPTIME_SECONDS = 30
 
 # Default settings (used for type inference and missing values)
 PLAYER1_DEFAULTS = {
-    'color': 'white',
-    'type': 'human',
-    'name': '',
-    'engine': 'stockfish',
-    'elo': 'Default',
-    'hand_brain_mode': 'normal',
-    'think_time': 5,
+    "color": "white",
+    "type": "human",
+    "name": "",
+    "engine": "stockfish",
+    "elo": "Default",
+    "hand_brain_mode": "normal",
+    "think_time": 5,
 }
 
 PLAYER2_DEFAULTS = {
-    'color': 'black',  # Player 2 color (opposite of player 1)
-    'type': 'engine',
-    'name': '',
-    'engine': 'stockfish',
-    'elo': 'Default',
-    'hand_brain_mode': 'normal',
-    'think_time': 5,
+    "color": "black",  # Player 2 color (opposite of player 1)
+    "type": "engine",
+    "name": "",
+    "engine": "stockfish",
+    "elo": "Default",
+    "hand_brain_mode": "normal",
+    "think_time": 5,
 }
 
 # Game settings defaults are the GameSettings dataclass field defaults (a single
@@ -807,11 +840,13 @@ _settings: Optional[AllSettings] = None
 # Settings Persistence
 # ============================================================================
 
+
 def _get_settings() -> AllSettings:
     """Get the global settings instance, loading from storage if needed.
 
     Returns:
         The global AllSettings instance
+
     """
     global _settings
     if _settings is None:
@@ -917,6 +952,7 @@ def _list_chess_sprite_sheets() -> List[str]:
     not been initialized yet.
     """
     from universalchess import resources as resources_module
+
     loader = resources_module.get_resource_loader()
     if loader is None:
         return []
@@ -931,6 +967,7 @@ def _chess_sprite_preview(sheet_name: str):
     back to its drawn icon.
     """
     from universalchess import resources as resources_module
+
     loader = resources_module.get_resource_loader()
     if loader is None:
         return None
@@ -949,6 +986,7 @@ def _get_menu_context() -> MenuContext:
 
     Returns:
         The global MenuContext instance
+
     """
     global _menu_context
     if _menu_context is None:
@@ -958,7 +996,7 @@ def _get_menu_context() -> MenuContext:
 
 def _clear_menu_state():
     """Clear the saved menu state.
-    
+
     Called when starting a game or explicitly going back to the main menu,
     to ensure the next startup shows the main menu.
     """
@@ -993,8 +1031,9 @@ def _current_game_db_id() -> int:
     return 0
 
 
-def _record_session_view(view: str, *, game_db_id: Optional[int] = None,
-                         analysis_selection: Optional[int] = None) -> None:
+def _record_session_view(
+    view: str, *, game_db_id: Optional[int] = None, analysis_selection: Optional[int] = None
+) -> None:
     """Persist the current view-state so the next boot restores it exactly.
 
     Write-through (rather than saving only on shutdown) so the state is correct
@@ -1007,6 +1046,7 @@ def _record_session_view(view: str, *, game_db_id: Optional[int] = None,
         game_db_id: New current-game id to record; None leaves it unchanged.
         analysis_selection: New coach selection to record; None leaves it
             unchanged.
+
     """
     snapshot = _get_session_snapshot()
     changed = False
@@ -1038,10 +1078,10 @@ def _capture_menu_for_resume():
     _session.capture_menu_path(_get_menu_context().get_restore_path())
 
 
-
 # ============================================================================
 # Game Resume Functions
 # ============================================================================
+
 
 def _build_resume_data(models, session, game) -> Optional[dict]:
     """Build the resume payload for a Game row, or None if it cannot be resumed.
@@ -1060,10 +1100,14 @@ def _build_resume_data(models, session, game) -> Optional[dict]:
     Returns:
         Resume dict (id, source, fen, moves, white, black, clocks, eval_scores,
         result, termination) or None when the game has no played moves.
+
     """
-    moves = session.query(models.GameMove).filter(
-        models.GameMove.gameid == game.id
-    ).order_by(models.GameMove.id.asc()).all()
+    moves = (
+        session.query(models.GameMove)
+        .filter(models.GameMove.gameid == game.id)
+        .order_by(models.GameMove.id.asc())
+        .all()
+    )
 
     if not moves:
         log.debug(f"[Resume] Game {game.id} has no moves, cannot resume")
@@ -1075,25 +1119,27 @@ def _build_resume_data(models, session, game) -> Optional[dict]:
     # side then on move keeps counting, and those seconds are on the game row.
     # Prefer them so resume does not give that thinking time back. Fall back to
     # the move row for games stored before the live columns existed.
-    live_white = getattr(game, 'live_white_clock', None)
-    live_black = getattr(game, 'live_black_clock', None)
+    live_white = getattr(game, "live_white_clock", None)
+    live_black = getattr(game, "live_black_clock", None)
     if live_white is not None and live_black is not None:
         white_clock = live_white
         black_clock = live_black
     else:
-        white_clock = getattr(last_move, 'white_clock', None)
-        black_clock = getattr(last_move, 'black_clock', None)
+        white_clock = getattr(last_move, "white_clock", None)
+        black_clock = getattr(last_move, "black_clock", None)
 
     # Skip the empty starting-position row; resume only with actual played moves.
     move_list = [m.move for m in moves if m.move]
     if not move_list:
-        log.debug(f"[Resume] Game {game.id} has no actual moves (only starting position), not resuming")
+        log.debug(
+            f"[Resume] Game {game.id} has no actual moves (only starting position), not resuming"
+        )
         return None
 
     eval_scores = [
-        getattr(m, 'eval_score', None)
+        getattr(m, "eval_score", None)
         for m in moves
-        if m.move and getattr(m, 'eval_score', None) is not None
+        if m.move and getattr(m, "eval_score", None) is not None
     ]
 
     # Per-position analysis for the web: keyed by FEN so the resumed game's eval
@@ -1102,79 +1148,86 @@ def _build_resume_data(models, session, game) -> Optional[dict]:
     # eval_scores, which feeds the e-paper graph and skips it). getattr guards a
     # row read from a database created before the best_move column existed.
     position_analyses = [
-        (m.fen, getattr(m, 'eval_score', None), getattr(m, 'best_move', None))
-        for m in moves
+        (m.fen, getattr(m, "eval_score", None), getattr(m, "best_move", None)) for m in moves
     ]
 
     result = game.result
-    termination = getattr(game, 'termination', None)
+    termination = getattr(game, "termination", None)
     # Chess960 metadata. getattr guards databases created before these columns
     # existed (the migration adds them, but a row read mid-upgrade may lack them).
     # start_fen is stored only for 960 games; fall back to the initial position
     # row's FEN, which is the game's true start regardless of variant.
-    chess960 = bool(getattr(game, 'chess960', False))
-    start_fen = getattr(game, 'start_fen', None) or moves[0].fen
-    web_play = bool(getattr(game, 'web_play', False))
-    log.info(f"[Resume] Loaded game: id={game.id}, source={game.source}, "
-             f"moves={len(move_list)}, result={result}, chess960={chess960}, "
-             f"last_fen={last_fen[:30]}...")
+    chess960 = bool(getattr(game, "chess960", False))
+    start_fen = getattr(game, "start_fen", None) or moves[0].fen
+    web_play = bool(getattr(game, "web_play", False))
+    log.info(
+        f"[Resume] Loaded game: id={game.id}, source={game.source}, "
+        f"moves={len(move_list)}, result={result}, chess960={chess960}, "
+        f"last_fen={last_fen[:30]}..."
+    )
     if white_clock is not None and black_clock is not None:
         log.info(f"[Resume] Clock times: white={white_clock}s, black={black_clock}s")
     if eval_scores:
         log.info(f"[Resume] Eval scores: {len(eval_scores)} positions")
 
     return {
-        'id': game.id,
-        'source': game.source,
-        'fen': last_fen,
-        'moves': move_list,
-        'white': game.white,
-        'black': game.black,
-        'white_clock': white_clock,
-        'black_clock': black_clock,
-        'eval_scores': eval_scores,
-        'position_analyses': position_analyses,
-        'result': result,
-        'termination': termination,
-        'chess960': chess960,
-        'start_fen': start_fen,
-        'web_play': web_play,
-        'site': getattr(game, 'site', None),
+        "id": game.id,
+        "source": game.source,
+        "fen": last_fen,
+        "moves": move_list,
+        "white": game.white,
+        "black": game.black,
+        "white_clock": white_clock,
+        "black_clock": black_clock,
+        "eval_scores": eval_scores,
+        "position_analyses": position_analyses,
+        "result": result,
+        "termination": termination,
+        "chess960": chess960,
+        "start_fen": start_fen,
+        "web_play": web_play,
+        "site": getattr(game, "site", None),
     }
 
 
 def _get_incomplete_game() -> Optional[dict]:
     """Check if there's an incomplete game that can be resumed.
-    
+
     An incomplete game is one where result is NULL (not completed, not abandoned).
     Games marked with '*' are explicitly abandoned and should not be resumed.
     Used as the legacy fallback when the session snapshot does not identify a
     specific game (fresh device, or the recorded id is missing).
-    
+
     Returns:
         Dictionary with game data if found, None otherwise.
+
     """
     try:
         from sqlalchemy.orm import sessionmaker
         from universalchess.db import models
-        
+
         Session = sessionmaker(bind=models.engine)
         session = Session()
-        
+
         try:
             # Get the most recent game with NULL result (incomplete, not abandoned)
-            game = session.query(models.Game).filter(
-                models.Game.result == None  # NULL means in progress
-            ).order_by(models.Game.id.desc()).first()
-            
+            game = (
+                session.query(models.Game)
+                .filter(
+                    models.Game.result == None  # NULL means in progress
+                )
+                .order_by(models.Game.id.desc())
+                .first()
+            )
+
             if game is None:
                 log.debug("[Resume] No incomplete games found")
                 return None
-            
+
             return _build_resume_data(models, session, game)
         finally:
             session.close()
-            
+
     except Exception as e:
         log.error(f"[Resume] Error checking for incomplete game: {e}")
         return None
@@ -1193,6 +1246,7 @@ def _get_game_by_id(game_id: int) -> Optional[dict]:
 
     Returns:
         Resume dict, or None if the game is missing, abandoned, or unplayable.
+
     """
     if game_id <= 0:
         return None
@@ -1204,14 +1258,12 @@ def _get_game_by_id(game_id: int) -> Optional[dict]:
         session = Session()
 
         try:
-            game = session.query(models.Game).filter(
-                models.Game.id == game_id
-            ).first()
+            game = session.query(models.Game).filter(models.Game.id == game_id).first()
 
             if game is None:
                 log.debug(f"[Resume] Game id={game_id} not found")
                 return None
-            if game.result == '*':
+            if game.result == "*":
                 log.debug(f"[Resume] Game id={game_id} was abandoned, not resuming")
                 return None
 
@@ -1240,6 +1292,7 @@ def _resolve_resume_target(snapshot) -> Optional[dict]:
 
     Returns:
         Resume dict for the game to resume, or None when nothing is resumable.
+
     """
     recorded = _get_game_by_id(snapshot.game_db_id) if snapshot.game_db_id > 0 else None
     incomplete = _get_incomplete_game()
@@ -1259,24 +1312,24 @@ def resume_assumes_saved_position(web_play: bool) -> bool:
 
 def _resume_game(game_data: dict) -> bool:
     """Resume an incomplete game.
-    
+
     Sets up the GameManager with the saved game state and starts game mode.
     Checks if physical board matches the resumed position and enters correction
     mode if not. If it's the engine's turn, triggers the engine to move.
-    
+
     Args:
         game_data: Dictionary from _get_incomplete_game()
-        
+
     Returns:
         True if game was successfully resumed, False otherwise
+
     """
-    
     try:
         import chess
         from universalchess.managers import EVENT_WHITE_TURN, EVENT_BLACK_TURN
-        
+
         log.info(f"[Resume] Resuming game {game_data['id']}...")
-        
+
         # Start game mode from standard starting position
         # Moves will be replayed to reach the resumed position
         # Do NOT pass starting_fen here - that would skip to the final position
@@ -1285,26 +1338,27 @@ def _resume_game(game_data: dict) -> bool:
         # Without this, LocalController may request a move on an incomplete board state,
         # which can produce illegal Hand+Brain suggestions (e.g., moves onto own pieces).
         _start_game_mode(suppress_initial_move_request=True)
-        
+
         if _game.protocol is None or _game.protocol.game_manager is None:
             log.error("[Resume] Failed to start game mode")
             return False
-        
+
         gm = _game.protocol.game_manager
-        
+
         # Set the database game ID so updates go to the right record
-        gm.game_db_id = game_data['id']
+        gm.game_db_id = game_data["id"]
 
         # Record the resumed game's id so a subsequent restart resumes this same
         # game (including a finished one) rather than falling back to the most
         # recent incomplete game. _start_game_mode reset it to 0.
-        _record_session_view(VIEW_GAME, game_db_id=game_data['id'])
-        
+        _record_session_view(VIEW_GAME, game_db_id=game_data["id"])
+
         # Get game state for proper mutation with observer notification
         from universalchess.state import get_chess_game
         from universalchess.state.chess_game import ChessGameState
+
         game_state = get_chess_game()
-        
+
         # Configure a non-standard start BEFORE replaying moves. This covers two
         # cases: a Chess960 game (whose stored castling moves use the king-onto-rook
         # encoding, e.g. "e1h1", legal only with the chess960 flag set) and a game
@@ -1312,14 +1366,14 @@ def _resume_game(game_data: dict) -> bool:
         # only legal from that start. Replaying either onto the standard opening
         # would fail. A game begun from the standard opening keeps the default start
         # (GameManager.__init__ already reset to standard).
-        start_fen = game_data.get('start_fen')
-        is_chess960 = bool(game_data.get('chess960'))
+        start_fen = game_data.get("start_fen")
+        is_chess960 = bool(game_data.get("chess960"))
         if is_chess960 or (start_fen and start_fen != chess.STARTING_FEN):
             game_state.configure_start(start_fen, chess960=is_chess960)
 
         # Replay all the moves to get to the current position
         # Use game_state.push_uci() to ensure observers are notified
-        for move_uci in game_data['moves']:
+        for move_uci in game_data["moves"]:
             try:
                 game_state.push_uci(move_uci)
             except ValueError as e:
@@ -1333,14 +1387,16 @@ def _resume_game(game_data: dict) -> bool:
         # move for the rest of the game (the app-disconnect hand-back relies on it).
         if _game.controller and _game.controller.local_controller:
             _game.controller.local_controller.set_suppress_move_requests(False)
-        
+
         # Verify we reached the expected position
         current_fen = game_state.fen
-        if current_fen != game_data['fen']:
-            log.warning(f"[Resume] FEN mismatch after replay. Expected: {game_data['fen']}, Got: {current_fen}")
-        
+        if current_fen != game_data["fen"]:
+            log.warning(
+                f"[Resume] FEN mismatch after replay. Expected: {game_data['fen']}, Got: {current_fen}"
+            )
+
         log.info(f"[Resume] Game resumed successfully at position: {current_fen[:50]}...")
-        
+
         # Baseline the clock onto the replayed position before any turn event can
         # fire. The DisplayManager configured the clock while the board was still
         # empty (it is built before these moves are replayed), so the first turn
@@ -1352,26 +1408,28 @@ def _resume_game(game_data: dict) -> bool:
             _game.display.sync_clock_to_position()
 
         # Restore clock times if available
-        white_clock = game_data.get('white_clock')
-        black_clock = game_data.get('black_clock')
+        white_clock = game_data.get("white_clock")
+        black_clock = game_data.get("black_clock")
         if white_clock is not None and black_clock is not None and _game.display:
             _game.display.set_clock_times(white_clock, black_clock)
             log.info(f"[Resume] Clock times restored: white={white_clock}s, black={black_clock}s")
-        
+
         # Restore eval score history if available
-        eval_scores = game_data.get('eval_scores', [])
+        eval_scores = game_data.get("eval_scores", [])
         if eval_scores:
             from universalchess.services.analysis import get_analysis_service
+
             get_analysis_service().restore_history(eval_scores)
             log.info(f"[Resume] Eval scores restored: {len(eval_scores)} positions")
 
         # Seed the per-position cache so the web's eval chart and best-move arrow
         # are populated for the resumed game without re-running the engine.
-        position_analyses = game_data.get('position_analyses') or []
+        position_analyses = game_data.get("position_analyses") or []
         if position_analyses:
             from universalchess.services.analysis import get_analysis_service
+
             get_analysis_service().restore_position_results(position_analyses)
-        
+
         # A finished game (result recorded) is resumed for review/takebacks, not
         # continued play: reproduce its game-over state and do not prompt a move
         # or force board correction. Board-terminal endings (checkmate/stalemate)
@@ -1380,9 +1438,9 @@ def _resume_game(game_data: dict) -> bool:
         # time forfeit) are not derivable from the position, so the stored result
         # and termination are re-applied. A later takeback clears the result (see
         # GameManager._check_takeback) so the game becomes live again.
-        result = game_data.get('result')
+        result = game_data.get("result")
         if result is not None:
-            termination = game_data.get('termination')
+            termination = game_data.get("termination")
             if not game_state.is_game_over:
                 game_state.set_result(result, termination)
             if _game.display:
@@ -1395,8 +1453,11 @@ def _resume_game(game_data: dict) -> bool:
             # when nothing was stored, seed the graph with this single point.
             if _game.display is not None and _game.display.analysis_widget is not None:
                 from universalchess.services.analysis import get_analysis_service
+
                 get_analysis_service().analyze_current_position(add_to_history=not eval_scores)
-            log.info(f"[Resume] Restored finished game (result={result}, termination={termination})")
+            log.info(
+                f"[Resume] Restored finished game (result={result}, termination={termination})"
+            )
             return True
 
         # Replay paints each ply as it lands. A reply that arrives while the
@@ -1407,10 +1468,12 @@ def _resume_game(game_data: dict) -> bool:
             board_widget.invalidate_and_update()
 
         def continue_from_saved_position() -> None:
-            log.info(f"[Resume] Triggering {'WHITE' if game_state.turn == chess.WHITE else 'BLACK'} turn")
+            log.info(
+                f"[Resume] Triggering {'WHITE' if game_state.turn == chess.WHITE else 'BLACK'} turn"
+            )
             gm._switch_turn_with_event()
 
-        if resume_assumes_saved_position(game_data.get('web_play')):
+        if resume_assumes_saved_position(game_data.get("web_play")):
             log.info("[Resume] Website board game; assuming the saved position")
             gm._web_move_mode = True
             continue_from_saved_position()
@@ -1419,10 +1482,12 @@ def _resume_game(game_data: dict) -> bool:
         # Check if physical board matches the resumed position
         current_physical_state = board.getChessState()
         expected_logical_state = game_state.to_piece_presence_state()
-        
+
         if current_physical_state is not None and expected_logical_state is not None:
             if not ChessGameState.states_match(current_physical_state, expected_logical_state):
-                log.warning("[Resume] Physical board does not match resumed position, entering correction mode")
+                log.warning(
+                    "[Resume] Physical board does not match resumed position, entering correction mode"
+                )
                 gm._enter_correction_mode()
                 gm._provide_correction_guidance(current_physical_state, expected_logical_state)
             else:
@@ -1430,9 +1495,9 @@ def _resume_game(game_data: dict) -> bool:
                 continue_from_saved_position()
         else:
             log.warning("[Resume] Could not validate physical board state")
-        
+
         return True
-        
+
     except Exception as e:
         log.error(f"[Resume] Error resuming game: {e}")
         return False
@@ -1457,14 +1522,17 @@ def _resume_game_by_id(game_id: int) -> bool:
     Returns:
         True when the game was resumed, False when it is missing, finished,
         has no resumable moves, or could not be resumed.
+
     """
     if game_id <= 0:
         return False
 
     # Already the live game: nothing to abandon or reload.
-    if (_game.protocol is not None
-            and getattr(_game.protocol, "game_manager", None) is not None
-            and _game.protocol.game_manager.game_db_id == game_id):
+    if (
+        _game.protocol is not None
+        and getattr(_game.protocol, "game_manager", None) is not None
+        and _game.protocol.game_manager.game_db_id == game_id
+    ):
         log.info(f"[Resume] Game id={game_id} is already the live game")
         return True
 
@@ -1476,9 +1544,7 @@ def _resume_game_by_id(game_id: int) -> bool:
         Session = sessionmaker(bind=models.engine)
         session = Session()
         try:
-            game = session.query(models.Game).filter(
-                models.Game.id == game_id
-            ).first()
+            game = session.query(models.Game).filter(models.Game.id == game_id).first()
             if game is None:
                 log.warning(f"[Resume] Game id={game_id} not found")
                 return False
@@ -1500,7 +1566,7 @@ def _resume_game_by_id(game_id: int) -> bool:
 
     # The game is now live (NULL result after reactivation); force resume to treat
     # it as continued play rather than reproducing a finished-game review state.
-    game_data['result'] = None
+    game_data["result"] = None
 
     # Abandon any running game only now that the target is confirmed resumable.
     # It is recorded as "*", so it remains resumable later ("come back to it").
@@ -1511,6 +1577,7 @@ def _resume_game_by_id(game_id: int) -> bool:
 # ============================================================================
 # Position Loading Functions
 # ============================================================================
+
 
 def _lichess_is_a_player() -> bool:
     """True when either Players slot is Lichess."""
@@ -1575,28 +1642,28 @@ def _start_from_position(
 
     Returns:
         True if position was loaded successfully, False otherwise
-    """
 
+    """
     if _lichess_is_a_player():
         log.warning("[Positions] Refused: Lichess cannot start from a FEN")
         return False
-    
+
     try:
         import chess
         from universalchess.managers import EVENT_WHITE_TURN, EVENT_BLACK_TURN
-        
+
         log.info(f"[Positions] Loading position: {position_name}")
         log.info(f"[Positions] FEN: {fen}")
         if hint_move:
             log.info(f"[Positions] Hint move: {hint_move}")
-        
+
         # Validate FEN
         try:
             test_board = chess.Board(fen, chess960=chess960)
         except ValueError as e:
             log.error(f"[Positions] Invalid FEN: {e}")
             return False
-        
+
         # Validate hint move if provided
         hint_from_sq = None
         hint_to_sq = None
@@ -1614,18 +1681,18 @@ def _start_from_position(
                 log.warning(f"[Positions] Invalid hint move format {hint_move}: {e}")
                 hint_from_sq = None
                 hint_to_sq = None
-        
+
         # Start game mode. A practice position disables DB saving and changes the
         # back behavior; a recorded "play from here" game (record=True) is a normal
         # game whose non-standard start FEN is persisted so it resumes correctly.
         _start_game_mode(starting_fen=fen, is_position_game=not record)
-        
+
         if _game.protocol is None or _game.protocol.game_manager is None:
             log.error("[Positions] Failed to start game mode")
             return False
-        
+
         gm = _game.protocol.game_manager
-        
+
         # Establish the loaded position as the game's START, not just the live
         # board. configure_start sets _start_fen (and notifies observers, so the
         # ChessBoardWidget still updates), which makes the authoritative
@@ -1639,38 +1706,43 @@ def _start_from_position(
         # legal.
         from universalchess.state import get_chess_game
         from universalchess.state.chess_game import ChessGameState
+
         game_state = get_chess_game()
         game_state.configure_start(fen, chess960=chess960)
-        
+
         log.info(f"[Positions] Position loaded: {game_state.fen}")
-        
+
         # Check if physical board matches the loaded position
         current_physical_state = board.getChessState()
         expected_logical_state = game_state.to_piece_presence_state()
-        
+
         if current_physical_state is not None and expected_logical_state is not None:
             if not ChessGameState.states_match(current_physical_state, expected_logical_state):
-                log.info("[Positions] Physical board does not match position, entering correction mode")
-                board.beep(board.SOUND_GENERAL, event_type='game_event')
-                
+                log.info(
+                    "[Positions] Physical board does not match position, entering correction mode"
+                )
+                board.beep(board.SOUND_GENERAL, event_type="game_event")
+
                 # Store hint for after correction mode exits
                 if hint_from_sq is not None and hint_to_sq is not None:
                     gm.set_pending_hint(hint_from_sq, hint_to_sq)
-                
+
                 gm._enter_correction_mode()
                 gm._provide_correction_guidance(current_physical_state, expected_logical_state)
             else:
                 log.info("[Positions] Physical board matches position")
-                board.beep(board.SOUND_GENERAL, event_type='game_event')
-                
+                board.beep(board.SOUND_GENERAL, event_type="game_event")
+
                 # Check if position is already a terminal state (checkmate, stalemate, etc.)
                 outcome = game_state.board.outcome(claim_draw=True)
                 if outcome is not None:
                     # Game is already over - set result on game state (widget observes and shows)
                     result_string = game_state.result or str(game_state.board.result())
                     termination = str(outcome.termination).replace("Termination.", "")
-                    log.info(f"[Positions] Position is already terminal: {termination} ({result_string})")
-                    
+                    log.info(
+                        f"[Positions] Position is already terminal: {termination} ({result_string})"
+                    )
+
                     # Set result triggers game over widget via observer
                     game_state.set_result(result_string, termination)
                     if _game.display:
@@ -1678,14 +1750,20 @@ def _start_from_position(
                 else:
                     # Show hint LEDs if provided
                     if hint_from_sq is not None and hint_to_sq is not None:
-                        log.info(f"[Positions] Showing hint LEDs: {hint_move} ({hint_from_sq} -> {hint_to_sq})")
+                        log.info(
+                            f"[Positions] Showing hint LEDs: {hint_move} ({hint_from_sq} -> {hint_to_sq})"
+                        )
                         from universalchess.utils.led import LED_SPEED_SLOW, LED_INTENSITY_DEFAULT
+
                         # Use slow speed (hint-style) and standard intensity for position hints
-                        board.ledFromTo(hint_from_sq, hint_to_sq,
-                                        intensity=LED_INTENSITY_DEFAULT,
-                                        speed=LED_SPEED_SLOW,
-                                        repeat=0)
-                    
+                        board.ledFromTo(
+                            hint_from_sq,
+                            hint_to_sq,
+                            intensity=LED_INTENSITY_DEFAULT,
+                            speed=LED_SPEED_SLOW,
+                            repeat=0,
+                        )
+
                     # Board is correct - trigger turn event
                     if gm.event_callback is not None:
                         if game_state.turn == chess.WHITE:
@@ -1696,9 +1774,9 @@ def _start_from_position(
                             gm.event_callback(EVENT_BLACK_TURN)
         else:
             log.warning("[Positions] Could not validate physical board state")
-        
+
         return True
-        
+
     except Exception as e:
         log.error(f"[Positions] Error loading position: {e}")
         return False
@@ -1748,6 +1826,7 @@ def _play_from_history(
 
     Returns:
         True if the game was created and resumed; False otherwise.
+
     """
     if _refuse_position_start_if_lichess():
         return False
@@ -1791,6 +1870,7 @@ def _play_from_history(
 # Engine/Settings Helpers
 # ============================================================================
 
+
 def _get_installed_engines() -> List[str]:
     """Get list of engines available for selection.
 
@@ -1801,6 +1881,7 @@ def _get_installed_engines() -> List[str]:
 
     Returns:
         List of selectable engine names, sorted alphabetically.
+
     """
     from universalchess.managers.engine_manager import playable_engines
 
@@ -1824,6 +1905,7 @@ def _show_menu(entries: List[IconMenuEntry], initial_index: int = 0) -> str:
 
     Returns:
         Selected entry key, "BACK", "HELP", "SHUTDOWN", "CLIENT_CONNECTED", or "PIECE_MOVED"
+
     """
     global _menu_manager
 
@@ -1845,7 +1927,7 @@ def _start_game_mode(
 
     Initializes game handler and display manager, shows chess widgets.
     Uses settings from AllSettings (configurable via Settings menu).
-    
+
     Args:
         starting_fen: FEN string for initial position. If None, uses standard starting position.
         is_position_game: If True, this is a practice position game:
@@ -1854,6 +1936,7 @@ def _start_game_mode(
         suppress_initial_move_request: If True, suppresses the LocalController's initial
                                       move request when players become ready. Used for
                                       resume, where moves are replayed AFTER game mode starts.
+
     """
     global _lichess_join
 
@@ -1885,10 +1968,8 @@ def _start_game_mode(
     # read from the Players slots: those buttons must not start a local game
     # because neither slot happens to be set to Lichess.
     lobby_start = join is not None
-    p1, p2 = effective_lichess_players(
-        settings.player1, settings.player2, lobby_start=lobby_start
-    )
-    is_lichess = (p1.type == "lichess" or p2.type == "lichess")
+    p1, p2 = effective_lichess_players(settings.player1, settings.player2, lobby_start=lobby_start)
+    is_lichess = p1.type == "lichess" or p2.type == "lichess"
     lichess_seek = None
     if is_lichess:
         join_mode = join["mode"] if join else LichessGameMode.ATTACH
@@ -1913,7 +1994,7 @@ def _start_game_mode(
     # leak the suspended game's threads/resources.
     if _game.protocol is not None or _game.display is not None or _game.controller is not None:
         _cleanup_game()
-    
+
     # Clear saved menu state since we're now in a game
     _clear_menu_state()
     _game.is_position_game = is_position_game
@@ -1927,22 +2008,18 @@ def _start_game_mode(
     # fresh game opens on the board); the real id is recorded once known.
     if not is_position_game:
         _record_session_view(VIEW_GAME, game_db_id=0, analysis_selection=0)
-    
+
     from universalchess.managers.game.resume_policy import should_persist_game
 
     # Position games are practice and should not be saved. Lichess games are
     # continued from the lobby, not as a local Human vs Engine row.
-    save_to_database = should_persist_game(
-        is_position_game=is_position_game, is_remote=is_lichess
-    )
-    
+    save_to_database = should_persist_game(is_position_game=is_position_game, is_remote=is_lichess)
+
     # Get player settings. The lobby pairing is derived again from the settings
     # read here, so a reload during teardown cannot leave the game built from
     # slots that were replaced in the meantime.
     settings = _get_settings()
-    p1, p2 = effective_lichess_players(
-        settings.player1, settings.player2, lobby_start=lobby_start
-    )
+    p1, p2 = effective_lichess_players(settings.player1, settings.player2, lobby_start=lobby_start)
 
     # Record the player config this game is built from, and clear any pending
     # rebuild request (this start already reflects the latest settings). A later
@@ -1981,11 +2058,11 @@ def _start_game_mode(
     else:
         white_player = create_player(p2, chess.WHITE)
         black_player = create_player(p1, chess.BLACK)
-    
+
     log.info(f"[App] Created players: {white_player.name} (White) vs {black_player.name} (Black)")
-    
+
     # Check for special modes
-    is_two_player = (p1.type == 'human' and p2.type == 'human')
+    is_two_player = p1.type == "human" and p2.type == "human"
     lichess_session = LichessPlaySession.from_players(white_player, black_player)
     _game.lichess_session = lichess_session
 
@@ -1993,6 +2070,7 @@ def _start_game_mode(
     # The engine registry handles sharing - if a player engine uses the same binary,
     # the registry returns the same instance with serialized access
     from universalchess.paths import get_engine_path
+
     game = settings.game
     analysis_mode = game.analysis_mode
     analysis_engine_path = get_engine_path(game.analysis_engine) if analysis_mode else None
@@ -2003,11 +2081,10 @@ def _start_game_mode(
     if analysis_mode:
         from universalchess.services.analysis import get_analysis_service
         from universalchess.players.settings import analysis_time_seconds
+
         seconds = analysis_time_seconds(game.analysis_time_preset)
         get_analysis_service().set_time_limit(seconds)
-        log.info(
-            f"[App] Analysis time: {game.analysis_time_preset} ({seconds}s per position)"
-        )
+        log.info(f"[App] Analysis time: {game.analysis_time_preset} ({seconds}s per position)")
 
     # Chess960: generate a random Fischer Random start for a fresh normal game.
     # Skipped for position games (they load a specific FEN), for resume
@@ -2025,6 +2102,7 @@ def _start_game_mode(
         and not suppress_initial_move_request
     ):
         from universalchess.state.chess960 import random_chess960_fen
+
         chess960_start_fen, chess960_position_number = random_chess960_fen()
         log.info(
             f"[App] Chess960 enabled: starting from position #{chess960_position_number} "
@@ -2034,6 +2112,7 @@ def _start_game_mode(
     # Create LED controller with configurable intensity
     # LED brightness can be set in display settings (1-10, default 5)
     from universalchess.utils.led import LedController
+
     led_intensity = game.led_brightness
     led_controller = LedController(board, intensity=led_intensity)
     led_callbacks = led_controller.get_callbacks()
@@ -2046,6 +2125,7 @@ def _start_game_mode(
     # widget paint does not show a local 30-minute clock, then replace the spec
     # when the stream delivers it.
     from universalchess.state.time_control import TimeControl, build_time_control
+
     time_control_spec = (
         TimeControl.sudden_death_minutes(0)
         if lichess_session is not None
@@ -2059,6 +2139,7 @@ def _start_game_mode(
     # not wipe "Waiting for game" before the e-paper shows it.
     if lichess_session is not None:
         from universalchess.players.lichess.lobby import show_lichess_waiting_splash
+
         show_lichess_waiting_splash(
             board.display_manager,
             lichess_session.waiting_mode,
@@ -2074,9 +2155,7 @@ def _start_game_mode(
     if lichess_session is not None:
         orientation = epaper_orientation(p1.color)
     else:
-        orientation = epaper_orientation(
-            p1.color, seated_human_color(p1.type, p1.color, p2.type)
-        )
+        orientation = epaper_orientation(p1.color, seated_human_color(p1.type, p1.color, p2.type))
 
     _game.display = DisplayManager(
         flip_board=orientation.board_from_black,
@@ -2096,11 +2175,13 @@ def _start_game_mode(
         engine_move_clock_delay_seconds=game.engine_move_clock_delay_seconds,
         defer_widgets=lichess_session is not None,
     )
-    log.info(f"[App] DisplayManager initialized (time_control={time_control_spec.describe()}, "
-             f"analysis_mode={analysis_mode}, "
-             f"board={game.show_board}, clock={game.show_clock}, "
-             f"analysis={game.show_analysis}, "
-             f"graph={game.show_graph})")
+    log.info(
+        f"[App] DisplayManager initialized (time_control={time_control_spec.describe()}, "
+        f"analysis_mode={analysis_mode}, "
+        f"board={game.show_board}, clock={game.show_clock}, "
+        f"analysis={game.show_analysis}, "
+        f"graph={game.show_graph})"
+    )
 
     def _abort_cancelled_game_start() -> bool:
         """Honor BACK that arrived while this start was still constructing."""
@@ -2109,6 +2190,7 @@ def _start_game_mode(
         log.info("[App] Game cancelled before players started")
         if lichess_session is not None:
             from universalchess.players.lichess.lobby import show_lichess_cancelling_splash
+
             show_lichess_cancelling_splash(board.display_manager)
             _return_to_menu("Lichess cancel")
         else:
@@ -2133,7 +2215,7 @@ def _start_game_mode(
     # Back menu result handler
     def _on_back_menu_result(result: str):
         """Handle result from back menu (resign/draw/leave/cancel/exit).
-        
+
         In 2-player mode, result can be 'resign_white' or 'resign_black' to
         indicate which side is resigning.
 
@@ -2146,9 +2228,10 @@ def _start_game_mode(
         """
         # Reset the kings-in-center menu flag (in case this was triggered by that menu)
         game_manager.reset_kings_in_center_menu()
-        
+
         if result == "resign":
             from universalchess.state import get_chess_game
+
             resign_color = get_chess_game().turn
             _resign(resign_color)
         elif result == "resign_white":
@@ -2166,11 +2249,11 @@ def _start_game_mode(
         elif result == "exit":
             cleanup_and_exit(reason="User selected 'exit' from game menu", system_shutdown=True)
         # cancel is handled by DisplayManager (restores display)
-    
+
     # For position games, back button returns to positions menu
     def _on_position_game_back():
         """Handle back press for position games - signal return to positions menu.
-        
+
         Cannot call handle_positions_menu() directly here because we're inside
         the key callback chain and _show_menu() would block waiting for key events
         from the same callback thread. Instead, set a flag and let the main loop handle it.
@@ -2198,14 +2281,16 @@ def _start_game_mode(
         """
         from universalchess.services.analysis import get_analysis_service
         from universalchess.state import get_chess_game
+
         get_analysis_service().remove_last_score()
         if _game.coach is not None:
             removed_ply = len(get_chess_game().board.move_stack) + 1
             _game.coach.invalidate_ply(removed_ply)
         log.debug("[App] Takeback: removed last analysis score and coach cache")
-    
+
     # Create GameManager and set LED callbacks
     from universalchess.managers.game import GameManager
+
     game_manager = GameManager(save_to_database=save_to_database)
     game_manager.on_time_control = _game.display.set_time_control_spec
     game_manager.on_clock_started = _game.display.start_clock
@@ -2215,6 +2300,7 @@ def _start_game_mode(
     # during DisplayManager construction) to render the target 960 position.
     if chess960_start_fen is not None:
         from universalchess.state import get_chess_game
+
         get_chess_game().configure_start(chess960_start_fen, chess960=True)
 
     # Clear stale evaluation history/score from any prior game. AnalysisState is a
@@ -2227,6 +2313,7 @@ def _start_game_mode(
     # the start position is established notifies the already-subscribed widget with
     # cleared state; the resume path repopulates it afterwards via restore_history.
     from universalchess.services.analysis import get_analysis_service
+
     get_analysis_service().reset()
 
     game_manager.set_led_callbacks(led_callbacks)
@@ -2236,12 +2323,13 @@ def _start_game_mode(
     # Wire the AI move-review coach: stepping the analysis widget to a move lazily
     # fetches/persists and shows that move's coach statement in the board area.
     _wire_coach_coordinator(_game.display, game_manager)
-    
+
     # Create ProtocolManager with GameManager dependency
     _game.protocol = ProtocolManager(game_manager=game_manager)
-    
+
     # Create PlayerManager (callbacks wired by game_manager.set_player_manager)
     from universalchess.players import PlayerManager
+
     player_manager = PlayerManager(
         white_player=white_player,
         black_player=black_player,
@@ -2249,26 +2337,30 @@ def _start_game_mode(
     )
     # Wires move_callback, error_callback, and pending_move_callback to GameManager
     _game.protocol.set_player_manager(player_manager)
-    
+
     # A draw offered from the back menu is an offer, not an automatic agreement:
     # an engine opponent evaluates the position and may decline. Human-vs-human
     # games have no engine, so the offer is accepted (mutual agreement).
     def _resolve_draw_offer() -> bool:
         from universalchess.managers.game.draw_offer import opponent_accepts_draw
         from universalchess.state import get_chess_game
+
         return opponent_accepts_draw(player_manager, get_chess_game().board)
+
     _game.display.set_draw_offer_resolver(_resolve_draw_offer)
-    
-    log.info(f"[App] Game components created: White={white_player.name}, Black={black_player.name}, save_to_db={save_to_database}")
-    
+
+    log.info(
+        f"[App] Game components created: White={white_player.name}, Black={black_player.name}, save_to_db={save_to_database}"
+    )
+
     # Create ControllerManager for routing events to local/remote controllers
     _game.controller = ControllerManager(game_manager)
-    
+
     # Create local controller (for human/engine games)
     local_controller = _game.controller.create_local_controller()
     local_controller.set_player_manager(player_manager)
     local_controller.set_suppress_move_requests(suppress_initial_move_request)
-    
+
     # Hand+Brain wires hint/LED cues; other players no-op.
     def _on_brain_hint(color: str, piece_symbol: str) -> None:
         """Display brain hint on the clock widget."""
@@ -2292,19 +2384,18 @@ def _start_game_mode(
         piece_squares_led=_on_piece_squares_led,
         invalid_selection_flash=_on_invalid_selection_flash,
     )
-    
+
     local_controller.set_takeback_callback(_on_takeback)
-    
+
     # Wire ready callback through local controller (respects active state)
     # Note: move_callback is already wired by game_manager.set_player_manager()
     # to GameManager._on_player_move which handles all player moves (human+engine)
     player_manager.set_ready_callback(local_controller.on_all_players_ready)
-    
+
     # Create remote controller (for Bluetooth app connections)
     # Wire protocol detection callback to swap engine player with remote player
     _game.controller.create_remote_controller(
-        send_callback=sendMessage,
-        protocol_detected_callback=_game.protocol.on_protocol_detected
+        send_callback=sendMessage, protocol_detected_callback=_game.protocol.on_protocol_detected
     )
 
     if lichess_session is not None:
@@ -2312,12 +2403,17 @@ def _start_game_mode(
         from universalchess.epaper.text_scale import read_text_size
 
         _info_overlay = InfoOverlayWidget(
-            0, 216, 128, 80, board.display_manager.update,
+            0,
+            216,
+            128,
+            80,
+            board.display_manager.update,
             text_size=read_text_size(),
         )
 
         def _set_lichess_result(result: str, termination: str) -> None:
             from universalchess.state import get_chess_game
+
             get_chess_game().set_result(result, termination)
 
         lichess_session.attach(
@@ -2342,6 +2438,7 @@ def _start_game_mode(
     if is_position_game:
         _game.protocol.set_on_back_pressed(_on_position_game_back)
     elif lichess_session is not None:
+
         def _on_lichess_back():
             lichess_session.on_back(
                 stop_players=_game.protocol.stop_players,
@@ -2350,12 +2447,14 @@ def _start_game_mode(
                     _on_back_menu_result, **kwargs
                 ),
             )
+
         _game.protocol.set_on_back_pressed(_on_lichess_back)
     else:
-        _game.protocol.set_on_back_pressed(lambda: _game.display.show_back_menu(
-            _on_back_menu_result,
-            is_two_player=_game.protocol.is_two_player_mode
-        ))
+        _game.protocol.set_on_back_pressed(
+            lambda: _game.display.show_back_menu(
+                _on_back_menu_result, is_two_player=_game.protocol.is_two_player_mode
+            )
+        )
 
     if _abort_cancelled_game_start():
         return
@@ -2373,18 +2472,22 @@ def _start_game_mode(
 
     # Note: Turn indicator comes from ChessGameState which the clock widget observes directly.
     # No need to manually set clock active color here.
-    
+
     # Kings-in-center gesture (DGT resign/draw) - only for 2-player mode
     # In engine games, players should only move pieces indicated by LEDs
     # Uses the same back menu as the BACK button - just with a beep to confirm gesture
     if is_two_player and not is_position_game:
+
         def _on_kings_in_center():
-            board.beep(board.SOUND_GENERAL, event_type='game_event')  # Beep to confirm gesture recognized
+            board.beep(
+                board.SOUND_GENERAL, event_type="game_event"
+            )  # Beep to confirm gesture recognized
             _game.display.show_back_menu(_on_back_menu_result, is_two_player=True)
+
         _game.protocol.set_on_kings_in_center(_on_kings_in_center)
         # Cancel callback dismisses menu when pieces are returned to position
         _game.protocol.set_on_kings_in_center_cancel(_game.display.cancel_menu)
-    
+
     # King-lift resign gesture - works in any game mode for human player's king
     # When king is held off board for 3+ seconds, show resign confirmation
     def _on_king_lift_resign_result(result: str):
@@ -2398,7 +2501,7 @@ def _start_game_mode(
         """
         # Reset the menu flag
         game_manager.reset_king_lift_resign_menu()
-        
+
         if result == "resign":
             # Get the color of the king that was lifted
             king_color = game_manager.move_state.king_lifted_color
@@ -2407,17 +2510,18 @@ def _start_game_mode(
             else:
                 # Fallback - shouldn't happen but handle gracefully
                 from universalchess.state import get_chess_game
+
                 resign_color = get_chess_game().turn
                 _resign(resign_color)
         # cancel is handled by DisplayManager (restores display)
-    
+
     def _on_king_lift_resign(king_color):
         """Handle king-lift resign gesture."""
         _game.display.show_king_lift_resign_menu(king_color, _on_king_lift_resign_result)
-    
+
     _game.protocol.set_on_king_lift_resign(_on_king_lift_resign)
     _game.protocol.set_on_king_lift_resign_cancel(_game.display.cancel_menu)
-    
+
     # Terminal position callback - triggered when correction mode exits on a position
     # that is already checkmate, stalemate, or insufficient material
     def _on_terminal_position(result: str, termination: str):
@@ -2425,36 +2529,40 @@ def _start_game_mode(
         log.info(f"[App] Terminal position detected: {termination} ({result})")
         # Set result triggers game over widget via observer
         from universalchess.state import get_chess_game
+
         get_chess_game().set_result(result, termination)
         _game.display.stop_clock()
-    
+
     _game.protocol.set_on_terminal_position(_on_terminal_position)
-    
+
     # Wire up flag callback for when a player's time expires
     def _on_flag(color: str):
         """Handle time expiration - ends the game.
-        
+
         This callback is called from the clock's timer thread. The flag handling
         is dispatched to a separate thread to avoid the timer thread trying to
         join itself when stop_clock() is called.
         """
+
         def _handle_flag():
             log.info(f"[App] {color.capitalize()} flagged (time expired)")
-            flagged_color = chess.WHITE if color == 'white' else chess.BLACK
+            flagged_color = chess.WHITE if color == "white" else chess.BLACK
             game_manager.handle_flag(flagged_color)
             _game.display.stop_clock()
             # Game over will be shown via the event callback when handle_flag triggers termination event
-        
+
         import threading
+
         threading.Thread(target=_handle_flag, name="FlagHandler", daemon=True).start()
-    
+
     _game.display.set_on_flag(_on_flag)
-    
+
     # Set up resume callback to restore pending move LEDs
     _game.display.set_on_resume(game_manager.restore_pending_move_leds)
-    
+
     # Wire up event callback to handle game events
     from universalchess.managers import EVENT_NEW_GAME, EVENT_WHITE_TURN, EVENT_BLACK_TURN
+
     _clock_started = False
     game_manager.on_remote_app_session = _on_remote_app_session
 
@@ -2462,6 +2570,7 @@ def _start_game_mode(
         nonlocal _clock_started
         if event == EVENT_NEW_GAME:
             from universalchess.services.analysis import get_analysis_service
+
             get_analysis_service().reset()
             # A new game started in place on the board (reset / setup-position)
             # does NOT go through _start_game_mode, so mirror its session reset
@@ -2484,13 +2593,12 @@ def _start_game_mode(
             # menu here would replace the server clock for a frame.
             if lichess_session is None:
                 from universalchess.state.time_control import build_time_control
-                _game.display.set_time_control_spec(
-                    build_time_control(_get_settings().game)
-                )
+
+                _game.display.set_time_control_spec(build_time_control(_get_settings().game))
                 _game.display.reset_clock()
             # Clear brain hints for both players on new game
-            _game.display.clear_brain_hint('white')
-            _game.display.clear_brain_hint('black')
+            _game.display.clear_brain_hint("white")
+            _game.display.clear_brain_hint("black")
             # Drop the previous game's cached coach statements. A board-reset new
             # game reuses this coordinator (it is only rebuilt via
             # _start_game_mode), so without this a new move could show an old
@@ -2504,7 +2612,9 @@ def _start_game_mode(
             # If we're in a position game and the starting position is set up,
             # signal transition to normal game mode
             if _game.is_position_game:
-                log.info("[App] Starting position detected in position game - signaling switch to normal game")
+                log.info(
+                    "[App] Starting position detected in position game - signaling switch to normal game"
+                )
                 _pending.switch_to_normal_game.request()
             elif _player_config_changed_since_game_start():
                 # A board-reset new game reuses the current player objects, but
@@ -2515,7 +2625,9 @@ def _start_game_mode(
                 # run on the main thread (mirrors the switch-to-normal-game slot). A
                 # full rebuild also re-lays-out the display, so no separate
                 # layout rebuild is needed in this branch.
-                log.info("[App] New game on board with changed player settings - scheduling player rebuild")
+                log.info(
+                    "[App] New game on board with changed player settings - scheduling player rebuild"
+                )
                 _pending.player_rebuild.request()
             elif player_manager.requires_rebuild_on_new_game:
                 # In-place reset only clears the local board. A remote player
@@ -2530,7 +2642,9 @@ def _start_game_mode(
                 # set_time_control_spec above may have flipped timed<->untimed).
                 # Defer the layout rebuild to the main thread so this new game is
                 # laid out like a full start, regardless of how it began.
-                log.info("[App] New game on board with layout-affecting setting change - scheduling layout rebuild")
+                log.info(
+                    "[App] New game on board with layout-affecting setting change - scheduling layout rebuild"
+                )
                 _pending.layout_rebuild.request()
         elif event == EVENT_WHITE_TURN or event == EVENT_BLACK_TURN:
             # Start clock on first turn event (game has truly started)
@@ -2567,8 +2681,9 @@ def _start_game_mode(
             # this exact game to its game-over state for review/takebacks.
             if not _game.is_position_game:
                 _record_session_view(VIEW_GAME, game_db_id=_current_game_db_id())
+
     local_controller.set_external_event_callback(_on_game_event)
-    
+
     # Register the controller with ConnectionManager - this also processes any queued data
     _connection_manager.set_controller_manager(_game.controller)
 
@@ -2600,6 +2715,7 @@ def _cleanup_game():
     # leaving it resident and adding to memory pressure.
     try:
         from universalchess.services.engine_registry import get_engine_registry
+
         evicted = get_engine_registry().evict_unused()
         if evicted:
             log.info(f"[App] Unloaded {evicted} unused engine(s) after game teardown")
@@ -2615,8 +2731,8 @@ def _return_to_menu(reason: str):
 
     Args:
         reason: Reason for returning to menu (for logging)
-    """
 
+    """
     # Check if this was a position game BEFORE cleanup clears the flag
     was_position_game = _game.is_position_game
 
@@ -2627,7 +2743,7 @@ def _return_to_menu(reason: str):
     # is stale - drop it so the menu opens at the root rather than re-entering a
     # submenu the user is no longer playing through.
     _session.forget_menu_path()
-    
+
     if was_position_game:
         # Reopen the Positions menu at the position just played rather than the
         # bare main menu. Positions is a main-menu entry, so this is a MENU view:
@@ -2654,6 +2770,7 @@ def _has_suspended_game() -> bool:
     if not _game.is_running:
         return False
     from universalchess.state import get_chess_game
+
     return not get_chess_game().is_game_over
 
 
@@ -2672,6 +2789,7 @@ def _suspend_game():
     the finished game's managers.
     """
     from universalchess.state import get_chess_game
+
     if get_chess_game().is_game_over:
         _return_to_menu("PLAY pressed after game over")
         return
@@ -2713,7 +2831,6 @@ def _on_move_list_action(result: str, ply: int) -> None:
     in the database in progress so it can be resumed from Games later.
     Cancel is a no-op (the overlay already restored the board).
     """
-
     if result == "takeback":
         if _game.protocol is not None and _game.protocol.game_manager is not None:
             _game.protocol.game_manager.takeback_to_ply(ply)
@@ -2739,9 +2856,7 @@ def _on_move_list_action(result: str, ply: int) -> None:
     positions = state.history_positions()
     transferred = history_to_transfer(positions=positions, ply=ply)
     if transferred is None:
-        log.warning(
-            f"[App] New game from ply {ply} has no transferable history"
-        )
+        log.warning(f"[App] New game from ply {ply} has no transferable history")
         return
     start_fen, moves_uci = transferred
     chess960 = state.chess960
@@ -2757,9 +2872,7 @@ def _on_move_list_action(result: str, ply: int) -> None:
         if session is not None and gm.game_db_id >= 0:
             from universalchess.db import models
 
-            for row in session.query(models.GameMove).filter_by(
-                gameid=gm.game_db_id
-            ):
+            for row in session.query(models.GameMove).filter_by(gameid=gm.game_db_id):
                 stored = position_analysis_from_stored(
                     row.fen,
                     getattr(row, "eval_score", None),
@@ -2871,18 +2984,16 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
             log.info("[App] Lichess start skipped; PLAY or New Game required to seek")
             _pending.piece_events.clear()
             return
-        if (
-            explicit_lichess_seek
-            and _lichess_is_a_player()
-            and _lichess_join is None
-        ):
+        if explicit_lichess_seek and _lichess_is_a_player() and _lichess_join is None:
             _lichess_join = explicit_lichess_seek_join()
         # No suspended game, or the suspended game's players are stale because
         # player-defining settings changed since it began (e.g. engine changed
         # from the web). Start fresh so the new players/engine take effect rather
         # than resuming the old game. _start_game_mode tears down any stale game.
         if _has_suspended_game():
-            log.info("[App] Player settings changed since the suspended game began - starting a new game")
+            log.info(
+                "[App] Player settings changed since the suspended game began - starting a new game"
+            )
         _get_menu_context().clear()
         _start_game_mode()
 
@@ -2977,6 +3088,7 @@ def _on_board_command(parsed: dict) -> None:
     # exists to avoid.
     if command == "engine_install_reply":
         from universalchess.services.install_control import get_install_control
+
         get_install_control().deliver_reply(parsed)
         return
     # An install started or ended in the web process. Fanned out to the progress
@@ -2984,6 +3096,7 @@ def _on_board_command(parsed: dict) -> None:
     # running -- which, since the web owns every install, is all of them.
     if command == "engine_install_status":
         from universalchess.managers.engine_manager import get_engine_manager
+
         get_engine_manager().notify_install_activity(
             parsed.get("engine") or "",
             parsed.get("status") or "",
@@ -3036,6 +3149,7 @@ def _process_pending_display_profile() -> None:
         return
     from universalchess.app import display_boot
     from universalchess.epaper.framework.waveshare import panel_models
+
     key = display_settings.read_waveform_profile_key()
     model = panel_models.get_model(display_settings.read_panel_key())
     current_panel = manager.epd.PANEL_KEY
@@ -3045,22 +3159,26 @@ def _process_pending_display_profile() -> None:
     if model.explicit and current_panel != model.key:
         log.info(f"[App] Switching e-paper panel to {model.key}")
         display_boot.switch_to_panel(
-            manager, model, key,
-            three_color=display_settings.read_flag('three_color'),
-            partial_only=display_settings.read_flag('partial_only'),
+            manager,
+            model,
+            key,
+            three_color=display_settings.read_flag("three_color"),
+            partial_only=display_settings.read_flag("partial_only"),
         )
     elif not model.explicit and current_panel != panel_models.PANEL_AUTO:
         log.info("[App] Switching e-paper panel back to automatic probe")
         display_boot.switch_to_automatic(
-            manager, key, display_settings.read_flag('three_color'),
+            manager,
+            key,
+            display_settings.read_flag("three_color"),
         )
     elif (
         manager.epd.partial_only_supported
-        and display_settings.read_flag('partial_only') != manager.epd.partial_only
+        and display_settings.read_flag("partial_only") != manager.epd.partial_only
     ):
         # Do this before a waveform refresh. Applying the waveform first would
         # run the 4-gray update the switch exists to skip.
-        enabled = display_settings.read_flag('partial_only')
+        enabled = display_settings.read_flag("partial_only")
         log.info(f"[App] Applying partial-only refresh: {enabled}")
         manager.apply_partial_only(enabled)
     else:
@@ -3070,8 +3188,7 @@ def _process_pending_display_profile() -> None:
         family = None if model.explicit else manager.epd.CONTROLLER
         profile = panel_models.waveform_for(model, key, family)
         if profile is not None:
-            log.info(f"[App] Applying display profile live: {profile.key} "
-                     f"(panel={model.key})")
+            log.info(f"[App] Applying display profile live: {profile.key} (panel={model.key})")
             manager.apply_waveform_profile(profile)
 
     # Three-color (red) mode is toggled through the same display-tuning settings,
@@ -3080,8 +3197,7 @@ def _process_pending_display_profile() -> None:
     # Only glass with red ink takes it; the stored switch may be left on from
     # a panel that had it.
     desired_three_color = (
-        display_settings.read_flag('three_color')
-        and manager.epd.panel.three_color_supported
+        display_settings.read_flag("three_color") and manager.epd.panel.three_color_supported
     )
     current_three_color = bool(getattr(manager.epd, "three_color", False))
     if desired_three_color != current_three_color:
@@ -3091,7 +3207,7 @@ def _process_pending_display_profile() -> None:
     # Update batching is part of the same display-tuning settings. It only
     # changes how the scheduler folds future request bursts (no panel re-init or
     # full refresh), so apply it unconditionally -- the setter is idempotent.
-    batch_updates = display_settings.read_flag('batch_updates', default=True)
+    batch_updates = display_settings.read_flag("batch_updates", default=True)
     log.info(f"[App] Applying update batching live: {batch_updates}")
     manager.set_batch_updates(batch_updates)
 
@@ -3208,19 +3324,25 @@ def _process_pending_board_command() -> None:
         # restart.
         log.info("[App] Web reset_settings")
         reset_all_settings(
-            _load_game_settings, log, board,
-            SETTINGS_SECTION, PLAYER1_SECTION, PLAYER2_SECTION,
+            _load_game_settings,
+            log,
+            board,
+            SETTINGS_SECTION,
+            PLAYER1_SECTION,
+            PLAYER2_SECTION,
         )
     elif command == "shutdown":
         # Same shutdown path as the Power menu's Shutdown (splash + hardware
         # cleanup via _shutdown -> cleanup_and_exit).
         log.info("[App] Web shutdown")
         from universalchess.services.power import perform_shutdown
+
         perform_shutdown(_shutdown)
     elif command == "reboot":
         # Same reboot path as the Power menu's Reboot (LED sweep + _shutdown).
         log.info("[App] Web reboot")
         from universalchess.services.power import perform_reboot
+
         perform_reboot(board, _shutdown)
     elif command == "run_centaur":
         # Same handoff as the main menu's Original Centaur action.
@@ -3240,6 +3362,7 @@ def _rebuild_players_for_new_game(lichess_reason: Optional[str]) -> None:
     Args:
         lichess_reason: Why a remote game ended, which makes the prompt report the
             termination instead of offering a new seek. None for a local rebuild.
+
     """
     from universalchess.players.lichess.lobby import board_reset_rebuild_action
 
@@ -3271,9 +3394,7 @@ def _rebuild_players_for_new_game(lichess_reason: Optional[str]) -> None:
         # The pieces are back at the start (or the remote game already ended) and
         # the lobby was asked for, so leave before the lobby is drawn, then start
         # whatever the lobby stashes (ongoing game, challenge, or seek).
-        log.info(
-            f"[App] Lichess lobby opened after next-game prompt (reason={lichess_reason})"
-        )
+        log.info(f"[App] Lichess lobby opened after next-game prompt (reason={lichess_reason})")
         _return_to_menu("Lichess lobby")
         lobby_result = _handle_lichess_menu()
         if is_break_result(lobby_result):
@@ -3360,6 +3481,7 @@ _SETTINGS_ENTRY_BY_CONTAINER = {
     "system": "System",
 }
 
+
 def _settings_entry_for_token(token: Optional[str]) -> Optional[str]:
     """Return the Settings entry key that reopens a saved level-1 menu token."""
     if token is None:
@@ -3384,6 +3506,7 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
         return_to_last_position: Skip the category list and reopen the position
             the last position game was started from. Used when that game ends, so
             leaving the board lands where the position was chosen.
+
     """
     ctx = _get_menu_context()
     ctx.enter_menu(POSITIONS_MENU_TOKEN, 0)
@@ -3419,35 +3542,36 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
 
 def _handle_settings(initial_selection: str = None):
     """Handle the Settings submenu.
-    
+
     Displays settings options and handles their selection.
     Includes game settings (Engine, ELO, Color) and system settings (Sound, Shutdown, Reboot).
-    
+
     Uses MenuContext for full navigation state tracking including selection indices
     at each menu level.
-    
+
     Args:
         initial_selection: If provided, immediately navigate to this submenu
                           (used when restoring menu state on startup).
+
     """
     from universalchess.board import centaur
-    
+
     _session.enter_settings()
     # Record that Settings is on screen so a restart reopens it (the exact
     # submenu is restored from the menu navigation path). Preserves game_db_id so
     # a game paused behind Settings stays resumable.
     _record_session_view(VIEW_SETTINGS)
     ctx = _get_menu_context()
-    
+
     # Enter Settings menu - handles both fresh navigation and restoration
     last_selected = ctx.enter_menu("Settings", 0)
-    
+
     # Handle initial selection for state restoration
     pending_selection = initial_selection
-    
+
     while _session.in_settings:
         entries = _build_settings_entries()
-        
+
         # If we have a pending selection from state restoration, use it
         if pending_selection:
             result = pending_selection
@@ -3468,7 +3592,7 @@ def _handle_settings(initial_selection: str = None):
             if any(entry.key == result for entry in entries):
                 last_selected = find_entry_index(entries, result)
                 ctx.update_index(last_selected)
-        
+
         # Handle settings refresh - rebuild entries with updated values
         if is_refresh_result(result):
             continue
@@ -3478,20 +3602,20 @@ def _handle_settings(initial_selection: str = None):
             ctx.clear()
             _session.show_menu()
             return result
-        
+
         if result == "BACK":
             ctx.pop()  # Pop Settings from the stack
             _session.show_menu()
-            return
-        
+            return None
+
         if result == "SHUTDOWN":
             # Do not clear the menu path: every shutdown path (LONG_PLAY, the
             # Power menu, inactivity, restart, crash) preserves it so the next
             # launch restores to the exact submenu. cleanup_and_exit freezes
             # persistence, so the deep position already on disk survives.
             _shutdown("Shutdown")
-            return
-        
+            return None
+
         if result == "Players":
             # No enter_menu/leave_menu wrapper: the engine records its own
             # container (settings.players) so the navigation path is single-level
@@ -3508,8 +3632,8 @@ def _handle_settings(initial_selection: str = None):
                 _session.show_menu()
                 _stash_explicit_lichess_seek()
                 _start_game_mode()
-                return
-        
+                return None
+
         elif result == "Display":
             display_result = _handle_display_menu()
             if is_break_result(display_result):
@@ -3523,7 +3647,7 @@ def _handle_settings(initial_selection: str = None):
                 ctx.clear()
                 _session.show_menu()
                 return sound_result
-        
+
         elif result == "Game":
             game_result = _handle_game_menu()
             if is_break_result(game_result):
@@ -3537,7 +3661,7 @@ def _handle_settings(initial_selection: str = None):
                 ctx.clear()
                 _session.show_menu()
                 return agents_result
-        
+
         elif result == "Connectivity":
             connectivity_result = _handle_connectivity_menu()
             if is_break_result(connectivity_result):
@@ -3572,6 +3696,7 @@ def _handle_settings(initial_selection: str = None):
 # that player and flags has_color so the Color row shows only for Player 1.
 # ============================================================================
 
+
 def _prompt_player_name(player_num: int) -> None:
     """Open the on-board keyboard to edit a player's name, then persist it.
 
@@ -3589,7 +3714,7 @@ def _prompt_player_name(player_num: int) -> None:
 
     current_name = settings_dict().get("name", "")
     keyboard = KeyboardWidget(board.display_manager.update, title=f"{label} Name", max_length=20)
-    keyboard.text = current_name if current_name else ""
+    keyboard.text = current_name or ""
     _set_active_keyboard_widget(keyboard)
 
     promise = board.display_manager.add_widget(keyboard)
@@ -3609,7 +3734,6 @@ def _prompt_player_name(player_num: int) -> None:
             log.info(f"[Settings] {label} name entry cancelled")
     finally:
         _set_active_keyboard_widget(None)
-    return None
 
 
 def _prompt_game_text(field: str, title: str, max_length: int = 200) -> None:
@@ -3632,7 +3756,7 @@ def _prompt_game_text(field: str, title: str, max_length: int = 200) -> None:
 
     current_value = _game_settings_dict().get(field, "")
     keyboard = KeyboardWidget(board.display_manager.update, title=title, max_length=max_length)
-    keyboard.text = current_value if current_value else ""
+    keyboard.text = current_value or ""
     _set_active_keyboard_widget(keyboard)
 
     promise = board.display_manager.add_widget(keyboard)
@@ -3652,7 +3776,6 @@ def _prompt_game_text(field: str, title: str, max_length: int = 200) -> None:
             log.info("[Settings] %s entry cancelled", title)
     finally:
         _set_active_keyboard_widget(None)
-    return None
 
 
 def _coach_config():
@@ -3707,9 +3830,7 @@ def _configured_agents():
     from universalchess.agents import registry as agents_reg
 
     game = _game_settings_dict()
-    return [
-        info for info in agents_reg.list_agents() if _agent_is_configured(info["id"], game)
-    ]
+    return [info for info in agents_reg.list_agents() if _agent_is_configured(info["id"], game)]
 
 
 def _resolved_coach():
@@ -3815,12 +3936,9 @@ def _build_coach_request(ply: int):
     # Whose move this is decides both the persona and the prompt framing. Derive
     # both from the same move-context rule so they can never disagree (persona
     # coaching the opponent while the prompt addresses the player as the mover).
-    human_color = coaches.resolve_human_color(
-        _player1_settings_dict(), _player2_settings_dict()
-    )
+    human_color = coaches.resolve_human_color(_player1_settings_dict(), _player2_settings_dict())
     is_opponent_move = (
-        coaches.select_move_context(False, side_to_move, human_color)
-        is MoveContext.OPPONENT_MOVE
+        coaches.select_move_context(False, side_to_move, human_color) is MoveContext.OPPONENT_MOVE
     )
     # Authoritative placement of the resulting position (what the coach describes),
     # so the model relies on an explicit piece list rather than parsing the FEN.
@@ -4078,8 +4196,12 @@ def _build_players_context():
     ctx = BoardMenuContext()
     ctx.register_store("player1", lambda key: _player1_settings_dict()[key], _save_player1_setting)
     ctx.register_store("player2", lambda key: _player2_settings_dict()[key], _save_player2_setting)
-    ctx.register_value("player1_summary", lambda node: player_summary(_player1_settings_dict(), with_color=True))
-    ctx.register_value("player2_summary", lambda node: player_summary(_player2_settings_dict(), with_color=False))
+    ctx.register_value(
+        "player1_summary", lambda node: player_summary(_player1_settings_dict(), with_color=True)
+    )
+    ctx.register_value(
+        "player2_summary", lambda node: player_summary(_player2_settings_dict(), with_color=False)
+    )
     ctx.register_action("open_player1", lambda: _open_player_detail(1))
     ctx.register_action("open_player2", lambda: _open_player_detail(2))
     ctx.register_action("open_accounts", lambda: signal_from(_handle_accounts_menu()))
@@ -4138,8 +4260,7 @@ def _build_player_detail_context(player_num: int):
 
         settings = settings_dict()
         is_reverse_hb = (
-            settings["type"] == "hand_brain"
-            and settings.get("hand_brain_mode") == "reverse"
+            settings["type"] == "hand_brain" and settings.get("hand_brain_mode") == "reverse"
         )
         return [
             MenuRow(
@@ -4214,8 +4335,10 @@ def _handle_players_menu():
 
 def _get_wifi_password_from_board(ssid: str) -> Optional[str]:
     """Get WiFi password using keyboard widget (delegated to wifi_service)."""
+
     def _factory(update_fn, title, max_len):
         return KeyboardWidget(update_fn, title=title, max_length=max_len)
+
     return get_wifi_password_from_board(
         board=board,
         log=log,
@@ -4228,16 +4351,18 @@ def _get_wifi_password_from_board(ssid: str) -> Optional[str]:
 
 def _get_installed_version() -> str:
     """Get the installed Universal Chess version from dpkg.
-    
+
     Returns:
         Version string (e.g., "2.0.0") or empty string if not found.
+
     """
     import subprocess  # nosec B404 - fixed, trusted 'dpkg' query below
+
     try:
         result = subprocess.run(["dpkg", "-l"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
         if result.returncode == 0:
-            for line in result.stdout.split('\n'):
-                if 'universal-chess' in line:
+            for line in result.stdout.split("\n"):
+                if "universal-chess" in line:
                     parts = line.split()
                     if len(parts) >= 3:
                         return parts[2].strip()
@@ -4495,6 +4620,7 @@ def _handle_sound_menu():
 # invokes them as actions.
 # ============================================================================
 
+
 def _run_engine_manager_menu():
     """Run the (dynamic) Engine Manager menu; return its break/None result."""
     return handle_engine_manager_menu(
@@ -4565,7 +4691,9 @@ def _build_game_menu_context():
         """Rows for the Analysis Engine select: the installed engines."""
         from universalchess.menus.engine import MenuRow
 
-        return [MenuRow(key=engine, label=engine, icon="engine") for engine in _get_installed_engines()]
+        return [
+            MenuRow(key=engine, label=engine, icon="engine") for engine in _get_installed_engines()
+        ]
 
     def coaches_rows():
         """Rows for the Coach select: Disabled + Auto + every registered coach.
@@ -4622,8 +4750,7 @@ def _build_game_menu_context():
         from universalchess.menus.time_control_presets import preset_options
 
         return [
-            MenuRow(key=opt["value"], label=opt["label"], icon="timer",
-                    help=opt["description"])
+            MenuRow(key=opt["value"], label=opt["label"], icon="timer", help=opt["description"])
             for opt in preset_options()
         ]
 
@@ -4717,7 +4844,8 @@ def _build_agents_menu_context():
             rows.append(
                 MenuRow(
                     key=info["id"],
-                    label=f"{info['name']}\n" + (t("common.set") if has_key else t("common.not_set")),
+                    label=f"{info['name']}\n"
+                    + (t("common.set") if has_key else t("common.not_set")),
                     icon="agents",
                 )
             )
@@ -4760,7 +4888,6 @@ def _build_agents_menu_context():
             _prompt_game_text(
                 coach_settings.namespaced_key(base, editing["id"]), title, max_length=max_length
             )
-        return None
 
     def clear_agent_api_key():
         """Remove the stored API key for the agent being edited.
@@ -4773,7 +4900,6 @@ def _build_agents_menu_context():
             _save_game_setting(
                 coach_settings.namespaced_key(coach_settings.API_KEY_BASE, editing["id"]), ""
             )
-        return None
 
     ctx.register_provider("agents", agents_rows)
     ctx.register_provider("agent_models", agent_models_rows)
@@ -4781,7 +4907,9 @@ def _build_agents_menu_context():
     # the key itself (the web renders it in a password input).
     ctx.register_value(
         "agent_key_status",
-        lambda node: t("common.set") if _agent_value(coach_settings.API_KEY_BASE) else t("common.not_set"),
+        lambda node: (
+            t("common.set") if _agent_value(coach_settings.API_KEY_BASE) else t("common.not_set")
+        ),
     )
     # Blank model reads as "Default" (the agent default) rather than an empty line.
     ctx.register_value(
@@ -4793,9 +4921,18 @@ def _build_agents_menu_context():
         lambda node: _agent_value(coach_settings.BASE_URL_BASE) or t("common.not_set"),
     )
     ctx.register_action("agent_select", agent_select)
-    ctx.register_action("edit_agent_api_key", lambda: _prompt_agent_text(coach_settings.API_KEY_BASE, t("coach.api_key")))
-    ctx.register_action("edit_agent_model", lambda: _prompt_agent_text(coach_settings.MODEL_BASE, t("coach.model"), max_length=60))
-    ctx.register_action("edit_agent_base_url", lambda: _prompt_agent_text(coach_settings.BASE_URL_BASE, t("coach.base_url")))
+    ctx.register_action(
+        "edit_agent_api_key",
+        lambda: _prompt_agent_text(coach_settings.API_KEY_BASE, t("coach.api_key")),
+    )
+    ctx.register_action(
+        "edit_agent_model",
+        lambda: _prompt_agent_text(coach_settings.MODEL_BASE, t("coach.model"), max_length=60),
+    )
+    ctx.register_action(
+        "edit_agent_base_url",
+        lambda: _prompt_agent_text(coach_settings.BASE_URL_BASE, t("coach.base_url")),
+    )
     ctx.register_action("clear_agent_api_key", clear_agent_api_key)
     return ctx
 
@@ -4859,8 +4996,9 @@ def _system_telemetry_rows():
         read_system_info_safely,
     )
 
-    return (build_system_info_entries(read_system_info_safely(log))
-            + build_shutdown_warning_entries(boot_report.shutdown_was_incomplete()))
+    return build_system_info_entries(read_system_info_safely(log)) + build_shutdown_warning_entries(
+        boot_report.shutdown_was_incomplete()
+    )
 
 
 def _build_about_context():
@@ -4948,15 +5086,12 @@ def _build_updates_context():
 
     def do_check():
         check_for_updates_interactive(board, log)
-        return None
 
     def do_download():
         download_update_interactive(board, log)
-        return None
 
     def do_install_pending():
         install_pending_interactive(board, log)
-        return None
 
     def do_install_local():
         """Discover a local .deb, then open the data-driven confirm container.
@@ -4973,9 +5108,7 @@ def _build_updates_context():
             time.sleep(2)
             return None
         local_deb["path"] = deb_files[0]
-        return signal_from(
-            run_engine_menu("updates.install_local.confirm", ctx, _menu_manager)
-        )
+        return signal_from(run_engine_menu("updates.install_local.confirm", ctx, _menu_manager))
 
     def do_install_local_confirmed():
         """Install the discovered .deb (the confirm's Yes), then return to Updates."""
@@ -5019,8 +5152,12 @@ def _reset_settings_confirmed() -> str:
     so the confirmation submenu closes and the System menu redraws.
     """
     reset_all_settings(
-        _load_game_settings, log, board,
-        SETTINGS_SECTION, PLAYER1_SECTION, PLAYER2_SECTION,
+        _load_game_settings,
+        log,
+        board,
+        SETTINGS_SECTION,
+        PLAYER1_SECTION,
+        PLAYER2_SECTION,
     )
     board.beep(board.SOUND_GENERAL)
     return "BACK"
@@ -5122,12 +5259,10 @@ def _build_system_context():
         # control). Control does not return: _shutdown tears the process down.
         _get_menu_context().clear()
         perform_shutdown(_shutdown)
-        return None
 
     def do_reboot():
         _get_menu_context().clear()
         perform_reboot(board, _shutdown)
-        return None
 
     ctx = BoardMenuContext()
     ctx.register_store("system", system_get, system_set)
@@ -5173,6 +5308,7 @@ def _wifi_status_rows():
     from universalchess.menus.catalog.loader import get_catalog
 
     from universalchess.epaper import wifi_info
+
     status = wifi_info.get_wifi_status()
     enabled = bool(status["enabled"])
     return [
@@ -5194,7 +5330,11 @@ def _wifi_no_networks_splash():
     """Show a brief 'No networks found' splash (matches the pre-engine scaffold)."""
     board.display_manager.clear_widgets(addStatusBar=False)
     promise = board.display_manager.add_widget(
-        SplashScreen(board.display_manager.update, message=t("wifi.no_networks"), leave_room_for_status_bar=False)
+        SplashScreen(
+            board.display_manager.update,
+            message=t("wifi.no_networks"),
+            leave_room_for_status_bar=False,
+        )
     )
     if promise:
         try:
@@ -5255,20 +5395,23 @@ def _build_wifi_context():
         """Connect to the selected SSID, prompting for a password if it is secured."""
         net = next((n for n in scan_cache["networks"] if n["ssid"] == ssid), None)
         if net is None:
-            return None
+            return
         if net.get("security", "") != "":
             password = _get_wifi_password_from_board(ssid)
             if password is None:
-                return None
+                return
             connect_to_wifi(board, log, ssid, password)
         else:
             connect_to_wifi(board, log, ssid, None)
-        return None
+        return
 
     ctx.register_store("wifi", wifi_get, wifi_set)
     ctx.register_provider("wifi_status", _wifi_status_rows)
     ctx.register_provider("wifi_networks", lambda: wifi_network_rows(scan_cache["networks"]))
-    ctx.register_value("wifi_enable_state", lambda node: t("common.enabled") if wifi_get("enabled") else t("common.disabled"))
+    ctx.register_value(
+        "wifi_enable_state",
+        lambda node: t("common.enabled") if wifi_get("enabled") else t("common.disabled"),
+    )
     ctx.register_action("wifi_scan", wifi_scan)
     ctx.register_action("wifi_connect", wifi_connect)
     return ctx
@@ -5295,7 +5438,9 @@ def _run_wifi_settings_menu():
 
     def _on_wifi_status_change(status: dict):
         if _menu_manager.active_widget is not None:
-            log.debug(f"[WiFi] Status changed, refreshing menu: connected={status.get('connected')}")
+            log.debug(
+                f"[WiFi] Status changed, refreshing menu: connected={status.get('connected')}"
+            )
             _menu_manager.cancel_selection("WIFI_REFRESH")
 
     wifi_info.subscribe(_on_wifi_status_change)
@@ -5340,6 +5485,7 @@ def _bluetooth_status_rows():
     from universalchess.connectivity import bluetooth as _bt_conn
 
     from universalchess.epaper import bluetooth_status as bt_status_mod
+
     device_name = _args.device_name if _args else "DGT PEGASUS"
     bt = bt_status_mod.get_bluetooth_status(
         device_name=device_name,
@@ -5410,6 +5556,7 @@ def _build_bluetooth_context():
         global bluez_pairing_manager
         if bluez_pairing_manager is None:
             from universalchess.managers import BluezPairingManager
+
             bluez_pairing_manager = BluezPairingManager()
         return bluez_pairing_manager
 
@@ -5452,17 +5599,18 @@ def _build_bluetooth_context():
         device["address"] = chosen["address"]
         device["name"] = str(chosen.get("name") or chosen["address"])
         device["connected"] = bool(chosen.get("connected", False))
-        return signal_from(
-            run_engine_menu("bluetooth.device.detail", ctx, _menu_manager)
-        )
+        return signal_from(run_engine_menu("bluetooth.device.detail", ctx, _menu_manager))
 
     def device_connect():
         mgr = _bluez()
         address, name = device["address"], device["name"]
         show_splash(board, t("bluetooth.connecting_device", name=name[:14]))
         status_fn = getattr(mgr, "connect_device_status", None)
-        status = (status_fn(address) if status_fn is not None
-                  else ("ok" if mgr.connect_device(address) else "failed"))
+        status = (
+            status_fn(address)
+            if status_fn is not None
+            else ("ok" if mgr.connect_device(address) else "failed")
+        )
         if status == "ok":
             show_splash(board, t("common.connected"), hold_seconds=2.0)
             device["connected"] = True
@@ -5482,25 +5630,36 @@ def _build_bluetooth_context():
 
     def device_disconnect():
         mgr = _bluez()
-        show_splash(board, t("bluetooth.disconnecting", name=device['name'][:14]))
+        show_splash(board, t("bluetooth.disconnecting", name=device["name"][:14]))
         ok = mgr.disconnect_device(device["address"])
-        show_splash(board, t("bluetooth.disconnected") if ok else t("bluetooth.disconnect_failed"), hold_seconds=2.0)
+        show_splash(
+            board,
+            t("bluetooth.disconnected") if ok else t("bluetooth.disconnect_failed"),
+            hold_seconds=2.0,
+        )
         # A successful disconnect clears the link; a failure leaves it up.
         device["connected"] = not ok
-        return None
 
     def device_forget():
         mgr = _bluez()
-        show_splash(board, t("bluetooth.forgetting", name=device['name'][:14]))
+        show_splash(board, t("bluetooth.forgetting", name=device["name"][:14]))
         ok = mgr.forget_device(device["address"])
-        show_splash(board, t("bluetooth.forgotten") if ok else t("bluetooth.forget_failed"), hold_seconds=2.0)
+        show_splash(
+            board,
+            t("bluetooth.forgotten") if ok else t("bluetooth.forget_failed"),
+            hold_seconds=2.0,
+        )
         return "BACK" if ok else None  # gone -> pop detail to the re-queried list
 
     def device_remove_pairing():
         mgr = _bluez()
-        show_splash(board, t("bluetooth.forgetting", name=device['name'][:14]))
+        show_splash(board, t("bluetooth.forgetting", name=device["name"][:14]))
         ok = mgr.forget_device(device["address"])
-        show_splash(board, t("bluetooth.pairing_removed") if ok else t("bluetooth.forget_failed"), hold_seconds=2.0)
+        show_splash(
+            board,
+            t("bluetooth.pairing_removed") if ok else t("bluetooth.forget_failed"),
+            hold_seconds=2.0,
+        )
         pairing["removed"] = ok
         return "BACK"  # exit the stale-pairing confirm
 
@@ -5514,8 +5673,7 @@ def _build_bluetooth_context():
     def keyboards_provider():
         current = kbd.get("current_named")
         scanning = kbd.get("scanning")
-        return keyboard_rows(current() if current else [],
-                             scanning() if scanning else False)
+        return keyboard_rows(current() if current else [], scanning() if scanning else False)
 
     def pair_select(address):
         """Pair the chosen keyboard, winding down discovery first.
@@ -5540,9 +5698,13 @@ def _build_bluetooth_context():
             stop.set()
         if thread is not None:
             thread.join(timeout=6.0)
-        show_splash(board, t("bluetooth.pairing", name=selected['name'][:14]))
+        show_splash(board, t("bluetooth.pairing", name=selected["name"][:14]))
         ok = _pair_keyboard_board_initiated(address)
-        show_splash(board, t("bluetooth.keyboard_paired") if ok else t("bluetooth.pairing_failed"), hold_seconds=2.0)
+        show_splash(
+            board,
+            t("bluetooth.keyboard_paired") if ok else t("bluetooth.pairing_failed"),
+            hold_seconds=2.0,
+        )
         return "BACK"
 
     def pair_keyboard_flow():
@@ -5599,9 +5761,7 @@ def _build_bluetooth_context():
         log.info("[BTKeyboard] starting continuous keyboard discovery...")
         scan_thread.start()
         try:
-            return signal_from(
-                run_engine_menu("bluetooth.keyboards", ctx, _menu_manager)
-            )
+            return signal_from(run_engine_menu("bluetooth.keyboards", ctx, _menu_manager))
         finally:
             stop_scan.set()
             scan_thread.join(timeout=6.0)
@@ -5618,8 +5778,10 @@ def _build_bluetooth_context():
     )
     ctx.register_value(
         "bt_device_status",
-        lambda node: f"{device['name'][:18]}\n"
-        + (t("common.connected") if device["connected"] else t("common.not_connected")),
+        lambda node: (
+            f"{device['name'][:18]}\n"
+            + (t("common.connected") if device["connected"] else t("common.not_connected"))
+        ),
     )
     ctx.register_action("bluetooth_device_select", device_select)
     ctx.register_action("bluetooth_connect", device_connect)
@@ -5754,6 +5916,7 @@ def _handle_connectivity_menu():
 # Lichess Online Play
 # =============================================================================
 
+
 def _handle_lichess_menu():
     """Handle Lichess submenu - delegates to service."""
     from universalchess.players.lichess.lobby import (
@@ -5762,9 +5925,7 @@ def _handle_lichess_menu():
     )
 
     return handle_lichess_menu(
-        get_lichess_connection_fn=lambda: lichess_connection_from_settings(
-            _get_settings(), log
-        ),
+        get_lichess_connection_fn=lambda: lichess_connection_from_settings(_get_settings(), log),
         menu_manager=_menu_manager,
         start_lichess_game_fn=_start_lichess_game,
         handle_accounts_menu_fn=_handle_accounts_menu,
@@ -5893,7 +6054,11 @@ def _handle_accounts_menu():
 
     def _type_choices():
         return [
-            (definition["id"], definition.get("label", definition["id"]), definition.get("icon", "account"))
+            (
+                definition["id"],
+                definition.get("label", definition["id"]),
+                definition.get("icon", "account"),
+            )
             for definition in catalog.account_types()
         ]
 
@@ -5955,6 +6120,7 @@ def _shutdown(message: str, reboot: bool = False):
     Args:
         message: Menu label that triggered the shutdown (logged as the reason).
         reboot: If True, reboot instead of shutdown.
+
     """
     reason = f"User selected '{message}' from menu"
     cleanup_and_exit(reason=reason, system_shutdown=True, reboot=reboot)
@@ -6020,23 +6186,29 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
 
 def _run_centaur():
     """Launch the original DGT Centaur software.
-    
+
     This hands over control to the Centaur software and exits.
     """
     # Show loading screen (full screen, no status bar)
     board.display_manager.clear_widgets(addStatusBar=False)
-    promise = board.display_manager.add_widget(SplashScreen(board.display_manager.update, message=t("splash.loading"), leave_room_for_status_bar=False))
+    promise = board.display_manager.add_widget(
+        SplashScreen(
+            board.display_manager.update,
+            message=t("splash.loading"),
+            leave_room_for_status_bar=False,
+        )
+    )
     if promise:
         try:
             promise.result(timeout=10.0)
         except Exception as e:
             log.debug("Loading splash render wait failed (continuing): %s", e)
-    
+
     # Pause events and cleanup
     board.pauseEvents()
     board.cleanup(leds_off=True)
     time.sleep(1)
-    
+
     # subprocess launches Centaur and stops this service below without a shell;
     # the launch goes through the pinned helper (NOPASSWD on that one path).
     import subprocess  # nosec B404
@@ -6142,8 +6314,12 @@ def _run_centaur_translate():
         log.error(f"Centaur display shim unavailable; aborting translate launch: {e}")
         board.display_manager.clear_widgets(addStatusBar=False)
         err = board.display_manager.add_widget(
-            SplashScreen(board.display_manager.update, message=t("splash.shim_build_failed"),
-                         leave_room_for_status_bar=False))
+            SplashScreen(
+                board.display_manager.update,
+                message=t("splash.shim_build_failed"),
+                leave_room_for_status_bar=False,
+            )
+        )
         if err:
             try:
                 err.result(timeout=10.0)
@@ -6159,8 +6335,12 @@ def _run_centaur_translate():
     # loading text instead of advertising an exit nothing would act on.
     board.display_manager.clear_widgets(addStatusBar=False)
     promise = board.display_manager.add_widget(
-        SplashScreen(board.display_manager.update, message=t("splash.centaur_hold_back"),
-                     leave_room_for_status_bar=False))
+        SplashScreen(
+            board.display_manager.update,
+            message=t("splash.centaur_hold_back"),
+            leave_room_for_status_bar=False,
+        )
+    )
     if promise:
         try:
             promise.result(timeout=10.0)
@@ -6296,7 +6476,7 @@ def _run_centaur_translate():
         env["UC_CENTAUR_BUSY_IDLE_HIGH"] = "1"
         # Output captured to centaur.log; exit classified/logged (see
         # _run_centaur_binary) so a shimmed-centaur crash is recorded, not lost.
-        _run_centaur_binary(["./centaur"], cwd=centaur_dir, env=env)  # noqa: S607
+        _run_centaur_binary(["./centaur"], cwd=centaur_dir, env=env)
 
     launched = perform_centaur_translate_handoff(
         software_path=CENTAUR_SOFTWARE,
@@ -6379,15 +6559,17 @@ def _launch_original_centaur():
 # BLE Callbacks for BleManager
 # ============================================================================
 
+
 def _on_ble_data_received(data: bytes, client_type: str):
     """Handle data received from BLE client.
-    
+
     Routes data to ConnectionManager which handles queuing if ProtocolManager is not
     yet ready (e.g., during menu -> game transition).
-    
+
     Args:
         data: Raw bytes received from BLE client
         client_type: Type of client ('millennium', 'pegasus', 'chessnut')
+
     """
     _connection_manager.receive_data(data, client_type)
 
@@ -6402,9 +6584,11 @@ def _record_client_link(transport: str, emulator: Optional[str]) -> None:
     Args:
         transport: TRANSPORT_BLE or TRANSPORT_RFCOMM, or None to clear the link.
         emulator: The emulated board a BLE link is speaking as; None for RFCOMM.
+
     """
     try:
         from universalchess.managers import bluetooth_status_state
+
         state = bluetooth_status_state.get_bluetooth_status_state()
         if transport is None:
             state.client_disconnected()
@@ -6427,6 +6611,7 @@ def _on_client_connected(transport: str, *, emulator: Optional[str] = None) -> N
         emulator: For BLE, the board being emulated ('millennium' / 'pegasus' /
             'chessnut'), which is also how the client is named on screen and in the
             log. None for RFCOMM, which is named by its transport.
+
     """
     global _menu_manager
 
@@ -6501,16 +6686,16 @@ def _on_client_disconnected() -> None:
 
 def _show_ble_connection_confirm(client_type: str):
     """Show confirmation dialog when BLE client connects during active game.
-    
+
     Presents options to abandon current game and start new one, or cancel.
-    
+
     Args:
         client_type: Type of BLE client that connected
+
     """
-    
+
     def _on_confirm_result(result: str):
         """Handle confirmation dialog result."""
-        
         if result == "new_game":
             log.info("[BLE] User chose to abandon game and start new one")
             # Clean up current game and start new one
@@ -6527,29 +6712,33 @@ def _show_ble_connection_confirm(client_type: str):
                 _game.controller.activate_remote()
             if _game.protocol:
                 _game.protocol.on_app_connected()
-    
+
     # Show confirmation menu on the game display
     if _game.display is not None:
         from universalchess.epaper.icon_menu import IconMenuEntry as _IconMenuEntry
         from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
         from universalchess.epaper.text_scale import read_text_size
-        
+
         entries = [
             _IconMenuEntry(key="new_game", label=t("game.new_game_abandon"), icon_name="play"),
             _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
         ]
-        
+
         confirm_menu = _IconMenuWidget(
-            0, 0, 128, 296, board.display_manager.update,
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
             entries=entries,
             selected_index=1,  # Default to Cancel
             text_size=read_text_size(),
         )
-        
+
         _game.display._menu_result_callback = _on_confirm_result
         _game.display._current_menu = confirm_menu
         _game.display._menu_active = True
-        
+
         # Wait for selection in a background thread
         def _wait_for_selection():
             result = confirm_menu.wait_for_selection(initial_index=1)
@@ -6557,8 +6746,9 @@ def _show_ble_connection_confirm(client_type: str):
             _game.display._current_menu = None
             if _game.display._menu_result_callback:
                 _game.display._menu_result_callback(result)
-        
+
         import threading
+
         wait_thread = threading.Thread(target=_wait_for_selection, daemon=True)
         wait_thread.start()
 
@@ -6567,15 +6757,17 @@ def _show_ble_connection_confirm(client_type: str):
 # sendMessage callback for ProtocolManager
 # ============================================================================
 
+
 def sendMessage(data):
     """Send a message via BLE or BT classic.
-    
+
     Routes data to the appropriate transport based on current connection state:
     - BLE: Uses BleManager.send_notification() which routes to correct protocol
     - RFCOMM: Uses RfcommServer.send()
-    
+
     Args:
         data: Message data bytes (already formatted with messageType, length, payload)
+
     """
     global _last_message, relay_mode, ble_manager, rfcomm_server
 
@@ -6592,31 +6784,34 @@ def sendMessage(data):
         client_label = "rfcomm"
     else:
         client_label = "unknown"
-    log.info(f"[{client_label.upper()} TX] {len(tosend)} bytes - {' '.join(f'{b:02x}' for b in tosend)}")
-    
+    log.info(
+        f"[{client_label.upper()} TX] {len(tosend)} bytes - {' '.join(f'{b:02x}' for b in tosend)}"
+    )
+
     # In relay mode, messages are forwarded to the relay target, so don't send back to client
     if relay_mode:
-        log.debug(f"[sendMessage] Relay mode enabled - not sending to client")
+        log.debug("[sendMessage] Relay mode enabled - not sending to client")
         return
-    
+
     # Send via BLE if connected (BleManager handles protocol routing)
     if ble_manager is not None and ble_manager.connected:
         try:
-            log.debug(f"[sendMessage] Sending {len(tosend)} bytes via BLE ({ble_manager.client_type})")
+            log.debug(
+                f"[sendMessage] Sending {len(tosend)} bytes via BLE ({ble_manager.client_type})"
+            )
             ble_manager.send_notification(bytes(tosend))
         except Exception as e:
             log.error(f"[sendMessage] Error sending via BLE: {e}")
-    
+
     # Send via RFCOMM if connected
     if rfcomm_server is not None and rfcomm_server.connected:
         if not rfcomm_server.send(bytes(tosend)):
-            log.error(f"[sendMessage] Error sending via RFCOMM")
+            log.error("[sendMessage] Error sending via RFCOMM")
 
 
-
-
-def _show_shutdown_splash(message: str, timeout: float = 5.0, show_battery: bool = False,
-                          tagline: Optional[str] = None) -> None:
+def _show_shutdown_splash(
+    message: str, timeout: float = 5.0, show_battery: bool = False, tagline: Optional[str] = None
+) -> None:
     """Render a full-screen shutdown splash on the panel.
 
     Always targets ``board.display_manager`` - the low-level epaper Manager that
@@ -6632,26 +6827,35 @@ def _show_shutdown_splash(message: str, timeout: float = 5.0, show_battery: bool
         timeout: Seconds to wait for the render to complete.
         show_battery: When True, draw the current battery level below the message.
         tagline: Optional byline drawn under "UNIVERSAL".
+
     """
-    show_fullscreen_splash(board.display_manager, message, timeout=timeout,
-                           show_battery=show_battery, tagline=tagline)
+    show_fullscreen_splash(
+        board.display_manager, message, timeout=timeout, show_battery=show_battery, tagline=tagline
+    )
 
 
 def _stop_system_polling() -> None:
     """Stop the background poller for battery, WiFi and temperature."""
     from universalchess.services import get_system_service
+
     get_system_service().stop()
 
 
 def _shutdown_engine_registry() -> None:
     """Close every loaded engine process."""
     from universalchess.services.engine_registry import get_engine_registry
+
     get_engine_registry().shutdown()
 
 
-def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False, reboot: bool = False, exit_code: int = 0):
+def cleanup_and_exit(
+    reason: str = "Normal exit",
+    system_shutdown: bool = False,
+    reboot: bool = False,
+    exit_code: int = 0,
+):
     """Clean up connections and resources, then exit the process.
-    
+
     Properly stops all threads and closes all resources before exiting.
     This includes:
     - RFCOMM manager pairing thread
@@ -6660,7 +6864,7 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
     - Display manager (analysis engine and widgets)
     - Board events and serial connection
     - Sockets and BLE mainloop
-    
+
     Args:
         reason: Description of why the exit is happening (logged for debugging)
         system_shutdown: If True, trigger system shutdown/reboot after cleanup
@@ -6672,6 +6876,7 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
             exit -- systemd's ``Restart=on-failure`` needs the non-zero status to
             bring the board back after Original Centaur on a stock (no
             passwordless-sudo) board. See services.power.restart_exit_code.
+
     """
     # Reached from the signal handler and from the main loop's finally block.
     if not _lifecycle.begin_cleanup():
@@ -6691,7 +6896,7 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
         # deliberate power-off still clears first (main loop ctx.clear before
         # _shutdown), so only unexpected restarts/crashes restore.
         _get_menu_context().freeze()
-        
+
         # Show the shutdown splash immediately for every shutdown path - menu
         # selection, long-press PLAY, and inactivity timeout all funnel through
         # here - so shutdown always gives prompt on-screen feedback before the
@@ -6712,25 +6917,28 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
                 from universalchess.services.install_quiesce import (
                     stop_install_for_board_power_off,
                 )
+
                 stop_install_for_board_power_off()
             except Exception as e:
                 log.error(f"[Cleanup] Error stopping engine install: {e}", exc_info=True)
-        
+
         # Everything that can go before the panel is needed for the power-off
         # message. run_teardown isolates each step, so one subsystem refusing to
         # stop cannot cost the controller its sleep command below.
-        run_teardown([
-            ("RFCOMM server", released_by(rfcomm_server, "stop")),
-            ("Bluetooth keyboard manager", released_by(bt_keyboard_manager, "stop")),
-            ("relay manager", released_by(relay_manager, "stop")),
-            ("controller manager", released_by(_game.controller, "cleanup")),
-            ("protocol manager", released_by(_game.protocol, "cleanup")),
-            ("system polling service", _stop_system_polling),
-            ("Wi-Fi power saving", released_by(wifi_power_save, "stop")),
-            ("engine registry", _shutdown_engine_registry),
-            ("BLE manager", released_by(ble_manager, "stop")),
-            ("GLib mainloop", released_by(mainloop, "quit")),
-        ])
+        run_teardown(
+            [
+                ("RFCOMM server", released_by(rfcomm_server, "stop")),
+                ("Bluetooth keyboard manager", released_by(bt_keyboard_manager, "stop")),
+                ("relay manager", released_by(relay_manager, "stop")),
+                ("controller manager", released_by(_game.controller, "cleanup")),
+                ("protocol manager", released_by(_game.protocol, "cleanup")),
+                ("system polling service", _stop_system_polling),
+                ("Wi-Fi power saving", released_by(wifi_power_save, "stop")),
+                ("engine registry", _shutdown_engine_registry),
+                ("BLE manager", released_by(ble_manager, "stop")),
+                ("GLib mainloop", released_by(mainloop, "quit")),
+            ]
+        )
 
         # For system shutdown (not reboot), display splash, put the controller to
         # sleep for visual feedback (beep, LEDs) and to stop battery drain. For
@@ -6748,32 +6956,38 @@ def cleanup_and_exit(reason: str = "Normal exit", system_shutdown: bool = False,
         # the hook sees it and skips (see board.CONTROLLER_SLEPT_STAMP).
         if system_shutdown and not reboot:
             log.info("[Cleanup] Displaying shutdown splash screen...")
-            _show_shutdown_splash(t("power.press_play"), timeout=5.0, show_battery=True, tagline=t("splash.tagline"))
+            _show_shutdown_splash(
+                t("power.press_play"), timeout=5.0, show_battery=True, tagline=t("splash.tagline")
+            )
             quiesce_controller(board)
 
         # The display goes after the shutdown splash and LEDs so the panel can
         # still show them, and the serial port goes last of all.
-        run_teardown([
-            ("display manager", released_by(_game.display, "cleanup", for_shutdown=True)),
-            ("board events", board.pauseEvents),
-            ("board", released_by(board, "cleanup", leds_off=True)),
-        ])
+        run_teardown(
+            [
+                ("display manager", released_by(_game.display, "cleanup", for_shutdown=True)),
+                ("board events", board.pauseEvents),
+                ("board", released_by(board, "cleanup", leds_off=True)),
+            ]
+        )
 
         log.info("[Cleanup] Cleanup completed successfully")
-        
+
         # If system shutdown requested, trigger poweroff/reboot at the end
         if system_shutdown:
             if reboot:
                 log.info("[Cleanup] Requesting system reboot...")
                 from universalchess.platform.system_power import request_reboot
+
                 request_reboot()
             else:
                 log.info("[Cleanup] Requesting system poweroff...")
                 from universalchess.platform.system_power import request_poweroff
+
                 request_poweroff()
     except Exception as e:
         log.error(f"[Cleanup] Unexpected error in cleanup: {e}", exc_info=True)
-    
+
     log.info("Cleanup completed, exiting")
     sys.exit(exit_code)
 
@@ -6790,38 +7004,42 @@ _key_recovery = KeyRecovery()
 
 def _handle_unhandled_key(key_id, reason: str):
     """Handle an unhandled key event - log error and potentially recover.
-    
+
     If too many keys fall through without being handled, the app is likely in
     a broken state (e.g., menu displayed but no active widget). Force recovery
     by cleaning up and returning to the main menu.
-    
+
     Args:
         key_id: The key that was not handled
         reason: Description of why the key was not handled
-    """
 
+    """
     recover = _key_recovery.record_unhandled()
     # Reaching the threshold clears the count, so report the threshold itself
     # rather than the 0 that is left behind.
     count = KeyRecovery.THRESHOLD if recover else _key_recovery.unhandled_count
-    log.error(f"[App] UNHANDLED KEY: {key_id}, reason: {reason}, "
-              f"app_state={_session.state}, count={count}/{KeyRecovery.THRESHOLD}")
+    log.error(
+        f"[App] UNHANDLED KEY: {key_id}, reason: {reason}, "
+        f"app_state={_session.state}, count={count}/{KeyRecovery.THRESHOLD}"
+    )
 
     if recover:
-        log.error(f"[App] Too many unhandled keys ({KeyRecovery.THRESHOLD}) - forcing recovery to main menu")
+        log.error(
+            f"[App] Too many unhandled keys ({KeyRecovery.THRESHOLD}) - forcing recovery to main menu"
+        )
 
         # Force cleanup and return to menu
         try:
             _cleanup_game()
         except Exception as e:
             log.error(f"[App] Error during recovery cleanup: {e}")
-        
+
         # Force app_state to MENU so main loop will show the menu
         _session.show_menu()
-        
+
         # Beep to indicate recovery
         try:
-            board.beep(board.SOUND_GENERAL, event_type='system')
+            board.beep(board.SOUND_GENERAL, event_type="system")
         except Exception as e:
             log.debug("Recovery beep failed (non-critical): %s", e)
 
@@ -6912,6 +7130,7 @@ def _open_move_list_actions() -> None:
         should_open_move_list_action_menu,
         takeback_is_available,
     )
+
     reviewing = _game.display.is_move_review_active()
     if not (
         should_open_move_list_action_menu(reviewing=reviewing, long_tick=True)
@@ -7010,10 +7229,8 @@ def _route_game_key(key_id) -> bool:
         _game.protocol.receive_key(key_id)
     else:
         from universalchess.players.lichess.lobby import back_cancels_unready_game_start
-        if (
-            key_id == board.Key.BACK
-            and back_cancels_unready_game_start(has_game_managers=False)
-        ):
+
+        if key_id == board.Key.BACK and back_cancels_unready_game_start(has_game_managers=False):
             _pending.cancel_game_start.request()
             return True
         return False
@@ -7040,6 +7257,7 @@ def _show_move_hint() -> None:
         return
 
     from universalchess.state import get_chess_game
+
     game_board = get_chess_game().board
 
     player_manager = _game.protocol.game_manager.player_manager
@@ -7050,9 +7268,7 @@ def _show_move_hint() -> None:
             if help_result.show_move is not None:
                 _game.display.show_hint(help_result.show_move)
                 log.info(f"[App] Player hint: {help_result.show_move.uci()}")
-                _show_hint_coach_async(
-                    _game.display, game_board.fen(), help_result.show_move.uci()
-                )
+                _show_hint_coach_async(_game.display, game_board.fen(), help_result.show_move.uci())
             return
 
     hint_fen = game_board.fen()
@@ -7089,6 +7305,7 @@ def _leave_game_on_back() -> None:
     tore down the game runtime while _start_game_mode was still wiring callbacks.
     """
     from universalchess.state import get_chess_game
+
     game_state = get_chess_game()
 
     if game_state.is_game_over:
@@ -7115,18 +7332,20 @@ def _leave_game_on_back() -> None:
 # Pending piece events for menu -> game transition
 # Queue of (piece_event, field, time_in_seconds) tuples
 
+
 def field_callback(piece_event, field, time_in_seconds):
     """Handle field events (piece lift/place) from the board.
-    
+
     Routes field events based on priority:
     1. Active keyboard widget (for text input like WiFi password)
     2. Menu mode with piece lift: Start game mode (piece move starts game)
     3. Game mode: Forward to the protocol handler -> game_manager for piece detection
-    
+
     Args:
         piece_event: 0 = lift, 1 = place
         field: Board field index (0-63)
         time_in_seconds: Event timestamp
+
     """
     global _menu_manager
 
@@ -7134,10 +7353,10 @@ def field_callback(piece_event, field, time_in_seconds):
     keyboard = _modals.keyboard.widget
     if keyboard is not None:
         # Convert piece_event to presence: 1 = place = present, 0 = lift = not present
-        piece_present = (piece_event == 1)
+        piece_present = piece_event == 1
         keyboard.handle_field_event(field, piece_present)
         return
-    
+
     # Priority 2: Menu/Settings mode - piece events trigger game start
     # Queue events if:
     # - Menu is active (first event triggers game start), OR
@@ -7148,16 +7367,20 @@ def field_callback(piece_event, field, time_in_seconds):
             # Queue the piece event to forward after game mode starts
             # Multiple events may arrive before game mode is ready (e.g., LIFT then PLACE)
             _pending.piece_events.add((piece_event, field, time_in_seconds))
-            log.info(f"[App] Piece event in {_session.state.name} - queued for game (field={field}, event={piece_event}, queue_size={len(_pending.piece_events)}, menu_active={active_widget is not None})")
+            log.info(
+                f"[App] Piece event in {_session.state.name} - queued for game (field={field}, event={piece_event}, queue_size={len(_pending.piece_events)}, menu_active={active_widget is not None})"
+            )
             # Only trigger game start on first event (avoid multiple cancel calls)
             if len(_pending.piece_events) == 1 and active_widget is not None:
                 log.info("[App] Cancelling menu selection with PIECE_MOVED")
                 _capture_menu_for_resume()
                 _menu_manager.cancel_selection("PIECE_MOVED")
             elif active_widget is None:
-                log.info("[App] Menu widget is None, events will be processed on next menu loop iteration")
+                log.info(
+                    "[App] Menu widget is None, events will be processed on next menu loop iteration"
+                )
             return
-    
+
     # Priority 3: Game mode
     if _session.in_game:
         # Route through controller manager (handles local vs remote routing)
@@ -7169,43 +7392,69 @@ def field_callback(piece_event, field, time_in_seconds):
         else:
             # Game handler not yet created - queue event for when it's ready
             _pending.piece_events.add((piece_event, field, time_in_seconds))
-            log.info(f"[App] Game handler not ready, queuing event (field={field}, event={piece_event}, queue_size={len(_pending.piece_events)})")
+            log.info(
+                f"[App] Game handler not ready, queuing event (field={field}, event={piece_event}, queue_size={len(_pending.piece_events)})"
+            )
 
 
 def main():
     """Main entry point.
-    
+
     Initializes the app, shows the main menu, and handles menu selections.
     BLE/RFCOMM connections can trigger auto-transition to game mode.
     """
     log.info("[Main] Entering main()")
     global mainloop, relay_mode, relay_manager, _args
     global _menu_manager
-    
+
     try:
         log.info("[Main] Parsing arguments...")
         parser = argparse.ArgumentParser(description="Universal Chess")
-        parser.add_argument("--local-name", type=str, default="MILLENNIUM CHESS",
-                           help="Local name for BLE advertisement")
-        parser.add_argument("--shadow-target", type=str, default="MILLENNIUM CHESS",
-                           help="Name of the target device to connect to in relay mode")
-        parser.add_argument("--port", type=int, default=None,
-                           help="RFCOMM port for server (default: auto-assign)")
-        parser.add_argument("--device-name", type=str, default="MILLENNIUM CHESS",
-                           help="Bluetooth device name")
-        parser.add_argument("--relay", action="store_true",
-                           help="Enable relay mode - connect to shadow_target and relay data")
-        parser.add_argument("--no-ble", action="store_true",
-                           help="Disable BLE (GATT) server")
-        parser.add_argument("--no-rfcomm", action="store_true",
-                           help="Disable RFCOMM server")
-        parser.add_argument("--standalone-engine", type=str, default="stockfish",
-                           help="UCI engine for standalone play when no app connected (e.g., stockfish, maia, ct800)")
-        parser.add_argument("--engine-elo", type=str, default="Default",
-                           help="ELO level from engine's .uci file (e.g., 1350, 1700, 2000, Default)")
-        parser.add_argument("--player-color", type=str, default="white", choices=["white", "black", "random"],
-                           help="Which color the human plays in standalone engine mode")
-        
+        parser.add_argument(
+            "--local-name",
+            type=str,
+            default="MILLENNIUM CHESS",
+            help="Local name for BLE advertisement",
+        )
+        parser.add_argument(
+            "--shadow-target",
+            type=str,
+            default="MILLENNIUM CHESS",
+            help="Name of the target device to connect to in relay mode",
+        )
+        parser.add_argument(
+            "--port", type=int, default=None, help="RFCOMM port for server (default: auto-assign)"
+        )
+        parser.add_argument(
+            "--device-name", type=str, default="MILLENNIUM CHESS", help="Bluetooth device name"
+        )
+        parser.add_argument(
+            "--relay",
+            action="store_true",
+            help="Enable relay mode - connect to shadow_target and relay data",
+        )
+        parser.add_argument("--no-ble", action="store_true", help="Disable BLE (GATT) server")
+        parser.add_argument("--no-rfcomm", action="store_true", help="Disable RFCOMM server")
+        parser.add_argument(
+            "--standalone-engine",
+            type=str,
+            default="stockfish",
+            help="UCI engine for standalone play when no app connected (e.g., stockfish, maia, ct800)",
+        )
+        parser.add_argument(
+            "--engine-elo",
+            type=str,
+            default="Default",
+            help="ELO level from engine's .uci file (e.g., 1350, 1700, 2000, Default)",
+        )
+        parser.add_argument(
+            "--player-color",
+            type=str,
+            default="white",
+            choices=["white", "black", "random"],
+            help="Which color the human plays in standalone engine mode",
+        )
+
         args = parser.parse_args()
         _args = args  # Store globally for access in callbacks
         log.info("[Main] Arguments parsed successfully")
@@ -7215,7 +7464,7 @@ def main():
 
     relay_mode = args.relay
     shadow_target_name = args.shadow_target
-    
+
     try:
         log.info("[Main] Loading game settings...")
         _load_game_settings()
@@ -7230,6 +7479,7 @@ def main():
     # passes a resolver for tokens that never cached a name.
     try:
         from universalchess.services.account_store import ensure_lichess_migrated
+
         ensure_lichess_migrated(resolver=None)
     except Exception as e:
         log.warning(f"[Main] Lichess credential migration skipped: {e}")
@@ -7238,6 +7488,7 @@ def main():
     # preference when live disagrees so Client survives reboot without a UI click.
     try:
         from universalchess.services import usb_gadget_service
+
         if usb_gadget_service.reconcile_desired_mode():
             log.info("[Main] USB gadget: reconciled desired mode to live state")
     except Exception as e:
@@ -7251,6 +7502,7 @@ def main():
     # download is backgrounded, so a slow/absent network never delays boot.
     try:
         from universalchess.services.update_service import get_update_service
+
         outcome = get_update_service().run_startup_update_check()
         log.info(f"[Main] Auto-update startup check: {outcome}")
     except Exception as e:
@@ -7290,6 +7542,7 @@ def main():
         # without this the System menu below could redraw the switch in its old
         # position and hold it there until the next rebuild after the window.
         from universalchess.services import system_time_service
+
         system_time_service.invalidate_status_cache()
         _load_game_settings()
         # A warning may have been switched on/off; the live state must resolve
@@ -7301,6 +7554,7 @@ def main():
         # menu below re-renders. Harmless when the language is unchanged.
         from universalchess import i18n
         from universalchess.menus.catalog import loader as catalog_loader
+
         catalog_loader.refresh_active_language()
         i18n.refresh_active_language()
         # Refresh the current menu if one is active (so it shows updated values)
@@ -7312,7 +7566,7 @@ def main():
         # start rebuilds widgets anyway, so avoid leaving a stale flag set.
         if _session.in_game:
             _pending.settings_reload.request()
-    
+
     # Re-broadcast the current game state on demand. The web app sends this
     # request the moment a Live-board client connects without cached state
     # (e.g. after a web-service restart): the game->web socket is one-way with
@@ -7323,6 +7577,7 @@ def main():
         log.debug("[Main] Web requested current game state, re-broadcasting")
         try:
             from universalchess.services.chess_game import get_chess_game_service
+
             get_chess_game_service().broadcast_state()
         except Exception as e:
             log.debug(f"[Main] Game-state request error: {e}")
@@ -7338,6 +7593,7 @@ def main():
             from universalchess.managers.bluetooth_status_state import (
                 get_bluetooth_status_state,
             )
+
             get_bluetooth_status_state().republish()
         except Exception as e:
             log.debug(f"[Main] BT-status request error: {e}")
@@ -7362,6 +7618,7 @@ def main():
 
     try:
         from universalchess.services.game_broadcast import get_settings_subscriber
+
         settings_subscriber = get_settings_subscriber()
         settings_subscriber.add_callback(_on_settings_changed)
         settings_subscriber.add_request_callback(_on_game_state_requested)
@@ -7380,6 +7637,7 @@ def main():
     # reflects start/stop/error transitions owned by the board process.
     try:
         from universalchess.state import get_chromecast
+
         get_chromecast().add_observer(_broadcast_chromecast_state)
     except Exception as e:  # noqa: BLE001 - web mirror is optional
         log.debug(f"[Main] Failed to register chromecast state observer: {e}")
@@ -7389,6 +7647,7 @@ def main():
     # each change to the web over the game socket (board -> web).
     try:
         from universalchess.state import get_system
+
         get_system().on_battery_change(_broadcast_battery_status)
     except Exception as e:  # noqa: BLE001 - web mirror is optional
         log.debug(f"[Main] Failed to register battery state observer: {e}")
@@ -7399,13 +7658,14 @@ def main():
     # own observers (board -> web).
     try:
         from universalchess.state import get_chess_clock
+
         clock_state = get_chess_clock()
         clock_state.on_tick(_broadcast_clock_status)
         clock_state.on_tick(_persist_ticking_clock)
         clock_state.on_state_change(_broadcast_clock_status)
     except Exception as e:  # noqa: BLE001 - web mirror is optional
         log.debug(f"[Main] Failed to register clock state observer: {e}")
-    
+
     try:
         log.info("[Main] Initializing ConnectionManager...")
         global _connection_manager
@@ -7433,6 +7693,7 @@ def main():
     # version read is the only part that can fail; log_event is best-effort.
     from universalchess.services.event_log import log_event
     from universalchess.services.update_service import VERSION_FILE
+
     try:
         _version = VERSION_FILE.read_text().strip()
     except OSError:
@@ -7447,30 +7708,33 @@ def main():
         log.info(f"  Shadow target:     {args.shadow_target}")
     log.info("")
     log.info("=" * 60)
-    
+
     # Subscribe to board events - main.py is the single subscriber and routes events
     try:
         log.info("[Main] Subscribing to board events...")
         startup_splash.note("splash.events")
-        board.subscribeEvents(key_callback, field_callback)  # Uses INACTIVITY_TIMEOUT_SECONDS default
+        board.subscribeEvents(
+            key_callback, field_callback
+        )  # Uses INACTIVITY_TIMEOUT_SECONDS default
         log.info("[Main] Board events subscribed")
     except Exception as e:
         log.error(f"[Main] Failed to subscribe to board events: {e}", exc_info=True)
         raise
-    
+
     # Register signal handlers
     log.info("[Main] Registering signal handlers...")
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
     log.info("[Main] Signal handlers registered")
-    
+
     # Initialize and start services
     try:
         log.info("[Main] Starting services...")
         startup_splash.note("splash.services")
-        
+
         # Start system polling service (battery, wifi, bluetooth)
         from universalchess.services import get_system_service
+
         _system_service = get_system_service()
         _system_service.start()
         log.info("[Main] SystemPollingService started")
@@ -7478,13 +7742,16 @@ def main():
         # Wi-Fi power saving off on the charger, on on battery. Skipped on a
         # board without Wi-Fi, where every apply would fail and be logged.
         from universalchess.board.wireless_capability import get_wireless_capability
+
         if get_wireless_capability().has_wifi:
             global wifi_power_save
             from universalchess.connectivity.radio import power_save_enabled
             from universalchess.services.wifi_power_save import (
-                WifiPowerSaveController, set_wifi_power_save,
+                WifiPowerSaveController,
+                set_wifi_power_save,
             )
             from universalchess.state import get_system
+
             wifi_power_save = WifiPowerSaveController(
                 get_system(),
                 read_power_save=power_save_enabled,
@@ -7492,16 +7759,17 @@ def main():
             )
             wifi_power_save.start()
             log.info("[Main] Wi-Fi power saving follows the power source")
-        
+
         # Initialize chess game service (registers for position change callbacks)
         from universalchess.services import get_chess_game_service
+
         _game_service = get_chess_game_service()
         log.info("[Main] ChessGameService initialized")
-        
+
     except Exception as e:
         log.error(f"[Main] Failed to start services: {e}", exc_info=True)
         # Continue anyway - services are not critical for basic operation
-    
+
     # What to bring up, decided once from the hardware and the flags. See
     # app/bluetooth_plan.py for why a board with no controller must not be asked
     # to start any of it.
@@ -7520,6 +7788,7 @@ def main():
     adapter_alias = args.device_name
     if bluetooth.resolve_adapter_alias:
         from universalchess.managers.adapter_alias import resolve_adapter_alias
+
         resolved_alias = resolve_adapter_alias(log=log)
         adapter_alias = resolved_alias or args.device_name
         # The alias derives from the adapter MAC (a device identifier), so log only
@@ -7549,7 +7818,7 @@ def main():
                 adapter_alias=adapter_alias,
             )
             log.info("[Main] BleManager created")
-            
+
             # Create the GLib mainloop here (on the main thread) so that
             # cleanup_and_exit() can reference the `mainloop` global to quit it.
             log.info("[Main] Creating GLib.MainLoop...")
@@ -7574,6 +7843,7 @@ def main():
     # Setup RFCOMM if enabled
     global rfcomm_server
     if bluetooth.start_rfcomm:
+
         def _on_rfcomm_data(data: bytes):
             """Handle data received from RFCOMM client."""
             _connection_manager.receive_data(data, "rfcomm")
@@ -7593,7 +7863,7 @@ def main():
             use_external_agent=not args.no_ble,
         )
         rfcomm_manager = rfcomm_pairing_manager
-        
+
         # Create and start RFCOMM server
         rfcomm_server = RfcommServer(
             device_name=args.device_name,
@@ -7608,13 +7878,14 @@ def main():
         log.info("[RFCOMM] Server started")
     else:
         log.info(f"[RFCOMM] Not started: {bluetooth.rfcomm_skipped_because}")
-    
+
     # Start Bluetooth HID keyboard input. Reads paired keyboards via evdev and
     # injects events through the same key_callback the physical buttons use, so
     # navigation works everywhere; typed characters feed an active text field.
     global bt_keyboard_manager
     try:
         from universalchess.managers import BluetoothKeyboardManager
+
         bt_keyboard_manager = BluetoothKeyboardManager(
             on_button=key_callback,
             get_text_sink=_get_keyboard_text_sink,
@@ -7624,14 +7895,14 @@ def main():
         log.info("[Main] Bluetooth keyboard manager started")
     except Exception as e:
         log.error(f"[Main] Failed to start Bluetooth keyboard manager: {e}", exc_info=True)
-    
+
     # Connect to shadow target if relay mode
     if relay_mode:
         startup_splash.note("splash.relay")
         log.info("=" * 60)
         log.info(f"RELAY MODE - Connecting to {shadow_target_name}")
         log.info("=" * 60)
-        
+
         # Callback for data received from shadow target
         def _on_shadow_data(data: bytes):
             """Handle data received from shadow target."""
@@ -7643,27 +7914,27 @@ def main():
                     log.error("[Relay] MISMATCH: Emulator response differs from shadow host")
                 elif match is True:
                     log.info("[Relay] MATCH: Emulator response matches shadow host")
-            
+
             # Forward to RFCOMM client if connected
             if rfcomm_server is not None and rfcomm_server.connected:
                 if not rfcomm_server.send(data):
-                    log.error(f"[Relay] Error sending to RFCOMM client")
-            
+                    log.error("[Relay] Error sending to RFCOMM client")
+
             # Forward to BLE client if connected
             if ble_manager is not None and ble_manager.connected:
                 ble_manager.send_notification(data)
-        
+
         def _on_shadow_disconnected():
             """Handle shadow target disconnection."""
             log.warning("[Relay] Shadow target disconnected")
-        
+
         # Create and start relay manager
         relay_manager = RelayManager(
             target_name=shadow_target_name,
             on_data_from_target=_on_shadow_data,
-            on_disconnected=_on_shadow_disconnected
+            on_disconnected=_on_shadow_disconnected,
         )
-        
+
         def connect_shadow():
             time.sleep(1)
             if relay_manager.connect():
@@ -7671,13 +7942,13 @@ def main():
             else:
                 log.error(f"[Relay] Failed to connect to {shadow_target_name}")
                 _lifecycle.stop(f"Relay could not connect to {shadow_target_name}")
-        
+
         shadow_thread = threading.Thread(target=connect_shadow, daemon=True)
         shadow_thread.start()
-        
+
         # Configure ConnectionManager for relay mode
         _connection_manager.set_relay_manager(relay_manager, relay_mode)
-    
+
     log.info("")
     log.info("Ready for connections and user input")
     log.info(f"Device name: {args.device_name}")
@@ -7686,7 +7957,7 @@ def main():
     if not args.no_rfcomm:
         log.info("  RFCOMM: Initializing in background...")
     log.info("")
-    
+
     # Restore the exact view the app was in before the last stop. The session
     # snapshot records what the user was looking at (board, coach panel on a
     # move, or the menu with the game paused); the database supplies the game
@@ -7696,8 +7967,10 @@ def main():
     snapshot = _get_session_snapshot()
     resume_target = _resolve_resume_target(snapshot)
     plan = plan_startup(snapshot, has_resumable_game=resume_target is not None)
-    log.info(f"[App] Startup plan: {plan} (app_view={snapshot.app_view}, "
-             f"game_db_id={snapshot.game_db_id})")
+    log.info(
+        f"[App] Startup plan: {plan} (app_view={snapshot.app_view}, "
+        f"game_db_id={snapshot.game_db_id})"
+    )
 
     # Crash-loop guard: if applying the saved view keeps crashing the boot, stop
     # re-applying it. Persist an incremented attempt BEFORE the restore so a
@@ -7705,8 +7978,10 @@ def main():
     # (see the main loop). When the guard trips, plan_startup has already
     # returned the safe default, so clear the poison view-state for future boots.
     if plan.fell_back:
-        log.warning("[App] Session restore repeatedly failed; falling back to "
-                    "the safe default and clearing saved view-state")
+        log.warning(
+            "[App] Session restore repeatedly failed; falling back to "
+            "the safe default and clearing saved view-state"
+        )
         snapshot.app_view = VIEW_NONE
         snapshot.game_db_id = 0
         snapshot.analysis_selection = 0
@@ -7725,6 +8000,7 @@ def main():
     # saved chain is auto-descended on restore). Done once here at the
     # composition root; the engine stays decoupled from the app otherwise.
     from universalchess.menus.board_context import set_nav_context
+
     set_nav_context(ctx)
     saved_menu_path = ctx.get_restore_path() if plan.restore_menu_path else []
 
@@ -7773,7 +8049,6 @@ def main():
                 f" full_path={ctx.path_str()})"
             )
 
-
     _startup_completed_at = time.monotonic()
 
     _uncaught_main_loop_error = False
@@ -7785,9 +8060,10 @@ def main():
                 # the boot does so during startup (before this) or within the
                 # first seconds, so surviving this window means the restore was
                 # good and the attempt counter must not carry into the next boot.
-                if (snapshot.restore_attempts != 0
-                        and time.monotonic() - _startup_completed_at
-                        > _RESTORE_STABLE_UPTIME_SECONDS):
+                if (
+                    snapshot.restore_attempts != 0
+                    and time.monotonic() - _startup_completed_at > _RESTORE_STABLE_UPTIME_SECONDS
+                ):
                     log.info("[App] Session restore stable; clearing restore-attempt guard")
                     snapshot.restore_attempts = 0
                     snapshot.save()
@@ -7828,9 +8104,7 @@ def main():
                             # Re-enter the saved navigation so the engine auto-descends
                             # to where the suspended game was started.
                             ctx.restore_from_path(menu_step.restore_path)
-                        log.info(
-                            f"[App] Opening Settings (submenu={menu_step.settings_submenu})"
-                        )
+                        log.info(f"[App] Opening Settings (submenu={menu_step.settings_submenu})")
                         settings_result = _handle_settings(
                             initial_selection=menu_step.settings_submenu
                         )
@@ -7845,9 +8119,7 @@ def main():
                             "[App] Opening Positions"
                             f" (at last position={menu_step.at_last_position})"
                         )
-                        _handle_positions_menu(
-                            return_to_last_position=menu_step.at_last_position
-                        )
+                        _handle_positions_menu(return_to_last_position=menu_step.at_last_position)
                         continue  # Loop back to check state
 
                     # Record that the main menu is on screen so a restart comes
@@ -7872,8 +8144,9 @@ def main():
                         # At root level - save main menu selection directly
                         # We don't push "Main" since it's the root
                         from universalchess.board.settings import Settings
-                        Settings.write(MENU_STATE_SECTION, 'path', '')
-                        Settings.write(MENU_STATE_SECTION, 'indices', str(selected_index))
+
+                        Settings.write(MENU_STATE_SECTION, "path", "")
+                        Settings.write(MENU_STATE_SECTION, "indices", str(selected_index))
 
                     log.info(f"[App] Main menu selection: {result}")
 
@@ -7883,7 +8156,7 @@ def main():
                         # the menu (re-renders on the next loop iteration).
                         continue
 
-                    elif result == "SHUTDOWN":
+                    if result == "SHUTDOWN":
                         # Preserve the menu path (no ctx.clear): all shutdown
                         # paths restore to where the user was on next launch;
                         # cleanup_and_exit freezes persistence so the saved
@@ -7944,7 +8217,9 @@ def main():
                         # flipped timed<->untimed). Rebuild only the layout --
                         # lighter than a full game rebuild, and enough since the
                         # players/engine are unchanged.
-                        log.info("[App] Rebuilding display layout for new game (layout-affecting setting changed)")
+                        log.info(
+                            "[App] Rebuilding display layout for new game (layout-affecting setting changed)"
+                        )
                         if _game.display:
                             _game.display._init_widgets()
 
@@ -7989,6 +8264,7 @@ def main():
     except Exception as e:
         log.error(f"[App] Error in main loop: {e}")
         import traceback
+
         traceback.print_exc()
         _uncaught_main_loop_error = True
     finally:
@@ -8001,6 +8277,7 @@ def main():
         # touch the in-flight exception. See services.power.restart_exit_code.
         _pending_exc = sys.exc_info()[1]
         from universalchess.services.power import process_exit_code
+
         _restart_code = process_exit_code(
             _pending_exc, uncaught_main_loop_error=_uncaught_main_loop_error
         )

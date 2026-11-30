@@ -85,9 +85,11 @@ def test_the_bluetooth_menu_builds_its_status_rows(monkeypatch):
     from universalchess.connectivity import bluetooth as bt_conn
     from universalchess.epaper import bluetooth_status
 
-    monkeypatch.setattr(bluetooth_status, "get_bluetooth_status",
-                        lambda **kwargs: {"device_name": "DGT PEGASUS",
-                                          "address": "AA:BB:CC:DD:EE:FF"})
+    monkeypatch.setattr(
+        bluetooth_status,
+        "get_bluetooth_status",
+        lambda **kwargs: {"device_name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
+    )
     monkeypatch.setattr(bt_conn, "is_enabled", lambda log=None: True)
     monkeypatch.setattr(board_app, "ble_manager", MagicMock(), raising=False)
     monkeypatch.setattr(board_app, "rfcomm_server", None, raising=False)

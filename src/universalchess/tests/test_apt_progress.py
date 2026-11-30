@@ -42,10 +42,13 @@ class TestPhaseTracking:
         assert progress.phase is None
         assert progress.fraction == 0.0
 
-    @pytest.mark.parametrize(("line", "expected"), [
-        ("UC_DEPS_PHASE phase=update", AptPhase.UPDATING_INDEX),
-        ("UC_DEPS_PHASE phase=install", AptPhase.INSTALLING),
-    ])
+    @pytest.mark.parametrize(
+        ("line", "expected"),
+        [
+            ("UC_DEPS_PHASE phase=update", AptPhase.UPDATING_INDEX),
+            ("UC_DEPS_PHASE phase=install", AptPhase.INSTALLING),
+        ],
+    )
     def test_announced_phase_is_recognised(self, line, expected):
         """Each announced phase is understood.
 
@@ -147,10 +150,16 @@ class TestProgressReadings:
         readings = []
         for line in (
             "UC_DEPS_PHASE phase=update",
-            _DL_START, _DL_HALF, _DL_END,
+            _DL_START,
+            _DL_HALF,
+            _DL_END,
             "UC_DEPS_PHASE phase=install",
-            _DL_START, _DL_HALF, _DL_END,
-            _PM_UNPACK, _PM_CONFIG, _PM_DONE,
+            _DL_START,
+            _DL_HALF,
+            _DL_END,
+            _PM_UNPACK,
+            _PM_CONFIG,
+            _PM_DONE,
         ):
             reader.read_line(line)
             readings.append(reader.progress().fraction)

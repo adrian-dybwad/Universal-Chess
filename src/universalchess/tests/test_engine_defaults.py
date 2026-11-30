@@ -329,9 +329,7 @@ def test_schema_json_caps_resource_sliders_to_the_device(monkeypatch):
             (
                 ProfileField("Hash", "Hash", "int", 16, minimum=1, maximum=2048),
                 ProfileField("Threads", "Threads", "int", 1, minimum=1, maximum=1024),
-                ProfileField(
-                    "Move Overhead", "Move Overhead", "int", 100, minimum=0, maximum=5000
-                ),
+                ProfileField("Move Overhead", "Move Overhead", "int", 100, minimum=0, maximum=5000),
                 ProfileField("UCI_Elo", "ELO", "int", 1500, minimum=800, maximum=2800),
             ),
         ),

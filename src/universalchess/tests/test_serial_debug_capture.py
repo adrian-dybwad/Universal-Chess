@@ -113,7 +113,7 @@ def test_tx_logged_only_when_enabled(caplog):
     """
     enabled = _make_controller(serial_debug=True)
     with caplog.at_level(logging.INFO, logger="universalchess.board.sync_centaur"):
-        enabled._serial_debug_tx("discovery-init", bytes([0x4d, 0x4e]))
+        enabled._serial_debug_tx("discovery-init", bytes([0x4D, 0x4E]))
     tx_lines = [r.message for r in caplog.records if "[SERIAL TX]" in r.message]
     assert tx_lines == ["[SERIAL TX] discovery-init 4d 4e"]
 
@@ -167,10 +167,9 @@ def test_read_serial_debug_setting_defaults_off_on_error(monkeypatch):
     How a regression manifests: the exception propagates out of
     _read_serial_debug_setting instead of returning False.
     """
+
     def _boom(section, key, default=""):
         raise OSError("config unavailable")
 
-    monkeypatch.setattr(
-        "universalchess.board.settings.Settings.read", staticmethod(_boom)
-    )
+    monkeypatch.setattr("universalchess.board.settings.Settings.read", staticmethod(_boom))
     assert SyncCentaur._read_serial_debug_setting() is False

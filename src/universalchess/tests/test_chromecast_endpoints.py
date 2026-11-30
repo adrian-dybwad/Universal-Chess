@@ -20,7 +20,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -29,18 +29,20 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
 
 def _cast_module():
     import universalchess.connectivity.chromecast as m
+
     return m
 
 
 def _broadcast_module():
     import universalchess.services.game_broadcast as m
+
     return m
 
 
@@ -80,9 +82,8 @@ def test_start_requires_device(client, monkeypatch):
         _broadcast_module(),
         "send_board_command",
         lambda command, params=None: (
-            called.append((command, params)) if command != "reset_inactivity" else None
-        )
-        or True,
+            (called.append((command, params)) if command != "reset_inactivity" else None) or True
+        ),
     )
     resp = client.post(
         "/api/connectivity/chromecast/start",
@@ -200,7 +201,9 @@ def test_chromecast_source_endpoint_persists_checkbox(client, monkeypatch):
     monkeypatch.setattr(webapp, "set_chromecast_use_live_board", fake_set)
     # The endpoint now reads back via the getter after persisting rather than
     # echoing the parsed input, so mock the getter to return what was set.
-    monkeypatch.setattr(webapp, "get_chromecast_use_live_board", lambda: saved[-1] if saved else True)
+    monkeypatch.setattr(
+        webapp, "get_chromecast_use_live_board", lambda: saved[-1] if saved else True
+    )
 
     resp = client.post(
         "/api/connectivity/chromecast/source",
@@ -234,7 +237,7 @@ def test_video_stream_keeps_request_context_for_source_query(client, monkeypatch
     context and raises RuntimeError, so Chromecast receives a 500 and falls back
     to its screensaver.
     """
-    monkeypatch.setattr(webapp, "_get_piece_images", lambda: {})
+    monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "get_current_fen", lambda: "8/8/8/8/8/8/8/8")
 
     response = client.get("/video?source=live_board", buffered=False)
@@ -254,7 +257,7 @@ def test_classic_video_survives_unreadable_epaper_snapshot(client, monkeypatch):
     from the streaming generator, ending the Cast media and letting the receiver
     fall back to its screensaver.
     """
-    monkeypatch.setattr(webapp, "_get_piece_images", lambda: {})
+    monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "get_current_fen", lambda: "8/8/8/8/8/8/8/8")
 
     # webapp.os is the process-wide os module, so this patch replaces os.stat

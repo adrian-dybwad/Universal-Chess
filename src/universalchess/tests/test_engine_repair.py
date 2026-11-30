@@ -44,9 +44,7 @@ def _install_maia_binary_only(engines_dir):
 # The full set of Maia ELO nets the catalog declares as expected. Kept here as
 # the test's own source of truth so a drift between the catalog and this list is
 # caught by test_maia_declares_required_net rather than passing silently.
-_MAIA_EXPECTED_NETS = frozenset(
-    f"maia-{elo}.pb.gz" for elo in range(1100, 2000, 100)
-)
+_MAIA_EXPECTED_NETS = frozenset(f"maia-{elo}.pb.gz" for elo in range(1100, 2000, 100))
 
 
 def _add_maia_net(engines_dir, name="maia-1500.pb.gz"):
@@ -65,6 +63,7 @@ def _add_maia_nets(engines_dir, names):
 # ---------------------------------------------------------------------------
 # Health checks
 # ---------------------------------------------------------------------------
+
 
 def test_maia_declares_required_net():
     """Maia must declare its required companion net in the catalog.
@@ -272,6 +271,7 @@ def test_non_net_engine_never_needs_repair(tmp_path):
 # ---------------------------------------------------------------------------
 # Repair
 # ---------------------------------------------------------------------------
+
 
 def test_repair_engine_succeeds_and_makes_maia_usable(tmp_path, monkeypatch):
     """repair_engine runs the repair command and reports success once nets exist.

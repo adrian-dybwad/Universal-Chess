@@ -160,7 +160,9 @@ def test_add_account_missing_required_field(config_files):
         resolver_calls.append(fields)
         return ResolvedIdentity(identity="x")
 
-    result = add_account(LICHESS_TYPE, {"api_token": "  ", "range": "1"}, resolver=tracking_resolver)
+    result = add_account(
+        LICHESS_TYPE, {"api_token": "  ", "range": "1"}, resolver=tracking_resolver
+    )
     assert result.error == "missing_field"
     assert result.account is None
     assert resolver_calls == []  # never reached resolution
@@ -300,7 +302,9 @@ def test_migrate_legacy_lichess_moves_section_and_clears_legacy(config_files):
     the legacy token left populated, or a duplicate on the second call.
     """
     cfg, _ = config_files
-    _seed_section(cfg, "lichess", {"api_token": "lip_legacy", "username": "LegacyUser", "range": "800-1200"})
+    _seed_section(
+        cfg, "lichess", {"api_token": "lip_legacy", "username": "LegacyUser", "range": "800-1200"}
+    )
 
     account = migrate_legacy_lichess(LICHESS_TYPE)
     assert account is not None
@@ -372,7 +376,9 @@ def test_ensure_lichess_migrated_uses_packaged_definition(config_files):
     field.
     """
     cfg, _ = config_files
-    _seed_section(cfg, "lichess", {"api_token": "lip_legacy", "username": "Cached", "range": "0-3000"})
+    _seed_section(
+        cfg, "lichess", {"api_token": "lip_legacy", "username": "Cached", "range": "0-3000"}
+    )
     from universalchess.services.account_store import ensure_lichess_migrated
 
     account = ensure_lichess_migrated()

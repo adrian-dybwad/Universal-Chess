@@ -230,9 +230,7 @@ def lichess_waiting_message(mode, seek=None, *, awaiting_opponent: bool = False)
         include_clock = False
     elif mode == LichessGameMode.CHALLENGE:
         headline = (
-            t("lichess.waiting.opponent")
-            if awaiting_opponent
-            else t("lichess.waiting.challenge")
+            t("lichess.waiting.opponent") if awaiting_opponent else t("lichess.waiting.challenge")
         )
         include_clock = False
     else:

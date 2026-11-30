@@ -62,6 +62,7 @@ def initialize_profiles(
 
     Returns:
         True if the engine now has a profile config.
+
     """
     return _seed_recording_outcome(
         engine_name,
@@ -91,6 +92,7 @@ def reset_profiles(
 
     Returns:
         The config path that was seeded.
+
     """
     failures = store if store is not None else STORE
     try:
@@ -113,7 +115,8 @@ def _seed_recording_outcome(engine_name, *, seed, display_name, store) -> bool:
     except Exception as unexpected:  # noqa: BLE001 - must not fail a good install
         log.warning(
             "[engine_bootstrap] Unexpected error initializing '%s': %s",
-            engine_name, unexpected,
+            engine_name,
+            unexpected,
         )
         _record(failures, engine_name, display_name, unexpected)
         return False
@@ -144,7 +147,8 @@ def _record(failures, engine_name, display_name, error) -> None:
     except OSError as store_error:
         log.warning(
             "[engine_bootstrap] Could not persist failure for '%s': %s",
-            engine_name, store_error,
+            engine_name,
+            store_error,
         )
     detail_suffix = f"; {detail}" if detail else ""
     log_event(
@@ -154,7 +158,9 @@ def _record(failures, engine_name, display_name, error) -> None:
     )
     log.error(
         "[engine_bootstrap] '%s' installed but failed to initialize: %s (%s)",
-        engine_name, reason_code, error,
+        engine_name,
+        reason_code,
+        error,
     )
 
 

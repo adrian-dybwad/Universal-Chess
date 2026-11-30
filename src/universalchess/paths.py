@@ -121,15 +121,16 @@ CENTAUR_DISPLAY_SHIM = os.path.join(CENTAUR_HOME, "spishim.so")
 
 def get_resource_path(resource_file: str) -> str:
     """Return resource path from the user resources folder or system resources.
-    
+
     Checks user resources directory first, then falls back to system resources.
     Rejects paths containing '..' for security.
-    
+
     Args:
         resource_file: Name of the resource file (e.g., "Font.ttc")
-        
+
     Returns:
         Absolute path to the resource file
+
     """
     if ".." in resource_file:
         return ""
@@ -142,15 +143,16 @@ def get_resource_path(resource_file: str) -> str:
 
 def get_engine_path(engine_name: str) -> str:
     """Return path to a UCI engine executable.
-    
+
     Checks installed location first (/opt/universalchess/engines),
     then falls back to development location (relative to this file).
-    
+
     Args:
         engine_name: Name of the engine executable (e.g., "stockfish", "ct800")
-        
+
     Returns:
         Absolute path to the engine executable, or empty string if not found
+
     """
     # engine_name is request-derived (a selected/custom engine id), so it is
     # never used to build a path directly. Each trusted directory is enumerated
@@ -228,11 +230,13 @@ def get_fen_log_path() -> str:
 
 def write_fen_log(fen: str) -> None:
     """Write FEN to fen.log for external consumers (Chromecast, web).
-    
+
     Args:
         fen: FEN string to write
+
     """
     import os
+
     os.makedirs(os.path.dirname(FEN_LOG), exist_ok=True)
     with open(FEN_LOG, "w", encoding="utf-8") as f:
         f.write(fen)
@@ -240,17 +244,18 @@ def write_fen_log(fen: str) -> None:
 
 def get_current_fen() -> str:
     """Return the current FEN from fen.log.
-    
+
     Behavior:
     - If fen.log exists and has content, return its first line as-is.
     - If fen.log is missing, return the starting FEN.
     - If fen.log is empty, return the starting FEN.
-    
+
     Returns:
         Current FEN string or default starting position
+
     """
     try:
-        with open(FEN_LOG, "r", encoding="utf-8") as f:
+        with open(FEN_LOG, encoding="utf-8") as f:
             curfen = f.readline().strip()
     except FileNotFoundError:
         return DEFAULT_START_FEN
@@ -259,9 +264,10 @@ def get_current_fen() -> str:
 
 def get_current_placement() -> str:
     """Return only the board placement part of the current FEN.
-    
+
     Returns:
         Board placement string (first part of FEN before the space)
+
     """
     fen = get_current_fen()
     return fen.split()[0] if fen else ""
@@ -269,9 +275,10 @@ def get_current_placement() -> str:
 
 def get_current_turn() -> str:
     """Return the current turn from the FEN ('w' or 'b').
-    
+
     Returns:
         'w' for white's turn, 'b' for black's turn
+
     """
     fen = get_current_fen()
     parts = fen.split()
@@ -280,9 +287,10 @@ def get_current_turn() -> str:
 
 def get_current_castling() -> str:
     """Return the castling rights from the current FEN.
-    
+
     Returns:
         Castling rights string (e.g., 'KQkq', '-')
+
     """
     fen = get_current_fen()
     parts = fen.split()
@@ -291,9 +299,10 @@ def get_current_castling() -> str:
 
 def get_current_en_passant() -> str:
     """Return the en passant square from the current FEN.
-    
+
     Returns:
         En passant square (e.g., 'e3') or '-' if none
+
     """
     fen = get_current_fen()
     parts = fen.split()
@@ -302,9 +311,10 @@ def get_current_en_passant() -> str:
 
 def get_current_halfmove_clock() -> int:
     """Return the halfmove clock from the current FEN.
-    
+
     Returns:
         Number of halfmoves since last capture or pawn move
+
     """
     fen = get_current_fen()
     parts = fen.split()

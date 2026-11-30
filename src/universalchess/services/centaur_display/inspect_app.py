@@ -29,7 +29,8 @@ import os
 import re
 import struct
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
+from collections.abc import Iterable
 
 from universalchess.paths import CENTAUR_HOME
 from universalchess.services.centaur_import import centaur_app_installed
@@ -121,6 +122,7 @@ def inspect_centaur_app_display(app_dir: os.PathLike | str | None = None) -> dic
         next to those names in a Nuitka ELF. Official DGT 0.6.5 has neither
         pairing, so those pins stay null. They are never filled in from
         Universal Chess's epdconfig.
+
     """
     root = Path(app_dir) if app_dir is not None else Path(CENTAUR_HOME)
     installed = centaur_app_installed(str(root))
@@ -276,9 +278,7 @@ def _merge_file(
     # Official Nuitka packs ``BCM`` + ``setwarnings`` without a NUL
     # (``<module dgt_epaper>BCMsetwarningsdgt_epaper.py``). Either form is
     # GPIO.setmode(BCM) in this app.
-    if b"BCM" in data and (
-        b"setwarnings" in data or b"setmode" in data or path.name == "centaur"
-    ):
+    if b"BCM" in data and (b"setwarnings" in data or b"setmode" in data or path.name == "centaur"):
         merged["gpio_numbering"] = "BCM"
 
     if path.name == "_GPIO.so" or b"RPi.GPIO" in data:

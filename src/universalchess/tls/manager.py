@@ -162,9 +162,7 @@ class CertManager:
             present=cert is not None and self._paths()[1].exists(),
             hostname=self._hostname,
             leaf_common_name=_common_name(cert) if cert else None,
-            trust_anchor_sha256=(
-                cert.fingerprint(hashes.SHA256()).hex() if cert else None
-            ),
+            trust_anchor_sha256=(cert.fingerprint(hashes.SHA256()).hex() if cert else None),
             not_after=cert.not_valid_after_utc if cert else None,
             removed_legacy_ca=removal.record if removal else None,
             legacy_probe_not_after=probe.not_valid_after_utc if probe else None,
@@ -338,18 +336,14 @@ class CertManager:
         if now >= cert.not_valid_after_utc:
             return False
         try:
-            served = cert.extensions.get_extension_for_class(
-                x509.SubjectAlternativeName
-            ).value
+            served = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         except x509.ExtensionNotFound:
             return False
         return set(served) == set(self._san())
 
     def _issue_leaf(self, cert_path: Path, key_path: Path, now: datetime.datetime) -> None:
         key = load_or_create_private_key(key_path)
-        leaf = issue_self_signed_leaf(
-            key, self._hostname, self._extra_names, now=now
-        )
+        leaf = issue_self_signed_leaf(key, self._hostname, self._extra_names, now=now)
         cert_path.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
         os.chmod(cert_path, 0o644)
         logger.info(

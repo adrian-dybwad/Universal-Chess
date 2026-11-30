@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Minimal Centaur serial monitor/sender (no discovery)
+"""Minimal Centaur serial monitor/sender (no discovery)
 
 Features:
 - Opens serial and continuously prints:
@@ -14,6 +13,7 @@ Features:
 
 Notes:
 - No discovery is performed; you must set the address via 'addr' if needed.
+
 """
 
 import contextlib
@@ -32,7 +32,9 @@ except Exception:
 
 # Ensure we import the repo package first (not a system-installed copy)
 with contextlib.suppress(Exception):
-    REPO_OPT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'DGTCentaurMods', 'opt'))
+    REPO_OPT = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "DGTCentaurMods", "opt")
+    )
     if REPO_OPT not in sys.path:
         sys.path.insert(0, REPO_OPT)
 
@@ -46,7 +48,7 @@ NOTICE_TYPES = {0x93, 0x8E}
 
 
 def hexrow(b: bytes) -> str:
-    return ' '.join(f'{x:02x}' for x in b)
+    return " ".join(f"{x:02x}" for x in b)
 
 
 def checksum(barr: bytes) -> int:
@@ -115,7 +117,7 @@ class PacketReader:
             if end > len(self._buf):
                 break
             pkt = bytes(self._buf[i:end])
-            is_notice = (pkt[0] in NOTICE_TYPES)
+            is_notice = pkt[0] in NOTICE_TYPES
             valid = is_notice or (checksum(pkt[:-1]) == pkt[-1])
             if valid:
                 ts = time.monotonic()
@@ -154,7 +156,7 @@ class PacketReader:
 
 
 def build_short(cmd: int, addr1: int, addr2: int) -> bytes:
-    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big'))
+    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big"))
     tosend.append(checksum(tosend))
     return bytes(tosend)
 
@@ -189,30 +191,28 @@ def build_from_command_name(name: str, addr1: int, addr2: int) -> Optional[bytes
     if not key:
         return None
     spec = AC_COMMANDS[key]
-    cmd_bytes = getattr(spec, 'cmd', None)
-    default_data = getattr(spec, 'default_data', None)
+    cmd_bytes = getattr(spec, "cmd", None)
+    default_data = getattr(spec, "default_data", None)
     if not cmd_bytes:
         return None
-    #if len(cmd_bytes) == 1:
+    # if len(cmd_bytes) == 1:
     #    return build_short(cmd_bytes[0], addr1, addr2)
     # Full-header command: first byte is type, rest contains old len we recompute
-    return build_full_from_type0(cmd_bytes, addr1, addr2, default_data or b'')
+    return build_full_from_type0(cmd_bytes, addr1, addr2, default_data or b"")
 
 
 def parse_hex_byte(s: str) -> Optional[int]:
     s = s.strip().lower()
-    if s.startswith("0x"):
-        s = s[2:]
-    if len(s) != 2 or any(c not in '0123456789abcdef' for c in s):
+    s = s.removeprefix("0x")
+    if len(s) != 2 or any(c not in "0123456789abcdef" for c in s):
         return None
     return int(s, 16)
 
 
 def parse_hex_two_bytes(s: str) -> Optional[Tuple[int, int]]:
     s = s.strip().lower().replace(" ", "")
-    if s.startswith("0x"):
-        s = s[2:]
-    if len(s) != 4 or any(c not in '0123456789abcdef' for c in s):
+    s = s.removeprefix("0x")
+    if len(s) != 4 or any(c not in "0123456789abcdef" for c in s):
         return None
     return int(s[:2], 16), int(s[2:], 16)
 
@@ -222,7 +222,9 @@ def main():
     ap.add_argument("--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0)")
     ap.add_argument("--baud", type=int, default=1000000, help="Baud rate")
     ap.add_argument("--addr", help="Initial addr1addr2 hex (e.g., 0650)")
-    ap.add_argument("--no-input", action="store_true", help="Run without reading stdin; just monitor serial")
+    ap.add_argument(
+        "--no-input", action="store_true", help="Run without reading stdin; just monitor serial"
+    )
     args = ap.parse_args()
 
     try:
@@ -309,5 +311,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-

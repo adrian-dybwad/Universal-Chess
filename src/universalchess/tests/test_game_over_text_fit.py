@@ -39,9 +39,7 @@ def bundled_fonts():
 def reset_i18n(monkeypatch):
     i18n._active_locale = None
     i18n._bundles.clear()
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "en"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
     i18n._active_locale = None
     i18n._bundles.clear()
@@ -49,8 +47,13 @@ def reset_i18n(monkeypatch):
 
 def _widget(text_size="medium"):
     return GameOverWidget(
-        0, 144, 128, 72, update_callback=lambda *a, **k: None,
-        game_state=MagicMock(), text_size=text_size,
+        0,
+        144,
+        128,
+        72,
+        update_callback=lambda *a, **k: None,
+        game_state=MagicMock(),
+        text_size=text_size,
     )
 
 
@@ -65,9 +68,7 @@ def test_french_winner_is_fully_visible(bundled_fonts, monkeypatch):
     winner line is wider than 128px, or the sprite has no more ink than a
     one-line CLIP of the same string would (the clipped-both-sides case).
     """
-    monkeypatch.setattr(
-        "universalchess.services.language_service.get_language", lambda: "fr"
-    )
+    monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "fr")
     i18n.refresh_active_language()
 
     widget = _widget()

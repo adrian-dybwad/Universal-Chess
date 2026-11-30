@@ -23,7 +23,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-import universalchess.tls as tls
+from universalchess import tls
 from universalchess.tls import legacy as tls_legacy
 from universalchess.tls.leaf import issue_self_signed_leaf
 from universalchess.tls.manager import CertManager, SIGNER_VERSION
@@ -302,10 +302,7 @@ class TestLegacyCaRetirement:
         # Building an attacker cert with the leaf key as issuer is possible as
         # bytes, but a client that pinned the leaf (CA:FALSE) must not treat it
         # as a trust anchor for other names — BasicConstraints.ca is False.
-        assert (
-            leaf.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
-            is False
-        )
+        assert leaf.extensions.get_extension_for_class(x509.BasicConstraints).value.ca is False
         assert key is not None  # key loads; used only to prove material exists
 
 
@@ -503,7 +500,13 @@ class TestLegacyBridge:
             '{"action": 7}',
             '{"action": "dismiss_notice"}',
         ],
-        ids=["not-json", "unknown-action", "not-an-object", "action-not-a-string", "retired-dismiss"],
+        ids=[
+            "not-json",
+            "unknown-action",
+            "not-an-object",
+            "action-not-a-string",
+            "retired-dismiss",
+        ],
     )
     def test_malformed_request_is_discarded_without_effect(self, upgraded_board, content):
         """A request the oneshot cannot read changes nothing and is removed.

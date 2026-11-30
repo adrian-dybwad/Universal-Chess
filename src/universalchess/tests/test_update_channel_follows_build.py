@@ -63,9 +63,7 @@ def _start_service(tmp_path, monkeypatch, installed_version, persisted_state=Non
         state_file.write_text(json.dumps(persisted_state, indent=2))
 
     with patch.object(us.subprocess, "run") as mock_run:
-        mock_run.return_value = MagicMock(
-            returncode=0, stdout=installed_version, stderr=""
-        )
+        mock_run.return_value = MagicMock(returncode=0, stdout=installed_version, stderr="")
         return UpdateService()
 
 
@@ -122,9 +120,7 @@ def test_fresh_board_reports_the_installed_builds_channel(
     assert _persisted(tmp_path)["channel"] is None
 
 
-def test_selected_channel_survives_a_restart_before_its_build_is_installed(
-    tmp_path, monkeypatch
-):
+def test_selected_channel_survives_a_restart_before_its_build_is_installed(tmp_path, monkeypatch):
     """A pending switch outlives a service restart.
 
     Why this test exists: the selection and the install are separate user
@@ -208,9 +204,7 @@ def test_reselecting_the_running_channel_keeps_a_staged_update(tmp_path, monkeyp
     assert _persisted(tmp_path)["channel"] is None
 
 
-def test_switching_channel_discards_the_old_channels_staged_update(
-    tmp_path, monkeypatch
-):
+def test_switching_channel_discards_the_old_channels_staged_update(tmp_path, monkeypatch):
     """A real switch still discards what was staged for the old channel.
 
     Why this test exists: guards the other half of the conditional added above --
@@ -311,9 +305,7 @@ class TestExistingStateFileMigration:
         assert _persisted(tmp_path)["channel"] == UpdateChannel.NIGHTLY.value
         assert service._is_channel_switch() is True
 
-    def test_migration_does_not_revert_a_later_move_off_nightly(
-        self, tmp_path, monkeypatch
-    ):
+    def test_migration_does_not_revert_a_later_move_off_nightly(self, tmp_path, monkeypatch):
         """The correction applies once, not on every start.
 
         Why this test exists: this is the edge case the state version exists for.

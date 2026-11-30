@@ -31,6 +31,7 @@ def opponent_accepts_draw(player_manager: PlayerManager, board: chess.Board) -> 
 
     Returns:
         True to accept the draw (end the game), False to decline (keep playing).
+
     """
     if player_manager is None:
         # No players wired (should not happen in a live game); accept so the

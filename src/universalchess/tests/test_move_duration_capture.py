@@ -33,7 +33,7 @@ pytest.importorskip("sqlalchemy")
 # database at import time. On a machine where that path is not writable the
 # module import fails and leaves a poisoned entry in sys.modules, so every later
 # "from universalchess.db import models" raises ImportError instead.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 
@@ -241,7 +241,7 @@ def gm(monkeypatch):
     recorded = []
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.persist_move_and_maybe_create_game",
-        lambda **kwargs: (recorded.append(kwargs) or (1, True)),
+        lambda **kwargs: recorded.append(kwargs) or (1, True),
     )
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.get_analysis_service",
@@ -288,9 +288,7 @@ def test_persisted_duration_is_the_one_measured_for_that_move(gm, monkeypatch):
     assert gm.recorded[0]["move_duration_ms"] == 9000
 
 
-def test_duration_is_read_when_the_move_is_confirmed_not_when_the_row_is_written(
-    gm, monkeypatch
-):
+def test_duration_is_read_when_the_move_is_confirmed_not_when_the_row_is_written(gm, monkeypatch):
     """The value is captured synchronously, before the task is queued.
 
     Why: this is the entire reason the duration is not derived from move_at. The
@@ -414,20 +412,24 @@ def test_migration_adds_the_new_columns_to_an_existing_database(tmp_path):
 
     engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
     with engine.connect() as conn:
-        conn.execute(text(
-            "CREATE TABLE gameMove ("
-            "id INTEGER PRIMARY KEY, gameid INTEGER, move_at DATETIME, "
-            "move VARCHAR(10), fen VARCHAR(255), white_clock INTEGER, "
-            "black_clock INTEGER, eval_score INTEGER, best_move VARCHAR(10), "
-            "coach_statement TEXT)"
-        ))
-        conn.execute(text(
-            "CREATE TABLE game ("
-            "id INTEGER PRIMARY KEY, created_at DATETIME, source VARCHAR(255), "
-            "event VARCHAR(255), site VARCHAR(255), round VARCHAR(255), "
-            "white VARCHAR(255), black VARCHAR(255), result VARCHAR(255), "
-            "termination VARCHAR(255), start_fen VARCHAR(255), chess960 BOOLEAN)"
-        ))
+        conn.execute(
+            text(
+                "CREATE TABLE gameMove ("
+                "id INTEGER PRIMARY KEY, gameid INTEGER, move_at DATETIME, "
+                "move VARCHAR(10), fen VARCHAR(255), white_clock INTEGER, "
+                "black_clock INTEGER, eval_score INTEGER, best_move VARCHAR(10), "
+                "coach_statement TEXT)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TABLE game ("
+                "id INTEGER PRIMARY KEY, created_at DATETIME, source VARCHAR(255), "
+                "event VARCHAR(255), site VARCHAR(255), round VARCHAR(255), "
+                "white VARCHAR(255), black VARCHAR(255), result VARCHAR(255), "
+                "termination VARCHAR(255), start_fen VARCHAR(255), chess960 BOOLEAN)"
+            )
+        )
         conn.commit()
 
     from universalchess.db.models import apply_pending_migrations

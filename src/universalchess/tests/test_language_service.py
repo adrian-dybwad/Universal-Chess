@@ -19,7 +19,20 @@ from universalchess.services import language_service as ls
 # The launch set of locales offered by the selector. Pinned here so a change to
 # SUPPORTED is a deliberate edit to this expectation, not a silent drift.
 EXPECTED_LOCALES = {
-    "en", "es", "zh", "hi", "ar", "fr", "ru", "pt", "de", "ja", "nl", "pl", "it", "tr",
+    "en",
+    "es",
+    "zh",
+    "hi",
+    "ar",
+    "fr",
+    "ru",
+    "pt",
+    "de",
+    "ja",
+    "nl",
+    "pl",
+    "it",
+    "tr",
 }
 
 
@@ -58,7 +71,7 @@ def test_supported_matches_listed_values():
     show an unselectable value or reject a value it just displayed.
     """
     assert ls.SUPPORTED == EXPECTED_LOCALES
-    assert ls.SUPPORTED == {entry["value"] for entry in ls.list_languages()}
+    assert {entry["value"] for entry in ls.list_languages()} == ls.SUPPORTED
 
 
 def test_every_supported_locale_has_a_coach_language_name():

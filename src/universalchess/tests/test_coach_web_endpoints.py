@@ -159,7 +159,9 @@ class TestStatementIsReadOnly:
         assert resp.status_code == 200
         assert json.loads(resp.data)["error"] == "not_configured"
 
-    def test_stored_statement_shown_even_when_unconfigured(self, client, monkeypatch, no_generation):
+    def test_stored_statement_shown_even_when_unconfigured(
+        self, client, monkeypatch, no_generation
+    ):
         """Text the board already stored must still display after the key is removed.
 
         Statements are historical records, not live provider calls. How the

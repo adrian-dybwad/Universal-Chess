@@ -164,8 +164,7 @@ class TestLichessSaveKeepsStoredToken:
         """
         _seed(config_files, "lichess", {"api_token": TOKEN})
 
-        webapp.save_all_settings({"lichess": {"api_token": "", "range": "0-2000"}},
-                                 broadcast=False)
+        webapp.save_all_settings({"lichess": {"api_token": "", "range": "0-2000"}}, broadcast=False)
 
         assert _read(config_files, "lichess", "api_token") == TOKEN
         assert _read(config_files, "lichess", "range") == "0-2000"
@@ -179,8 +178,7 @@ class TestLichessSaveKeepsStoredToken:
         """
         _seed(config_files, "lichess", {"api_token": TOKEN})
 
-        webapp.save_all_settings({"lichess": {"api_token": "lip_brandNewToken"}},
-                                 broadcast=False)
+        webapp.save_all_settings({"lichess": {"api_token": "lip_brandNewToken"}}, broadcast=False)
 
         assert _read(config_files, "lichess", "api_token") == "lip_brandNewToken"
 

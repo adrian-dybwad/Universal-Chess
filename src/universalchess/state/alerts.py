@@ -38,6 +38,7 @@ class AlertPreferences:
             queen is attacked. Defaults to True -- the board's long-standing
             behavior -- so any caller with no settings to read (a widget built
             before settings load, a test) warns exactly as before.
+
     """
 
     queen_threat: bool = True
@@ -56,6 +57,7 @@ class AlertPreferences:
 
         Returns:
             The preferences those settings describe.
+
         """
         return cls(queen_threat=bool(getattr(settings, "alert_queen_threat", True)))
 
@@ -73,6 +75,7 @@ class Alert:
             The lowest-numbered attacker, so repeated renders of one position
             always flash from the same square.
         attacker_squares: Every attacking square, used by the red highlight.
+
     """
 
     kind: str
@@ -102,6 +105,7 @@ def find_check(board: chess.Board) -> Optional[Alert]:
 
     Returns:
         The alert naming the checked king and its checkers, or None.
+
     """
     if not board.is_check():
         return None
@@ -133,6 +137,7 @@ def find_queen_threat(board: chess.Board) -> Optional[Alert]:
 
     Returns:
         The alert naming the threatened queen and its attackers, or None.
+
     """
     side_to_move = board.turn
     queens = board.pieces(chess.QUEEN, side_to_move)
@@ -163,6 +168,7 @@ def resolve_alert(board: chess.Board, preferences: AlertPreferences) -> Optional
     Returns:
         The alert to show, or None when the position is quiet or the only
         applicable warning is disabled.
+
     """
     check = find_check(board)
     if check is not None:

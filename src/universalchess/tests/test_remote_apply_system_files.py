@@ -29,9 +29,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = (
-    Path(__file__).resolve().parents[3] / "scripts" / "lib" / "remote-apply-system-files.sh"
-)
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "lib" / "remote-apply-system-files.sh"
 
 _SITE = "universal-chess-web"
 _UNIT = "universal-chess-tls.service"
@@ -121,7 +119,10 @@ def board(tmp_path):
         env["UC_SYSTEM_ROOT"] = str(root)
         proc = subprocess.run(  # noqa: S603 - test invokes the repo's own script
             ["bash", str(_SCRIPT), str(staging)],  # noqa: S607
-            env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+            env=env,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
         )
         systemctl_calls = systemctl_log.read_text().splitlines() if systemctl_log.exists() else []
         nginx_calls = nginx_log.read_text().splitlines() if nginx_log.exists() else []

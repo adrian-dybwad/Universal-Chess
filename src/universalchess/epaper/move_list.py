@@ -42,7 +42,7 @@ class MoveListWidget(Widget):
     # (see __init__); MOVE_MARGIN is a fixed inset and does not scale.
     MOVE_FONT_SIZE = 13
     MOVE_LINE_HEIGHT = 15
-    MOVE_MARGIN = 3          # Inner top/left margin for the move list
+    MOVE_MARGIN = 3  # Inner top/left margin for the move list
     MOVE_HEADER_HEIGHT = 15  # Header line ("Move k/N") above the move rows
 
     # Column origins (x) for the move number, white move, black move.
@@ -50,11 +50,18 @@ class MoveListWidget(Widget):
     _WHITE_COL_X = 26
     _BLACK_COL_X = 78
 
-    def __init__(self, x: int, y: int, width: int, height: int, update_callback,
-                 notation: str = "figurine",
-                 game_state: 'ChessGameState' = None,
-                 sprites: Image.Image = None,
-                 text_size: str = DEFAULT_TEXT_SIZE):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback,
+        notation: str = "figurine",
+        game_state: "ChessGameState" = None,
+        sprites: Image.Image = None,
+        text_size: str = DEFAULT_TEXT_SIZE,
+    ):
         """Initialize the move-list widget (hidden until a ply is selected).
 
         Args:
@@ -72,6 +79,7 @@ class MoveListWidget(Widget):
                 font, line height, and header height. Medium is the identity
                 (unchanged) layout; larger sizes fit fewer rows per page
                 (paging absorbs the difference).
+
         """
         super().__init__(x, y, width, height, update_callback)
         # Hidden by default: it only appears while a ply is selected. Set the
@@ -100,6 +108,7 @@ class MoveListWidget(Widget):
 
         if game_state is None:
             from universalchess.state import get_chess_game
+
             self._game_state = get_chess_game()
         else:
             self._game_state = game_state
@@ -195,10 +204,8 @@ class MoveListWidget(Widget):
         """Keep the current selection within ``[0, num_plies]``."""
         target = self._selection
         max_selection = self.num_plies()
-        if target > max_selection:
-            target = max_selection
-        if target < 0:
-            target = 0
+        target = min(target, max_selection)
+        target = max(target, 0)
         self._set_selection(target)
 
     def _set_selection(self, new_selection: int) -> None:
@@ -253,11 +260,9 @@ class MoveListWidget(Widget):
         never selects a non-existent move. Repaints like :meth:`step_selection`.
         """
         target = ply
-        if target < 0:
-            target = 0
+        target = max(target, 0)
         max_selection = self.num_plies()
-        if target > max_selection:
-            target = max_selection
+        target = min(target, max_selection)
         self._set_selection(target)
         self.invalidate_and_update(immediate=True)
 
@@ -337,7 +342,9 @@ class MoveListWidget(Widget):
             return
         self._render_moves(sprite)
 
-    def _draw_move_string(self, sprite, draw, x, y, text, white_side, font, glyph_size, fill=0) -> int:
+    def _draw_move_string(
+        self, sprite, draw, x, y, text, white_side, font, glyph_size, fill=0
+    ) -> int:
         """Draw a move string, compositing piece sprites for figurine glyphs.
 
         Thin wrapper over the shared move_render helper, passing this widget's
@@ -345,6 +352,7 @@ class MoveListWidget(Widget):
         color (255 for an inverted, selected move). Returns the advanced x.
         """
         from . import move_render
+
         sheet = move_render.sprite_sheet(self._sprites)
         return move_render.draw_move_string(
             sprite, draw, x, y, text, white_side, font, glyph_size, sheet, fill=fill
@@ -377,12 +385,26 @@ class MoveListWidget(Widget):
             row_selected = row_index == selected_row and selected_is_white is not None
             draw.text((self._NUMBER_COL_X, y), f"{number}.", font=font, fill=0)
             self._draw_move_cell(
-                sprite, draw, self._WHITE_COL_X, y, white, True, font, glyph_size,
+                sprite,
+                draw,
+                self._WHITE_COL_X,
+                y,
+                white,
+                True,
+                font,
+                glyph_size,
                 selected=row_selected and selected_is_white,
             )
             if black is not None:
                 self._draw_move_cell(
-                    sprite, draw, self._BLACK_COL_X, y, black, False, font, glyph_size,
+                    sprite,
+                    draw,
+                    self._BLACK_COL_X,
+                    y,
+                    black,
+                    False,
+                    font,
+                    glyph_size,
                     selected=row_selected and not selected_is_white,
                 )
             y += self.MOVE_LINE_HEIGHT
@@ -397,8 +419,9 @@ class MoveListWidget(Widget):
             x1 = self.width - 3
         return x0, y - 1, x1, y + self.MOVE_LINE_HEIGHT - 2
 
-    def _draw_move_cell(self, sprite, draw, x, y, text, white_side, font, glyph_size,
-                        selected: bool) -> None:
+    def _draw_move_cell(
+        self, sprite, draw, x, y, text, white_side, font, glyph_size, selected: bool
+    ) -> None:
         """Draw a half-move, inverting it (white on black) when it is the selection.
 
         The selected move is highlighted by filling its cell black and drawing the

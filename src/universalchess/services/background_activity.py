@@ -103,9 +103,11 @@ def _bluez_activity(bluez_progress: Optional[dict]) -> Optional[dict]:
     }
 
 
-def build_activities(engine_status: Optional[dict],
-                     bluez_progress: Optional[dict],
-                     centaur_import_status: Optional[dict] = None) -> List[dict]:
+def build_activities(
+    engine_status: Optional[dict],
+    bluez_progress: Optional[dict],
+    centaur_import_status: Optional[dict] = None,
+) -> List[dict]:
     """Return the ordered list of active background activities.
 
     Order is fixed (engine install, Centaur import, then self-heal) so the banner
@@ -126,9 +128,11 @@ def build_activities(engine_status: Optional[dict],
     return activities
 
 
-def activity_snapshot(engine_status: Optional[dict],
-                      bluez_progress: Optional[dict],
-                      centaur_import_status: Optional[dict] = None) -> dict:
+def activity_snapshot(
+    engine_status: Optional[dict],
+    bluez_progress: Optional[dict],
+    centaur_import_status: Optional[dict] = None,
+) -> dict:
     """Banner-ready snapshot: the activity list plus a top-level ``active`` flag."""
     activities = build_activities(engine_status, bluez_progress, centaur_import_status)
     return {"active": bool(activities), "activities": activities}

@@ -115,7 +115,9 @@ def test_empty_lichess_clock_defaults_to_rapid_10_0():
     assert seek.days == 0
 
 
-@pytest.mark.parametrize("lichess_color,expected", [("white", "white"), ("black", "black"), ("random", "random")])
+@pytest.mark.parametrize(
+    "lichess_color,expected", [("white", "white"), ("black", "black"), ("random", "random")]
+)
 def test_the_seek_posts_the_lobby_color_not_the_players_color(lichess_color, expected):
     """The posted color is game.lichess_color, whatever player1.color is.
 
@@ -199,7 +201,9 @@ def test_seek_clock_when_lichess_is_player_one():
     settings, rng = _settings(
         _player(type="lichess", color="white"),
         _player(type="human"),
-        _game(time_control_preset="rapid_10_5", lichess_clock="rapid_10_5", lichess_account="org:bob"),
+        _game(
+            time_control_preset="rapid_10_5", lichess_clock="rapid_10_5", lichess_account="org:bob"
+        ),
     )
     seek = lichess_seek_from_settings(settings, rating_range=rng)
     assert seek.account_id == "org:bob"
@@ -259,9 +263,7 @@ def test_join_skips_clock_when_require_clock_false():
     with pytest.raises(LichessSeekError) as caught:
         lichess_seek_from_settings(settings, rating_range=rng)
     assert caught.value.code == "clock"
-    seek = lichess_seek_from_settings(
-        settings, rating_range=rng, require_clock=False
-    )
+    seek = lichess_seek_from_settings(settings, rating_range=rng, require_clock=False)
     assert seek.account_id == "alice"
     assert seek.color == "random"
 
@@ -316,9 +318,7 @@ def test_the_seek_is_posted_by_the_lobby_account_whatever_the_slots_are(p1, p2):
     plays instead of the chosen one) or host_id is org for a dev account, so the
     seek is sent to the wrong server with the wrong token.
     """
-    settings, rng = _settings(
-        _player(**p1), _player(**p2), _game(lichess_account="dev:bob")
-    )
+    settings, rng = _settings(_player(**p1), _player(**p2), _game(lichess_account="dev:bob"))
 
     seek = lichess_seek_from_settings(settings, rating_range=rng, lobby_seek=True)
 
@@ -666,4 +666,3 @@ def test_correspondence_seek_posts_days_not_board_seek():
     assert data["days"] == 2
     assert "time" not in data
     assert "increment" not in data
-

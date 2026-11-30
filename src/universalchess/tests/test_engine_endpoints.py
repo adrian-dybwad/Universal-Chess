@@ -37,7 +37,7 @@ from PIL import Image
 
 # Mirror test_system_endpoints: the app module builds a DB engine against /opt
 # and opens a packaged logo at import time, neither present in a checkout.
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -46,7 +46,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -180,7 +180,11 @@ def test_install_starts_with_engine_in_json_body(client, monkeypatch):
     would stay empty / the status singleton would not flip to installing.
     """
     dispatched = []
-    monkeypatch.setattr(webapp, "_run_engine_install", lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name))
+    monkeypatch.setattr(
+        webapp,
+        "_run_engine_install",
+        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+    )
     # Run the dispatched worker inline so the assertion does not race a thread.
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -214,7 +218,8 @@ def test_install_forwards_chosen_ref_to_worker(client, monkeypatch):
     """
     captured = {}
     monkeypatch.setattr(
-        webapp, "_run_engine_install",
+        webapp,
+        "_run_engine_install",
         lambda name, ref=None, reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
@@ -241,7 +246,8 @@ def test_install_rejects_malformed_ref(client, monkeypatch):
     """
     captured = {}
     monkeypatch.setattr(
-        webapp, "_run_engine_install",
+        webapp,
+        "_run_engine_install",
         lambda name, ref=None, reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
@@ -309,7 +315,11 @@ def test_install_path_style_url_does_not_start_install(client, monkeypatch):
     two Werkzeug returns. The key guarantee is no dispatch / no state change.
     """
     dispatched = []
-    monkeypatch.setattr(webapp, "_run_engine_install", lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name))
+    monkeypatch.setattr(
+        webapp,
+        "_run_engine_install",
+        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+    )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
     resp = client.post(f"/api/engines/install/{INSTALLABLE_ENGINE}")
@@ -357,7 +367,11 @@ def test_install_while_installing_returns_409(client, monkeypatch):
     staying empty confirms no second worker was started.
     """
     dispatched = []
-    monkeypatch.setattr(webapp, "_run_engine_install", lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name))
+    monkeypatch.setattr(
+        webapp,
+        "_run_engine_install",
+        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+    )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
     webapp._engine_install_store.start(SYSTEM_ENGINE, "Stockfish", estimated_seconds=0)
 
@@ -600,8 +614,17 @@ def test_status_reports_idle_shape(client):
     resp = client.get("/api/engines/status")
     assert resp.status_code == 200
     data = json.loads(resp.data)
-    expected = {"installing", "active", "engine", "stage", "message",
-                "percent", "interrupted", "result", "last_result"}
+    expected = {
+        "installing",
+        "active",
+        "engine",
+        "stage",
+        "message",
+        "percent",
+        "interrupted",
+        "result",
+        "last_result",
+    }
     assert expected.issubset(data.keys())
     assert data["installing"] is False
     assert data["active"] is False
@@ -751,7 +774,7 @@ def test_all_engines_list_shape(client, monkeypatch):
     # inline option editor.
     for entry in data:
         assert entry["has_profiles"] == entry["installed"]
-    assert by_name[SYSTEM_ENGINE]["has_profiles"] is True   # installed system engine
+    assert by_name[SYSTEM_ENGINE]["has_profiles"] is True  # installed system engine
     assert by_name[INSTALLABLE_ENGINE]["has_profiles"] is False  # not installed
 
 
@@ -860,9 +883,7 @@ def test_all_engines_marks_arch_unsupported(client, monkeypatch):
     assert by_name["rodentIV"]["unsupported_reason"] is None
 
 
-def test_all_engines_marks_a_neon_engine_unsupported_on_a_neon_less_board(
-    client, monkeypatch
-):
+def test_all_engines_marks_a_neon_engine_unsupported_on_a_neon_less_board(client, monkeypatch):
     """Koivisto's card reports unsupported on an armhf board with no NEON unit.
 
     Why this test exists: the install gate and the engine card read the same
@@ -930,8 +951,9 @@ def test_all_engines_discovers_custom_from_store_by_binary_presence(client, monk
         def list(self):
             return [
                 CustomEngine(id="mycustom", display_name="My Custom", source="upload"),
-                CustomEngine(id="ghost", display_name="Ghost", source="url",
-                             url="https://example/x"),
+                CustomEngine(
+                    id="ghost", display_name="Ghost", source="url", url="https://example/x"
+                ),
             ]
 
     monkeypatch.setattr(webapp, "_ENGINES_DIR", str(engines_dir))
@@ -943,7 +965,7 @@ def test_all_engines_discovers_custom_from_store_by_binary_presence(client, monk
 
     assert by_name["mycustom"]["is_custom"] is True
     assert by_name["mycustom"]["installed"] is True
-    assert by_name["mycustom"]["has_profiles"] is True   # editable when binary present
+    assert by_name["mycustom"]["has_profiles"] is True  # editable when binary present
     assert by_name["ghost"]["is_custom"] is True
     assert by_name["ghost"]["installed"] is False
     assert by_name["ghost"]["has_profiles"] is False
@@ -965,8 +987,7 @@ class _FakeOption:
     exercised end-to-end without a real engine process.
     """
 
-    def __init__(self, name, type, default=None, min=None, max=None, var=None,
-                 managed=False):
+    def __init__(self, name, type, default=None, min=None, max=None, var=None, managed=False):
         self.name = name
         self.type = type
         self.default = default
@@ -1028,7 +1049,8 @@ def profile_paths(tmp_path, monkeypatch):
 
     monkeypatch.setattr(webapp, "CONFIG_DIR", str(config_dir))
     monkeypatch.setattr(
-        webapp.uci_schema, "get_engine_path",
+        webapp.uci_schema,
+        "get_engine_path",
         lambda name: f"/fake/bin/{name}" if name == PROFILES_ENGINE else None,
     )
     monkeypatch.setattr(webapp.uci_schema, "probe_options", lambda path: _FAKE_OPTIONS)
@@ -1058,9 +1080,7 @@ def test_get_profiles_returns_schema_and_seeded_profiles(client, profile_paths):
     assert labels["Default (Unlimited)"] == "Default"
     # Seeded rungs carry no user name, and their ids say nothing about strength.
     assert all(p["name"] == "" for p in data["profiles"])
-    assert all(
-        p["id"].startswith("Profile-") for p in data["profiles"] if p["id"] != "Default"
-    )
+    assert all(p["id"].startswith("Profile-") for p in data["profiles"] if p["id"] != "Default")
     rung = next(p for p in data["profiles"] if p["label"] == "1600 ELO")
     # Section-local values only -- no inherited Threads from [DEFAULT]; the rung
     # both sets the target Elo and enables the limit (else the engine ignores it).
@@ -1099,9 +1119,11 @@ def test_creating_a_profile_mints_its_id_and_keeps_the_ladder(client, profile_pa
     """
     resp = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles",
-        data=json.dumps({
-            "values": {"Name": "Tactical", "Description": "Sharp", "OwnAttack": 140},
-        }),
+        data=json.dumps(
+            {
+                "values": {"Name": "Tactical", "Description": "Sharp", "OwnAttack": 140},
+            }
+        ),
         content_type="application/json",
     )
     assert resp.status_code == 200
@@ -1116,7 +1138,9 @@ def test_creating_a_profile_mints_its_id_and_keeps_the_ladder(client, profile_pa
     assert by_id[created]["name"] == "Tactical"
     assert by_id[created]["label"] == "Tactical"
     assert by_id[created]["values"] == {
-        "Name": "Tactical", "Description": "Sharp", "OwnAttack": "140",
+        "Name": "Tactical",
+        "Description": "Sharp",
+        "OwnAttack": "140",
     }
 
 
@@ -1133,11 +1157,13 @@ def test_a_created_profile_gets_an_id_of_its_own(client, profile_paths):
     payload = json.dumps({"values": {"OwnAttack": 140}})
     first = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles",
-        data=payload, content_type="application/json",
+        data=payload,
+        content_type="application/json",
     ).get_json()
     second = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles",
-        data=payload, content_type="application/json",
+        data=payload,
+        content_type="application/json",
     ).get_json()
 
     assert first["id"] != second["id"]
@@ -1152,9 +1178,10 @@ def test_creating_a_profile_rejects_an_out_of_range_value(client, profile_paths)
     clamping, so the server is the only guard. How a regression manifests: the
     profile is created with the bad value and the engine plays wrong with no error.
     """
-    before = {p["id"] for p in client.get(
-        f"/api/engines/{PROFILES_ENGINE}/profiles"
-    ).get_json()["profiles"]}
+    before = {
+        p["id"]
+        for p in client.get(f"/api/engines/{PROFILES_ENGINE}/profiles").get_json()["profiles"]
+    }
 
     resp = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles",
@@ -1164,9 +1191,10 @@ def test_creating_a_profile_rejects_an_out_of_range_value(client, profile_paths)
 
     assert resp.status_code == 400
     assert "UCI_Elo" in resp.get_json()["error"]
-    after = {p["id"] for p in client.get(
-        f"/api/engines/{PROFILES_ENGINE}/profiles"
-    ).get_json()["profiles"]}
+    after = {
+        p["id"]
+        for p in client.get(f"/api/engines/{PROFILES_ENGINE}/profiles").get_json()["profiles"]
+    }
     assert after == before
 
 
@@ -1208,9 +1236,10 @@ def test_saving_to_an_unknown_id_is_not_a_creation(client, profile_paths):
     How a regression manifests: 200 and a new section named after whatever the
     client put in the path.
     """
-    before = {p["id"] for p in client.get(
-        f"/api/engines/{PROFILES_ENGINE}/profiles"
-    ).get_json()["profiles"]}
+    before = {
+        p["id"]
+        for p in client.get(f"/api/engines/{PROFILES_ENGINE}/profiles").get_json()["profiles"]
+    }
 
     resp = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles/Profile-ffffff",
@@ -1220,9 +1249,10 @@ def test_saving_to_an_unknown_id_is_not_a_creation(client, profile_paths):
 
     assert resp.status_code == 404
     assert resp.get_json()["error"] == "Profile not found"
-    after = {p["id"] for p in client.get(
-        f"/api/engines/{PROFILES_ENGINE}/profiles"
-    ).get_json()["profiles"]}
+    after = {
+        p["id"]
+        for p in client.get(f"/api/engines/{PROFILES_ENGINE}/profiles").get_json()["profiles"]
+    }
     assert after == before
 
 
@@ -1312,9 +1342,10 @@ def test_reset_profiles_reseeds_ladder_from_probe(client, profile_paths):
         "[DEFAULT]\nThreads = 1\n\n[Default]\nUCI_LimitStrength = false\n",
         encoding="utf-8",
     )
-    assert {p["id"] for p in client.get(
-        f"/api/engines/{PROFILES_ENGINE}/profiles"
-    ).get_json()["profiles"]} == {"Default"}
+    assert {
+        p["id"]
+        for p in client.get(f"/api/engines/{PROFILES_ENGINE}/profiles").get_json()["profiles"]
+    } == {"Default"}
 
     resp = client.post(f"/api/engines/{PROFILES_ENGINE}/profiles/reset")
     assert resp.status_code == 200
@@ -1420,9 +1451,7 @@ def test_delete_removes_profile(client, profile_paths):
     assert again.status_code == 404
 
 
-def test_a_slash_in_a_profiles_name_never_reaches_the_section_header(
-    client, profile_paths
-):
+def test_a_slash_in_a_profiles_name_never_reaches_the_section_header(client, profile_paths):
     """A name containing a slash is stored as metadata, not as a section header.
 
     Why this test exists: the name used to be the section header and the REST path
@@ -1495,9 +1524,7 @@ def player_settings(tmp_path, monkeypatch):
     return bind, stored
 
 
-def test_deleting_a_profile_repoints_the_slots_that_used_it(
-    client, profile_paths, player_settings
-):
+def test_deleting_a_profile_repoints_the_slots_that_used_it(client, profile_paths, player_settings):
     """Deleting a profile moves the slots referencing it onto Default.
 
     Why this test exists: a player slot's ``elo`` names a .uci section, and
@@ -1568,9 +1595,11 @@ def test_naming_a_profile_moves_no_reference(client, profile_paths, player_setti
 
     resp = client.post(
         f"/api/engines/{PROFILES_ENGINE}/profiles/{renamed}",
-        data=json.dumps({
-            "values": {"Name": "Club Player", "UCI_LimitStrength": True, "UCI_Elo": 1800},
-        }),
+        data=json.dumps(
+            {
+                "values": {"Name": "Club Player", "UCI_LimitStrength": True, "UCI_Elo": 1800},
+            }
+        ),
         content_type="application/json",
     )
 
@@ -1611,9 +1640,7 @@ def test_resetting_profiles_repoints_slots_on_discarded_profiles(
     assert resp.status_code == 200
     body = resp.get_json()
     assert custom not in {p["id"] for p in body["profiles"]}
-    assert body["repointed"] == [
-        {"setting": "PlayerTwo.elo", "from": custom, "to": "Default"}
-    ]
+    assert body["repointed"] == [{"setting": "PlayerTwo.elo", "from": custom, "to": "Default"}]
     assert stored("PlayerTwo", "elo") == "Default"
     # Default is re-derived by the reset, so that reference still resolves.
     assert stored("PlayerOne", "elo") == "Default"
@@ -1638,8 +1665,7 @@ def test_levels_endpoint_seeds_and_returns_labeled_sections(client, profile_path
     assert levels[0] == {"value": "Default", "label": "Default (Unlimited)"}
     assert {level["label"] for level in levels} == _SEEDED_LABELS
     assert all(
-        level["value"] == "Default" or level["value"].startswith("Profile-")
-        for level in levels
+        level["value"] == "Default" or level["value"].startswith("Profile-") for level in levels
     )
 
 
@@ -1676,10 +1702,10 @@ def test_levels_endpoint_falls_back_to_default_when_not_probeable(client, profil
 
 def _probe_failure(reason_code):
     """Return a probe_options stand-in that fails the way a dead binary does."""
+
     def failing_probe(path):
-        raise webapp.uci_schema.EngineProbeError(
-            "could not launch", reason_code=reason_code
-        )
+        raise webapp.uci_schema.EngineProbeError("could not launch", reason_code=reason_code)
+
     return failing_probe
 
 
@@ -1702,7 +1728,8 @@ def test_all_engines_reports_profiles_not_ready_without_launching_anything(
     """
     probe_calls = []
     monkeypatch.setattr(
-        webapp.uci_schema, "probe_options",
+        webapp.uci_schema,
+        "probe_options",
         lambda path: probe_calls.append(path) or _FAKE_OPTIONS,
     )
     monkeypatch.setattr(
@@ -1811,9 +1838,7 @@ def test_dismissing_a_failure_hides_the_notice_but_not_the_badge(
 
     assert dismiss.status_code == 200
     assert dismiss.get_json()["success"] is True
-    entry = {
-        e["name"]: e for e in json.loads(client.get("/api/engines/all").data)
-    }[PROFILES_ENGINE]
+    entry = {e["name"]: e for e in json.loads(client.get("/api/engines/all").data)}[PROFILES_ENGINE]
     assert entry["last_failure"]["dismissed"] is True
     assert entry["profiles_ready"] is False
 
@@ -1875,9 +1900,7 @@ def test_get_profiles_distinguishes_a_dead_binary_from_a_missing_one(
     "binary_missing" for an engine whose binary is present, and the editor goes
     back to telling the user to install something already installed.
     """
-    monkeypatch.setattr(
-        webapp.uci_schema, "probe_options", _probe_failure("incompatible_binary")
-    )
+    monkeypatch.setattr(webapp.uci_schema, "probe_options", _probe_failure("incompatible_binary"))
 
     resp = client.get(f"/api/engines/{PROFILES_ENGINE}/profiles")
 
@@ -1922,9 +1945,7 @@ def test_reset_profiles_reports_409_and_the_reason_when_the_engine_wont_start(
     distinguish "install this" from "this install is broken", so Reset keeps
     presenting an action that cannot succeed.
     """
-    monkeypatch.setattr(
-        webapp.uci_schema, "probe_options", _probe_failure("crashed_at_startup")
-    )
+    monkeypatch.setattr(webapp.uci_schema, "probe_options", _probe_failure("crashed_at_startup"))
 
     resp = client.post(f"/api/engines/{PROFILES_ENGINE}/profiles/reset")
 
@@ -1949,9 +1970,7 @@ def test_failed_reset_records_the_reason_for_the_card(
     """
     from universalchess.services.engine_failure_record import PHASE_INITIALIZE
 
-    monkeypatch.setattr(
-        webapp.uci_schema, "probe_options", _probe_failure("crashed_at_startup")
-    )
+    monkeypatch.setattr(webapp.uci_schema, "probe_options", _probe_failure("crashed_at_startup"))
 
     client.post(f"/api/engines/{PROFILES_ENGINE}/profiles/reset")
 
@@ -1960,9 +1979,7 @@ def test_failed_reset_records_the_reason_for_the_card(
     assert (failure.phase, failure.reason_code) == (PHASE_INITIALIZE, "crashed_at_startup")
 
 
-def test_successful_reset_clears_a_stale_failure(
-    client, profile_paths, failure_store
-):
+def test_successful_reset_clears_a_stale_failure(client, profile_paths, failure_store):
     """A reset that succeeds retracts the recorded failure.
 
     Why this test exists: Reset is the documented repair for a stuck profile

@@ -297,9 +297,7 @@ def test_an_on_mode_arms_the_command_line_for_real(tmp_path):
     proc, _ = _run(["client"], tmp_path / "actions.log", fs_root=root)
     assert proc.returncode == 0
     tokens = cmdline.read_text(encoding="utf-8").split()
-    assert [t for t in tokens if t.startswith("modules-load=")] == [
-        "modules-load=dwc2,g_ether"
-    ]
+    assert [t for t in tokens if t.startswith("modules-load=")] == ["modules-load=dwc2,g_ether"]
 
 
 def test_a_command_line_it_refuses_to_edit_does_not_fail_the_mode(tmp_path):
@@ -362,9 +360,7 @@ def test_read_shared_leases_prints_the_lease_file(tmp_path):
     root = tmp_path / "fs"
     lease_file = root / "var" / "lib" / "NetworkManager" / "dnsmasq-usb0.leases"
     lease_file.parent.mkdir(parents=True)
-    lease_file.write_text(
-        "1767139200 aa:bb:cc:dd:ee:ff 10.12.194.42 laptop *\n", encoding="utf-8"
-    )
+    lease_file.write_text("1767139200 aa:bb:cc:dd:ee:ff 10.12.194.42 laptop *\n", encoding="utf-8")
     proc, lines = _run(["read-shared-leases"], tmp_path / "actions.log", fs_root=root)
     assert proc.returncode == 0
     assert "10.12.194.42" in proc.stdout
@@ -436,6 +432,7 @@ def test_rejects_anything_but_exact_mode_verbs(tmp_path, bad):
     assert proc.returncode == 2
     assert lines == []
 
+
 def test_missing_argument_is_usage_error(tmp_path):
     """No argument is a usage error (exit 2), no privileged call."""
     log = tmp_path / "actions.log"
@@ -463,12 +460,12 @@ def test_postinst_installs_a_sudo_grant_for_this_helper():
     a different or misspelled path is equivalent to no grant at all.
     """
     postinst = (
-        Path(__file__).resolve().parents[3]
-        / "packaging" / "deb-root" / "DEBIAN" / "postinst"
+        Path(__file__).resolve().parents[3] / "packaging" / "deb-root" / "DEBIAN" / "postinst"
     )
     text = postinst.read_text(encoding="utf-8")
     assert 'USB_GADGET_ADMIN_HELPER="${DGTCM_PATH}/scripts/uc-usb-gadget-admin"' in text
     assert "NOPASSWD: $USB_GADGET_ADMIN_HELPER" in text
+
 
 def _orangepi_model_file(tmp_path):
     """Device-tree model blob measured on the bring-up Orange Pi Zero 2W."""
@@ -487,9 +484,7 @@ def test_gadget_stack_is_rpi_dwc2_for_a_raspberry_pi_model(tmp_path):
     log = tmp_path / "actions.log"
     model = tmp_path / "dt-model-pi"
     model.write_text("Raspberry Pi Zero 2 W Rev 1.0", encoding="utf-8")
-    proc, lines = _run(
-        ["gadget-stack"], log, extra_env={"UC_DEVICE_TREE_MODEL": str(model)}
-    )
+    proc, lines = _run(["gadget-stack"], log, extra_env={"UC_DEVICE_TREE_MODEL": str(model)})
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "rpi-dwc2"
     assert lines == []
@@ -504,9 +499,7 @@ def test_gadget_stack_is_sunxi_musb_for_the_measured_orangepi_model(tmp_path):
     """
     log = tmp_path / "actions.log"
     model = _orangepi_model_file(tmp_path)
-    proc, _ = _run(
-        ["gadget-stack"], log, extra_env={"UC_DEVICE_TREE_MODEL": str(model)}
-    )
+    proc, _ = _run(["gadget-stack"], log, extra_env={"UC_DEVICE_TREE_MODEL": str(model)})
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "sunxi-musb"
 
@@ -532,14 +525,10 @@ def test_orangepi_client_loads_g_ether_and_does_not_call_rpi_usb_gadget(tmp_path
     assert "arm-modules-load" in lines
     assert "ensure-usb0-dhcp-netplan" in lines
     assert "modprobe g_ether" in lines
-    modules = (root / "etc" / "modules-load.d" / "usb-gadget.conf").read_text(
-        encoding="utf-8"
-    )
+    modules = (root / "etc" / "modules-load.d" / "usb-gadget.conf").read_text(encoding="utf-8")
     assert modules.strip() == "g_ether"
     assert "dwc2" not in modules
-    netplan = (root / "etc" / "netplan" / "60-uc-usb-gadget.yaml").read_text(
-        encoding="utf-8"
-    )
+    netplan = (root / "etc" / "netplan" / "60-uc-usb-gadget.yaml").read_text(encoding="utf-8")
     assert "usb0:" in netplan
     assert "dhcp4: true" in netplan
 

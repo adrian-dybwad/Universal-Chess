@@ -158,7 +158,10 @@ def deploy(tmp_path):
         env["PATH"] = f"{bin_dir}:{env['PATH']}"
         proc = subprocess.run(  # noqa: S603 - test invokes the repo's own script
             ["bash", str(_SCRIPT), "--host", _HOST, *args],  # noqa: S607
-            env=env, capture_output=True, text=True, cwd=str(tmp_path),
+            env=env,
+            capture_output=True,
+            text=True,
+            cwd=str(tmp_path),
             # DEVNULL so the shims' stdin capture cannot block on an inherited
             # stdin, which would hang the suite rather than fail it.
             stdin=subprocess.DEVNULL,
@@ -176,6 +179,7 @@ def ssh_stdin(tmp_path):
     delivered script requests both. Kept separate rather than widening
     ``deploy``'s return arity, which every existing test unpacks.
     """
+
     def read():
         captured = tmp_path / "bin" / "ssh.stdin"
         return captured.read_text() if captured.exists() else ""
@@ -189,15 +193,13 @@ class TestTransferFailureIsReported:
     def test_failed_transfer_exits_non_zero(self, deploy):
         # The original defect: rsync fails, the script exits 0. Regression here
         # shows up as returncode == 0.
-        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                            rsync_stderr=_RSYNC_STDERR)
+        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR)
         assert proc.returncode != 0
 
     def test_failed_transfer_does_not_claim_completion(self, deploy):
         # "Deploy complete" on a zero-file transfer is what made the failure
         # invisible. Regression: the string reappears in stdout.
-        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                            rsync_stderr=_RSYNC_STDERR)
+        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR)
         assert "Deploy complete" not in proc.stdout
 
     def test_failed_transfer_does_not_restart_the_service(self, deploy):
@@ -205,8 +207,7 @@ class TestTransferFailureIsReported:
         # while running stale code. A sudo-NOPASSWD probe may run before the
         # transfer; a restart or verification ssh must not. Regression: a
         # systemctl/bash ssh follows a failed rsync.
-        _, _, ssh_calls = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                                 rsync_stderr=_RSYNC_STDERR)
+        _, _, ssh_calls = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR)
         remote = " ".join(a for c in ssh_calls for a in c)
         assert "systemctl" not in remote, remote
         assert "bash" not in remote, remote
@@ -215,15 +216,13 @@ class TestTransferFailureIsReported:
         # The permission errors existed but were merged into stdout and eaten by
         # the readability filter. They must survive on stderr. Regression: the
         # diagnostic is absent from the combined output.
-        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                            rsync_stderr=_RSYNC_STDERR)
+        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR)
         assert _RSYNC_STDERR in proc.stderr
 
     def test_reported_exit_status_is_rsync_own(self, deploy):
         # Preserving rsync's status keeps CI and callers able to tell a partial
         # transfer (23) from e.g. a protocol error. Regression: a generic 1.
-        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                            rsync_stderr=_RSYNC_STDERR)
+        proc, _, _ = deploy(rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR)
         assert proc.returncode == _RSYNC_PARTIAL_TRANSFER
 
 
@@ -277,7 +276,8 @@ class TestElevationAndOwnership:
         no -t so the password prompt is still impossible.
         """
         _, rsync_calls, ssh_calls = deploy(
-            ssh_exit=1, ssh_fail_pattern="sudo -n",
+            ssh_exit=1,
+            ssh_fail_pattern="sudo -n",
         )
         assert rsync_calls, "rsync was never invoked"
         argv = rsync_calls[0]
@@ -447,8 +447,9 @@ class TestSuccessfulDeploy:
         # --check is read-only, but a probe that cannot even reach the board
         # must not print "All content in sync" -- that reads as a positive
         # confirmation and is exactly the false reassurance being removed.
-        proc, _, _ = deploy("--check", rsync_exit=_RSYNC_PARTIAL_TRANSFER,
-                            rsync_stderr=_RSYNC_STDERR)
+        proc, _, _ = deploy(
+            "--check", rsync_exit=_RSYNC_PARTIAL_TRANSFER, rsync_stderr=_RSYNC_STDERR
+        )
         assert proc.returncode != 0
         assert "All content in sync" not in proc.stdout
 
@@ -507,7 +508,8 @@ class TestSystemFilesAreApplied:
         # Regression: a config nginx rejected is reported as "Deploy complete",
         # or the board restarts anyway, hiding the failure.
         proc, _, ssh_calls = deploy(
-            ssh_exit=self._EXIT_NGINX_REJECTED, ssh_fail_pattern=self._APPLY,
+            ssh_exit=self._EXIT_NGINX_REJECTED,
+            ssh_fail_pattern=self._APPLY,
         )
         assert proc.returncode == self._EXIT_NGINX_REJECTED, proc.stdout
         assert "Deploy complete" not in proc.stdout

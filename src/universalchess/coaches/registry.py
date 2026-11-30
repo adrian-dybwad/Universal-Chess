@@ -33,7 +33,8 @@ import importlib
 import importlib.util
 import os
 import pkgutil
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Mapping
 
 from universalchess.coaches.base import Coach, CoachingSituation, MoveContext
 
@@ -156,6 +157,7 @@ def discover_coaches(
     Returns:
         A fresh dict mapping coach id to a Coach instance. User coaches override
         built-ins sharing an id.
+
     """
     registry: Dict[str, Coach] = {}
     _discover_builtin(registry)
@@ -324,6 +326,7 @@ def resolve_opponent_elo(
 
     Returns:
         The opponent's Elo, or None when it cannot be determined.
+
     """
     slot = resolve_opponent_slot(player1, player2)
     if slot is None:
@@ -397,20 +400,20 @@ def resolve_persona(
 
 __all__ = [
     "AUTO",
-    "OFF",
     "DEFAULT_TARGET_ELO",
-    "user_coaches_dir",
+    "OFF",
     "discover_coaches",
-    "get_registry",
-    "refresh",
-    "list_coaches",
     "get_coach",
+    "get_registry",
+    "list_coaches",
+    "refresh",
     "resolve_coach",
     "resolve_coach_info",
     "resolve_human_color",
-    "resolve_opponent_slot",
     "resolve_opponent_elo",
+    "resolve_opponent_slot",
+    "resolve_persona",
     "resolve_profile_elo_from_engine",
     "select_move_context",
-    "resolve_persona",
+    "user_coaches_dir",
 ]

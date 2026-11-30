@@ -177,17 +177,17 @@ class EventDecoder:
     def __init__(self) -> None:
         self._buf = bytearray()
 
-    def feed(self, data: bytes) -> List["PieceEvent | KeyEvent"]:
+    def feed(self, data: bytes) -> List[PieceEvent | KeyEvent]:
         """Append ``data`` and return events from all frames now complete."""
         self._buf.extend(data)
-        events: List["PieceEvent | KeyEvent"] = []
+        events: List[PieceEvent | KeyEvent] = []
         while True:
             consumed = self._try_one_frame(events)
             if not consumed:
                 break
         return events
 
-    def _try_one_frame(self, events: List["PieceEvent | KeyEvent"]) -> bool:
+    def _try_one_frame(self, events: List[PieceEvent | KeyEvent]) -> bool:
         """Attempt to consume one frame from the head of the buffer.
 
         Returns True if the buffer head advanced (a frame consumed, or a byte
@@ -232,7 +232,7 @@ class EventDecoder:
         return True
 
     @staticmethod
-    def _emit_events(frame: bytes, events: List["PieceEvent | KeyEvent"]) -> None:
+    def _emit_events(frame: bytes, events: List[PieceEvent | KeyEvent]) -> None:
         """Decode and append the events carried by a validated frame."""
         frame_type = frame[0]
         if frame_type in PIECE_FRAME_TYPES:
@@ -264,7 +264,7 @@ class HoldToExitDetector:
         self._down_since: Optional[float] = None
         self._fired = False
 
-    def observe(self, event: "PieceEvent | KeyEvent", now: float) -> None:
+    def observe(self, event: PieceEvent | KeyEvent, now: float) -> None:
         """Update hold state from one event (non-key events are ignored)."""
         if not isinstance(event, KeyEvent) or event.button != self._button:
             return

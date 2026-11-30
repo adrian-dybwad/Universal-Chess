@@ -16,19 +16,21 @@ def _normalize_sqlite_uri(db_path: str) -> str:
 
 def get_database_uri() -> str:
     """Resolve the database URI using config override or default under /opt.
-    
+
     Precedence:
     1) centaur.ini [DATABASE].database_uri if set (accept any SQLAlchemy URI)
     2) sqlite database at /opt/universalchess/db/centaur.db
-    
+
     Returns:
         SQLAlchemy-compatible database URI string
+
     """
     try:
         from universalchess.board.settings import Settings
-        configured = Settings.read('DATABASE', 'database_uri', '').strip()
+
+        configured = Settings.read("DATABASE", "database_uri", "").strip()
     except Exception:
-        configured = ''
+        configured = ""
 
     if configured:
         if "://" in configured:

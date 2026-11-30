@@ -73,13 +73,12 @@ class PolicyEnginePlayer(EnginePlayer):
                 omitted it is looked up from :data:`SPECS` by
                 ``config.engine_name``; an unknown name is a programming error
                 (the caller must only route known policy engines here).
+
         """
         super().__init__(config)
         resolved = spec or SPECS.get(self._engine_config.engine_name)
         if resolved is None:
-            raise ValueError(
-                f"No derived-engine spec for {self._engine_config.engine_name!r}"
-            )
+            raise ValueError(f"No derived-engine spec for {self._engine_config.engine_name!r}")
         self._spec: DerivedEngineSpec = resolved
         # Non-security RNG: it only varies which near-equal/worst move is played.
         # Must be a seedable PRNG so tests are deterministic; a CSPRNG would add
@@ -118,13 +117,10 @@ class PolicyEnginePlayer(EnginePlayer):
         other consumers of the same pooled Stockfish.
         """
         log.debug(
-            "[PolicyEnginePlayer] Skipping engine configure; policy options "
-            "applied in-process"
+            "[PolicyEnginePlayer] Skipping engine configure; policy options applied in-process"
         )
 
-    def _compute_move(
-        self, handle: EngineHandle, board: chess.Board
-    ) -> Optional[chess.Move]:
+    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> Optional[chess.Move]:
         """Choose a move via multi-PV analyse + the engine's selection policy.
 
         Returns None with no legal moves, and plays a forced single move without
@@ -163,7 +159,5 @@ class PolicyEnginePlayer(EnginePlayer):
 
         if not candidates:
             return legal[0]
-        ctx = SelectionContext(
-            options=self._spec.resolve_options(self._uci_options), rng=self._rng
-        )
+        ctx = SelectionContext(options=self._spec.resolve_options(self._uci_options), rng=self._rng)
         return self._spec.select(candidates, ctx)

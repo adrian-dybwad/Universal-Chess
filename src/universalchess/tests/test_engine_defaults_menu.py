@@ -39,7 +39,6 @@ class _ScriptedMenu:
 
     def run_menu_loop(self, build_entries, handle_selection, initial_index=0):
         self.built.append(build_entries())
-        return None
 
 
 def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board():

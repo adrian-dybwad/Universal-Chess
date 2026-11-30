@@ -15,8 +15,7 @@ attributes these methods touch, so the test needs no hardware, engine, or widget
 construction -- it exercises the pure panel-swap logic in isolation.
 """
 
-
-from universalchess.managers.display import DisplayManager  # noqa: E402
+from universalchess.managers.display import DisplayManager
 
 
 class _FakeWidget:

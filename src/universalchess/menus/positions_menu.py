@@ -87,7 +87,7 @@ def build_category_entries(positions: Dict[str, Dict[str, Tuple[str, str]]]) -> 
     """Build category menu entries."""
     category_icons = CATEGORY_ICONS
     category_entries: List[IconMenuEntry] = []
-    for category in positions.keys():
+    for category in positions:
         display_name = localized_category_label(category)
         count = len(positions[category])
         icon_name = category_icons.get(category, "positions")
@@ -257,7 +257,7 @@ def handle_positions_menu(
         if position_result in ["BACK", "HELP"]:
             last_position_category_ref[0] = None
             continue
-        elif position_result == "SHUTDOWN":
+        if position_result == "SHUTDOWN":
             return False
 
         if position_result in positions[category]:
@@ -285,4 +285,3 @@ def handle_positions_menu(
                 return True
 
     return False
-

@@ -59,9 +59,7 @@ class GameRecorder:
             self._game_id = game.id
             self._result_recorded = False
             # Initial position row mirrors UC's own recording (empty move, start FEN).
-            self._session.add(
-                models.GameMove(gameid=self._game_id, move="", fen=update.start_fen)
-            )
+            self._session.add(models.GameMove(gameid=self._game_id, move="", fen=update.start_fen))
 
         if self._game_id is None:
             return
@@ -85,9 +83,7 @@ class GameRecorder:
                 self._session.delete(row)
 
         for uci, fen_after in update.moves_added:
-            self._session.add(
-                models.GameMove(gameid=self._game_id, move=uci, fen=fen_after)
-            )
+            self._session.add(models.GameMove(gameid=self._game_id, move=uci, fen=fen_after))
 
         if update.result and not self._result_recorded:
             game = self._session.get(models.Game, self._game_id)

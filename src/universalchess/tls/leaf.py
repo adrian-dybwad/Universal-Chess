@@ -133,9 +133,7 @@ def issue_leaf_signed_by(
 
 def _authority_key_id_for(issuer_cert: x509.Certificate) -> x509.AuthorityKeyIdentifier:
     try:
-        issuer_ski = issuer_cert.extensions.get_extension_for_class(
-            x509.SubjectKeyIdentifier
-        ).value
+        issuer_ski = issuer_cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
     except x509.ExtensionNotFound:
         return x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_cert.public_key())
     return x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(issuer_ski)

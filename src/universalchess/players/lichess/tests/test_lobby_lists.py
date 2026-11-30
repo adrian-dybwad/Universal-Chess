@@ -140,6 +140,11 @@ def test_lichess_join_from_web_params_new_ongoing_challenge():
         "challenge_direction": "out",
     }
     assert lichess_join_from_web_params({"mode": "ongoing"}) is None
-    assert lichess_join_from_web_params({"mode": "challenge", "challenge_id": "c1", "challenge_direction": "side"}) is None
+    assert (
+        lichess_join_from_web_params(
+            {"mode": "challenge", "challenge_id": "c1", "challenge_direction": "side"}
+        )
+        is None
+    )
     assert lichess_join_from_web_params({"mode": "nope"}) is None
     assert lichess_join_from_web_params({}) is None

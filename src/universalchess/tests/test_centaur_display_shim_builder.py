@@ -46,6 +46,7 @@ def _fake_compiler(record, *, returncode=0, stderr="", write_output=True):
     On a "successful" (returncode 0) run it writes a stub to the ``-o`` target so
     the builder's non-empty-output check passes, mirroring what gcc would do.
     """
+
     def _run(cmd, **kwargs):
         record.append(list(cmd))
         if returncode == 0 and write_output:
@@ -53,6 +54,7 @@ def _fake_compiler(record, *, returncode=0, stderr="", write_output=True):
             with open(out, "wb") as fh:
                 fh.write(b"\x7fELF-stub")
         return subprocess.CompletedProcess(cmd, returncode, stdout="", stderr=stderr)
+
     return _run
 
 
@@ -230,6 +232,7 @@ def test_build_shim_raises_when_compiler_missing(tmp_path, shim_source):
     How a regression manifests: the FileNotFoundError from runner propagates raw
     (or is swallowed), so the caller cannot distinguish/abort cleanly.
     """
+
     def _missing(cmd, **kwargs):
         raise FileNotFoundError(2, "No such file or directory", "gcc")
 
@@ -250,8 +253,9 @@ def test_build_shim_raises_when_source_missing(tmp_path):
     """
     calls = []
     with pytest.raises(ShimBuildError) as exc:
-        build_shim(tmp_path / "spishim.so", source_path=tmp_path / "nope.c",
-                   runner=_fake_compiler(calls))
+        build_shim(
+            tmp_path / "spishim.so", source_path=tmp_path / "nope.c", runner=_fake_compiler(calls)
+        )
 
     assert "source not found" in str(exc.value).lower()
     assert calls == []
@@ -361,7 +365,8 @@ def test_ensure_propagates_build_failure(tmp_path, shim_source):
 
     with pytest.raises(ShimBuildError):
         ensure_display_shim(
-            out, source_path=shim_source,
+            out,
+            source_path=shim_source,
             runner=_fake_compiler(calls, returncode=1, stderr="boom"),
         )
 

@@ -44,6 +44,7 @@ class _DisplayManagerTestBase(unittest.TestCase):
 
     def setUp(self):
         from universalchess.state.chess_game import reset_chess_game
+
         self.game_state = reset_chess_game()
 
         from universalchess.managers.display import DisplayManager
@@ -52,10 +53,12 @@ class _DisplayManagerTestBase(unittest.TestCase):
         # _init_widgets touches the e-paper hardware; stub it during construction
         # so the manager builds without a real display. Individual tests install
         # their own _init_widgets behaviour afterwards.
-        with patch.object(DisplayManager, '_init_widgets'), \
-             patch.object(display_module, 'get_chess_game', return_value=self.game_state), \
-             patch.object(display_module, '_load_widgets'), \
-             patch.object(display_module, 'get_chess_clock_service', return_value=MagicMock()):
+        with (
+            patch.object(DisplayManager, "_init_widgets"),
+            patch.object(display_module, "get_chess_game", return_value=self.game_state),
+            patch.object(display_module, "_load_widgets"),
+            patch.object(display_module, "get_chess_clock_service", return_value=MagicMock()),
+        ):
             self.dm = DisplayManager()
             self.dm._clock = MagicMock()
             self.dm.clock_widget = MagicMock()
@@ -101,8 +104,9 @@ class TestFinalizeMenuSelectionRebuild(_DisplayManagerTestBase):
         events, results, _ = self._run("resign")
 
         self.assertIn("init", events, "Board was not rebuilt for a resign outcome")
-        self.assertEqual(events, ["init", "callback"],
-                         "Board rebuild must happen before the result callback")
+        self.assertEqual(
+            events, ["init", "callback"], "Board rebuild must happen before the result callback"
+        )
         self.assertEqual(results, ["resign"])
 
     def test_two_player_resign_keys_rebuild_board(self):
@@ -295,7 +299,10 @@ class TestResignDisplaysGameOverWidget(_DisplayManagerTestBase):
         def _fake_init_widgets():
             # Mirror _init_widgets creating and subscribing a GameOverWidget.
             widget = GameOverWidget(
-                0, 144, 128, 72,
+                0,
+                144,
+                128,
+                72,
                 update_callback=MagicMock(),
                 game_state=self.game_state,
                 led_off_callback=MagicMock(),
@@ -317,8 +324,7 @@ class TestResignDisplaysGameOverWidget(_DisplayManagerTestBase):
 
         self.assertEqual(len(created), 1, "Exactly one GameOverWidget should be rebuilt")
         widget = created[0]
-        self.assertTrue(widget.visible,
-                        "GameOverWidget must be visible after a resignation")
+        self.assertTrue(widget.visible, "GameOverWidget must be visible after a resignation")
         self.assertEqual(widget.result, "0-1")
         self.assertEqual(widget.winner, "Black wins")
         self.assertIn("Resignation", widget.termination)

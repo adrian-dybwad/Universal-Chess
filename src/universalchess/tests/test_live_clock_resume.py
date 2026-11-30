@@ -22,7 +22,7 @@ from universalchess.managers.game.move_persistence import (
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, same isolation as the other persistence tests."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -71,7 +71,10 @@ def test_resume_keeps_the_time_the_side_to_move_has_already_used(session):
     was not thinking, at 290. The restored pair must be 292 and 290.
     """
     game_db_id, committed = _play(
-        session, move="e2e4", white_clock=300, black_clock=290,
+        session,
+        move="e2e4",
+        white_clock=300,
+        black_clock=290,
     )
     assert committed is True
     assert update_live_clocks(session, game_db_id, 292, 290) is True
@@ -89,7 +92,10 @@ def test_resume_uses_the_move_row_when_no_live_clock_was_stored(session):
     restore no clock at all. The move row's 300 and 290 must be used.
     """
     game_db_id, _committed = _play(
-        session, move="e2e4", white_clock=300, black_clock=290,
+        session,
+        move="e2e4",
+        white_clock=300,
+        black_clock=290,
     )
     game = session.get(session.models.Game, game_db_id)
     game.live_white_clock = None

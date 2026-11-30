@@ -58,6 +58,7 @@ def audit_previous_shutdown() -> bool:
     Returns:
         Whether filesystem errors were found, which is also recorded for
         :func:`shutdown_was_incomplete`.
+
     """
     global _shutdown_was_incomplete
 
@@ -72,19 +73,23 @@ def audit_previous_shutdown() -> bool:
         result = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
         if result.returncode == 0:
             error_indicators = []
-            for line in result.stdout.split('\n'):
+            for line in result.stdout.split("\n"):
                 line_lower = line.lower()
                 # Actual errors that indicate problems
-                if 'ext4-fs error' in line_lower or 'ext4_error' in line_lower:
+                if (
+                    "ext4-fs error" in line_lower
+                    or "ext4_error" in line_lower
+                    or "unclean" in line_lower
+                ):
                     error_indicators.append(line.strip())
-                elif 'unclean' in line_lower:
-                    error_indicators.append(line.strip())
-                elif 'recovering journal' in line_lower:
+                elif "recovering journal" in line_lower:
                     # Journal recovery with actual data loss indication
                     error_indicators.append(line.strip())
             if error_indicators:
                 _shutdown_was_incomplete = True
-                log.warning("[Startup] DMESG: Filesystem errors detected (possible unclean shutdown):")
+                log.warning(
+                    "[Startup] DMESG: Filesystem errors detected (possible unclean shutdown):"
+                )
                 for indicator in error_indicators[:10]:
                     log.warning(f"[Startup] DMESG:   {indicator}")
             else:
@@ -94,10 +99,15 @@ def audit_previous_shutdown() -> bool:
 
     # 2. Check journalctl for boot list
     try:
-        result = subprocess.run(["journalctl", "--list-boots", "-n", "5"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
+        result = subprocess.run(  # nosec B603 B607
+            ["journalctl", "--list-boots", "-n", "5"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
         if result.returncode == 0:
             log.info("[Startup] JOURNALCTL: Recent boots:")
-            for line in result.stdout.strip().split('\n')[:5]:
+            for line in result.stdout.strip().split("\n")[:5]:
                 if line.strip():
                     log.info(f"[Startup] JOURNALCTL:   {line.strip()}")
     except Exception as e:
@@ -105,33 +115,56 @@ def audit_previous_shutdown() -> bool:
 
     # 3. Check last -x for shutdown/reboot/crash entries
     try:
-        result = subprocess.run(["last", "-x", "-n", "10"], capture_output=True, text=True, timeout=5)  # noqa: S607  # nosec B603 B607
+        result = subprocess.run(  # nosec B603 B607
+            ["last", "-x", "-n", "10"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
         if result.returncode == 0:
             log.info("[Startup] LAST -x: Recent shutdown/reboot entries:")
-            for line in result.stdout.strip().split('\n')[:10]:
-                if line.strip() and ('shutdown' in line.lower() or 'reboot' in line.lower() or 'crash' in line.lower()):
+            for line in result.stdout.strip().split("\n")[:10]:
+                if line.strip() and (
+                    "shutdown" in line.lower()
+                    or "reboot" in line.lower()
+                    or "crash" in line.lower()
+                ):
                     log.info(f"[Startup] LAST:   {line.strip()}")
     except Exception as e:
         log.debug(f"[Startup] LAST: Could not check last -x: {e}")
 
     # 4. Check previous boot's final messages
     try:
-        result = subprocess.run(["journalctl", "-b", "-1", "-n", "20", "--no-pager"], capture_output=True, text=True, timeout=10)  # noqa: S607  # nosec B603 B607
+        result = subprocess.run(  # nosec B603 B607
+            ["journalctl", "-b", "-1", "-n", "20", "--no-pager"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
         if result.returncode == 0 and result.stdout.strip():
             log.info("[Startup] JOURNALCTL: Last 20 messages from PREVIOUS boot:")
-            for line in result.stdout.strip().split('\n'):
+            for line in result.stdout.strip().split("\n"):
                 if line.strip():
                     log.info(f"[Startup] PREV_BOOT:   {line.strip()}")
 
             # Check if it reached Power-Off target (clean shutdown)
-            if 'Reached target Power-Off' in result.stdout or 'Reached target Reboot' in result.stdout:
-                log.info("[Startup] PREV_BOOT: Previous boot reached Power-Off/Reboot target (CLEAN shutdown)")
-            elif 'Stopping' in result.stdout and 'systemd' in result.stdout.lower():
+            if (
+                "Reached target Power-Off" in result.stdout
+                or "Reached target Reboot" in result.stdout
+            ):
+                log.info(
+                    "[Startup] PREV_BOOT: Previous boot reached Power-Off/Reboot target (CLEAN shutdown)"
+                )
+            elif "Stopping" in result.stdout and "systemd" in result.stdout.lower():
                 log.info("[Startup] PREV_BOOT: Previous boot was in shutdown sequence")
             else:
-                log.warning("[Startup] PREV_BOOT: No Power-Off target reached - possible abrupt power loss")
+                log.warning(
+                    "[Startup] PREV_BOOT: No Power-Off target reached - possible abrupt power loss"
+                )
         else:
-            log.info("[Startup] JOURNALCTL: No previous boot journal available (first boot or journal rotated)")
+            log.info(
+                "[Startup] JOURNALCTL: No previous boot journal available (first boot or journal rotated)"
+            )
     except Exception as e:
         log.debug(f"[Startup] JOURNALCTL: Could not check previous boot: {e}")
 

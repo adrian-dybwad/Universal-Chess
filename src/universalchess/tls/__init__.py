@@ -129,9 +129,7 @@ def certificate_dns_names(cert_path: Path) -> set[str]:
         from cryptography import x509
 
         cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
-        san = cert.extensions.get_extension_for_class(
-            x509.SubjectAlternativeName
-        ).value
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         return set(san.get_values_for_type(x509.DNSName))
     except Exception:  # noqa: BLE001 -- any parse failure means treat as stale
         logger.warning("TLS: could not read SAN from %s; treating as stale", cert_path)

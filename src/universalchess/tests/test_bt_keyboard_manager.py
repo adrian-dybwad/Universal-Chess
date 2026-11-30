@@ -17,7 +17,6 @@ Why these tests exist:
 How a regression manifests is documented per-test.
 """
 
-
 from universalchess.board import board
 from universalchess.managers.bt_keyboard import BluetoothKeyboardManager
 
@@ -33,8 +32,8 @@ KEY_LEFTSHIFT = 42
 KEY_CAPSLOCK = 58
 
 # evdev key event values.
-VALUE_UP = 0      # release
-VALUE_DOWN = 1    # initial press
+VALUE_UP = 0  # release
+VALUE_DOWN = 1  # initial press
 VALUE_REPEAT = 2  # auto-repeat while held
 
 
@@ -130,9 +129,9 @@ def test_shift_modifier_uppercases_following_character_without_injecting():
     manager, pressed = _make_manager(text_sink=sink)
 
     manager.handle_event(KEY_LEFTSHIFT, VALUE_DOWN)  # shift down: no output
-    manager.handle_event(KEY_A, VALUE_DOWN)          # -> "A"
-    manager.handle_event(KEY_LEFTSHIFT, VALUE_UP)    # shift up: no output
-    manager.handle_event(KEY_A, VALUE_DOWN)          # -> "a"
+    manager.handle_event(KEY_A, VALUE_DOWN)  # -> "A"
+    manager.handle_event(KEY_LEFTSHIFT, VALUE_UP)  # shift up: no output
+    manager.handle_event(KEY_A, VALUE_DOWN)  # -> "a"
 
     assert sink.chars == ["A", "a"]
     assert pressed == [], "Shift must never inject a board button"
@@ -148,7 +147,7 @@ def test_caps_lock_toggles_letter_case():
     manager, pressed = _make_manager(text_sink=sink)
 
     manager.handle_event(KEY_CAPSLOCK, VALUE_DOWN)  # toggle caps ON
-    manager.handle_event(KEY_A, VALUE_DOWN)         # -> "A"
+    manager.handle_event(KEY_A, VALUE_DOWN)  # -> "A"
 
     assert sink.chars == ["A"]
     assert pressed == []

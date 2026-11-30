@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import configparser
 import os
-from typing import Dict, Iterable, Mapping, Optional
+from typing import Dict, Optional
+from collections.abc import Iterable, Mapping
 
 from universalchess.utils.settings_persistence import load_bool, load_int, save_setting
 
@@ -45,12 +46,14 @@ MOVE_OVERHEAD_SLIDER_MAX_MS = 1000
 
 # Folded UCI names that belong to each shared group.
 RESOURCE_NAMES = frozenset({"hash", "threads", "move overhead"})
-SYZYGY_NAMES = frozenset({
-    "syzygypath",
-    "syzygyprobelimit",
-    "syzygyprobedepth",
-    "syzygy50moverule",
-})
+SYZYGY_NAMES = frozenset(
+    {
+        "syzygypath",
+        "syzygyprobelimit",
+        "syzygyprobedepth",
+        "syzygy50moverule",
+    }
+)
 
 # Canonical spellings written to centaur.ini / .uci and sent as setoption.
 _RESOURCE_CANONICAL = ("Hash", "Threads", "Move Overhead")
@@ -59,30 +62,30 @@ _SYZYGY_CANONICAL = ("SyzygyProbeLimit", "SyzygyProbeDepth", "Syzygy50MoveRule")
 _NO_INHERIT = "__engine_defaults_no_default__"
 
 __all__ = [
-    "SETTING_SECTION",
+    "CONSTRAINED_HASH_MAX_MB",
+    "DEFAULT_HASH_MB",
+    "DEFAULT_MOVE_OVERHEAD_MS",
+    "DEFAULT_SYZYGY_PROBE_DEPTH",
+    "DEFAULT_SYZYGY_PROBE_LIMIT",
+    "DEFAULT_THREADS",
     "GROUP_RESOURCES",
     "GROUP_SYZYGY",
+    "MOVE_OVERHEAD_SLIDER_MAX_MS",
+    "RESOURCE_NAMES",
+    "SETTING_SECTION",
+    "SYZYGY_NAMES",
+    "THREADS_SLIDER_MAX",
     "USE_SHARED_RESOURCES_KEY",
     "USE_SHARED_SYZYGY_KEY",
-    "DEFAULT_HASH_MB",
-    "DEFAULT_THREADS",
-    "DEFAULT_MOVE_OVERHEAD_MS",
-    "DEFAULT_SYZYGY_PROBE_LIMIT",
-    "DEFAULT_SYZYGY_PROBE_DEPTH",
-    "CONSTRAINED_HASH_MAX_MB",
-    "RESOURCE_NAMES",
-    "SYZYGY_NAMES",
-    "values",
-    "status",
-    "hash_max_mb",
-    "slider_cap",
     "clamp_spins_to_advertised",
-    "THREADS_SLIDER_MAX",
-    "MOVE_OVERHEAD_SLIDER_MAX_MS",
+    "engine_shared_state",
+    "hash_max_mb",
     "merge_options",
     "set_use_shared",
     "set_values",
-    "engine_shared_state",
+    "slider_cap",
+    "status",
+    "values",
 ]
 
 
@@ -194,15 +197,11 @@ def clamp_spins_to_advertised(
 
 def values() -> Dict[str, str]:
     """Return the app-wide defaults as UCI option name -> decimal/bool string."""
-    fifty = load_bool(
-        SETTING_SECTION, "syzygy_50_move_rule", DEFAULT_SYZYGY_50_MOVE_RULE
-    )
+    fifty = load_bool(SETTING_SECTION, "syzygy_50_move_rule", DEFAULT_SYZYGY_50_MOVE_RULE)
     return {
         "Hash": str(load_int(SETTING_SECTION, "hash", DEFAULT_HASH_MB)),
         "Threads": str(load_int(SETTING_SECTION, "threads", DEFAULT_THREADS)),
-        "Move Overhead": str(
-            load_int(SETTING_SECTION, "move_overhead", DEFAULT_MOVE_OVERHEAD_MS)
-        ),
+        "Move Overhead": str(load_int(SETTING_SECTION, "move_overhead", DEFAULT_MOVE_OVERHEAD_MS)),
         "SyzygyProbeLimit": str(
             load_int(SETTING_SECTION, "syzygy_probe_limit", DEFAULT_SYZYGY_PROBE_LIMIT)
         ),
@@ -294,9 +293,7 @@ def _is_true(raw: Optional[str], default: bool = True) -> bool:
 def _read_default_section(uci_path: Optional[str]) -> Dict[str, str]:
     if not uci_path or not os.path.exists(uci_path):
         return {}
-    parser = configparser.ConfigParser(
-        default_section=_NO_INHERIT, interpolation=None
-    )
+    parser = configparser.ConfigParser(default_section=_NO_INHERIT, interpolation=None)
     parser.optionxform = str
     parser.read(uci_path, encoding="utf-8")
     if not parser.has_section("DEFAULT"):
@@ -305,11 +302,7 @@ def _read_default_section(uci_path: Optional[str]) -> Dict[str, str]:
 
 
 def _strip_group(options: Mapping[str, object], names: frozenset) -> Dict[str, object]:
-    return {
-        key: value
-        for key, value in options.items()
-        if _folded(str(key)) not in names
-    }
+    return {key: value for key, value in options.items() if _folded(str(key)) not in names}
 
 
 def _apply_group(
@@ -337,11 +330,7 @@ def _drop_metadata(options: Mapping[str, object]) -> Dict[str, object]:
     from universalchess.services.engine_profiles import METADATA_KEYS
 
     folded = {key.casefold() for key in METADATA_KEYS}
-    return {
-        key: value
-        for key, value in options.items()
-        if str(key).casefold() not in folded
-    }
+    return {key: value for key, value in options.items() if str(key).casefold() not in folded}
 
 
 def merge_options(
@@ -364,9 +353,7 @@ def merge_options(
     use_syzygy = _is_true(defaults_local.get(USE_SHARED_SYZYGY_KEY), True)
     shared = values()
 
-    out: Dict[str, object] = {
-        key: value for key, value in options.items() if value is not None
-    }
+    out: Dict[str, object] = {key: value for key, value in options.items() if value is not None}
     if overwrite:
         out = _strip_group(out, RESOURCE_NAMES)
         out = _strip_group(out, SYZYGY_NAMES - {"syzygypath"})
@@ -375,9 +362,7 @@ def merge_options(
     resource_source: Mapping[str, str] = shared if use_resources else defaults_local
     syzygy_source: Mapping[str, str] = shared if use_syzygy else defaults_local
     _apply_group(out, resource_source, RESOURCE_NAMES, advertised, overwrite)
-    _apply_group(
-        out, syzygy_source, SYZYGY_NAMES - {"syzygypath"}, advertised, overwrite
-    )
+    _apply_group(out, syzygy_source, SYZYGY_NAMES - {"syzygypath"}, advertised, overwrite)
 
     return _drop_metadata(out)
 
@@ -392,9 +377,7 @@ def set_use_shared(uci_path: str, group: str, enabled: bool) -> None:
     if "DEFAULT" not in parser:
         parser["DEFAULT"] = {}
     section = dict(parser["DEFAULT"])
-    flag = (
-        USE_SHARED_RESOURCES_KEY if group == GROUP_RESOURCES else USE_SHARED_SYZYGY_KEY
-    )
+    flag = USE_SHARED_RESOURCES_KEY if group == GROUP_RESOURCES else USE_SHARED_SYZYGY_KEY
     section[flag] = "true" if enabled else "false"
     if not enabled:
         names = RESOURCE_NAMES if group == GROUP_RESOURCES else (SYZYGY_NAMES - {"syzygypath"})
@@ -408,9 +391,7 @@ def set_use_shared(uci_path: str, group: str, enabled: bool) -> None:
     ep.atomic_write_config(parser, uci_path)
 
 
-def set_engine_group_values(
-    uci_path: str, group: str, payload: Mapping[str, object]
-) -> None:
+def set_engine_group_values(uci_path: str, group: str, payload: Mapping[str, object]) -> None:
     """Write local overlay values for ``group`` onto the engine's ``[DEFAULT]``."""
     from universalchess.services import engine_profiles as ep
 
@@ -445,18 +426,10 @@ def engine_shared_state(uci_path: Optional[str], advertised: Iterable[str]) -> D
     return {
         GROUP_RESOURCES: {
             "use_defaults": use_resources,
-            "values": {
-                key: merged[key]
-                for key in _RESOURCE_CANONICAL
-                if key in merged
-            },
+            "values": {key: merged[key] for key in _RESOURCE_CANONICAL if key in merged},
         },
         GROUP_SYZYGY: {
             "use_defaults": use_syzygy,
-            "values": {
-                key: merged[key]
-                for key in _SYZYGY_CANONICAL
-                if key in merged
-            },
+            "values": {key: merged[key] for key in _SYZYGY_CANONICAL if key in merged},
         },
     }

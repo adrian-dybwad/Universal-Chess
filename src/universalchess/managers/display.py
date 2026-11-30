@@ -1,5 +1,4 @@
-"""
-Display manager for game-related UI widgets.
+"""Display manager for game-related UI widgets.
 
 This module provides a centralized manager for all game display widgets,
 handling widget lifecycle, menu presentation, and display state management.
@@ -58,17 +57,24 @@ def _load_widgets():
     global _ChessClockWidget
     global _IconMenuWidget, _IconMenuEntry, _SplashScreen
     global _GameOverWidget, _AlertWidget, _SetupStatusWidget, _CoachTextWidget
-    
+
     if _widgets_loaded:
         return
-    
+
     from universalchess.epaper import (
-        ChessBoardWidget, GameAnalysisWidget, MoveListWidget, ChessClockWidget,
-        IconMenuWidget, IconMenuEntry, SplashScreen,
-        AlertWidget, SetupStatusWidget
+        ChessBoardWidget,
+        GameAnalysisWidget,
+        MoveListWidget,
+        ChessClockWidget,
+        IconMenuWidget,
+        IconMenuEntry,
+        SplashScreen,
+        AlertWidget,
+        SetupStatusWidget,
     )
     from universalchess.epaper.game_over import GameOverWidget
     from universalchess.epaper.coach_text import CoachTextWidget
+
     _ChessBoardWidget = ChessBoardWidget
     _GameAnalysisWidget = GameAnalysisWidget
     _MoveListWidget = MoveListWidget
@@ -89,25 +95,26 @@ STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 class DisplayManager:
     """Manager for game display widgets.
-    
+
     Manages the lifecycle of game-related widgets and handles UI interactions
     like menus. Provides a clean interface for game logic to update the display
     without knowing about widget implementation details.
-    
+
     Note: This is distinct from the lower-level epaper Manager class. This
     DisplayManager orchestrates game-specific widgets at a higher level.
-    
+
     Layout (below status bar at y=16):
     - Chess board: y=16, height=128 (16 pixels per square * 8)
     - Clock widget: y=144, height=72 (turn indicator / time - prominent display)
     - Analysis widget: y=216, height=80 (eval bar and history graph)
-    
+
     Attributes:
         chess_board_widget: The chess board display widget
         clock_widget: The chess clock / turn indicator widget
         analysis_widget: The game analysis/evaluation widget
         move_list_widget: The paged move-history scoresheet
         analysis_engine: UCI engine for position analysis
+
     """
 
     # Header labels for the shared board-area coach panel, distinguishing a
@@ -119,21 +126,27 @@ class DisplayManager:
     # and play resumes.
     _DRAW_DECLINED_MESSAGE_SECONDS = 1.5
 
-    
-    def __init__(self, flip_board: bool = False, show_analysis: bool = True,
-                 analysis_engine_path: str = None, on_exit: callable = None,
-                 initial_fen: str = None,
-                 time_control: int = 0, show_board: bool = True,
-                 show_clock: bool = True,
-                 show_graph: bool = True, analysis_mode: bool = True,
-                 led_from_to_hint_callback: callable = None,
-                 led_off_callback: callable = None,
-                 time_control_spec: TimeControl = None,
-                 engine_move_clock_delay_seconds: int = 1,
-                 defer_widgets: bool = False,
-                 face_far_end: bool = False):
+    def __init__(
+        self,
+        flip_board: bool = False,
+        show_analysis: bool = True,
+        analysis_engine_path: str = None,
+        on_exit: callable = None,
+        initial_fen: str = None,
+        time_control: int = 0,
+        show_board: bool = True,
+        show_clock: bool = True,
+        show_graph: bool = True,
+        analysis_mode: bool = True,
+        led_from_to_hint_callback: callable = None,
+        led_off_callback: callable = None,
+        time_control_spec: TimeControl = None,
+        engine_move_clock_delay_seconds: int = 1,
+        defer_widgets: bool = False,
+        face_far_end: bool = False,
+    ):
         """Initialize the display controller.
-        
+
         Args:
             flip_board: If True, display board from black's perspective
             face_far_end: If True, rotate the whole framebuffer 180 so menus
@@ -160,15 +173,16 @@ class DisplayManager:
                 during a Lichess seek would wipe the "Waiting for game" splash
                 before the e-paper showed it. The caller shows that splash first
                 and calls :meth:`show_game_widgets` when the stream connects.
-        
+
         Note: Player names are read from PlayersState by the clock widget.
               Hand-brain hints are set per-player via set_brain_hint().
+
         """
         _load_widgets()
-        
+
         self._led_from_to_hint = led_from_to_hint_callback
         self._led_off = led_off_callback
-        
+
         self._flip_board = bool(flip_board)
         self._face_far_end = bool(face_far_end)
         self._sync_panel_content_rotation()
@@ -185,7 +199,7 @@ class DisplayManager:
             if time_control_spec is not None
             else TimeControl.sudden_death_minutes(time_control)
         )
-        
+
         # Game state - authoritative source for position
         # Set initial position if provided, otherwise use game state's current position
         self._game_state = get_chess_game()
@@ -212,7 +226,7 @@ class DisplayManager:
         # move-list fonts; refreshed in _reload_display_settings before each
         # rebuild so a menu change takes effect on the next widget rebuild.
         self._text_size = DEFAULT_TEXT_SIZE
-        
+
         # Widgets
         self.chess_board_widget = None
         self.clock_widget = None
@@ -233,12 +247,12 @@ class DisplayManager:
         # end of a successful _init_widgets. None until the first build; used by
         # layout_needs_rebuild to detect a layout-affecting settings change.
         self._layout_signature = None
-        
+
         # Suspend/resume state. The game can be suspended back to the full menu
         # (clock paused, LEDs off) while its managers stay alive; resume() then
         # rebuilds the board and restores LEDs via this callback.
         self._on_resume_callback = None
-        
+
         # Menu state
         self._menu_active = False
         self._current_menu = None
@@ -253,15 +267,15 @@ class DisplayManager:
         # menu (resign/draw). Gates the resume-on-cancel so a clock that was
         # already paused/stopped (or never started) is not spuriously started.
         self._clock_paused_for_menu = False
-        
+
         # Key callback for routing during menu
         self._original_key_callback = None
         self._key_callback = None
-        
+
         # Store engine path for async initialization
         self._analysis_engine_path = analysis_engine_path
         self._engine_init_thread = None
-        
+
         # Get ChessClock singleton for this game
         # The clock persists across widget creation/destruction
         self._clock = get_chess_clock_service()
@@ -270,12 +284,12 @@ class DisplayManager:
         # clock" when it shows a move). Set on the persistent clock service so it
         # survives reset() and applies for the whole game.
         self._clock.set_engine_move_delay_seconds(engine_move_clock_delay_seconds)
-        
+
         # Initialize widgets first (fast, non-blocking) unless the caller is
         # holding a waiting splash on the panel (Lichess seek).
         if not defer_widgets:
             self._init_widgets()
-        
+
         # Initialize analysis engine asynchronously (slow, done in background)
         if analysis_engine_path:
             self._init_analysis_engine_async(analysis_engine_path)
@@ -314,55 +328,56 @@ class DisplayManager:
         if panel is None or not hasattr(panel, "set_content_rotation"):
             return
         panel.set_content_rotation(180 if self._face_far_end else 0)
-    
+
     def _init_analysis_engine_async(self, engine_path: str):
         """Initialize the UCI analysis engine asynchronously via registry.
-        
+
         Acquires the engine from the registry, which may reuse an existing
         instance if another consumer (player engine) is using the same binary.
-        
+
         Args:
             engine_path: Path to the UCI engine executable
+
         """
+
         def _on_engine_ready(handle: EngineHandle):
             log.info(f"[DisplayManager] Analysis engine ready: {handle.path}")
-            
+
             # Store handle for hints
             self._analysis_engine_handle = handle
-            
+
             # Set engine handle on AnalysisService
             from universalchess.services.analysis import get_analysis_service
+
             analysis_service = get_analysis_service()
             analysis_service.set_engine_handle(handle)
             analysis_service.start()
-        
+
         def _on_engine_error(e: Exception):
             log.warning(f"[DisplayManager] Could not initialize analysis engine: {e}")
             self._analysis_engine_handle = None
-        
+
         log.info(f"[DisplayManager] Starting analysis engine initialization: {engine_path}")
         get_engine_registry().acquire_async(
-            engine_path,
-            on_ready=_on_engine_ready,
-            on_error=_on_engine_error
+            engine_path, on_ready=_on_engine_ready, on_error=_on_engine_error
         )
-    
+
     def _reload_display_settings(self):
         """Reload display settings from config file.
-        
+
         Called when display menu changes settings during a game.
         """
         from universalchess.board.settings import Settings
-        
+
         def load_bool(key: str, default: bool) -> bool:
-            val = Settings.read('game', key, 'true' if default else 'false')
-            return val.lower() == 'true'
-        
-        self._show_board = load_bool('show_board', True)
-        self._show_clock = load_bool('show_clock', True)
-        self._show_analysis = load_bool('show_analysis', True)
-        self._show_graph = load_bool('show_graph', True)
-        self._notation = Settings.read('game', 'notation', 'figurine')
+            val = Settings.read("game", key, "true" if default else "false")
+            return val.lower() == "true"
+
+        self._show_board = load_bool("show_board", True)
+        self._show_clock = load_bool("show_clock", True)
+        self._show_analysis = load_bool("show_analysis", True)
+        self._show_graph = load_bool("show_graph", True)
+        self._notation = Settings.read("game", "notation", "figurine")
         self._text_size = read_text_size()
 
         # Re-apply the selected chess sprite sheet so the board widget rebuilt by
@@ -370,9 +385,11 @@ class DisplayManager:
         # reload). The board widget reads the module-level sprites at construction.
         self._reload_chess_sprites()
 
-        log.info(f"[DisplayManager] Reloaded display settings: board={self._show_board}, "
-                 f"clock={self._show_clock}, analysis={self._show_analysis}, "
-                 f"graph={self._show_graph}")
+        log.info(
+            f"[DisplayManager] Reloaded display settings: board={self._show_board}, "
+            f"clock={self._show_clock}, analysis={self._show_analysis}, "
+            f"graph={self._show_graph}"
+        )
 
     def _reload_chess_sprites(self):
         """Load the sprite sheet selected in settings and set it module-wide.
@@ -388,24 +405,26 @@ class DisplayManager:
         if loader is None:
             return
 
-        selected_sheet = Settings.read('game', 'chess_sprites', loader.DEFAULT_SPRITE_SHEET)
+        selected_sheet = Settings.read("game", "chess_sprites", loader.DEFAULT_SPRITE_SHEET)
         sprites = loader.get_chess_sprites(selected_sheet)
         if sprites is None and selected_sheet != loader.DEFAULT_SPRITE_SHEET:
-            log.warning(f"[DisplayManager] Sprite sheet '{selected_sheet}' not found, using default")
+            log.warning(
+                f"[DisplayManager] Sprite sheet '{selected_sheet}' not found, using default"
+            )
             sprites = loader.get_chess_sprites(loader.DEFAULT_SPRITE_SHEET)
         if sprites is not None:
             chess_board_module.set_chess_sprites(sprites)
             log.info(f"[DisplayManager] Chess sprites set to '{selected_sheet}'")
-    
+
     def _init_widgets(self):
         """Create and add widgets to the display manager.
-        
+
         Layout:
         - Status bar: y=0, height=16
         - Chess board: y=16, height=128
         - Clock widget: y=144, height=72 (prominent turn/time display)
         - Analysis widget: y=216, height=80 (eval bar and history)
-        
+
         Widget creation rules:
         - Clock widget: Always shown for a timed game; otherwise shown only if
           show_clock=True (untimed turn indicator)
@@ -416,28 +435,26 @@ class DisplayManager:
         """
         # Reload settings from config in case they changed (e.g., via display menu)
         self._reload_display_settings()
-        
+
         if not board.display_manager:
             log.error("[DisplayManager] No epaper manager available")
             return
-        
+
         # Clear any existing widgets (performs full refresh to clear e-paper ghosting)
         board.display_manager.clear_widgets()
 
         # Create chess board widget at y=16 (below status bar)
         # Widget subscribes to game_state and updates automatically
         self.chess_board_widget = _ChessBoardWidget(
-            0, 16, board.display_manager.update,
-            game_state=self._game_state,
-            flip=self._flip_board
+            0, 16, board.display_manager.update, game_state=self._game_state, flip=self._flip_board
         )
-        
+
         # Note: Widgets subscribe to state directly for updates:
         # - ChessBoardWidget observes ChessGameState for position
         # - ChessClockWidget observes ChessGameState for turn indicator
         # - ChessClockWidget observes ChessClockState for times
         # - GameAnalysisWidget observes AnalysisState
-        
+
         # Always add board widget, but hide if show_board=False
         board.display_manager.add_widget(self.chess_board_widget)
         if self._show_board:
@@ -445,13 +462,13 @@ class DisplayManager:
         else:
             self.chess_board_widget.hide()
             log.info("[DisplayManager] Chess board widget initialized (hidden)")
-        
+
         # Calculate dynamic layout based on which widgets are shown
         # Available space: y=144 to y=296 (152 pixels total)
         # Layout depends on what's enabled:
         # - Clock needs more space if timed mode, less if just turn indicator
         # - Analysis uses fixed height when visible
-        
+
         # Determine analysis widget height based on visibility
         if self._show_analysis:
             if self._show_graph:
@@ -462,16 +479,17 @@ class DisplayManager:
                 analysis_height = 54
         else:
             analysis_height = 0
-        
+
         # Clock gets remaining space
         clock_height = 152 - analysis_height
-        if clock_height < 36:
-            clock_height = 36  # Minimum for turn indicator
-        
+        clock_height = max(clock_height, 36)  # Minimum for turn indicator
+
         clock_y = 144
         analysis_y = clock_y + clock_height
-        
-        log.info(f"[DisplayManager] Layout: clock_height={clock_height}, analysis_height={analysis_height}")
+
+        log.info(
+            f"[DisplayManager] Layout: clock_height={clock_height}, analysis_height={analysis_height}"
+        )
 
         # Store the normal geometry plus the compact move-history geometry so
         # paging can shrink the clock and grow the analysis widget at runtime
@@ -481,7 +499,7 @@ class DisplayManager:
         self._normal_clock_height = clock_height
         self._display_bottom = analysis_y + analysis_height
         self._compact_clock_height = 52 if self._time_control_spec.is_timed else 24
-        
+
         # Create clock widget directly below board
         # Shows times if timed, otherwise shows turn indicator only
         # flip matches board orientation so clock top matches board top
@@ -493,14 +511,19 @@ class DisplayManager:
         # restored initial time over that snapshot, so the e-paper sat ahead
         # of the Lichess browser until a later gameState. configure() seeds
         # a new local game; do not overwrite remaining here.
-        
+
         # The clock's tick drives the display heartbeat (flush_now) so the panel
         # refreshes on a steady once-per-second cadence while a timed game runs;
         # other widgets' routine changes are deferred by the Manager and fold
         # into this refresh instead of preempting it.
         self.clock_widget = _ChessClockWidget(
-            0, clock_y, 128, clock_height, board.display_manager.update,
-            timed_mode=timed_mode, flip=self._flip_board,
+            0,
+            clock_y,
+            128,
+            clock_height,
+            board.display_manager.update,
+            timed_mode=timed_mode,
+            flip=self._flip_board,
             on_tick_refresh=board.display_manager.flush_now,
             text_size=self._text_size,
         )
@@ -510,28 +533,38 @@ class DisplayManager:
         if clock_widget_visible(timed_mode=timed_mode, show_clock=self._show_clock):
             board.display_manager.add_widget(self.clock_widget)
             if timed_mode:
-                log.info(f"[DisplayManager] Clock widget initialized (visible, y={clock_y}, height={clock_height}, time_control={self._time_control} min)")
+                log.info(
+                    f"[DisplayManager] Clock widget initialized (visible, y={clock_y}, height={clock_height}, time_control={self._time_control} min)"
+                )
             else:
-                log.info(f"[DisplayManager] Clock widget initialized (visible, turn indicator only, y={clock_y}, height={clock_height})")
+                log.info(
+                    f"[DisplayManager] Clock widget initialized (visible, turn indicator only, y={clock_y}, height={clock_height})"
+                )
         else:
             log.info("[DisplayManager] Clock widget disabled (untimed mode)")
-        
+
         # Create analysis widget below clock - only if analysis_mode is enabled
         # Widget observes AnalysisState for display updates
         # AnalysisService handles running analysis and updating AnalysisState
         if self._analysis_mode:
             bottom_color = "black" if self.chess_board_widget.flip else "white"
             self.analysis_widget = _GameAnalysisWidget(
-                0, analysis_y, 128, analysis_height if analysis_height > 0 else 80, board.display_manager.update,
+                0,
+                analysis_y,
+                128,
+                analysis_height if analysis_height > 0 else 80,
+                board.display_manager.update,
                 bottom_color=bottom_color,
                 show_graph=self._show_graph,
             )
-            
+
             if not self._show_analysis:
                 self.analysis_widget.hide()
-            
+
             board.display_manager.add_widget(self.analysis_widget)
-            log.info(f"[DisplayManager] Analysis widget initialized (visible={self._show_analysis}, graph={self._show_graph})")
+            log.info(
+                f"[DisplayManager] Analysis widget initialized (visible={self._show_analysis}, graph={self._show_graph})"
+            )
         else:
             self.analysis_widget = None
             log.info("[DisplayManager] Analysis mode disabled - no analysis widget created")
@@ -542,7 +575,11 @@ class DisplayManager:
         # layout repositions it into the space reclaimed from the clock.
         move_list_height = analysis_height if analysis_height > 0 else 80
         self.move_list_widget = _MoveListWidget(
-            0, analysis_y, 128, move_list_height, board.display_manager.update,
+            0,
+            analysis_y,
+            128,
+            move_list_height,
+            board.display_manager.update,
             notation=self._notation,
             game_state=self._game_state,
             text_size=self._text_size,
@@ -554,7 +591,11 @@ class DisplayManager:
         # selected (board hidden) and hidden on the home/board view. Always
         # created with the move list so review works with analysis off.
         self.coach_text_widget = _CoachTextWidget(
-            0, 16, 128, 128, board.display_manager.update,
+            0,
+            16,
+            128,
+            128,
+            board.display_manager.update,
             text_size=self._text_size,
         )
         board.display_manager.add_widget(self.coach_text_widget)
@@ -564,15 +605,17 @@ class DisplayManager:
         # selected ply; home (selection 0) restores the full layout and the
         # board. Recreated together on a settings rebuild, so this wires the
         # current pair each time.
-        self.move_list_widget.set_selection_change_callback(
-            self._on_analysis_selection_change
-        )
-        
+        self.move_list_widget.set_selection_change_callback(self._on_analysis_selection_change)
+
         # Create alert widget for CHECK/QUEEN warnings (y=144, overlays clock widget)
         # Alert widget is hidden by default and shown when check or queen threat occurs
         self.alert_widget = _AlertWidget(
-            0, 144, 128, 40, board.display_manager.update,
-            led_from_to_hint_callback=self._led_from_to_hint
+            0,
+            144,
+            128,
+            40,
+            board.display_manager.update,
+            led_from_to_hint_callback=self._led_from_to_hint,
         )
         # Alerts (check/queen/hint) are time-sensitive: they must appear at once
         # rather than waiting for the next clock tick, so they refresh immediately
@@ -580,14 +623,18 @@ class DisplayManager:
         self.alert_widget.refresh_priority = True
         board.display_manager.add_widget(self.alert_widget)
         log.info("[DisplayManager] Alert widget initialized (hidden)")
-        
+
         # Create game over widget (y=144, same position as clock)
         # Widget observes ChessGameState and shows/hides itself automatically:
         # - Shows on game_over event (checkmate, stalemate, resignation, etc.)
         # - Hides on position_change when game is no longer over (new game started)
         # ChessClockWidget also observes game_over and manages its own visibility.
         self.game_over_widget = _GameOverWidget(
-            0, 144, 128, 72, board.display_manager.update,
+            0,
+            144,
+            128,
+            72,
+            board.display_manager.update,
             led_off_callback=self._led_off,
             text_size=self._text_size,
         )
@@ -648,15 +695,16 @@ class DisplayManager:
         ``_start_game_mode`` start regardless of how the game began.
         """
         return self._layout_signature != self._compute_layout_signature()
-    
+
     def set_key_callback(self, callback: callable):
         """Set the key callback for routing keys during normal play.
-        
+
         Args:
             callback: Function(key) to call for key events
+
         """
         self._key_callback = callback
-    
+
     def request_hint(self, board_obj, on_hint) -> None:
         """Produce a hint for ``board_obj`` and hand it to ``on_hint``.
 
@@ -683,6 +731,7 @@ class DisplayManager:
             board_obj: chess.Board for the position to hint.
             on_hint: Callable receiving the chess.Move once one is available.
                 Never called when no hint can be produced.
+
         """
         fen = board_obj.fen()
         from universalchess.services.analysis import get_analysis_service
@@ -708,7 +757,7 @@ class DisplayManager:
         """Whether background position analysis is running for this game."""
         from universalchess.board.settings import Settings
 
-        return Settings.read('game', 'analysis_mode', 'true').lower() == 'true'
+        return Settings.read("game", "analysis_mode", "true").lower() == "true"
 
     def _on_analysis_for_pending_hint(self, result) -> None:
         """Resolve a hint that was waiting on this position's analysis."""
@@ -737,13 +786,15 @@ class DisplayManager:
 
         Returns:
             chess.Move object if a hint is available, None otherwise
+
         """
         if not self._analysis_engine_handle:
             log.warning("[DisplayManager] No analysis engine available for hint")
             return None
-        
+
         try:
             import chess.engine
+
             # Clear any strength limit first: the analysis handle is pooled per
             # binary, so a reduced-ELO opponent on the same engine would
             # otherwise make the hint suggest a deliberately weakened move.
@@ -757,18 +808,19 @@ class DisplayManager:
                 return result.move
         except Exception as e:
             log.warning(f"[DisplayManager] Error getting hint move: {e}")
-        
+
         return None
-    
+
     def show_hint(self, move) -> None:
         """Show a hint move on the display and LEDs.
-        
+
         Args:
             move: chess.Move object to show as hint
+
         """
         if not move:
             return
-        
+
         if self.alert_widget:
             # Format the hint in the selected notation. format_move needs the
             # position before the move; the hint is for the current position, so
@@ -779,7 +831,7 @@ class DisplayManager:
             white_side = board_obj.turn == chess.WHITE
             from_sq = move.from_square
             to_sq = move.to_square
-            
+
             self.alert_widget.show_hint(move_text, from_sq, to_sq, white_side=white_side)
             log.info(f"[DisplayManager] Showing hint: {move_text}")
 
@@ -834,8 +886,7 @@ class DisplayManager:
             return
         self._hint_coach_active = False
         review_active = (
-            self.move_list_widget is not None
-            and self.move_list_widget.selected_ply() is not None
+            self.move_list_widget is not None and self.move_list_widget.selected_ply() is not None
         )
         if review_active:
             # Restore the review comment that the tip interrupted; the review owns
@@ -863,6 +914,7 @@ class DisplayManager:
             True when the coach panel is visible with text and was paged, so the
             caller skips its default full-refresh; False otherwise, so the caller
             falls back to the full refresh.
+
         """
         coach = self.coach_text_widget
         if coach is None or not coach.visible or not coach.text:
@@ -895,6 +947,7 @@ class DisplayManager:
 
         Returns:
             True if the key was consumed by the selection, False otherwise.
+
         """
         if self.move_list_widget is None:
             return False
@@ -915,6 +968,7 @@ class DisplayManager:
 
         Returns:
             True if applied, False when there is no move-list widget.
+
         """
         if self.move_list_widget is None:
             return False
@@ -940,8 +994,7 @@ class DisplayManager:
         coach text or refreshes.
         """
         return (
-            self.move_list_widget is not None
-            and self.move_list_widget.selected_ply() is not None
+            self.move_list_widget is not None and self.move_list_widget.selected_ply() is not None
         )
 
     def set_coach_selection_callback(self, callback) -> None:
@@ -1054,10 +1107,11 @@ class DisplayManager:
 
     def set_clock_times(self, white_seconds: int, black_seconds: int) -> None:
         """Set the chess clock times for both players.
-        
+
         Args:
             white_seconds: White's time in seconds
             black_seconds: Black's time in seconds
+
         """
         self._clock.set_times(white_seconds, black_seconds)
 
@@ -1070,7 +1124,7 @@ class DisplayManager:
         the replay would credit an increment for every replayed ply.
         """
         self._clock.sync_move_counters_to_position()
-    
+
     def sync_clock_refresh_mode(self) -> None:
         """Point the Manager at clock-driven refresh iff the clock is counting.
 
@@ -1085,18 +1139,20 @@ class DisplayManager:
         """
         if not board.display_manager:
             return
-        counting = (self._time_control_spec.is_timed
-                    and self._clock.is_running
-                    and not self._clock.is_paused)
+        counting = (
+            self._time_control_spec.is_timed
+            and self._clock.is_running
+            and not self._clock.is_paused
+        )
         board.display_manager.set_defer_to_clock(counting)
 
     def start_clock(self) -> None:
         """Start the chess clock countdown.
-        
+
         For timed games (time_control > 0), starts the countdown.
         For untimed games, this is a no-op since the turn indicator comes from
         ChessGameState which the clock widget observes directly.
-        
+
         Note: Turn indicator (whose turn it is) comes from ChessGameState, not
         from manual clock switching. The ChessClockWidget observes game state
         directly for turn changes.
@@ -1105,7 +1161,7 @@ class DisplayManager:
             # Timed mode: start the countdown
             self._clock.start()
             self.sync_clock_refresh_mode()
-    
+
     def pause_clock(self) -> None:
         """Pause the chess clock."""
         self._clock.pause()
@@ -1156,7 +1212,7 @@ class DisplayManager:
         """Stop the chess clock completely."""
         self._clock.stop()
         self.sync_clock_refresh_mode()
-    
+
     @property
     def time_control_spec(self) -> TimeControl:
         """The time control the live clock and clock widget are currently built from.
@@ -1180,13 +1236,14 @@ class DisplayManager:
 
         Args:
             time_control_spec: Freshly resolved control (see state/time_control.py).
+
         """
         self._time_control_spec = time_control_spec
         self._clock.configure(time_control_spec)
 
     def reset_clock(self) -> None:
         """Reset the chess clock to initial time and stop it.
-        
+
         Called when a new game starts to reset clock state.
         The clock will not start until the first move is made.
         """
@@ -1203,7 +1260,7 @@ class DisplayManager:
         idempotent against repeated calls.
         """
         self._clock.notify_move_completed()
-    
+
     def suspend(self) -> None:
         """Suspend the running game so the full menu can take over the screen.
 
@@ -1237,7 +1294,7 @@ class DisplayManager:
             except Exception as e:
                 log.warning(f"[DisplayManager] Error in resume callback: {e}")
         log.info("[DisplayManager] Game resumed")
-    
+
     def on_setup_display(self, active: bool, fen: str = None) -> None:
         """Drive the display while Chessnut puzzle setup mode is active.
 
@@ -1250,6 +1307,7 @@ class DisplayManager:
             active: True to show setup status (and redraw with ``fen``); False to
                 hide it and restore the normal turn indicator.
             fen: Placement (or full) FEN to draw on the board while active.
+
         """
         if active:
             self._show_setup_status()
@@ -1266,7 +1324,11 @@ class DisplayManager:
         if self.clock_widget:
             self.clock_widget.hide()
         self.setup_status_widget = _SetupStatusWidget(
-            0, 144, 128, 72, board.display_manager.update,
+            0,
+            144,
+            128,
+            72,
+            board.display_manager.update,
             text_size=self._text_size,
         )
         board.display_manager.add_widget(self.setup_status_widget)
@@ -1286,6 +1348,7 @@ class DisplayManager:
 
         Returns:
             Tuple of (white_seconds, black_seconds)
+
         """
         return self._clock.get_times()
 
@@ -1294,77 +1357,83 @@ class DisplayManager:
 
         Args:
             callback: Function(color: str) where color is 'white' or 'black'
+
         """
         # Observers register on state, control goes through service
         get_clock_state().on_flag(callback)
-    
+
     def set_on_resume(self, callback) -> None:
         """Set callback for when game is resumed from pause.
-        
+
         Called after clock resumes to allow restoration of LEDs for pending moves.
-        
+
         Args:
             callback: Function() called when game resumes
+
         """
         self._on_resume_callback = callback
-    
+
     def set_brain_hint(self, color: str, piece_symbol: str) -> None:
         """Set the brain hint piece type for a player in Hand+Brain mode.
-        
+
         Shows the piece letter in the clock widget next to the player's timer,
         replacing the turn indicator circle.
-        
+
         Args:
             color: 'white' or 'black'
             piece_symbol: Piece symbol (K, Q, R, B, N, P) or empty to clear
+
         """
         if self.clock_widget:
             self.clock_widget.set_brain_hint(color, piece_symbol)
-    
+
     def clear_brain_hint(self, color: str) -> None:
         """Clear the brain hint for a player.
-        
+
         Args:
             color: 'white' or 'black'
+
         """
         if self.clock_widget:
             self.clock_widget.clear_brain_hint(color)
-    
-    
+
     def show_promotion_menu(self, is_white: bool) -> str:
         """Show promotion piece selection menu.
-        
+
         Blocks until user selects a piece or timeout.
-        
+
         Args:
             is_white: True if white pawn is promoting
-            
+
         Returns:
             Promotion piece letter ('q', 'r', 'b', 'n')
-        """
 
-        
+        """
         # Create menu entries with chess piece icons
         color_suffix = "w" if is_white else "b"
-        
+
         entries = [
             _IconMenuEntry(key="q", label=t("piece.queen"), icon_name=f"Q{color_suffix}"),
             _IconMenuEntry(key="r", label=t("piece.rook"), icon_name=f"R{color_suffix}"),
             _IconMenuEntry(key="b", label=t("piece.bishop"), icon_name=f"B{color_suffix}"),
             _IconMenuEntry(key="n", label=t("piece.knight"), icon_name=f"N{color_suffix}"),
         ]
-        
+
         # Selection synchronization
         selection_event = threading.Event()
         selected_piece = ["q"]  # Default to queen
-        
+
         def on_select(entry_key: str):
             selected_piece[0] = entry_key
             selection_event.set()
-        
+
         # Create and display menu
         promotion_menu = _IconMenuWidget(
-            0, 0, 128, 296, board.display_manager.update,
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
             entries=entries,
             on_select=on_select,
             text_size=self._text_size,
@@ -1372,7 +1441,7 @@ class DisplayManager:
         promotion_menu.activate()
         self._menu_active = True
         self._current_menu = promotion_menu
-        
+
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
@@ -1385,28 +1454,28 @@ class DisplayManager:
                     # render failure must not block the move flow. Log for
                     # diagnostics rather than surfacing to the player.
                     log.debug(f"[DisplayManager] Promotion menu render wait failed: {e}")
-        
+
         # Route keys to menu
         self._original_key_callback = self._key_callback
         self._key_callback = lambda key: promotion_menu.handle_key(key)
-        
+
         # Wait for selection
         selection_event.wait(timeout=60.0)
-        
+
         # Restore key callback
         self._key_callback = self._original_key_callback
-        
+
         # Cleanup
         promotion_menu.deactivate()
         self._menu_active = False
         self._current_menu = None
-        
+
         # Restore game display
         self._init_widgets()
-        
+
         log.info(f"[DisplayManager] Promotion selected: {selected_piece[0]}")
         return selected_piece[0]
-    
+
     def _finalize_menu_selection(self, menu, *, shutdown_result: str) -> None:
         """Finalize a non-blocking game menu after the user makes a selection.
 
@@ -1438,6 +1507,7 @@ class DisplayManager:
             shutdown_result: Result to report when the SHUTDOWN key was pressed.
                 "exit" powers the device off (BACK menu); "cancel" ignores it
                 (king-lift resign menu, which must never trigger a shutdown).
+
         """
         result = menu._selection_result or "BACK"
         log.info(f"[DisplayManager] Menu result: {result}")
@@ -1488,20 +1558,26 @@ class DisplayManager:
 
     def set_draw_offer_resolver(self, resolver) -> None:
         """Set the resolver consulted when the human offers a draw.
-        
+
         Args:
             resolver: Callable() -> bool returning True if the opponent accepts
                 the draw (end the game) or False if it declines (resume play).
                 Pass None to always accept (human-vs-human agreement).
+
         """
         self._draw_offer_resolver = resolver
-    
-    def show_back_menu(self, on_result: callable, is_two_player: bool = False,
-                       allow_abort: bool = False, allow_leave: bool = False):
+
+    def show_back_menu(
+        self,
+        on_result: callable,
+        is_two_player: bool = False,
+        allow_abort: bool = False,
+        allow_leave: bool = False,
+    ):
         """Show the back button menu (resign/draw/cancel).
-        
+
         Non-blocking - calls on_result when user makes a selection.
-        
+
         Args:
             on_result: Callback function(result: str) with result:
                       'resign', 'resign_white', 'resign_black', 'draw', 'cancel',
@@ -1510,9 +1586,8 @@ class DisplayManager:
             is_two_player: If True, show separate resign options for white and black
             allow_abort: If True, add Abort (timed Lichess, while abort is legal)
             allow_leave: If True, add Leave (correspondence: disconnect, do not end)
-        """
 
-        
+        """
         log.info(f"[DisplayManager] Showing back menu (two_player={is_two_player})")
 
         # Pause a running clock before the overlay replaces the board: it stops
@@ -1525,8 +1600,12 @@ class DisplayManager:
             # White flag (white fill, black border) for white resigns
             # Black flag (black fill, white border) for black resigns
             entries = [
-                _IconMenuEntry(key="resign_white", label=t("game.resign_white"), icon_name="resign_white"),
-                _IconMenuEntry(key="resign_black", label=t("game.resign_black"), icon_name="resign_black"),
+                _IconMenuEntry(
+                    key="resign_white", label=t("game.resign_white"), icon_name="resign_white"
+                ),
+                _IconMenuEntry(
+                    key="resign_black", label=t("game.resign_black"), icon_name="resign_black"
+                ),
                 _IconMenuEntry(key="draw", label=t("game.draw"), icon_name="draw"),
                 _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
             ]
@@ -1537,22 +1616,30 @@ class DisplayManager:
                 _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
             ]
             if allow_leave:
-                entries.insert(0, _IconMenuEntry(key="leave", label=t("game.leave"), icon_name="exit"))
+                entries.insert(
+                    0, _IconMenuEntry(key="leave", label=t("game.leave"), icon_name="exit")
+                )
             if allow_abort:
-                entries.insert(0, _IconMenuEntry(key="abort", label=t("game.abort"), icon_name="cancel"))
-        
+                entries.insert(
+                    0, _IconMenuEntry(key="abort", label=t("game.abort"), icon_name="cancel")
+                )
+
         # Create menu - default to Cancel (last item)
         back_menu = _IconMenuWidget(
-            0, 0, 128, 296, board.display_manager.update,
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
             entries=entries,
             selected_index=len(entries) - 1,  # Default to Cancel (last item)
             text_size=self._text_size,
         )
-        
+
         self._menu_result_callback = on_result
         self._current_menu = back_menu
         self._menu_active = True
-        
+
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
@@ -1562,10 +1649,10 @@ class DisplayManager:
                     future.result(timeout=2.0)
                 except Exception as e:
                     log.debug(f"[DisplayManager] Error displaying menu: {e}")
-        
+
         # Activate menu
         back_menu.activate()
-        
+
         # Start thread to wait for result
         def wait_for_result():
             try:
@@ -1575,39 +1662,39 @@ class DisplayManager:
             except Exception as e:
                 log.error(f"[DisplayManager] Error in back menu: {e}")
                 import traceback
+
                 traceback.print_exc()
                 self._menu_active = False
                 self._current_menu = None
                 if self._menu_result_callback:
                     self._menu_result_callback("cancel")
-        
+
         wait_thread = threading.Thread(target=wait_for_result, daemon=True)
         wait_thread.start()
-    
+
     def cancel_menu(self):
         """Cancel the active menu by simulating a BACK key press.
-        
+
         This is called when an external event (like pieces being returned to position)
         should dismiss the menu. It uses the standard BACK key handling path to ensure
         proper cleanup and display restoration.
         """
         if self._menu_active and self._current_menu:
             log.info("[DisplayManager] Cancelling menu via simulated BACK key")
-    
+
             self._current_menu.handle_key(board.Key.BACK)
-    
+
     def show_king_lift_resign_menu(self, king_color, on_result: callable):
         """Show resign confirmation menu when king is held off board for 3+ seconds.
-        
+
         Non-blocking - calls on_result when user makes a selection.
-        
+
         Args:
             king_color: chess.WHITE or chess.BLACK - the color of the lifted king
             on_result: Callback function(result: str) with result:
                       'resign' or 'cancel'
-        """
 
-        
+        """
         color_name = "white" if king_color else "black"
         color_label = t("chess.color.white") if king_color else t("chess.color.black")
         # Use same resign icons as kings-in-center: resign_white for white, resign_black for black
@@ -1619,22 +1706,28 @@ class DisplayManager:
         self._pause_clock_for_menu()
 
         entries = [
-            _IconMenuEntry(key="resign", label=t("game.resign_color", color=color_label), icon_name=icon_name),
+            _IconMenuEntry(
+                key="resign", label=t("game.resign_color", color=color_label), icon_name=icon_name
+            ),
             _IconMenuEntry(key="cancel", label=t("common.no"), icon_name="cancel"),
         ]
-        
+
         # Create menu - default to No (cancel)
         resign_menu = _IconMenuWidget(
-            0, 0, 128, 296, board.display_manager.update,
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
             entries=entries,
             selected_index=1,  # Default to No (cancel)
             text_size=self._text_size,
         )
-        
+
         self._menu_result_callback = on_result
         self._current_menu = resign_menu
         self._menu_active = True
-        
+
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
@@ -1644,13 +1737,13 @@ class DisplayManager:
                     future.result(timeout=2.0)
                 except Exception as e:
                     log.debug(f"[DisplayManager] Error displaying menu: {e}")
-        
+
         # Play a beep to indicate the gesture was recognized
         board.beep(board.SOUND_GENERAL)
-        
+
         # Activate menu
         resign_menu.activate()
-        
+
         # Start thread to wait for result
         def wait_for_result():
             try:
@@ -1661,12 +1754,13 @@ class DisplayManager:
             except Exception as e:
                 log.error(f"[DisplayManager] Error in king-lift resign menu: {e}")
                 import traceback
+
                 traceback.print_exc()
                 self._menu_active = False
                 self._current_menu = None
                 if self._menu_result_callback:
                     self._menu_result_callback("cancel")
-        
+
         wait_thread = threading.Thread(target=wait_for_result, daemon=True)
         wait_thread.start()
 
@@ -1682,10 +1776,13 @@ class DisplayManager:
                 'cancel'.
             takeback_enabled: False when the highlighted ply is already the tip
                 or the players cannot take back (the row stays visible, greyed).
+
         """
         from universalchess.menus.move_list_menu import build_move_list_action_entries
 
-        log.info(f"[DisplayManager] Showing move-list action menu (takeback_enabled={takeback_enabled})")
+        log.info(
+            f"[DisplayManager] Showing move-list action menu (takeback_enabled={takeback_enabled})"
+        )
 
         self._pause_clock_for_menu()
         _load_widgets()
@@ -1698,7 +1795,11 @@ class DisplayManager:
                 break
 
         action_menu = _IconMenuWidget(
-            0, 0, 128, 296, board.display_manager.update,
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
             entries=entries,
             selected_index=selected_index,
             text_size=self._text_size,
@@ -1728,6 +1829,7 @@ class DisplayManager:
             except Exception as e:
                 log.error(f"[DisplayManager] Error in move-list action menu: {e}")
                 import traceback
+
                 traceback.print_exc()
                 self._menu_active = False
                 self._current_menu = None
@@ -1736,34 +1838,35 @@ class DisplayManager:
 
         wait_thread = threading.Thread(target=wait_for_result, daemon=True)
         wait_thread.start()
-    
+
     def handle_key(self, key):
         """Route key events to active menu or external callback.
-        
+
         Args:
             key: Key that was pressed (board.Key enum)
+
         """
         if self._menu_active and self._current_menu:
             self._current_menu.handle_key(key)
         elif self._key_callback:
             self._key_callback(key)
-    
+
     def is_menu_active(self) -> bool:
         """Check if a menu is currently being displayed.
-        
+
         Returns:
             True if a menu is active
+
         """
         return self._menu_active
-    
+
     def show_splash(self, message: str):
         """Show a splash screen with a message.
-        
+
         Args:
             message: Message to display
-        """
 
-        
+        """
         try:
             if board.display_manager:
                 board.display_manager.clear_widgets(addStatusBar=False)
@@ -1784,19 +1887,19 @@ class DisplayManager:
                         log.debug(f"[DisplayManager] Splash render wait failed: {e}")
         except Exception as e:
             log.debug(f"[DisplayManager] Error showing splash: {e}")
-    
-    
+
     def cleanup(self, for_shutdown: bool = False):
         """Clean up resources (analysis engine, widgets) and clear display.
-        
+
         Args:
             for_shutdown: If True, skip creating new widgets (faster shutdown)
+
         """
         log.info(f"[DisplayManager] Starting cleanup (for_shutdown={for_shutdown})...")
         self._flip_board = False
         self._face_far_end = False
         self._sync_panel_content_rotation()
-        
+
         # Wait for engine init thread if still running (brief wait)
         log.info("[DisplayManager] Checking engine init thread...")
         if self._engine_init_thread is not None and self._engine_init_thread.is_alive():
@@ -1811,7 +1914,7 @@ class DisplayManager:
                 log.error(f"[DisplayManager] Error joining engine init thread: {e}")
         else:
             log.info("[DisplayManager] Engine init thread not running")
-        
+
         # Cleanup chess board widget (unsubscribes from game state)
         log.info("[DisplayManager] Cleaning up chess board widget...")
         if self.chess_board_widget:
@@ -1820,7 +1923,7 @@ class DisplayManager:
                 log.info("[DisplayManager] Chess board widget cleaned up")
             except Exception as e:
                 log.debug(f"[DisplayManager] Error cleaning up chess board widget: {e}")
-        
+
         # Stop clock service
         log.info("[DisplayManager] Stopping clock service...")
         try:
@@ -1828,17 +1931,18 @@ class DisplayManager:
             log.info("[DisplayManager] Clock service stopped")
         except Exception as e:
             log.error(f"[DisplayManager] Error stopping clock service: {e}", exc_info=True)
-        
+
         # Stop analysis service
         log.info("[DisplayManager] Stopping analysis service...")
         try:
             from universalchess.services.analysis import get_analysis_service
+
             analysis_service = get_analysis_service()
             analysis_service.stop()
             log.info("[DisplayManager] Analysis service stopped")
         except Exception as e:
             log.error(f"[DisplayManager] Error stopping analysis service: {e}", exc_info=True)
-        
+
         # Cleanup analysis widget (unsubscribe from state)
         if self.analysis_widget:
             try:
@@ -1853,7 +1957,7 @@ class DisplayManager:
                 log.info("[DisplayManager] Move-list widget cleaned up")
             except Exception as e:
                 log.debug(f"[DisplayManager] Error cleaning up move-list widget: {e}")
-        
+
         # Unsubscribe the hint-coach alert-clear observer so a rebuilt manager
         # does not accumulate stale observers on the game-state singleton.
         try:
@@ -1868,7 +1972,7 @@ class DisplayManager:
                 log.info("[DisplayManager] Game over widget cleaned up")
             except Exception as e:
                 log.debug(f"[DisplayManager] Error cleaning up game over widget: {e}")
-        
+
         # Release analysis engine handle back to registry
         log.info("[DisplayManager] Releasing analysis engine...")
         if self._analysis_engine_handle:
@@ -1880,7 +1984,7 @@ class DisplayManager:
             self._analysis_engine_handle = None
         else:
             log.info("[DisplayManager] No analysis engine to release")
-        
+
         # Clear widgets - skip creating status bar during shutdown
         log.info("[DisplayManager] Clearing widgets...")
         if board.display_manager:
@@ -1891,5 +1995,5 @@ class DisplayManager:
                 log.error(f"[DisplayManager] Error clearing widgets: {e}", exc_info=True)
         else:
             log.info("[DisplayManager] No display manager to clear widgets from")
-        
+
         log.info("[DisplayManager] Cleanup complete")

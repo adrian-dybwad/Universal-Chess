@@ -106,14 +106,28 @@ def make_maskable(source: Image.Image, size: int) -> Image.Image:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE,
-                        help=f"full-bleed source icon (default: {DEFAULT_SOURCE})")
-    parser.add_argument("--output-dir", type=Path, default=None,
-                        help="output directory (default: the source's directory)")
-    parser.add_argument("--sizes", type=int, nargs="+", default=list(DEFAULT_SIZES),
-                        help=f"square output sizes (default: {' '.join(map(str, DEFAULT_SIZES))})")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=DEFAULT_SOURCE,
+        help=f"full-bleed source icon (default: {DEFAULT_SOURCE})",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="output directory (default: the source's directory)",
+    )
+    parser.add_argument(
+        "--sizes",
+        type=int,
+        nargs="+",
+        default=list(DEFAULT_SIZES),
+        help=f"square output sizes (default: {' '.join(map(str, DEFAULT_SIZES))})",
+    )
     args = parser.parse_args()
 
     if not args.source.is_file():

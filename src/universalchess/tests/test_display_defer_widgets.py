@@ -44,6 +44,7 @@ def display_manager_factory():
     ]
     started = [p.start() for p in patches]
     try:
+
         def factory(defer_widgets: bool = False, **kwargs):
             dm = DisplayManager(
                 time_control_spec=TimeControl.sudden_death_minutes(5),

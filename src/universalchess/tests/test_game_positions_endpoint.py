@@ -26,10 +26,10 @@ pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
 pytest.importorskip("chess")
 
-import chess  # noqa: E402
-from PIL import Image  # noqa: E402
+import chess
+from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -38,7 +38,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -136,9 +136,7 @@ def test_positions_standard_game_reports_flag_off(seeded):
     # keeps its unchanged PGN-replay path. Regression: defaulting the flag on would
     # push standard games onto the authoritative path needlessly.
     persist_game, client = seeded
-    game_id = persist_game(
-        chess960=False, start_fen=chess.STARTING_FEN, move_ucis=["e2e4", "e7e5"]
-    )
+    game_id = persist_game(chess960=False, start_fen=chess.STARTING_FEN, move_ucis=["e2e4", "e7e5"])
 
     resp = client.get(f"/api/games/{game_id}/positions")
     assert resp.status_code == 200

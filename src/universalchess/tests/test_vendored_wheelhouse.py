@@ -138,8 +138,7 @@ def _lock_entries() -> dict:
     and ``--hash=`` options.
     """
     assert PINNED_REQUIREMENTS.exists(), (
-        f"{PINNED_REQUIREMENTS} is missing; the package would ship no wheels to "
-        "install from"
+        f"{PINNED_REQUIREMENTS} is missing; the package would ship no wheels to install from"
     )
     text = PINNED_REQUIREMENTS.read_text()
     text = re.sub(r"\\\s*\n", " ", text)
@@ -270,8 +269,7 @@ def test_build_refuses_to_produce_a_package_without_a_wheelhouse():
         "vendored wheelhouse"
     )
     assert re.search(r"requireVendoredWheels\b", text.split("function stage")[1]), (
-        "requireVendoredWheels must be invoked during staging, like "
-        "requireSigningKeyring"
+        "requireVendoredWheels must be invoked during staging, like requireSigningKeyring"
     )
 
 

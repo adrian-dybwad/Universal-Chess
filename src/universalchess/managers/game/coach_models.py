@@ -114,9 +114,9 @@ def clear_cache() -> None:
 
 
 __all__ = [
+    "clear_cache",
     "get_cached_models",
     "get_models_or_fallback",
     "refresh_models",
     "refresh_models_async",
-    "clear_cache",
 ]

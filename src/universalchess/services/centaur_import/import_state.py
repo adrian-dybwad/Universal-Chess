@@ -203,10 +203,12 @@ class ImportStateStore:
             self._state.stage = ImportStage.COMPLETED if success else ImportStage.FAILED
             self._state.active = False
             self._state.message = (
-                "Original Centaur imported successfully" if success
-                else (error or "Import failed")
+                "Original Centaur imported successfully" if success else (error or "Import failed")
             )
-            self._state.result = {"success": success, "error": None if success else (error or "Import failed")}
+            self._state.result = {
+                "success": success,
+                "error": None if success else (error or "Import failed"),
+            }
             self._state.updated_at = now
             self._save_locked()
 
@@ -303,7 +305,7 @@ class ImportStateStore:
         if not self._path.is_file():
             return None
         try:
-            with open(self._path, "r", encoding="utf-8") as f:
+            with open(self._path, encoding="utf-8") as f:
                 data = json.load(f)
             data["stage"] = ImportStage(data["stage"])
             return ImportState(**data)

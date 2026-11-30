@@ -16,16 +16,16 @@ from .hint import HintAssistant, HintConfig, create_hint_assistant
 
 __all__ = [
     # Base classes
-    'Assistant',
-    'AssistantConfig',
-    'Suggestion',
-    'SuggestionType',
+    "Assistant",
+    "AssistantConfig",
+    "Suggestion",
+    "SuggestionType",
     # Hand+Brain assistant
-    'HandBrainAssistant',
-    'HandBrainConfig',
-    'create_hand_brain_assistant',
+    "HandBrainAssistant",
+    "HandBrainConfig",
+    "create_hand_brain_assistant",
     # Hint assistant
-    'HintAssistant',
-    'HintConfig',
-    'create_hint_assistant',
+    "HintAssistant",
+    "HintConfig",
+    "create_hint_assistant",
 ]

@@ -24,7 +24,6 @@ from universalchess.menus.pairing_confirm import (
 
 
 class TestIsPairingAccepted(unittest.TestCase):
-
     def test_only_pair_selection_accepts(self):
         """A deliberate Pair selection is the sole path that authorizes pairing.
 
@@ -45,11 +44,9 @@ class TestIsPairingAccepted(unittest.TestCase):
 
 
 class TestBuildPairingConfirmEntries(unittest.TestCase):
-
     @staticmethod
     def _make_entry(key, label, icon_name, selectable):
-        return {"key": key, "label": label, "icon": icon_name,
-                "selectable": selectable}
+        return {"key": key, "label": label, "icon": icon_name, "selectable": selectable}
 
     def test_numeric_comparison_shows_code_and_two_actions(self):
         """With a passkey the screen shows the code plus Pair/Reject actions.
@@ -60,8 +57,7 @@ class TestBuildPairingConfirmEntries(unittest.TestCase):
         """
         entries = build_pairing_confirm_entries("123 456", self._make_entry)
 
-        self.assertEqual([e["key"] for e in entries],
-                         [INFO_KEY, PAIR_KEY, REJECT_KEY])
+        self.assertEqual([e["key"] for e in entries], [INFO_KEY, PAIR_KEY, REJECT_KEY])
         # The info row is purely informational and must not be selectable, or
         # TICK on it would do nothing yet steal the default highlight.
         self.assertFalse(entries[0]["selectable"])
@@ -77,13 +73,11 @@ class TestBuildPairingConfirmEntries(unittest.TestCase):
         """
         entries = build_pairing_confirm_entries(None, self._make_entry)
 
-        self.assertEqual([e["key"] for e in entries],
-                         [INFO_KEY, PAIR_KEY, REJECT_KEY])
+        self.assertEqual([e["key"] for e in entries], [INFO_KEY, PAIR_KEY, REJECT_KEY])
         self.assertNotIn("None", entries[0]["label"])
 
 
 class TestRunPairingConfirmation(unittest.TestCase):
-
     def test_user_accepts_invokes_accept_with_passkey_forwarded(self):
         """A True confirmation calls accept() exactly once, never reject().
 
@@ -165,7 +159,8 @@ class TestRunPairingConfirmation(unittest.TestCase):
         reject = MagicMock()
 
         run_pairing_confirmation(
-            on_confirm, "001234", accept, reject, MagicMock(), auto_accept=True)
+            on_confirm, "001234", accept, reject, MagicMock(), auto_accept=True
+        )
 
         on_confirm.assert_not_called()
         accept.assert_called_once_with()

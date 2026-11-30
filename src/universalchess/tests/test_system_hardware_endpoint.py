@@ -21,8 +21,8 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
-from universalchess.board.hardware_info import (  # noqa: E402
+import universalchess.db.uri as _uri
+from universalchess.board.hardware_info import (
     DISPLAY_FAILED,
     HEALTH_AFFECTED,
     HardwareInfo,
@@ -35,7 +35,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -69,7 +69,8 @@ def client(monkeypatch):
     configure_for_testing(webapp)
     # The endpoint imports get_hardware_info at call time; patch it on its own
     # module so the same object the endpoint resolves is replaced.
-    import universalchess.board.hardware_info as hardware_info
+    from universalchess.board import hardware_info
+
     monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *a, **k: _SAMPLE_INFO)
     return webapp.app.test_client()
 
@@ -93,7 +94,8 @@ def test_hardware_requires_no_auth(monkeypatch):
     """
     configure_for_testing(webapp)
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
-    import universalchess.board.hardware_info as hardware_info
+    from universalchess.board import hardware_info
+
     monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *a, **k: _SAMPLE_INFO)
     resp = webapp.app.test_client().get("/api/system/hardware")
     assert resp.status_code == 200

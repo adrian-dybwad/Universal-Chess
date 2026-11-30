@@ -63,10 +63,10 @@ def test_small_is_smaller_and_large_is_larger_than_medium():
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        ("Large", "large"),   # case-insensitive (web form / config casing)
+        ("Large", "large"),  # case-insensitive (web form / config casing)
         (" small ", "small"),  # whitespace-tolerant
-        ("", "medium"),        # blank -> default
-        (None, "medium"),      # missing value -> default
+        ("", "medium"),  # blank -> default
+        (None, "medium"),  # missing value -> default
         ("gigantic", "medium"),  # unknown -> default, never raises
     ],
 )

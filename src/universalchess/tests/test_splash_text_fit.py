@@ -98,10 +98,7 @@ def _needed_height(widget):
 def _overflowing_lines(widget):
     """Return the lines that are wider than the column, which would clip."""
     lines = widget.wrap_lines() if widget.fitted_wrap else widget.text.split("\n")
-    return [
-        line for line in lines
-        if line and widget._text_len(line, widget._font) > widget.width
-    ]
+    return [line for line in lines if line and widget._text_len(line, widget._font) > widget.width]
 
 
 @pytest.mark.parametrize("code", LOCALES)
@@ -118,8 +115,7 @@ def test_shutdown_message_never_reaches_the_battery(bundled_fonts, code):
     the drawn message sits below the top of the battery.
     """
     bundle = _bundle(code)
-    splash = _splash(bundle[PRESS_PLAY_KEY], tagline=bundle[TAGLINE_KEY],
-                     show_battery=True)
+    splash = _splash(bundle[PRESS_PLAY_KEY], tagline=bundle[TAGLINE_KEY], show_battery=True)
 
     message_bottom = splash._message_y + splash._text_widget.used_height()
 
@@ -134,8 +130,7 @@ def test_shutdown_message_never_reaches_the_battery(bundled_fonts, code):
     # trading text drawn through the icon for no reading at all.
     stack_bottom = splash._battery_percent_y + SplashScreen.BATTERY_PERCENT_HEIGHT
     assert stack_bottom <= splash.height, (
-        f"{code}: battery stack ends at y={stack_bottom}, past the "
-        f"{splash.height}px panel"
+        f"{code}: battery stack ends at y={stack_bottom}, past the {splash.height}px panel"
     )
 
 
@@ -187,8 +182,7 @@ def test_the_centaur_exit_hint_is_never_truncated(bundled_fonts, code):
         f"{_needed_height(message)}px in a {message.height}px band"
     )
     assert _overflowing_lines(message) == [], (
-        f"{code}: hint lines wider than the {message.width}px column: "
-        f"{_overflowing_lines(message)}"
+        f"{code}: hint lines wider than the {message.width}px column: {_overflowing_lines(message)}"
     )
 
 

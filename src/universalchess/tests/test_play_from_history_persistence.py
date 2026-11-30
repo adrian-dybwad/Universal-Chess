@@ -36,7 +36,7 @@ CUSTOM_START = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, mirroring test_custom_start_persistence's pattern."""
-    import universalchess.db.uri as uri
+    from universalchess.db import uri
 
     monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
 
@@ -96,10 +96,7 @@ def test_transfers_full_history_as_in_progress_game(session):
     assert bool(game.chess960) is False
 
     rows = (
-        session.query(models.GameMove)
-        .filter_by(gameid=game_id)
-        .order_by(models.GameMove.id)
-        .all()
+        session.query(models.GameMove).filter_by(gameid=game_id).order_by(models.GameMove.id).all()
     )
     # Initial-position row (empty move) + one row per transferred move.
     assert [r.move for r in rows] == ["", *moves]
@@ -208,7 +205,4 @@ def test_empty_move_list_returns_none(session):
     Guards the caller contract: Play Game at the start position (ply 0) must fall
     back to the plain position setup, not attempt a zero-move game.
     """
-    assert (
-        create_game_from_moves(session, start_fen=STANDARD, moves_uci=[], game_info={})
-        is None
-    )
+    assert create_game_from_moves(session, start_fen=STANDARD, moves_uci=[], game_info={}) is None

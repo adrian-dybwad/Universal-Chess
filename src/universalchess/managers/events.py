@@ -9,8 +9,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-"""
-Event constants for board and game events.
+"""Event constants for board and game events.
 
 This lightweight module contains only event constants, avoiding heavy imports.
 Use this module when you only need event constants (e.g., in emulators).
@@ -31,12 +30,12 @@ EVENT_PLACE_PIECE = 7
 EVENT_PLAYER_READY = 8
 
 __all__ = [
-    'EVENT_NEW_GAME',
-    'EVENT_BLACK_TURN',
-    'EVENT_WHITE_TURN',
-    'EVENT_REQUEST_DRAW',
-    'EVENT_RESIGN_GAME',
-    'EVENT_LIFT_PIECE',
-    'EVENT_PLACE_PIECE',
-    'EVENT_PLAYER_READY',
+    "EVENT_BLACK_TURN",
+    "EVENT_LIFT_PIECE",
+    "EVENT_NEW_GAME",
+    "EVENT_PLACE_PIECE",
+    "EVENT_PLAYER_READY",
+    "EVENT_REQUEST_DRAW",
+    "EVENT_RESIGN_GAME",
+    "EVENT_WHITE_TURN",
 ]

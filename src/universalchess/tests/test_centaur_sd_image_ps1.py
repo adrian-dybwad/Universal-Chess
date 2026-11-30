@@ -12,15 +12,11 @@ while ``$PWD`` is the user's Downloads folder.
 from pathlib import Path
 
 _SCRIPT = (
-    Path(__file__).resolve().parents[3]
-    / "tools"
-    / "centaur-import"
-    / "make-centaur-image.ps1"
+    Path(__file__).resolve().parents[3] / "tools" / "centaur-import" / "make-centaur-image.ps1"
 )
 
 _RESOLVER = (
-    "$Output = $ExecutionContext.SessionState.Path."
-    "GetUnresolvedProviderPathFromPSPath($Output)"
+    "$Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)"
 )
 
 

@@ -199,9 +199,7 @@ def pump_events(
             break
         if data:
             if not released:
-                _wait_for_release(
-                    release_event, release_timeout_seconds, should_stop, clock_fn
-                )
+                _wait_for_release(release_event, release_timeout_seconds, should_stop, clock_fn)
                 released = True
             try:
                 write_fn(data)
@@ -220,7 +218,7 @@ def pump_events(
                 _safe_call(on_exit)
 
 
-def _log_led_command(command: "LedCommand") -> None:
+def _log_led_command(command: LedCommand) -> None:
     """Log one decoded Centaur LED command at INFO (env-gated diagnostic).
 
     Emits the raw protocol bytes (intensity/speed/repeat and the lit squares) so
@@ -504,6 +502,7 @@ class ThreadedSerialTap:
             for 1s).
         release_event / release_timeout_seconds: Optional first-frame hold for
             translate mode (see :func:`pump_events`). None means no hold.
+
     """
 
     def __init__(

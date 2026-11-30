@@ -44,7 +44,12 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _POSTINST = _REPO_ROOT / "packaging" / "deb-root" / "DEBIAN" / "postinst"
 _CONTROL = _REPO_ROOT / "packaging" / "deb-root" / "DEBIAN" / "control"
 _UNIT = (
-    _REPO_ROOT / "packaging" / "deb-root" / "etc" / "systemd" / "system"
+    _REPO_ROOT
+    / "packaging"
+    / "deb-root"
+    / "etc"
+    / "systemd"
+    / "system"
     / "universal-chess-armhf-cleanup.service"
 )
 
@@ -139,7 +144,9 @@ def helper_env(tmp_path):
 def _run(env):
     proc = subprocess.run(  # noqa: S603 - invokes the pinned helper with no arguments
         ["/bin/sh", str(_HELPER)],
-        env=env, capture_output=True, text=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     log = Path(env["UC_TEST_LOG"])
     calls = log.read_text().splitlines() if log.exists() else []
@@ -450,7 +457,8 @@ class TestPackagingWiring:
         """
         control = _CONTROL.read_text()
         dependency_fields = [
-            line for line in control.splitlines()
+            line
+            for line in control.splitlines()
             if line.startswith(("Depends:", "Recommends:", "Suggests:", "Pre-Depends:"))
         ]
         for line in dependency_fields:
@@ -507,7 +515,4 @@ class TestPackagingWiring:
         postinst = _POSTINST.read_text()
         assert "universal-chess-armhf-cleanup.service" in postinst
         assert "systemctl enable universal-chess-armhf-cleanup.service" in postinst
-        assert (
-            "systemctl start --no-block universal-chess-armhf-cleanup.service"
-            in postinst
-        )
+        assert "systemctl start --no-block universal-chess-armhf-cleanup.service" in postinst

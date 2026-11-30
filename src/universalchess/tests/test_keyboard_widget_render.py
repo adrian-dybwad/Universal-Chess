@@ -17,7 +17,6 @@ so the canvas rendered after the state change is byte-identical to the canvas
 rendered before it. Each test below asserts the rendered canvas changes.
 """
 
-
 from PIL import Image, ImageChops
 
 from universalchess.epaper.keyboard import KeyboardWidget
@@ -36,7 +35,7 @@ def _render(widget) -> Image.Image:
     sprite cache. Testing through draw_on() exercises the actual code path
     where the stale-cache regression occurs.
     """
-    canvas = Image.new('1', DISPLAY_SIZE, 255)
+    canvas = Image.new("1", DISPLAY_SIZE, 255)
     widget.draw_on(canvas, 0, 0)
     return canvas
 
@@ -52,8 +51,7 @@ def _make_widget():
     The update callback is irrelevant to rendering; it only triggers the
     Manager. Rendering correctness is verified directly via draw_on().
     """
-    return KeyboardWidget(update_callback=lambda full, immediate: None,
-                          title="Test", max_length=64)
+    return KeyboardWidget(update_callback=lambda full, immediate: None, title="Test", max_length=64)
 
 
 def test_typing_character_changes_rendered_output(mock_controller):

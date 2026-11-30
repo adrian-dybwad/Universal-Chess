@@ -89,9 +89,7 @@ def test_is_configured_false_when_coaching_disabled():
     # switch: coaching must not run even when the agent is perfectly configured.
     # Regression: dropping the enabled gate would let a fully-configured agent keep
     # coaching on after the user explicitly disabled the coach.
-    assert (
-        CoachConfig(provider="openai", api_key="k", enabled=False).is_configured() is False
-    )
+    assert CoachConfig(provider="openai", api_key="k", enabled=False).is_configured() is False
     # enabled defaults True so a config built merely to inspect an agent (e.g. the
     # Agents tab model listing) is not gated by whether coaching happens to be on.
     assert CoachConfig(provider="openai", api_key="k").is_configured() is True
@@ -102,7 +100,9 @@ def test_custom_agent_requires_base_url():
     # not enough; without a base URL there is nowhere to POST. Regression: treating
     # it as configured would build a request to a bare "/chat/completions".
     assert CoachConfig(provider="custom", api_key="k").is_configured() is False
-    assert CoachConfig(provider="custom", api_key="k", base_url="http://h/v1").is_configured() is True
+    assert (
+        CoachConfig(provider="custom", api_key="k", base_url="http://h/v1").is_configured() is True
+    )
 
 
 def test_resolved_model_falls_back_to_agent_default():
@@ -188,12 +188,8 @@ def test_language_directive_reaches_agent_system_content():
         side_to_move="white",
         language="French",
     )
-    post, calls = _capturing_post(
-        _FakeResponse(200, {"choices": [{"message": {"content": "ok"}}]})
-    )
-    generate_coach_statement(
-        CoachConfig(provider="openai", api_key="k"), request, http_post=post
-    )
+    post, calls = _capturing_post(_FakeResponse(200, {"choices": [{"message": {"content": "ok"}}]}))
+    generate_coach_statement(CoachConfig(provider="openai", api_key="k"), request, http_post=post)
     assert "in French" in calls[0]["json"]["messages"][0]["content"]
 
 
@@ -356,7 +352,9 @@ def test_fallback_models_per_agent():
 def test_list_models_happy_path_delegates_to_agent():
     # A successful list must GET once via the agent and return the filtered, sorted
     # ids so the dropdown reflects the account's usable chat models.
-    response = _FakeResponse(200, {"data": [{"id": "gpt-4o-mini"}, {"id": "tts-1"}, {"id": "gpt-4o"}]})
+    response = _FakeResponse(
+        200, {"data": [{"id": "gpt-4o-mini"}, {"id": "tts-1"}, {"id": "gpt-4o"}]}
+    )
     get, calls = _capturing_get(response)
     config = CoachConfig(provider="openai", api_key="k")
 
@@ -427,8 +425,9 @@ def test_user_prompt_without_facts_omits_the_facts_section():
     # header entirely rather than print an empty "facts" block, while still carrying
     # the grounding instruction. Regression: an empty header would imply "no tactics
     # exist", subtly misleading the model.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white")
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4", side_to_move="white"
+    )
     prompt = build_user_prompt(request)
     assert "Verified facts about the move" not in prompt
     assert "do not assert a pin, fork, check, or capture that is not supported" in prompt
@@ -439,8 +438,9 @@ def test_played_move_prompt_frames_the_move_as_already_played():
     # executed so the coach critiques what happened, and must address the player as
     # the mover. Regression: mislabeling it as a hint would make the coach advise
     # "why to play it" for a move that is already on the board.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white")
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4", side_to_move="white"
+    )
     prompt = build_user_prompt(request)
     assert "Move played: e4" in prompt
     assert "NOT yet played" not in prompt
@@ -453,8 +453,12 @@ def test_opponent_move_prompt_frames_the_move_as_the_opponents():
     # mover. Regression: without is_opponent_move the prompt said "coach the side
     # that just moved", producing remarks like "By playing d6, you solidify..." for
     # a move the opponent -- not the player -- played.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 b - - 0 1", move_text="d6",
-                           side_to_move="black", is_opponent_move=True)
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 b - - 0 1",
+        move_text="d6",
+        side_to_move="black",
+        is_opponent_move=True,
+    )
     prompt = build_user_prompt(request)
     assert "Move played by the opponent: d6" in prompt
     assert "The opponent just played this move, not the player." in prompt
@@ -468,8 +472,12 @@ def test_potential_move_prompt_frames_the_move_as_a_not_yet_played_hint():
     # ask why it would be good, so the coach never critiques it as an executed move.
     # Regression: without the flag the tip prompt said "Move played", making the
     # coach describe the hinted move as if the player had already committed to it.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white", is_potential_move=True)
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1",
+        move_text="e4",
+        side_to_move="white",
+        is_potential_move=True,
+    )
     prompt = build_user_prompt(request)
     assert "Move played:" not in prompt
     assert "NOT yet played" in prompt
@@ -501,8 +509,9 @@ def test_user_prompt_without_candidate_lines_omits_the_alternatives_block():
     # alternatives header entirely rather than print an empty block, matching how
     # the facts section is handled. Regression: an empty header would imply the
     # engine found no alternatives, subtly misleading the model.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white")
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4", side_to_move="white"
+    )
     prompt = build_user_prompt(request)
     assert "Engine's top candidate moves" not in prompt
 
@@ -529,8 +538,9 @@ def test_user_prompt_without_opponent_reply_lines_omits_that_block():
     # With no opponent replies supplied the prompt must omit the header entirely
     # rather than print an empty block. Regression: an empty header would imply the
     # opponent has no replies, misleading the model.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white")
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4", side_to_move="white"
+    )
     prompt = build_user_prompt(request)
     assert "Opponent's strongest replies" not in prompt
 
@@ -556,8 +566,9 @@ def test_user_prompt_includes_authoritative_piece_placement_when_present():
 def test_user_prompt_omits_placement_block_when_absent():
     # With no placement text the block must be omitted entirely rather than printing
     # an empty header, matching the facts/candidate handling.
-    request = CoachRequest(fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4",
-                           side_to_move="white")
+    request = CoachRequest(
+        fen_before="8/8/8/8/8/8/8/8 w - - 0 1", move_text="e4", side_to_move="white"
+    )
     prompt = build_user_prompt(request)
     assert "rely on this for what is on each square" not in prompt
 
@@ -607,9 +618,7 @@ def test_user_prompt_appends_retry_note_when_set():
         retry_note="A previous attempt named a move that is illegal: cxd4.",
     )
     prompt = build_user_prompt(request)
-    assert prompt.rstrip().endswith(
-        "A previous attempt named a move that is illegal: cxd4."
-    )
+    assert prompt.rstrip().endswith("A previous attempt named a move that is illegal: cxd4.")
 
 
 def test_guardrails_require_substance_and_cap_questions():
@@ -617,5 +626,7 @@ def test_guardrails_require_substance_and_cap_questions():
     # concrete observation, addressing the "it only asks questions" complaint. A
     # regression relaxing this would let the Socratic personas return pure questions.
     prompt = coach.build_system_prompt(REQUEST)
-    assert "never reply\nwith only questions" in prompt or "never reply with only questions" in prompt
+    assert (
+        "never reply\nwith only questions" in prompt or "never reply with only questions" in prompt
+    )
     assert "at most one short guiding question" in prompt

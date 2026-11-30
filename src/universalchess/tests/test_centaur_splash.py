@@ -167,8 +167,8 @@ def direct_handoff(monkeypatch):
     calls = []
 
     fake_board = MagicMock()
-    fake_board.display_manager.reacquire_hardware.side_effect = (
-        lambda: calls.append((REACQUIRE, None))
+    fake_board.display_manager.reacquire_hardware.side_effect = lambda: calls.append(
+        (REACQUIRE, None)
     )
     monkeypatch.setattr(board_app, "board", fake_board)
     monkeypatch.setattr(board_app, "SplashScreen", MagicMock())
@@ -187,8 +187,9 @@ def direct_handoff(monkeypatch):
         return True
 
     monkeypatch.setattr(power, "perform_centaur_handoff", _handoff)
-    monkeypatch.setattr(power, "return_to_universal_chess",
-                        lambda **kw: calls.append((RESTART, None)))
+    monkeypatch.setattr(
+        power, "return_to_universal_chess", lambda **kw: calls.append((RESTART, None))
+    )
 
     return calls, fake_board
 
@@ -233,9 +234,7 @@ def test_a_failed_panel_reacquire_still_restarts_the_service(direct_handoff):
     the error propagated, so Universal Chess never comes back after Centaur.
     """
     calls, fake_board = direct_handoff
-    fake_board.display_manager.reacquire_hardware.side_effect = RuntimeError(
-        "SPI busy"
-    )
+    fake_board.display_manager.reacquire_hardware.side_effect = RuntimeError("SPI busy")
 
     with pytest.raises(SystemExit):
         board_app._run_centaur()

@@ -204,14 +204,26 @@ def test_ignore_cruft_filters_only_debug_artifacts(tmp_path):
     miss either over-deletion of app files or leaked debug artifacts.
     """
     names = [
-        "centaur", "engines", "fonts",
-        "core.1234", "core.999", "engine-in.log", "engine-err.log",
-        "_trace", "_dbg_run.sh", "_dbgshim.sh",
+        "centaur",
+        "engines",
+        "fonts",
+        "core.1234",
+        "core.999",
+        "engine-in.log",
+        "engine-err.log",
+        "_trace",
+        "_dbg_run.sh",
+        "_dbgshim.sh",
     ]
     ignored = ignore_cruft(str(tmp_path), names)
     assert ignored == {
-        "core.1234", "core.999", "engine-in.log", "engine-err.log",
-        "_trace", "_dbg_run.sh", "_dbgshim.sh",
+        "core.1234",
+        "core.999",
+        "engine-in.log",
+        "engine-err.log",
+        "_trace",
+        "_dbg_run.sh",
+        "_dbgshim.sh",
     }
 
 
@@ -557,6 +569,7 @@ def test_install_from_image_fails_when_armhf_support_step_fails(tmp_path):
     the error propagates as CentaurImportError so the web layer surfaces it (400)
     and the user retries.
     """
+
     def failing_runtime(_runner):
         raise CentaurImportError("armhf support install failed")
 
@@ -605,6 +618,7 @@ def test_ensure_armhf_support_raises_on_nonzero_exit(tmp_path):
     refreshes apt indexes -- rather than a generic network hint that leaves the
     user with no in-app next step.
     """
+
     def runner(cmd, *a, **k):
         return types.SimpleNamespace(returncode=1)
 
@@ -622,6 +636,7 @@ def test_ensure_armhf_support_raises_when_sudo_missing(tmp_path):
     raw OSError leaking to the client. The same Settings > System copy as the
     apt-failure path is asserted so the two cannot drift into different advice.
     """
+
     def runner(cmd, *a, **k):
         raise FileNotFoundError("sudo")
 
@@ -1220,6 +1235,7 @@ def test_helper_timeout_records_the_limit_it_exceeded(tmp_path, recorded_events)
     exception escapes install_from_image as a bare SubprocessError, so the
     pytest.raises(CentaurImportError) fails before the log is even read.
     """
+
     def runner(cmd, *args, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"], output=b"", stderr=b"")
 
@@ -1243,6 +1259,7 @@ def test_missing_sudo_binary_is_recorded_as_a_start_failure(tmp_path, recorded_e
     OSError escape as an unexpected error) loses the distinction, and the
     OSError-name assertion below fails.
     """
+
     def runner(cmd, *args, **kwargs):
         raise FileNotFoundError(errno.ENOENT, "No such file or directory", "sudo")
 
@@ -1268,6 +1285,7 @@ def test_armhf_helper_failure_records_the_apt_output(recorded_events):
     without the apt line, so the "Unable to locate package" assertion fails
     while the user-facing message is unchanged.
     """
+
     def runner(cmd, *args, **kwargs):
         return types.SimpleNamespace(
             returncode=100,
@@ -1298,6 +1316,7 @@ def test_armhf_helper_timeout_is_recorded(recorded_events):
     exception escapes as SubprocessError instead of CentaurImportError and the
     raises assertion fails.
     """
+
     def runner(cmd, *args, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
 
@@ -1355,6 +1374,7 @@ def test_corrupt_upload_records_the_decompress_failure_with_an_actionable_error(
     propagates as a bare BadGzipFile (this raises-CentaurImportError assertion
     fails) and nothing reaches the event log.
     """
+
     def bad_decompress(src, dst):
         raise gzip.BadGzipFile("Not a gzipped file (b'\\x00\\x00')")
 
@@ -1440,6 +1460,7 @@ def test_full_disk_during_the_copy_records_the_errno_and_free_space(tmp_path, re
     web worker's catch-all (this raises-CentaurImportError assertion fails); with
     the guard but no disk-usage detail, the "free space" assertion fails.
     """
+
     def failing_copytree(src, dst, **kwargs):
         raise OSError(errno.ENOSPC, "No space left on device")
 

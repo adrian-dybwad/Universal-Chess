@@ -48,6 +48,7 @@ def compute_clock_analysis_layout(
 
     Returns:
         The resolved geometry for both widgets.
+
     """
     if compact:
         clock_height = min(compact_clock_height, normal_clock_height)
@@ -77,5 +78,6 @@ def clock_widget_visible(*, timed_mode: bool, show_clock: bool) -> bool:
 
     Returns:
         True when the clock widget should be added visible.
+
     """
     return timed_mode or show_clock

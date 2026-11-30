@@ -21,8 +21,8 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
-from universalchess.board.system_info import (  # noqa: E402
+import universalchess.db.uri as _uri
+from universalchess.board.system_info import (
     DiskSnapshot,
     MemorySnapshot,
     SystemInfo,
@@ -35,12 +35,12 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
 
-GIB = 1024 ** 3
+GIB = 1024**3
 
 _SAMPLE_INFO = SystemInfo(
     hostname="dgt-test",
@@ -59,7 +59,8 @@ def client(monkeypatch):
     # The endpoint does `from universalchess.board.system_info import get_system_info`
     # at call time; patch it on that module so the same object the endpoint imports
     # is replaced, independent of test ordering.
-    import universalchess.board.system_info as system_info
+    from universalchess.board import system_info
+
     monkeypatch.setattr(system_info, "get_system_info", lambda *a, **k: _SAMPLE_INFO)
     return webapp.app.test_client()
 
@@ -83,7 +84,8 @@ def test_stats_requires_no_auth(monkeypatch):
     """
     configure_for_testing(webapp)
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
-    import universalchess.board.system_info as system_info
+    from universalchess.board import system_info
+
     monkeypatch.setattr(system_info, "get_system_info", lambda *a, **k: _SAMPLE_INFO)
     resp = webapp.app.test_client().get("/api/system/stats")
     assert resp.status_code == 200

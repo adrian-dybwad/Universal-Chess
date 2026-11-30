@@ -111,9 +111,7 @@ def write_probe(
     if not root.can_sign_probe(now):
         raise ValueError("legacy root cannot sign a trust-check probe")
     probe_key = generate_private_key()
-    probe = issue_leaf_signed_by(
-        root.certificate, root.signing_key, probe_key, san, now=now
-    )
+    probe = issue_leaf_signed_by(root.certificate, root.signing_key, probe_key, san, now=now)
     key_path = ssl_dir / LEGACY_PROBE_KEY_FILENAME
     cert_path = ssl_dir / LEGACY_PROBE_CERT_FILENAME
     key_path.write_bytes(

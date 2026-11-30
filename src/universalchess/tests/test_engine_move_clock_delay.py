@@ -60,6 +60,7 @@ def _state_with_clock(turn="black"):
 # State: forced active color override (grace window + hand-off)
 # ---------------------------------------------------------------------------
 
+
 def test_grace_period_reports_no_active_side():
     """During the grace delay neither side is the active clock.
 
@@ -184,13 +185,15 @@ def test_forced_and_board_turn_agree_after_transcription():
 # Service: configured delay + opponent-turn hand-off + auto-clear
 # ---------------------------------------------------------------------------
 
-@pytest.fixture()
+
+@pytest.fixture
 def clock_service():
     """A ChessClockService bound to a fresh singleton state and fake game."""
     state = reset_chess_clock()
     game = _fake_game(turn="black", plies=1)
     state.set_game_state(game)
     from universalchess.services.chess_clock import ChessClockService
+
     service = ChessClockService()
     return service, state, game
 
@@ -219,11 +222,11 @@ def test_service_begin_opponent_turn_uses_configured_delay(clock_service):
     state._now_fn = clock
     # Engine (black) to move; human is white.
     service.begin_opponent_turn("white")
-    assert state.active_color is None            # grace
+    assert state.active_color is None  # grace
     clock.now += 1
-    assert state.active_color is None            # still inside 2s grace
+    assert state.active_color is None  # still inside 2s grace
     clock.now += 1
-    assert state.active_color == "white"         # human now counts
+    assert state.active_color == "white"  # human now counts
 
 
 def test_service_notify_move_completed_clears_override_at_handoff(clock_service):
@@ -249,12 +252,13 @@ def test_service_notify_move_completed_clears_override_at_handoff(clock_service)
     # Override cleared: the human then makes their own move (turn back to black).
     game.turn_name = "black"
     game.move_stack = [None, None, None]
-    assert state.active_color == "black"   # engine's clock, not a leaked "white"
+    assert state.active_color == "black"  # engine's clock, not a leaked "white"
 
 
 # ---------------------------------------------------------------------------
 # Settings: engine_move_clock_delay_seconds persistence
 # ---------------------------------------------------------------------------
+
 
 def test_game_settings_default_engine_move_clock_delay_is_one():
     """GameSettings defaults engine_move_clock_delay_seconds to 1.

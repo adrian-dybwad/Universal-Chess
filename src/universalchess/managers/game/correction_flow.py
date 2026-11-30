@@ -8,11 +8,13 @@ make the correction subsystem more testable.
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional
+from collections.abc import Sequence
 
 from universalchess.board.logging import log
 from universalchess.state.chess_game import ChessGameState
 from .starting_position import interpret_physical_start
+
 
 def handle_field_event_in_correction_mode(
     *,
@@ -56,6 +58,7 @@ def handle_field_event_in_correction_mode(
             result), not board catch-up
         allow_matching_continue: When True (remote ply-0 catch-up), matching start
             exits correction instead of resetting
+
     """
     # Small delay to allow sensors to settle after piece placement (sliding pieces).
     is_place = piece_event == 1
@@ -96,9 +99,8 @@ def handle_field_event_in_correction_mode(
         exit_correction_mode_fn()
         return
 
-    if (
-        current_physical_state is not None
-        and ChessGameState.states_match(current_physical_state, expected_state)
+    if current_physical_state is not None and ChessGameState.states_match(
+        current_physical_state, expected_state
     ):
         log.info(
             "[GameManager._handle_field_event_in_correction_mode] Physical board now matches logical board, "
@@ -116,5 +118,3 @@ def handle_field_event_in_correction_mode(
 
 
 __all__ = ["handle_field_event_in_correction_mode"]
-
-

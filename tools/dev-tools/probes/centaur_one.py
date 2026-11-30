@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Minimal Centaur probe (single command + optional notice-triggered poll)
+"""Minimal Centaur probe (single command + optional notice-triggered poll)
 
 Behavior:
   1) Initialize (discover addr1/addr2 via 0x4d 0x4e → 0x93, then 0x87).
@@ -13,6 +12,7 @@ Notes:
   - Short-form bus commands are framed as: [cmd][addr1][addr2][checksum].
   - Exits after the initial expected response times out or arrives; remains running
     only if --listen is provided (to catch notice-triggered polls).
+
 """
 
 import contextlib
@@ -30,7 +30,7 @@ except Exception as e:
 
 
 def hexrow(b: bytes) -> str:
-    return ' '.join(f'{x:02x}' for x in b)
+    return " ".join(f"{x:02x}" for x in b)
 
 
 def checksum(barr: bytes) -> int:
@@ -91,8 +91,8 @@ class PacketReader:
         i = 0
         while i + 3 <= len(self._buf):
             t = self._buf[i]
-            t2 = self._buf[i+1]
-            ln = self._buf[i+2]
+            t2 = self._buf[i + 1]
+            ln = self._buf[i + 2]
             if t2 != 0x00 or ln < 5:
                 i += 1
                 continue
@@ -100,7 +100,7 @@ class PacketReader:
             if end > len(self._buf):
                 break
             pkt = bytes(self._buf[i:end])
-            bad = (checksum(pkt[:-1]) != pkt[-1])
+            bad = checksum(pkt[:-1]) != pkt[-1]
             ts = time.monotonic()
             with self._cv:
                 self.log.append((ts, pkt))
@@ -112,9 +112,11 @@ class PacketReader:
                 else:
                     print(f"raw packet: {hexrow(pkt)}")
                 if pkt and pkt[0] == 0x8E and self._notice_handler is not None:
+
                     def _dispatch(p=pkt):
                         with contextlib.suppress(Exception):
                             self._notice_handler(p)
+
                     threading.Thread(target=_dispatch, daemon=True).start()
             del self._buf[:end]
             i = 0
@@ -138,7 +140,7 @@ def drain_serial(ser: serial.Serial):
         ser.reset_input_buffer()
     except Exception:
         try:
-            n = getattr(ser, 'in_waiting', 0) or 0
+            n = getattr(ser, "in_waiting", 0) or 0
             if n:
                 ser.read(n)
         except Exception:
@@ -170,27 +172,43 @@ def discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0):
 
 
 def build_short(cmd: int, addr1: int, addr2: int) -> bytes:
-    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big'))
+    tosend = bytearray(bytes([cmd]) + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big"))
     tosend.append(checksum(tosend))
     return bytes(tosend)
 
 
 def parse_hex4(s: str) -> Tuple[int, int]:
     s = s.strip().lower()
-    if len(s) != 4 or any(c not in '0123456789abcdef' for c in s):
+    if len(s) != 4 or any(c not in "0123456789abcdef" for c in s):
         raise ValueError("expected 4 hex digits, e.g., 4387 or 8e43")
     return int(s[:2], 16), int(s[2:], 16)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Minimal Centaur probe: one command + optional notice-triggered poll")
+    ap = argparse.ArgumentParser(
+        description="Minimal Centaur probe: one command + optional notice-triggered poll"
+    )
     ap.add_argument("--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0)")
     ap.add_argument("--baud", type=int, default=1000000, help="Baud rate")
-    ap.add_argument("--send", help="HEXHEX: send byte + expected type (e.g., 4387). Optional in --interactive mode")
+    ap.add_argument(
+        "--send",
+        help="HEXHEX: send byte + expected type (e.g., 4387). Optional in --interactive mode",
+    )
     ap.add_argument("--on-notice", help="HEXHEX: unsolicited type + poll byte to send (e.g., 8e43)")
-    ap.add_argument("--timeout", type=float, default=2.0, help="Timeout waiting for expected response")
-    ap.add_argument("--listen", type=float, default=0.0, help="Remain listening this many seconds after initial exchange")
-    ap.add_argument("--interactive", action="store_true", help="Interactive mode: read commands from stdin while printing incoming bytes/packets")
+    ap.add_argument(
+        "--timeout", type=float, default=2.0, help="Timeout waiting for expected response"
+    )
+    ap.add_argument(
+        "--listen",
+        type=float,
+        default=0.0,
+        help="Remain listening this many seconds after initial exchange",
+    )
+    ap.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Interactive mode: read commands from stdin while printing incoming bytes/packets",
+    )
     args = ap.parse_args()
     if not args.interactive and not args.send:
         ap.error("--send is required unless --interactive is provided")
@@ -267,6 +285,7 @@ def main():
                     try:
                         nt, np = parse_hex4(line[3:].strip())
                         notice_type, notice_poll = nt, np
+
                         def on_notice2(_pkt):
                             if _pkt and _pkt[0] == notice_type:
                                 try:
@@ -275,6 +294,7 @@ def main():
                                     ser.write(pkt)
                                 except Exception as e:
                                     print(f"on-notice error: {e}")
+
                         reader.set_notice_handler(on_notice2)
                         print(f"on-notice set: 0x{notice_type:02x} -> send 0x{notice_poll:02x}")
                     except Exception as e:
@@ -307,5 +327,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-

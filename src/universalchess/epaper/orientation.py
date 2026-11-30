@@ -42,9 +42,7 @@ def slot_is_seated(player_type: str) -> bool:
     return (player_type or "").strip().lower() in _SEATED_SLOT_TYPES
 
 
-def seated_human_color(
-    player1_type: str, player1_color: str, player2_type: str
-) -> Optional[str]:
+def seated_human_color(player1_type: str, player1_color: str, player2_type: str) -> Optional[str]:
     """Colour the solo seated player plays, or None if both or neither sit.
 
     Player 1 Color is which colour is at the e-paper. The far slot plays the
@@ -60,9 +58,7 @@ def seated_human_color(
     return "white" if p1_black else "black"
 
 
-def epaper_orientation(
-    player1_color: str, seated_color: Optional[str] = None
-) -> EpaperOrientation:
+def epaper_orientation(player1_color: str, seated_color: Optional[str] = None) -> EpaperOrientation:
     """Diagram and panel turn from Player 1 Color and who is sitting.
 
     ``seated_color`` is the solo human's playing colour (assigned colour on

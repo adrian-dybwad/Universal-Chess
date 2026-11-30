@@ -171,6 +171,7 @@ def resolve_outcome(
     the previous boot's value carries forward: it gates the web UI's display
     tuning card, and letting it drop to False would hide that card from exactly
     the V1 boards the hint optimizes -- the fix breaking the UI by working.
+
     """
     first, second = order if order is not None else DEFAULT_CONTROLLER_ORDER
     hinted = first != CONTROLLER_UC8151D
@@ -183,9 +184,7 @@ def resolve_outcome(
         uc_attempt = alt
     else:
         uc_attempt = None
-    busy_timeout = (
-        uc_attempt.busy_timeout if uc_attempt is not None else prior_busy_timeout
-    )
+    busy_timeout = uc_attempt.busy_timeout if uc_attempt is not None else prior_busy_timeout
 
     if primary.ok:
         return DisplayOutcome(

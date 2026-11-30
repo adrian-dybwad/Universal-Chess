@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import sys
 import threading
-from typing import Callable, Iterable, Optional
+from typing import Callable, Optional
+from collections.abc import Iterable
 
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
@@ -273,7 +274,10 @@ def main(argv: Optional[list] = None) -> int:
     # UC_CENTAUR_PROXY_DEBUG=1 in Centaur's launch env to capture the stream for
     # validating tracker behavior (e.g. takebacks) without code changes.
     debug = os.environ.get("UC_CENTAUR_PROXY_DEBUG", "").strip().lower() in (
-        "1", "true", "on", "yes",
+        "1",
+        "true",
+        "on",
+        "yes",
     )
 
     config = load_proxy_config(Settings.read)

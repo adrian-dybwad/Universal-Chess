@@ -54,8 +54,6 @@ def _catalog():
     return load_catalog()
 
 
-
-
 def _compared_strings(function_name):
     """String literals the function compares against, i.e. the keys it dispatches.
 
@@ -229,8 +227,12 @@ def test_the_main_menu_still_fits_on_one_screen():
     """
     entries = build_menu_entries("main")
     widget = IconMenuWidget(
-        0, STATUS_BAR_HEIGHT, DISPLAY_WIDTH, DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
-        lambda *a, **k: None, entries=entries,
+        0,
+        STATUS_BAR_HEIGHT,
+        DISPLAY_WIDTH,
+        DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
+        lambda *a, **k: None,
+        entries=entries,
     )
 
     assert len(widget._buttons) == len(entries), "the main menu scrolls: a row is off screen"
@@ -247,9 +249,7 @@ def test_the_main_menu_still_fits_on_one_screen():
     assert min(heights.values()) >= widget.min_button_height
     play_height = heights["Universal"]
     assert all(
-        play_height >= 2 * height
-        for key, height in heights.items()
-        if key != "Universal"
+        play_height >= 2 * height for key, height in heights.items() if key != "Universal"
     ), f"PLAY is no longer more than twice the height of every other row: {heights}"
 
 
@@ -267,8 +267,12 @@ def test_play_row_keeps_inset_around_the_logo_and_label():
     """
     entries = build_menu_entries("main")
     widget = IconMenuWidget(
-        0, STATUS_BAR_HEIGHT, DISPLAY_WIDTH, DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
-        lambda *a, **k: None, entries=entries,
+        0,
+        STATUS_BAR_HEIGHT,
+        DISPLAY_WIDTH,
+        DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
+        lambda *a, **k: None,
+        entries=entries,
     )
     play = next(button for button in widget._buttons if button.key == "Universal")
     assert play.border_width == 2

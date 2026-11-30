@@ -83,9 +83,7 @@ def test_tail_is_bounded(manager, tmp_path, monkeypatch):
     How the regression manifests: removing the maxlen bound would retain the whole
     output; this asserts an early line is dropped while late lines are kept.
     """
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager._BUILD_TAIL_LINES", 5
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager._BUILD_TAIL_LINES", 5)
     rc, tail = manager._run_monitored_command(
         "for i in $(seq 1 20); do echo line$i; done",
         tmp_path,
@@ -167,11 +165,11 @@ def test_progress_updater_throttles_and_prefixes(monkeypatch, manager):
         calls.append((msg, stage))
 
     # Freeze the clock so both lines fall inside one throttle window.
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0)
     on_line = manager._make_output_progress_updater(
-        "Zahak", fake_update, download_stage=InstallStage.FETCHING_NETS,
+        "Zahak",
+        fake_update,
+        download_stage=InstallStage.FETCHING_NETS,
     )
     on_line("compiling pkg a")
     on_line("compiling pkg b")  # same window -> throttled away
@@ -183,10 +181,13 @@ def test_progress_updater_throttles_and_prefixes(monkeypatch, manager):
     assert stage == InstallStage.BUILDING
 
 
-@pytest.mark.parametrize("total_is_exact,expected_total", [
-    (True, "of 33"),
-    (False, "of ~16"),
-])
+@pytest.mark.parametrize(
+    "total_is_exact,expected_total",
+    [
+        (True, "of 33"),
+        (False, "of ~16"),
+    ],
+)
 def test_observed_message_marks_a_total_it_had_to_infer(
     monkeypatch, manager, total_is_exact, expected_total
 ):
@@ -207,19 +208,23 @@ def test_observed_message_marks_a_total_it_had_to_infer(
     from universalchess.services.engine_install_state import InstallStage
 
     calls = []
-    monkeypatch.setattr(
-        "universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0
-    )
+    monkeypatch.setattr("universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0)
     on_progress = manager._make_observed_progress_updater(
         "Smallbrain", lambda msg, *a, **k: calls.append(msg)
     )
 
-    on_progress(BuildProgress(
-        observed=True, fraction=0.25, units_finished=3,
-        units_total=33 if total_is_exact else 16,
-        total_is_exact=total_is_exact, current_unit="src/search.cpp",
-        eta_seconds=120, current_unit_seconds=5.0,
-    ))
+    on_progress(
+        BuildProgress(
+            observed=True,
+            fraction=0.25,
+            units_finished=3,
+            units_total=33 if total_is_exact else 16,
+            total_is_exact=total_is_exact,
+            current_unit="src/search.cpp",
+            eta_seconds=120,
+            current_unit_seconds=5.0,
+        )
+    )
 
     assert len(calls) == 1
     assert expected_total in calls[0]

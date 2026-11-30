@@ -9,7 +9,8 @@ Shared by the state layer (chess_game, chess_clock) so the dispatch behaviour is
 consistent everywhere.
 """
 
-from typing import Callable, Iterable
+from typing import Callable
+from collections.abc import Iterable
 
 from universalchess.board.logging import log
 
@@ -24,6 +25,7 @@ def notify_observers(callbacks: Iterable[Callable], *args, context: str = "") ->
         callbacks: The observer callbacks to invoke.
         *args: Positional arguments forwarded to every callback.
         context: Optional label (e.g. the event name) included in failure logs.
+
     """
     for callback in list(callbacks):
         try:

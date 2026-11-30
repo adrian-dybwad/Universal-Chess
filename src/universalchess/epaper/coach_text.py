@@ -48,9 +48,15 @@ class CoachTextWidget(Widget):
     # because the panel's layout is described in terms of it.
     FOOTER_HEIGHT = PagedTextWidget.FOOTER_HEIGHT
 
-    def __init__(self, x: int, y: int, width: int, height: int,  # noqa: PLR0913 - the framework's widget constructor shape (geometry plus refresh callback), with one option
-                 update_callback: Callable[..., object],
-                 text_size: str = DEFAULT_TEXT_SIZE) -> None:
+    def __init__(  # noqa: PLR0913 - the framework's widget constructor shape (geometry plus refresh callback), with one option
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        update_callback: Callable[..., object],
+        text_size: str = DEFAULT_TEXT_SIZE,
+    ) -> None:
         """Initialize the coach-text widget (hidden until a move is selected).
 
         Args:

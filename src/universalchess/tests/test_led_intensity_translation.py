@@ -168,12 +168,15 @@ def test_ledsOff_is_untouched() -> None:
     assert data == bytes([0x00])
 
 
-@pytest.mark.parametrize("method,args", [
-    ("led", (28,)),
-    ("ledArray", ([0, 63],)),
-    ("ledFromTo", (0, 63)),
-    ("ledFlash", ()),
-])
+@pytest.mark.parametrize(
+    "method,args",
+    [
+        ("led", (28,)),
+        ("ledArray", ([0, 63],)),
+        ("ledFromTo", (0, 63)),
+        ("ledFlash", ()),
+    ],
+)
 def test_every_builder_emits_honored_byte_for_all_levels(method: str, args: tuple) -> None:
     """No LED builder ever puts an ignored (>=128) or zero byte on the wire.
 

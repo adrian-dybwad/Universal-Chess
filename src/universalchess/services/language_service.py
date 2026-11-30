@@ -46,7 +46,20 @@ _KEY = "ui_language"
 # ship the full set of UI bundles.
 DEFAULT = "en"
 SUPPORTED = {
-    "en", "es", "zh", "hi", "ar", "fr", "ru", "pt", "de", "ja", "nl", "pl", "it", "tr",
+    "en",
+    "es",
+    "zh",
+    "hi",
+    "ar",
+    "fr",
+    "ru",
+    "pt",
+    "de",
+    "ja",
+    "nl",
+    "pl",
+    "it",
+    "tr",
 }
 
 # Display labels for the selector, in presentation order. Written as endonyms (in
@@ -69,7 +82,20 @@ _LABELS: Dict[str, str] = {
     "tr": "Türkçe",
 }
 _ORDER: List[str] = [
-    "en", "es", "zh", "hi", "ar", "fr", "ru", "pt", "de", "ja", "nl", "pl", "it", "tr",
+    "en",
+    "es",
+    "zh",
+    "hi",
+    "ar",
+    "fr",
+    "ru",
+    "pt",
+    "de",
+    "ja",
+    "nl",
+    "pl",
+    "it",
+    "tr",
 ]
 
 # Plain-English language name for each locale, used to instruct the coach LLM
@@ -150,6 +176,7 @@ def set_language(code: str) -> None:
         ValueError: if ``code`` is not in :data:`SUPPORTED`, so an unknown locale
             is never written (the API turns this into a 400). Validating here
             keeps the persisted value one the renderer and coach can always honour.
+
     """
     if code not in SUPPORTED:
         raise ValueError(f"unsupported language: {code!r}")

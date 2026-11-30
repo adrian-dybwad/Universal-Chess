@@ -194,7 +194,7 @@ class PositionTracker:
 
         return self._reconcile(rejoin, move_objs)
 
-    def apply_terminal_engine_move(self, uci: str) -> Optional["GameUpdate"]:
+    def apply_terminal_engine_move(self, uci: str) -> Optional[GameUpdate]:
         """Commit an engine ``bestmove`` to the mainline, but only if it ends the game.
 
         Centaur issues ``go`` solely to obtain the move for the side to move, then
@@ -251,7 +251,7 @@ class PositionTracker:
         for _ in range(removed):
             self._board.pop()
         del self._history[keep:]
-        del self._mainline_keys[keep + 1:]
+        del self._mainline_keys[keep + 1 :]
 
         added = self._push_all(move_objs[common:])
         return self._build_update(is_new_game=False, added=added, removed=removed)

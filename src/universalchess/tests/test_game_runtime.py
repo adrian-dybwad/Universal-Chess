@@ -54,9 +54,7 @@ def runtime(calls):
 
 
 class TestClose:
-    def test_the_components_are_torn_down_in_the_order_they_require(
-        self, runtime, calls
-    ):
+    def test_the_components_are_torn_down_in_the_order_they_require(self, runtime, calls):
         # The order is a real constraint, not an accident of statement order: the
         # Lichess session holds the started-splash timer and must release it
         # before the display it would draw on goes away, the controller must stop
@@ -97,9 +95,7 @@ class TestClose:
         runtime.close()
 
         for field in dataclasses.fields(GameRuntime):
-            assert getattr(runtime, field.name) == field.default, (
-                f"{field.name} survived teardown"
-            )
+            assert getattr(runtime, field.name) == field.default, f"{field.name} survived teardown"
 
     def test_closing_an_empty_runtime_does_nothing(self, calls):
         # The no-game case: teardown runs after a start that failed before

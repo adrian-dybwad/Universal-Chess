@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Standalone DGT Centaur serial probe
+"""Standalone DGT Centaur serial probe
 
 Purpose:
   - Discover the Centaur board address
@@ -22,6 +21,7 @@ Notes:
     Use flags to include them if desired.
   - During the idle window, move pieces and press keys to observe whether
     any packets arrive without polling.
+
 """
 
 import contextlib
@@ -43,8 +43,9 @@ except Exception as e:
 # Protocol helpers and constants
 # -----------------------------
 
+
 def hexrow(b: bytes) -> str:
-    return ' '.join(f'{x:02x}' for x in b)
+    return " ".join(f"{x:02x}" for x in b)
 
 
 def checksum(barr: bytes) -> int:
@@ -71,7 +72,7 @@ KNOWN_START_TYPES = {0x85, 0xB1, 0xB5, 0xF0, 0x87, 0x93, 0x8E}
 
 # Discovery raw bytes (no addr/checksum framing)
 DGT_DISCOVERY_REQ = b"\x4d\x4e"  # expect 0x93 packet
-DGT_DISCOVERY_ACK = b"\x87"       # expect 0x87 packet with addr1/addr2
+DGT_DISCOVERY_ACK = b"\x87"  # expect 0x87 packet with addr1/addr2
 
 
 # Command spec (standalone copy of the subset used in this probe)
@@ -82,31 +83,26 @@ class CommandSpec:
     expected_resp_type: Optional[int]
     default_data: Optional[bytes] = None
     disruptive: bool = False  # skip unless explicitly enabled
-    full_header: bool = False # if True, cmd is header with 0x00 and length
+    full_header: bool = False  # if True, cmd is header with 0x00 and length
 
 
 PROBE_COMMANDS: List[CommandSpec] = [
     # Snapshot: full header; default data chosen to match length accounting
     CommandSpec("DGT_BUS_SEND_SNAPSHOT", b"\xf0\x00\x07", 0xF0, b"\x7f", False, True),
-
     # Board piece changes: short bus command (no length field)
     CommandSpec("DGT_BUS_SEND_CHANGES", b"\x83", 0x85, None, False, False),
-
     # Button/key polling: short bus command
     CommandSpec("DGT_BUS_POLL_KEYS", b"\x94", 0xB1, None, False, False),
-
     # Battery info: short bus command, response 0xB5
     CommandSpec("DGT_SEND_BATTERY_INFO", b"\x98", 0xB5, None, False, False),
-
     # Sound commands (full headers)
     # Treat sound as fire-and-forget (no guaranteed ack observed on Centaur)
-    CommandSpec("SOUND_GENERAL",    b"\xb1\x00\x08", None, b"\x4c\x08", False, True),
-    CommandSpec("SOUND_FACTORY",    b"\xb1\x00\x08", None, b"\x4c\x40", False, True),
-    CommandSpec("SOUND_POWER_OFF",  b"\xb1\x00\x0a", None, b"\x4c\x08\x48\x08", False, True),
-    CommandSpec("SOUND_POWER_ON",   b"\xb1\x00\x0a", None, b"\x48\x08\x4c\x08", False, True),
-    CommandSpec("SOUND_WRONG",      b"\xb1\x00\x0a", None, b"\x4e\x0c\x48\x10", False, True),
+    CommandSpec("SOUND_GENERAL", b"\xb1\x00\x08", None, b"\x4c\x08", False, True),
+    CommandSpec("SOUND_FACTORY", b"\xb1\x00\x08", None, b"\x4c\x40", False, True),
+    CommandSpec("SOUND_POWER_OFF", b"\xb1\x00\x0a", None, b"\x4c\x08\x48\x08", False, True),
+    CommandSpec("SOUND_POWER_ON", b"\xb1\x00\x0a", None, b"\x48\x08\x4c\x08", False, True),
+    CommandSpec("SOUND_WRONG", b"\xb1\x00\x0a", None, b"\x4e\x0c\x48\x10", False, True),
     CommandSpec("SOUND_WRONG_MOVE", b"\xb1\x00\x08", None, b"\x48\x08", False, True),
-
     # Sleep (disruptive) - requires explicit flag to include
     CommandSpec("DGT_SLEEP", b"\xb2\x00\x07", 0xB1, b"\x0a", True, True),
 ]
@@ -116,9 +112,9 @@ PROBE_COMMANDS: List[CommandSpec] = [
 # Packet reader and parser
 # -----------------------------
 
+
 class PacketReader:
-    """
-    Background reader that accumulates bytes from serial and emits
+    """Background reader that accumulates bytes from serial and emits
     complete packets when checksum/length validate.
 
     Packet format (typical):
@@ -143,8 +139,7 @@ class PacketReader:
         self._notice_handler = None
 
     def set_notice_handler(self, handler):
-        """
-        Set a callable handler(packet_bytes) that will be invoked asynchronously
+        """Set a callable handler(packet_bytes) that will be invoked asynchronously
         whenever a NOTICE (0x8E) framed packet is parsed.
         """
         self._notice_handler = handler
@@ -200,7 +195,7 @@ class PacketReader:
                 break
             pkt = bytes(self._buf[i:total_needed])
             calc = checksum(pkt[:-1])
-            bad_csum = (calc != pkt[-1])
+            bad_csum = calc != pkt[-1]
             # Commit packet (even with bad checksum) to not lose frames like 0x8e
             ts = now_monotonic()
             with self._cv:
@@ -215,9 +210,11 @@ class PacketReader:
                     print(f"raw packet: {hexrow(pkt)}")
                 # If a NOTICE is observed and a handler is set, invoke asynchronously
                 if pkt and pkt[0] == 0x8E and self._notice_handler is not None:
+
                     def _dispatch_notice(p=pkt):
                         with contextlib.suppress(Exception):
                             self._notice_handler(p)
+
                     threading.Thread(target=_dispatch_notice, daemon=True).start()
             # Drop consumed bytes up to total_needed and restart from buffer head
             del self._buf[:total_needed]
@@ -242,9 +239,7 @@ class PacketReader:
                 self._cv.wait(timeout=min(0.1, max(0.0, remaining)))
 
     def wait_for_any_since(self, t0: float, timeout: float) -> Optional[bytes]:
-        """
-        Wait for the first packet whose timestamp is >= t0. Returns the packet bytes or None on timeout.
-        """
+        """Wait for the first packet whose timestamp is >= t0. Returns the packet bytes or None on timeout."""
         deadline = time.time() + timeout
         while True:
             remaining = deadline - time.time()
@@ -263,12 +258,13 @@ class PacketReader:
 # Serial utilities
 # -----------------------------
 
+
 def drain_serial(ser: serial.Serial):
     try:
         ser.reset_input_buffer()
     except Exception:
         try:
-            n = getattr(ser, 'in_waiting', 0) or 0
+            n = getattr(ser, "in_waiting", 0) or 0
             if n:
                 ser.read(n)
         except Exception:
@@ -277,9 +273,10 @@ def drain_serial(ser: serial.Serial):
                 ser.read(8192)
 
 
-def send_discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.0) -> Tuple[int, int]:
-    """
-    Perform robust discovery using two strategies:
+def send_discovery(
+    ser: serial.Serial, reader: PacketReader, timeout: float = 5.0
+) -> Tuple[int, int]:
+    """Perform robust discovery using two strategies:
       Preferred:
         1) send 0x4d 0x4e and wait up to timeout/2 for a 0x93 packet
         2) send 0x87 and wait up to timeout/2 for a 0x87 packet; parse addr1, addr2
@@ -317,9 +314,10 @@ def send_discovery(ser: serial.Serial, reader: PacketReader, timeout: float = 5.
     raise RuntimeError("Discovery failed: no 0x93/0x87 response received")
 
 
-def build_packet(cmd: bytes, addr1: int, addr2: int, data: Optional[bytes], full_header: bool) -> bytes:
-    """
-    Build a complete outbound packet.
+def build_packet(
+    cmd: bytes, addr1: int, addr2: int, data: Optional[bytes], full_header: bool
+) -> bytes:
+    """Build a complete outbound packet.
 
     Two formats are supported:
     - Short bus command: cmd is 1 byte (e.g., 0x83); packet is:
@@ -332,20 +330,25 @@ def build_packet(cmd: bytes, addr1: int, addr2: int, data: Optional[bytes], full
     """
     data = data or b""
     if full_header:
-        tosend = bytearray(cmd + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big') + data)
+        tosend = bytearray(cmd + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big") + data)
         # Fix length field (3rd byte) to include checksum that will be appended
         tosend[2] = len(tosend) + 1
         tosend.append(checksum(tosend))
         return bytes(tosend)
-    else:
-        tosend = bytearray(cmd + addr1.to_bytes(1, 'big') + addr2.to_bytes(1, 'big') + data)
-        tosend.append(checksum(tosend))
-        return bytes(tosend)
+    tosend = bytearray(cmd + addr1.to_bytes(1, "big") + addr2.to_bytes(1, "big") + data)
+    tosend.append(checksum(tosend))
+    return bytes(tosend)
 
 
-def send_and_wait(ser: serial.Serial, reader: PacketReader, spec: CommandSpec, addr1: int, addr2: int, timeout: float) -> Tuple[Optional[bytes], List[bytes]]:
-    """
-    Send a command and wait for its expected response type (if any).
+def send_and_wait(
+    ser: serial.Serial,
+    reader: PacketReader,
+    spec: CommandSpec,
+    addr1: int,
+    addr2: int,
+    timeout: float,
+) -> Tuple[Optional[bytes], List[bytes]]:
+    """Send a command and wait for its expected response type (if any).
     Also capture any extra packets that arrive within 'post' window (handled by caller).
     Returns (matching_packet_payload or None, extras list captured later by caller filtering).
     """
@@ -376,6 +379,7 @@ def send_and_wait(ser: serial.Serial, reader: PacketReader, spec: CommandSpec, a
 # Probe workflows
 # -----------------------------
 
+
 def idle_listen(reader: PacketReader, seconds: float):
     print(f"\n=== Idle listen for {seconds:.1f}s ===")
     t0 = now_monotonic()
@@ -391,7 +395,16 @@ def idle_listen(reader: PacketReader, seconds: float):
         print("no packets observed during idle window")
 
 
-def iterate_commands(ser: serial.Serial, reader: PacketReader, addr1: int, addr2: int, per_cmd_timeout: float, ack_wait: float, post_wait: float, include_disruptive: bool):
+def iterate_commands(
+    ser: serial.Serial,
+    reader: PacketReader,
+    addr1: int,
+    addr2: int,
+    per_cmd_timeout: float,
+    ack_wait: float,
+    post_wait: float,
+    include_disruptive: bool,
+):
     print("\n=== Command Sweep ===")
     # Deterministic order: by command bytes then by name
     cmds = sorted(PROBE_COMMANDS, key=lambda s: (s.cmd, s.name))
@@ -410,14 +423,13 @@ def iterate_commands(ser: serial.Serial, reader: PacketReader, addr1: int, addr2
                 print("resp: (no expected type)")
             elif payload is None:
                 print(f"resp: TIMEOUT (expected type=0x{spec.expected_resp_type:02x})")
+            # If we received a primary packet, label it as EXPECTED/UNEXPECTED
+            elif primaries:
+                pkt = primaries[0]
+                label = "EXPECTED" if pkt[0] == spec.expected_resp_type else "UNEXPECTED"
+                print(f"resp: {label} type=0x{pkt[0]:02x} payload={hexrow(payload)}")
             else:
-                # If we received a primary packet, label it as EXPECTED/UNEXPECTED
-                if primaries:
-                    pkt = primaries[0]
-                    label = "EXPECTED" if pkt[0] == spec.expected_resp_type else "UNEXPECTED"
-                    print(f"resp: {label} type=0x{pkt[0]:02x} payload={hexrow(payload)}")
-                else:
-                    print(f"resp: type=0x{spec.expected_resp_type:02x} payload={hexrow(payload)}")
+                print(f"resp: type=0x{spec.expected_resp_type:02x} payload={hexrow(payload)}")
         except Exception as e:
             print(f"resp: ERROR {e}")
 
@@ -452,7 +464,17 @@ def iterate_commands(ser: serial.Serial, reader: PacketReader, addr1: int, addr2
 
 DISRUPTIVE_CODES = {0x40}  # DGT_SEND_RESET
 
-def iterate_hex_range(ser: serial.Serial, reader: PacketReader, addr1: int, addr2: int, start_code: int, end_code: int, post_wait: float, include_disruptive: bool):
+
+def iterate_hex_range(
+    ser: serial.Serial,
+    reader: PacketReader,
+    addr1: int,
+    addr2: int,
+    start_code: int,
+    end_code: int,
+    post_wait: float,
+    include_disruptive: bool,
+):
     print(f"\n=== Hex Range Sweep 0x{start_code:02x}..0x{end_code:02x} ===")
     for code in range(start_code, end_code + 1):
         if code in DISRUPTIVE_CODES and not include_disruptive:
@@ -502,11 +524,15 @@ def iterate_hex_range(ser: serial.Serial, reader: PacketReader, addr1: int, addr
         else:
             print("no packets observed")
 
+
 # -----------------------------
 # Update-BRD push-listen helper
 # -----------------------------
 
-def send_update_brd_and_listen(ser: serial.Serial, reader: PacketReader, addr1: int, addr2: int, seconds: float):
+
+def send_update_brd_and_listen(
+    ser: serial.Serial, reader: PacketReader, addr1: int, addr2: int, seconds: float
+):
     print("\n=== Send DGT_SEND_UPDATE_BRD (0x44) and listen ===")
     pkt = build_packet(b"\x44", addr1, addr2, b"", False)
     print(f"send: {hexrow(pkt)}")
@@ -516,6 +542,7 @@ def send_update_brd_and_listen(ser: serial.Serial, reader: PacketReader, addr1: 
     except Exception as e:
         print(f"send error: {e}")
         return
+
     # Install a notice handler: on 0x8E, poll once with 0x43
     def on_notice(_pkt):
         try:
@@ -548,19 +575,37 @@ def send_update_brd_and_listen(ser: serial.Serial, reader: PacketReader, addr1: 
     # Remove notice handler
     reader.set_notice_handler(None)
 
+
 # -----------------------------
 # Main
 # -----------------------------
 
+
 def main():
-    ap = argparse.ArgumentParser(description="Standalone DGT Centaur serial probe (no project imports)")
-    ap.add_argument("--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0 or /dev/ttyS0)")
+    ap = argparse.ArgumentParser(
+        description="Standalone DGT Centaur serial probe (no project imports)"
+    )
+    ap.add_argument(
+        "--port", default="/dev/serial0", help="Serial device (e.g., /dev/serial0 or /dev/ttyS0)"
+    )
     ap.add_argument("--baud", type=int, default=1000000, help="Baud rate")
-    ap.add_argument("--idle", type=float, default=10.0, help="Seconds to listen idle before command sweep")
-    ap.add_argument("--timeout", type=float, default=1.5, help="Per-command response timeout (seconds)")
-    ap.add_argument("--ack-wait", type=float, default=0.15, help="Immediate ack capture window (seconds)")
-    ap.add_argument("--post-wait", type=float, default=0.3, help="Post-command extra capture window (seconds)")
-    ap.add_argument("--include-disruptive", action="store_true", help="Include disruptive commands (e.g., reset, sleep)")
+    ap.add_argument(
+        "--idle", type=float, default=10.0, help="Seconds to listen idle before command sweep"
+    )
+    ap.add_argument(
+        "--timeout", type=float, default=1.5, help="Per-command response timeout (seconds)"
+    )
+    ap.add_argument(
+        "--ack-wait", type=float, default=0.15, help="Immediate ack capture window (seconds)"
+    )
+    ap.add_argument(
+        "--post-wait", type=float, default=0.3, help="Post-command extra capture window (seconds)"
+    )
+    ap.add_argument(
+        "--include-disruptive",
+        action="store_true",
+        help="Include disruptive commands (e.g., reset, sleep)",
+    )
     ap.add_argument("--sweep", help="Hex sweep range as 4 hex digits, e.g., 4055 for 0x40..0x55")
     args = ap.parse_args()
 
@@ -580,21 +625,43 @@ def main():
 
         if args.sweep:
             rng = args.sweep.strip().lower()
-            if len(rng) != 4 or any(c not in '0123456789abcdef' for c in rng):
+            if len(rng) != 4 or any(c not in "0123456789abcdef" for c in rng):
                 print(f"Invalid --sweep value '{args.sweep}'. Expected 4 hex digits like 4055.")
             else:
                 start = int(rng[:2], 16)
                 end = int(rng[2:], 16)
                 if start > end:
                     start, end = end, start
-                iterate_hex_range(ser, reader, addr1, addr2, start, end, post_wait=args.post_wait, include_disruptive=args.include_disruptive)
+                iterate_hex_range(
+                    ser,
+                    reader,
+                    addr1,
+                    addr2,
+                    start,
+                    end,
+                    post_wait=args.post_wait,
+                    include_disruptive=args.include_disruptive,
+                )
         else:
-            print("\nReady. Move pieces and press keys during the idle window to test for unsolicited packets.")
+            print(
+                "\nReady. Move pieces and press keys during the idle window to test for unsolicited packets."
+            )
             idle_listen(reader, args.idle)
-            iterate_commands(ser, reader, addr1, addr2, per_cmd_timeout=args.timeout, ack_wait=args.ack_wait, post_wait=args.post_wait, include_disruptive=args.include_disruptive)
+            iterate_commands(
+                ser,
+                reader,
+                addr1,
+                addr2,
+                per_cmd_timeout=args.timeout,
+                ack_wait=args.ack_wait,
+                post_wait=args.post_wait,
+                include_disruptive=args.include_disruptive,
+            )
             # Convenience: give an option to immediately test update-brd push
             with contextlib.suppress(Exception):
-                send_update_brd_and_listen(ser, reader, addr1, addr2, seconds=max(args.post_wait, 1.0))
+                send_update_brd_and_listen(
+                    ser, reader, addr1, addr2, seconds=max(args.post_wait, 1.0)
+                )
         print("\nDone.")
     finally:
         with contextlib.suppress(Exception):
@@ -605,5 +672,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-

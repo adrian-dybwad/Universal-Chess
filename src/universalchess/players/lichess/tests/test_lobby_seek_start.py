@@ -60,9 +60,7 @@ class _FakeConnection:
         ("human", "human", ("human", "lichess")),
     ],
 )
-def test_a_lobby_start_derives_a_human_versus_lichess_pairing(
-    p1_type, p2_type, expected
-):
+def test_a_lobby_start_derives_a_human_versus_lichess_pairing(p1_type, p2_type, expected):
     """Every lobby start runs Human vs Lichess, whatever the slots were.
 
     Why this test exists: a Lichess game needs one slot on each side, and the

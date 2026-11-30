@@ -102,13 +102,12 @@ def _knight_slide_path(origin: int, df: int, dr: int, *, long_first: bool) -> Li
         else:
             walk(2, 0, sr)
             walk(1, sf, 0)
+    elif long_is_file:
+        walk(1, 0, sr)
+        walk(2, sf, 0)
     else:
-        if long_is_file:
-            walk(1, 0, sr)
-            walk(2, sf, 0)
-        else:
-            walk(1, sf, 0)
-            walk(2, 0, sr)
+        walk(1, sf, 0)
+        walk(2, 0, sr)
     return path
 
 
@@ -276,9 +275,7 @@ def test_knight_slide_path_count_is_sixteen():
     cases = _all_knight_slide_cases()
     assert len(cases) == 16
     legal = {
-        m.to_square
-        for m in chess.Board(KNIGHT_FEN).legal_moves
-        if m.from_square == KNIGHT_ORIGIN
+        m.to_square for m in chess.Board(KNIGHT_FEN).legal_moves if m.from_square == KNIGHT_ORIGIN
     }
     for case in cases:
         df, dr, long_first, dest = case.values

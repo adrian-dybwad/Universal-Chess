@@ -95,9 +95,7 @@ def fake_download(monkeypatch):
 def fake_checksums(monkeypatch):
     """Stub the checksum fetch. Returns a dict whose "text" a test can change."""
     served = {"text": f"{_sha256(DEB_BYTES)}  {ASSET_NAME}\n"}
-    monkeypatch.setattr(
-        UpdateService, "_fetch_checksums", lambda self, url: served["text"]
-    )
+    monkeypatch.setattr(UpdateService, "_fetch_checksums", lambda self, url: served["text"])
     return served
 
 

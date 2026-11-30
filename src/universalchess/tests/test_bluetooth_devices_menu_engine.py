@@ -28,8 +28,7 @@ from universalchess.menus.engine import build_rows, dispatch, dispatch_row
 _CATALOG = load_catalog()
 
 
-def _devices_ctx(*, address="AA:AA:AA:AA:AA:AA", name="Keeb", connected=False,
-                 devices=None):
+def _devices_ctx(*, address="AA:AA:AA:AA:AA:AA", name="Keeb", connected=False, devices=None):
     """Board context mirroring main._build_bluetooth_context's device wiring.
 
     The ``bt_device`` store holds the currently-selected device (what the detail
@@ -38,9 +37,11 @@ def _devices_ctx(*, address="AA:AA:AA:AA:AA:AA", name="Keeb", connected=False,
     are recorded so dispatch wiring is observable without the BlueZ side effects.
     """
     state = {"address": address, "name": name, "connected": connected}
-    devs = devices if devices is not None else [
-        {"address": address, "name": name, "connected": connected}
-    ]
+    devs = (
+        devices
+        if devices is not None
+        else [{"address": address, "name": name, "connected": connected}]
+    )
 
     def bt_device_get(key):
         return state[key]
@@ -55,19 +56,27 @@ def _devices_ctx(*, address="AA:AA:AA:AA:AA:AA", name="Keeb", connected=False,
     ctx.register_provider("bluetooth_paired_devices", lambda: paired_device_rows(devs))
     ctx.register_value(
         "bt_device_status",
-        lambda node: f"{state['name']}\n" + ("Connected" if state["connected"] else "Not connected"),
+        lambda node: (
+            f"{state['name']}\n" + ("Connected" if state["connected"] else "Not connected")
+        ),
     )
-    for action in ("bluetooth_device_select", "bluetooth_connect",
-                   "bluetooth_disconnect", "bluetooth_forget",
-                   "bluetooth_remove_pairing", "cancel"):
+    for action in (
+        "bluetooth_device_select",
+        "bluetooth_connect",
+        "bluetooth_disconnect",
+        "bluetooth_forget",
+        "bluetooth_remove_pairing",
+        "cancel",
+    ):
         ctx.register_action(
             action,
-            (lambda a: (lambda arg=None: ctx.calls.append((a, arg)) or None))(action),
+            (lambda a: lambda arg=None: ctx.calls.append((a, arg)) or None)(action),
         )
     return ctx
 
 
 # -- catalog structure -------------------------------------------------------
+
 
 def test_devices_entry_opens_the_provider_backed_list():
     """Devices is a submenu into a provider-backed, item-actioned list.
@@ -104,10 +113,12 @@ def test_paired_device_rows_one_selectable_row_per_device():
     How a regression manifests: rows keyed by name/index would connect/forget the
     wrong device, or duplicate-named devices would collide.
     """
-    rows = paired_device_rows([
-        {"address": "AA:AA:AA:AA:AA:AA", "name": "Keeb", "connected": False},
-        {"address": "BB:BB:BB:BB:BB:BB", "name": "Phone", "connected": True},
-    ])
+    rows = paired_device_rows(
+        [
+            {"address": "AA:AA:AA:AA:AA:AA", "name": "Keeb", "connected": False},
+            {"address": "BB:BB:BB:BB:BB:BB", "name": "Phone", "connected": True},
+        ]
+    )
     assert [r.key for r in rows] == ["AA:AA:AA:AA:AA:AA", "BB:BB:BB:BB:BB:BB"]
     assert [r.label for r in rows] == ["Keeb", "Phone"]
     assert all(r.selectable for r in rows)
@@ -143,6 +154,7 @@ def test_list_row_dispatches_device_select_with_address():
 
 
 # -- detail screen -----------------------------------------------------------
+
 
 def test_detail_offers_connect_when_disconnected():
     """A disconnected device's detail shows Connect (not Disconnect) and Forget,
@@ -197,6 +209,7 @@ def test_detail_actions_dispatch_to_their_handlers():
 
 
 # -- stale-pairing confirm ---------------------------------------------------
+
 
 def test_stale_pairing_confirm_is_a_remove_keep_gate():
     """The auth-failure prompt is a confirm container: Remove vs Keep pairing.

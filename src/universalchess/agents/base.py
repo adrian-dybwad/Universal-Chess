@@ -68,6 +68,7 @@ class AgentConfig:
         model: Model id; falls back to the agent default when empty.
         base_url: Base URL for agents that require one (OpenAI-compatible custom
             endpoints). Ignored by agents with a fixed endpoint.
+
     """
 
     api_key: str = ""
@@ -86,6 +87,7 @@ class AgentSettingField:
         label: Human-readable field label.
         kind: One of :data:`FIELD_SECRET`, :data:`FIELD_MODEL`,
             :data:`FIELD_MODEL_TEXT`, :data:`FIELD_TEXT`.
+
     """
 
     key_base: str
@@ -228,12 +230,12 @@ class Agent:
 
 
 __all__ = [
+    "FIELD_MODEL",
+    "FIELD_MODEL_TEXT",
+    "FIELD_SECRET",
+    "FIELD_TEXT",
     "Agent",
     "AgentConfig",
     "AgentError",
     "AgentSettingField",
-    "FIELD_SECRET",
-    "FIELD_MODEL",
-    "FIELD_MODEL_TEXT",
-    "FIELD_TEXT",
 ]

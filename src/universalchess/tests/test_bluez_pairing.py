@@ -67,13 +67,22 @@ class TestIsKeyboard(unittest.TestCase):
         # just the first.
         assert BluezPairingManager.is_keyboard({"UUIDs": [_HID_UUID]}) is True
         assert BluezPairingManager.is_keyboard({"UUIDs": [_HID_UUID.upper()]}) is True
-        assert BluezPairingManager.is_keyboard({"UUIDs": [
-            "00001800-0000-1000-8000-00805f9b34fb",  # Generic Access
-            _HID_UUID,
-        ]}) is True
+        assert (
+            BluezPairingManager.is_keyboard(
+                {
+                    "UUIDs": [
+                        "00001800-0000-1000-8000-00805f9b34fb",  # Generic Access
+                        _HID_UUID,
+                    ]
+                }
+            )
+            is True
+        )
         # A non-HID service (A2DP sink) must not be misclassified as a keyboard.
-        assert BluezPairingManager.is_keyboard(
-            {"UUIDs": ["0000110b-0000-1000-8000-00805f9b34fb"]}) is False
+        assert (
+            BluezPairingManager.is_keyboard({"UUIDs": ["0000110b-0000-1000-8000-00805f9b34fb"]})
+            is False
+        )
 
     def test_no_signal_is_not_keyboard(self):
         # Regression: a device with no type signal must not appear as a keyboard.
@@ -81,12 +90,13 @@ class TestIsKeyboard(unittest.TestCase):
 
 
 class TestPureHelpers(unittest.TestCase):
-
     def test_device_path(self):
         # Regression: the path must match BlueZ's dev_AA_BB_.. convention
         # (uppercase, colons -> underscores) or Pair/Connect target nothing.
-        assert (BluezPairingManager._device_path("/org/bluez/hci0", "b8:27:eb:67:a8:0e")
-                == "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E")
+        assert (
+            BluezPairingManager._device_path("/org/bluez/hci0", "b8:27:eb:67:a8:0e")
+            == "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E"
+        )
 
     def test_validate_mac(self):
         assert BluezPairingManager._validate_mac_address(ADDRESS) is True
@@ -95,7 +105,6 @@ class TestPureHelpers(unittest.TestCase):
 
 
 class TestDiscoverKeyboards(unittest.TestCase):
-
     def _manager(self):
         manager = BluezPairingManager()
         manager._set_discovery_filter = MagicMock()
@@ -115,17 +124,21 @@ class TestDiscoverKeyboards(unittest.TestCase):
         mock_time.sleep.return_value = None
 
         manager = self._manager()
-        manager._managed_objects = MagicMock(return_value={
-            "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E": {
-                "org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key",
-                                      "Class": 0x2540},
-            },
-            "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
-                "org.bluez.Device1": {"Address": "AA:AA:AA:AA:AA:AA",
-                                      "Name": "Some Mouse", "Class": 0x580},
-            },
-            "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
-        })
+        manager._managed_objects = MagicMock(
+            return_value={
+                "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E": {
+                    "org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key", "Class": 0x2540},
+                },
+                "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
+                    "org.bluez.Device1": {
+                        "Address": "AA:AA:AA:AA:AA:AA",
+                        "Name": "Some Mouse",
+                        "Class": 0x580,
+                    },
+                },
+                "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
+            }
+        )
 
         result = manager.discover_keyboards(timeout=5)
 
@@ -167,8 +180,7 @@ class TestDiscoverKeyboards(unittest.TestCase):
             {"/org/bluez/hci0": {"org.bluez.Adapter1": {}}},
             {
                 "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E": {
-                    "org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key",
-                                          "Class": 0x2540},
+                    "org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key", "Class": 0x2540},
                 },
             },
         ]
@@ -205,8 +217,11 @@ class TestDiscoverKeyboards(unittest.TestCase):
         addr_path = "/org/bluez/hci0/dev_B8_27_EB_67_A8_0E"
         polls = [
             {addr_path: {"org.bluez.Device1": {"Address": ADDRESS, "Class": 0x2540}}},
-            {addr_path: {"org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key",
-                                               "Class": 0x2540}}},
+            {
+                addr_path: {
+                    "org.bluez.Device1": {"Address": ADDRESS, "Name": "WiFi Key", "Class": 0x2540}
+                }
+            },
         ]
         manager._managed_objects = MagicMock(side_effect=polls)
 
@@ -227,7 +242,6 @@ class TestDiscoverKeyboards(unittest.TestCase):
 
 
 class TestPairKeyboard(unittest.TestCase):
-
     def _manager(self, paired=False, device_exists=True):
         manager = BluezPairingManager()
         manager._is_paired = MagicMock(return_value=paired)
@@ -271,8 +285,7 @@ class TestPairKeyboard(unittest.TestCase):
 
         assert manager.pair_keyboard(ADDRESS) is True
         manager._pair.assert_called_once_with(ADDRESS, _KEYBOARD_PAIR_TIMEOUT_SECONDS)
-        manager._connect.assert_called_once_with(
-            ADDRESS, _KEYBOARD_PAIR_TIMEOUT_SECONDS)
+        manager._connect.assert_called_once_with(ADDRESS, _KEYBOARD_PAIR_TIMEOUT_SECONDS)
         # Pinning the value documents intent and catches a drift back toward 30s.
         assert _KEYBOARD_PAIR_TIMEOUT_SECONDS >= 90.0
 
@@ -369,13 +382,12 @@ class TestPairKeyboard(unittest.TestCase):
         "Pairing failed" and skips trust/connect, leaving the keyboard bonded but
         not usable.
         """
+
         class FakeDBusException(Exception):
             def get_dbus_name(self):
                 return "org.freedesktop.DBus.Error.NoReply"
 
-        fake_dbus = SimpleNamespace(
-            exceptions=SimpleNamespace(DBusException=FakeDBusException)
-        )
+        fake_dbus = SimpleNamespace(exceptions=SimpleNamespace(DBusException=FakeDBusException))
         manager = BluezPairingManager()
         device = MagicMock()
         device.Pair.side_effect = FakeDBusException()
@@ -394,13 +406,12 @@ class TestPairKeyboard(unittest.TestCase):
         paired keyboard when BlueZ has no bond, making later trust/connect fail
         in a less clear way.
         """
+
         class FakeDBusException(Exception):
             def get_dbus_name(self):
                 return "org.freedesktop.DBus.Error.NoReply"
 
-        fake_dbus = SimpleNamespace(
-            exceptions=SimpleNamespace(DBusException=FakeDBusException)
-        )
+        fake_dbus = SimpleNamespace(exceptions=SimpleNamespace(DBusException=FakeDBusException))
         manager = BluezPairingManager()
         device = MagicMock()
         device.Pair.side_effect = FakeDBusException()
@@ -435,36 +446,48 @@ class TestListPairedDevices(unittest.TestCase):
         unpaired devices in the "paired devices" screen; dropping the adapter
         prefix filter leaks a second adapter's devices into the list.
         """
-        manager = self._manager({
-            "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
-                "org.bluez.Device1": {"Address": "AA:AA:AA:AA:AA:AA",
-                                      "Name": "Zed Keyboard",
-                                      "Paired": True, "Connected": True},
-            },
-            "/org/bluez/hci0/dev_BB_BB_BB_BB_BB_BB": {
-                "org.bluez.Device1": {"Address": "BB:BB:BB:BB:BB:BB",
-                                      "Name": "Alpha Mouse",
-                                      "Paired": True, "Connected": False},
-            },
-            "/org/bluez/hci0/dev_CC_CC_CC_CC_CC_CC": {
-                "org.bluez.Device1": {"Address": "CC:CC:CC:CC:CC:CC",
-                                      "Name": "Unpaired Phone", "Paired": False},
-            },
-            "/org/bluez/hci1/dev_DD_DD_DD_DD_DD_DD": {
-                "org.bluez.Device1": {"Address": "DD:DD:DD:DD:DD:DD",
-                                      "Name": "Other Adapter", "Paired": True},
-            },
-            "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
-        })
+        manager = self._manager(
+            {
+                "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
+                    "org.bluez.Device1": {
+                        "Address": "AA:AA:AA:AA:AA:AA",
+                        "Name": "Zed Keyboard",
+                        "Paired": True,
+                        "Connected": True,
+                    },
+                },
+                "/org/bluez/hci0/dev_BB_BB_BB_BB_BB_BB": {
+                    "org.bluez.Device1": {
+                        "Address": "BB:BB:BB:BB:BB:BB",
+                        "Name": "Alpha Mouse",
+                        "Paired": True,
+                        "Connected": False,
+                    },
+                },
+                "/org/bluez/hci0/dev_CC_CC_CC_CC_CC_CC": {
+                    "org.bluez.Device1": {
+                        "Address": "CC:CC:CC:CC:CC:CC",
+                        "Name": "Unpaired Phone",
+                        "Paired": False,
+                    },
+                },
+                "/org/bluez/hci1/dev_DD_DD_DD_DD_DD_DD": {
+                    "org.bluez.Device1": {
+                        "Address": "DD:DD:DD:DD:DD:DD",
+                        "Name": "Other Adapter",
+                        "Paired": True,
+                    },
+                },
+                "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
+            }
+        )
 
         devices = manager.list_paired_devices()
 
         # Sorted by name (case-insensitive), so Alpha precedes Zed.
         assert devices == [
-            {"address": "BB:BB:BB:BB:BB:BB", "name": "Alpha Mouse",
-             "connected": False},
-            {"address": "AA:AA:AA:AA:AA:AA", "name": "Zed Keyboard",
-             "connected": True},
+            {"address": "BB:BB:BB:BB:BB:BB", "name": "Alpha Mouse", "connected": False},
+            {"address": "AA:AA:AA:AA:AA:AA", "name": "Zed Keyboard", "connected": True},
         ], f"Filtered/sorted paired list wrong; got {devices}"
 
     def test_name_falls_back_to_alias_then_address(self):
@@ -473,16 +496,20 @@ class TestListPairedDevices(unittest.TestCase):
         Regression manifestation: a nameless paired device would render a
         blank, untappable row if the fallback chain were dropped.
         """
-        manager = self._manager({
-            "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
-                "org.bluez.Device1": {"Address": "AA:AA:AA:AA:AA:AA",
-                                      "Alias": "Aliased KB", "Paired": True},
-            },
-            "/org/bluez/hci0/dev_BB_BB_BB_BB_BB_BB": {
-                "org.bluez.Device1": {"Address": "BB:BB:BB:BB:BB:BB",
-                                      "Paired": True},
-            },
-        })
+        manager = self._manager(
+            {
+                "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
+                    "org.bluez.Device1": {
+                        "Address": "AA:AA:AA:AA:AA:AA",
+                        "Alias": "Aliased KB",
+                        "Paired": True,
+                    },
+                },
+                "/org/bluez/hci0/dev_BB_BB_BB_BB_BB_BB": {
+                    "org.bluez.Device1": {"Address": "BB:BB:BB:BB:BB:BB", "Paired": True},
+                },
+            }
+        )
 
         by_addr = {d["address"]: d for d in manager.list_paired_devices()}
         assert by_addr["AA:AA:AA:AA:AA:AA"]["name"] == "Aliased KB"
@@ -496,12 +523,17 @@ class TestListPairedDevices(unittest.TestCase):
         action off this flag; a missing key must read as "not connected", not
         crash the row build.
         """
-        manager = self._manager({
-            "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
-                "org.bluez.Device1": {"Address": "AA:AA:AA:AA:AA:AA",
-                                      "Name": "KB", "Paired": True},
-            },
-        })
+        manager = self._manager(
+            {
+                "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_AA": {
+                    "org.bluez.Device1": {
+                        "Address": "AA:AA:AA:AA:AA:AA",
+                        "Name": "KB",
+                        "Paired": True,
+                    },
+                },
+            }
+        )
         assert manager.list_paired_devices()[0]["connected"] is False
 
     def test_empty_when_no_paired_devices(self):
@@ -526,16 +558,21 @@ class TestGetAdapterInfo(unittest.TestCase):
         # name (preferred for name). A regression that read the wrong property (or
         # the device tree instead of the adapter) would surface the wrong MAC/name
         # on the card.
-        manager = self._manager({
-            "/org/bluez/hci0": {
-                "org.bluez.Adapter1": {"Address": "B8:27:EB:11:22:33",
-                                       "Alias": "MILLENNIUM CHESS", "Name": "PCS-REVII-081500"},
-            },
-            # A paired device under the adapter must not be mistaken for it.
-            "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF": {
-                "org.bluez.Device1": {"Address": "AA:BB:CC:DD:EE:FF", "Name": "Phone"},
-            },
-        })
+        manager = self._manager(
+            {
+                "/org/bluez/hci0": {
+                    "org.bluez.Adapter1": {
+                        "Address": "B8:27:EB:11:22:33",
+                        "Alias": "MILLENNIUM CHESS",
+                        "Name": "PCS-REVII-081500",
+                    },
+                },
+                # A paired device under the adapter must not be mistaken for it.
+                "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF": {
+                    "org.bluez.Device1": {"Address": "AA:BB:CC:DD:EE:FF", "Name": "Phone"},
+                },
+            }
+        )
         assert manager.get_adapter_info() == {
             "address": "B8:27:EB:11:22:33",
             "name": "MILLENNIUM CHESS",
@@ -545,9 +582,13 @@ class TestGetAdapterInfo(unittest.TestCase):
         # Alias is preferred for name, but a controller without one must still
         # yield a name from the read-only Name property rather than an empty
         # string, so the card never shows a blank Bluetooth identity.
-        manager = self._manager({
-            "/org/bluez/hci0": {"org.bluez.Adapter1": {"Address": "B8:27:EB:11:22:33", "Name": "hci0-name"}},
-        })
+        manager = self._manager(
+            {
+                "/org/bluez/hci0": {
+                    "org.bluez.Adapter1": {"Address": "B8:27:EB:11:22:33", "Name": "hci0-name"}
+                },
+            }
+        )
         assert manager.get_adapter_info() == {
             "address": "B8:27:EB:11:22:33",
             "name": "hci0-name",
@@ -610,13 +651,12 @@ class TestPairedDeviceActions(unittest.TestCase):
         Failure manifestation: a known stale bond would be shown as a generic
         failure, so the user would not be offered the targeted repair action.
         """
+
         class FakeDBusException(Exception):
             def get_dbus_name(self):
                 return "org.bluez.Error.AuthenticationFailed"
 
-        fake_dbus = SimpleNamespace(
-            exceptions=SimpleNamespace(DBusException=FakeDBusException)
-        )
+        fake_dbus = SimpleNamespace(exceptions=SimpleNamespace(DBusException=FakeDBusException))
         manager = BluezPairingManager()
         device = MagicMock()
         device.Connect.side_effect = FakeDBusException()
@@ -635,13 +675,12 @@ class TestPairedDeviceActions(unittest.TestCase):
         while bluetoothd logs Authentication Failed (0x05); missing that active
         signal would hide the stale-pairing repair prompt for WiFi Key.
         """
+
         class FakeDBusException(Exception):
             def get_dbus_name(self):
                 return "org.freedesktop.DBus.Error.NoReply"
 
-        fake_dbus = SimpleNamespace(
-            exceptions=SimpleNamespace(DBusException=FakeDBusException)
-        )
+        fake_dbus = SimpleNamespace(exceptions=SimpleNamespace(DBusException=FakeDBusException))
         manager = BluezPairingManager()
         device = MagicMock()
         device.Connect.side_effect = FakeDBusException()
@@ -677,13 +716,12 @@ class TestPairedDeviceActions(unittest.TestCase):
         Failure manifestation: prompting to remove pairing for range/power/no
         reply errors would discard valid bonds that were not rejected.
         """
+
         class FakeDBusException(Exception):
             def get_dbus_name(self):
                 return "org.freedesktop.DBus.Error.NoReply"
 
-        fake_dbus = SimpleNamespace(
-            exceptions=SimpleNamespace(DBusException=FakeDBusException)
-        )
+        fake_dbus = SimpleNamespace(exceptions=SimpleNamespace(DBusException=FakeDBusException))
         manager = BluezPairingManager()
         device = MagicMock()
         device.Connect.side_effect = FakeDBusException()

@@ -81,8 +81,9 @@ class WaveformProfileRegistryTests(unittest.TestCase):
         # credited origin.
         for profile in wp.all_profiles():
             with self.subTest(key=profile.key):
-                self.assertTrue(profile.source.strip(),
-                                f"profile {profile.key} has no source attribution")
+                self.assertTrue(
+                    profile.source.strip(), f"profile {profile.key} has no source attribution"
+                )
 
     def test_register_luts_are_correct_length_for_each_driver(self):
         # Each driver has a fixed LUT format; a wrong length corrupts the 0x32
@@ -113,8 +114,7 @@ class WaveformProfileRegistryTests(unittest.TestCase):
         meta = wp.profiles_metadata()
         self.assertEqual(len(meta), len(wp.all_profiles()))
         for entry in meta:
-            self.assertEqual(set(entry.keys()),
-                             {"key", "label", "source", "url", "controller"})
+            self.assertEqual(set(entry.keys()), {"key", "label", "source", "url", "controller"})
 
 
 class Uc8151dProfileTests(unittest.TestCase):
@@ -137,15 +137,14 @@ class Uc8151dProfileTests(unittest.TestCase):
         # epd2in9d partial exactly. Regression: a changed phase byte or LUT shape
         # silently alters how every working V2 panel does partial refreshes.
         profile = wp.get_profile("", wp.CONTROLLER_UC8151D)
-        self.assertEqual(profile.key,
-                         wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D])
+        self.assertEqual(profile.key, wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D])
         self.assertEqual(profile.controller, wp.CONTROLLER_UC8151D)
         self.assertEqual(profile.driver, wp.DRIVER_UC8151D)
         wf = profile.uc8151d
         self.assertIsNotNone(wf)
         self.assertEqual(wf.vcom, self.STOCK_VCOM)
         # Stock analog bytes: VCOM_DC 0x12, interval 0x97, PLL 0x3a.
-        self.assertEqual((wf.vcom_dc, wf.interval, wf.pll), (0x12, 0x97, 0x3a))
+        self.assertEqual((wf.vcom_dc, wf.interval, wf.pll), (0x12, 0x97, 0x3A))
 
     def test_i6fd_and_t5d_differ_only_in_phase_and_skip_pll(self):
         # I6FD (faster, phase 0x10) and T5D (longer, phase 0x20) keep the stock
@@ -166,7 +165,7 @@ class Uc8151dProfileTests(unittest.TestCase):
         # say so. Regression: dropping the label hides that this table is unproven.
         profile = wp.get_profile("uc8151d_gdew029m06", wp.CONTROLLER_UC8151D)
         self.assertIn("experimental", profile.label.lower())
-        self.assertEqual(profile.uc8151d.pll, 0x3c)
+        self.assertEqual(profile.uc8151d.pll, 0x3C)
 
     def test_uc8151d_lut_lengths(self):
         # Every UC8151D profile must carry a 44-byte VCOM LUT and four 42-byte
@@ -199,10 +198,12 @@ class Uc8151dProfileTests(unittest.TestCase):
         # profile would feed UC8151D bytes to the SSD1680 driver or vice versa.
         self.assertEqual(
             wp.get_profile("uc8151d_t5d", wp.CONTROLLER_SSD16XX).key,
-            wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_SSD16XX])
+            wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_SSD16XX],
+        )
         self.assertEqual(
             wp.get_profile("gdem029t94", wp.CONTROLLER_UC8151D).key,
-            wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D])
+            wp.DEFAULT_PROFILE_KEY_BY_CONTROLLER[wp.CONTROLLER_UC8151D],
+        )
 
     def test_is_known_profile_respects_controller(self):
         # Web input validation must reject a known key that targets the wrong

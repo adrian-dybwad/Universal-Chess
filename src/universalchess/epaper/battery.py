@@ -1,5 +1,4 @@
-"""
-Battery level indicator widget.
+"""Battery level indicator widget.
 
 Observes SystemState for battery level and charger status.
 """
@@ -11,13 +10,21 @@ try:
     from universalchess.board.logging import log
 except ImportError:
     import logging
+
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_system
 
 
-def render_battery(sprite: Image.Image, x: int, y: int, width: int, height: int,
-                   level: int, charger_connected: bool) -> None:
+def render_battery(
+    sprite: Image.Image,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    level: int,
+    charger_connected: bool,
+) -> None:
     """Draw a battery indicator into ``sprite`` at the given box.
 
     Pure drawing helper shared by :class:`BatteryWidget` (status bar) and the
@@ -33,6 +40,7 @@ def render_battery(sprite: Image.Image, x: int, y: int, width: int, height: int,
         height: Battery box height in pixels.
         level: Battery level on a 0-20 scale.
         charger_connected: When True, overlays the charging lightning bolt.
+
     """
     draw = ImageDraw.Draw(sprite)
 
@@ -73,8 +81,10 @@ def render_battery(sprite: Image.Image, x: int, y: int, width: int, height: int,
         inner_height = inner_bottom - inner_top
 
         def _bolt_point(fx: float, fy: float) -> tuple:
-            return (int(round(inner_left + fx * inner_width)),
-                    int(round(inner_top + fy * inner_height)))
+            return (
+                int(round(inner_left + fx * inner_width)),
+                int(round(inner_top + fy * inner_height)),
+            )
 
         bolt_points = [
             _bolt_point(0.70, 0.00),
@@ -102,51 +112,50 @@ def render_battery(sprite: Image.Image, x: int, y: int, width: int, height: int,
 
 class BatteryWidget(Widget):
     """Battery level indicator using drawn graphics.
-    
+
     Args:
         x: X position
         y: Y position
         width: Widget width in pixels
         height: Widget height in pixels
         update_callback: Callback to trigger display updates. Must not be None.
+
     """
-    
+
     def __init__(self, x: int, y: int, width: int, height: int, update_callback):
         super().__init__(x, y, width, height, update_callback)
         self._state = get_system()
         self._state.on_battery_change(self._on_battery_change)
-    
+
     def _on_battery_change(self) -> None:
         """Called when battery state changes."""
         self.invalidate_and_update()
-    
+
     def start(self) -> None:
         """No-op. Polling is handled by SystemPollingService."""
-        pass
-    
+
     def stop(self) -> None:
         """Unregister from state."""
         self._state.remove_observer(self._on_battery_change)
-    
+
     @property
     def level(self) -> int:
         """Battery level (0-20) from state."""
         level = self._state.battery_level
         return level if level is not None else 10  # Default to ~50%
-    
+
     @property
     def charger_connected(self) -> bool:
         """Charger connection status from state."""
         return self._state.charger_connected
-    
+
     def render(self, sprite: Image.Image) -> None:
         """Render battery indicator with level bars and charging flash icon.
-        
+
         Scales to fit the configured widget width and height.
         Battery body uses most of the width with a terminal nub on the right.
-        
+
         When charging, displays a lightning bolt overlay with XOR effect -
         white over black level bars and black over white background.
         """
-        render_battery(sprite, 0, 0, self.width, self.height,
-                       self.level, self.charger_connected)
+        render_battery(sprite, 0, 0, self.width, self.height, self.level, self.charger_connected)

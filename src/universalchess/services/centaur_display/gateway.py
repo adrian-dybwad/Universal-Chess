@@ -47,11 +47,14 @@ def render_and_signal(render_fn: RenderFn, event: threading.Event) -> RenderFn:
     made it through the gateway; a raising ``render_fn`` must not set the event,
     because that frame did not reach the panel.
     """
+
     def wrapped(frame: Image.Image):
         result = render_fn(frame)
         event.set()
         return result
+
     return wrapped
+
 
 # Default socket path. Lives under the runtime dir; the shim is told the same
 # path via an environment variable at launch.
@@ -70,6 +73,7 @@ class CentaurDisplayGateway:
             writing ``centaur_io_observed.json`` so the Settings card can show
             them after Universal Chess restarts. Observation kinds must not
             reach the framebuffer decoder (kinds 2/3 look like DC-high data).
+
     """
 
     def __init__(
@@ -129,8 +133,11 @@ class CentaurDisplayGateway:
         except OSError:
             log.exception("failed to persist centaur IO observation")
 
-    def serve(self, socket_path: str = DEFAULT_SOCKET_PATH,
-              stop_check: Optional[Callable[[], bool]] = None) -> None:
+    def serve(
+        self,
+        socket_path: str = DEFAULT_SOCKET_PATH,
+        stop_check: Optional[Callable[[], bool]] = None,
+    ) -> None:
         """Bind a unix socket and serve shim connections until stopped.
 
         One connection at a time (centaur is a single panel client). ``stop_check``
@@ -174,8 +181,7 @@ class ThreadedGatewayServer:
     the main path can never leave the process unkillable.
     """
 
-    def __init__(self, gateway: CentaurDisplayGateway,
-                 socket_path: str = DEFAULT_SOCKET_PATH):
+    def __init__(self, gateway: CentaurDisplayGateway, socket_path: str = DEFAULT_SOCKET_PATH):
         self._gateway = gateway
         self._socket_path = socket_path
         self._stop = threading.Event()
@@ -188,8 +194,7 @@ class ThreadedGatewayServer:
         self._stop.clear()
         self._thread = threading.Thread(
             target=self._gateway.serve,
-            kwargs={"socket_path": self._socket_path,
-                    "stop_check": self._stop.is_set},
+            kwargs={"socket_path": self._socket_path, "stop_check": self._stop.is_set},
             name="centaur-display-gateway",
             daemon=True,
         )

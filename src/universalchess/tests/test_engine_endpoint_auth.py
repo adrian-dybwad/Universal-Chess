@@ -28,7 +28,7 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri  # noqa: E402
+import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
@@ -37,7 +37,7 @@ try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
     else:
-        import universalchess.web.app as webapp  # noqa: E402
+        import universalchess.web.app as webapp
 finally:
     Image.open = _orig_image_open
 
@@ -111,8 +111,8 @@ def test_every_engine_post_endpoint_requires_authentication(unauthenticated_clie
         if response.status_code != 401:
             unprotected.append(f"{rule} -> {response.status_code}")
 
-    assert not unprotected, (
-        "engine endpoints answered an unauthenticated POST: " + ", ".join(unprotected)
+    assert not unprotected, "engine endpoints answered an unauthenticated POST: " + ", ".join(
+        unprotected
     )
 
 

@@ -46,7 +46,8 @@ def events(monkeypatch):
     """
     captured = []
     monkeypatch.setattr(
-        engine_bootstrap, "log_event",
+        engine_bootstrap,
+        "log_event",
         lambda category, message, **kwargs: captured.append(
             {"category": category, "message": message, **kwargs}
         ),
@@ -66,7 +67,8 @@ def test_returns_true_and_records_nothing_when_seeding_succeeds(monkeypatch, sto
     """
     config = tmp_path / f"{ENGINE}.uci"
     monkeypatch.setattr(
-        engine_bootstrap.uci_schema, "seed_config",
+        engine_bootstrap.uci_schema,
+        "seed_config",
         lambda name, **kwargs: str(config),
     )
 
@@ -87,7 +89,8 @@ def test_clears_a_stale_failure_after_a_successful_reinstall(monkeypatch, store,
     store.record_failure(ENGINE, phase=PHASE_INITIALIZE, reason_code="incompatible_binary")
     config = tmp_path / f"{ENGINE}.uci"
     monkeypatch.setattr(
-        engine_bootstrap.uci_schema, "seed_config",
+        engine_bootstrap.uci_schema,
+        "seed_config",
         lambda name, **kwargs: str(config),
     )
 
@@ -107,6 +110,7 @@ def test_records_the_probe_reason_and_reports_false(monkeypatch, store):
     "Installed" badge again), or the reason is dropped and the UI can only say
     that something unspecified went wrong.
     """
+
     def failing_seed(name, **kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError(
             "could not launch", reason_code="incompatible_binary", detail="OSError ENOEXEC"
@@ -133,6 +137,7 @@ def test_records_a_generic_reason_when_the_probe_error_carries_none(monkeypatch,
     it, and the resulting ValueError escapes a code path whose whole contract is
     that it never raises.
     """
+
     def failing_seed(name, **kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError("invalid engine name")
 
@@ -154,6 +159,7 @@ def test_never_raises_when_seeding_blows_up_unexpectedly(monkeypatch, store):
     How a regression manifests: OSError propagates and the install endpoint
     reports "Installation failed" for an engine that installed correctly.
     """
+
     def exploding_seed(name, **kwargs):
         raise OSError("disk full")
 
@@ -178,6 +184,7 @@ def test_writes_an_error_event_naming_the_engine_and_the_reason(monkeypatch, sto
     How a regression manifests: nothing is appended, and once the card notice is
     dismissed there is no record of the failure anywhere the user can reach.
     """
+
     def failing_seed(name, **kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError(
             "could not launch", reason_code="incompatible_binary", detail="OSError ENOEXEC"
@@ -208,7 +215,8 @@ def test_writes_no_event_when_initialization_succeeds(monkeypatch, store, events
     """
     config = tmp_path / f"{ENGINE}.uci"
     monkeypatch.setattr(
-        engine_bootstrap.uci_schema, "seed_config",
+        engine_bootstrap.uci_schema,
+        "seed_config",
         lambda name, **kwargs: str(config),
     )
 
@@ -228,6 +236,7 @@ def test_falls_back_to_the_engine_id_when_no_display_name_is_given(monkeypatch, 
     How a regression manifests: the event message reads "None did not start" and
     the log entry is useless.
     """
+
     def failing_seed(name, **kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError("could not launch")
 
@@ -254,7 +263,8 @@ def test_an_unwritable_failure_store_still_leaves_an_event(monkeypatch, tmp_path
 
     unwritable = EngineFailureStore(path=tmp_path / "missing" / "failures.json")
     monkeypatch.setattr(
-        unwritable, "record_failure",
+        unwritable,
+        "record_failure",
         lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError("read-only")),
     )
 
