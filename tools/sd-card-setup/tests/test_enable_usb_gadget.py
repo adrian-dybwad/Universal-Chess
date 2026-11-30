@@ -1045,12 +1045,17 @@ class TestCardIdentity:
         assert cli.main(["--dry-run"], run=_Host()) == 0
 
 
+@pytest.mark.usefixtures("on_macos")
 class TestGuidedHostCheck:
     """Preparing a card now continues into the host check in the same run.
 
     The two phases cannot be merged any earlier than this: the shared interface
     does not exist until the Pi enumerates over USB, which is necessarily after
     the card has been written and physically moved. Waiting is the join.
+
+    The fake host answers the macOS commands, so the platform is pinned to
+    macOS. Without that, the class hangs on Linux: the check polls ``ip`` for
+    the full 300-second wait.
     """
 
     def test_does_not_wait_when_no_terminal_is_attached(self, card, capsys, monkeypatch):

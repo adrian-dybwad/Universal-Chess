@@ -80,11 +80,6 @@ def broken_host(**kwargs) -> FakeHost:
     )
 
 
-@pytest.fixture
-def on_macos(monkeypatch):
-    monkeypatch.setattr(cli.sys, "platform", "darwin")
-
-
 def _check(args, run):
     """Drive the DNS check through the single tool's --check-dns mode.
 

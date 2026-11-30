@@ -11,12 +11,14 @@
 # Pytest: app tests plus any test_*.py under a player plugin
 # (players/<name>/tests/). Coaches, agents, emulators, and other expandable
 # trees stay in the app dump until those packages grow a tests/ folder; add
-# their package path here then.
+# their package path here then. The SD-card setup tool runs on the user's
+# computer rather than the board, but its tests run here too so CI covers them.
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = [
     "src/universalchess/tests",
     "src/universalchess/players",
+    "tools/sd-card-setup/tests",
 ]
 
 # ---------------------------------------------------------------------------

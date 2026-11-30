@@ -10,4 +10,18 @@ depends on it.
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+@pytest.fixture
+def on_macos(monkeypatch):
+    """Run the host check as it runs on macOS, whatever the test host is.
+
+    The host check picks its commands from ``sys.platform``. Tests whose fake
+    host answers the macOS commands (``ifconfig``, ``netstat``) need that choice
+    pinned: on Linux the check runs ``ip`` and ``ss`` instead, which the fake
+    never answers, so the wait for the shared link runs to its full timeout.
+    """
+    monkeypatch.setattr(sys, "platform", "darwin")
