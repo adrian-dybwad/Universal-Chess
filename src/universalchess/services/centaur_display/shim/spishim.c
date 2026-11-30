@@ -805,7 +805,9 @@ static void shim_init(void) {
      * inherit the 32-bit shim path and ld.so logs
      * "wrong ELF class: ELFCLASS32" for every one of them; unsetting here
      * keeps the interposition in *this* process while giving children a
-     * clean environ. */
+     * clean environ. This clears the whole variable, which removes only this
+     * library because the translate launcher (board_app._launch_centaur) sets
+     * LD_PRELOAD to this path alone rather than appending to an inherited one. */
     unsetenv("LD_PRELOAD");
 
     page_size = sysconf(_SC_PAGESIZE);

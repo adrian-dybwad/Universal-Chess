@@ -36,6 +36,11 @@ import pytest
 from universalchess import i18n
 from universalchess.app import board_app
 from universalchess.services.centaur_serial.relay import ThreadedSerialTap
+from universalchess.tests.centaur_translate_fixture import (
+    RESTART,
+    SPLASH,
+    fake_translate_handoff,
+)
 
 
 RETURNING_KEY = "splash.returning"
@@ -43,8 +48,6 @@ RETURNING_KEY = "splash.returning"
 # one direct mode keeps because it has no gesture to offer.
 HOLD_BACK_KEY = "splash.centaur_hold_back"
 LOADING_KEY = "splash.loading"
-SPLASH = "splash"
-RESTART = "restart"
 REACQUIRE = "reacquire"
 
 
@@ -66,48 +69,8 @@ def translate_handoff(monkeypatch):
     Centaur was launched, which is what distinguishes a real return from a
     missing binary.
     """
-    from universalchess.services import power
-    from universalchess.services import centaur_display, centaur_serial
-    from universalchess.services.centaur_display import shim_builder
-
-    calls = []
-    state = {"launched": True}
-
-    monkeypatch.setattr(shim_builder, "ensure_display_shim", lambda: None)
-
-    # The panel manager: a MagicMock satisfies clear_widgets/add_widget and the
-    # promise the splash code waits on, without touching a real driver.
-    fake_board = MagicMock()
-    monkeypatch.setattr(board_app, "board", fake_board)
-    monkeypatch.setattr(board_app, "SplashScreen", MagicMock())
-    monkeypatch.setattr(board_app.time, "sleep", lambda _s: None)
-
-    monkeypatch.setattr(centaur_display, "CentaurDisplayGateway", MagicMock())
-    monkeypatch.setattr(centaur_display, "ThreadedGatewayServer", MagicMock())
-    monkeypatch.setattr(centaur_display, "render_and_signal", MagicMock())
-    monkeypatch.setattr(centaur_serial, "SerialTap", MagicMock())
-    monkeypatch.setattr(centaur_serial, "ThreadedSerialTap", MagicMock())
-
-    def _splash(manager, message, **kwargs):
-        calls.append((SPLASH, message))
-        return True
-
-    monkeypatch.setattr(board_app, "show_fullscreen_splash", _splash)
-    monkeypatch.setattr(board_app, "t", lambda key, **kw: key)
-
-    def _handoff(**kwargs):
-        return state["launched"]
-
-    def _return(**kwargs):
-        calls.append((RESTART, None))
-
-    monkeypatch.setattr(power, "perform_centaur_translate_handoff", _handoff)
-    monkeypatch.setattr(power, "return_to_universal_chess", _return)
-
-    def _set_launched(launched: bool):
-        state["launched"] = launched
-
-    return calls, _set_launched
+    calls, set_launched, _ = fake_translate_handoff(monkeypatch)
+    return calls, set_launched
 
 
 def test_returning_splash_is_painted_before_the_service_restarts(translate_handoff):
