@@ -275,8 +275,6 @@ def dispatchable_after_poll(key, *, completed_down_wait: bool):
 
 __all__ = [
     'SyncCentaur',
-    'DGT_BUS_SEND_CHANGES',
-    'DGT_SEND_BATTERY_INFO',
     'DGT_BUTTON_CODES',
     'command',
     'DGT_BUS_SEND_STATE_RESP',
