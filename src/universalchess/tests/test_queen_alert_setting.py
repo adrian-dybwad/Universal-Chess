@@ -39,7 +39,6 @@ import pytest
 
 from PIL import Image
 
-import universalchess.services.chess_game as svc
 from universalchess.state.alerts import (
     CHECK,
     QUEEN_THREAT,
@@ -47,6 +46,7 @@ from universalchess.state.alerts import (
     resolve_alert,
 )
 from universalchess.state.chess_game import ChessGameState
+from universalchess.tests.chess_game_service_fixture import make_broadcast_service
 
 # White to move, not in check; White's OWN queen d1 is attacked by the black
 # rook d8 down the open d-file. Same position the red-highlight suite uses, so
@@ -335,36 +335,10 @@ class RedHighlightGatingTests(unittest.TestCase):
 # --- Surface 3: web broadcast -----------------------------------------------
 
 
-class _Players:
-    """Minimal players stand-in for the broadcast payload."""
-
-    white_name = "White"
-    black_name = "Black"
-
-
 @pytest.fixture
 def service_env(monkeypatch):
-    """A ChessGameService bound to a fresh, isolated ChessGameState.
-
-    Mirrors the fixture in test_chess_game_service_broadcast: the web boundary is
-    captured and the side channels stubbed so broadcast_state() completes without
-    touching global state or the filesystem.
-    """
-    calls = []
-    monkeypatch.setattr(svc, "broadcast_game_state", lambda **kw: calls.append(kw) or True)
-    monkeypatch.setattr(svc, "get_players_state", lambda: _Players())
-    monkeypatch.setattr(svc, "write_fen_log", lambda fen: None)
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.get_pending_move", lambda: None
-    )
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.set_pending_move", lambda v: None
-    )
-
-    state = ChessGameState()
-    monkeypatch.setattr(svc, "get_game_state", lambda: state)
-    service = svc.ChessGameService()
-    return service, state, calls
+    """A ChessGameService bound to a fresh, isolated ChessGameState."""
+    return make_broadcast_service(monkeypatch)
 
 
 def test_broadcast_reports_queen_alert_by_default(service_env):
