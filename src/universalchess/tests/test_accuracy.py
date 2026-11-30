@@ -7,8 +7,6 @@ subtle part: a strong move by Black drives the White-perspective eval *down*,
 and must be credited to Black rather than scored as a blunder.
 """
 
-import math
-
 import pytest
 
 from universalchess.utils.accuracy import (

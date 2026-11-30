@@ -17,7 +17,7 @@ from typing import Optional, Callable
 
 import chess
 
-from universalchess.board import board, centaur
+from universalchess.board import centaur
 from universalchess.board.logging import log
 from universalchess.i18n import t
 from ..base import Player, PlayerConfig, PlayerState, PlayerType

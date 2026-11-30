@@ -11,7 +11,6 @@ import signal
 import struct
 import argparse
 import time
-from PIL import Image
 
 PROXY_PORT = 8889
 

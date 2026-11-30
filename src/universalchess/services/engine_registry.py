@@ -508,7 +508,6 @@ class EngineRegistry:
         """
         resolved = self._canonicalize_path(engine_path)
         wait_event: Optional[threading.Event] = None
-        should_load = False
         dead_engine: Optional[chess.engine.SimpleEngine] = None
 
         with self._lock:
@@ -545,7 +544,6 @@ class EngineRegistry:
             else:
                 # We're the first - mark as loading
                 self._loading[resolved] = threading.Event()
-                should_load = True
 
         # Reap the evicted dead engine's process outside the lock (best-effort).
         if dead_engine is not None:

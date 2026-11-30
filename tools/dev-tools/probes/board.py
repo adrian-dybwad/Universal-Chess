@@ -18,7 +18,6 @@ Usage examples:
 import argparse
 import sys
 import os
-import time
 
 # Ensure we import the repo package first (not a system-installed copy)
 try:

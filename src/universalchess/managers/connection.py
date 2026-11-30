@@ -11,7 +11,7 @@
 # See LICENSE.md for details.
 
 from universalchess.board.logging import log
-from typing import Callable, Optional, List, Tuple, TYPE_CHECKING
+from typing import Optional, List, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from universalchess.controllers import ControllerManager

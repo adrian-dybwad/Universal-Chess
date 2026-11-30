@@ -32,10 +32,7 @@ import os
 import time
 import threading
 import signal
-import random
-import psutil
 from typing import Any, Dict, Optional, List
-from dataclasses import dataclass, field
 
 # Initialize display FIRST, before board module is imported
 # This allows showing a splash screen while the board initializes
@@ -43,7 +40,6 @@ from universalchess.board.logging import log
 from universalchess.board.wireless_capability import get_wireless_capability
 from universalchess.i18n import t
 from universalchess.epaper import (
-    Manager,
     SplashScreen,
     IconMenuWidget,
     IconMenuEntry,
@@ -52,14 +48,12 @@ from universalchess.epaper import (
 )
 from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
 from universalchess.menus import (
-    _get_player_type_label,
     engine_picker_label,
     _get_players_summary,
     player_summary,
     handle_positions_menu,
     handle_chromecast_menu,
     wifi_status_icon,
-    wifi_signal_icon,
     wifi_network_rows,
     AccountView,
     handle_accounts_menu,
@@ -76,7 +70,6 @@ from universalchess.utils.wifi import (
     get_wifi_password_from_board,
 )
 from universalchess.utils.positions import (
-    parse_position_entry,
     load_positions_config,
 )
 from universalchess.utils.settings_persistence import (
@@ -96,8 +89,6 @@ from universalchess.menus.time_control_presets import preset_label, time_control
 from universalchess.players.settings import (
     PLAYER1_SECTION,
     PLAYER2_SECTION,
-    PlayerSettings,
-    GameSettings,
     AllSettings,
     default_player_name,
 )
@@ -139,7 +130,7 @@ _import_start = _import_time.time()
 try:
     startup_splash.note("splash.bluetooth")
     log.info("[Startup] Importing bluetooth...")
-    import bluetooth
+    import bluetooth  # noqa: F401 - preloaded under the splash; used by rfcomm_server and relay
 
     log.debug(f"[Import timing] bluetooth: {(_import_time.time() - _import_start) * 1000:.0f}ms")
     _import_start = _import_time.time()
@@ -174,7 +165,7 @@ except Exception as e:
     log.error(f"[Startup] Failed to import chess: {e}", exc_info=True)
     raise
 
-import pathlib
+import pathlib  # noqa: F401 - timed startup import step
 
 log.debug(f"[Import timing] pathlib: {(_import_time.time() - _import_start) * 1000:.0f}ms")
 _import_start = _import_time.time()
@@ -182,7 +173,7 @@ _import_start = _import_time.time()
 try:
     startup_splash.note("splash.graphics")
     log.info("[Startup] Importing PIL...")
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont  # noqa: F401 - preloaded under the splash
 
     log.debug(f"[Import timing] PIL: {(_import_time.time() - _import_start) * 1000:.0f}ms")
     _import_start = _import_time.time()
@@ -200,7 +191,6 @@ try:
         ProtocolManager,
         DisplayManager,
         MenuManager,
-        MenuSelection,
         WebCommandInterrupt,
         is_break_result,
         is_play_start,
@@ -1326,7 +1316,6 @@ def _resume_game(game_data: dict) -> bool:
     """
     try:
         import chess
-        from universalchess.managers import EVENT_WHITE_TURN, EVENT_BLACK_TURN
 
         log.info(f"[Resume] Resuming game {game_data['id']}...")
 
@@ -1944,7 +1933,6 @@ def _start_game_mode(
 
     from universalchess.players.lichess import (
         LichessGameMode,
-        lichess_player_from_seek,
     )
     from universalchess.players.lichess.match import (
         LichessSeekError,
@@ -3143,7 +3131,6 @@ def _process_pending_display_profile() -> None:
     requested = _pending.display_profile.take()
     if requested is None:
         return
-    cmd = requested.payload
     manager = board.display_manager
     if manager is None or not manager.initialized:
         return
@@ -3554,7 +3541,6 @@ def _handle_settings(initial_selection: str = None):
                           (used when restoring menu state on startup).
 
     """
-    from universalchess.board import centaur
 
     _session.enter_settings()
     # Record that Settings is on screen so a restart reopens it (the exact

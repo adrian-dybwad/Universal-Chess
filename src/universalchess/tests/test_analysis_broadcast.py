@@ -21,7 +21,6 @@ permanently one ply behind the position on screen.
 """
 
 import chess
-import pytest
 
 from universalchess.services.analysis import (
     MATE_SCORE_CP,

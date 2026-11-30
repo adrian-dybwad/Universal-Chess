@@ -4,7 +4,6 @@ from PIL import Image, ImageDraw, ImageFont
 from datetime import datetime
 from .framework.widget import Widget
 import threading
-import time
 from typing import Optional
 
 from universalchess.resources import get_font

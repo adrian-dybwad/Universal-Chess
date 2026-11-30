@@ -25,17 +25,6 @@ from typing import Optional
 from collections.abc import Iterable, Sequence
 
 from universalchess.board import board
-from universalchess.paths import FEN_LOG, TMP_DIR
-from universalchess.paths import (
-    DEFAULT_START_FEN,
-    get_fen_log_path,
-    get_current_fen,
-    get_current_placement,
-    get_current_turn,
-    get_current_castling,
-    get_current_en_passant,
-    get_current_halfmove_clock,
-)
 from universalchess.board.logging import log
 from universalchess.board.move_indication import find_indicated_moves
 from universalchess.board.piece_events import piece_events_for_move
@@ -48,11 +37,8 @@ from universalchess.players.base import PlayerType
 from .correction_mode import CorrectionMode
 from universalchess.utils.led import LedCallbacks, NOOP_LED_CALLBACKS
 from .deferred_imports import (
-    _get_create_engine,
     _get_linear_sum_assignment,
     _get_models,
-    _get_sessionmaker,
-    _get_sqlalchemy_func,
     _get_sqlalchemy_select,
 )
 from .correction_guidance import provide_correction_guidance
@@ -95,10 +81,6 @@ from universalchess.managers.events import (
     EVENT_NEW_GAME,
     EVENT_BLACK_TURN,
     EVENT_WHITE_TURN,
-    EVENT_REQUEST_DRAW,
-    EVENT_RESIGN_GAME,
-    EVENT_LIFT_PIECE,
-    EVENT_PLACE_PIECE,
 )
 
 # Board constants

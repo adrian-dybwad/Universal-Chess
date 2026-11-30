@@ -15,7 +15,6 @@ is not entered when the sensors still read the opening.
 
 from unittest.mock import MagicMock
 
-import chess
 import pytest
 
 pytest.importorskip("chess")

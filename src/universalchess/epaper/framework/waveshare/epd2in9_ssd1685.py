@@ -101,13 +101,16 @@ def partial_update_pairs():
     )
 
 
+_DEFAULT_PANEL = get_model(PANEL_KEY_T71H)
+
+
 class EPD(SpiPanel):
     """SSD1685 panel. ``width``/``height`` stay 128x296 for the chess UI."""
 
     busy_level = 1
     name = "SSD1685"
 
-    def __init__(self, panel: PanelModel = get_model(PANEL_KEY_T71H)):
+    def __init__(self, panel: PanelModel = _DEFAULT_PANEL):
         super().__init__(panel)
         # The published T71H sequence is black/white, with no red plane and
         # no waveform table: the manufacturer init is the whole recipe.

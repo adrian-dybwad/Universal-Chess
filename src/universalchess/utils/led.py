@@ -20,7 +20,7 @@ Intensity (a logical 1-10 brightness level; higher = brighter):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, List, Optional
+from typing import Callable, List
 
 # Speed constants
 LED_SPEED_SLOW = 2  # Hints, check/threat alerts

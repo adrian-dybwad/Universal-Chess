@@ -18,7 +18,6 @@ exercised directly.
 """
 
 import configparser
-import os
 
 import pytest
 

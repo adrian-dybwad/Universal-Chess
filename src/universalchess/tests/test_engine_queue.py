@@ -5,15 +5,10 @@ Does not test actual installation (that requires hardware/network).
 """
 
 import pytest
-import threading
-import time
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from universalchess.managers.engine_manager import (
     EngineManager,
-    InstallStatus,
-    QueuedEngine,
-    ENGINES,
 )
 
 

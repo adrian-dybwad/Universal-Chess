@@ -10,7 +10,6 @@ Why these tests exist:
   handler can't race on rollover. These tests guard all three properties.
 """
 
-import importlib
 import logging
 
 import universalchess.board.logging as board_logging

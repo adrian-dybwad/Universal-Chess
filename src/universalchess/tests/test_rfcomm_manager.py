@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import patch, MagicMock
 import subprocess
-import threading
-import time
 
 
 class TestRfcommManager(unittest.TestCase):

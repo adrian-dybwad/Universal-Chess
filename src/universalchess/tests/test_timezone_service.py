@@ -8,7 +8,6 @@ root, and Settings persistence is patched so the tests don't touch ``/opt``.
 Each test states the regression it guards and how it would surface.
 """
 
-import subprocess
 from types import SimpleNamespace
 
 import pytest

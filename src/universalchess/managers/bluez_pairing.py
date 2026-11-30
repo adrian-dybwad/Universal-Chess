@@ -53,7 +53,7 @@ package.
 import re
 import subprocess  # nosec B404 - fixed, trusted argv list (journalctl); no shell, no user input
 import time
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List
 
 from universalchess.board.logging import log
 

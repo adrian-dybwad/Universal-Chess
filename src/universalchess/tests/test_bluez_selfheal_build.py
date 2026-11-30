@@ -18,7 +18,6 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
 
 _HELPER = Path(__file__).resolve().parents[1] / "scripts" / "bluez-selfheal"
 

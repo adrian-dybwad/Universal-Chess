@@ -4,8 +4,6 @@ Provides functions to query and modify sound settings for different
 event types. Settings are stored in the centaur.ini configuration file.
 """
 
-from typing import Optional
-
 try:
     from universalchess.board.logging import log
 except ImportError:
@@ -42,7 +40,7 @@ def get_sound_settings() -> dict:
 
     if Settings is None:
         # Return defaults if Settings not available
-        for key, (section, option, default) in SOUND_SETTINGS.items():
+        for key, (_section, _option, default) in SOUND_SETTINGS.items():
             settings[key] = default == "on"
         return settings
 

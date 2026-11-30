@@ -23,7 +23,6 @@ These tests pin the two mechanisms that close that gap:
 
 import stat
 
-import pytest
 
 from universalchess import paths
 from universalchess.managers.engine_manager import EngineManager, ENGINES

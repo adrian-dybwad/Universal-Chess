@@ -36,7 +36,6 @@ finally:
     Image.open = _orig_image_open
 
 from universalchess.board.settings import Settings  # noqa: E402
-from universalchess.services import account_store  # noqa: E402
 from universalchess.services.account_store import ResolvedIdentity  # noqa: E402
 
 

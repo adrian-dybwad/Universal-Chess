@@ -17,7 +17,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_system
-from universalchess.state.system import WIFI_DISABLED, WIFI_DISCONNECTED, WIFI_CONNECTED
+from universalchess.state.system import WIFI_DISABLED, WIFI_CONNECTED
 
 
 class WiFiStatusWidget(Widget):

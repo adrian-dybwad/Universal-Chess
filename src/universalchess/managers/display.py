@@ -17,7 +17,6 @@ Responsibilities:
 
 import threading
 import time
-import pathlib
 import chess
 import chess.engine
 

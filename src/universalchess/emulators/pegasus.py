@@ -447,8 +447,6 @@ class Pegasus:
                                     # Not a valid command, continue looking backwards
                                     continue
 
-                                packet_length = int(candidate_length)
-
                                 # Payload is everything between length and terminator
                                 payload_start = i + 1
                                 payload_end = terminator_pos

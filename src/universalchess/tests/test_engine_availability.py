@@ -16,7 +16,6 @@ engines are available only when their binary is present - so the board and web
 can never drift apart again.
 """
 
-import os
 import stat
 
 from universalchess import paths

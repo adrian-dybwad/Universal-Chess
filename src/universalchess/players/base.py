@@ -214,7 +214,7 @@ class Player(ABC):
         """
         return False
 
-    def bind_remote_session(
+    def bind_remote_session(  # noqa: B027 - optional hook, a no-op unless overridden
         self,
         *,
         clock_callback: Optional[Callable[[int, int], None]] = None,
@@ -229,14 +229,14 @@ class Player(ABC):
         need to name a provider.
         """
 
-    def abort_remote_game(self) -> None:
+    def abort_remote_game(self) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Abort an attached remote game if this player owns one.
 
         No-op on local players. Used from the in-game abort menu while abort
         is still legal on the server (early in the game).
         """
 
-    def leave_remote_game(self) -> None:
+    def leave_remote_game(self) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Detach from an attached remote game.
 
         No-op on local players. Timed games abort if still allowed, otherwise
@@ -255,7 +255,7 @@ class Player(ABC):
         """
         return False
 
-    def bind_board_cues(
+    def bind_board_cues(  # noqa: B027 - optional hook, a no-op unless overridden
         self,
         *,
         brain_hint: Optional[Callable] = None,
@@ -645,7 +645,7 @@ class Player(ABC):
             log.warning(f"[Player] {self.name}: no move callback set, cannot submit move")
         return True
 
-    def indicate_move(self, move: chess.Move) -> None:
+    def indicate_move(self, move: chess.Move) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Take ``move`` as the move this side wants transcribed on the board.
 
         No-op for players that decide or compute their own moves. A seat played
@@ -678,7 +678,7 @@ class Player(ABC):
     # Optional Methods - May be overridden by subclasses
     # =========================================================================
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, board: chess.Board) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that a takeback occurred.
 
         Called when a move is taken back. Not all players support
@@ -689,7 +689,7 @@ class Player(ABC):
 
         """
 
-    def on_resign(self, color: chess.Color) -> None:
+    def on_resign(self, color: chess.Color) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that a player resigned.
 
         Args:
@@ -697,7 +697,7 @@ class Player(ABC):
 
         """
 
-    def on_draw_offer(self) -> None:
+    def on_draw_offer(self) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that a draw was offered.
 
         For online players, this sends the draw offer. Default
@@ -724,7 +724,7 @@ class Player(ABC):
         """
         return True
 
-    def on_correction_mode_exit(self) -> None:
+    def on_correction_mode_exit(self) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that correction mode has exited.
 
         Called when the physical board has been corrected to match the

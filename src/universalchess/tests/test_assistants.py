@@ -17,9 +17,7 @@ Test Approach:
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch, MagicMock, PropertyMock
-import threading
-import time
+from unittest.mock import MagicMock
 
 
 class TestAssistantConfig(unittest.TestCase):

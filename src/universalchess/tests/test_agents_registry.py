@@ -137,7 +137,7 @@ def test_get_agent_returns_none_for_unknown_or_blank():
 def test_list_agents_sorted_by_name_with_field_info():
     # The settings UIs render cards from list_agents(); it must be sorted by name and
     # carry each agent's field schema so no provider names are hardcoded in the UI.
-    infos = registry.discover_agents(include_user=False)
+    registry.discover_agents(include_user=False)
     ordered = registry.list_agents()  # uses the cached full registry
     names = [i["name"] for i in ordered]
     assert names == sorted(names)

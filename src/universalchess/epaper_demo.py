@@ -263,7 +263,6 @@ class EPaperDemo:
 
             # Set running flag and keep running to update widgets
             self.running = True
-            last_update = time.time()
             self.last_fen_update = time.time()
             self.last_mode_change = time.time()
 

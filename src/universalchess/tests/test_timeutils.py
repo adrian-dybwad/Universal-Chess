@@ -9,7 +9,6 @@ lives, so they are tested directly.
 
 from datetime import datetime, timezone, timedelta
 
-import pytest
 
 from universalchess.utils.timeutils import to_utc_iso, utcnow_iso, utcnow_naive
 

@@ -17,8 +17,6 @@ signal. Importing GameAnalysisWidget here (or requiring analysis_state) would
 mean the list is still coupled to analysis and disappears when analysis is off.
 """
 
-from unittest.mock import MagicMock
-
 from PIL import Image
 
 from universalchess.epaper.move_list import MoveListWidget

@@ -16,9 +16,7 @@ import pytest
 
 from universalchess.board.settings import Settings
 from universalchess.menus.catalog import load_catalog
-from universalchess.services import account_store
 from universalchess.services.account_store import (
-    Account,
     ResolvedIdentity,
     add_account,
     default_account,

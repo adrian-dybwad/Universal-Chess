@@ -105,7 +105,6 @@ class PacketReader:
     def _scan(self):
         i = 0
         while i + 3 <= len(self._buf):
-            t = self._buf[i]
             len_hi = self._buf[i + 1]
             len_lo = self._buf[i + 2]
             # Length is 14-bit: (hi << 7) | lo

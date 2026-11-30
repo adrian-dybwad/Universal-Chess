@@ -24,10 +24,10 @@ from universalchess.menus.accounts_menu import (
     choose_account_type,
     confirm_delete_account,
     handle_accounts_menu,
-    mask_token,
     parse_account_row_key,
     run_add_account_flow,
 )
+from universalchess.utils.token_display import mask_token
 
 
 TOKEN = "lip_secrettoken1234"

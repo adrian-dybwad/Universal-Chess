@@ -34,7 +34,7 @@ from typing import Optional, List, Tuple
 
 try:
     import serial  # pyserial
-except Exception as e:
+except Exception:
     print("pyserial is required. pip install pyserial")
     raise
 
@@ -183,7 +183,6 @@ class PacketReader:
         while i < len(self._buf):
             if i + 3 > len(self._buf):
                 break
-            t = self._buf[i]
             type2 = self._buf[i + 1]
             pkt_len = self._buf[i + 2]
             # Require 0x00 in second position and plausible length
@@ -232,7 +231,7 @@ class PacketReader:
                 return None
             with self._cv:
                 # Drain any matching from inbox
-                for idx, (ts, pkt) in enumerate(self._inbox):
+                for idx, (_ts, pkt) in enumerate(self._inbox):
                     if pkt and pkt[0] == type_byte:
                         self._inbox.pop(idx)
                         return pkt

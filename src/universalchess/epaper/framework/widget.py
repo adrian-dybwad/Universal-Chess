@@ -1,6 +1,5 @@
 """Base widget class for ePaper display."""
 
-from abc import ABC
 from PIL import Image, ImageChops
 from typing import Optional, TYPE_CHECKING, Callable
 
@@ -56,7 +55,7 @@ def _generate_dither_pattern(shade: int) -> list:
 DITHER_PATTERNS = {shade: _generate_dither_pattern(shade) for shade in range(17)}
 
 
-class Widget(ABC):
+class Widget:
     """Base class for all display widgets."""
 
     # Class-level flag indicating if this widget type is modal.

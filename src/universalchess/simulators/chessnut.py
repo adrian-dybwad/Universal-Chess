@@ -35,7 +35,6 @@ import sys
 import logging
 import signal
 import time
-import os
 import dbus
 import dbus.service
 import dbus.mainloop.glib
@@ -1027,7 +1026,7 @@ Examples:
     setup_adapter(bus, adapter_path, device_name)
 
     # Register agent
-    agent = register_agent(bus)
+    _agent = register_agent(bus)
 
     # Create application
     app = Application(bus)

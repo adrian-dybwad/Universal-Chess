@@ -24,7 +24,7 @@ from pathlib import Path
 
 import universalchess
 from universalchess.menus.catalog.loader import load_catalog
-from universalchess.tests.app_source import BOARD_APP_PY, function_node
+from universalchess.tests.app_source import function_node
 
 CATALOG_JSON = Path(universalchess.__file__).resolve().parent / "menus" / "catalog" / "menu.json"
 

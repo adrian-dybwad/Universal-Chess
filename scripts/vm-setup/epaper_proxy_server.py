@@ -10,7 +10,6 @@ import sys
 import signal
 import struct
 from PIL import Image
-import io
 
 # Import ePaper service from DGTCentaurMods
 sys.path.insert(0, "/opt/universalchess")

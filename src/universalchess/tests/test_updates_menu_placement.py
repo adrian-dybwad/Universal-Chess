@@ -20,13 +20,11 @@ and reading it with ``ast`` states it directly.
 """
 
 import ast
-from pathlib import Path
 
-import universalchess
 from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import build_rows, dispatch, resolve_icon
-from universalchess.tests.app_source import BOARD_APP_PY, function_node
+from universalchess.tests.app_source import function_node
 
 
 UPDATES_NODE = "system.updates"

@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from itertools import combinations_with_replacement, product
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 from collections.abc import Iterable, Mapping
 
 from universalchess.paths import SYZYGY_DIR

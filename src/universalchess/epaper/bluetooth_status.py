@@ -18,7 +18,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.state import get_system
-from universalchess.state.system import BT_DISABLED, BT_DISCONNECTED, BT_CONNECTED
+from universalchess.state.system import BT_DISABLED, BT_CONNECTED
 from universalchess.paths import BT_ADMIN
 
 

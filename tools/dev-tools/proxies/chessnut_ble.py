@@ -17,7 +17,6 @@ import asyncio
 import argparse
 import sys
 import logging
-import time
 from typing import Optional
 
 try:
@@ -28,7 +27,7 @@ except ImportError:
 
 try:
     import objc
-    from Foundation import NSObject, NSRunLoop, NSDate, NSDefaultRunLoopMode, NSUUID, NSData
+    from Foundation import NSObject, NSRunLoop, NSDate, NSDefaultRunLoopMode, NSData
     from CoreBluetooth import (
         CBPeripheralManager,
         CBMutableService,
@@ -36,8 +35,6 @@ try:
         CBCharacteristicPropertyNotify,
         CBCharacteristicPropertyWrite,
         CBCharacteristicPropertyWriteWithoutResponse,
-        CBCharacteristicPropertyRead,
-        CBCharacteristicPropertyIndicate,
         CBAttributePermissionsReadable,
         CBAttributePermissionsWriteable,
         CBAdvertisementDataLocalNameKey,
@@ -133,7 +130,6 @@ class PeripheralManagerDelegate(NSObject):
 
     def peripheralManager_didReceiveWriteRequests_(self, peripheral, requests):
         for request in requests:
-            char_uuid = str(request.characteristic().UUID()).upper()
             data = bytes(request.value())
 
             logger.info(f"APP -> CHESSNUT: {format_command(data)}")

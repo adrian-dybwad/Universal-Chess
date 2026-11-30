@@ -21,8 +21,8 @@ from .accounts_menu import (
     choose_account_type,
     run_add_account_flow,
     confirm_delete_account,
-    mask_token,
 )
+from ..utils.token_display import mask_token
 from .engine_manager_menu import (
     handle_engine_manager_menu,
     handle_engine_detail_menu,

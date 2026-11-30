@@ -85,7 +85,7 @@ def run_command(cmd, ignore_errors=False, capture_output=False):
             check=not ignore_errors,
         )
         return result
-    except subprocess.CalledProcessError as e:
+    except subprocess.CalledProcessError:
         if not ignore_errors:
             raise
         return None

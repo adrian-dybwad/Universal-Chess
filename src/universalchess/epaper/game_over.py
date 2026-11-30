@@ -12,15 +12,12 @@ This is the observer pattern - each widget manages its own visibility based on
 game state, rather than being externally managed by other widgets.
 """
 
-from PIL import Image, ImageDraw, ImageFont, ImageChops
+from PIL import Image, ImageDraw, ImageChops
 from .framework.widget import Widget
-from .text import TextWidget, Justify
 from universalchess.clock_format import format_clock_time
 from universalchess.i18n import t
 from .text import TextWidget, Justify, Overflow
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
-import os
-import sys
 import logging
 from typing import Optional, Tuple
 

@@ -19,7 +19,6 @@ observe the dispatch decision, not real rendering.
 
 from concurrent.futures import Future
 from typing import List
-from unittest.mock import MagicMock
 
 import pytest
 

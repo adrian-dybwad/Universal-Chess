@@ -12,7 +12,6 @@
 import serial
 import time
 import queue
-import sys
 import os
 import threading
 from collections import deque

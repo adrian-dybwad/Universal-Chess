@@ -945,7 +945,7 @@ class FourColorRefreshTests(unittest.TestCase):
                 try:
                     trace = _commands_of(
                         epd,
-                        lambda: (
+                        lambda epd=epd: (
                             epd.init(),
                             epd.display([0xFF] * LOGICAL_BYTES),
                             epd.display([0x00] * LOGICAL_BYTES),

@@ -14,7 +14,6 @@ import pytest
 from universalchess.board.settings import Settings
 from universalchess.menus.catalog import load_catalog
 from universalchess.players.lichess import LichessPlayer, LichessPlayerConfig
-from universalchess.services import account_store
 from universalchess.services.account_store import ResolvedIdentity, add_account
 
 LICHESS_TYPE = load_catalog().account_type("lichess")

@@ -28,7 +28,7 @@ from universalchess.epaper.icon_menu import IconMenuWidget
 from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
 from universalchess.menus.catalog.entry_builder import build_menu_entries
 from universalchess.menus.catalog.loader import load_catalog
-from universalchess.tests.app_source import BOARD_APP_PY, function_node
+from universalchess.tests.app_source import function_node
 
 # The panel the board renders the menu into, below the status bar. Mirrors what
 # main() hands the MenuManager.

@@ -12,7 +12,6 @@ This module provides:
 """
 
 import sys
-import types
 from unittest.mock import MagicMock
 
 # Stub hardware-specific modules BEFORE any universalchess imports.

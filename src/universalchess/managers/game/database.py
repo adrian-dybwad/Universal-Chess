@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional
 
 from universalchess.board.logging import log
 from universalchess.db.uri import get_database_uri

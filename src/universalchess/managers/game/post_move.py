@@ -10,7 +10,7 @@ ordering with other side effects.
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Callable
 
 from universalchess.board.logging import log
 from universalchess.state.chess_game import ChessGameState

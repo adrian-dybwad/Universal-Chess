@@ -575,7 +575,6 @@ class PegasusAnalyzer:
             piece_map = {
                 0: ".",
                 0x7F: ".",
-                127: ".",  # Empty (real board uses 0x7F)
                 1: "P",
                 2: "R",
                 3: "N",

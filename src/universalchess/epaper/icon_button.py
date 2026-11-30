@@ -4,10 +4,10 @@ A single button with an icon and label, designed for large touch-friendly
 button menus on the small e-paper display.
 """
 
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from .framework.widget import Widget, DITHER_PATTERNS
 from .text import TextWidget, Justify, Overflow
-from typing import Optional, Tuple, Dict
+from typing import Tuple, Dict
 import math
 
 try:
@@ -1300,7 +1300,6 @@ class IconButtonWidget(Widget):
         Uses proper proportions with a solid gear body and rectangular teeth.
         """
         s = size / 36.0  # Scale factor
-        half = size // 2
 
         # Gear body - solid circle with smaller hole
         body_r = int(10 * s)  # Main gear body radius
@@ -1515,7 +1514,6 @@ class IconButtonWidget(Widget):
         speaker_left = x - half + int(2 * s)
         speaker_width = int(12 * s)
         speaker_height = int(8 * s)
-        cone_width = int(6 * s)
         cone_height = int(14 * s)
 
         draw.polygon(
@@ -1779,7 +1777,6 @@ class IconButtonWidget(Widget):
 
     def _draw_engine_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw an engine/CPU icon (circuit-like design)."""
-        half = size // 2
         s = size / 36.0  # Scale factor
 
         # Central rectangle (chip body)
@@ -1848,7 +1845,6 @@ class IconButtonWidget(Widget):
 
     def _draw_color_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw a color selection icon (half white, half black circle)."""
-        half = size // 2
         s = size / 36.0  # Scale factor
         radius = int(14 * s)
 
@@ -1932,7 +1928,6 @@ class IconButtonWidget(Widget):
 
     def _draw_random_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw a random/dice icon."""
-        half = size // 2
         s = size / 36.0  # Scale factor
 
         # Dice outline (slightly rotated rectangle effect via diamond)
@@ -2045,7 +2040,6 @@ class IconButtonWidget(Widget):
 
     def _draw_system_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw a system/wrench icon."""
-        half = size // 2
         s = size / 36.0  # Scale factor
 
         # Draw a wrench shape
@@ -2085,8 +2079,6 @@ class IconButtonWidget(Widget):
         self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int
     ):
         """Draw a chess board grid icon representing predefined positions."""
-        half = size // 2
-        s = size / 36.0  # Scale factor
 
         # Draw a 3x3 or 4x4 mini chess board pattern
         grid_size = 4
@@ -2134,7 +2126,6 @@ class IconButtonWidget(Widget):
         All coordinates stay within half = size // 2 from center.
         """
         s = size / 36.0  # Scale factor
-        half = size // 2
 
         # Flask outline - stays within bounds (-12s to +12s = within half)
         # Neck (top narrow part)
@@ -2898,7 +2889,7 @@ class IconButtonWidget(Widget):
         signal_y = screen_bottom - int(4 * s)
 
         # Draw concentric arcs (3 arcs for wireless signal)
-        for i, radius in enumerate([int(4 * s), int(8 * s), int(12 * s)]):
+        for radius in [int(4 * s), int(8 * s), int(12 * s)]:
             # Draw arc in bottom-left quadrant (270 to 360 degrees = bottom-right quarter)
             bbox = [signal_x - radius, signal_y - radius, signal_x + radius, signal_y + radius]
             # Arc from 270 degrees (pointing up) to 360 degrees (pointing right)

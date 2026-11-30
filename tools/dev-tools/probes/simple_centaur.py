@@ -35,7 +35,6 @@ except Exception as e:
 
 try:
     from DGTCentaurMods.board.simple_centaur import SimpleCentaur, command
-    from DGTCentaurMods.board.logging import log
 except ImportError as e:
     print(f"Failed to import simple_centaur module: {e}")
     print(
@@ -157,16 +156,16 @@ def interactive_mode(centaur):
                 print(f"Address: addr1={hex(centaur.addr1)}, addr2={hex(centaur.addr2)}")
                 print(f"Developer mode: {centaur.developer_mode}")
 
-                resp = centaur.sendCommand(command.DGT_BUS_SEND_SNAPSHOT_F0)
+                centaur.sendCommand(command.DGT_BUS_SEND_SNAPSHOT_F0)
                 # log.info(f"Discovery: RESPONSE FROM F0 - {' '.join(f'{b:02x}' for b in resp)}")
                 centaur.sendPacket(command.DGT_NOTIFY_EVENTS_58)
-                resp = centaur.sendCommand(command.DGT_BUS_SEND_SNAPSHOT_F4)
+                centaur.sendCommand(command.DGT_BUS_SEND_SNAPSHOT_F4)
                 # log.info(f"Discovery: RESPONSE FROM F4 - {' '.join(f'{b:02x}' for b in resp)}")
                 centaur.sendPacket(command.DGT_NOTIFY_EVENTS_58)
-                resp = centaur.sendCommand(command.DGT_BUS_SEND_96)
+                centaur.sendCommand(command.DGT_BUS_SEND_96)
                 # log.info(f"Discovery: RESPONSE FROM 96 - {' '.join(f'{b:02x}' for b in resp)}")
                 centaur.sendPacket(command.DGT_NOTIFY_EVENTS_58)
-                resp = centaur.sendCommand(command.DGT_BUS_SEND_STATE)
+                centaur.sendCommand(command.DGT_BUS_SEND_STATE)
                 # log.info(f"Discovery: RESPONSE FROM 83 - {' '.join(f'{b:02x}' for b in resp)}")
                 centaur.sendPacket(command.DGT_NOTIFY_EVENTS_58)
 

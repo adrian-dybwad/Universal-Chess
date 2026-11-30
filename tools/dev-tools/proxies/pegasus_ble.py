@@ -19,10 +19,7 @@ import argparse
 import signal
 import logging
 import sys
-import threading
-import time
-from datetime import datetime
-from typing import Optional, Callable
+from typing import Optional
 from queue import Queue
 
 from bleak import BleakClient, BleakScanner
@@ -40,7 +37,6 @@ from CoreBluetooth import (
     CBCharacteristicPropertyWriteWithoutResponse,
     CBAttributePermissionsWriteable,
     CBAttributePermissionsReadable,
-    CBPeripheralManagerStatePoweredOn,
     CBManagerStatePoweredOn,
     CBAdvertisementDataServiceUUIDsKey,
     CBAdvertisementDataLocalNameKey,

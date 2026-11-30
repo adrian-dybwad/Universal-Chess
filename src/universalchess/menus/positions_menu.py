@@ -4,7 +4,7 @@ from typing import Dict, List, Callable, Optional, Tuple
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
-from universalchess.managers.menu import MenuSelection, is_break_result
+from universalchess.managers.menu import is_break_result
 
 # Overlay / user-authored positions live in this INI section. Their names are
 # the user's, so they are never looked up in the bundle.
@@ -141,7 +141,7 @@ def build_position_entries(
 ) -> List[IconMenuEntry]:
     """Build position entries for a category."""
     entries: List[IconMenuEntry] = []
-    for name, fen in positions.items():
+    for name in positions:
         display_name = localized_position_label(name, category=category)
         wrapped_text, _, height_ratio = _wrap_display_name(display_name)
 

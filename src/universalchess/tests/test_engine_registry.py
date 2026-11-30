@@ -12,7 +12,6 @@
 import errno
 import os
 import threading
-import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -195,7 +194,6 @@ class TestEngineRegistry:
 
         # Track if lock was held during call
         lock_held_during_call = []
-        original_play = mock_engine.play
 
         def track_lock(*args, **kwargs):
             lock_held_during_call.append(handle.lock.locked())

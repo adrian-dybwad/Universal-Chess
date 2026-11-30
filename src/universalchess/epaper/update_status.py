@@ -50,7 +50,7 @@ class UpdateStatusWidget(Widget):
     def _register_listener(self) -> None:
         """Register as a listener with the update service."""
         try:
-            from universalchess.services.update_service import get_update_service, UpdateEvent
+            from universalchess.services.update_service import get_update_service
 
             service = get_update_service()
             service.add_listener(self._on_update_event)

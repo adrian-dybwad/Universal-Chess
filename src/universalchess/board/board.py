@@ -24,7 +24,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from universalchess.epaper import Manager, SplashScreen
+    from universalchess.epaper import Manager
 from universalchess.board.sync_centaur import (
     SyncCentaur,
     command,
@@ -38,8 +38,6 @@ from universalchess.board.sync_centaur import (
     WAIT_ABORTED,
     RELEASE_ALREADY_CONSUMED,
 )
-import sys
-import os
 from pathlib import Path
 from universalchess.board.settings import Settings
 from universalchess.board import centaur
@@ -1143,7 +1141,7 @@ def eventsThread(keycallback, fieldcallback, tout):
                     key_down = key_pressed
                     is_play = key_down == Key.PLAY_DOWN
 
-                    def on_threshold():
+                    def on_threshold(is_play=is_play, key_down=key_down):
                         beep(SOUND_GENERAL, event_type="key_press")
                         if is_play:
                             log.info(
@@ -1227,7 +1225,7 @@ def eventsThread(keycallback, fieldcallback, tout):
                     try:
                         keycallback(key_pressed)
                     except Exception as e:
-                        log.error(f"[board.events] keycallback error: {sys.exc_info()[1]}")
+                        log.error(f"[board.events] keycallback error: {e}")
                         import traceback
 
                         traceback.print_exc()

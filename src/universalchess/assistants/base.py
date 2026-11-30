@@ -326,7 +326,7 @@ class Assistant(ABC):
     # Optional Methods - May be overridden by subclasses
     # =========================================================================
 
-    def on_opponent_move(self, move: chess.Move, board: chess.Board) -> None:
+    def on_opponent_move(self, move: chess.Move, board: chess.Board) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that the opponent made a move.
 
         Called after the opponent's move. Assistants may use this to
@@ -338,7 +338,7 @@ class Assistant(ABC):
 
         """
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, board: chess.Board) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
         """Notification that a takeback occurred.
 
         Args:

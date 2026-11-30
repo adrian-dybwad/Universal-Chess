@@ -24,7 +24,7 @@ from typing import Optional, List, Tuple
 
 try:
     import serial  # pyserial
-except Exception as e:
+except Exception:
     print("pyserial is required. pip install pyserial")
     raise
 
@@ -90,7 +90,6 @@ class PacketReader:
     def _scan(self):
         i = 0
         while i + 3 <= len(self._buf):
-            t = self._buf[i]
             t2 = self._buf[i + 1]
             ln = self._buf[i + 2]
             if t2 != 0x00 or ln < 5:
@@ -128,7 +127,7 @@ class PacketReader:
             if rem <= 0:
                 return None
             with self._cv:
-                for idx, (ts, pkt) in enumerate(self._inbox):
+                for idx, (_ts, pkt) in enumerate(self._inbox):
                     if pkt and pkt[0] == type_byte:
                         self._inbox.pop(idx)
                         return pkt
@@ -286,7 +285,7 @@ def main():
                         nt, np = parse_hex4(line[3:].strip())
                         notice_type, notice_poll = nt, np
 
-                        def on_notice2(_pkt):
+                        def on_notice2(_pkt, notice_type=notice_type, notice_poll=notice_poll):
                             if _pkt and _pkt[0] == notice_type:
                                 try:
                                     pkt = build_short(notice_poll, addr1, addr2)

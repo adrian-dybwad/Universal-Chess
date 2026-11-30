@@ -40,7 +40,6 @@ Design notes:
 from __future__ import annotations
 
 import threading
-import time
 from typing import Callable, Optional, Protocol
 
 from universalchess.board.logging import log

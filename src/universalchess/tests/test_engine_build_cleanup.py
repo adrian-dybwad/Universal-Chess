@@ -10,8 +10,6 @@ memory on a constrained board in production. ``install_engine`` now reclaims the
 build tree after every attempt (success or failure) via ``_cleanup_build_dir``.
 """
 
-from pathlib import Path
-
 from universalchess.managers.engine_manager import EngineManager
 from universalchess.services.engine_install_record import EngineInstallRecordStore
 

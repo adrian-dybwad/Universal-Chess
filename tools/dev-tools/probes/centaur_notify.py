@@ -26,7 +26,7 @@ from datetime import datetime
 
 try:
     import serial  # pyserial
-except Exception as e:
+except Exception:
     print("pyserial is required. pip install pyserial")
     raise
 
@@ -106,7 +106,6 @@ class PacketReader:
     def _scan_for_packets(self):
         i = 0
         while i + 3 <= len(self._buf):
-            t = self._buf[i]
             len_hi = self._buf[i + 1]
             len_lo = self._buf[i + 2]
             pkt_len = ((len_hi & 0x7F) << 7) | (len_lo & 0x7F)
@@ -144,7 +143,7 @@ class PacketReader:
             if remaining <= 0:
                 return None
             with self._cv:
-                for idx, (ts, pkt) in enumerate(self._inbox):
+                for idx, (_ts, pkt) in enumerate(self._inbox):
                     if pkt and pkt[0] == type_byte:
                         self._inbox.pop(idx)
                         return pkt
@@ -188,7 +187,7 @@ def discover_with_0x46(
     try:
         ser.write(pkt)
     except Exception as e:
-        raise RuntimeError(f"failed to write discovery step1: {e}")
+        raise RuntimeError(f"failed to write discovery step1: {e}") from e
     pkt90 = reader.wait_for_type(0x90, timeout)
     if pkt90 is None or len(pkt90) < 5:
         raise RuntimeError("discovery step1 timeout or short 0x90")
@@ -201,7 +200,7 @@ def discover_with_0x46(
     try:
         ser.write(pkt2)
     except Exception as e:
-        raise RuntimeError(f"failed to write discovery step2: {e}")
+        raise RuntimeError(f"failed to write discovery step2: {e}") from e
     pkt90b = reader.wait_for_type(0x90, timeout)
     if pkt90b is None or len(pkt90b) < 5:
         raise RuntimeError("discovery step2 timeout or short 0x90")

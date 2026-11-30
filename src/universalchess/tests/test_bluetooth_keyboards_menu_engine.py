@@ -20,7 +20,7 @@ never blank while discovery runs or after it ends empty.
 from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.bluetooth_menu import keyboard_rows
 from universalchess.menus.catalog.loader import load_catalog
-from universalchess.menus.engine import build_rows, dispatch, dispatch_row
+from universalchess.menus.engine import build_rows, dispatch_row
 
 _CATALOG = load_catalog()
 

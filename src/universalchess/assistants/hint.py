@@ -11,14 +11,13 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-import threading
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
 import chess
 
 from universalchess.board.logging import log
-from .base import Assistant, AssistantConfig, Suggestion, SuggestionType
+from .base import Assistant, AssistantConfig, Suggestion
 
 
 @dataclass

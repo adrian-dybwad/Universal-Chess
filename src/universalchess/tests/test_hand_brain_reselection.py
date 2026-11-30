@@ -307,9 +307,6 @@ class TestReverseModeReselection(unittest.TestCase):
 
         _wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
 
-        initial_call_count = player._engine_handle.engine.play_call_count
-        initial_pending_move = player._pending_move
-
         # Bump the OTHER knight (h1) - same piece TYPE
         player.on_piece_event("lift", chess.H1, board)
         player.on_piece_event("place", chess.H1, board)

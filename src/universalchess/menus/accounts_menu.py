@@ -24,7 +24,6 @@ from typing import Callable, List, Optional, Tuple
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
-from universalchess.utils.token_display import mask_token  # re-exported for callers
 
 
 @dataclass

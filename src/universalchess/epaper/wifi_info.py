@@ -9,7 +9,7 @@ Supports subscribing to WiFi status changes via callbacks.
 import subprocess  # nosec B404  # trusted, fixed-arg network tool invocations below
 import threading
 import os
-from typing import Optional, Tuple, Callable, List
+from typing import Optional, Callable, List
 
 from universalchess.paths import WIFI_ADMIN
 from universalchess.connectivity import radio as wifi_radio

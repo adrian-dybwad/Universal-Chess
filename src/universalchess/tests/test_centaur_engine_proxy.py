@@ -9,7 +9,6 @@ These tests pin each layer: the pure option/position transforms, the DB recorder
 Centaur/engine streams) using a transcript shaped like Centaur's real output.
 """
 
-import io
 import json
 import threading
 

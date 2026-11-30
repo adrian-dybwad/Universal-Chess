@@ -21,7 +21,6 @@ import types
 from pathlib import Path
 from unittest import mock
 
-import pytest
 
 from universalchess.paths import CENTAUR_SERIAL_ADMIN, SCRIPTS_DIR
 

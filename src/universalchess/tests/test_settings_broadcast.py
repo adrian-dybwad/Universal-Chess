@@ -11,7 +11,6 @@ the others -- exactly the bug the sync work fixed. The ``broadcast=False`` path
 must stay silent so internal/bulk writes do not spam clients.
 """
 
-import configparser
 import importlib
 import sys
 

@@ -40,7 +40,6 @@ from .waveform_profiles import (
     WaveformProfile,
     get_profile,
 )
-from PIL import Image
 import numpy as np
 
 log = logging.getLogger(__name__)

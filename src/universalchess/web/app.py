@@ -50,10 +50,8 @@ from universalchess.db import models
 from universalchess.paths import get_current_fen, get_current_placement, get_resource_path
 from universalchess.services.game_broadcast import get_subscriber, GameState
 from universalchess.paths import EPAPER_STATIC_JPG, CONFIG_DIR
-from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
+from PIL import Image, ImageDraw, UnidentifiedImageError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import create_engine, MetaData
-from sqlalchemy.sql import func
 from sqlalchemy import select
 from sqlalchemy import delete
 from typing import Callable, Optional
@@ -1175,7 +1173,7 @@ def draw_chess_board(draw, x_offset, y_offset, sqsize):
             col = 229
         else:
             col = 178
-        for c in range(8):
+        for _ in range(8):
             draw.rectangle(
                 [(xp, yp), (xp + sqsize, yp + sqsize)],
                 fill=(col, col, col),
@@ -3055,7 +3053,6 @@ def _read_move_is_opponent(side_to_move: str) -> bool:
     or two humans) a played move is treated as the opponent's, matching
     :func:`select_move_context`.
     """
-    from universalchess.board.settings import Settings
     from universalchess.coaches import registry as coaches
     from universalchess.coaches.base import MoveContext
 

@@ -9,7 +9,7 @@ Chess.com (or any other provider) does not use this module.
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 from universalchess.services.account_store import normalize_account_id
 

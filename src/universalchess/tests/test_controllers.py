@@ -15,7 +15,7 @@ Test Approach:
 from __future__ import annotations
 
 import unittest
-from unittest.mock import MagicMock, call, patch, PropertyMock
+from unittest.mock import MagicMock, call, patch
 
 
 class TestGameControllerBase(unittest.TestCase):
@@ -41,7 +41,6 @@ class TestGameControllerBase(unittest.TestCase):
         Failure: Interface contract is incomplete.
         """
         from universalchess.controllers.base import GameController
-        import abc
 
         # Check that abstract methods are defined
         abstract_methods = getattr(GameController, "__abstractmethods__", set())
@@ -431,7 +430,6 @@ class TestControllerManager(unittest.TestCase):
         Failure: Controller activation failed.
         """
         from universalchess.controllers.manager import ControllerManager
-        from universalchess.controllers.remote import RemoteController
 
         mock_game_manager = MagicMock()
         manager = ControllerManager(mock_game_manager)
@@ -477,7 +475,7 @@ class TestControllerManager(unittest.TestCase):
         mock_game_manager = MagicMock()
         manager = ControllerManager(mock_game_manager)
 
-        local = manager.create_local_controller()
+        manager.create_local_controller()
         manager.activate_local()
 
         manager.on_field_event(0, 12, 1.5)
@@ -496,7 +494,7 @@ class TestControllerManager(unittest.TestCase):
         mock_game_manager = MagicMock()
         manager = ControllerManager(mock_game_manager)
 
-        local = manager.create_local_controller()
+        manager.create_local_controller()
         manager.activate_local()
 
         mock_key = MagicMock()

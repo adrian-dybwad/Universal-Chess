@@ -23,7 +23,6 @@ from universalchess.board.logging import log
 from universalchess.assistants import (
     Assistant,
     Suggestion,
-    SuggestionType,
     create_hand_brain_assistant,
     create_hint_assistant,
 )

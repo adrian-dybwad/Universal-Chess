@@ -161,7 +161,7 @@ class CentaurDisplayGateway:
                 except socket.timeout:  # noqa: S112 - timeout is the normal idle poll; nothing to log
                     continue
                 with conn:
-                    self.run_stream(lambda n: conn.recv(n))
+                    self.run_stream(conn.recv)
         finally:
             server.close()
             with _suppress_file_errors():

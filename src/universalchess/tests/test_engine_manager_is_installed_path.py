@@ -9,7 +9,6 @@ path outside it. They also pin the normal top-level and Maia-style nested layout
 so the containment fix does not regress correct resolution.
 """
 
-import os
 from pathlib import Path
 
 from universalchess.managers.engine_manager import EngineManager

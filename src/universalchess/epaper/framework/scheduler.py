@@ -389,7 +389,7 @@ class Scheduler:
                         item[1].set_result("shutdown")
                 return
             *superseded, last = batch
-            for s_full, s_future, _s_img, _s_red, _s_clock in superseded:
+            for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
                 if not s_future.done():
                     s_future.set_result("coalesced")
             full, future, image, red_image, _clock = last
@@ -415,7 +415,7 @@ class Scheduler:
                         item[1].set_result("shutdown")
                 return
             *superseded, last = batch
-            for s_full, s_future, _s_img, _s_red, _s_clock in superseded:
+            for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
                 if not s_future.done():
                     s_future.set_result("coalesced")
             any_full = any(item[0] for item in batch)
@@ -435,7 +435,7 @@ class Scheduler:
         # (every intermediate frame drawn).
         if self._batch_updates and len(batch) > 1:
             *superseded, last = batch
-            for s_full, s_future, _s_img, _s_red, _s_clock in superseded:
+            for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
                 if not s_future.done():
                     s_future.set_result("coalesced")
             any_full = any(item[0] for item in batch)

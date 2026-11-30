@@ -26,7 +26,6 @@ passing ``reuse_tree_at_ref``, so the manager never has to read a marker file.
 """
 
 import contextlib
-import subprocess
 import threading
 import time
 

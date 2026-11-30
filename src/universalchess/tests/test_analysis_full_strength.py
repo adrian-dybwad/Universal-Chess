@@ -24,7 +24,6 @@ from collections import namedtuple
 
 import chess
 import chess.engine
-import pytest
 
 from universalchess.services.analysis import AnalysisService
 from universalchess.services.engine_registry import EngineHandle

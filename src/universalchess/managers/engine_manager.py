@@ -4202,10 +4202,10 @@ class EngineManager:
 
             self._notify_progress(engine_name, "installing", "Starting installation...")
 
-            def progress_callback(msg: str):
+            def progress_callback(msg: str, item=next_item, name=engine_name):
                 with self._queue_lock:
-                    next_item.progress = msg
-                self._notify_progress(engine_name, "installing", msg)
+                    item.progress = msg
+                self._notify_progress(name, "installing", msg)
 
             try:
                 success = self.install_engine(engine_name, progress_callback)

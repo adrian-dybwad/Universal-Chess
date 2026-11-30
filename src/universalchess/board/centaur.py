@@ -21,13 +21,6 @@
 
 from universalchess.board.settings import Settings
 import pathlib
-import os
-import sys
-import time
-import json
-import urllib.request
-
-from universalchess.board.logging import log
 
 
 def get_lichess_api():

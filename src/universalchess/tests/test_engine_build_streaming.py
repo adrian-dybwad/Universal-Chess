@@ -205,7 +205,6 @@ def test_observed_message_marks_a_total_it_had_to_infer(
     33-unit count for no reason.
     """
     from universalchess.services.build_progress import BuildProgress
-    from universalchess.services.engine_install_state import InstallStage
 
     calls = []
     monkeypatch.setattr("universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0)
