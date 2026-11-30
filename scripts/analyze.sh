@@ -4,32 +4,37 @@
 # ============================================================================
 #
 # Runs the local static-analysis toolchain over the application source
-# (src/universalchess) and the standalone helper scripts (scripts/).
+# (src/universalchess), the standalone helper scripts (scripts/) and the
+# developer and card-setup tools (tools/).
 #
-# BLOCKING (these decide the exit code - the CI gate / pre-commit fails on them):
+# BLOCKING (these decide the exit code - the CI gate / pre-commit fails on them;
+# `blocking` names exactly this set):
 #   1. ruff --select S  - security lint subset (flake8-bandit rules)
 #   2. bandit           - dedicated Python security linter (all severities)
 #   3. semgrep          - taint-aware analysis: path-injection ("Uncontrolled
 #                         data used in a path expression") + security rule packs
+#   4. ruff format      - the tree is ruff-formatted; this keeps it that way
 #
 # REPORT-ONLY (printed for awareness, never fails the build):
-#   4. ruff (ALL rules) - full lint incl. style; the legacy tree has tens of
+#   5. ruff (ALL rules) - full lint incl. style; the legacy tree has tens of
 #                         thousands of mostly-stylistic findings, so this is
 #                         informational until a baseline is cleaned up.
 #
 # All sections run even if an earlier one reports findings.
 #
 # Usage:
-#   ./scripts/analyze.sh                 # blocking security set + report-only ruff
+#   ./scripts/analyze.sh                 # blocking set + report-only ruff
+#   ./scripts/analyze.sh blocking        # every blocking tool (the pre-commit hook)
 #   ./scripts/analyze.sh ruff-sec        # only the blocking ruff security subset
+#   ./scripts/analyze.sh ruff-format     # only the formatting check
 #   ./scripts/analyze.sh bandit semgrep  # a subset of the blocking tools
 #   ./scripts/analyze.sh ruff-all        # only the report-only full ruff
 #
 # Environment:
 #   SEMGREP_OFFLINE=1   Skip the registry rule packs (network); run only the
 #                       local rules in .semgrep/. Useful with no internet.
-#   ANALYZE_FILES=...   Whitespace-separated list of files. When set, ruff-sec,
-#                       bandit and semgrep scan only the .py files among them
+#   ANALYZE_FILES=...   Whitespace-separated list of files. When set, the
+#                       blocking tools check only the .py files among them
 #                       (CI changed-files gate). Empty = whole tree.
 #
 # Setup (once):
@@ -92,8 +97,16 @@ SEMGREP_PACKS=(
     --config "p/command-injection"
 )
 
-TOOLS=("$@")
-[[ ${#TOOLS[@]} -eq 0 ]] && TOOLS=(ruff-sec bandit semgrep ruff-all)
+BLOCKING_TOOLS=(ruff-sec bandit semgrep ruff-format)
+TOOLS=()
+for arg in "$@"; do
+    if [[ "${arg}" == "blocking" ]]; then
+        TOOLS+=("${BLOCKING_TOOLS[@]}")
+    else
+        TOOLS+=("${arg}")
+    fi
+done
+[[ ${#TOOLS[@]} -eq 0 ]] && TOOLS=("${BLOCKING_TOOLS[@]}" ruff-all)
 
 overall_rc=0
 run_summary=""
@@ -164,6 +177,20 @@ for tool in "${TOOLS[@]}"; do
                 _record_block "semgrep" "$?"
             fi
             ;;
+        ruff-format)
+            echo "============================================================"
+            echo ">>> ruff format --check (BLOCKING)"
+            echo "============================================================"
+            if [[ ${#PY_TARGETS[@]} -eq 0 ]]; then
+                echo "(no Python files to check; skipped)"
+                _record_block "ruff-format" 0
+            else
+                # --force-exclude applies extend-exclude to files named on the
+                # command line too, as CI's changed-files list names them.
+                "${RUFF}" format --check --force-exclude "${PY_TARGETS[@]}"
+                _record_block "ruff-format" "$?"
+            fi
+            ;;
         ruff-all)
             echo "============================================================"
             echo ">>> ruff (ALL rules, REPORT-ONLY)"
@@ -174,7 +201,7 @@ for tool in "${TOOLS[@]}"; do
             ;;
         *)
             echo "Unknown tool: ${tool}" >&2
-            echo "Expected one of: ruff-sec bandit semgrep ruff-all" >&2
+            echo "Expected one of: blocking ruff-sec bandit semgrep ruff-format ruff-all" >&2
             exit 2
             ;;
     esac

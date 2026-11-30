@@ -7,11 +7,12 @@
 # Run against everything on demand:
 #   .venv/bin/pre-commit run --all-files
 #
-# The Python gate blocks a commit on SECURITY findings only: ruff --select S,
-# bandit, and semgrep (local path-injection rules plus the registry packs).
+# The Python gate blocks a commit on security findings -- ruff --select S,
+# bandit, and semgrep (local path-injection rules plus the registry packs) --
+# and on files that are not ruff-formatted.
 #
-# It runs `scripts/analyze.sh`, which is the same command the Static Analysis
-# workflow runs, scoped the same way, with tool versions pinned in
+# It runs `scripts/analyze.sh blocking`, the same blocking tools the Static
+# Analysis workflow runs, scoped the same way, with tool versions pinned in
 # requirements-dev.txt that CI installs. That is deliberate and enforced by
 # test_static_analysis_parity.py: this hook exists to tell you whether CI will
 # pass, and it can only do that by running what CI runs. It previously ran
@@ -32,12 +33,12 @@ repos:
   - repo: local
     hooks:
       - id: static-analysis
-        name: ruff + bandit + semgrep (same as CI)
+        name: ruff + bandit + semgrep + ruff format (same as CI)
         # bash -c ... -- puts the committed filenames in "$@", which ANALYZE_FILES
         # takes as the scan scope, mirroring how the workflow passes the files
         # changed in the push. Without the trailing --, the first filename would
         # be consumed as $0 and silently excluded from the scan.
-        entry: bash -c 'ANALYZE_FILES="$*" scripts/analyze.sh ruff-sec bandit semgrep' --
+        entry: bash -c 'ANALYZE_FILES="$*" scripts/analyze.sh blocking' --
         language: system
         types: [python]
 

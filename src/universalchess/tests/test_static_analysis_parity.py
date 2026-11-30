@@ -101,6 +101,28 @@ def test_pre_commit_and_ci_invoke_the_same_runner():
     )
 
 
+def test_pre_commit_runs_the_runners_blocking_group():
+    """The hook must ask the runner for its blocking tools, not list them itself.
+
+    Why this test exists: CI runs the runner's default set, while the hook named
+    ``ruff-sec bandit semgrep`` explicitly. Adding a gated tool to the runner
+    (the formatting check was the first) would reach CI and silently skip the
+    hook, which is the same drift as two configs, just one level up.
+
+    How a regression manifests: a commit passes the hook and fails CI on a tool
+    the hook never ran -- for the formatting gate, on an unformatted file.
+    """
+    explicit = [
+        hook["id"]
+        for hook in _python_analysis_hooks()
+        if not re.search(rf"{re.escape(ANALYZE)} blocking\b", hook.get("entry", ""))
+    ]
+    assert not explicit, (
+        f"hooks must invoke `{ANALYZE} blocking` so every tool CI gates on runs "
+        f"in the hook too: {explicit}"
+    )
+
+
 def test_pre_commit_scopes_analysis_to_the_files_being_committed():
     """The hook must pass its files through ``ANALYZE_FILES``, as CI does.
 

@@ -4,6 +4,7 @@
 !.github
 !.semgrep
 !.pre-commit-config.yaml
+!.git-blame-ignore-revs
 # Share Cursor project rules (AI-guidance conventions) with every clone. The
 # leading `.*` above otherwise ignores the whole .cursor tree. Only rules/ is
 # re-included; .cursormemory.md and other local .cursor state stay ignored.
