@@ -1820,6 +1820,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   battery byte and decodes it with the same function the board's polling
   service uses.
 
+- **The VM serial relay client stops when it cannot link `/dev/serial0`, and
+  puts it back on exit**: it reported the symlink as created whatever
+  `sudo ln` returned, then relayed traffic the Centaur software never opened.
+  Its Ctrl-C and SIGTERM handler exited before the cleanup ran, so
+  `/dev/serial0` stayed pointed at a dead PTY with the original stranded at
+  `/dev/serial0.backup`, and socat kept running when the PTY failed to appear
+  or could not be opened. The client now exits with an error naming `ln`'s
+  message, and every exit path stops the socat it started (by its own
+  process, no longer by a `pkill` pattern that matched any relay on the VM)
+  and moves the original node back, removing `/dev/serial0` only when it is
+  still the client's own link.
+
 - **Claudia starts with the shared 16 MB Hash default**: Claudia advertises
   Hash min 32, so python-chess rejected the shared default and configure
   aborted. Spin values are now raised (or lowered) to each engine's

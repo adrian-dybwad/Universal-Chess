@@ -17,35 +17,105 @@ import os
 # Configuration
 VIRTUAL_SERIAL_PORT = "/tmp/vm_serial"  # noqa: S108  # nosec B108  # fixed, well-known path the /dev/serial0 symlink and centaur must agree on; not a tempfile
 RELAY_PORT = 8888
+SERIAL0 = "/dev/serial0"
+SERIAL0_BACKUP = f"{SERIAL0}.backup"
+SOCAT_STOP_SECONDS = 2
 
 running = True
 server_socket = None
 serial_conn = None
+serial0_touched = False
+socat_process = None
 
 
 def signal_handler(sig, frame):
-    """Handle shutdown signals"""
+    """Stop the relay loop, so ``main`` reaches ``shutdown``.
+
+    Exiting here would skip the shutdown, leaving socat running and
+    ``/dev/serial0`` pointing at a dead PTY.
+    """
     global running
     print("\nShutting down serial relay client...")
     running = False
-    if server_socket:
-        with contextlib.suppress(OSError):
-            server_socket.close()
-    if serial_conn:
-        with contextlib.suppress(OSError):
-            serial_conn.close()
-    sys.exit(0)
+
+
+def link_serial0(virtual_port, run=subprocess.run):
+    """Point ``/dev/serial0`` at ``virtual_port``, moving any existing node aside.
+
+    Returns whether the link was created. Without it the Centaur software opens
+    no relay at all, so a failure must stop the client, not be reported as done.
+    """
+    if os.path.lexists(SERIAL0):
+        run(["sudo", "mv", SERIAL0, SERIAL0_BACKUP], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
+    result = run(  # noqa: S603  # nosec B603 B607
+        ["sudo", "ln", "-sf", virtual_port, SERIAL0],  # noqa: S607
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        print(f"ERROR: Could not link {SERIAL0} to {virtual_port}: {result.stderr.strip()}")
+        return False
+    print(f"Linked {SERIAL0} -> {virtual_port}")
+    return True
+
+
+def restore_serial0(virtual_port, run=subprocess.run):
+    """Undo ``link_serial0``.
+
+    Moves the original node back, or, when there was none, removes the link
+    only if it still points at ``virtual_port``. Any other ``/dev/serial0`` is
+    left alone: this runs as root, and deleting a real device link is worse
+    than leaving a stale one.
+    """
+    if os.path.lexists(SERIAL0_BACKUP):
+        run(["sudo", "mv", "-f", SERIAL0_BACKUP, SERIAL0], check=False)  # noqa: S607  # nosec B603 B607
+    elif os.path.islink(SERIAL0) and os.readlink(SERIAL0) == virtual_port:
+        run(["sudo", "rm", "-f", SERIAL0], check=False)  # noqa: S607  # nosec B603 B607
+
+
+def stop_socat(process):
+    """Terminate ``process``, killing it if it outlives ``SOCAT_STOP_SECONDS``."""
+    process.terminate()
+    try:
+        process.wait(timeout=SOCAT_STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def shutdown(virtual_port, run=subprocess.run):
+    """Close the connections, stop this run's socat, and restore ``/dev/serial0``.
+
+    Only the recorded socat process is stopped; matching by command line would
+    also stop any other relay on the VM.
+    """
+    global socat_process
+    for conn in (server_socket, serial_conn):
+        if conn:
+            with contextlib.suppress(OSError):
+                conn.close()
+    if socat_process:
+        stop_socat(socat_process)
+        socat_process = None
+    if serial0_touched:
+        restore_serial0(virtual_port, run=run)
 
 
 def setup_virtual_serial():
-    """Create virtual serial port using socat"""
-    # Kill any existing socat processes
+    """Start socat on the virtual serial PTY pair and return the client's end.
+
+    The process is recorded in ``socat_process`` for ``shutdown``. If the PTY
+    never appears, socat is stopped here and None is returned, because ``main``
+    returns without a shutdown in that case.
+    """
+    global socat_process
+    # A socat left by an earlier run that did not shut down holds the PTY
+    # links; no PID from that run survives, so it can only be found by pattern.
     subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
     time.sleep(0.5)
 
-    # Create virtual serial port pair. Popen (no .wait()) returns immediately,
-    # mirroring the old trailing `&`; socat is reaped via pkill on shutdown.
-    subprocess.Popen(  # noqa: S603  # nosec B603 B607
+    socat_process = subprocess.Popen(  # noqa: S603  # nosec B603 B607
         [  # noqa: S607
             "socat",
             "-d",
@@ -58,6 +128,8 @@ def setup_virtual_serial():
 
     if not os.path.exists(VIRTUAL_SERIAL_PORT):
         print(f"ERROR: Failed to create virtual port {VIRTUAL_SERIAL_PORT}")
+        stop_socat(socat_process)
+        socat_process = None
         return None
 
     return VIRTUAL_SERIAL_PORT
@@ -100,7 +172,7 @@ def relay_server_to_serial(sock, ser):
 
 
 def main():
-    global running, server_socket, serial_conn
+    global running, server_socket, serial_conn, serial0_touched
 
     parser = argparse.ArgumentParser(description="Serial relay client for VM")
     parser.add_argument("--server-ip", required=True, help="IP address of Pi running server")
@@ -126,6 +198,7 @@ def main():
         print(f"Opened {virtual_port}")
     except Exception as e:
         print(f"Failed to open virtual serial port: {e}")
+        shutdown(virtual_port)
         return 1
 
     # Connect to server
@@ -135,21 +208,13 @@ def main():
         print(f"Connected to server at {args.server_ip}:{args.port}")
     except Exception as e:
         print(f"Failed to connect to server: {e}")
-        serial_conn.close()
+        shutdown(virtual_port)
         return 1
 
-    # Create symlink for centaur to use
-    try:
-        if os.path.exists("/dev/serial0"):
-            subprocess.run(  # nosec B603 B607
-                ["sudo", "mv", "/dev/serial0", "/dev/serial0.backup"],  # noqa: S607
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
-        subprocess.run(["sudo", "ln", "-sf", virtual_port, "/dev/serial0"], check=False)  # noqa: S603, S607  # nosec B603 B607
-        print("Created /dev/serial0 symlink")
-    except Exception as e:
-        print(f"Warning: Could not create /dev/serial0 symlink: {e}")
+    serial0_touched = True
+    if not link_serial0(virtual_port):
+        shutdown(virtual_port)
+        return 1
 
     # Start relay threads
     thread1 = threading.Thread(
@@ -170,13 +235,8 @@ def main():
     except KeyboardInterrupt:
         print("Interrupted; shutting down.")
 
-    # Cleanup
     running = False
-    if server_socket:
-        server_socket.close()
-    if serial_conn:
-        serial_conn.close()
-    subprocess.run(["pkill", "-f", "socat.*vm_serial"], stderr=subprocess.DEVNULL, check=False)  # noqa: S607  # nosec B603 B607
+    shutdown(virtual_port)
 
     print("Serial relay client stopped.")
     return 0
