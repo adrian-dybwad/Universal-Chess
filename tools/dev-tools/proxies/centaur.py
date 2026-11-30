@@ -55,14 +55,6 @@ import serial
 from dataclasses import dataclass
 from datetime import datetime
 
-# Prefer repo's opt path
-with contextlib.suppress(Exception):
-    REPO_OPT = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "..", "DGTCentaurMods", "opt")
-    )
-    if REPO_OPT not in sys.path:
-        sys.path.insert(0, REPO_OPT)
-
 DEV = "/dev/ttyS0"
 REAL = f"{DEV}.real"
 keep_running = True

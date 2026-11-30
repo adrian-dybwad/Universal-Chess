@@ -19,20 +19,16 @@ import argparse
 import sys
 import os
 
-# Ensure we import the repo package first (not a system-installed copy)
-try:
-    REPO_OPT = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "..", "DGTCentaurMods", "opt")
-    )
-    if REPO_OPT not in sys.path:
-        sys.path.insert(0, REPO_OPT)
-except Exception as e:
-    print(f"Warning: Could not add repo path: {e}")
+# Import this checkout's package from src/, not an installed copy.
+REPO_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))
+if REPO_SRC not in sys.path:
+    sys.path.insert(0, REPO_SRC)
 
 try:
-    from DGTCentaurMods.board import board
-    from DGTCentaurMods.board.sync_centaur import command
-    from DGTCentaurMods.board.logging import log
+    from universalchess.board import board
+    from universalchess.board.logging import log
+    from universalchess.board.sync_centaur import command
+    from universalchess.services.system import decode_battery_packet
 except ImportError as e:
     print(f"Failed to import board module: {e}")
     print("Make sure you're running from the project root and the board module is available.")
@@ -103,9 +99,13 @@ def test_battery():
     """Get and display battery level."""
     try:
         print("\n=== Battery Info ===")
-        board.getBatteryLevel()
-        print(f"Battery level: {board.batterylevel}")
-        print(f"Charger connected: {board.chargerconnected}")
+        reading = decode_battery_packet(board.sendCommand(command.DGT_SEND_BATTERY_INFO))
+        if reading is None:
+            print("No reply to the battery request")
+            return
+        print(f"Battery level: {reading.level}/20")
+        print(f"Charger state: {reading.charger_state}")
+        print(f"Charger connected: {reading.charger_connected}")
     except Exception as e:
         print(f"Error getting battery info: {e}")
 

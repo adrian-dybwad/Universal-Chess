@@ -1795,6 +1795,10 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   packaged it; `tools/sd-card-setup` is the card setup path. Its first-boot
   runner also passed every command through a shell and extracted into a fixed
   `/tmp` directory.
+- **The `simple_centaur` dev probe**: it loaded and exercised
+  `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
+  exists under either package name, so it exited at startup. The `centaur` and
+  `centaur_min` probes cover raw serial probing.
 
 ### Fixed
 
@@ -1806,6 +1810,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   CI; remaining mcp/otel CVEs wait on a newer Semgrep release that
   accepts those patches. These packages are build and analyze tools, not
   the bundle the board serves.
+
+- **The `board` and `centaur_min` dev probes start again**: they put a
+  `DGTCentaurMods/opt` directory on the import path and imported from the
+  pre-rename `DGTCentaurMods` package, so `board` exited at startup and
+  `centaur_min` silently lost named commands. Both now import `universalchess`
+  from this checkout's `src/`. The `board` probe's battery readout called
+  `getBatteryLevel`, which the board module no longer has; it now requests the
+  battery byte and decodes it with the same function the board's polling
+  service uses.
 
 - **Claudia starts with the shared 16 MB Hash default**: Claudia advertises
   Hash min 32, so python-chess rejected the shared default and configure

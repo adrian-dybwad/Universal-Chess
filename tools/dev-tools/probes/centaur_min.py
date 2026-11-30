@@ -30,18 +30,15 @@ except Exception:
     print("pyserial is required. pip install pyserial")
     raise
 
-# Ensure we import the repo package first (not a system-installed copy)
-with contextlib.suppress(Exception):
-    REPO_OPT = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "..", "DGTCentaurMods", "opt")
-    )
-    if REPO_OPT not in sys.path:
-        sys.path.insert(0, REPO_OPT)
+# Import this checkout's package from src/, not an installed copy.
+REPO_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))
+if REPO_SRC not in sys.path:
+    sys.path.insert(0, REPO_SRC)
 
-# Optional import of command registry from async controller for named sends
+# Optional import of the controller's command registry, for named sends
 try:
-    from DGTCentaurMods.board.async_centaur import COMMANDS as AC_COMMANDS
-except Exception:
+    from universalchess.board.sync_centaur import COMMANDS as AC_COMMANDS
+except ImportError:
     AC_COMMANDS = None
 
 NOTICE_TYPES = {0x93, 0x8E}

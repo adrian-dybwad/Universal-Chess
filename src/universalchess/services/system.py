@@ -15,7 +15,7 @@ not woken to run four subprocesses against missing hardware.
 import os
 import subprocess  # nosec B404 - subprocess is only ever invoked with fixed argv lists, never shell=True
 import threading
-from typing import Optional
+from typing import NamedTuple, Optional
 
 try:
     from universalchess.board.logging import log
@@ -45,6 +45,35 @@ from universalchess.state.system import (
 # Polling intervals in seconds
 BATTERY_POLL_INTERVAL = 5
 NETWORK_POLL_INTERVAL = 10
+
+# Charger states, bits 5-7 of the battery byte, that mean a charger is plugged in.
+CHARGER_CONNECTED_STATES = (1, 2)
+
+
+class BatteryReading(NamedTuple):
+    """One decoded battery-info reply from the board controller."""
+
+    level: int
+    charger_state: int
+    charger_connected: bool
+
+
+def decode_battery_packet(response: Optional[bytes]) -> Optional[BatteryReading]:
+    """Decode the first byte of a ``DGT_SEND_BATTERY_INFO`` reply.
+
+    Bits 0-4 are the level (0-20 in practice) and bits 5-7 the charger state.
+    Returns None for a missing or empty reply, so a request that timed out is
+    not recorded as a flat battery.
+    """
+    if not response:
+        return None
+    value = response[0]
+    charger_state = (value >> 5) & 0x07
+    return BatteryReading(
+        level=value & 0x1F,
+        charger_state=charger_state,
+        charger_connected=charger_state in CHARGER_CONNECTED_STATES,
+    )
 
 
 class SystemPollingService:
@@ -152,16 +181,12 @@ class SystemPollingService:
                 return
 
             resp = board.controller.request_response(command.DGT_SEND_BATTERY_INFO)
-            if resp is None or len(resp) == 0:
+            reading = decode_battery_packet(resp)
+            if reading is None:
                 return
 
-            val = resp[0]
-            level = val & 0x1F
-            charger_state = (val >> 5) & 0x07
-            charger_connected = charger_state in (1, 2)
-
-            # Record the raw battery packet whenever it changes. The charger
-            # decode above treats only states 1 and 2 as "plugged in"; capturing
+            # Record the raw battery packet whenever it changes.
+            # decode_battery_packet treats only states 1 and 2 as "plugged in"; capturing
             # charger_state here confirms what the controller actually reports at
             # full charge (a suspected charge-complete state that is misread as
             # unplugged, which lets the inactivity auto-shutdown fire on mains
@@ -173,12 +198,12 @@ class SystemPollingService:
                     "[SystemPollingService] Battery packet=%s level=%d "
                     "charger_state=%d charger_connected=%s",
                     " ".join(f"{b:02x}" for b in resp),
-                    level,
-                    charger_state,
-                    charger_connected,
+                    reading.level,
+                    reading.charger_state,
+                    reading.charger_connected,
                 )
 
-            self._state.set_battery(level, charger_connected)
+            self._state.set_battery(reading.level, reading.charger_connected)
 
         except Exception as e:
             log.debug(f"[SystemPollingService] Error fetching battery: {e}")
