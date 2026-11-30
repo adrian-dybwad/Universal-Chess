@@ -1788,6 +1788,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   this project does not build, from an update-on-shutdown flow that Settings ->
   System replaced. Its last line started the controller sleep hook, so the file
   was also a stray way to power the board off.
+- **Legacy card-setup tool**: `tools/card-setup-tool` installed
+  `DGTCentaurMods_armhf.deb` on first boot and drew its progress through
+  `DGTCentaurMods.display`, names this project no longer builds or ships, so it
+  could not set up a card with a current release. Only the retired legacy CI
+  packaged it; `tools/sd-card-setup` is the card setup path. Its first-boot
+  runner also passed every command through a shell and extracted into a fixed
+  `/tmp` directory.
 
 ### Fixed
 
