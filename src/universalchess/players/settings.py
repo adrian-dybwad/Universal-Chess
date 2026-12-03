@@ -65,12 +65,13 @@ def analysis_time_seconds(preset: str) -> float:
     return ANALYSIS_TIME_PRESETS.get(preset, ANALYSIS_TIME_PRESETS[ANALYSIS_TIME_DEFAULT])
 
 
-# Section names for the two player slots in centaur.ini. Held here, beside the
-# dataclass that reads them, because the board, the web app and the Lichess
-# account store all address the same two sections: three copies of the literal
-# meant a rename could reach some readers and not others.
+# Section names for the player slots and the game store in centaur.ini. Held
+# here, beside the dataclasses that read them, because the board, the web app and
+# the Lichess account store all address the same sections: separate copies of a
+# literal meant a rename could reach some readers and not others.
 PLAYER1_SECTION = "PlayerOne"
 PLAYER2_SECTION = "PlayerTwo"
+GAME_SECTION = "game"
 
 
 def default_player_name(player_num: int) -> str:

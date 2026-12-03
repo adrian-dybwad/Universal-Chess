@@ -99,6 +99,7 @@ from universalchess.menus import (
 )
 from universalchess.menus.time_control_presets import preset_label, time_control_label
 from universalchess.players.settings import (
+    GAME_SECTION,
     PLAYER1_SECTION,
     PLAYER2_SECTION,
     AllSettings,
@@ -778,12 +779,6 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
 # Args (stored globally after parsing for access in callbacks)
 _args = None
 
-# Settings section names in centaur.ini. The player sections live beside the
-# dataclass that reads them (players/settings.py), so a rename reaches the board,
-# the web app and the Lichess account store together.
-SETTINGS_SECTION = "game"
-
-
 # Menu navigation (path/indices) and the session view-state snapshot share one
 # section: menu position is part of "the state the app was in", so it is stored
 # alongside the rest of the session rather than in a separate [MenuState] block.
@@ -844,7 +839,7 @@ def _get_settings() -> AllSettings:
         _settings = AllSettings.load(
             player1_section=PLAYER1_SECTION,
             player2_section=PLAYER2_SECTION,
-            game_section=SETTINGS_SECTION,
+            game_section=GAME_SECTION,
             player1_defaults=PLAYER1_DEFAULTS,
             player2_defaults=PLAYER2_DEFAULTS,
             log=log,
@@ -859,7 +854,7 @@ def _load_game_settings():
     _settings = AllSettings.load(
         player1_section=PLAYER1_SECTION,
         player2_section=PLAYER2_SECTION,
-        game_section=SETTINGS_SECTION,
+        game_section=GAME_SECTION,
         player1_defaults=PLAYER1_DEFAULTS,
         player2_defaults=PLAYER2_DEFAULTS,
         log=log,
@@ -3320,7 +3315,7 @@ def _process_pending_board_command() -> None:
             _load_game_settings,
             log,
             board,
-            SETTINGS_SECTION,
+            GAME_SECTION,
             PLAYER1_SECTION,
             PLAYER2_SECTION,
         )
@@ -5155,7 +5150,7 @@ def _reset_settings_confirmed() -> str:
         _load_game_settings,
         log,
         board,
-        SETTINGS_SECTION,
+        GAME_SECTION,
         PLAYER1_SECTION,
         PLAYER2_SECTION,
     )
@@ -5915,11 +5910,14 @@ def _handle_lichess_menu():
     """Handle Lichess submenu - delegates to service."""
     from universalchess.players.lichess.lobby import (
         handle_lichess_menu,
-        lichess_connection_from_settings,
+        lichess_connection_for_account,
     )
+    from universalchess.players.lichess.match import lichess_account_id
 
     return handle_lichess_menu(
-        get_lichess_connection_fn=lambda: lichess_connection_from_settings(_get_settings(), log),
+        get_lichess_connection_fn=lambda: lichess_connection_for_account(
+            lichess_account_id(_get_settings()), log
+        ),
         menu_manager=_menu_manager,
         start_lichess_game_fn=_start_lichess_game,
         handle_accounts_menu_fn=_handle_accounts_menu,

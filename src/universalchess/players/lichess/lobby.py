@@ -726,14 +726,20 @@ def active_lichess_account(settings):
     return default_lichess_credential()
 
 
-def lichess_connection_from_settings(settings, log):
-    """Authenticate the bound credential for lobby Ongoing/Challenges lists.
+def lichess_connection_for_account(account_id: str, log):
+    """Authenticate a lobby account for the Ongoing/Challenges lists.
+
+    ``account_id`` is the lobby's ``lichess_account``; empty means the default
+    credential. It is taken as a string, not a settings object, because the board
+    and the web app each hold settings in their own form: when the account moved
+    into the game store, the web's hand-built slots-only object no longer had
+    the attribute the lookup read, and both web lists failed on every request.
 
     Returns ``(connection, username, error)``; the caller closes the connection.
     """
     from .player import LichessPlayer, LichessPlayerConfig
 
-    player = LichessPlayer(LichessPlayerConfig(account_id=lichess_account_id(settings)))
+    player = LichessPlayer(LichessPlayerConfig(account_id=account_id))
     token, _range = player._resolve_account()
     host_id = getattr(player, "_host_id", "")
     return get_lichess_connection(token, log, host_id=host_id)

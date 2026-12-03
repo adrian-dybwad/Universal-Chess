@@ -5,6 +5,7 @@ POST /api/lichess/start forwards lichess_start to the board. Auth is required.
 The Lichess client is faked so these tests never hit the network.
 """
 
+import configparser
 import importlib
 import json
 import sys
@@ -12,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from universalchess.players.lichess.hosts import HOST_DEV, HOST_ORG
 from universalchess.tests.webapp_fixture import configure_for_testing
 
 pytest.importorskip("flask")
@@ -32,6 +34,39 @@ try:
 finally:
     Image.open = _orig_image_open
 
+from universalchess.board.settings import Settings  # noqa: E402
+
+LOBBY_FEN = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+ONGOING_RESPONSE = {
+    "games": [
+        {
+            "id": "g1",
+            "opponent": "Bob",
+            "rating": 1500,
+            "color": "white",
+            "fen": LOBBY_FEN,
+            "lastMove": "e2e4",
+            "isMyTurn": False,
+        },
+    ]
+}
+CHALLENGES_RESPONSE = {
+    "challenges": [
+        {"id": "c1", "direction": "in", "name": "Ann", "rating": 1400},
+        {"id": "c2", "direction": "out", "name": "Bo", "rating": 1600},
+    ]
+}
+LOBBY_RESPONSES = {
+    "/api/lichess/ongoing": ONGOING_RESPONSE,
+    "/api/lichess/challenges": CHALLENGES_RESPONSE,
+}
+
+DEFAULT_ACCOUNT_ID = f"{HOST_ORG}:alice"
+DEFAULT_ACCOUNT_TOKEN = "lip_alice"  # noqa: S105 # nosec B105 - test fixture, not a secret
+BOUND_ACCOUNT_ID = f"{HOST_DEV}:bob"
+BOUND_ACCOUNT_TOKEN = "lip_bob"  # noqa: S105 # nosec B105 - test fixture, not a secret
+GAME_SECTION = "game"
+
 
 @pytest.fixture
 def client(monkeypatch):
@@ -47,7 +82,7 @@ class _FakeGames:
                 "gameId": "g1",
                 "opponent": {"username": "Bob", "rating": 1500},
                 "color": "white",
-                "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+                "fen": LOBBY_FEN,
                 "lastMove": "e2e4",
                 "isMyTurn": False,
             }
@@ -62,11 +97,18 @@ class _FakeChallenges:
         }
 
 
+class _FakeAccount:
+    def get(self):
+        return {"username": "alice"}
+
+
 class _FakeConnection:
     """Stands in for LichessConnection, counting the close the endpoint owes."""
 
     def __init__(self):
-        self.client = SimpleNamespace(games=_FakeGames(), challenges=_FakeChallenges())
+        self.client = SimpleNamespace(
+            account=_FakeAccount(), games=_FakeGames(), challenges=_FakeChallenges()
+        )
         self.closes = 0
 
     def close(self) -> int:
@@ -77,7 +119,7 @@ class _FakeConnection:
 _opened_connections = []
 
 
-def _fake_ok_client(_settings, _log):
+def _fake_ok_client(_account_id, _log):
     connection = _FakeConnection()
     _opened_connections.append(connection)
     return connection, "alice", None
@@ -88,10 +130,68 @@ def lichess_connections(monkeypatch):
     """Serve the lobby endpoints a fake connection and expose the ones opened."""
     _opened_connections.clear()
     monkeypatch.setattr(
-        "universalchess.players.lichess.lobby.lichess_connection_from_settings",
+        "universalchess.players.lichess.lobby.lichess_connection_for_account",
         _fake_ok_client,
     )
     return _opened_connections
+
+
+@pytest.fixture
+def config_file(tmp_path, monkeypatch):
+    """Point Settings at a writable temp centaur.ini with empty defaults."""
+    cfg = tmp_path / "centaur.ini"
+    defcfg = tmp_path / "defaults.ini"
+    defcfg.write_text("")
+    monkeypatch.setattr(Settings, "configfile", str(cfg))
+    monkeypatch.setattr(Settings, "defconfigfile", str(defcfg))
+    return cfg
+
+
+def _write_config(cfg, sections: dict) -> None:
+    parser = configparser.ConfigParser()
+    parser.read_dict(sections)
+    with open(cfg, "w", encoding="utf-8") as handle:
+        parser.write(handle)
+
+
+def _credential_section(account_id: str, token: str) -> dict:
+    host_id, username = account_id.split(":", 1)
+    return {
+        f"account:lichess:{account_id}": {
+            "api_token": token,
+            "host": host_id,
+            "username": username,
+        }
+    }
+
+
+def _two_credentials() -> dict:
+    """org:alice (the default, since org sorts first) and dev:bob."""
+    return {
+        **_credential_section(DEFAULT_ACCOUNT_ID, DEFAULT_ACCOUNT_TOKEN),
+        **_credential_section(BOUND_ACCOUNT_ID, BOUND_ACCOUNT_TOKEN),
+    }
+
+
+@pytest.fixture
+def lichess_network(monkeypatch):
+    """Fake only the HTTP boundary and record each (token, host_id) it opened.
+
+    The account lookup between the route and this boundary stays real, so a
+    route that hands it the wrong settings shape fails here.
+    """
+    opened = []
+
+    def fake_create_lichess_connection(token, host_id):
+        connection = _FakeConnection()
+        opened.append((token, host_id, connection))
+        return connection
+
+    monkeypatch.setattr(
+        "universalchess.players.lichess.match.create_lichess_connection",
+        fake_create_lichess_connection,
+    )
+    return opened
 
 
 @pytest.mark.usefixtures("lichess_connections")
@@ -103,19 +203,7 @@ def test_ongoing_returns_summaries(client):
     """
     resp = client.get("/api/lichess/ongoing")
     assert resp.status_code == 200
-    assert json.loads(resp.data) == {
-        "games": [
-            {
-                "id": "g1",
-                "opponent": "Bob",
-                "rating": 1500,
-                "color": "white",
-                "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-                "lastMove": "e2e4",
-                "isMyTurn": False,
-            },
-        ]
-    }
+    assert json.loads(resp.data) == ONGOING_RESPONSE
 
 
 @pytest.mark.usefixtures("lichess_connections")
@@ -127,12 +215,7 @@ def test_challenges_returns_incoming_then_outgoing(client):
     """
     resp = client.get("/api/lichess/challenges")
     assert resp.status_code == 200
-    assert json.loads(resp.data) == {
-        "challenges": [
-            {"id": "c1", "direction": "in", "name": "Ann", "rating": 1400},
-            {"id": "c2", "direction": "out", "name": "Bo", "rating": 1600},
-        ]
-    }
+    assert json.loads(resp.data) == CHALLENGES_RESPONSE
 
 
 @pytest.mark.parametrize("endpoint", ["/api/lichess/ongoing", "/api/lichess/challenges"])
@@ -175,14 +258,92 @@ def test_ongoing_no_token_is_409(client, monkeypatch):
     Accounts still needs a token. How a regression manifests: 200 with games [].
     """
     monkeypatch.setattr(
-        "universalchess.players.lichess.lobby.lichess_connection_from_settings",
-        lambda _s, _l: (None, None, "no_token"),
+        "universalchess.players.lichess.lobby.lichess_connection_for_account",
+        lambda _account_id, _log: (None, None, "no_token"),
     )
     resp = client.get("/api/lichess/ongoing")
     assert resp.status_code == 409
     body = json.loads(resp.data)
     assert body["error"] == "no_token"
     assert body["games"] == []
+
+
+@pytest.mark.parametrize("endpoint", sorted(LOBBY_RESPONSES))
+@pytest.mark.parametrize(
+    ("lobby_account", "expected_token", "expected_host"),
+    [
+        (BOUND_ACCOUNT_ID, BOUND_ACCOUNT_TOKEN, HOST_DEV),
+        ("", DEFAULT_ACCOUNT_TOKEN, HOST_ORG),
+    ],
+    ids=["bound_account", "default_account"],
+)
+def test_lobby_lists_authenticate_as_the_lobby_account(
+    client, config_file, lichess_network, endpoint, lobby_account, expected_token, expected_host
+):
+    """The web lists must ask Lichess as the account chosen in the lobby.
+
+    Why this test exists: the lobby account moved from the player slots to
+    ``[game] lichess_account``, but the web routes kept building a slots-only
+    settings object, so every request raised AttributeError before reaching
+    Lichess and the web lobby never listed a challenge or an ongoing game while
+    the board listed both. Every other test here fakes the account lookup, which
+    is how that went unnoticed; this one keeps it real and fakes only the HTTP
+    session.
+
+    Bound ``dev:bob`` and empty (Default, which is ``org:alice``) differ in both
+    token and host, so the recorded connection shows which account was used.
+
+    How a regression manifests: a 500 (the settings shape and the lookup have
+    drifted apart again), the default account's token or host on the bound case
+    (the stored pick is not read), or no connection opened at all.
+    """
+    _write_config(
+        config_file,
+        {**_two_credentials(), GAME_SECTION: {"lichess_account": lobby_account}},
+    )
+
+    resp = client.get(endpoint)
+
+    assert resp.status_code == 200
+    assert json.loads(resp.data) == LOBBY_RESPONSES[endpoint]
+    assert [(token, host_id) for token, host_id, _ in lichess_network] == [
+        (expected_token, expected_host)
+    ]
+    assert [connection.closes for _, _, connection in lichess_network] == [1]
+
+
+@pytest.mark.parametrize("endpoint", sorted(LOBBY_RESPONSES))
+def test_listing_the_lobby_does_not_rewrite_the_config(
+    client, config_file, lichess_network, endpoint
+):
+    """A list request must read the lobby account without migrating settings.
+
+    Why this test exists: loading the board's full settings also adopts a legacy
+    slot account into ``[game]`` and rewrites ``type=lichess`` slots to human,
+    writing centaur.ini each time. The web lobby lists on every visit, so it
+    must only read; the board performs that migration when it loads.
+
+    The seeded config is the pre-lobby layout those migrations act on: a
+    Lichess player slot carrying an account and no ``lichess_account`` key.
+
+    How a regression manifests: centaur.ini differs after the GET (a
+    ``lichess_account`` key added, or PlayerTwo's type changed to human).
+    """
+    _write_config(
+        config_file,
+        {
+            **_two_credentials(),
+            GAME_SECTION: {},
+            "PlayerTwo": {"type": "lichess", "account": BOUND_ACCOUNT_ID},
+        },
+    )
+    before = config_file.read_text(encoding="utf-8")
+
+    resp = client.get(endpoint)
+
+    assert resp.status_code == 200
+    assert len(lichess_network) == 1
+    assert config_file.read_text(encoding="utf-8") == before
 
 
 def test_start_new_forwards_lichess_start(client, monkeypatch):

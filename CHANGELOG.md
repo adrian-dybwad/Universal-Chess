@@ -3100,6 +3100,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   account at all, so an upgrade keeps playing as the account it was bound to
   while a lobby account since set back to Default stays Default.
 
+- **The web lobby never listed challenges or ongoing games**: When the lobby
+  account moved to ``game.lichess_account``, the account lookup began reading
+  it from the game settings, but the web app still built its own settings
+  object holding only the two player slots. Every request to
+  ``/api/lichess/challenges`` and ``/api/lichess/ongoing`` raised
+  ``AttributeError`` before contacting Lichess and returned HTTP 500, so the
+  web card offered Retry while the board's lobby listed the same challenges.
+  The lookup now takes the account id as a string, and the web app reads it
+  from the game settings without running the board's settings migrations, so
+  listing the lobby never writes ``centaur.ini``.
+
 - **Rated could not be reached without a Lichess player slot**: Rated has always
   been stored once for the board (``game.lichess_rated``) but was drawn as a row
   on the player card, shown only while that slot was set to Lichess. Seek New

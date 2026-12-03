@@ -3318,27 +3318,20 @@ def api_delete_account(type_id, account_id):
     return jsonify({"error": "not_found"}), 404
 
 
-def _lichess_ini_settings():
-    """Player slots as the lobby helpers expect them, read from centaur.ini."""
-    from types import SimpleNamespace
+def _lichess_lobby_account_id() -> str:
+    """The lobby's Lichess account from centaur.ini; empty means the default.
 
-    from universalchess.board.settings import Settings
-    from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
+    Reads the game store only. ``AllSettings.load`` would also run the board's
+    legacy-account and slot-type migrations, which write centaur.ini, and these
+    list requests arrive on every web lobby visit.
+    """
+    from universalchess.players.settings import GAME_SECTION, GameSettings
 
-    def slot(section, default_type):
-        return SimpleNamespace(
-            type=Settings.read(section, "type", default_type),
-            account=Settings.read(section, "account", "") or "",
-        )
-
-    return SimpleNamespace(
-        player1=slot(PLAYER1_SECTION, "human"),
-        player2=slot(PLAYER2_SECTION, "engine"),
-    )
+    return GameSettings.load(GAME_SECTION).lichess_account
 
 
 def _lichess_client_http_status(error):
-    """HTTP status for a failed ``lichess_connection_from_settings`` error code."""
+    """HTTP status for a failed ``lichess_connection_for_account`` error code."""
     if error in ("no_token", "invalid_token"):
         return 409
     if error == "no_berserk":
@@ -3357,12 +3350,12 @@ def api_lichess_ongoing():
     credential is configured; 502 when Lichess cannot be reached.
     """
     from universalchess.players.lichess.lobby import (
-        lichess_connection_from_settings,
+        lichess_connection_for_account,
         ongoing_game_summaries,
     )
 
     log = current_app.logger
-    connection, _username, error = lichess_connection_from_settings(_lichess_ini_settings(), log)
+    connection, _username, error = lichess_connection_for_account(_lichess_lobby_account_id(), log)
     if connection is None:
         return jsonify({"error": error or "unavailable", "games": []}), _lichess_client_http_status(
             error
@@ -3389,11 +3382,11 @@ def api_lichess_challenges():
     """
     from universalchess.players.lichess.lobby import (
         challenge_summaries,
-        lichess_connection_from_settings,
+        lichess_connection_for_account,
     )
 
     log = current_app.logger
-    connection, _username, error = lichess_connection_from_settings(_lichess_ini_settings(), log)
+    connection, _username, error = lichess_connection_for_account(_lichess_lobby_account_id(), log)
     if connection is None:
         return jsonify(
             {"error": error or "unavailable", "challenges": []}
