@@ -97,7 +97,8 @@ class TestProbeCaching:
 
         assert len(counting_probe) == 1
 
-    def test_cached_result_has_the_same_contents(self, engine_binary, counting_probe):
+    @pytest.mark.usefixtures("counting_probe")
+    def test_cached_result_has_the_same_contents(self, engine_binary):
         """A cache hit must return the same options as the miss did.
 
         A count-only assertion would pass even if the cache returned an empty list

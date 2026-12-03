@@ -87,7 +87,8 @@ def test_history_position_at_ply_is_the_board_after_that_move():
     assert positions[3]["fen"] == mgr._game_state.fen
 
 
-def test_pops_moves_after_the_highlighted_ply(patched_board):
+@pytest.mark.usefixtures("patched_board")
+def test_pops_moves_after_the_highlighted_ply():
     """The highlighted ply stays; every later half-move is undone.
 
     Why: "Take back to this position" means the reviewed move becomes the live
@@ -123,7 +124,8 @@ def test_no_op_when_highlighted_ply_is_already_the_tip(patched_board):
     board_mod.beep.assert_not_called()
 
 
-def test_no_op_for_non_played_ply(patched_board):
+@pytest.mark.usefixtures("patched_board")
+def test_no_op_for_non_played_ply():
     """A ply that was never played (0, or past the tip) must not mutate the game.
 
     Why: selection 0 is the analysis view, not a move, and a stale/out-of-range
@@ -156,7 +158,8 @@ def test_deletes_one_db_row_per_popped_move(patched_board):
     assert mgr.cached_result is None
 
 
-def test_notifies_takeback_once_per_popped_move(patched_board):
+@pytest.mark.usefixtures("patched_board")
+def test_notifies_takeback_once_per_popped_move():
     """Analysis scores and coach cache are keyed per ply; each pop must notify.
 
     Why: the existing takeback callback removes one analysis score and
@@ -227,7 +230,8 @@ def test_skips_correction_when_physical_board_already_matches(patched_board):
     mgr._enter_correction_mode.assert_not_called()
 
 
-def test_sync_move_count_pops_to_remaining_including_opening(patched_board):
+@pytest.mark.usefixtures("patched_board")
+def test_sync_move_count_pops_to_remaining_including_opening():
     """A remote takeback names how many plies remain, including zero.
 
     Why: Lichess streams the shortened move list, not a move-list ply index.

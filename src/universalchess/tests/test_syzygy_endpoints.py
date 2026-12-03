@@ -83,7 +83,8 @@ def syzygy_stub(monkeypatch, tmp_path):
     return state
 
 
-def test_get_syzygy_is_unauthenticated(syzygy_stub, monkeypatch):
+@pytest.mark.usefixtures("syzygy_stub")
+def test_get_syzygy_is_unauthenticated(monkeypatch):
     """The status poll must work without login, like engine-install status.
 
     Why: the Engines card fetches this on load. Gating it behind auth leaves

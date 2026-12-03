@@ -146,7 +146,8 @@ def test_clamp_spin_keeps_an_int_value_an_int(given, expected):
     assert type(clamped["UCI_Elo"]) is int
 
 
-def test_merge_applies_shared_hash_and_threads(shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_merge_applies_shared_hash_and_threads():
     """Play options pick up the app-wide Hash/Threads when Use shared is on.
 
     Why: this is the whole feature -- one slider, every engine. How a
@@ -162,7 +163,8 @@ def test_merge_applies_shared_hash_and_threads(shared_values):
     assert merged["UCI_Elo"] == "1400"
 
 
-def test_merge_drops_unadvertised_move_overhead(shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_merge_drops_unadvertised_move_overhead():
     """Move Overhead is device lag, but only engines that advertise it get it.
 
     Why: python-chess raises EngineError for unknown option names (and some
@@ -183,7 +185,8 @@ def test_merge_drops_unadvertised_move_overhead(shared_values):
     assert with_overhead["Move Overhead"] == "100"
 
 
-def test_leftover_seed_threads_are_ignored_when_using_shared(tmp_path, shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_leftover_seed_threads_are_ignored_when_using_shared(tmp_path):
     """A seeded Threads=1 must not pin the engine after shared Threads changes.
 
     Why: every existing .uci was seeded with Threads=1. Treating that as an
@@ -203,7 +206,8 @@ def test_leftover_seed_threads_are_ignored_when_using_shared(tmp_path, shared_va
     assert merged["Hash"] == "16"
 
 
-def test_use_shared_off_overlays_only_that_group(tmp_path, shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_use_shared_off_overlays_only_that_group(tmp_path):
     """Unchecking resources replaces Hash/Threads, not Syzygy probe knobs.
 
     Why: HIARCS Use Defaults is per group. Opting Stockfish out of the RAM
@@ -231,7 +235,8 @@ def test_use_shared_off_overlays_only_that_group(tmp_path, shared_values):
     assert merged["UCI_Elo"] == "1400"
 
 
-def test_use_shared_syzygy_off_overlays_probe_knobs(tmp_path, shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_use_shared_syzygy_off_overlays_probe_knobs(tmp_path):
     """Unchecking the Syzygy group uses the engine's own probe limit.
 
     Why: the matching overlay for tablebase policy. How a regression
@@ -257,7 +262,8 @@ def test_use_shared_syzygy_off_overlays_probe_knobs(tmp_path, shared_values):
     assert merged["Hash"] == "16"
 
 
-def test_metadata_keys_are_never_sent_as_options(tmp_path, shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_metadata_keys_are_never_sent_as_options(tmp_path):
     """UseShared* flags belong to the app, not to the engine.
 
     Why: an engine that rejects unknown option names fails its handshake;
@@ -278,7 +284,8 @@ def test_metadata_keys_are_never_sent_as_options(tmp_path, shared_values):
     assert merged["Hash"] == "16"
 
 
-def test_set_use_shared_off_copies_current_shared_values(tmp_path, shared_values):
+@pytest.mark.usefixtures("shared_values")
+def test_set_use_shared_off_copies_current_shared_values(tmp_path):
     """Unchecking Use shared snapshots the shared set into the engine file.
 
     Why: the local editors must open on what the engine was already playing,

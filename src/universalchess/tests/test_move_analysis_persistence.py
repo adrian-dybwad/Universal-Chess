@@ -116,7 +116,7 @@ def test_best_move_defaults_to_null(session):
     assert _row(session, "e2e4").best_move is None
 
 
-def test_migration_adds_best_move_to_an_existing_database(tmp_path, monkeypatch):
+def test_migration_adds_best_move_to_an_existing_database(tmp_path):
     """An existing database gains the column, and re-running is harmless.
 
     Regression manifests on upgrade rather than on a fresh install: every write

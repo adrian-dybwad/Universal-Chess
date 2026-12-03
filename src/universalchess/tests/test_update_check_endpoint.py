@@ -45,7 +45,8 @@ def authed(monkeypatch):
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
 
 
-def test_check_returns_503_when_releases_cannot_be_fetched(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_check_returns_503_when_releases_cannot_be_fetched(client, monkeypatch):
     """A failed fetch must not be HTTP 200 with update_available false.
 
     Why: that 200 is what made Settings claim the board was current. How a
@@ -70,7 +71,8 @@ def test_check_returns_503_when_releases_cannot_be_fetched(client, authed, monke
     assert "Could not fetch releases" not in json.dumps(body)
 
 
-def test_check_returns_200_when_board_is_current(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_check_returns_200_when_board_is_current(client, monkeypatch):
     """A completed check that found nothing is still 200 / update_available false.
 
     Why: the 503 path must not swallow the genuine up-to-date result. How a

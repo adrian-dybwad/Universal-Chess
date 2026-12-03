@@ -61,7 +61,8 @@ def _ink(sprite: Image.Image) -> int:
     return sum(1 for pixel in sprite.getdata() if pixel == 0)
 
 
-def test_french_winner_is_fully_visible(bundled_fonts, monkeypatch):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_french_winner_is_fully_visible(monkeypatch):
     """French "Les blancs gagnent" must not lose glyphs to the 128px edge.
 
     Why: that string is the overflow that showed on device. Failure: a drawn

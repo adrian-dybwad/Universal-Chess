@@ -123,7 +123,8 @@ class TestWhatIsRunningRightNow:
 
         assert manager.active_install_engine() is None
 
-    def test_nothing_running_anywhere_reports_nothing(self, manager, shared_store):
+    @pytest.mark.usefixtures("shared_store")
+    def test_nothing_running_anywhere_reports_nothing(self, manager):
         """With no install in flight the answer is None.
 
         Why: the null case. Everything about the indicator is driven by this

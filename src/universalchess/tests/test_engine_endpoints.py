@@ -778,7 +778,7 @@ def test_all_engines_list_shape(client, monkeypatch):
     assert by_name[INSTALLABLE_ENGINE]["has_profiles"] is False  # not installed
 
 
-def test_all_engines_carries_the_tier_the_web_groups_by(client, monkeypatch):
+def test_all_engines_carries_the_tier_the_web_groups_by(client):
     """Each entry states its tier, so the web never has to work it out.
 
     Why this test exists: the web groups the list into Top / Strong / Specialty.
@@ -798,7 +798,7 @@ def test_all_engines_carries_the_tier_the_web_groups_by(client, monkeypatch):
     assert served == {name: engine.tier for name, engine in ENGINES.items()}
 
 
-def test_all_engines_lists_the_catalog_strongest_first(client, monkeypatch):
+def test_all_engines_lists_the_catalog_strongest_first(client):
     """The catalog rows arrive ordered by rating, so the client need not sort.
 
     Why this test exists: the order is part of the answer the list gives, and it
@@ -1057,7 +1057,8 @@ def profile_paths(tmp_path, monkeypatch):
     return config_dir / "engines" / f"{PROFILES_ENGINE}.uci"
 
 
-def test_get_profiles_returns_schema_and_seeded_profiles(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_get_profiles_returns_schema_and_seeded_profiles(client):
     """GET profiles returns the schema and the ladder as id/name/label rows.
 
     Why this exists: the editor cannot render without the schema, and it now
@@ -1088,7 +1089,8 @@ def test_get_profiles_returns_schema_and_seeded_profiles(client, profile_paths):
     assert "Threads" not in rung["values"]
 
 
-def test_get_profiles_non_editable_engine_hides_editor(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_get_profiles_non_editable_engine_hides_editor(client):
     """A non-probeable engine reports editable=false with empty schema/profiles.
 
     The Settings UI uses editable to decide whether to show the editor at all;
@@ -1104,7 +1106,8 @@ def test_get_profiles_non_editable_engine_hides_editor(client, profile_paths):
     assert data["profiles"] == []
 
 
-def test_creating_a_profile_mints_its_id_and_keeps_the_ladder(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_creating_a_profile_mints_its_id_and_keeps_the_ladder(client):
     """POST /profiles creates a profile under a server-generated id.
 
     Why this exists: a new profile has no identity yet, and letting the client
@@ -1144,7 +1147,8 @@ def test_creating_a_profile_mints_its_id_and_keeps_the_ladder(client, profile_pa
     }
 
 
-def test_a_created_profile_gets_an_id_of_its_own(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_a_created_profile_gets_an_id_of_its_own(client):
     """Two creations with identical values are two profiles, not one.
 
     Why this exists: ids are generated per creation, so nothing about a profile's
@@ -1171,7 +1175,8 @@ def test_a_created_profile_gets_an_id_of_its_own(client, profile_paths):
     assert {first["id"], second["id"]} <= ids
 
 
-def test_creating_a_profile_rejects_an_out_of_range_value(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_creating_a_profile_rejects_an_out_of_range_value(client):
     """A creation carrying an invalid value writes nothing.
 
     Why this exists: engines apply out-of-range values verbatim rather than
@@ -1198,7 +1203,8 @@ def test_creating_a_profile_rejects_an_out_of_range_value(client, profile_paths)
     assert after == before
 
 
-def test_saving_an_out_of_range_value_leaves_the_profile_untouched(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_saving_an_out_of_range_value_leaves_the_profile_untouched(client):
     """An out-of-range value is rejected with 400 and nothing is written.
 
     The engine does not clamp, so the server is the only guard; the error message
@@ -1225,7 +1231,8 @@ def test_saving_an_out_of_range_value_leaves_the_profile_untouched(client, profi
     assert after[target] == {"UCI_LimitStrength": "true", "UCI_Elo": "1600"}
 
 
-def test_saving_to_an_unknown_id_is_not_a_creation(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_saving_to_an_unknown_id_is_not_a_creation(client):
     """A save addressed to an id that does not exist is a 404, not a new profile.
 
     Why this exists: identities are minted by the server, so the only way a
@@ -1256,7 +1263,8 @@ def test_saving_to_an_unknown_id_is_not_a_creation(client, profile_paths):
     assert after == before
 
 
-def test_put_rejects_overwrite_of_default_profile(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_put_rejects_overwrite_of_default_profile(client):
     """POST to the seeded Default profile is rejected; Default values stay intact.
 
     Why: editing Default (e.g. Maia WeightsFile) and saving over it would leave a
@@ -1286,7 +1294,8 @@ def test_put_rejects_overwrite_of_default_profile(client, profile_paths):
     assert after["Default"] == before["Default"]
 
 
-def test_put_rejects_case_variant_of_default_profile(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_put_rejects_case_variant_of_default_profile(client):
     """POST to 'default' is rejected the same as Default (case-insensitive).
 
     Why: ConfigParser would create a twin section. How regression shows: 200 and
@@ -1307,7 +1316,8 @@ def test_put_rejects_case_variant_of_default_profile(client, profile_paths):
     assert "default" not in ids
 
 
-def test_delete_rejects_seeded_default_profile(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_delete_rejects_seeded_default_profile(client):
     """DELETE of the seeded Default profile is rejected with 400.
 
     Why: Default is the strength anchor for the Elo picker. How regression shows:
@@ -1354,7 +1364,8 @@ def test_reset_profiles_reseeds_ladder_from_probe(client, profile_paths):
     assert set(_labels_to_ids(body["profiles"])) == _SEEDED_LABELS
 
 
-def test_reset_profiles_non_editable_engine_returns_404(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_reset_profiles_non_editable_engine_returns_404(client):
     """Reset against a non-probeable engine is rejected with 404."""
     resp = client.post(f"/api/engines/{SYSTEM_ENGINE}/profiles/reset")
     assert resp.status_code == 404
@@ -1412,7 +1423,8 @@ def test_reconcile_case_keeps_chosen_spelling(client, profile_paths):
     assert body["case_collisions"] == []
 
 
-def test_save_non_editable_engine_returns_404(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_save_non_editable_engine_returns_404(client):
     """Saving against a non-probeable engine is rejected with 404.
 
     Only installed/probeable engines accept profile writes, so an uninstalled
@@ -1427,7 +1439,8 @@ def test_save_non_editable_engine_returns_404(client, profile_paths):
     assert resp.status_code == 404
 
 
-def test_delete_removes_profile(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_delete_removes_profile(client):
     """DELETE removes an existing (seeded) profile; a second delete reports 404.
 
     Deletion operates on the writable config directly and does not probe, so the
@@ -1451,7 +1464,8 @@ def test_delete_removes_profile(client, profile_paths):
     assert again.status_code == 404
 
 
-def test_a_slash_in_a_profiles_name_never_reaches_the_section_header(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_a_slash_in_a_profiles_name_never_reaches_the_section_header(client):
     """A name containing a slash is stored as metadata, not as a section header.
 
     Why this test exists: the name used to be the section header and the REST path
@@ -1524,7 +1538,8 @@ def player_settings(tmp_path, monkeypatch):
     return bind, stored
 
 
-def test_deleting_a_profile_repoints_the_slots_that_used_it(client, profile_paths, player_settings):
+@pytest.mark.usefixtures("profile_paths")
+def test_deleting_a_profile_repoints_the_slots_that_used_it(client, player_settings):
     """Deleting a profile moves the slots referencing it onto Default.
 
     Why this test exists: a player slot's ``elo`` names a .uci section, and
@@ -1553,9 +1568,8 @@ def test_deleting_a_profile_repoints_the_slots_that_used_it(client, profile_path
     assert stored("PlayerOne", "elo") == kept
 
 
-def test_deleting_a_profile_leaves_another_engines_slot_alone(
-    client, profile_paths, player_settings
-):
+@pytest.mark.usefixtures("profile_paths")
+def test_deleting_a_profile_leaves_another_engines_slot_alone(client, player_settings):
     """A slot on a different engine is untouched by this engine's delete.
 
     Why: profile names are only unique within an engine, so a repair that ignored
@@ -1576,7 +1590,8 @@ def test_deleting_a_profile_leaves_another_engines_slot_alone(
     assert stored("PlayerTwo", "elo") == deleted
 
 
-def test_naming_a_profile_moves_no_reference(client, profile_paths, player_settings):
+@pytest.mark.usefixtures("profile_paths")
+def test_naming_a_profile_moves_no_reference(client, player_settings):
     """Renaming a profile is an ordinary edit: nothing that referenced it moves.
 
     Why this test exists: the reason a rename used to strand the settings that
@@ -1613,9 +1628,8 @@ def test_naming_a_profile_moves_no_reference(client, profile_paths, player_setti
     assert stored("PlayerTwo", "elo") == renamed
 
 
-def test_resetting_profiles_repoints_slots_on_discarded_profiles(
-    client, profile_paths, player_settings
-):
+@pytest.mark.usefixtures("profile_paths")
+def test_resetting_profiles_repoints_slots_on_discarded_profiles(client, player_settings):
     """Reset repoints slots whose custom profile it discarded, and only those.
 
     Why: reset deletes the writable .uci and re-derives the ladder from a fresh
@@ -1646,7 +1660,8 @@ def test_resetting_profiles_repoints_slots_on_discarded_profiles(
     assert stored("PlayerOne", "elo") == "Default"
 
 
-def test_levels_endpoint_seeds_and_returns_labeled_sections(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_levels_endpoint_seeds_and_returns_labeled_sections(client):
     """GET /levels seeds the config and returns {value,label} rows for the picker.
 
     The picker (web and on-device) reads this. It must probe/seed on first use and
@@ -1669,7 +1684,8 @@ def test_levels_endpoint_seeds_and_returns_labeled_sections(client, profile_path
     )
 
 
-def test_levels_endpoint_falls_back_to_default_when_not_probeable(client, profile_paths):
+@pytest.mark.usefixtures("profile_paths")
+def test_levels_endpoint_falls_back_to_default_when_not_probeable(client):
     """A non-probeable engine yields a single Default row rather than an error.
 
     The picker must always offer at least Default; if probing fails (engine not
@@ -1709,9 +1725,8 @@ def _probe_failure(reason_code):
     return failing_probe
 
 
-def test_all_engines_reports_profiles_not_ready_without_launching_anything(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_all_engines_reports_profiles_not_ready_without_launching_anything(client, monkeypatch):
     """An installed engine with no seeded .uci reports profiles_ready false.
 
     Why this test exists: this is the CT800 card. The binary is present and
@@ -1746,9 +1761,8 @@ def test_all_engines_reports_profiles_not_ready_without_launching_anything(
     assert probe_calls == [], "the engines list must not launch engines"
 
 
-def test_all_engines_reports_profiles_ready_once_the_ladder_is_seeded(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_all_engines_reports_profiles_ready_once_the_ladder_is_seeded(client, monkeypatch):
     """A seeded engine reports profiles_ready true and no failure.
 
     Why this test exists: the negative case above is only meaningful paired with
@@ -1772,9 +1786,8 @@ def test_all_engines_reports_profiles_ready_once_the_ladder_is_seeded(
     assert by_name[PROFILES_ENGINE]["last_failure"] is None
 
 
-def test_all_engines_surfaces_the_recorded_failure_reason(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths")
+def test_all_engines_surfaces_the_recorded_failure_reason(client, monkeypatch, failure_store):
     """A recorded initialize failure reaches the card as phase plus reason.
 
     Why this test exists: "profiles unavailable" alone still leaves the user with
@@ -1810,8 +1823,9 @@ def test_all_engines_surfaces_the_recorded_failure_reason(
     }
 
 
+@pytest.mark.usefixtures("profile_paths")
 def test_dismissing_a_failure_hides_the_notice_but_not_the_badge(
-    client, monkeypatch, profile_paths, failure_store
+    client, monkeypatch, failure_store
 ):
     """Dismissal acknowledges the notice; the engine is still reported unready.
 
@@ -1843,7 +1857,8 @@ def test_dismissing_a_failure_hides_the_notice_but_not_the_badge(
     assert entry["profiles_ready"] is False
 
 
-def test_dismissing_an_unknown_engine_is_rejected(client, profile_paths, failure_store):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_dismissing_an_unknown_engine_is_rejected(client):
     """Dismiss validates the engine name instead of writing an arbitrary record.
 
     Why this test exists: the engine name arrives from the URL. An endpoint that
@@ -1858,9 +1873,8 @@ def test_dismissing_an_unknown_engine_is_rejected(client, profile_paths, failure
     assert resp.status_code == 404
 
 
-def test_all_engines_response_carries_no_filesystem_paths(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths")
+def test_all_engines_response_carries_no_filesystem_paths(client, monkeypatch, failure_store):
     """The failure payload exposes codes only, never engine paths.
 
     Why this test exists: the reason travels from an exception raised while
@@ -1886,9 +1900,8 @@ def test_all_engines_response_carries_no_filesystem_paths(
     assert "/opt/universalchess/engines" not in resp.get_data(as_text=True)
 
 
-def test_get_profiles_distinguishes_a_dead_binary_from_a_missing_one(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_get_profiles_distinguishes_a_dead_binary_from_a_missing_one(client, monkeypatch):
     """The editor reports why it cannot configure the engine, not a false claim.
 
     Why this test exists: today both "no binary" and "binary will not launch"
@@ -1910,9 +1923,8 @@ def test_get_profiles_distinguishes_a_dead_binary_from_a_missing_one(
     assert body["unavailable_reason"] == "incompatible_binary"
 
 
-def test_get_profiles_reports_binary_missing_for_an_uninstalled_engine(
-    client, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_get_profiles_reports_binary_missing_for_an_uninstalled_engine(client):
     """A genuinely absent binary still reports binary_missing.
 
     Why this test exists: the truthful-message change must not overcorrect. An
@@ -1931,9 +1943,8 @@ def test_get_profiles_reports_binary_missing_for_an_uninstalled_engine(
     assert body["unavailable_reason"] == "binary_missing"
 
 
-def test_reset_profiles_reports_409_and_the_reason_when_the_engine_wont_start(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths", "failure_store")
+def test_reset_profiles_reports_409_and_the_reason_when_the_engine_wont_start(client, monkeypatch):
     """Reset against an installed-but-dead engine is 409, not 404.
 
     Why this test exists: the user in the report clicked Reset repeatedly. It
@@ -1955,9 +1966,8 @@ def test_reset_profiles_reports_409_and_the_reason_when_the_engine_wont_start(
     assert body["reason_code"] == "crashed_at_startup"
 
 
-def test_failed_reset_records_the_reason_for_the_card(
-    client, monkeypatch, profile_paths, failure_store
-):
+@pytest.mark.usefixtures("profile_paths")
+def test_failed_reset_records_the_reason_for_the_card(client, monkeypatch, failure_store):
     """A failed reset updates the durable record the engines list reads.
 
     Why this test exists: Reset is an initialize attempt, and it is the one the
@@ -1979,7 +1989,8 @@ def test_failed_reset_records_the_reason_for_the_card(
     assert (failure.phase, failure.reason_code) == (PHASE_INITIALIZE, "crashed_at_startup")
 
 
-def test_successful_reset_clears_a_stale_failure(client, profile_paths, failure_store):
+@pytest.mark.usefixtures("profile_paths")
+def test_successful_reset_clears_a_stale_failure(client, failure_store):
     """A reset that succeeds retracts the recorded failure.
 
     Why this test exists: Reset is the documented repair for a stuck profile

@@ -182,7 +182,8 @@ def test_set_timezone_rejects_command_injection_payloads(captured_writes, payloa
     assert run.calls == []
 
 
-def test_set_timezone_argv_value_is_sourced_from_zoneinfo_db(captured_writes):
+@pytest.mark.usefixtures("captured_writes")
+def test_set_timezone_argv_value_is_sourced_from_zoneinfo_db():
     """The zone in the privileged argv is the canonical name from zoneinfo.
 
     Guards the barrier used to fix alert #195: set_timezone forwards the name

@@ -66,7 +66,8 @@ def state():
     current.set_bluetooth(BT_DISCONNECTED, None, None)
 
 
-def test_absent_wifi_is_reported_without_running_any_command(state, no_subprocess):
+@pytest.mark.usefixtures("no_subprocess")
+def test_absent_wifi_is_reported_without_running_any_command(state):
     # Why: the misread that put a permanent Wi-Fi indicator on a plain Zero --
     # empty rfkill output parsed as "enabled". Manifests as either the fixture
     # firing (a command was spawned for hardware that does not exist) or the state
@@ -82,7 +83,8 @@ def test_absent_wifi_is_reported_without_running_any_command(state, no_subproces
     assert state.wifi_signal_strength == 0
 
 
-def test_absent_bluetooth_is_reported_without_running_any_command(state, no_subprocess):
+@pytest.mark.usefixtures("no_subprocess")
+def test_absent_bluetooth_is_reported_without_running_any_command(state):
     # Why: same misread on the Bluetooth side, and the same indicator symptom.
     service = system_service.SystemPollingService(
         capability=_capability(has_wifi=True, has_bluetooth=False)
@@ -94,7 +96,8 @@ def test_absent_bluetooth_is_reported_without_running_any_command(state, no_subp
     assert state.bt_device_name is None
 
 
-def test_network_thread_is_not_started_when_the_board_has_no_radios(state, no_subprocess):
+@pytest.mark.usefixtures("no_subprocess")
+def test_network_thread_is_not_started_when_the_board_has_no_radios(state):
     # Why: with neither radio there is nothing for the 10-second loop to observe,
     # so the thread must not exist at all rather than wake up forever doing
     # nothing on a 1GHz single core. The absent states must still be published
@@ -115,7 +118,8 @@ def test_network_thread_is_not_started_when_the_board_has_no_radios(state, no_su
         service.stop()
 
 
-def test_network_thread_still_starts_when_one_radio_is_present(state):
+@pytest.mark.usefixtures("state")
+def test_network_thread_still_starts_when_one_radio_is_present():
     # Why: the gate must be per-board-capability, not an excuse to stop polling
     # everywhere. A Zero W (or a Zero with a single dongle) still needs live
     # status. Manifests as the thread missing here, which freezes the status bar

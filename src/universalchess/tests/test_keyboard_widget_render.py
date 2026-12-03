@@ -17,6 +17,7 @@ so the canvas rendered after the state change is byte-identical to the canvas
 rendered before it. Each test below asserts the rendered canvas changes.
 """
 
+import pytest
 from PIL import Image, ImageChops
 
 from universalchess.epaper.keyboard import KeyboardWidget
@@ -55,7 +56,8 @@ def _make_widget():
     )
 
 
-def test_typing_character_changes_rendered_output(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_typing_character_changes_rendered_output():
     """Placing a piece must make the typed character appear on the display.
 
     Failure manifestation: without cache invalidation, draw_on() re-pastes the
@@ -75,7 +77,8 @@ def test_typing_character_changes_rendered_output(mock_controller):
     )
 
 
-def test_backspace_changes_rendered_output(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_backspace_changes_rendered_output():
     """Deleting a character must update the display.
 
     Failure manifestation: the deleted character remains visible because the
@@ -96,7 +99,8 @@ def test_backspace_changes_rendered_output(mock_controller):
     )
 
 
-def test_page_switch_changes_rendered_output(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_page_switch_changes_rendered_output():
     """Switching pages must update the character grid on the display.
 
     Failure manifestation: page 1 (lowercase) sprite stays cached after moving

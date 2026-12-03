@@ -63,7 +63,8 @@ def ini_store(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_load_defaults_when_nothing_stored(ini_store):
+@pytest.mark.usefixtures("ini_store")
+def test_load_defaults_when_nothing_stored():
     """A first boot with no saved section loads as unrecorded, not a real view.
 
     The unrecorded sentinel is what lets a fresh (or upgraded-mid-game) device
@@ -79,7 +80,8 @@ def test_load_defaults_when_nothing_stored(ini_store):
     assert snapshot.restore_attempts == 0
 
 
-def test_save_then_load_round_trips_all_fields(ini_store):
+@pytest.mark.usefixtures("ini_store")
+def test_save_then_load_round_trips_all_fields():
     """Every persisted field survives a save/load cycle unchanged.
 
     Regression manifestation: a dropped or mistyped field means the restored
@@ -165,7 +167,8 @@ def test_attempts_exhausted_at_threshold():
     assert snapshot.attempts_exhausted() is True
 
 
-def test_exhausted_guard_falls_back_to_default(ini_store):
+@pytest.mark.usefixtures("ini_store")
+def test_exhausted_guard_falls_back_to_default():
     """Once exhausted, the plan discards view-state for the safe default.
 
     A game-view snapshot with a coach ply that keeps crashing must, after the
@@ -188,7 +191,8 @@ def test_exhausted_guard_falls_back_to_default(ini_store):
     assert plan.suspend_after_resume is False
 
 
-def test_exhausted_guard_no_game_skips_menu_path_restore(ini_store):
+@pytest.mark.usefixtures("ini_store")
+def test_exhausted_guard_no_game_skips_menu_path_restore():
     """Exhausted fallback with no game shows the menu root, not the saved path.
 
     If the saved menu path itself triggers the crash, restoring it again would

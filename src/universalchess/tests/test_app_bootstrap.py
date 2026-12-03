@@ -72,7 +72,8 @@ def test_the_bring_up_runs_the_steps_in_the_order_the_hardware_requires(record_b
     ]
 
 
-def test_the_bring_up_hands_the_display_manager_to_the_board(record_boot_steps):
+@pytest.mark.usefixtures("record_boot_steps")
+def test_the_bring_up_hands_the_display_manager_to_the_board():
     """The Manager built here becomes the board module's display manager.
 
     Why: everything downstream draws through ``board.display_manager``. It was
@@ -88,7 +89,8 @@ def test_the_bring_up_hands_the_display_manager_to_the_board(record_boot_steps):
     assert board.display_manager is result.display_manager
 
 
-def test_the_bring_up_publishes_the_splash_for_the_rest_of_startup(record_boot_steps):
+@pytest.mark.usefixtures("record_boot_steps")
+def test_the_bring_up_publishes_the_splash_for_the_rest_of_startup():
     """The splash is registered where the application module can report to it.
 
     Why: the application module reports its own slow imports (bluetooth, GLib,
@@ -102,7 +104,8 @@ def test_the_bring_up_publishes_the_splash_for_the_rest_of_startup(record_boot_s
     assert startup_splash.current() is result.splash
 
 
-def test_a_board_with_no_panel_still_boots(record_boot_steps, monkeypatch):
+@pytest.mark.usefixtures("record_boot_steps")
+def test_a_board_with_no_panel_still_boots(monkeypatch):
     """A panel that never initialises still gives the board a Manager, and no splash.
 
     Why: display bring-up returns the Manager whose panel did not initialise

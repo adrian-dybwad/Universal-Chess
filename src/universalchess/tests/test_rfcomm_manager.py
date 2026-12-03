@@ -188,10 +188,10 @@ class TestRfcommManager(unittest.TestCase):
 
     @patch("universalchess.managers.rfcomm.RfcommManager.start_pairing")
     @patch("universalchess.managers.rfcomm.RfcommManager.kill_bt_agent")
-    @patch("universalchess.managers.rfcomm.RfcommManager.keep_discoverable")
-    def test_external_agent_mode_does_not_spawn_bt_agent(
-        self, mock_keep, mock_kill, mock_start_pairing
-    ):
+    # Not asserted: the thread waits 2.5 s before keep_discoverable, longer than
+    # this test runs. The patch only keeps a slow run off the real bluetoothctl.
+    @patch("universalchess.managers.rfcomm.RfcommManager.keep_discoverable", new=MagicMock())
+    def test_external_agent_mode_does_not_spawn_bt_agent(self, mock_kill, mock_start_pairing):
         """In external-agent mode the pairing thread must not run bt-agent.
 
         bt-agent registers itself as the *default* BlueZ agent and lacks the

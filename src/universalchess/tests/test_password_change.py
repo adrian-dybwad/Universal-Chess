@@ -91,7 +91,8 @@ def _change_password_request(
 class TestHttpsEnforcement:
     """Password change must only work over HTTPS."""
 
-    def test_rejects_http(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_http(self, client):
         """Plain HTTP requests must be rejected with 403.
         Regression: allowing HTTP would send passwords in cleartext.
         """
@@ -103,7 +104,8 @@ class TestHttpsEnforcement:
         assert resp.status_code == 403
         assert b"HTTPS" in resp.data
 
-    def test_rejects_missing_proto_header(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_missing_proto_header(self, client):
         """When X-Forwarded-Proto is absent (direct access), default is HTTP.
         Regression: missing header bypass would expose passwords.
         """
@@ -133,7 +135,8 @@ class TestAuthentication:
 class TestInputValidation:
     """Password change validates input before calling chpasswd."""
 
-    def test_rejects_empty_current_password(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_empty_current_password(self, client):
         """Empty current password must be rejected.
         Regression: empty current_password could bypass verification.
         """
@@ -141,7 +144,8 @@ class TestInputValidation:
         assert resp.status_code == 400
         assert b"Current password" in resp.data
 
-    def test_rejects_empty_new_password(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_empty_new_password(self, client):
         """Empty new password must be rejected.
         Regression: empty password would lock the user out.
         """
@@ -149,7 +153,8 @@ class TestInputValidation:
         assert resp.status_code == 400
         assert b"New password" in resp.data
 
-    def test_rejects_too_short_password(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_too_short_password(self, client):
         """Passwords below minimum length must be rejected.
         Regression: very short passwords are easily guessable.
         """
@@ -161,6 +166,7 @@ class TestInputValidation:
 class TestChpasswdRecordInjection:
     """Reject inputs that could break out of the single chpasswd stdin record."""
 
+    @pytest.mark.usefixtures("authed")
     @pytest.mark.parametrize(
         "payload",
         [
@@ -169,7 +175,7 @@ class TestChpasswdRecordInjection:
             f"{NEW_PASSWORD}\x00root:pwned",  # NUL can truncate/confuse parsing
         ],
     )
-    def test_rejects_record_separator_in_new_password(self, client, authed, payload):
+    def test_rejects_record_separator_in_new_password(self, client, payload):
         """A newline/CR/NUL in new_password must be rejected before chpasswd runs.
 
         Why: chpasswd reads newline-delimited "user:password" records from stdin
@@ -184,7 +190,8 @@ class TestChpasswdRecordInjection:
             assert resp.status_code == 400
             mock_run.assert_not_called()
 
-    def test_rejects_record_separator_in_username(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_rejects_record_separator_in_username(self, client):
         """A newline in the basic-auth username must also be rejected.
 
         Why: the username is interpolated into the same chpasswd record, so a
@@ -213,7 +220,8 @@ class TestChpasswdRecordInjection:
 class TestPasswordChange:
     """Successful password change calls chpasswd correctly."""
 
-    def test_calls_chpasswd_with_correct_input(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_calls_chpasswd_with_correct_input(self, client):
         """chpasswd must receive 'username:newpassword' on stdin.
         Regression: wrong format would silently fail to change the password.
         """
@@ -232,7 +240,8 @@ class TestPasswordChange:
             assert call_kwargs[1]["input"] == f"{TEST_USERNAME}:{NEW_PASSWORD}"
             assert "chpasswd" in call_kwargs[0][0]
 
-    def test_returns_500_on_chpasswd_failure(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_returns_500_on_chpasswd_failure(self, client):
         """If chpasswd fails, return 500 with error message.
         Regression: silent failure would leave the user thinking the
         password was changed when it wasn't.

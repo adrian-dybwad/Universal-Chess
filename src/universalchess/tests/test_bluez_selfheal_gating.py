@@ -136,7 +136,7 @@ def test_no_adapter_skips_the_heal_entirely(mode, no_adapter):
     assert _EVALUATE_LOG not in proc.stderr
 
 
-def test_gate_runs_before_any_privileged_state(no_adapter, tmp_path):
+def test_gate_runs_before_any_privileged_state(no_adapter):
     # Why: the gate has to be the first thing ``main`` does -- ahead of the state
     # directory, the lock file, and the systemctl calls -- otherwise a board with
     # no controller still pays for (and can fail on) all of that before deciding

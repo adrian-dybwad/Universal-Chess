@@ -538,9 +538,8 @@ def fresh_import_store(monkeypatch, tmp_path):
     return store
 
 
-def test_import_centaur_starts_background_install_and_accepts(
-    client, monkeypatch, tmp_path, fresh_import_store
-):
+@pytest.mark.usefixtures("fresh_import_store")
+def test_import_centaur_starts_background_install_and_accepts(client, monkeypatch, tmp_path):
     """A valid upload streams to tmp and starts the import on a background thread.
 
     Why this test exists: the import is async so the long post-upload work does
@@ -597,7 +596,8 @@ def test_import_centaur_rejects_second_concurrent_import(
     assert called == []
 
 
-def test_import_centaur_rejects_missing_file(client, monkeypatch, tmp_path, fresh_import_store):
+@pytest.mark.usefixtures("fresh_import_store")
+def test_import_centaur_rejects_missing_file(client, monkeypatch, tmp_path):
     """No uploaded file is a 400 user error, and no import is started.
 
     Why this test exists: the endpoint must distinguish a malformed request from
@@ -615,9 +615,8 @@ def test_import_centaur_rejects_missing_file(client, monkeypatch, tmp_path, fres
     assert called == []
 
 
-def test_import_centaur_rejects_non_gzip_filename(
-    client, monkeypatch, tmp_path, fresh_import_store
-):
+@pytest.mark.usefixtures("fresh_import_store")
+def test_import_centaur_rejects_non_gzip_filename(client, monkeypatch, tmp_path):
     """A non-.gz upload is rejected before any import starts.
 
     Why this test exists: the import only understands the gzip image artifact;
@@ -763,8 +762,9 @@ def import_events(tmp_path, monkeypatch):
     return lambda: event_log.read_events(path=path)
 
 
+@pytest.mark.usefixtures("fresh_import_store")
 def test_accepted_upload_is_recorded_with_its_name_and_size(
-    client, monkeypatch, tmp_path, fresh_import_store, import_events
+    client, monkeypatch, tmp_path, import_events
 ):
     """A started import must record the file it accepted and how big it was.
 
@@ -791,6 +791,7 @@ def test_accepted_upload_is_recorded_with_its_name_and_size(
     assert "4096" in events[0]["message"] or "4.0 KB" in events[0]["message"]
 
 
+@pytest.mark.usefixtures("fresh_import_store")
 @pytest.mark.parametrize(
     "kwargs, expect_status, expect_fragment",
     [
@@ -802,7 +803,6 @@ def test_rejected_upload_is_recorded_as_a_warning(
     client,
     monkeypatch,
     tmp_path,
-    fresh_import_store,
     import_events,
     kwargs,
     expect_status,
@@ -858,8 +858,9 @@ def test_second_concurrent_import_is_recorded_as_a_warning(
     assert "already" in events[0]["message"]
 
 
+@pytest.mark.usefixtures("fresh_import_store")
 def test_failed_upload_save_is_recorded_with_the_os_error(
-    client, monkeypatch, tmp_path, fresh_import_store, import_events
+    client, monkeypatch, tmp_path, import_events
 ):
     """A save that fails mid-stream must record the OS error behind the 500.
 

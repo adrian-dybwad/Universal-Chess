@@ -144,7 +144,8 @@ def test_add_account_rejects_duplicate_identity_case_insensitively(config_files)
     assert _read_section(cfg, "account:lichess:magnusc")["api_token"] == "lip_a"
 
 
-def test_add_account_missing_required_field(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_missing_required_field():
     """An empty required field must be rejected before any resolution/persist.
 
     api_token is required; an empty value must return a missing_field error and
@@ -166,7 +167,8 @@ def test_add_account_missing_required_field(config_files):
     assert list_accounts("lichess") == []
 
 
-def test_add_account_auth_failure_propagates_and_persists_nothing(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_auth_failure_propagates_and_persists_nothing():
     """A resolver error (e.g. bad token) must abort the add with that error.
 
     When the token cannot be authenticated the identity is unknown, so no account
@@ -183,7 +185,8 @@ def test_add_account_auth_failure_propagates_and_persists_nothing(config_files):
     assert list_accounts("lichess") == []
 
 
-def test_list_get_and_delete_multiple_accounts(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_list_get_and_delete_multiple_accounts():
     """list/get/delete must operate per (type,id) without touching siblings.
 
     Two Lichess accounts are added; list returns both sorted by id, get resolves
@@ -219,7 +222,8 @@ def test_list_accounts_ignores_non_account_sections(config_files):
     assert list_accounts() == []
 
 
-def test_default_account_returns_first_of_type(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_default_account_returns_first_of_type():
     """default_account returns the first account of a type, or None when empty.
 
     Back-compat readers (the existing single-token Lichess flow) resolve the
@@ -383,7 +387,8 @@ def test_ensure_lichess_migrated_uses_packaged_definition(config_files):
     assert list_accounts("lichess")[0].get("api_token") == "lip_legacy"
 
 
-def test_add_account_entered_identity_uses_field_value(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_entered_identity_uses_field_value():
     """An 'entered'-identity type keys the account on a typed field, no resolver.
 
     Guards the generic path for future account types whose identity is user

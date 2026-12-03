@@ -51,7 +51,8 @@ def _seed_legacy(cfg, token):
         parser.write(handle)
 
 
-def test_resolve_prefers_bound_account(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_resolve_prefers_bound_account():
     """A slot bound to an account id must use that account's token and range.
 
     This is the core of multi-account play: two accounts exist, and the slot
@@ -65,7 +66,8 @@ def test_resolve_prefers_bound_account(config_files):
     assert rating_range == "1500-2000"
 
 
-def test_resolve_falls_back_to_default_when_unbound(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_resolve_falls_back_to_default_when_unbound():
     """An unbound slot uses the default (first) account for back-compat.
 
     A player configured before account binding existed has no account id; it must
@@ -78,7 +80,8 @@ def test_resolve_falls_back_to_default_when_unbound(config_files):
     assert token == "lip_alice"  # default_account is first by sorted id
 
 
-def test_resolve_bound_missing_on_active_host_is_unbound(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_resolve_bound_missing_on_active_host_is_unbound():
     """A bound id that is not on this host must not use another account.
 
     Why: switching to lichess.dev with an org account id (or a deleted id) must
@@ -91,7 +94,8 @@ def test_resolve_bound_missing_on_active_host_is_unbound(config_files):
     assert rating_range == ""
 
 
-def test_resolve_dev_credential_does_not_read_org_accounts(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_resolve_dev_credential_does_not_read_org_accounts():
     """A dev:bob binding never returns an org token.
 
     Why: org and .dev are separate credentials. Failure: Bob's org token is used
@@ -135,7 +139,8 @@ def test_get_lichess_api_prefers_account_then_legacy(config_files):
     assert centaur.get_lichess_api() == "lip_account"
 
 
-def test_picker_choices_unbound_selects_default_and_lists_every_account(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_picker_choices_unbound_selects_default_and_lists_every_account():
     """The lobby picker offers Default plus each credential.
 
     Why: the lobby's Account row opens this list. Regression: Default missing, a
@@ -166,7 +171,8 @@ def _settings_with(lichess_account, *, player1_type="human", player2_type="liche
     )
 
 
-def test_the_picker_marks_the_lobby_account_whatever_the_slots_hold(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_the_picker_marks_the_lobby_account_whatever_the_slots_hold():
     """The selected row is the lobby's account, not a slot's leftover binding.
 
     Why this test exists: the picker used to read the account off whichever slot
@@ -196,7 +202,8 @@ def test_the_picker_marks_the_lobby_account_whatever_the_slots_hold(config_files
         assert len(choices) == len(list_lichess_credentials()) + 1
 
 
-def test_the_active_account_is_the_lobby_account(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_the_active_account_is_the_lobby_account():
     """Games and lobby lists authenticate as the account the lobby names.
 
     Why this test exists: this resolves the credential the seek, the ongoing

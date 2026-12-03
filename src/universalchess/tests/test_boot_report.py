@@ -48,7 +48,7 @@ def _dmesg(*lines, returncode=0):
     return run
 
 
-def test_the_verdict_is_clean_before_the_audit_has_run(monkeypatch):
+def test_the_verdict_is_clean_before_the_audit_has_run():
     """Nothing is reported incomplete until the audit actually reads the logs.
 
     Why: the About screen may be opened on a board where the audit was skipped

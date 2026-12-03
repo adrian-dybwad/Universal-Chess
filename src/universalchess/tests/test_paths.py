@@ -39,7 +39,8 @@ def test_returns_path_for_present_engine(engines_dir):
     assert paths.get_engine_path("stockfish") == str(engines_dir / "stockfish")
 
 
-def test_returns_empty_for_absent_engine(engines_dir):
+@pytest.mark.usefixtures("engines_dir")
+def test_returns_empty_for_absent_engine():
     """An unknown name resolves to "" (not a fabricated path).
 
     Why: callers treat "" as "not installed"; a non-empty path for a missing
@@ -50,11 +51,12 @@ def test_returns_empty_for_absent_engine(engines_dir):
     assert paths.get_engine_path("does-not-exist") == ""
 
 
+@pytest.mark.usefixtures("engines_dir")
 @pytest.mark.parametrize(
     "evil",
     ["../../etc/passwd", "../stockfish", "/etc/passwd", "sub/../../escape"],
 )
-def test_rejects_traversal_names(engines_dir, evil):
+def test_rejects_traversal_names(evil):
     """Traversal/absolute names never match a top-level entry, so return "".
 
     Why this test exists: engine_name is request-derived (a selected/custom id);
@@ -86,8 +88,9 @@ def test_resolves_leaf_symlink_pointing_outside_base(tmp_path, monkeypatch):
     assert paths.get_engine_path("stockfish") == str(base / "stockfish")
 
 
+@pytest.mark.usefixtures("engines_dir")
 @pytest.mark.parametrize("bad", [None, ""])
-def test_empty_name_returns_empty(engines_dir, bad):
+def test_empty_name_returns_empty(bad):
     """A missing/empty name returns "" rather than the base directory itself.
 
     Why: os.path.join(base, "") is the base dir; treating that as an engine

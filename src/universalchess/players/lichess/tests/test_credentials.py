@@ -54,7 +54,8 @@ def _seed_section(cfg, section, values):
         parser.write(handle)
 
 
-def test_add_lichess_credential_keys_by_host_and_user(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_lichess_credential_keys_by_host_and_user():
     """A resolved token is stored as org:alice with host=org.
 
     Why: the player slot stores that id. Failure: section is account:lichess:alice
@@ -72,7 +73,8 @@ def test_add_lichess_credential_keys_by_host_and_user(config_files):
     assert get_account("lichess", "org:alice") is not None
 
 
-def test_org_and_dev_same_username_are_two_credentials(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_org_and_dev_same_username_are_two_credentials():
     """The same Lichess username may exist on two hosts.
 
     Why: tokens are host-specific. Failure: the second add is duplicate.
@@ -92,7 +94,8 @@ def test_org_and_dev_same_username_are_two_credentials(config_files):
     assert get_lichess_credential("org:alice").get("api_token") == "lip_org"
 
 
-def test_duplicate_on_same_host_is_rejected(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_duplicate_on_same_host_is_rejected():
     """Two tokens that resolve to Alice on org are a duplicate.
 
     Why: uniqueness is (host, username). Failure: two org:alice sections.
@@ -105,7 +108,8 @@ def test_duplicate_on_same_host_is_rejected(config_files):
     assert len(list_lichess_credentials()) == 1
 
 
-def test_get_lichess_credential_dev_does_not_return_org(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_get_lichess_credential_dev_does_not_return_org():
     """Looking up dev:bob must not yield org Bob.
 
     Why: that is how an org token would be sent to lichess.dev. Failure: org
@@ -133,7 +137,8 @@ def test_get_lichess_credential_accepts_legacy_username_id(config_files):
     assert get_lichess_credential("org:alice").get("api_token") == "lip_legacy"
 
 
-def test_list_orders_org_before_dev(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_list_orders_org_before_dev():
     """Default / chooser order is org then .dev, not lexicographic id.
 
     Why: 'dev:alice' sorts before 'org:alice' as strings, which would make
@@ -146,7 +151,8 @@ def test_list_orders_org_before_dev(config_files):
     assert default_lichess_credential().id == "org:amy"
 
 
-def test_label_is_server_user(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_label_is_server_user():
     """Chooser/list label is lichess.org:Alice.
 
     Why: product listing is server:user. Failure: label is the raw id.
@@ -217,7 +223,8 @@ def test_migrate_player_binding_uses_game_use_dev_once(config_files):
     assert get_lichess_credential("dev:alice").get("api_token") == "lip_dev"
 
 
-def test_unknown_host_is_rejected(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_unknown_host_is_rejected():
     """Add with host=sandbox does not persist.
 
     Why: only shipped hosts are valid. Failure: a section is written for an
@@ -231,7 +238,8 @@ def test_unknown_host_is_rejected(config_files):
     assert list_lichess_credentials() == []
 
 
-def test_add_without_host_is_rejected(config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_without_host_is_rejected():
     """Add must not assume lichess.org when host is omitted.
 
     Why: host is stored with the credential and chosen in the Server picker.

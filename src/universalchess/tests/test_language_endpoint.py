@@ -88,7 +88,8 @@ def test_post_requires_auth(client):
     assert resp.status_code == 401
 
 
-def test_post_valid_language_persists_and_notifies(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_valid_language_persists_and_notifies(client, monkeypatch):
     """A valid locale is persisted and the main process is notified.
 
     Guards the happy path: the endpoint must call the service and trigger the
@@ -113,7 +114,8 @@ def test_post_valid_language_persists_and_notifies(client, authed, monkeypatch):
     assert notified["count"] == 1
 
 
-def test_post_invalid_language_is_400(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_invalid_language_is_400(client, monkeypatch):
     """An unsupported locale yields 400 and does not notify the main process.
 
     Guards the validation boundary: a bad locale must be rejected, not written.

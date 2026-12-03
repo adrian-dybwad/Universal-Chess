@@ -58,7 +58,8 @@ def fixed_hostname(monkeypatch):
 
 
 class TestLocalHostnames:
-    def test_includes_mdns_bare_and_loopback(self, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_includes_mdns_bare_and_loopback(self):
         """SAN helpers must expose the real ``<host>.local`` mDNS name.
 
         Regression: a hardcoded ``dgt.local`` omitted the real name and the
@@ -93,14 +94,16 @@ class TestCertificateDnsNames:
 
 
 class TestCoversCurrentHostname:
-    def test_true_when_mdns_name_present(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_true_when_mdns_name_present(self, tmp_path):
         """Coverage is True only when ``<host>.local`` is in the SAN."""
         cert = tmp_path / "server.pem"
         key = tmp_path / "server-key.pem"
         _write_self_signed_leaf(cert, key, "dgtcentaur", ("localhost", "127.0.0.1"))
         assert tls.certificate_covers_current_hostname(cert) is True
 
-    def test_false_when_mdns_name_absent(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_false_when_mdns_name_absent(self, tmp_path):
         """A cert for a different host must report not-covered so it regenerates."""
         cert = tmp_path / "server.pem"
         key = tmp_path / "server-key.pem"
@@ -109,7 +112,8 @@ class TestCoversCurrentHostname:
 
 
 class TestEnsureCertificates:
-    def test_generates_leaf_without_ca(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_generates_leaf_without_ca(self, tmp_path):
         """First run must create a CA:FALSE leaf and no root CA files.
 
         Regression: an on-device CA key lets a compromised board mint certs for
@@ -126,7 +130,8 @@ class TestEnsureCertificates:
         assert "dgtcentaur.local" in tls.certificate_dns_names(cert)
         assert (tmp_path / tls.SSL_DIR_NAME / tls.MARKER_FILENAME).read_text() == SIGNER_VERSION
 
-    def test_state_reports_the_leaf_name_clients_see(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_state_reports_the_leaf_name_clients_see(self, tmp_path):
         """The state carries the leaf's common name, or None before one exists.
 
         Why: the removal page tells the reader which entry in their trust
@@ -143,13 +148,15 @@ class TestEnsureCertificates:
         assert expected == "dgtcentaur"
         assert CertManager(tmp_path).state().leaf_common_name == expected
 
-    def test_filenames_are_hostname_independent(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_filenames_are_hostname_independent(self, tmp_path):
         """Cert filenames must stay ``server.pem`` so nginx paths survive a rename."""
         cert, key, _ = tls.ensure_certificates(tmp_path)
         assert cert.name == "server.pem"
         assert key.name == "server-key.pem"
 
-    def test_skips_when_present_and_covers_hostname(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_skips_when_present_and_covers_hostname(self, tmp_path):
         """A valid leaf must not be regenerated (clients pin it)."""
         cert, key, _ = tls.ensure_certificates(tmp_path)
         first = cert.read_bytes()
@@ -157,7 +164,8 @@ class TestEnsureCertificates:
         assert regenerated is False
         assert cert.read_bytes() == first
 
-    def test_regenerates_when_hostname_changed(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_regenerates_when_hostname_changed(self, tmp_path):
         """A leaf that no longer covers the current hostname must regenerate."""
         ssl_dir = tmp_path / tls.SSL_DIR_NAME
         cert, key = tls.get_server_cert_paths(tmp_path)
@@ -167,7 +175,8 @@ class TestEnsureCertificates:
         assert regenerated is True
         assert "dgtcentaur.local" in tls.certificate_dns_names(cert)
 
-    def test_force_regenerates_even_when_valid(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_force_regenerates_even_when_valid(self, tmp_path):
         """force=True must regenerate regardless of current validity."""
         cert, _, _ = tls.ensure_certificates(tmp_path)
         first = cert.read_bytes()
@@ -175,7 +184,8 @@ class TestEnsureCertificates:
         assert regenerated is True
         assert cert.read_bytes() != first
 
-    def test_no_runtime_lan_ip_in_san(self, tmp_path, fixed_hostname, monkeypatch):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_no_runtime_lan_ip_in_san(self, tmp_path):
         """Runtime LAN IPs must not enter the SAN (pinning would churn on DHCP).
 
         Regression: the mkcert path added detected IPs; under leaf pinning that
@@ -191,9 +201,8 @@ class TestEnsureCertificates:
 
 
 class TestLegacyCaRetirement:
-    def test_upgrade_deletes_ca_records_fingerprint_and_writes_probe(
-        self, tmp_path, fixed_hostname
-    ):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_upgrade_deletes_ca_records_fingerprint_and_writes_probe(self, tmp_path):
         """Upgrading from mkcert must remove the CA key and keep a client warning.
 
         How the regression manifests: leaving rootCA-key.pem on disk after the
@@ -260,9 +269,8 @@ class TestLegacyCaRetirement:
         assert (str(key_path), parent_stat.st_uid, parent_stat.st_gid) in calls
         assert (str(cert_path), parent_stat.st_uid, parent_stat.st_gid) in calls
 
-    def test_ensure_reowns_existing_probe_to_config_owner(
-        self, tmp_path, fixed_hostname, monkeypatch
-    ):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_ensure_reowns_existing_probe_to_config_owner(self, tmp_path, monkeypatch):
         """Re-running the TLS oneshot must heal a root-owned probe key.
 
         Why: boards that already retired the CA keep the probe files; without a
@@ -287,7 +295,8 @@ class TestLegacyCaRetirement:
         key_path = ssl_dir / tls_legacy.LEGACY_PROBE_KEY_FILENAME
         assert (str(key_path), parent_stat.st_uid, parent_stat.st_gid) in calls
 
-    def test_leaf_cannot_sign_as_ca(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_leaf_cannot_sign_as_ca(self, tmp_path):
         """The served leaf must refuse to act as a CA for another name.
 
         Why: this is the attack a trusted device root enabled — sign
@@ -355,7 +364,8 @@ class TestLegacyBridge:
         assert _served(ssl_dir) == PROBE_FILES
         assert all((ssl_dir / name).exists() for name in (*PROBE_FILES, *LEAF_FILES))
 
-    def test_fresh_install_serves_the_new_leaf_and_has_no_bridge(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_fresh_install_serves_the_new_leaf_and_has_no_bridge(self, tmp_path):
         """A board that never had the mkcert root serves the new leaf from the start.
 
         Why: the bridge exists only for browsers that trusted the old root;
@@ -546,7 +556,8 @@ class TestLegacyBridge:
         assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).is_symlink()
         assert target.exists()
 
-    def test_bridge_request_on_a_fresh_install_is_a_no_op(self, tmp_path, fixed_hostname):
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_bridge_request_on_a_fresh_install_is_a_no_op(self, tmp_path):
         """Resume and end requests on a board with no removed root change nothing.
 
         Why: there is no old-root certificate to serve; a resume must not

@@ -85,7 +85,8 @@ def _post_account(client, type_id, fields):
     )
 
 
-def test_list_accounts_empty(client, config_files):
+@pytest.mark.usefixtures("config_files")
+def test_list_accounts_empty(client):
     """With no accounts stored, GET returns an empty list, not an error.
 
     A regression (e.g. crashing when no account sections exist) would break the
@@ -128,7 +129,8 @@ def test_add_account_persists_and_list_redacts_token(client, config_files, resol
     assert "lip_secret" not in json.dumps(listed)
 
 
-def test_add_duplicate_account_returns_409(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_add_duplicate_account_returns_409(client, resolve_ok):
     """A second account resolving to the same username must be a 409 conflict.
 
     This is the "no two accounts share a player name" rule surfaced over HTTP. A
@@ -144,7 +146,8 @@ def test_add_duplicate_account_returns_409(client, config_files, resolve_ok):
     assert len(json.loads(client.get("/api/accounts").data)["accounts"]) == 1
 
 
-def test_add_account_missing_required_field_returns_400(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_missing_required_field_returns_400(client, resolve_ok):
     """An empty required field is a 400 with a missing_field code, storing nothing.
 
     A regression shows as a 500, a stored account with no token, or a resolver
@@ -157,7 +160,8 @@ def test_add_account_missing_required_field_returns_400(client, config_files, re
     assert json.loads(client.get("/api/accounts").data)["accounts"] == []
 
 
-def test_add_account_auth_failure_returns_400(client, config_files, monkeypatch):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_auth_failure_returns_400(client, monkeypatch):
     """A resolver auth failure maps to a 400 with the resolver's error code.
 
     When the token cannot be verified the account cannot be keyed; the endpoint
@@ -174,7 +178,8 @@ def test_add_account_auth_failure_returns_400(client, config_files, monkeypatch)
     assert json.loads(client.get("/api/accounts").data)["accounts"] == []
 
 
-def test_add_account_unknown_type_returns_400(client, config_files):
+@pytest.mark.usefixtures("config_files")
+def test_add_account_unknown_type_returns_400(client):
     """An account type not declared in the catalog is a 400 unknown_type.
 
     Prevents the endpoint from writing an arbitrary ``account:<type>:<id>``
@@ -204,7 +209,8 @@ def test_add_lichess_dev_host_is_a_distinct_credential(client, config_files, res
     assert not _read_section(cfg, "account:lichess:org:magnusc")
 
 
-def test_org_and_dev_same_username_are_not_duplicates(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_org_and_dev_same_username_are_not_duplicates(client, resolve_ok):
     """The same Lichess username on org and .dev is two accounts, not a 409.
 
     Why: tokens are host-specific. Failure: the second add is 409 or overwrites
@@ -220,7 +226,8 @@ def test_org_and_dev_same_username_are_not_duplicates(client, config_files, reso
     assert {a["id"] for a in listed} == {"org:magnusc", "dev:magnusc"}
 
 
-def test_delete_account_removes_then_404(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_delete_account_removes_then_404(client, resolve_ok):
     """Deleting an account removes it; deleting again is a 404.
 
     Delete uses POST (the app-wide WebDAV handler blocks the DELETE verb). A
@@ -236,7 +243,8 @@ def test_delete_account_removes_then_404(client, config_files, resolve_ok):
     assert again.status_code == 404
 
 
-def test_delete_account_accepts_percent_encoded_colon(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_delete_account_accepts_percent_encoded_colon(client, resolve_ok):
     """The web client encodes ``org:alice`` as ``org%3Aalice`` in the path.
 
     Why: encodeURIComponent percent-encodes the colon. Failure: 404 while the
@@ -249,7 +257,8 @@ def test_delete_account_accepts_percent_encoded_colon(client, config_files, reso
     assert json.loads(client.get("/api/accounts").data)["accounts"] == []
 
 
-def test_accounts_require_auth(client, config_files, monkeypatch):
+@pytest.mark.usefixtures("config_files")
+def test_accounts_require_auth(client, monkeypatch):
     """All account endpoints must reject an unauthenticated caller with 401.
 
     Accounts reveal which logins exist; the create/delete mutate credentials.
@@ -262,7 +271,8 @@ def test_accounts_require_auth(client, config_files, monkeypatch):
     assert client.post("/api/accounts/lichess/magnusc/delete").status_code == 401
 
 
-def test_get_all_settings_redacts_account_token(client, config_files, resolve_ok):
+@pytest.mark.usefixtures("config_files")
+def test_get_all_settings_redacts_account_token(client, resolve_ok):
     """The generic settings GET must also redact account tokens.
 
     /api/settings is broad; it must not leak account secrets. After adding an

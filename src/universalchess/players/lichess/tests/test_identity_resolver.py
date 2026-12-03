@@ -61,7 +61,8 @@ def fake_berserk(monkeypatch):
     return state
 
 
-def test_resolves_username_for_valid_token(fake_berserk):
+@pytest.mark.usefixtures("fake_berserk")
+def test_resolves_username_for_valid_token():
     """A valid token must resolve to its Lichess username with no error.
 
     This is the success path the Add Account flow relies on to key the account.
@@ -72,7 +73,8 @@ def test_resolves_username_for_valid_token(fake_berserk):
     assert result.identity == "MagnusC"
 
 
-def test_placeholder_and_empty_token_return_no_token(fake_berserk):
+@pytest.mark.usefixtures("fake_berserk")
+def test_placeholder_and_empty_token_return_no_token():
     """The 'tokenhere' placeholder and empty string must short-circuit as no_token.
 
     These mean "unset" and must never reach the network. A regression shows as an

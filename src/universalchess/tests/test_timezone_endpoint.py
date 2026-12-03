@@ -84,7 +84,8 @@ def test_post_requires_auth(client):
     assert resp.status_code == 401
 
 
-def test_post_valid_zone_applies_and_reports_applied(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_valid_zone_applies_and_reports_applied(client, monkeypatch):
     """A valid zone is applied and the response echoes applied=true.
 
     Guards the happy path: the endpoint must call the service and report success.
@@ -110,7 +111,8 @@ def test_post_valid_zone_applies_and_reports_applied(client, authed, monkeypatch
     assert calls["tz"] == "Europe/Oslo"
 
 
-def test_post_invalid_zone_is_400(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_invalid_zone_is_400(client, monkeypatch):
     """An unknown zone yields 400 and does not notify the main process.
 
     Guards the validation boundary: a bad zone must be rejected, not written or
@@ -132,7 +134,8 @@ def test_post_invalid_zone_is_400(client, authed, monkeypatch):
     assert notified["count"] == 0
 
 
-def test_post_apply_failure_still_saves_but_reports_not_applied(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_apply_failure_still_saves_but_reports_not_applied(client, monkeypatch):
     """A failed OS apply still returns success with applied=false.
 
     Guards the best-effort contract: the choice is saved even if the privileged

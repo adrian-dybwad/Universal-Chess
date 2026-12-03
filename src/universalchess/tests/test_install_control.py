@@ -174,7 +174,8 @@ class TestRequests:
 class TestReplies:
     """What the board learns back."""
 
-    def test_an_accepted_request_reports_the_acceptance(self, client, web):
+    @pytest.mark.usefixtures("web")
+    def test_an_accepted_request_reports_the_acceptance(self, client):
         """The web's yes is passed through with its message.
 
         Why: the board shows the message, and it is the far end that knows what

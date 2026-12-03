@@ -590,9 +590,8 @@ def test_restored_engine_holds_no_reply_computed_before_the_session(
     assert restored.pending_move is None
 
 
-def test_lifting_and_replacing_a_piece_after_disconnect_leaves_correction(
-    gm, physical_board, engine_with_reply_pending_at_connect
-):
+@pytest.mark.usefixtures("engine_with_reply_pending_at_connect")
+def test_lifting_and_replacing_a_piece_after_disconnect_leaves_correction(gm, physical_board):
     """Putting a lifted piece back after an app session must end correction.
 
     With d7d5 still pending, lifting a4 entered correction as a "wrong piece
@@ -739,7 +738,8 @@ def _saved_board():
     return saved
 
 
-def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(gm, resumable_board_app):
+@pytest.mark.usefixtures("gm")
+def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(resumable_board_app):
     """A finished game must not be played on when an app leaves.
 
     A resignation ends the game without a terminal position, so

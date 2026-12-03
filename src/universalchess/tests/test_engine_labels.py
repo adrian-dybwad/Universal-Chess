@@ -19,7 +19,8 @@ def no_compatibility_data(monkeypatch):
     monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda _name: None)
 
 
-def test_the_selected_engine_is_marked(no_compatibility_data):
+@pytest.mark.usefixtures("no_compatibility_data")
+def test_the_selected_engine_is_marked():
     """The current engine is prefixed so it is identifiable in the list.
 
     Why: the picker is a flat list with no other selection indicator, so
@@ -50,7 +51,8 @@ def test_reverse_hand_brain_shows_the_compatibility_score(monkeypatch):
     assert engine_picker_label("stockfish", is_selected=False, show_compat=False) == "stockfish"
 
 
-def test_an_unmeasured_engine_shows_no_score(no_compatibility_data):
+@pytest.mark.usefixtures("no_compatibility_data")
+def test_an_unmeasured_engine_shows_no_score():
     """An engine with no recorded score shows no percentage at all.
 
     Why: an unmeasured engine is not a 0% engine, and printing a number would

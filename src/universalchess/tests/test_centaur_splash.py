@@ -202,7 +202,8 @@ def test_a_failed_panel_reacquire_still_restarts_the_service(direct_handoff):
     assert (RESTART, None) in calls
 
 
-def test_translate_mode_teaches_the_exit_gesture_before_handing_over(translate_handoff):
+@pytest.mark.usefixtures("translate_handoff")
+def test_translate_mode_teaches_the_exit_gesture_before_handing_over():
     """The start splash must name the held-BACK exit while UC can still say it.
 
     Why this test exists: the moment Centaur paints, the panel is its own and UC
@@ -220,7 +221,8 @@ def test_translate_mode_teaches_the_exit_gesture_before_handing_over(translate_h
     assert _start_splash_messages() == [HOLD_BACK_KEY]
 
 
-def test_direct_mode_does_not_promise_a_gesture_nothing_is_watching(direct_handoff):
+@pytest.mark.usefixtures("direct_handoff")
+def test_direct_mode_does_not_promise_a_gesture_nothing_is_watching():
     """Direct mode must keep the plain message, because BACK does nothing there.
 
     Why this test exists: the exit gesture is implemented by the serial tap, and

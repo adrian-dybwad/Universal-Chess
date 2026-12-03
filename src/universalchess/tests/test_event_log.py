@@ -94,7 +94,7 @@ def test_read_events_returns_empty_when_no_log(tmp_path):
     assert event_log.read_events(path=tmp_path / "nope.jsonl") == []
 
 
-def test_log_event_never_raises_on_unwritable_path(tmp_path, caplog):
+def test_log_event_never_raises_on_unwritable_path(tmp_path):
     # Best-effort contract: an audit line must never crash the install it
     # reports on. Point the log at a path whose parent is a *file* (mkdir
     # fails), and assert the call returns without raising.

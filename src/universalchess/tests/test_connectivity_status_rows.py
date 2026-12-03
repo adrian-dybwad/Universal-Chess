@@ -38,7 +38,8 @@ def wifi_status(monkeypatch):
     return status
 
 
-def test_the_wifi_menu_builds_its_status_row(wifi_status):
+@pytest.mark.usefixtures("wifi_status")
+def test_the_wifi_menu_builds_its_status_row():
     """The WiFi status row is built from this project's own wifi_info.
 
     Why: the provider imported the module under the old project's package name,
@@ -59,7 +60,7 @@ def test_the_wifi_menu_builds_its_status_row(wifi_status):
     assert row.trailing_icon == "checkbox_checked"
 
 
-def test_the_wifi_row_reports_a_disabled_radio(wifi_status, monkeypatch):
+def test_the_wifi_row_reports_a_disabled_radio(wifi_status):
     """A disabled radio is drawn as an unchecked control, not a missing row.
 
     Why: the row is the only way to turn WiFi back on, so it has to render in

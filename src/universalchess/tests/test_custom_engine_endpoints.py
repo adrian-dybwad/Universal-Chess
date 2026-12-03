@@ -263,7 +263,8 @@ def test_install_url_requires_auth(monkeypatch):
     assert resp.status_code == 401
 
 
-def test_install_url_starts_async_install(client, custom_env, monkeypatch):
+@pytest.mark.usefixtures("custom_env")
+def test_install_url_starts_async_install(client, monkeypatch):
     """A valid request dispatches the background URL-install worker and marks active.
 
     Mirrors the catalog install contract: the worker is stubbed and run inline so

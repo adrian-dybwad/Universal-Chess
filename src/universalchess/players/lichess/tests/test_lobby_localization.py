@@ -59,7 +59,8 @@ def _labels(entries) -> list:
     return [entry.label for entry in entries]
 
 
-def test_lobby_rows_read_the_localized_catalog(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_lobby_rows_read_the_localized_catalog():
     """Account, Ongoing, Challenges and Seek New Game are in Spanish.
 
     Why: these rows were English literals, so the lobby stayed English on a
@@ -90,7 +91,8 @@ def test_lobby_rows_read_the_localized_catalog(spanish):
     assert account.label == f"{catalog.get_node('lichess.account')['boardLabel']}\nalice"
 
 
-def test_seek_submenu_rows_read_the_localized_catalog(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_seek_submenu_rows_read_the_localized_catalog():
     """Rated, Clock, Color and Seek are in Spanish on the Seek New Game submenu.
 
     Why: those rows used to sit on the lobby as English literals. How the
@@ -125,7 +127,8 @@ def test_seek_submenu_rows_read_the_localized_catalog(spanish):
     assert seek.label != english.get_node("lichess.seek")["boardLabel"]
 
 
-def test_lobby_row_help_is_the_catalog_help_for_that_row(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_lobby_row_help_is_the_catalog_help_for_that_row():
     """Rated, Ongoing and Challenges explain themselves from the catalog.
 
     Why: the board kept its own copy of help text the catalog already carried,
@@ -155,7 +158,8 @@ def test_lobby_row_help_is_the_catalog_help_for_that_row(spanish):
         assert lobby[key].help != get_localized_catalog("en").get_node(node_id)["help"]
 
 
-def test_rated_row_says_off_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_rated_row_says_off_in_the_device_language():
     """The Rated row's state word follows the language too.
 
     Why: the state was the literal On/Off, so a Spanish row read half in each
@@ -181,7 +185,8 @@ class _ScriptedMenuManager:
         return self.result
 
 
-def test_board_reset_prompt_is_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_board_reset_prompt_is_in_the_device_language():
     """The prompt after a board reset asks its question in Spanish.
 
     Why: it is built row by row in ``lobby.py``, so it was English on every
@@ -200,7 +205,8 @@ def test_board_reset_prompt_is_in_the_device_language(spanish):
     assert "Cancel" not in labels
 
 
-def test_abort_prompt_is_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_abort_prompt_is_in_the_device_language():
     """When the opponent aborts, the header must say so in Spanish.
 
     Why: abort reused the board-reset prompt, which only asked to seek.
@@ -217,7 +223,8 @@ def test_abort_prompt_is_in_the_device_language(spanish):
     assert "Aborted" not in labels[0]
 
 
-def test_resign_prompt_is_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_resign_prompt_is_in_the_device_language():
     """When the opponent resigns, the header must say so in Spanish.
 
     Why: resign never opened this menu, so there was no translated header.
@@ -234,7 +241,8 @@ def test_resign_prompt_is_in_the_device_language(spanish):
     assert "Resign" not in labels[0]
 
 
-def test_waiting_splash_lists_the_seek_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_waiting_splash_lists_the_seek_in_the_device_language():
     """The seek the board is waiting on is described in Spanish.
 
     Why: the headline, the rated/casual word and the colour were English
@@ -252,7 +260,8 @@ def test_waiting_splash_lists_the_seek_in_the_device_language(spanish):
     assert "rated" not in message
 
 
-def test_the_other_lichess_splashes_are_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_the_other_lichess_splashes_are_in_the_device_language():
     """Connecting, waiting for an opponent, exiting and started all translate.
 
     Why: each is its own literal on a different path (join, outgoing challenge,
@@ -273,7 +282,8 @@ def test_the_other_lichess_splashes_are_in_the_device_language(spanish):
     assert "Exiting" not in lichess_cancelling_message()
 
 
-def test_in_game_offers_are_in_the_device_language(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_in_game_offers_are_in_the_device_language():
     """Accept/Decline for a challenge, a takeback and a draw all translate.
 
     Why: these interrupt a game in progress, so an English row appears over an

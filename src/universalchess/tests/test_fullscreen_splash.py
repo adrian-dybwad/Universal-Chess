@@ -147,7 +147,8 @@ def test_returns_false_and_renders_nothing_without_manager(fake_splash):
     fake_splash.assert_not_called()
 
 
-def test_render_without_promise_does_not_wait(fake_splash):
+@pytest.mark.usefixtures("fake_splash")
+def test_render_without_promise_does_not_wait():
     """When add_widget returns no promise, skip the wait but still report rendered.
 
     Why: add_widget may legitimately return None (nothing to await). The helper
@@ -167,7 +168,8 @@ def test_render_without_promise_does_not_wait(fake_splash):
     manager.add_widget.assert_called_once()
 
 
-def test_returns_false_on_render_error(fake_splash):
+@pytest.mark.usefixtures("fake_splash")
+def test_returns_false_on_render_error():
     """A failure during rendering is swallowed and reported as False, not raised.
 
     Why: shutdown must proceed even if the panel errors (e.g. SPI fault) - a splash

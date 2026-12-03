@@ -59,7 +59,8 @@ def test_anything_else_reads_as_off(stored, value):
     assert display_settings.read_flag("three_color") is False
 
 
-def test_an_absent_key_takes_the_shipped_default(stored):
+@pytest.mark.usefixtures("stored")
+def test_an_absent_key_takes_the_shipped_default():
     """A never-configured board gets the behaviour the product ships with.
 
     Why: update batching ships on and three-color mode ships off, and the

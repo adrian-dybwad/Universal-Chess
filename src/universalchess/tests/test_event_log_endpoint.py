@@ -50,7 +50,8 @@ def client(monkeypatch):
     return webapp.app.test_client()
 
 
-def test_event_log_requires_auth(monkeypatch, log_path):
+@pytest.mark.usefixtures("log_path")
+def test_event_log_requires_auth(monkeypatch):
     # The viewer endpoint is auth-gated like the debug-log download because
     # event messages can name engines/versions/failures. Manifestation if the
     # decorator is dropped: an unauthenticated GET returns 200 with event data.
@@ -60,7 +61,8 @@ def test_event_log_requires_auth(monkeypatch, log_path):
     assert unauth.get("/api/system/event-log").status_code == 401
 
 
-def test_event_log_empty_when_no_events(client, log_path):
+@pytest.mark.usefixtures("log_path")
+def test_event_log_empty_when_no_events(client):
     # Fresh device: no events file. Must be an empty list with 200, not a 404,
     # so the viewer shows an empty state instead of an error.
     resp = client.get("/api/system/event-log")

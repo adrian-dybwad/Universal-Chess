@@ -69,7 +69,8 @@ def test_the_count_restarts_after_a_recovery(recovery):
     assert recovery.record_unhandled() is False
 
 
-def test_the_threshold_is_more_than_one(recovery):
+@pytest.mark.usefixtures("recovery")
+def test_the_threshold_is_more_than_one():
     """A single unhandled key is never enough.
 
     Why: unhandled keys happen benignly -- a press that arrives during a screen

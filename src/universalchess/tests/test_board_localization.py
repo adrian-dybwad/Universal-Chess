@@ -127,7 +127,8 @@ def test_the_bluetooth_list_says_scanning_and_empty_in_the_device_language(spani
     assert scanning[0].key == "__scanning__" and finished[0].key == "__none__"
 
 
-def test_the_about_rows_label_their_readings_in_the_device_language(spanish_board):
+@pytest.mark.usefixtures("spanish_board")
+def test_the_about_rows_label_their_readings_in_the_device_language():
     """About's four telemetry rows translate the label and keep the reading.
 
     Why: each row was an f-string pairing an English word with a number, so the

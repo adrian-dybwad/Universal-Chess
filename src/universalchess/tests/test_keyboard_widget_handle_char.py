@@ -11,6 +11,7 @@ Why these tests exist: handle_char is the bridge that lets a real keyboard fill
 the WiFi password field. How a regression manifests is documented per-test.
 """
 
+import pytest
 from PIL import Image, ImageChops
 
 from universalchess.epaper.keyboard import KeyboardWidget
@@ -35,7 +36,8 @@ def _make_widget(max_length: int = 64):
     )
 
 
-def test_handle_char_appends_and_updates_display(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_handle_char_appends_and_updates_display():
     """A typed character must be appended and become visible on screen.
 
     Failure manifestation: without cache invalidation the rendered canvas would
@@ -55,7 +57,8 @@ def test_handle_char_appends_and_updates_display(mock_controller):
     )
 
 
-def test_handle_char_accumulates_multiple_characters(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_handle_char_accumulates_multiple_characters():
     """Sequential characters build the input string in order.
 
     Failure manifestation: out-of-order or dropped characters would corrupt a
@@ -69,7 +72,8 @@ def test_handle_char_accumulates_multiple_characters(mock_controller):
     assert widget.text == "Pa5s"
 
 
-def test_handle_char_respects_max_length(mock_controller):
+@pytest.mark.usefixtures("mock_controller")
+def test_handle_char_respects_max_length():
     """Characters beyond max_length must be rejected, not appended.
 
     Failure manifestation: an off-by-one or missing bound check would let the

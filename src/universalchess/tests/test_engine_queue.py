@@ -65,7 +65,7 @@ class TestQueueBasics:
         assert result1 is True
         assert result2 is False
 
-    def test_queue_installed_engine_fails(self, engine_manager, tmp_path):
+    def test_queue_installed_engine_fails(self, engine_manager):
         """Queuing already-installed engine returns False.
 
         Expected: queue_engine returns False if engine is already installed.

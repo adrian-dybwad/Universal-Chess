@@ -264,7 +264,8 @@ def test_delete_unknown_agent_key_is_rejected(client, config_files):
     assert _read_game(cfg)["coach_api_key_openai"] == "sk-openai"
 
 
-def test_read_coach_config_disabled_when_coach_off(monkeypatch, config_files):
+@pytest.mark.usefixtures("config_files")
+def test_read_coach_config_disabled_when_coach_off(monkeypatch):
     # The Coach selector is the master switch: coach_id "off" must make the web
     # coach config read as not configured even when the active agent has a valid key,
     # so the coach endpoints refuse to call the provider. Regression: ignoring

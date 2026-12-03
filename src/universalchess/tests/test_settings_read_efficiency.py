@@ -214,6 +214,7 @@ class TestResolutionUnchanged:
     than the slowness being fixed.
     """
 
+    @pytest.mark.usefixtures("cfg_paths")
     @pytest.mark.parametrize(
         "key,expected,why",
         [
@@ -222,7 +223,7 @@ class TestResolutionUnchanged:
             ("only_caller_default", "fallback", "absent from both -> caller default"),
         ],
     )
-    def test_read_resolution_chain(self, cfg_paths, key, expected, why):
+    def test_read_resolution_chain(self, key, expected, why):
         """Each arm of the live -> defaults-file -> caller-default chain.
 
         Regression manifestation: a wrong value here means a user's configured
@@ -230,7 +231,8 @@ class TestResolutionUnchanged:
         """
         assert Settings.read("game", key, "fallback") == expected, why
 
-    def test_read_section_matches_individual_reads(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_read_section_matches_individual_reads(self):
         """A section read returns exactly what N individual reads return.
 
         The two APIs must not diverge, or behavior would depend on which one a
@@ -247,7 +249,8 @@ class TestResolutionUnchanged:
 
         assert bulk == individual
 
-    def test_load_section_preserves_values_and_types(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_load_section_preserves_values_and_types(self):
         """Type coercion (bool/int/str) is inferred from the caller default.
 
         Asserts the full shape -- every key, value and type -- because checking
@@ -264,7 +267,8 @@ class TestResolutionUnchanged:
                 f"{key} coerced to {type(loaded[key]).__name__}, expected {type(expected).__name__}"
             )
 
-    def test_empty_section_returns_all_caller_defaults(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_empty_section_returns_all_caller_defaults(self):
         """The empty case: a section present in neither file yields the caller
         defaults for every key, with types intact.
 
@@ -304,7 +308,8 @@ class TestCorruptConfigStillRecovers:
 class TestWritesStillPersist:
     """Dropping ensure_key_exists from the write path must not lose writes."""
 
-    def test_write_then_read_roundtrips_a_new_key(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_write_then_read_roundtrips_a_new_key(self):
         """Writing a key absent from both files persists and reads back.
 
         ``write()`` also called ``ensure_key_exists`` (redundantly, since it
@@ -316,7 +321,8 @@ class TestWritesStillPersist:
 
         assert Settings.read("newsection", "newkey", "unset") == "newvalue"
 
-    def test_write_overwrites_existing_value(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_write_overwrites_existing_value(self):
         """An existing key is updated in place rather than duplicated.
 
         Regression manifestation: the old value survives (read returns
@@ -326,7 +332,8 @@ class TestWritesStillPersist:
 
         assert Settings.read("game", "notation", "unset") == "algebraic"
 
-    def test_delete_removes_key_and_read_falls_back(self, cfg_paths):
+    @pytest.mark.usefixtures("cfg_paths")
+    def test_delete_removes_key_and_read_falls_back(self):
         """Deleting a live key falls back down the resolution chain.
 
         `notation` exists in both the live and defaults files, so deleting the

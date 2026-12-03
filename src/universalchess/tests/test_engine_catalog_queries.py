@@ -40,9 +40,8 @@ def no_custom_engines(monkeypatch):
     monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", list)
 
 
-def test_only_engines_this_device_can_run_are_playable(
-    one_available_catalog_engine, no_custom_engines
-):
+@pytest.mark.usefixtures("one_available_catalog_engine", "no_custom_engines")
+def test_only_engines_this_device_can_run_are_playable():
     """An engine in the catalog but not on the device is not offered.
 
     Why: selecting an engine with no binary starts a game that cannot make a
@@ -53,7 +52,8 @@ def test_only_engines_this_device_can_run_are_playable(
     assert engine_manager.playable_engines() == ["stockfish"]
 
 
-def test_a_custom_engine_with_a_binary_is_playable(one_available_catalog_engine, monkeypatch):
+@pytest.mark.usefixtures("one_available_catalog_engine")
+def test_a_custom_engine_with_a_binary_is_playable(monkeypatch):
     """An operator-added engine is offered once its binary is present.
 
     Why: custom engines are not in the catalog, so the availability rule that
@@ -71,9 +71,8 @@ def test_a_custom_engine_with_a_binary_is_playable(one_available_catalog_engine,
     assert engine_manager.playable_engines() == ["myengine", "stockfish"]
 
 
-def test_a_custom_engine_without_a_binary_is_not_playable(
-    one_available_catalog_engine, monkeypatch
-):
+@pytest.mark.usefixtures("one_available_catalog_engine")
+def test_a_custom_engine_without_a_binary_is_not_playable(monkeypatch):
     """A custom engine whose binary is gone is not offered.
 
     Why: its registry entry outlives the file, so the entry alone does not mean
@@ -90,7 +89,8 @@ def test_a_custom_engine_without_a_binary_is_not_playable(
     assert engine_manager.playable_engines() == ["stockfish"]
 
 
-def test_the_playable_set_is_computed_once(one_available_catalog_engine, no_custom_engines):
+@pytest.mark.usefixtures("no_custom_engines")
+def test_the_playable_set_is_computed_once(one_available_catalog_engine):
     """The answer is cached for the life of the process.
 
     Why: it probes the filesystem for every engine, and the picker is rebuilt on

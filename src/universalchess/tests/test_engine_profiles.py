@@ -1064,7 +1064,8 @@ def test_case_collision_groups_lists_twins():
     ]
 
 
-def test_reconcile_case_duplicate_keeps_chosen_spelling(uci_file, groups):
+@pytest.mark.usefixtures("groups")
+def test_reconcile_case_duplicate_keeps_chosen_spelling(uci_file):
     """Reconcile keeps one twin's values and removes the other section.
 
     Why: operators need a safe way to heal legacy case-duplicate .uci files.

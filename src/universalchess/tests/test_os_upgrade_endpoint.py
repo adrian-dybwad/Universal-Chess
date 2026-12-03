@@ -89,7 +89,8 @@ def test_post_apply_requires_auth(client):
     assert resp.status_code == 401
 
 
-def test_post_check_returns_409_when_busy(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_check_returns_409_when_busy(client, monkeypatch):
     """A check while the unit is running is 409 with a fixed message.
 
     Why: the UI disables the button from is_checking, but a second tab can
@@ -108,7 +109,8 @@ def test_post_check_returns_409_when_busy(client, authed, monkeypatch):
     assert "already" in body["error"].lower()
 
 
-def test_post_apply_returns_409_when_uc_ota_is_running(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_apply_returns_409_when_uc_ota_is_running(client, monkeypatch):
     """Apply during a Universal Chess install is 409, not a helper crash.
 
     Why: both need the dpkg lock. Failure: 500 whose body contains the
@@ -127,7 +129,8 @@ def test_post_apply_returns_409_when_uc_ota_is_running(client, authed, monkeypat
     assert "OsUpgradeBlockedError" not in json.dumps(body)
 
 
-def test_post_apply_does_not_leak_helper_stderr(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_apply_does_not_leak_helper_stderr(client, monkeypatch):
     """A failed launch is 500 with a fixed message, not stderr.
 
     Why: CWE-209. Failure: the body contains the RuntimeError text.
@@ -145,7 +148,8 @@ def test_post_apply_does_not_leak_helper_stderr(client, authed, monkeypatch):
     assert body["success"] is False
 
 
-def test_post_check_returns_200_when_launched(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_check_returns_200_when_launched(client, monkeypatch):
     """A successful launch is 200 {success: true}.
 
     Why: the client polls GET for completion; this POST only starts the unit.

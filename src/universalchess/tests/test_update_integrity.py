@@ -107,9 +107,8 @@ class TestSignedManifestStaging:
     package the helper is guaranteed to refuse.
     """
 
-    def test_staged_deb_uses_the_published_asset_name(
-        self, service, fake_download, fake_checksums, monkeypatch
-    ):
+    @pytest.mark.usefixtures("fake_download")
+    def test_staged_deb_uses_the_published_asset_name(self, service, fake_checksums):
         """The staged filename must be the asset name from the release.
 
         Why this test exists: the signed manifest lists assets under their
@@ -135,9 +134,8 @@ class TestSignedManifestStaging:
         assert result.name == nightly_asset
         assert (us.PENDING_DEB_DIR / nightly_asset).exists()
 
-    def test_manifest_and_signature_are_staged_beside_the_deb(
-        self, service, fake_download, fake_checksums
-    ):
+    @pytest.mark.usefixtures("fake_download")
+    def test_manifest_and_signature_are_staged_beside_the_deb(self, service, fake_checksums):
         """Both verification inputs must land in the pending-updates directory.
 
         Why this test exists: the root helper refuses to install when either file
@@ -156,9 +154,8 @@ class TestSignedManifestStaging:
         assert signature.exists(), "manifest signature was not staged"
         assert manifest.read_text() == fake_checksums["text"]
 
-    def test_unsigned_release_is_refused_and_leaves_nothing_staged(
-        self, service, fake_download, fake_checksums
-    ):
+    @pytest.mark.usefixtures("fake_download", "fake_checksums")
+    def test_unsigned_release_is_refused_and_leaves_nothing_staged(self, service):
         """A release without a signature must be rejected, not staged unsigned.
 
         Why this test exists: the helper will refuse an unsigned release anyway, so
@@ -231,7 +228,8 @@ class TestChecksumParsing:
 class TestDownloadVerification:
     """download_update must verify the .deb before staging it for install."""
 
-    def test_matching_checksum_is_accepted(self, service, fake_download, fake_checksums):
+    @pytest.mark.usefixtures("fake_download", "fake_checksums")
+    def test_matching_checksum_is_accepted(self, service):
         """An asset whose digest matches must be staged normally.
 
         Confirms verification does not break the happy path: the fix is only
@@ -243,7 +241,8 @@ class TestDownloadVerification:
         assert path.exists()
         assert service._state.pending_deb == str(path)
 
-    def test_tampered_payload_is_rejected(self, service, fake_download, fake_checksums):
+    @pytest.mark.usefixtures("fake_checksums")
+    def test_tampered_payload_is_rejected(self, service, fake_download):
         """A substituted asset must abort the update.
 
         This is the core fix. How the regression manifests: dropping verification
@@ -254,7 +253,8 @@ class TestDownloadVerification:
 
         assert service.download_update(_release()) is None
 
-    def test_tampered_payload_is_deleted(self, service, fake_download, fake_checksums):
+    @pytest.mark.usefixtures("fake_checksums")
+    def test_tampered_payload_is_deleted(self, service, fake_download):
         """A rejected download must not be left on disk.
 
         How the regression manifests: leaving the file lets a later install path
@@ -267,9 +267,8 @@ class TestDownloadVerification:
 
         assert list((us.PENDING_DEB_DIR).glob("*.deb")) == []
 
-    def test_tampered_payload_is_not_recorded_as_pending(
-        self, service, fake_download, fake_checksums
-    ):
+    @pytest.mark.usefixtures("fake_checksums")
+    def test_tampered_payload_is_not_recorded_as_pending(self, service, fake_download):
         """A failed verification must leave no pending-install state.
 
         How the regression manifests: recording pending_deb before verifying makes
@@ -282,7 +281,8 @@ class TestDownloadVerification:
 
         assert service._state.pending_deb is None
 
-    def test_missing_checksum_asset_is_rejected(self, service, fake_download):
+    @pytest.mark.usefixtures("fake_download")
+    def test_missing_checksum_asset_is_rejected(self, service):
         """A release with no SHA256SUMS.txt must not install (fail closed).
 
         How the regression manifests: treating a missing checksum as "skip
@@ -291,7 +291,8 @@ class TestDownloadVerification:
         """
         assert service.download_update(_release(checksums_url=None)) is None
 
-    def test_unfetchable_checksum_is_rejected(self, service, fake_download, monkeypatch):
+    @pytest.mark.usefixtures("fake_download")
+    def test_unfetchable_checksum_is_rejected(self, service, monkeypatch):
         """A checksum file that cannot be fetched must abort the update.
 
         How the regression manifests: treating a network failure as success would
@@ -301,7 +302,8 @@ class TestDownloadVerification:
 
         assert service.download_update(_release()) is None
 
-    def test_asset_not_listed_is_rejected(self, service, fake_download, fake_checksums):
+    @pytest.mark.usefixtures("fake_download")
+    def test_asset_not_listed_is_rejected(self, service, fake_checksums):
         """A checksum file that omits our asset must abort the update.
 
         How the regression manifests: accepting an unlisted file means a renamed
@@ -311,9 +313,8 @@ class TestDownloadVerification:
 
         assert service.download_update(_release()) is None
 
-    def test_verification_uses_the_published_asset_name(
-        self, service, fake_download, fake_checksums
-    ):
+    @pytest.mark.usefixtures("fake_download")
+    def test_verification_uses_the_published_asset_name(self, service, fake_checksums):
         """The digest is looked up by the release asset's own name.
 
         The local file is renamed to universal-chess_<version>_all.deb, which need

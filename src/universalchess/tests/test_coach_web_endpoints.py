@@ -79,7 +79,8 @@ def _configured(monkeypatch):
 class TestStatementIsReadOnly:
     """GET /api/coach/statement returns stored text and never generates."""
 
-    def test_returns_stored_statement(self, client, monkeypatch, no_generation):
+    @pytest.mark.usefixtures("no_generation")
+    def test_returns_stored_statement(self, client, monkeypatch):
         """A statement the board stored must be returned and marked cached.
 
         How the regression manifests: if the read path breaks, the panel shows
@@ -92,7 +93,8 @@ class TestStatementIsReadOnly:
         assert resp.status_code == 200
         assert json.loads(resp.data) == {"statement": "Stored.", "cached": True, "error": None}
 
-    def test_absent_statement_does_not_generate(self, client, monkeypatch, no_generation):
+    @pytest.mark.usefixtures("no_generation")
+    def test_absent_statement_does_not_generate(self, client, monkeypatch):
         """A missing statement must report not_generated, not produce one.
 
         This is the core quota-drain fix. How the regression manifests: restoring
@@ -111,7 +113,8 @@ class TestStatementIsReadOnly:
             "error": "not_generated",
         }
 
-    def test_absent_statement_does_not_persist_anything(self, client, monkeypatch, no_generation):
+    @pytest.mark.usefixtures("no_generation")
+    def test_absent_statement_does_not_persist_anything(self, client, monkeypatch):
         """A read miss must not write to the database.
 
         How the regression manifests: a reader that still calls the save helper
@@ -128,7 +131,8 @@ class TestStatementIsReadOnly:
 
         assert client.get("/api/coach/statement/7/1").status_code == 200
 
-    def test_unknown_ply_is_not_an_error(self, client, monkeypatch, no_generation):
+    @pytest.mark.usefixtures("no_generation")
+    def test_unknown_ply_is_not_an_error(self, client, monkeypatch):
         """An out-of-range ply reads as simply "not generated".
 
         A pure reader cannot tell an unplayed ply from an uncoached one, and the UI
@@ -144,7 +148,8 @@ class TestStatementIsReadOnly:
         assert resp.status_code == 200
         assert json.loads(resp.data)["error"] == "not_generated"
 
-    def test_not_configured_is_reported(self, client, monkeypatch, no_generation):
+    @pytest.mark.usefixtures("no_generation")
+    def test_not_configured_is_reported(self, client, monkeypatch):
         """With no provider set the endpoint must say not_configured.
 
         The panel hides itself on this token, so a board with no coach never nags.
@@ -159,9 +164,8 @@ class TestStatementIsReadOnly:
         assert resp.status_code == 200
         assert json.loads(resp.data)["error"] == "not_configured"
 
-    def test_stored_statement_shown_even_when_unconfigured(
-        self, client, monkeypatch, no_generation
-    ):
+    @pytest.mark.usefixtures("no_generation")
+    def test_stored_statement_shown_even_when_unconfigured(self, client, monkeypatch):
         """Text the board already stored must still display after the key is removed.
 
         Statements are historical records, not live provider calls. How the

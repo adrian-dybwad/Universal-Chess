@@ -94,7 +94,8 @@ def lichess_connections(monkeypatch):
     return _opened_connections
 
 
-def test_ongoing_returns_summaries(client, lichess_connections):
+@pytest.mark.usefixtures("lichess_connections")
+def test_ongoing_returns_summaries(client):
     """GET /api/lichess/ongoing must return the board lobby's game rows.
 
     Why: the web list posts each id as a join. How a regression manifests: the
@@ -117,7 +118,8 @@ def test_ongoing_returns_summaries(client, lichess_connections):
     }
 
 
-def test_challenges_returns_incoming_then_outgoing(client, lichess_connections):
+@pytest.mark.usefixtures("lichess_connections")
+def test_challenges_returns_incoming_then_outgoing(client):
     """GET /api/lichess/challenges must return IN then OUT summaries.
 
     Why: selecting a row posts direction+id. Regression: order flips or a field

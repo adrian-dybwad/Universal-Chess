@@ -145,8 +145,9 @@ def test_post_requires_auth(client, path, payload):
     assert resp.status_code == 401
 
 
+@pytest.mark.usefixtures("authed")
 @pytest.mark.parametrize("enabled", [True, False])
-def test_post_ntp_applies_and_notifies_the_board(client, authed, monkeypatch, enabled):
+def test_post_ntp_applies_and_notifies_the_board(client, monkeypatch, enabled):
     """Toggling sync calls the service and tells the main process to re-read.
 
     The board menu shows the same toggle, so without the notify the e-paper
@@ -171,8 +172,9 @@ def test_post_ntp_applies_and_notifies_the_board(client, authed, monkeypatch, en
     assert notified["count"] == 1
 
 
+@pytest.mark.usefixtures("authed")
 @pytest.mark.parametrize("payload", [{}, {"enabled": "yes"}, {"enabled": 1}, {"enabled": None}])
-def test_post_ntp_rejects_a_non_boolean_enabled(client, authed, monkeypatch, payload):
+def test_post_ntp_rejects_a_non_boolean_enabled(client, monkeypatch, payload):
     """Anything but a JSON boolean is a 400 and applies nothing.
 
     Guards against truthiness coercion: the string "false" and the integer 0 are
@@ -189,7 +191,8 @@ def test_post_ntp_rejects_a_non_boolean_enabled(client, authed, monkeypatch, pay
     assert applied["count"] == 0
 
 
-def test_post_ntp_apply_failure_reports_not_applied(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_ntp_apply_failure_reports_not_applied(client, monkeypatch):
     """A failed privileged apply still returns 200 with applied=false.
 
     Mirrors the timezone contract: a hand-installed board missing the sudo grant
@@ -207,9 +210,8 @@ def test_post_ntp_apply_failure_reports_not_applied(client, authed, monkeypatch)
     assert json.loads(resp.data)["applied"] is False
 
 
-def test_post_time_reads_the_sync_state_fresh_rather_than_from_the_cache(
-    client, authed, monkeypatch
-):
+@pytest.mark.usefixtures("authed")
+def test_post_time_reads_the_sync_state_fresh_rather_than_from_the_cache(client, monkeypatch):
     """The clock-set gate re-reads the OS instead of trusting a cached flag.
 
     Why: the service memoises the sync flags for a few seconds to keep the
@@ -257,7 +259,8 @@ def test_get_settings_reads_the_sync_state_from_the_cache(client, monkeypatch):
     assert seen.get("use_cache") is not False
 
 
-def test_post_time_sets_the_clock_from_the_supplied_epoch(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_time_sets_the_clock_from_the_supplied_epoch(client, monkeypatch):
     """With sync off, the epoch is handed to the service and applied.
 
     This is the path that fixes a board with no time source: the browser posts
@@ -279,7 +282,8 @@ def test_post_time_sets_the_clock_from_the_supplied_epoch(client, authed, monkey
     assert calls == {"epoch": _EPOCH_IN_RANGE + 0.5, "ntp_enabled": False}
 
 
-def test_post_time_is_409_while_network_sync_is_enabled(client, authed, monkeypatch):
+@pytest.mark.usefixtures("authed")
+def test_post_time_is_409_while_network_sync_is_enabled(client, monkeypatch):
     """A refused manual set is 409, distinct from a malformed one.
 
     409 is what lets the UI say "turn network time sync off first" instead of
@@ -296,6 +300,7 @@ def test_post_time_is_409_while_network_sync_is_enabled(client, authed, monkeypa
     assert resp.status_code == 409
 
 
+@pytest.mark.usefixtures("authed")
 @pytest.mark.parametrize(
     "payload",
     [
@@ -307,7 +312,7 @@ def test_post_time_is_409_while_network_sync_is_enabled(client, authed, monkeypa
         {"epoch_seconds": EPOCH_MAX_SECONDS + 1},
     ],
 )
-def test_post_time_rejects_a_missing_or_out_of_range_epoch(client, authed, monkeypatch, payload):
+def test_post_time_rejects_a_missing_or_out_of_range_epoch(client, monkeypatch, payload):
     """Non-numeric, absent, or out-of-range epochs are 400 and step nothing.
 
     `True` is in the list because Python treats bools as ints, so a naive

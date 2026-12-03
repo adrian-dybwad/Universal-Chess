@@ -71,7 +71,8 @@ def _widget(
     )
 
 
-def test_clip_starts_past_the_left_edge_on_french_winner(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_clip_starts_past_the_left_edge_on_french_winner():
     """CLIP of a 135px string in 128px starts at a negative x.
 
     Why: that negative origin is how glyphs are lost on both edges. FIT must
@@ -87,7 +88,8 @@ def test_clip_starts_past_the_left_edge_on_french_winner(bundled_fonts):
     assert fitted._get_x_position(line, draw) >= 0
 
 
-def test_fit_in_one_line_slot_shrinks_until_the_line_fits(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_fit_in_one_line_slot_shrinks_until_the_line_fits():
     """An 18px slot cannot hold two wrapped 16px lines, so FIT must shrink.
 
     Why: wrapText=True here would drop "gagnent". Failure: fitted_font_size stays
@@ -101,7 +103,8 @@ def test_fit_in_one_line_slot_shrinks_until_the_line_fits(bundled_fonts):
     assert width <= PANEL_WIDTH
 
 
-def test_fit_in_two_line_slot_wraps_at_designed_size(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_fit_in_two_line_slot_wraps_at_designed_size():
     """A 36px slot can hold two 16px lines, so FIT wraps rather than shrinking.
 
     Why: shrinking a headline when there is room looks like a different widget.
@@ -117,7 +120,8 @@ def test_fit_in_two_line_slot_wraps_at_designed_size(bundled_fonts):
         assert int(draw.textlength(line, font=widget._font)) <= PANEL_WIDTH
 
 
-def test_fit_leaves_short_english_headline_unchanged(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_fit_leaves_short_english_headline_unchanged():
     """ "White wins" already fits at 16px; FIT must not wrap or shrink it.
 
     Why: a FIT that always wraps would split "White wins" and a FIT that always
@@ -129,7 +133,8 @@ def test_fit_leaves_short_english_headline_unchanged(bundled_fonts):
     assert widget.wrap_lines() == ["White wins"]
 
 
-def test_spanish_winner_fits_under_fit(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_spanish_winner_fits_under_fit():
     """Spanish is 1px over at 16px; FIT must still keep it on the panel.
 
     Why: the 1px case is easy to miss with a wrap-only policy (one word may
@@ -141,7 +146,8 @@ def test_spanish_winner_fits_under_fit(bundled_fonts):
         assert int(draw.textlength(line, font=widget._font)) <= PANEL_WIDTH
 
 
-def test_shrink_does_not_wrap_even_when_height_allows(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_shrink_does_not_wrap_even_when_height_allows():
     """Overflow.SHRINK is for one-line slots that must not become two lines.
 
     Why: a clock time or a one-line title that wrapped would collide with the
@@ -152,7 +158,8 @@ def test_shrink_does_not_wrap_even_when_height_allows(bundled_fonts):
     assert widget.wrap_lines() == [FRENCH_WHITE_WINS]
 
 
-def test_wrap_text_true_still_wraps_without_shrinking(bundled_fonts):
+@pytest.mark.usefixtures("bundled_fonts")
+def test_wrap_text_true_still_wraps_without_shrinking():
     """Existing wrapText=True callers (splash, coach) must keep wrapping at the
     designed size. Failure: FIT-like shrinking, or a single unwrapped line.
     """

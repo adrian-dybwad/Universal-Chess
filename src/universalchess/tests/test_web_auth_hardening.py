@@ -46,7 +46,8 @@ def authed(monkeypatch):
 class TestWebdavChmodFeatureRemoved:
     """Uploading 777.txt must never change file permissions."""
 
-    def test_put_777_does_not_widen_permissions(self, client, authed, monkeypatch, tmp_path):
+    @pytest.mark.usefixtures("authed")
+    def test_put_777_does_not_widen_permissions(self, client, monkeypatch, tmp_path):
         """A 777.txt upload listing a file must leave that file's mode untouched.
 
         How the regression manifests: restoring the feature makes the listed file
@@ -64,7 +65,8 @@ class TestWebdavChmodFeatureRemoved:
         assert resp.status_code in (201, 204)
         assert stat.S_IMODE(os.stat(victim).st_mode) == 0o600
 
-    def test_chmod_is_never_called_during_a_put(self, client, authed, monkeypatch, tmp_path):
+    @pytest.mark.usefixtures("authed")
+    def test_chmod_is_never_called_during_a_put(self, client, monkeypatch, tmp_path):
         """No WebDAV PUT may invoke chmod at all.
 
         Broader than the mode check: catches a reintroduced chmod that targets a
@@ -79,7 +81,8 @@ class TestWebdavChmodFeatureRemoved:
 
         assert calls == []
 
-    def test_upload_is_still_stored(self, client, authed, monkeypatch, tmp_path):
+    @pytest.mark.usefixtures("authed")
+    def test_upload_is_still_stored(self, client, monkeypatch, tmp_path):
         """Removing the chmod behaviour must not break ordinary WebDAV writes.
 
         How the regression manifests: an over-broad removal that dropped the PUT
@@ -235,7 +238,8 @@ class TestPasswordPolicy:
         """
         assert webapp._MIN_PASSWORD_LENGTH >= 6
 
-    def test_short_password_is_rejected(self, client, authed):
+    @pytest.mark.usefixtures("authed")
+    def test_short_password_is_rejected(self, client):
         """A password under the minimum must be refused with a clear error.
 
         How the regression manifests: accepting a 5-character password would let

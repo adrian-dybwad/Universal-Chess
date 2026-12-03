@@ -101,7 +101,8 @@ def test_packaged_position_rows_are_in_the_device_language(spanish):
     assert spanish.t("positions.item.mate_in_1_back_rank") == label
 
 
-def test_custom_and_unknown_ids_still_title_case(spanish):
+@pytest.mark.usefixtures("spanish")
+def test_custom_and_unknown_ids_still_title_case():
     """A name with no bundle key keeps the title-case fallback.
 
     Why: overlay entries and test fixtures are not in the bundle; showing the

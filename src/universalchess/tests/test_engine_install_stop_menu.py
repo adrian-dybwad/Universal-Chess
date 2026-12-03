@@ -799,7 +799,8 @@ def _entry_keys(menu_manager):
     return [entry.key for entry in menu_manager.built[0]]
 
 
-def test_a_paused_engine_offers_resume_and_discard(logger, resume_store, local_engine_manager):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_a_paused_engine_offers_resume_and_discard(logger, resume_store):
     """A paused engine's detail screen offers to continue or throw away.
 
     Why: the board is the only interface some users have, and a preserved build
@@ -821,7 +822,8 @@ def test_a_paused_engine_offers_resume_and_discard(logger, resume_store, local_e
     assert "install" not in keys
 
 
-def test_the_resume_entry_says_how_far_the_install_got(logger, resume_store, local_engine_manager):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_the_resume_entry_says_how_far_the_install_got(logger, resume_store):
     """The Resume row reports the paused percent.
 
     Why: it is the user's only basis for choosing between resuming and
@@ -837,9 +839,8 @@ def test_the_resume_entry_says_how_far_the_install_got(logger, resume_store, loc
     assert "61%" in resume_row.label
 
 
-def test_an_engine_with_no_paused_install_offers_a_plain_install(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_an_engine_with_no_paused_install_offers_a_plain_install(logger, resume_store):
     """Without a resume point the screen is unchanged.
 
     Why: the paused controls are additional, not a replacement. This is the null
@@ -856,9 +857,8 @@ def test_an_engine_with_no_paused_install_offers_a_plain_install(
     assert "discard" not in keys
 
 
-def test_discard_is_confirmed_before_the_tree_is_removed(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_discard_is_confirmed_before_the_tree_is_removed(logger, resume_store):
     """Choosing Discard asks first, and a refusal keeps the work.
 
     Why: discard destroys a build tree that may represent an hour of compiling and
@@ -880,9 +880,8 @@ def test_discard_is_confirmed_before_the_tree_is_removed(
     assert control.calls == []
 
 
-def test_a_confirmed_discard_asks_the_web_to_remove_the_paused_install(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_a_confirmed_discard_asks_the_web_to_remove_the_paused_install(logger, resume_store):
     """Confirming Discard sends the request to the process that owns the tree.
 
     Why: the web writes the resume points and runs the removal, and routing every
@@ -903,8 +902,9 @@ def test_a_confirmed_discard_asks_the_web_to_remove_the_paused_install(
     assert control.calls == [("discard", {"engine": ENGINE})]
 
 
+@pytest.mark.usefixtures("local_engine_manager")
 def test_resuming_from_the_board_opens_the_progress_screen_at_the_recorded_ref(
-    logger, resume_store, local_engine_manager
+    logger, resume_store
 ):
     """Resume passes the paused install's ref to the progress screen.
 
@@ -929,9 +929,8 @@ def test_resuming_from_the_board_opens_the_progress_screen_at_the_recorded_ref(
     assert started["resume_at_ref"] == REF
 
 
-def test_a_backgrounded_install_can_be_reopened_from_its_engine(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_a_backgrounded_install_can_be_reopened_from_its_engine(logger, resume_store):
     """An engine that is installing offers a way back to its progress screen.
 
     Why: BACK leaves the install running, and the options menu that holds Stop
@@ -955,9 +954,8 @@ def test_a_backgrounded_install_can_be_reopened_from_its_engine(
     assert "install" not in keys
 
 
-def test_another_engines_install_does_not_take_over_this_screen(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_another_engines_install_does_not_take_over_this_screen(logger, resume_store):
     """A different engine's install leaves this engine's options alone.
 
     Why: the shared state describes one install, and it may not be this engine's.
@@ -983,9 +981,8 @@ def test_another_engines_install_does_not_take_over_this_screen(
     assert "view" not in keys
 
 
-def test_reopening_a_backgrounded_install_watches_instead_of_installing(
-    logger, resume_store, local_engine_manager
-):
+@pytest.mark.usefixtures("local_engine_manager")
+def test_reopening_a_backgrounded_install_watches_instead_of_installing(logger, resume_store):
     """Choosing it watches the running install instead of dispatching a new one.
 
     Why: the two look the same on screen and are entirely different underneath.

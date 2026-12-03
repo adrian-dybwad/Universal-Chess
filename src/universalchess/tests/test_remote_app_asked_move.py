@@ -178,7 +178,8 @@ def app_to_move(gm, pieces, app_seat):
     return app_seat
 
 
-def test_the_users_own_legal_move_is_followed(gm, pieces, app_seat):
+@pytest.mark.usefixtures("app_seat")
+def test_the_users_own_legal_move_is_followed(gm, pieces):
     """The user's legal move on their own turn enters UC's game.
 
     The app accepts any legal move for the user's side and answers it, so UC
@@ -218,9 +219,8 @@ def test_transcribing_the_asked_move_plays_it(gm, pieces, app_to_move):
     assert gm.correction_mode.is_active is False
 
 
-def test_a_move_one_square_short_of_the_asked_move_enters_correction(
-    gm, pieces, app_to_move, led_calls
-):
+@pytest.mark.usefixtures("app_to_move")
+def test_a_move_one_square_short_of_the_asked_move_enters_correction(gm, pieces, led_calls):
     """c7c6 when HIARCS asked for c7c5 is refused and guided back.
 
     This is the reported game: UC recorded c7c6, which HIARCS never played.
@@ -237,9 +237,8 @@ def test_a_move_one_square_short_of_the_asked_move_enters_correction(
     assert led_calls, "correction guidance wrote no LEDs"
 
 
-def test_after_correction_the_asked_move_is_still_the_one_played(
-    gm, pieces, app_to_move, led_calls
-):
+@pytest.mark.usefixtures("app_to_move")
+def test_after_correction_the_asked_move_is_still_the_one_played(gm, pieces, led_calls):
     """Putting the pawn back ends correction; moving it to c5 then plays c7c5.
 
     Exiting correction must also clear its guidance LEDs, which UC writes only
@@ -259,7 +258,8 @@ def test_after_correction_the_asked_move_is_still_the_one_played(
     assert gm.chess_board.move_stack == [USER_MOVE, APP_ASKED_MOVE]
 
 
-def test_moving_for_the_app_before_it_lights_a_move_enters_correction(gm, pieces, app_to_move):
+@pytest.mark.usefixtures("app_to_move")
+def test_moving_for_the_app_before_it_lights_a_move_enters_correction(gm, pieces):
     """A legal move for the app's side, made before the app asked, is not its move.
 
     Regression: d7d5 appears in move_stack, or correction stays inactive.
@@ -316,7 +316,8 @@ def test_lights_on_the_users_turn_are_not_a_move_for_the_app(gm, app_seat):
     assert gm._player_manager.get_player(chess.WHITE).pending_move is None
 
 
-def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces, app_seat):
+@pytest.mark.usefixtures("app_seat")
+def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces):
     """The lights carry no promotion piece, so the user picks what the app shows.
 
     Regression: the pawn push is refused (no piece), the promotion picker is
@@ -355,9 +356,8 @@ def test_placing_the_castles_rook_after_the_app_replied_ends_correction(gm, piec
     assert king_castled.pending_move == REPLY_TO_CASTLE
 
 
-def test_chessnut_shows_its_reply_again_once_the_castle_is_complete(
-    gm, pieces, king_castled, monkeypatch
-):
+@pytest.mark.usefixtures("king_castled")
+def test_chessnut_shows_its_reply_again_once_the_castle_is_complete(gm, pieces, monkeypatch):
     """The Chessnut game: the opponent's reply returns to the board after the rook.
 
     Chessnut lit e7e6 while the rook was on h1.     The reply entered correction,

@@ -268,7 +268,7 @@ def test_tls_oneshot_runs_before_the_site_is_tested(board, tmp_path):
     assert reload_at < order.index(_RESTART_TLS_PATH) < test_at
 
 
-def test_failed_tls_oneshot_leaves_the_site_and_stops(board, tmp_path):
+def test_failed_tls_oneshot_leaves_the_site_and_stops(board):
     """If the TLS oneshot fails, the script exits 6 with the old site in place.
 
     Why: without the served links the new site cannot load, and a rejected

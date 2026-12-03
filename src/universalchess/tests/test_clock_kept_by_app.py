@@ -116,7 +116,8 @@ def test_widget_shows_turn_and_clock_on_app_instead_of_times(clock_state, monkey
     ]
 
 
-def test_widget_draws_both_times_when_the_board_keeps_the_clock(clock_state, monkeypatch):
+@pytest.mark.usefixtures("clock_state")
+def test_widget_draws_both_times_when_the_board_keeps_the_clock(monkeypatch):
     """Without a session the timed layout is unchanged.
 
     Guards the other side of the switch: the flag must default to False and the

@@ -577,7 +577,7 @@ def test_install_from_image_fails_when_armhf_support_step_fails(tmp_path):
         _install(tmp_path, ensure_runtime=failing_runtime)
 
 
-def test_ensure_armhf_support_invokes_pinned_helper_via_sudo_n(tmp_path):
+def test_ensure_armhf_support_invokes_pinned_helper_via_sudo_n():
     """The helper must be invoked as `sudo -n <pinned helper>`, no args.
 
     The security boundary is a passwordless sudo grant to exactly this fixed
@@ -609,7 +609,7 @@ _ARMHF_SUPPORT_FAILED_MSG = (
 )
 
 
-def test_ensure_armhf_support_raises_on_nonzero_exit(tmp_path):
+def test_ensure_armhf_support_raises_on_nonzero_exit():
     """A non-zero helper exit must raise CentaurImportError, not return quietly.
 
     The armhf support is required, so a failed install must abort the import rather
@@ -627,7 +627,7 @@ def test_ensure_armhf_support_raises_on_nonzero_exit(tmp_path):
     assert str(exc.value) == _ARMHF_SUPPORT_FAILED_MSG
 
 
-def test_ensure_armhf_support_raises_when_sudo_missing(tmp_path):
+def test_ensure_armhf_support_raises_when_sudo_missing():
     """A missing sudo binary (OSError) must raise CentaurImportError.
 
     On a host without sudo, or if the helper path is absent, the subprocess call

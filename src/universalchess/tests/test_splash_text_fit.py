@@ -101,8 +101,9 @@ def _overflowing_lines(widget):
     return [line for line in lines if line and widget._text_len(line, widget._font) > widget.width]
 
 
+@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
-def test_shutdown_message_never_reaches_the_battery(bundled_fonts, code):
+def test_shutdown_message_never_reaches_the_battery(code):
     """The shutdown prompt must not draw over the battery icon.
 
     Why: this is the reported fault. The prompt is the last thing shown before
@@ -134,8 +135,9 @@ def test_shutdown_message_never_reaches_the_battery(bundled_fonts, code):
     )
 
 
+@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
-def test_the_tagline_is_never_truncated(bundled_fonts, code):
+def test_the_tagline_is_never_truncated(code):
     """Every word of the byline must be drawn, not dropped off its band.
 
     Why: WRAP silently discards lines past the widget height, so an over-long
@@ -160,8 +162,9 @@ def test_the_tagline_is_never_truncated(bundled_fonts, code):
     )
 
 
+@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
-def test_the_centaur_exit_hint_is_never_truncated(bundled_fonts, code):
+def test_the_centaur_exit_hint_is_never_truncated(code):
     """The held-BACK hint must survive translation intact.
 
     Why: this splash is the only place on the device that teaches the gesture
@@ -186,8 +189,9 @@ def test_the_centaur_exit_hint_is_never_truncated(bundled_fonts, code):
     )
 
 
+@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
-def test_a_message_under_a_tagline_gets_only_the_room_that_is_left(bundled_fonts, code):
+def test_a_message_under_a_tagline_gets_only_the_room_that_is_left(code):
     """The message widget must be sized to the space below the byline.
 
     Why this test exists: the widget was always built with ``TEXT_HEIGHT`` (110)

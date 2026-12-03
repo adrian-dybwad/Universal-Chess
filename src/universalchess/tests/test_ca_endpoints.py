@@ -504,7 +504,8 @@ class TestLegacyChangeRequests:
         assert resp.status_code in (404, 405)
         assert not _request_file(bridged_board).exists()
 
-    def test_state_reports_the_bridge_and_its_readiness_url(self, client, bridged_board):
+    @pytest.mark.usefixtures("bridged_board")
+    def test_state_reports_the_bridge_and_its_readiness_url(self, client):
         """During the bridge, /api/tls/legacy reports it and where to test the new leaf.
 
         Why: the banner must know the board is bridging (so it never says
@@ -563,7 +564,8 @@ class TestLegacyChangeRequests:
         assert data["bridge_active"] is False
         assert data["ready_url"] == f"https://{BOARD_HOST}:8444/tls-ready"
 
-    def test_csp_allows_the_readiness_and_probe_origins(self, client, bridged_board):
+    @pytest.mark.usefixtures("bridged_board")
+    def test_csp_allows_the_readiness_and_probe_origins(self, client):
         """Pages may fetch both the :8443 trust probe and the :8444 readiness check.
 
         Why: a CSP block fails the fetch exactly like an untrusted
