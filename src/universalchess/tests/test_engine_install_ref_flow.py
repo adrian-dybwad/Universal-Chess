@@ -8,6 +8,7 @@ built for (pin ``v25.4``, has a prebuilt).
 """
 
 import contextlib
+from unittest import mock
 
 import pytest
 
@@ -135,11 +136,20 @@ def test_failed_install_is_not_recorded(manager, monkeypatch):
 
     How it manifests: if recording moved before the success check, installed_ref
     would be set despite the source builder returning False.
+
+    The builder is an autospec of the real method. A hand-written lambda lacked
+    ``reuse_tree_at_ref``, so the call raised TypeError, install_engine's
+    exception handler returned False, and the test passed without the builder
+    ever returning False; ``assert_called_once_with`` fails if that recurs.
     """
     monkeypatch.setattr(manager, "_try_install_prebuilt", lambda _e, _u: False)
-    monkeypatch.setattr(manager, "_install_from_source", lambda _e, _u, ref_label=None: False)
+    failing_source = mock.create_autospec(manager._install_from_source, return_value=False)
+    monkeypatch.setattr(manager, "_install_from_source", failing_source)
 
     assert manager.install_engine("arasan", ref="v99.9") is False
+    failing_source.assert_called_once_with(
+        mock.ANY, mock.ANY, ref_label="v99.9", reuse_tree_at_ref=mock.ANY
+    )
     assert manager._record_store.installed_ref("arasan") is None
     assert manager._record_store.working_refs("arasan") == []
 
