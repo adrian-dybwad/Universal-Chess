@@ -100,7 +100,7 @@ class _Board:
         self._keys = list(keys)
         self.beeps = []
 
-    def _next_key(self, timeout=0.0):
+    def _next_key(self, **_kwargs):
         return self._keys.pop(0) if self._keys else None
 
     def beep(self, sound, event_type=None):
@@ -197,7 +197,7 @@ class _ScriptedMenuManager:
         self.shown = []
         self.show_initial_indexes = []
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0):
+    def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
         self.built.append(build_entries())
         for selection in self.selections:
             handler_result = handle_selection(selection)
@@ -205,7 +205,7 @@ class _ScriptedMenuManager:
                 return handler_result
         return None
 
-    def show_menu(self, entries, initial_index=0, on_index_change=None):
+    def show_menu(self, entries, initial_index=0, _on_index_change=None):
         self.shown.append(entries)
         self.show_initial_indexes.append(initial_index)
         if not self.show_results:

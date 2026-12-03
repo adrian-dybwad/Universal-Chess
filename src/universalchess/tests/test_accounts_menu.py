@@ -67,7 +67,7 @@ class _ScriptedMenuManager:
         self.shown = []
         self.show_initial_indexes = []
 
-    def run_menu_loop(self, build_entries, handle_selection, initial_index=0):
+    def run_menu_loop(self, build_entries, handle_selection, _initial_index=0):
         for _ in range(self.rebuilds):
             self.built.append(build_entries())
         for selection in self.selections:
@@ -77,7 +77,7 @@ class _ScriptedMenuManager:
                 return handler_result
         return None
 
-    def show_menu(self, entries, initial_index=0, on_index_change=None):
+    def show_menu(self, entries, initial_index=0, _on_index_change=None):
         self.shown.append(entries)
         self.show_initial_indexes.append(initial_index)
         return self.show_results.pop(0)

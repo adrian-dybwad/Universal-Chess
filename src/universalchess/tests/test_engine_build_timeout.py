@@ -401,7 +401,7 @@ class TestFailureMessage:
         engine = _engine(estimated_install_minutes=8)
         manager = _manager(tmp_path)
 
-        def fake_run_monitored_command(cmd, cwd, _on_line, **_kwargs):
+        def fake_run_monitored_command(cmd, _cwd, _on_line, **_kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, BUILD_STALL_SECONDS, output="cc -c search.cpp\ncc -c eval.cpp"
             )

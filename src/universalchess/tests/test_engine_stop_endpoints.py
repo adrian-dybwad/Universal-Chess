@@ -65,7 +65,7 @@ OTHER_REF = "v13"
 class _SyncThread:
     """threading.Thread stand-in that runs the target inline on ``start()``."""
 
-    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+    def __init__(self, target=None, args=(), kwargs=None, **_kwargs):
         self._target = target
         self._args = args
         self._kwargs = kwargs or {}
@@ -283,7 +283,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": ENGINE})
@@ -305,7 +305,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": "../../etc/passwd"})
@@ -330,7 +330,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": ENGINE})

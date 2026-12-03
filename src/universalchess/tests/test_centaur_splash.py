@@ -141,7 +141,7 @@ def direct_handoff(monkeypatch):
 
     monkeypatch.setattr(board_app, "show_fullscreen_splash", _splash)
 
-    def _handoff(display_manager, software_path, launch_fn, on_centaur_exit_fn, **_kw):
+    def _handoff(display_manager, on_centaur_exit_fn, **_kw):
         display_manager.release_hardware()
         on_centaur_exit_fn()
         return True

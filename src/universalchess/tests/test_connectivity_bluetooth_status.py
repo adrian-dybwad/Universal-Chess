@@ -44,7 +44,7 @@ def _connected_snapshot():
 @pytest.fixture
 def patched(monkeypatch):
     """Force radio enabled and stub the game subscriber cache for get_status."""
-    monkeypatch.setattr(bt, "is_enabled", lambda log=None: True)
+    monkeypatch.setattr(bt, "is_enabled", lambda _log=None: True)
     return monkeypatch
 
 
@@ -111,7 +111,7 @@ def test_get_status_adapter_identity_empty_when_disabled(monkeypatch):
     # Radio off: get_status must not probe the adapter (nothing to read) and must
     # return empty identity strings rather than raising, so the disabled card
     # renders cleanly.
-    monkeypatch.setattr(bt, "is_enabled", lambda log=None: False)
+    monkeypatch.setattr(bt, "is_enabled", lambda _log=None: False)
     _set_cached_snapshot(monkeypatch, _connected_snapshot())
 
     status = bt.get_status(

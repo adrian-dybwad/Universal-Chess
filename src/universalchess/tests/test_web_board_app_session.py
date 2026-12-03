@@ -81,7 +81,7 @@ def pending_arrows(monkeypatch):
 
 
 @pytest.fixture
-def gm(monkeypatch, physical):
+def gm(monkeypatch, physical):  # noqa: ARG001 - patches getChessState before GameManager reads it
     """GameManager on a fresh game with board hardware stubbed and LEDs recorded.
 
     ``gm.led_calls`` collects every LED callback that actually reaches the board,

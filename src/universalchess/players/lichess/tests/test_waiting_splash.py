@@ -747,7 +747,7 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
     lists = []
 
     class Games:
-        def get_ongoing(self, count=10):
+        def get_ongoing(self, **_kwargs):
             return [
                 {
                     "gameId": "g1",
@@ -808,7 +808,7 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(monkeypatch):
     )
 
     class Games:
-        def get_ongoing(self, count=10):
+        def get_ongoing(self, **_kwargs):
             return []
 
     class Menu:

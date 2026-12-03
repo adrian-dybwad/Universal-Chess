@@ -52,7 +52,7 @@ def _noop_led(flashes):
         array_hint=lambda *_a, **_k: None,
         array_fast=lambda *_a, **_k: None,
         from_to_fast=lambda *_a, **_k: None,
-        single_fast=lambda sq, repeat=0: flashes.append(sq),
+        single_fast=lambda sq, **_kwargs: flashes.append(sq),
     )
 
 

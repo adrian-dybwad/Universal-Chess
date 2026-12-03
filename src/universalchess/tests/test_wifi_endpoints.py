@@ -102,7 +102,7 @@ def test_scan_returns_networks(client, monkeypatch):
     monkeypatch.setattr(
         _wifi_core_module(),
         "scan_networks",
-        lambda log=None: [{"ssid": "HomeNet", "signal": 80, "security": "WPA"}],
+        lambda _log=None: [{"ssid": "HomeNet", "signal": 80, "security": "WPA"}],
     )
     resp = client.post("/api/connectivity/wifi/scan")
     assert resp.status_code == 200
@@ -140,7 +140,7 @@ def test_connect_forwards_and_reports_failure(client, monkeypatch):
     """
     seen = {}
 
-    def fake_connect(ssid, password=None, log=None):
+    def fake_connect(ssid, password=None, _log=None):
         seen["ssid"] = ssid
         seen["password"] = password
         return False, "Wrong password"
@@ -162,7 +162,7 @@ def test_forget_unknown_network_is_404(client, monkeypatch):
 
     So the UI does not claim it forgot a network that was never saved.
     """
-    monkeypatch.setattr(_wifi_core_module(), "forget_network", lambda _ssid, log=None: False)
+    monkeypatch.setattr(_wifi_core_module(), "forget_network", lambda _ssid, _log=None: False)
     resp = client.post(
         "/api/connectivity/wifi/forget",
         data=json.dumps({"ssid": "Ghost"}),

@@ -37,7 +37,7 @@ class _ScriptedMenu:
     def __init__(self):
         self.built = []
 
-    def run_menu_loop(self, build_entries, _handle_selection, initial_index=0):
+    def run_menu_loop(self, build_entries, _handle_selection, **_kwargs):
         self.built.append(build_entries())
 
 

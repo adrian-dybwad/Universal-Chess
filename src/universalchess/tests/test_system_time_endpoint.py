@@ -292,7 +292,7 @@ def test_post_time_is_409_while_network_sync_is_enabled(client, monkeypatch):
     """
     _patch_status(monkeypatch, ntp_enabled=True)
 
-    def fake_set_clock(_epoch_seconds, *, ntp_enabled):
+    def fake_set_clock(_epoch_seconds, **_kwargs):
         raise NetworkTimeSyncEnabledError("sync is on")
 
     monkeypatch.setattr("universalchess.services.system_time_service.set_clock", fake_set_clock)

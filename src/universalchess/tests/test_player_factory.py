@@ -259,7 +259,7 @@ class TestLichessPlayers:
         # rather than an error; raising here would break resume after a restart.
         monkeypatch.setattr(
             "universalchess.players.lichess.lichess_player_from_seek",
-            lambda seek, *, color, join: (seek, join),
+            lambda seek, *, join, **_kwargs: (seek, join),
         )
 
         assert build_player(_slot(type="lichess"), chess.WHITE) == (None, None)

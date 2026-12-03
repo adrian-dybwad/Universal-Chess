@@ -47,7 +47,7 @@ class _QueuedKeys:
         self.release_at = release_at
         self._sent = False
 
-    def get_next_key(self, timeout=0.0):
+    def get_next_key(self, **_kwargs):
         if self._sent or self.clock.t < self.release_at:
             return None
         self._sent = True

@@ -180,7 +180,7 @@ class _ScriptedMenuManager:
         self.result = MenuSelection.from_key(key)
         self.shown = []
 
-    def show_menu(self, entries, initial_index=0, on_index_change=None):
+    def show_menu(self, entries, _on_index_change=None, **_kwargs):
         self.shown.append(entries)
         return self.result
 

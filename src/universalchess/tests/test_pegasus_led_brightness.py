@@ -101,10 +101,10 @@ class _FakeBoard:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def led(self, num, intensity, speed, repeat) -> None:
+    def led(self, num, intensity, **_kwargs) -> None:
         self.calls.append({"op": "single", "num": num, "intensity": intensity})
 
-    def ledArray(self, squares, intensity, speed, repeat) -> None:
+    def ledArray(self, squares, intensity, _speed, _repeat) -> None:
         self.calls.append({"op": "array", "squares": squares, "intensity": intensity})
 
     def ledsOff(self) -> None:

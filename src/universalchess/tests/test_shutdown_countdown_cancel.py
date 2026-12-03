@@ -39,7 +39,7 @@ def countdown_env(monkeypatch):
     keys = []
 
     class _Controller:
-        def get_next_key(self, timeout=0.0):
+        def get_next_key(self, **_kwargs):
             if keys:
                 return keys.pop(0)
             return None

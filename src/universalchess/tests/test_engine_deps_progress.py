@@ -263,7 +263,7 @@ class TestDependencyLimits:
         """
         seen = {}
 
-        def fake_monitored(cmd, cwd, _on_line, **kwargs):
+        def fake_monitored(cmd, _cwd, _on_line, **kwargs):
             seen["cmd"] = cmd
             seen["kwargs"] = kwargs
             return 0, ""
@@ -290,7 +290,7 @@ class TestDependencyLimits:
         """
         seen = {}
 
-        def fake_monitored(_cmd, cwd, _on_line, **kwargs):
+        def fake_monitored(_cmd, _cwd, _on_line, **kwargs):
             seen.update(kwargs)
             return 0, ""
 
@@ -329,7 +329,7 @@ class TestDependencyLimits:
         the next failure is undiagnosable again.
         """
 
-        def fake_monitored(cmd, cwd, _on_line, **_kwargs):
+        def fake_monitored(cmd, _cwd, _on_line, **_kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, DEPS_STALL_SECONDS, output="Unpacking clang (1:14.0)"
             )

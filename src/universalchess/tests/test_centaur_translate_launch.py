@@ -20,7 +20,7 @@ def _launched_env(monkeypatch):
     _, _, handoff_kwargs = fake_translate_handoff(monkeypatch)
     started = []
     monkeypatch.setattr(
-        board_app, "_run_centaur_binary", lambda _cmd, *, cwd, env=None: started.append(env)
+        board_app, "_run_centaur_binary", lambda _cmd, *, env=None, **_kwargs: started.append(env)
     )
     monkeypatch.setattr(board_app.os, "chmod", lambda *_args: None)
 

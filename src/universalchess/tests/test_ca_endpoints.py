@@ -432,6 +432,7 @@ LEGACY_CHANGE_ENDPOINTS = [
     ("/api/tls/legacy/switch", "end_bridge"),
     ("/api/tls/legacy/switch-back", "resume_bridge"),
 ]
+LEGACY_CHANGE_PATHS = [path for path, _action in LEGACY_CHANGE_ENDPOINTS]
 
 
 @pytest.fixture
@@ -474,9 +475,9 @@ class TestLegacyChangeRequests:
         assert resp.get_json() == {"success": True}
         assert json.loads(_request_file(bridged_board).read_text()) == {"action": action}
 
-    @pytest.mark.parametrize("path,action", LEGACY_CHANGE_ENDPOINTS)
+    @pytest.mark.parametrize("path", LEGACY_CHANGE_PATHS)
     def test_unauthenticated_post_is_refused_and_queues_nothing(
-        self, client, bridged_board, monkeypatch, path, action
+        self, client, bridged_board, monkeypatch, path
     ):
         """Without a login each change endpoint returns 401 and writes no request.
 
@@ -614,7 +615,7 @@ class TestLegacyChangeRequests:
         }
         connections = []
 
-        def fake_fetch(host, port, *, timeout_seconds):
+        def fake_fetch(host, port, **_kwargs):
             connections.append((host, port))
             if presented == "refused":
                 raise ConnectionRefusedError

@@ -41,7 +41,7 @@ def client(monkeypatch):
 
 
 class _FakeGames:
-    def get_ongoing(self, count=10):
+    def get_ongoing(self, **_kwargs):
         return [
             {
                 "gameId": "g1",
@@ -156,7 +156,7 @@ def test_a_lichess_failure_still_closes_the_connection(client, lichess_connectio
     regression manifests as closes staying at 0 on the failure path.
     """
 
-    def _unreachable(_self, count=10):
+    def _unreachable(_self, **_kwargs):
         raise RuntimeError("lichess is down")
 
     monkeypatch.setattr(_FakeGames, "get_ongoing", _unreachable)

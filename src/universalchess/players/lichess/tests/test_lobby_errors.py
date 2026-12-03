@@ -89,7 +89,7 @@ def test_ongoing_403_missing_scope_names_board_play(monkeypatch):
     """
 
     class FakeGames:
-        def get_ongoing(self, count=10):
+        def get_ongoing(self, **_kwargs):
             raise Exception("HTTP 403: Forbidden: {'error': 'Missing scope: board:play'}")
 
     shown = []

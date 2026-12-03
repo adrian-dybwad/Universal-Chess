@@ -33,7 +33,7 @@ class TestDiscover(unittest.TestCase):
     def _install_fake_pychromecast(self, casts, browser):
         """Install a fake pychromecast module for this test only."""
         module = types.ModuleType("pychromecast")
-        module.get_chromecasts = lambda timeout=None: (casts, browser)
+        module.get_chromecasts = lambda **_kwargs: (casts, browser)
         patcher = patch.dict(sys.modules, {"pychromecast": module})
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -91,7 +91,7 @@ def test_the_bluetooth_menu_builds_its_status_rows(monkeypatch):
         "get_bluetooth_status",
         lambda **_kwargs: {"device_name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
     )
-    monkeypatch.setattr(bt_conn, "is_enabled", lambda log=None: True)
+    monkeypatch.setattr(bt_conn, "is_enabled", lambda _log=None: True)
     monkeypatch.setattr(board_app, "ble_manager", MagicMock(), raising=False)
     monkeypatch.setattr(board_app, "rfcomm_server", None, raising=False)
 

@@ -107,7 +107,7 @@ def _route_commands(monkeypatch, manager, handle):
     slip past unnoticed. ``handle(cmd)`` returns the exit status, or raises.
     """
 
-    def fake_monitored(cmd, cwd, _on_line, **_kwargs):
+    def fake_monitored(cmd, _cwd, _on_line, **_kwargs):
         return handle(cmd), ""
 
     def fake_run(cmd, **_kwargs):

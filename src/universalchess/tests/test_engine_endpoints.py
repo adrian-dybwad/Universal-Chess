@@ -69,7 +69,7 @@ class _SyncThread:
 
     # ``_start_engine_install`` dispatches the worker with positional
     # (engine_name, ref); accept and forward both so the stubbed target sees them.
-    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+    def __init__(self, target=None, args=(), kwargs=None, **_kwargs):
         self._target = target
         self._args = args
         self._kwargs = kwargs or {}
@@ -183,7 +183,7 @@ def test_install_starts_with_engine_in_json_body(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
     )
     # Run the dispatched worker inline so the assertion does not race a thread.
     monkeypatch.setattr(threading, "Thread", _SyncThread)
@@ -220,7 +220,7 @@ def test_install_forwards_chosen_ref_to_worker(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, ref=None, reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
+        lambda name, ref=None, _reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -248,7 +248,7 @@ def test_install_rejects_malformed_ref(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, ref=None, reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
+        lambda name, ref=None, _reuse_tree_at_ref=None: captured.update(name=name, ref=ref),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -318,7 +318,7 @@ def test_install_path_style_url_does_not_start_install(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -370,7 +370,7 @@ def test_install_while_installing_returns_409(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, _reuse_tree_at_ref=None: dispatched.append(name),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
     webapp._engine_install_store.start(SYSTEM_ENGINE, "Stockfish", estimated_seconds=0)

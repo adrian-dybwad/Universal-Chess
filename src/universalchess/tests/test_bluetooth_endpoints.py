@@ -60,7 +60,7 @@ def test_status_returns_radio_and_paired(client, monkeypatch):
     monkeypatch.setattr(
         _bt_module(),
         "get_status",
-        lambda log=None: {
+        lambda **_kwargs: {
             "enabled": True,
             "paired": [{"address": "AA:BB:CC:DD:EE:FF", "name": "KB", "connected": False}],
         },
@@ -88,7 +88,7 @@ def test_scan_returns_devices(client, monkeypatch):
     monkeypatch.setattr(
         _bt_module(),
         "scan_keyboards",
-        lambda log=None: [{"address": "AA:BB:CC:DD:EE:FF", "name": "Logi KB"}],
+        lambda **_kwargs: [{"address": "AA:BB:CC:DD:EE:FF", "name": "Logi KB"}],
     )
     resp = client.post("/api/connectivity/bluetooth/scan")
     assert resp.status_code == 200
@@ -116,7 +116,7 @@ def test_forget_maps_invalid_mac_to_400(client, monkeypatch):
     UI could not distinguish bad input from a server fault.
     """
 
-    def boom(_address, log=None):
+    def boom(_address, **_kwargs):
         raise ValueError("Invalid MAC address format: nope")
 
     monkeypatch.setattr(_bt_module(), "forget_device", boom)
@@ -224,7 +224,7 @@ def test_connect_forwards_address_and_result(client, monkeypatch):
     """
     seen = {}
 
-    def fake_connect_status(address, log=None):
+    def fake_connect_status(address, **_kwargs):
         seen["address"] = address
         return "ok"
 

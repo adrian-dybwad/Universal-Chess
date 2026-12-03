@@ -213,7 +213,7 @@ class TestTreePreservation:
         """
         tree = _seed_tree(manager, "arasan")
 
-        def stopped(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def stopped(_engine, _update_progress, **_kwargs):
             raise InstallCancelled()
 
         monkeypatch.setattr(manager, "_install_from_source", stopped)
@@ -234,7 +234,7 @@ class TestTreePreservation:
         UI reports a spurious error.
         """
 
-        def stopped(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def stopped(_engine, _update_progress, **_kwargs):
             raise InstallCancelled()
 
         monkeypatch.setattr(manager, "_install_from_source", stopped)
@@ -257,7 +257,7 @@ class TestTreePreservation:
         monkeypatch.setattr(
             manager,
             "_install_from_source",
-            lambda _engine, _update_progress, ref_label=None, reuse_tree_at_ref=None: False,
+            lambda _engine, _update_progress, **_kwargs: False,
         )
 
         assert manager.install_engine("arasan", ref=OTHER_REF) is False
@@ -279,7 +279,7 @@ class TestTreePreservation:
         monkeypatch.setattr(
             manager,
             "_install_from_source",
-            lambda _engine, _update_progress, ref_label=None, reuse_tree_at_ref=None: True,
+            lambda _engine, _update_progress, **_kwargs: True,
         )
 
         assert manager.install_engine("arasan", ref=OTHER_REF) is True
@@ -299,7 +299,7 @@ class TestTreePreservation:
         _seed_tree(manager, "arasan")
         other = _seed_tree(manager, "reckless", marker="reckless.o")
 
-        def stopped(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def stopped(_engine, _update_progress, **_kwargs):
             raise InstallCancelled()
 
         monkeypatch.setattr(manager, "_install_from_source", stopped)
@@ -322,7 +322,7 @@ class TestTreePreservation:
         monkeypatch.setattr(
             manager,
             "_install_from_source",
-            lambda _engine, _update_progress, ref_label=None, reuse_tree_at_ref=None: True,
+            lambda _engine, _update_progress, **_kwargs: True,
         )
 
         assert manager.install_engine("arasan", ref=OTHER_REF) is True
@@ -345,7 +345,7 @@ class TestStopFlagLifecycle:
         and never ran its source step.
         """
 
-        def stopped(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def stopped(_engine, _update_progress, **_kwargs):
             raise InstallCancelled()
 
         monkeypatch.setattr(manager, "_install_from_source", stopped)
@@ -354,7 +354,7 @@ class TestStopFlagLifecycle:
 
         ran = {"source": False}
 
-        def succeeds(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def succeeds(_engine, _update_progress, **_kwargs):
             ran["source"] = True
             return True
 
@@ -398,7 +398,7 @@ class TestTreeReuseOnResume:
         monkeypatch.setattr(
             manager,
             "_run_monitored_command",
-            lambda _cmd, cwd, _on_line, **_kwargs: (0, ""),
+            lambda _cmd, _cwd, _on_line, **_kwargs: (0, ""),
         )
         return git_calls
 
@@ -511,7 +511,7 @@ class TestStopDuringDependencyInstall:
         build dependencies".
         """
 
-        def stopped_in_deps(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+        def stopped_in_deps(_engine, _update_progress, **_kwargs):
             raise InstallCancelled()
 
         monkeypatch.setattr(manager, "_install_from_source", stopped_in_deps)

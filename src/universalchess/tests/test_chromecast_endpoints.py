@@ -66,7 +66,7 @@ def test_discover_returns_devices(client, monkeypatch):
 
     A shape regression would make the device picker always empty.
     """
-    monkeypatch.setattr(_cast_module(), "discover", lambda log=None: ["Bedroom", "Living Room"])
+    monkeypatch.setattr(_cast_module(), "discover", lambda **_kwargs: ["Bedroom", "Living Room"])
     resp = client.post("/api/connectivity/chromecast/discover")
     assert resp.status_code == 200
     assert json.loads(resp.data)["devices"] == ["Bedroom", "Living Room"]

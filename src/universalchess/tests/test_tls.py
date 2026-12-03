@@ -337,7 +337,7 @@ def _record_json(ssl_dir: Path) -> dict:
 
 
 @pytest.fixture
-def upgraded_board(tmp_path, fixed_hostname):
+def upgraded_board(tmp_path, fixed_hostname):  # noqa: ARG001 - pins the SAN hostname first
     """A config dir after the first oneshot run on a board that had the mkcert root."""
     _write_legacy_ca(tmp_path / tls.SSL_DIR_NAME)
     tls.ensure_certificates(tmp_path)

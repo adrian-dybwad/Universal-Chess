@@ -493,13 +493,13 @@ class SlowPanelSchedulerTests(unittest.TestCase):
             supports_partial = False
             three_color = False
 
-            def getbuffer(self, image):
+            def getbuffer(self, _image):
                 return [0xFF]
 
-            def display(self, _buf, should_abort=None):
+            def display(self, _buf, **_kwargs):
                 calls.append("display")
 
-            def DisplayPartial(self, image):
+            def DisplayPartial(self, _image):
                 calls.append("partial")
 
         scheduler = Scheduler(MagicMock(), _Epd(), batch_updates=False)

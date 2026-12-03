@@ -290,7 +290,7 @@ def test_repair_engine_succeeds_and_makes_maia_usable(tmp_path, monkeypatch):
     # Stand in for build-maia.sh --weights-only: the real command downloads nets
     # into the install dir. Simulate a successful download by creating one net,
     # returning (returncode, tail) like the real build-command runner.
-    def fake_run_monitored_command(cmd, cwd, on_line, **_kwargs):
+    def fake_run_monitored_command(cmd, _cwd, on_line, **_kwargs):
         assert "--weights-only" in cmd
         _add_maia_net(engines_dir)
         on_line("downloaded maia-1500.pb.gz")
@@ -324,7 +324,7 @@ def test_repair_engine_fails_when_command_fails(tmp_path, monkeypatch):
     _install_maia_binary_only(engines_dir)
     manager = EngineManager(engines_dir=str(engines_dir))
 
-    def fake_run_monitored_command(_cmd, cwd, _on_line, **_kwargs):
+    def fake_run_monitored_command(_cmd, _cwd, _on_line, **_kwargs):
         return 1, "wget: unable to resolve host github.com"
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_run_monitored_command)
@@ -350,7 +350,7 @@ def test_repair_engine_fails_when_nets_still_missing(tmp_path, monkeypatch):
     _install_maia_binary_only(engines_dir)
     manager = EngineManager(engines_dir=str(engines_dir))
 
-    def fake_run_monitored_command(_cmd, cwd, _on_line, **_kwargs):
+    def fake_run_monitored_command(_cmd, _cwd, _on_line, **_kwargs):
         return 0, ""  # "succeeds" but creates no net
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_run_monitored_command)

@@ -37,7 +37,7 @@ def _recording_runner(result):
     """A runner that records every argv it is handed and returns ``result``."""
     calls = []
 
-    def run(args, timeout):
+    def run(args, _timeout):
         calls.append(list(args))
         return result
 
@@ -45,7 +45,7 @@ def _recording_runner(result):
 
 
 def _raising_runner(exc):
-    def run(_args, timeout):
+    def run(_args, _timeout):
         raise exc
 
     return run
@@ -55,7 +55,7 @@ def _recording_raising_runner(exc):
     """A runner that records each attempt before raising, to count failed reads."""
     calls = []
 
-    def run(args, timeout):
+    def run(args, _timeout):
         calls.append(list(args))
         raise exc
 
@@ -106,13 +106,15 @@ def test_status_reads_properties_by_name_not_by_output_order():
 
 
 @pytest.mark.parametrize(
-    "scenario,runner",
+    "runner",
     [
-        ("timedatectl missing", _raising_runner(FileNotFoundError("timedatectl"))),
-        ("timedatectl timed out", _raising_runner(subprocess.TimeoutExpired("timedatectl", 5))),
+        pytest.param(_raising_runner(FileNotFoundError("timedatectl")), id="timedatectl missing"),
+        pytest.param(
+            _raising_runner(subprocess.TimeoutExpired("timedatectl", 5)), id="timedatectl timed out"
+        ),
     ],
 )
-def test_status_reports_unknown_when_timedatectl_cannot_be_consulted(scenario, runner):
+def test_status_reports_unknown_when_timedatectl_cannot_be_consulted(runner):
     """An unreadable clock state is None, never a fabricated False.
 
     Defaulting to False would render the Settings toggle in the "off" position
@@ -352,13 +354,13 @@ def test_set_ntp_enabled_invokes_the_pinned_helper_through_sudo(enabled, expecte
 
 
 @pytest.mark.parametrize(
-    "scenario,result_or_exc",
+    "result_or_exc",
     [
-        ("helper exits nonzero", _Result(returncode=1, stderr="denied")),
-        ("sudo grant missing", FileNotFoundError("sudo")),
+        pytest.param(_Result(returncode=1, stderr="denied"), id="helper exits nonzero"),
+        pytest.param(FileNotFoundError("sudo"), id="sudo grant missing"),
     ],
 )
-def test_set_ntp_enabled_reports_not_applied_rather_than_raising(scenario, result_or_exc):
+def test_set_ntp_enabled_reports_not_applied_rather_than_raising(result_or_exc):
     """A failed apply returns False so the caller can say "not applied".
 
     Mirrors timezone_service: a missing sudo grant on a hand-installed board is

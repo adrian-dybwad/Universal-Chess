@@ -61,7 +61,7 @@ class _FakeMenuManager:
         self.entries = []
         self._choice = choice
 
-    def show_menu(self, entries, initial_index=0):
+    def show_menu(self, entries, **_kwargs):
         self.entries = entries
         return self._choice
 
@@ -80,7 +80,7 @@ def countdown_board(monkeypatch):
     display_manager.add_widget.return_value = Future()
     display_manager.add_widget.return_value.set_result("ok")
 
-    monkeypatch.setattr(board, "controller", MagicMock(get_next_key=lambda timeout=0.0: None))
+    monkeypatch.setattr(board, "controller", MagicMock(get_next_key=lambda **_kwargs: None))
     monkeypatch.setattr(board, "display_manager", display_manager)
     monkeypatch.setattr(board, "beep", lambda *_a, **_k: None)
     monkeypatch.setattr(board.time, "sleep", lambda _s: None)

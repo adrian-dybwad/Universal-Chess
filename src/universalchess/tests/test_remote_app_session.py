@@ -542,7 +542,7 @@ def physical_board(gm, monkeypatch):
 
 
 @pytest.fixture
-def engine_with_reply_pending_at_connect(gm, physical_board):
+def engine_with_reply_pending_at_connect(gm, physical_board):  # noqa: ARG001 - occupancy first
     """Human White v. Stockfish Black, Stockfish's d7d5 pending when the app connects.
 
     Engine start is stubbed so no Stockfish process is launched; the computed
@@ -627,7 +627,7 @@ class _RecordingPlayers:
     def clear_pending_moves(self):
         return None
 
-    def get_player(self, color):
+    def get_player(self, _color):
         return None
 
     def request_move(self, chess_board):
@@ -667,7 +667,7 @@ def test_reactivating_local_play_leaves_started_players_running(caplog):
 
 
 @pytest.fixture
-def resumable_board_app(gm, physical_board, monkeypatch):
+def resumable_board_app(gm, physical_board, monkeypatch):  # noqa: ARG001 - occupancy first
     """board_app wired to ``gm`` through a real ControllerManager, players recorded.
 
     _start_game_mode is replaced by the one effect resume depends on: it

@@ -65,7 +65,7 @@ def _elf(arch: str = "arm64") -> bytes:
 class _SyncThread:
     """Run the worker inline on start() so dispatch is observable without a race."""
 
-    def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+    def __init__(self, target=None, args=(), kwargs=None, **_kwargs):
         self._target, self._args, self._kwargs = target, args, kwargs or {}
 
     def start(self):

@@ -108,7 +108,7 @@ def _capture_led_packet(method_name: str, *args, **kwargs) -> bytes:
     device = object.__new__(SyncCentaur)
     captured: dict = {}
 
-    def fake_send(command_name, data=None, timeout: float = 10.0) -> None:
+    def fake_send(command_name, data=None, _timeout: float = 10.0) -> None:
         captured["command"] = command_name
         captured["data"] = bytes(data)
 
@@ -195,13 +195,13 @@ class _FakeBoard:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def ledFromTo(self, _lfrom, _lto, intensity, speed, repeat) -> None:
+    def ledFromTo(self, _lfrom, _lto, intensity, speed, **_kwargs) -> None:
         self.calls.append({"op": "from_to", "intensity": intensity, "speed": speed})
 
-    def ledArray(self, _squares, speed, intensity, repeat) -> None:
+    def ledArray(self, _squares, speed, intensity, **_kwargs) -> None:
         self.calls.append({"op": "array", "intensity": intensity, "speed": speed})
 
-    def led(self, _num, intensity, speed, repeat) -> None:
+    def led(self, _num, intensity, speed, _repeat) -> None:
         self.calls.append({"op": "single", "intensity": intensity, "speed": speed})
 
     def ledsOff(self) -> None:

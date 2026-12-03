@@ -31,7 +31,7 @@ def _scripted_runner(script):
     """
     calls = []
 
-    def run(args, timeout):
+    def run(args, _timeout):
         calls.append(list(args))
         joined = " ".join(args)
         for needle, result in script:
@@ -114,7 +114,7 @@ def test_start_apply_raises_blocked_when_uc_ota_is_installing():
     the install that restarts this service. Failure: sudo apply still runs.
     """
 
-    def run(args, timeout):
+    def run(args, _timeout):
         joined = " ".join(args)
         if "universal-chess-os-upgrade" in joined:
             return _Result(returncode=3, stdout="inactive\n")

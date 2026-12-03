@@ -121,7 +121,7 @@ class _Game:
             array_hint=lambda *_a, **_k: None,
             array_fast=lambda *_a, **_k: None,
             from_to_fast=lambda *_a, **_k: None,
-            single_fast=lambda sq, repeat=0: self.flashes.append(sq),
+            single_fast=lambda sq, **_k: self.flashes.append(sq),
         )
 
         self.player = _TestPlayer()
@@ -171,7 +171,7 @@ class _Game:
             handle_piece_event_without_player_fn=lambda *_a, **_k: None,
             on_piece_event_fn=lambda et, sq, b: self.player.on_piece_event(et, sq, b),
             on_player_move_fn=self._on_player_move,
-            handle_king_lift_resign_fn=lambda _field, color: None,
+            handle_king_lift_resign_fn=lambda _field, _color: None,
             execute_pending_move_fn=lambda _m: None,
             check_takeback_fn=lambda: False,
             get_kings_in_center_menu_active_fn=lambda: False,

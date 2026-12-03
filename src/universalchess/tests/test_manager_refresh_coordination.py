@@ -161,7 +161,7 @@ def _make_widget(manager, refresh_priority):
     """Add a bare widget to the manager with the given priority and return it."""
 
     class _Bare(Widget):
-        def render(self, image):
+        def render(self, _image):
             return None
 
     w = _Bare(0, 0, 10, 10, manager.update)

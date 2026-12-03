@@ -47,7 +47,7 @@ class _FakePanel(PanelDriver):
 class _StubWidget(Widget):
     """Bare renderable widget, standing in for a screen's content."""
 
-    def render(self, image):
+    def render(self, _image):
         return None
 
 

@@ -31,7 +31,7 @@ class _ScriptedMenuManager:
         self.shown = []
         self.show_initial_indexes = []
 
-    def show_menu(self, entries, initial_index=0, on_index_change=None):
+    def show_menu(self, entries, initial_index=0, _on_index_change=None):
         self.shown.append(entries)
         self.show_initial_indexes.append(initial_index)
         return self.show_results.pop(0)

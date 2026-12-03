@@ -45,7 +45,7 @@ def _run_lobby(selections, picker_key=None, **kwargs):
                 handle_selection(MenuSelection.from_key(key))
                 drawn.append(build_entries())
 
-        def show_menu(self, _entries, initial_index=0, **_kwargs):
+        def show_menu(self, _entries, _initial_index=0, **_kwargs):
             assert picker_key is not None
             return MenuSelection.from_key(picker_key)
 

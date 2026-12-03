@@ -56,10 +56,10 @@ class _FakeEpd:
         self.order.append(f"{self.name}.init")
         return self.init_result
 
-    def getbuffer(self, image):
+    def getbuffer(self, _image):
         return [0xFF]
 
-    def display(self, _buf, should_abort=None):
+    def display(self, _buf, **_kwargs):
         self.display_entered.set()
         self.display_release.wait(THREAD_JOIN_SECONDS)
         self.order.append(f"{self.name}.display")

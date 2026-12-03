@@ -220,7 +220,7 @@ def test_apply_swallows_runner_exception(captured_writes):
     as an exception propagating instead of returning False.
     """
 
-    def run(_args, timeout):
+    def run(_args, _timeout):
         raise OSError("sudo not found")
 
     applied = tzs.set_timezone("Europe/Oslo", helper_path="/x/uc-set-timezone", run=run)

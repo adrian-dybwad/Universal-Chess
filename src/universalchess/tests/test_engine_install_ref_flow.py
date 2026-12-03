@@ -60,7 +60,7 @@ def _stub_workers(manager, monkeypatch):
         calls["prebuilt"] = True
         return True
 
-    def fake_source(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
+    def fake_source(_engine, _update_progress, ref_label=None, **_kwargs):
         calls["source_ref_label"] = ref_label
         return True
 

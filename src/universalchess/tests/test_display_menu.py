@@ -42,9 +42,9 @@ class _FakeMenuManager:
         self,
         build_entries,
         handle_selection,
-        initial_index=0,
         _track_selection=True,
-        on_index_change=None,
+        _on_index_change=None,
+        **_kwargs,
     ):
         while True:
             self.shown.append(build_entries())
