@@ -13,7 +13,7 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 import chess
 
@@ -303,6 +303,11 @@ class LichessPlayer(Player):
         # empty". A first snapshot with our own last ply must catch up; a live
         # first ply after an empty gameFull must stay on the pending path.
         self._move_snapshot_seen: bool = False
+        # (ply count after the move, UCI) of the local move this board posted
+        # and whose echo has not arrived. Only that ply is an echo: the same
+        # account can move from lichess.org or the app, and colour alone
+        # cannot tell those plies from this board's.
+        self._sent_move: Optional[Tuple[int, str]] = None
 
         # Pending move from server (for validation)
         self._pending_move: Optional[chess.Move] = None
@@ -458,12 +463,15 @@ class LichessPlayer(Player):
 
     def set_history_catch_up_callback(self, callback) -> None:
         """Called with the new UCIs when the first snapshot, or a later gap,
-        is more than a single live ply.
+        is more than a single live ply, and with one UCI for a local-colour
+        ply this board did not post.
 
         Joining an ongoing game streams the moves already played. Those are
         not a single forced move from the opening, including the case where
         the only ply is ours (an echo would drop it and leave the opening).
-        The game must replay them and ask for a physical setup.
+        A ply made from lichess.org or the app by the same account is not on
+        the logical board either. The game must replay them and ask for a
+        physical setup.
         """
         self._history_catch_up_callback = callback
 
@@ -723,6 +731,9 @@ class LichessPlayer(Player):
                 if not self._confirm_move_callback(move, remaining_plies):
                     log.info("[LichessPlayer] Correspondence move cancelled")
                     return
+            # Recorded before posting: the stream thread can deliver the echo
+            # before make_move returns.
+            self._sent_move = (len(board.move_stack), move.uci())
             self._send_move_to_server(move)
         else:
             # Last move was ours (remote player's) - came from server, don't echo
@@ -1606,10 +1617,20 @@ class LichessPlayer(Player):
 
         self._last_processed_moves = self._remote_moves
 
-        # An echo of the local player's own move: the last move's colour matches
-        # the local player's colour. Ignore it (already played and sent).
         if self._player_is_white == last_move_was_white:
-            log.debug(f"[LichessPlayer] Ignoring echo of local move: {last_move}")
+            # The local player's colour. An echo only when it is the ply this
+            # board posted; any other was made on lichess.org or the app and is
+            # not on the logical board. Dropping it as an echo left the board a
+            # ply behind, so the opponent's reply was lit on the local player's
+            # turn and could not be played.
+            sent_move, self._sent_move = self._sent_move, None
+            if sent_move == (move_count, last_move):
+                log.debug(f"[LichessPlayer] Ignoring echo of local move: {last_move}")
+                return
+            log.info(f"[LichessPlayer] Local move made off the board: {last_move}")
+            self._pending_move = None
+            if self._history_catch_up_callback:
+                self._history_catch_up_callback([last_move])
             return
 
         log.info(f"[LichessPlayer] Remote move from server: {last_move}")

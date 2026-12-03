@@ -2903,6 +2903,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   correction, the same guidance resume uses for a saved position. A single
   new opponent ply during a live game is still one forced move.
 
+- **A Lichess move made off the board left the opponent's reply
+  unplayable**: A ply in the local player's colour was treated as the echo
+  of a move the board had sent, whether or not the board had sent it. A
+  correspondence move made from lichess.org or the app by the same account
+  was therefore dropped, the board stayed a ply behind Lichess, and the
+  opponent's reply was lit while it was still the local player's turn:
+  lifting the piece entered correction instead of indicating the move.
+  Playing the missing move on the board to catch up then posted it to
+  Lichess a second time behind a correspondence confirmation. The board now
+  remembers the ply it posted, and only that ply's echo is ignored. Any
+  other ply in the local player's colour is replayed onto the live game and
+  correction guides the pieces to it, so the opponent's reply is lit from
+  the right position.
+
 - **BACK on Waiting for game left the Lichess seek listed**: The splash
   called stop, but ``board.seek`` is a streamed POST that Lichess treats as
   the live seek until the connection closes. stop() only set a flag and

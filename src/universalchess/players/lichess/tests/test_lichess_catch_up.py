@@ -16,8 +16,11 @@ never calls the catch-up callback, so the physical board is never asked to
 set up the live position.
 """
 
+from unittest.mock import MagicMock
+
 import chess
 
+from universalchess.players.base import PlayerState
 from universalchess.players.lichess.player import LichessPlayer
 
 ONGOING = "e2e4 e7e5 g1f3 b8c6"
@@ -115,15 +118,26 @@ def test_game_full_with_empty_moves_then_our_ply_is_echo_not_catch_up():
     applied against whatever turn the local board has; if that catch-up path
     also re-prompts the side to move, our clock keeps running.
 
+    The board plays and sends e2e4 between the two updates, because an
+    own-colour ply is only an echo when this board sent it.
+
     How the regression manifests: catch-up is ``[["e2e4"]]`` for our own
     first move instead of an ignored echo.
     """
     player, pending, caught = _player()
     player._player_is_white = True
+    player._set_state(PlayerState.READY)
+    player.color = chess.BLACK
+    player._game_id = "g1"
+    player._client = MagicMock()
+    after_e4 = chess.Board()
+    after_e4.push_uci("e2e4")
 
     player._process_game_state({"state": {"moves": "", "wtime": 600000, "btime": 600000}})
+    player.on_move_made(after_e4.peek(), after_e4)
     player._process_game_state({"moves": "e2e4", "wtime": 590000, "btime": 600000})
 
+    player._client.board.make_move.assert_called_once_with("g1", "e2e4")
     assert caught == []
     assert pending == []
     assert player._last_processed_moves == "e2e4"
