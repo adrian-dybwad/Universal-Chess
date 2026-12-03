@@ -20,7 +20,7 @@ def captured_writes(monkeypatch):
     """Capture Settings.write calls and stub Settings.read, off the /opt store."""
     writes = []
     monkeypatch.setattr(tzs.Settings, "write", lambda *a, **_k: writes.append(a))
-    monkeypatch.setattr(tzs.Settings, "read", lambda section, key, default="": default)
+    monkeypatch.setattr(tzs.Settings, "read", lambda _section, _key, default="": default)
     return writes
 
 
@@ -56,7 +56,7 @@ def test_get_timezone_defaults_to_utc(monkeypatch):
     machine's real /etc/timezone).
     """
     monkeypatch.setattr(tzs, "_read_os_timezone", lambda: None)
-    monkeypatch.setattr(tzs.Settings, "read", lambda section, key, default="": "")
+    monkeypatch.setattr(tzs.Settings, "read", lambda _section, _key, _default="": "")
     assert tzs.get_timezone() == "UTC"
 
 
@@ -69,7 +69,7 @@ def test_get_timezone_prefers_live_os_zone_over_store(monkeypatch):
     runs in a different zone -- the exact mismatch this fix addresses.
     """
     monkeypatch.setattr(tzs, "_read_os_timezone", lambda: "America/Denver")
-    monkeypatch.setattr(tzs.Settings, "read", lambda section, key, default="": "UTC")
+    monkeypatch.setattr(tzs.Settings, "read", lambda _section, _key, _default="": "UTC")
     assert tzs.get_timezone() == "America/Denver"
 
 
@@ -80,7 +80,7 @@ def test_get_timezone_falls_back_to_store_when_os_unreadable(monkeypatch):
     collapsing straight to UTC when /etc/timezone and /etc/localtime are absent.
     """
     monkeypatch.setattr(tzs, "_read_os_timezone", lambda: None)
-    monkeypatch.setattr(tzs.Settings, "read", lambda section, key, default="": "Europe/Oslo")
+    monkeypatch.setattr(tzs.Settings, "read", lambda _section, _key, _default="": "Europe/Oslo")
     assert tzs.get_timezone() == "Europe/Oslo"
 
 
@@ -219,7 +219,7 @@ def test_apply_swallows_runner_exception(captured_writes):
     as an exception propagating instead of returning False.
     """
 
-    def run(args, timeout):
+    def run(_args, timeout):
         raise OSError("sudo not found")
 
     applied = tzs.set_timezone("Europe/Oslo", helper_path="/x/uc-set-timezone", run=run)

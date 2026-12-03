@@ -73,7 +73,7 @@ def test_perform_reboot_reboots_even_if_led_sweep_fails(monkeypatch):
     monkeypatch.setattr(power.time, "sleep", lambda *_: None)
 
     class _BrokenBoard:
-        def led(self, index, **_kwargs):
+        def led(self, _index, **_kwargs):
             raise RuntimeError("no board")
 
     calls = []

@@ -263,7 +263,7 @@ class TestEngineRegistry:
         mock_engine = MagicMock()
         captured = {}
 
-        def fake_analyse(board, limit, **kwargs):
+        def fake_analyse(_board, _limit, **kwargs):
             captured.update(kwargs)
             # Mirror python-chess: None -> single InfoDict, int -> list.
             if kwargs.get("multipv") is None:
@@ -475,7 +475,7 @@ class TestEngineRegistry:
         mock_engine = MagicMock()
         captured = {}
 
-        def fake_play(board, limit, **kwargs):
+        def fake_play(_board, _limit, **kwargs):
             captured.update(kwargs)
             return MagicMock()
 
@@ -508,7 +508,7 @@ class TestEngineRegistry:
         mock_engine = MagicMock()
         captured = {}
 
-        def fake_play(board, limit, **kwargs):
+        def fake_play(_board, _limit, **kwargs):
             captured.update(kwargs)
             return MagicMock()
 
@@ -880,7 +880,7 @@ class TestEngineRegistry:
         from universalchess.services.engine_registry import EngineHandle
 
         monkeypatch.setattr(syzygy_service, "is_enabled", lambda: True)
-        monkeypatch.setattr(syzygy_service, "is_ready", lambda directory=None: True)
+        monkeypatch.setattr(syzygy_service, "is_ready", lambda _directory=None: True)
         monkeypatch.setattr(syzygy_service, "table_dir", lambda: "/opt/universalchess/syzygy")
 
         engine = MagicMock()
@@ -1128,7 +1128,7 @@ class TestCanonicalizePath:
         from universalchess.services import engine_registry
         from universalchess.services.engine_registry import get_engine_registry
 
-        monkeypatch.setattr(engine_registry.shutil, "which", lambda name: None)
+        monkeypatch.setattr(engine_registry.shutil, "which", lambda _name: None)
         missing = tmp_path / "nope" / "engine"
 
         registry = get_engine_registry()

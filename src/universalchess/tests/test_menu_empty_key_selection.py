@@ -67,16 +67,16 @@ class _FakeWidget:
 
 
 class _FakeDisplayManager:
-    def clear_widgets(self, addStatusBar=True):
+    def clear_widgets(self, _addStatusBar=True):
         return None
 
-    def add_widget(self, widget):
+    def add_widget(self, _widget):
         return None
 
-    def remove_widget(self, widget):
+    def remove_widget(self, _widget):
         return None
 
-    def update(self, full=False, immediate=False):
+    def update(self, _full=False, _immediate=False):
         return None
 
 

@@ -496,7 +496,7 @@ class SlowPanelSchedulerTests(unittest.TestCase):
             def getbuffer(self, image):
                 return [0xFF]
 
-            def display(self, buf, should_abort=None):
+            def display(self, _buf, should_abort=None):
                 calls.append("display")
 
             def DisplayPartial(self, image):

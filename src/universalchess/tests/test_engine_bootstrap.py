@@ -69,7 +69,7 @@ def test_returns_true_and_records_nothing_when_seeding_succeeds(monkeypatch, sto
     monkeypatch.setattr(
         engine_bootstrap.uci_schema,
         "seed_config",
-        lambda name, **_kwargs: str(config),
+        lambda _name, **_kwargs: str(config),
     )
 
     assert engine_bootstrap.initialize_profiles(ENGINE, store=store) is True
@@ -91,7 +91,7 @@ def test_clears_a_stale_failure_after_a_successful_reinstall(monkeypatch, store,
     monkeypatch.setattr(
         engine_bootstrap.uci_schema,
         "seed_config",
-        lambda name, **_kwargs: str(config),
+        lambda _name, **_kwargs: str(config),
     )
 
     assert engine_bootstrap.initialize_profiles(ENGINE, store=store) is True
@@ -111,7 +111,7 @@ def test_records_the_probe_reason_and_reports_false(monkeypatch, store):
     that something unspecified went wrong.
     """
 
-    def failing_seed(name, **_kwargs):
+    def failing_seed(_name, **_kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError(
             "could not launch", reason_code="incompatible_binary", detail="OSError ENOEXEC"
         )
@@ -138,7 +138,7 @@ def test_records_a_generic_reason_when_the_probe_error_carries_none(monkeypatch,
     that it never raises.
     """
 
-    def failing_seed(name, **_kwargs):
+    def failing_seed(_name, **_kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError("invalid engine name")
 
     monkeypatch.setattr(engine_bootstrap.uci_schema, "seed_config", failing_seed)
@@ -160,7 +160,7 @@ def test_never_raises_when_seeding_blows_up_unexpectedly(monkeypatch, store):
     reports "Installation failed" for an engine that installed correctly.
     """
 
-    def exploding_seed(name, **_kwargs):
+    def exploding_seed(_name, **_kwargs):
         raise OSError("disk full")
 
     monkeypatch.setattr(engine_bootstrap.uci_schema, "seed_config", exploding_seed)
@@ -185,7 +185,7 @@ def test_writes_an_error_event_naming_the_engine_and_the_reason(monkeypatch, sto
     dismissed there is no record of the failure anywhere the user can reach.
     """
 
-    def failing_seed(name, **_kwargs):
+    def failing_seed(_name, **_kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError(
             "could not launch", reason_code="incompatible_binary", detail="OSError ENOEXEC"
         )
@@ -217,7 +217,7 @@ def test_writes_no_event_when_initialization_succeeds(monkeypatch, store, events
     monkeypatch.setattr(
         engine_bootstrap.uci_schema,
         "seed_config",
-        lambda name, **_kwargs: str(config),
+        lambda _name, **_kwargs: str(config),
     )
 
     engine_bootstrap.initialize_profiles(ENGINE, store=store)
@@ -237,7 +237,7 @@ def test_falls_back_to_the_engine_id_when_no_display_name_is_given(monkeypatch, 
     the log entry is useless.
     """
 
-    def failing_seed(name, **_kwargs):
+    def failing_seed(_name, **_kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError("could not launch")
 
     monkeypatch.setattr(engine_bootstrap.uci_schema, "seed_config", failing_seed)
@@ -268,7 +268,7 @@ def test_an_unwritable_failure_store_still_leaves_an_event(monkeypatch, tmp_path
         lambda *_args, **_kwargs: (_ for _ in ()).throw(PermissionError("read-only")),
     )
 
-    def failing_seed(name, **_kwargs):
+    def failing_seed(_name, **_kwargs):
         raise engine_bootstrap.uci_schema.EngineProbeError(
             "could not launch", reason_code="incompatible_binary"
         )
@@ -293,7 +293,7 @@ def test_forwards_the_config_path_override(monkeypatch, store, tmp_path):
     seen = {}
     override = str(tmp_path / "custom.uci")
 
-    def recording_seed(name, **kwargs):
+    def recording_seed(_name, **kwargs):
         seen.update(kwargs)
         return kwargs.get("config_path") or "/unused"
 

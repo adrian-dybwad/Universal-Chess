@@ -116,7 +116,7 @@ def test_forget_maps_invalid_mac_to_400(client, monkeypatch):
     UI could not distinguish bad input from a server fault.
     """
 
-    def boom(address, log=None):
+    def boom(_address, log=None):
         raise ValueError("Invalid MAC address format: nope")
 
     monkeypatch.setattr(_bt_module(), "forget_device", boom)

@@ -268,7 +268,7 @@ def test_start_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
     resp = client.post(
         "/api/lichess/start",

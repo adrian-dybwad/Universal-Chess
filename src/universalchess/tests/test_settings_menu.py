@@ -28,7 +28,7 @@ def _settings_ctx(*, players_summary="Human\nvs Stockfish"):
     submenu labels, so no value store is needed at this level.
     """
     ctx = BoardMenuContext()
-    ctx.register_value("players_summary", lambda node: players_summary)
+    ctx.register_value("players_summary", lambda _node: players_summary)
     return ctx
 
 

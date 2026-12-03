@@ -95,7 +95,7 @@ def fake_download(monkeypatch):
 def fake_checksums(monkeypatch):
     """Stub the checksum fetch. Returns a dict whose "text" a test can change."""
     served = {"text": f"{_sha256(DEB_BYTES)}  {ASSET_NAME}\n"}
-    monkeypatch.setattr(UpdateService, "_fetch_checksums", lambda self, url: served["text"])
+    monkeypatch.setattr(UpdateService, "_fetch_checksums", lambda _self, _url: served["text"])
     return served
 
 
@@ -297,7 +297,7 @@ class TestDownloadVerification:
         How the regression manifests: treating a network failure as success would
         let an attacker who can block just the checksum request bypass the check.
         """
-        monkeypatch.setattr(UpdateService, "_fetch_checksums", lambda self, url: None)
+        monkeypatch.setattr(UpdateService, "_fetch_checksums", lambda _self, _url: None)
 
         assert service.download_update(_release()) is None
 

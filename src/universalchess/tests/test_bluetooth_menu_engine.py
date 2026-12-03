@@ -70,7 +70,7 @@ def _bt_ctx(*, enabled=True, snapshot=None, device_name="DGT PEGASUS", address="
     ctx.register_store("bluetooth", bt_get, bt_set)
     ctx.register_value(
         "bluetooth_enable_state",
-        lambda node: "Enabled" if state["enabled"] else "Disabled",
+        lambda _node: "Enabled" if state["enabled"] else "Disabled",
     )
     ctx.register_provider("bluetooth_status", _status_rows)
     ctx.register_action("bluetooth_pair", lambda: ctx.actions.append("pair") or None)

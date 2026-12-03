@@ -122,8 +122,8 @@ def build_rows(**overrides):
         has_neon=True,
         resume_store=_FakeResumeStore(),
         custom_store=_FakeCustomStore(),
-        failure_payload=lambda name: None,
-        custom_binary_installed=lambda engine: False,
+        failure_payload=lambda _name: None,
+        custom_binary_installed=lambda _engine: False,
     )
     kwargs.update(overrides)
     return build_engine_rows(**kwargs)
@@ -183,7 +183,7 @@ class TestTheListCoversTheCatalogExactlyOnce:
         custom = _CustomEngine(id="mine", display_name="Mine", source="upload")
         present = build_rows(
             custom_store=_FakeCustomStore([custom]),
-            custom_binary_installed=lambda engine: True,
+            custom_binary_installed=lambda _engine: True,
         )
         absent = build_rows(custom_store=_FakeCustomStore([custom]))
 

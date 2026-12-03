@@ -180,7 +180,7 @@ def test_play_inside_the_lobby_leaves_to_the_board():
     started = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, _handle_selection, **_kwargs):
             return MenuSelection.from_key("PLAY")
 
     result = handle_lichess_menu(

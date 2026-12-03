@@ -56,7 +56,7 @@ def stored(monkeypatch):
     return sections
 
 
-def _load(stored) -> AllSettings:
+def _load(_stored) -> AllSettings:
     return AllSettings.load("player1", "player2", "game")
 
 

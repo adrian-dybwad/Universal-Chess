@@ -36,7 +36,7 @@ def test_generates_and_caches_identical_tip():
     # keeps repeated Hint presses free.
     calls = []
 
-    def fake_generate(config, request):
+    def fake_generate(_config, request):
         calls.append(request.move_text)
         return "Grabs the center."
 
@@ -53,7 +53,7 @@ def test_different_move_generates_again():
     # must generate (not serve the previous move's statement).
     calls = []
 
-    def fake_generate(config, request):
+    def fake_generate(_config, request):
         calls.append(request.move_text)
         return f"About {request.move_text}."
 
@@ -70,7 +70,7 @@ def test_notation_is_part_of_cache_key_and_reaches_move_text():
     # user switched to, say, UCI.
     calls = []
 
-    def fake_generate(config, request):
+    def fake_generate(_config, request):
         calls.append(request.move_text)
         return f"About {request.move_text}."
 
@@ -94,7 +94,7 @@ def test_language_is_part_of_cache_key_and_reaches_request():
     # setting is what the coach follows; there is no coach language of its own.
     seen = []
 
-    def fake_generate(config, request):
+    def fake_generate(_config, request):
         seen.append(request.language)
         return f"[{request.language}]"
 
@@ -117,7 +117,7 @@ def test_tip_request_is_flagged_as_a_potential_move():
     # would frame the hinted move as if it had already been played.
     seen = {}
 
-    def fake_generate(config, request):
+    def fake_generate(_config, request):
         seen["is_potential_move"] = request.is_potential_move
         return "Controls the center."
 
@@ -128,7 +128,7 @@ def test_tip_request_is_flagged_as_a_potential_move():
 def test_config_change_invalidates_cache():
     # Switching provider/model must re-generate so a tip from one account/model is
     # never shown as though produced by another.
-    def fake_generate(config, request):
+    def fake_generate(config, _request):
         return f"model={config.resolved_model()}"
 
     a = coach_tips.get_tip_statement(
@@ -150,7 +150,7 @@ def test_config_change_invalidates_cache():
 def test_not_configured_returns_none_without_generating():
     # With no provider/key the tip must be None and never call generate, so an
     # unconfigured board shows the plain hint with no AI attempt.
-    def fail_generate(config, request):
+    def fail_generate(_config, _request):
         raise AssertionError("generate must not be called when unconfigured")
 
     result = coach_tips.get_tip_statement(
@@ -164,7 +164,7 @@ def test_generation_failure_returns_none_and_does_not_cache():
     # succeed rather than being pinned to a cached failure.
     calls = []
 
-    def flaky_generate(config, request):
+    def flaky_generate(_config, _request):
         calls.append(1)
         if len(calls) == 1:
             raise CoachError("boom")
@@ -181,7 +181,7 @@ def test_generation_failure_returns_none_and_does_not_cache():
 def test_invalid_move_returns_none():
     # A move that can't be built into a request (bad UCI) must be None, guarding
     # the AI call against garbage input.
-    def fail_generate(config, request):
+    def fail_generate(_config, _request):
         raise AssertionError("generate must not be called for an unbuildable request")
 
     assert (

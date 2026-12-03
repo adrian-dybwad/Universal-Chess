@@ -48,7 +48,7 @@ class _RecordingPlayer:
 @pytest.fixture
 def players(monkeypatch):
     """A manager over two recording players, with state updates suppressed."""
-    monkeypatch.setattr(PlayerManager, "_update_players_state", lambda self: None)
+    monkeypatch.setattr(PlayerManager, "_update_players_state", lambda _self: None)
     white, black = _RecordingPlayer("White"), _RecordingPlayer("Black")
     return white, black, PlayerManager(white, black)
 

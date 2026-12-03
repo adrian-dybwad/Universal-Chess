@@ -120,7 +120,7 @@ def test_post_invalid_language_is_400(client, authed, monkeypatch):
     Manifests as a 200/500 for an invalid locale, or a stray hot-reload.
     """
 
-    def fake_set(code):
+    def fake_set(_code):
         raise ValueError("unsupported language")
 
     notified = {"count": 0}

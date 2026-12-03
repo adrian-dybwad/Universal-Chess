@@ -195,7 +195,7 @@ class TestOverlayMenuPausesClock(_DisplayManagerTestBase):
 
     def _finalize(self, selection_result, shutdown_result="exit"):
         self.dm._init_widgets = lambda: None
-        self.dm._menu_result_callback = lambda result: None
+        self.dm._menu_result_callback = lambda _result: None
         menu = _FakeMenu(selection_result)
         self.dm._menu_active = True
         self.dm._current_menu = menu
@@ -311,7 +311,7 @@ class TestResignDisplaysGameOverWidget(_DisplayManagerTestBase):
 
         self.dm._init_widgets = _fake_init_widgets
 
-        def _on_resign(result):
+        def _on_resign(_result):
             # Mirror GameManager.handle_resign: White resigns, Black wins.
             self.game_state.set_result("0-1", "Termination.RESIGN")
 

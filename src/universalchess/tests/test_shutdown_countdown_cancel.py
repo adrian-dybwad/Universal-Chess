@@ -52,7 +52,7 @@ def countdown_env(monkeypatch):
     monkeypatch.setattr(board, "controller", controller)
     monkeypatch.setattr(board, "display_manager", display_manager)
     monkeypatch.setattr(board, "beep", lambda *_a, **_k: None)
-    monkeypatch.setattr(board.time, "sleep", lambda s: None)
+    monkeypatch.setattr(board.time, "sleep", lambda _s: None)
     monkeypatch.setattr(
         "universalchess.epaper.SplashScreen",
         MagicMock(return_value=MagicMock()),

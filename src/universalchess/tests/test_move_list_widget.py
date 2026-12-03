@@ -57,7 +57,7 @@ def _widget(game_state, height=80):
         216,
         128,
         height,
-        lambda full=False, immediate=False: None,
+        lambda _full=False, _immediate=False: None,
         notation="figurine",
         game_state=game_state,
         sprites=None,
@@ -304,7 +304,7 @@ def _sized_widget(game_state, text_size, height=80):
         216,
         128,
         height,
-        lambda full=False, immediate=False: None,
+        lambda _full=False, _immediate=False: None,
         notation="figurine",
         game_state=game_state,
         sprites=None,
@@ -351,7 +351,7 @@ def test_widget_does_not_depend_on_analysis_state():
         216,
         128,
         80,
-        lambda full=False, immediate=False: None,
+        lambda _full=False, _immediate=False: None,
         game_state=_game(RUY_LOPEZ_UCI),
     )
     assert widget.num_plies() == 14

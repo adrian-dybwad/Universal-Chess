@@ -85,7 +85,7 @@ def test_run_menu_loop_returns_on_play_without_invoking_handler():
 
     # show_menu is the boundary to the e-paper widget/selection wait; stub it to
     # deterministically yield the PLAY cancel result.
-    manager.show_menu = lambda entries, initial_index=0, on_index_change=None: (
+    manager.show_menu = lambda _entries, initial_index=0, on_index_change=None: (
         MenuSelection.from_key("PLAY")
     )
 
@@ -130,7 +130,7 @@ def test_run_menu_loop_keeps_cursor_on_injected_refresh():
     script = ["BT_REFRESH", "BACK"]
     shown_indices = []
 
-    def fake_show_menu(entries, initial_index=0, on_index_change=None):
+    def fake_show_menu(_entries, initial_index=0, on_index_change=None):
         shown_indices.append(initial_index)
         return MenuSelection.from_key(script.pop(0))
 

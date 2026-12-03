@@ -92,7 +92,7 @@ class _SleepingBoardSerial:
                 self._on_probe()
         return len(payload)
 
-    def read(self, size):
+    def read(self, _size):
         return b""
 
     def close(self):

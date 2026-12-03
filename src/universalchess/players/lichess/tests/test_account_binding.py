@@ -30,7 +30,7 @@ def config_files(tmp_path, monkeypatch):
 
 
 def _resolver(username):
-    return lambda fields: ResolvedIdentity(identity=username)
+    return lambda _fields: ResolvedIdentity(identity=username)
 
 
 def _seed_two_accounts():

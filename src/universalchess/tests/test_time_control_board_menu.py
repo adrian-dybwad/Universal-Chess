@@ -50,7 +50,7 @@ class _FakeMenuManager:
         build_entries,
         handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         while True:
@@ -108,10 +108,10 @@ def _container_context(current_preset):
             for o in preset_options()
         ],
     )
-    ctx.register_value("time_control", lambda node: build_time_control(_Settings()).describe())
+    ctx.register_value("time_control", lambda _node: build_time_control(_Settings()).describe())
     ctx.register_value(
         "time_control_preset_label",
-        lambda node: next(
+        lambda _node: next(
             (o["label"] for o in preset_options() if o["value"] == state["time_control_preset"]),
             "Basic",
         ),

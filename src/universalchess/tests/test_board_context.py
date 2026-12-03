@@ -60,7 +60,7 @@ class _FakeMenuManager:
         build_entries,
         handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         self.initial_index = initial_index
@@ -99,7 +99,7 @@ def test_toggle_row_flips_and_persists_then_redraws():
     frame must carry the checked icon after enabling.
     """
     state = {"sound": {"enabled": False}}
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_store(
         "sound",
         lambda k: state["sound"][k],
@@ -331,7 +331,7 @@ def test_provider_backed_select_lists_runtime_options_marks_current_and_persists
     pick is not written (engine can't be changed from the board).
     """
     state = {"player": {"engine": "stockfish"}}
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_store(
         "player",
         lambda k: state["player"][k],
@@ -380,7 +380,7 @@ def test_initial_key_focuses_matching_selectable_row_at_runtime_index():
     focus reverts to index 0 (the enable toggle -- an accidental-disable risk) or
     a stale fixed index, so the cursor no longer starts on Devices.
     """
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     # A dynamic status provider yielding a selectable merged row then a
     # non-selectable readout, mirroring the Bluetooth status rows.
     ctx.register_provider(
@@ -420,7 +420,7 @@ def test_initial_key_without_selectable_match_falls_back_to_initial_index():
     explicit fallback. How a regression manifests: focus jumps to a readout the
     cursor can't sit on, or ignores the caller's fallback index.
     """
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_provider(
         "status",
         lambda: [MenuRow(key="Names", label="names", icon="bluetooth", selectable=False)],
@@ -448,7 +448,7 @@ def test_dynamic_item_action_row_connects_with_its_key():
     the action without the SSID, so the wrong/zero network would be connected.
     """
     connected = []
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_provider(
         "wifi_networks",
         lambda: [
@@ -513,7 +513,7 @@ class _NavRecordingMenuManager:
         build_entries,
         handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         self.calls.append({"path": list(self._nav.path_stack), "initial_index": initial_index})
@@ -579,7 +579,7 @@ def _nested_catalog():
 
 def _store_ctx():
     state = {"s": {"a": False, "b": False, "c": False}}
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_store(
         "s", lambda k: state["s"][k], lambda k, v: state["s"].__setitem__(k, bool(v))
     )
@@ -821,9 +821,9 @@ class _CursorMoveMenuManager:
     def run_menu_loop(
         self,
         build_entries,
-        handle_selection,
+        _handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         self.on_index_change = on_index_change

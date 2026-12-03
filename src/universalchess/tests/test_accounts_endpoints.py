@@ -65,7 +65,7 @@ def resolve_ok(monkeypatch):
         monkeypatch.setattr(
             webapp,
             "_account_resolver",
-            lambda type_id: lambda fields: ResolvedIdentity(identity=username),
+            lambda _type_id: lambda _fields: ResolvedIdentity(identity=username),
         )
 
     return make
@@ -166,7 +166,7 @@ def test_add_account_auth_failure_returns_400(client, config_files, monkeypatch)
     monkeypatch.setattr(
         webapp,
         "_account_resolver",
-        lambda type_id: lambda fields: ResolvedIdentity(error="auth_failed", message="bad token"),
+        lambda _type_id: lambda _fields: ResolvedIdentity(error="auth_failed", message="bad token"),
     )
     resp = _post_account(client, "lichess", {"api_token": "lip_bad", "host": "org"})
     assert resp.status_code == 400

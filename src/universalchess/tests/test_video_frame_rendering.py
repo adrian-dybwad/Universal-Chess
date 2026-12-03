@@ -222,12 +222,12 @@ def test_generator_renders_once_when_position_unchanged(monkeypatch):
     monkeypatch.setattr(webapp, "get_current_fen", lambda: "8/8/8/8/8/8/8/8")
     monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "_video_frame_cache", webapp._VideoFrameCache())
-    monkeypatch.setattr(webapp.time, "sleep", lambda s: None)
+    monkeypatch.setattr(webapp.time, "sleep", lambda _s: None)
     monkeypatch.setattr(webapp.time, "monotonic", _AdvancingClock())
 
     render_calls = []
 
-    def fake_render(source, curfen, piece_images, dimensions):
+    def fake_render(_source, curfen, _piece_images, _dimensions):
         render_calls.append(curfen)
         return b"JPEGDATA"
 
@@ -259,12 +259,12 @@ def test_generator_rerenders_when_position_changes(monkeypatch):
     monkeypatch.setattr(webapp, "get_current_fen", lambda: next(fens))
     monkeypatch.setattr(webapp, "_get_piece_images", dict)
     monkeypatch.setattr(webapp, "_video_frame_cache", webapp._VideoFrameCache())
-    monkeypatch.setattr(webapp.time, "sleep", lambda s: None)
+    monkeypatch.setattr(webapp.time, "sleep", lambda _s: None)
     monkeypatch.setattr(webapp.time, "monotonic", _AdvancingClock())
 
     render_calls = []
 
-    def fake_render(source, curfen, piece_images, dimensions):
+    def fake_render(_source, curfen, _piece_images, _dimensions):
         render_calls.append(curfen)
         return f"frame-{len(render_calls)}".encode()
 

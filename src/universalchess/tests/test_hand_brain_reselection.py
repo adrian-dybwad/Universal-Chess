@@ -39,7 +39,7 @@ class MockEngine:
         self.configure_called = False
         self._configured_options = {}
 
-    def play(self, board, limit, root_moves=None):
+    def play(self, board, _limit, root_moves=None):
         """Return the next configured move or first legal move."""
         self.play_call_count += 1
 
@@ -56,7 +56,7 @@ class MockEngine:
         self.configure_called = True
         self._configured_options = options
 
-    def analyse(self, board, limit):
+    def analyse(self, _board, _limit):
         return {
             "score": MagicMock(
                 white=MagicMock(
@@ -92,7 +92,7 @@ class MockEngineHandle:
             self.engine.configure(options)
         return self.engine.play(board, limit, root_moves=root_moves)
 
-    def analyse(self, board, limit, multipv=1):
+    def analyse(self, board, limit, _multipv=1):
         return self.engine.analyse(board, limit)
 
 

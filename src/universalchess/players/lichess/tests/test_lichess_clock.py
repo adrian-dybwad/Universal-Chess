@@ -138,7 +138,7 @@ def test_player_skips_unlimited_remaining_callback():
     """
     player = LichessPlayer()
     clocks = []
-    player.set_clock_callback(lambda w, b, ticking=None: clocks.append((w, b)))
+    player.set_clock_callback(lambda w, b, _ticking=None: clocks.append((w, b)))
 
     player._process_time_update(
         {"wtime": LICHESS_UNLIMITED_MILLIS, "btime": LICHESS_UNLIMITED_MILLIS}
@@ -155,7 +155,7 @@ def test_player_applies_timedelta_remaining_to_the_clock_callback():
     """
     player = LichessPlayer()
     clocks = []
-    player.set_clock_callback(lambda w, b, ticking=None: clocks.append((w, b)))
+    player.set_clock_callback(lambda w, b, _ticking=None: clocks.append((w, b)))
 
     player._process_time_update({"wtime": timedelta(seconds=120), "btime": timedelta(seconds=90)})
 
@@ -195,7 +195,7 @@ def test_player_configures_time_control_from_game_full_before_ready():
     specs = []
     clocks = []
     player._time_control_callback = lambda spec: specs.append(spec)
-    player.set_clock_callback(lambda w, b, ticking=None: clocks.append((w, b)))
+    player.set_clock_callback(lambda w, b, _ticking=None: clocks.append((w, b)))
     player._on_game_connected = lambda: None
     player._game_info_callback = lambda *_a: None
     player._username = "adriandyb"

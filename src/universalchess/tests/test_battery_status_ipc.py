@@ -157,7 +157,7 @@ def test_game_subscriber_does_not_treat_battery_status_as_game_state():
 
     sub.add_callback(lambda state: game_hits.append(state))
     # A raw callback stops the loop deterministically after the one message.
-    sub.add_raw_callback(lambda parsed: setattr(sub, "_running", False))
+    sub.add_raw_callback(lambda _parsed: setattr(sub, "_running", False))
 
     payload = {
         "type": "battery_status",

@@ -77,7 +77,7 @@ def test_reset_all_settings_beeps_error_and_does_not_raise(monkeypatch):
     the call raises), crashing the menu/endpoint instead of signalling the error.
     """
 
-    def _boom(section):
+    def _boom(_section):
         raise OSError("disk full")
 
     monkeypatch.setattr(reset_menu, "clear_section", _boom)

@@ -205,7 +205,7 @@ class TestCryptHashComparison:
         a bare ``except: pass`` around a pre-set ``True`` would authenticate anyone.
         """
 
-        def boom(password, salt):
+        def boom(_password, _salt):
             raise ValueError("unsupported salt")
 
         stored = _fake_crypt("pw", "$6$salt")

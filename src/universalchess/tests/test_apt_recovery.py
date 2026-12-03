@@ -68,7 +68,7 @@ def test_no_pending_runs_configure_in_process_and_proceeds():
     launched = []
 
     outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: launched.append(True) or True
+        run=fake_run, launch_detached=lambda _run: launched.append(True) or True
     )
 
     assert outcome is RecoveryOutcome.PROCEEDED
@@ -95,7 +95,7 @@ def test_own_package_pending_defers_to_detached_and_reports_restart():
     launched = []
 
     outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: launched.append(True) or True
+        run=fake_run, launch_detached=lambda _run: launched.append(True) or True
     )
 
     assert outcome is RecoveryOutcome.DEFERRED_RESTART
@@ -118,7 +118,9 @@ def test_own_package_pending_failed_launch_reports_failed():
     """
     fake_run, _ = _status_runner("install ok half-configured")
 
-    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: False)
+    outcome = apt_recovery.recover_interrupted_dpkg(
+        run=fake_run, launch_detached=lambda _run: False
+    )
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -135,7 +137,7 @@ def test_in_process_configure_failure_reports_failed():
     """
     fake_run, _ = _status_runner("install ok installed", configure_rc=1)
 
-    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
+    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda _run: True)
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -155,7 +157,7 @@ def test_unknown_package_treated_as_not_pending():
     launched = []
 
     outcome = apt_recovery.recover_interrupted_dpkg(
-        run=fake_run, launch_detached=lambda run: launched.append(True) or True
+        run=fake_run, launch_detached=lambda _run: launched.append(True) or True
     )
 
     assert outcome is RecoveryOutcome.PROCEEDED
@@ -178,7 +180,7 @@ def test_missing_dpkg_binary_is_a_noop_proceed():
     def fake_run(cmd, **_kwargs):
         raise FileNotFoundError(cmd[0])
 
-    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
+    outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda _run: True)
 
     assert outcome is RecoveryOutcome.PROCEEDED
 
@@ -225,7 +227,7 @@ def test_fix_broken_runs_apt_get_f_in_process_and_proceeds():
     launched = []
 
     outcome = apt_recovery.attempt_fix_broken(
-        run=fake_run, launch_detached=lambda run: launched.append(True) or True
+        run=fake_run, launch_detached=lambda _run: launched.append(True) or True
     )
 
     assert outcome is RecoveryOutcome.PROCEEDED
@@ -245,7 +247,7 @@ def test_fix_broken_failure_reports_failed():
     """
     fake_run, _ = _fix_broken_runner("install ok installed", fix_rc=1)
 
-    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda run: True)
+    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda _run: True)
 
     assert outcome is RecoveryOutcome.FAILED
 
@@ -267,7 +269,7 @@ def test_fix_broken_own_package_pending_defers_to_detached():
     launched = []
 
     outcome = apt_recovery.attempt_fix_broken(
-        run=fake_run, launch_detached=lambda run: launched.append(True) or True
+        run=fake_run, launch_detached=lambda _run: launched.append(True) or True
     )
 
     assert outcome is RecoveryOutcome.DEFERRED_RESTART
@@ -288,7 +290,7 @@ def test_fix_broken_missing_apt_get_is_a_noop_proceed():
     """
     fake_run, _ = _fix_broken_runner("install ok installed", fix_missing=True)
 
-    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda run: True)
+    outcome = apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda _run: True)
 
     assert outcome is RecoveryOutcome.PROCEEDED
 
@@ -404,8 +406,8 @@ def test_repairs_invoke_sudo_non_interactively():
             return _FakeProc(returncode=0, stdout="install ok installed")
         return _FakeProc(returncode=0)
 
-    apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
-    apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda run: True)
+    apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda _run: True)
+    apt_recovery.attempt_fix_broken(run=fake_run, launch_detached=lambda _run: True)
 
     privileged = _privileged_calls(calls)
     assert privileged, "no privileged repair command was issued"

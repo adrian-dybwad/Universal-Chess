@@ -321,7 +321,7 @@ def test_schema_json_caps_resource_sliders_to_the_device(monkeypatch):
     """
     from universalchess.services.engine_profiles import ProfileField, ProfileGroup, schema_to_json
 
-    monkeypatch.setattr(ed, "hash_max_mb", lambda ram_mb=None: 16)
+    monkeypatch.setattr(ed, "hash_max_mb", lambda _ram_mb=None: 16)
     groups = (
         ProfileGroup(
             "resources",
@@ -366,7 +366,7 @@ def test_engine_overlay_hash_is_clamped_to_the_device(tmp_path, monkeypatch):
     Why: the overlay POST used to store whatever the engine advertised.
     How a regression manifests: [DEFAULT] Hash = 2048 on a 16 MB board.
     """
-    monkeypatch.setattr(ed, "hash_max_mb", lambda ram_mb=None: 16)
+    monkeypatch.setattr(ed, "hash_max_mb", lambda _ram_mb=None: 16)
     uci = _write_uci(tmp_path / "eng.uci", "[DEFAULT]\nUseSharedResources = false\n")
     ed.set_engine_group_values(uci, ed.GROUP_RESOURCES, {"Hash": 2048, "Threads": 64})
     text = Path(uci).read_text(encoding="utf-8")

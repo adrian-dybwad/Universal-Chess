@@ -233,7 +233,7 @@ def test_build_shim_raises_when_compiler_missing(tmp_path, shim_source):
     (or is swallowed), so the caller cannot distinguish/abort cleanly.
     """
 
-    def _missing(cmd, **_kwargs):
+    def _missing(_cmd, **_kwargs):
         raise FileNotFoundError(2, "No such file or directory", "gcc")
 
     with pytest.raises(ShimBuildError) as exc:

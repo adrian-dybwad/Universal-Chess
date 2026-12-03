@@ -66,7 +66,7 @@ def test_a_custom_engine_with_a_binary_is_playable(one_available_catalog_engine,
 
     custom = type("Custom", (), {"id": "myengine", "display_name": "My Engine"})()
     monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", lambda: [custom])
-    monkeypatch.setattr(paths, "get_engine_path", lambda name: "/engines/myengine")
+    monkeypatch.setattr(paths, "get_engine_path", lambda _name: "/engines/myengine")
 
     assert engine_manager.playable_engines() == ["myengine", "stockfish"]
 
@@ -85,7 +85,7 @@ def test_a_custom_engine_without_a_binary_is_not_playable(
 
     custom = type("Custom", (), {"id": "ghost", "display_name": "Ghost"})()
     monkeypatch.setattr(custom_engine_registry.CUSTOM_ENGINE_STORE, "list", lambda: [custom])
-    monkeypatch.setattr(paths, "get_engine_path", lambda name: None)
+    monkeypatch.setattr(paths, "get_engine_path", lambda _name: None)
 
     assert engine_manager.playable_engines() == ["stockfish"]
 
@@ -116,13 +116,13 @@ def test_strength_sections_always_offer_a_default(monkeypatch):
     list without it cannot render the current selection at all. How a regression
     manifests: a player set to Default shows a blank or wrong strength row.
     """
-    monkeypatch.setattr(uci_schema, "seed_config", lambda name: "/config/x.uci")
+    monkeypatch.setattr(uci_schema, "seed_config", lambda _name: "/config/x.uci")
     from universalchess.services import engine_profiles
 
     monkeypatch.setattr(
         engine_profiles,
         "strength_level_choices",
-        lambda path, projection: [{"value": "Profile-a1b2c3", "label": "1400 ELO"}],
+        lambda _path, _projection: [{"value": "Profile-a1b2c3", "label": "1400 ELO"}],
     )
 
     sections = uci_schema.strength_sections_for_engine("stockfish")
@@ -208,7 +208,7 @@ def test_an_unprobeable_engine_still_offers_default(monkeypatch):
     nothing.
     """
 
-    def refuse(name):
+    def refuse(_name):
         raise uci_schema.EngineProbeError("no binary")
 
     monkeypatch.setattr(uci_schema, "seed_config", refuse)

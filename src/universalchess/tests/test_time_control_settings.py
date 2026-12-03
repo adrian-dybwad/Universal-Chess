@@ -85,7 +85,7 @@ def _faithful_load_section(stored: dict):
     -- the exact condition that was broken for led_brightness/notation.
     """
 
-    def fake(section, defaults):
+    def fake(_section, defaults):
         result = {}
         for key, default in defaults.items():
             if key not in stored:

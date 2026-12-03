@@ -47,7 +47,7 @@ def _update_ctx(
     ctx = BoardMenuContext()
     ctx.register_store("update", update_get, update_set)
     ctx.register_value(
-        "auto_update_state", lambda node: "Enabled" if update_get("auto_update") else "Disabled"
+        "auto_update_state", lambda _node: "Enabled" if update_get("auto_update") else "Disabled"
     )
     ctx.calls = []
     for action in (

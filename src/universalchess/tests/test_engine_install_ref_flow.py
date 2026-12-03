@@ -55,11 +55,11 @@ def _stub_workers(manager, monkeypatch):
     """
     calls = {"prebuilt": False, "source_ref_label": None}
 
-    def fake_prebuilt(engine, update_progress):
+    def fake_prebuilt(_engine, _update_progress):
         calls["prebuilt"] = True
         return True
 
-    def fake_source(engine, update_progress, ref_label=None, reuse_tree_at_ref=None):
+    def fake_source(_engine, _update_progress, ref_label=None, reuse_tree_at_ref=None):
         calls["source_ref_label"] = ref_label
         return True
 
@@ -136,8 +136,8 @@ def test_failed_install_is_not_recorded(manager, monkeypatch):
     How it manifests: if recording moved before the success check, installed_ref
     would be set despite the source builder returning False.
     """
-    monkeypatch.setattr(manager, "_try_install_prebuilt", lambda e, u: False)
-    monkeypatch.setattr(manager, "_install_from_source", lambda e, u, ref_label=None: False)
+    monkeypatch.setattr(manager, "_try_install_prebuilt", lambda _e, _u: False)
+    monkeypatch.setattr(manager, "_install_from_source", lambda _e, _u, ref_label=None: False)
 
     assert manager.install_engine("arasan", ref="v99.9") is False
     assert manager._record_store.installed_ref("arasan") is None

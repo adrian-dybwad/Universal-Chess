@@ -183,7 +183,7 @@ def test_install_starts_with_engine_in_json_body(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
     )
     # Run the dispatched worker inline so the assertion does not race a thread.
     monkeypatch.setattr(threading, "Thread", _SyncThread)
@@ -278,7 +278,7 @@ def test_refs_endpoint_reports_source_installable_and_recommended(client, monkey
     # Force offline tag discovery so the response is deterministic.
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager._fetch_github_tags",
-        staticmethod(lambda repo_url, limit=30: ([], "master")),
+        staticmethod(lambda _repo_url, _limit=30: ([], "master")),
     )
 
     resp = client.get(f"/api/engines/{INSTALLABLE_ENGINE}/refs")
@@ -318,7 +318,7 @@ def test_install_path_style_url_does_not_start_install(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -370,7 +370,7 @@ def test_install_while_installing_returns_409(client, monkeypatch):
     monkeypatch.setattr(
         webapp,
         "_run_engine_install",
-        lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+        lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
     webapp._engine_install_store.start(SYSTEM_ENGINE, "Stockfish", estimated_seconds=0)
@@ -428,7 +428,7 @@ def test_repair_starts_when_engine_is_repairable(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.can_repair",
-        lambda self, name: True,
+        lambda _self, _name: True,
     )
     dispatched = []
     monkeypatch.setattr(webapp, "_run_engine_repair", lambda name: dispatched.append(name))
@@ -458,7 +458,7 @@ def test_repair_rejected_when_nothing_to_repair(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.can_repair",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
     dispatched = []
     monkeypatch.setattr(webapp, "_run_engine_repair", lambda name: dispatched.append(name))
@@ -498,7 +498,7 @@ def test_repair_while_installing_returns_409(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.can_repair",
-        lambda self, name: True,
+        lambda _self, _name: True,
     )
     dispatched = []
     monkeypatch.setattr(webapp, "_run_engine_repair", lambda name: dispatched.append(name))
@@ -531,7 +531,7 @@ def test_uninstall_with_engine_in_json_body(client, monkeypatch):
     removed = []
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.uninstall_engine",
-        lambda self, name: removed.append(name) or True,
+        lambda _self, name: removed.append(name) or True,
     )
 
     resp = client.post(
@@ -555,7 +555,7 @@ def test_uninstall_path_style_url_does_not_remove_anything(client, monkeypatch):
     removed = []
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.uninstall_engine",
-        lambda self, name: removed.append(name) or True,
+        lambda _self, name: removed.append(name) or True,
     )
 
     resp = client.post(f"/api/engines/uninstall/{INSTALLABLE_ENGINE}")
@@ -573,7 +573,7 @@ def test_uninstall_system_engine_returns_400(client, monkeypatch):
     removed = []
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.uninstall_engine",
-        lambda self, name: removed.append(name) or True,
+        lambda _self, name: removed.append(name) or True,
     )
 
     resp = client.post(
@@ -725,7 +725,7 @@ def test_all_engines_list_shape(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
 
     resp = client.get("/api/engines/all")
@@ -833,7 +833,7 @@ def test_all_engines_carries_the_documentation_link_for_each_engine(client, monk
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
 
     by_name = {e["name"]: e for e in json.loads(client.get("/api/engines/all").data)}
@@ -862,7 +862,7 @@ def test_all_engines_marks_arch_unsupported(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.get_current_arch",
@@ -898,7 +898,7 @@ def test_all_engines_marks_a_neon_engine_unsupported_on_a_neon_less_board(client
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.get_current_arch",
@@ -937,7 +937,7 @@ def test_all_engines_discovers_custom_from_store_by_binary_presence(client, monk
 
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
 
     engines_dir = tmp_path / "engines"
@@ -1053,7 +1053,7 @@ def profile_paths(tmp_path, monkeypatch):
         "get_engine_path",
         lambda name: f"/fake/bin/{name}" if name == PROFILES_ENGINE else None,
     )
-    monkeypatch.setattr(webapp.uci_schema, "probe_options", lambda path: _FAKE_OPTIONS)
+    monkeypatch.setattr(webapp.uci_schema, "probe_options", lambda _path: _FAKE_OPTIONS)
     return config_dir / "engines" / f"{PROFILES_ENGINE}.uci"
 
 
@@ -1703,7 +1703,7 @@ def test_levels_endpoint_falls_back_to_default_when_not_probeable(client, profil
 def _probe_failure(reason_code):
     """Return a probe_options stand-in that fails the way a dead binary does."""
 
-    def failing_probe(path):
+    def failing_probe(_path):
         raise webapp.uci_schema.EngineProbeError("could not launch", reason_code=reason_code)
 
     return failing_probe
@@ -1734,7 +1734,7 @@ def test_all_engines_reports_profiles_not_ready_without_launching_anything(
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: name == PROFILES_ENGINE,
+        lambda _self, name: name == PROFILES_ENGINE,
     )
 
     resp = client.get("/api/engines/all")
@@ -1760,7 +1760,7 @@ def test_all_engines_reports_profiles_ready_once_the_ladder_is_seeded(
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: name == PROFILES_ENGINE,
+        lambda _self, name: name == PROFILES_ENGINE,
     )
     # Seeding happens through the editor's first GET, which probes via the fixture.
     client.get(f"/api/engines/{PROFILES_ENGINE}/profiles")
@@ -1795,7 +1795,7 @@ def test_all_engines_surfaces_the_recorded_failure_reason(
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: name == PROFILES_ENGINE,
+        lambda _self, name: name == PROFILES_ENGINE,
     )
 
     resp = client.get("/api/engines/all")
@@ -1831,7 +1831,7 @@ def test_dismissing_a_failure_hides_the_notice_but_not_the_badge(
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: name == PROFILES_ENGINE,
+        lambda _self, name: name == PROFILES_ENGINE,
     )
 
     dismiss = client.post(f"/api/engines/{PROFILES_ENGINE}/failure/dismiss")
@@ -1878,7 +1878,7 @@ def test_all_engines_response_carries_no_filesystem_paths(
     )
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: name == PROFILES_ENGINE,
+        lambda _self, name: name == PROFILES_ENGINE,
     )
 
     resp = client.get("/api/engines/all")

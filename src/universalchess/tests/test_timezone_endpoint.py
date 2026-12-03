@@ -117,7 +117,7 @@ def test_post_invalid_zone_is_400(client, authed, monkeypatch):
     applied. Manifests as a 200/500 for an invalid zone.
     """
 
-    def fake_set(tz):
+    def fake_set(_tz):
         raise ValueError("unknown timezone")
 
     notified = {"count": 0}
@@ -138,7 +138,7 @@ def test_post_apply_failure_still_saves_but_reports_not_applied(client, authed, 
     Guards the best-effort contract: the choice is saved even if the privileged
     apply failed, so the UI can show it and flag that it is not yet active.
     """
-    monkeypatch.setattr("universalchess.services.timezone_service.set_timezone", lambda tz: False)
+    monkeypatch.setattr("universalchess.services.timezone_service.set_timezone", lambda _tz: False)
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.notify_main_process_settings_changed",
         lambda: True,

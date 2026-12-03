@@ -250,7 +250,7 @@ def test_chessnut_setup_matrix_is_not_a_move_indicator(game_manager, monkeypatch
     """
     emulator = Chessnut(sendMessage_callback=MagicMock(), manager=game_manager)
     emulator._setup_mode = True
-    monkeypatch.setattr(emulator, "_handle_led_in_setup", lambda squares: None)
+    monkeypatch.setattr(emulator, "_handle_led_in_setup", lambda _squares: None)
 
     emulator._handle_led_command(_chessnut_led_payload(APP_REPLY_SQUARES))
 

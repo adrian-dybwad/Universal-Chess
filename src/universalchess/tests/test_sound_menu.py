@@ -25,7 +25,7 @@ def _ctx(**overrides):
         "key_press": False,
     }
     state.update(overrides)
-    ctx = BoardMenuContext(option_set_fn=lambda name: [])
+    ctx = BoardMenuContext(option_set_fn=lambda _name: [])
     ctx.register_store("sound", lambda k: state[k], lambda k, v: state.__setitem__(k, bool(v)))
     return ctx
 

@@ -195,7 +195,7 @@ def _system_ctx(*, update_state="manual", update_label="Manual"):
 
     ctx = BoardMenuContext()
     ctx.register_store("system", values.__getitem__, values.__setitem__)
-    ctx.register_value(STATUS_VALUE, lambda node: update_label)
+    ctx.register_value(STATUS_VALUE, lambda _node: update_label)
     ctx.opened = []
     for action in ("engine_manager", "about", "reset_confirm", "cancel", "shutdown", "reboot"):
         ctx.register_action(action, lambda name=action: ctx.opened.append(name) or None)

@@ -45,7 +45,7 @@ def _recording_runner(result):
 
 
 def _raising_runner(exc):
-    def run(args, timeout):
+    def run(_args, timeout):
         raise exc
 
     return run

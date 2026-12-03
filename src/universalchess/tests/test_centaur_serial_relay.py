@@ -61,7 +61,7 @@ class FakeSerial:
         with self._lock:
             self._reads.append(data)
 
-    def read(self, size: int) -> bytes:
+    def read(self, _size: int) -> bytes:
         with self._lock:
             return self._reads.pop(0) if self._reads else b""
 
@@ -85,11 +85,11 @@ def make_tap(*, real_exists: bool = False, is_link: bool = True, run_log: Option
     tap = SerialTap(
         run_cmd=lambda cmd: log.append(cmd),
         openpty_fn=lambda: (9001, 9002),  # high ints: os.close raises EBADF (caught)
-        ttyname_fn=lambda fd: "/dev/pts/7",
-        configure_pty_fn=lambda m, s: None,
-        serial_open_fn=lambda dev, baud: serial,
-        exists_fn=lambda path: real_exists,
-        islink_fn=lambda path: is_link,
+        ttyname_fn=lambda _fd: "/dev/pts/7",
+        configure_pty_fn=lambda _m, _s: None,
+        serial_open_fn=lambda _dev, _baud: serial,
+        exists_fn=lambda _path: real_exists,
+        islink_fn=lambda _path: is_link,
     )
     return tap, log, serial
 
@@ -216,11 +216,11 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
     tap = SerialTap(
         run_cmd=flaky_run,
         openpty_fn=lambda: (9001, 9002),
-        ttyname_fn=lambda fd: "/dev/pts/7",
-        configure_pty_fn=lambda m, s: None,
-        serial_open_fn=lambda dev, baud: FakeSerial(),
-        exists_fn=lambda path: True,
-        islink_fn=lambda path: True,
+        ttyname_fn=lambda _fd: "/dev/pts/7",
+        configure_pty_fn=lambda _m, _s: None,
+        serial_open_fn=lambda _dev, _baud: FakeSerial(),
+        exists_fn=lambda _path: True,
+        islink_fn=lambda _path: True,
     )
     tap.setup()
     calls.clear()
@@ -371,7 +371,7 @@ def test_pump_commands_forwards_bytes_verbatim():
     """
     read_fn, should_stop = _draining_reader([b"abc", b"", b"de"])
     written = bytearray()
-    pump_commands(read_fn, written.extend, should_stop, sleep_fn=lambda s: None)
+    pump_commands(read_fn, written.extend, should_stop, sleep_fn=lambda _s: None)
     assert bytes(written) == b"abcde"
 
 
@@ -402,7 +402,7 @@ def test_pump_commands_forwards_verbatim_and_surfaces_led_commands():
         read_fn,
         written.extend,
         should_stop,
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
         led_decoder=LedCommandDecoder(),
         on_led=leds.append,
     )
@@ -433,7 +433,7 @@ def test_pump_events_forwards_verbatim_and_decodes_and_exits():
         detector=HoldToExitDetector(button="BACK", hold_seconds=0.0),
         on_event=events.append,
         on_exit=lambda: exits.__setitem__("n", exits["n"] + 1),
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
     )
 
     assert bytes(written) == BACK_DOWN_FRAME  # forwarded unchanged
@@ -461,7 +461,7 @@ def test_pump_events_forwards_unknown_bytes_without_events_or_exit():
         detector=HoldToExitDetector(button="BACK", hold_seconds=0.0),
         on_event=events.append,
         on_exit=lambda: exits.__setitem__("n", exits["n"] + 1),
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
     )
 
     assert bytes(written) == b"\x11\x22\x33"
@@ -509,7 +509,7 @@ def test_pump_events_holds_board_bytes_until_release_event():
         written.extend,
         stop.is_set,
         decoder=EventDecoder(),
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
         release_event=release,
         release_timeout_seconds=2.0,
     )
@@ -552,7 +552,7 @@ def test_pump_commands_releases_the_hold_when_centaur_transmits():
         read_fn,
         to_board.extend,
         stop.is_set,
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
         release_event=release,
     )
 
@@ -588,7 +588,7 @@ def test_pump_commands_leaves_the_hold_alone_when_centaur_is_silent():
         read_fn,
         to_board.extend,
         stop.is_set,
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
         release_event=release,
     )
 
@@ -620,7 +620,7 @@ def test_pump_commands_without_a_release_event_still_forwards():
         stop.set()
         return b""
 
-    pump_commands(read_fn, to_board.extend, stop.is_set, sleep_fn=lambda s: None)
+    pump_commands(read_fn, to_board.extend, stop.is_set, sleep_fn=lambda _s: None)
 
     assert bytes(to_board) == BACK_DOWN_FRAME
 
@@ -661,7 +661,7 @@ def test_pump_events_releases_hold_when_timeout_elapses():
         written.extend,
         stop.is_set,
         decoder=EventDecoder(),
-        sleep_fn=lambda s: None,
+        sleep_fn=lambda _s: None,
         release_event=release,
         release_timeout_seconds=0.05,
     )

@@ -301,7 +301,7 @@ def test_repair_engine_succeeds_and_makes_maia_usable(tmp_path, monkeypatch):
     stages = []
     ok = manager.repair_engine(
         "maia",
-        stage_callback=lambda stage, msg, frac, **_kwargs: stages.append((stage, msg)),
+        stage_callback=lambda stage, msg, _frac, **_kwargs: stages.append((stage, msg)),
     )
 
     assert ok is True
@@ -324,7 +324,7 @@ def test_repair_engine_fails_when_command_fails(tmp_path, monkeypatch):
     _install_maia_binary_only(engines_dir)
     manager = EngineManager(engines_dir=str(engines_dir))
 
-    def fake_run_monitored_command(cmd, cwd, on_line, **_kwargs):
+    def fake_run_monitored_command(_cmd, cwd, _on_line, **_kwargs):
         return 1, "wget: unable to resolve host github.com"
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_run_monitored_command)
@@ -350,7 +350,7 @@ def test_repair_engine_fails_when_nets_still_missing(tmp_path, monkeypatch):
     _install_maia_binary_only(engines_dir)
     manager = EngineManager(engines_dir=str(engines_dir))
 
-    def fake_run_monitored_command(cmd, cwd, on_line, **_kwargs):
+    def fake_run_monitored_command(_cmd, cwd, _on_line, **_kwargs):
         return 0, ""  # "succeeds" but creates no net
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_run_monitored_command)

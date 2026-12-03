@@ -529,10 +529,10 @@ def test_lichess_menu_closes_its_connection_when_it_exits():
     connection = _FakeConnection()
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, build_entries, _handle_selection, **_kwargs):
             build_entries()
 
-        def show_menu(self, entries, **_kwargs):
+        def show_menu(self, _entries, **_kwargs):
             return MenuSelection.from_key("BACK")
 
     handle_lichess_menu(
@@ -593,10 +593,10 @@ def test_account_switch_closes_the_connection_it_replaces():
     bound = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Account"))
 
-        def show_menu(self, entries, **_kwargs):
+        def show_menu(self, _entries, **_kwargs):
             return MenuSelection.from_key("org:bob")
 
     def get_connection():
@@ -634,10 +634,10 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
     bound = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Account"))
 
-        def show_menu(self, entries, **_kwargs):
+        def show_menu(self, _entries, **_kwargs):
             return MenuSelection.from_key("org:bob")
 
     handle_lichess_menu(
@@ -665,10 +665,10 @@ def test_lichess_menu_account_picker_back_does_not_bind():
     bound = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Account"))
 
-        def show_menu(self, entries, **_kwargs):
+        def show_menu(self, _entries, **_kwargs):
             return MenuSelection.from_key("BACK")
 
     result = handle_lichess_menu(
@@ -760,7 +760,7 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
         def __init__(self):
             self._help_presenter = lambda title, body: helps.append((title, body))
 
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
 
         def show_menu(self, entries, **_kwargs):
@@ -815,7 +815,7 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(monkeypatch):
         def __init__(self):
             self._help_presenter = lambda title, body: helps.append((title, body))
 
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
 
         def show_menu(self, entries, **_kwargs):
@@ -871,7 +871,7 @@ def test_selecting_challenges_shows_help_then_the_challenge_list():
         def __init__(self):
             self._help_presenter = lambda title, body: helps.append((title, body))
 
-        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
+        def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Challenges"))
 
         def show_menu(self, entries, **_kwargs):

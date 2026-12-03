@@ -96,12 +96,12 @@ def test_read_text_size_normalizes_the_persisted_setting(monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.board.settings.Settings.read",
-        lambda section, key, default="": "Large",
+        lambda _section, _key, _default="": "Large",
     )
     assert read_text_size() == "large"
 
     monkeypatch.setattr(
         "universalchess.board.settings.Settings.read",
-        lambda section, key, default="": "",
+        lambda _section, _key, _default="": "",
     )
     assert read_text_size() == DEFAULT_TEXT_SIZE

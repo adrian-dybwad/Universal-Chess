@@ -135,7 +135,7 @@ def direct_handoff(monkeypatch):
     monkeypatch.setattr(board_app.time, "sleep", lambda _s: None)
     monkeypatch.setattr(board_app, "t", lambda key, **_kw: key)
 
-    def _splash(manager, message, **_kwargs):
+    def _splash(_manager, message, **_kwargs):
         calls.append((SPLASH, message))
         return True
 

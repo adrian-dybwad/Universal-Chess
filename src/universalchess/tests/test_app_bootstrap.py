@@ -38,7 +38,7 @@ def record_boot_steps(monkeypatch):
     monkeypatch.setattr(
         display_boot, "init_display", lambda: (steps.append("display"), (manager, splash))[1]
     )
-    monkeypatch.setattr(init_callback, "set_callback", lambda cb: steps.append("init_callback"))
+    monkeypatch.setattr(init_callback, "set_callback", lambda _cb: steps.append("init_callback"))
     monkeypatch.setattr(board, "init_board", lambda: steps.append("init_board"))
     monkeypatch.setattr(board, "display_manager", None, raising=False)
     monkeypatch.setattr(startup_splash, "_splash", None, raising=False)

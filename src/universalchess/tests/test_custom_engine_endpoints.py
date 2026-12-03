@@ -379,7 +379,7 @@ def test_all_engines_includes_installed_custom_engine(client, custom_env, monkey
     # Force catalog engines not-installed so the assertion is filesystem-stable.
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.EngineManager.is_installed",
-        lambda self, name: False,
+        lambda _self, _name: False,
     )
     store.add(CustomEngine(id="mine", display_name="My Engine", source="upload"))
     (engines_dir / "mine").write_bytes(_elf("arm64"))

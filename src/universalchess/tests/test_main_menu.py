@@ -34,7 +34,7 @@ def _main_ctx(*, game_in_progress=False, centaur_available=True, lichess_availab
     ctx.register_store(
         "main",
         main_get,
-        lambda k, v: (_ for _ in ()).throw(NotImplementedError(k)),
+        lambda k, _v: (_ for _ in ()).throw(NotImplementedError(k)),
     )
     ctx.register_value(
         "play_label",

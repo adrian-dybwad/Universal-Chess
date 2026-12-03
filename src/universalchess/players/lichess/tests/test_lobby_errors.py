@@ -33,7 +33,7 @@ def _menu_with_panel(monkeypatch, shown):
     """
     monkeypatch.setattr(
         "universalchess.epaper.splash_screen.show_dismissible_splash",
-        lambda manager, message, **_kwargs: shown.append(message) or True,
+        lambda _manager, message, **_kwargs: shown.append(message) or True,
     )
     return SimpleNamespace(_board=SimpleNamespace(display_manager=object()))
 

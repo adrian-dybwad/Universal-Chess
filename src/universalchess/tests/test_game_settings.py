@@ -42,7 +42,7 @@ def test_chess_sprites_defaults_to_default():
 def test_load_reads_stored_chess_sprites(monkeypatch):
     # load() must surface a persisted selection; otherwise the menu and startup
     # always re-read "default" and the user's choice is silently ignored.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["chess_sprites"] = "staunton"
         return data
@@ -72,7 +72,7 @@ def test_to_dict_includes_selected_notation():
 def test_load_reads_stored_notation(monkeypatch):
     # load() must surface a persisted notation; otherwise the widget and web
     # always re-read the default and the user's choice is silently ignored.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["notation"] = "uci"
         return data
@@ -104,7 +104,7 @@ def test_load_reads_stored_text_size(monkeypatch):
     # always re-read medium and the user's Text Size choice is silently ignored. The
     # fake omits text_size from its explicit defaults to prove load() seeds the read
     # default itself (setdefault), so load_section actually reads the stored key.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["text_size"] = "small"
         return data
@@ -135,7 +135,7 @@ def test_load_reads_stored_analysis_time_preset(monkeypatch):
     # load() must surface a persisted preset; otherwise the board and web always
     # re-read "quick" and the user's choice is silently ignored. The fake omits the
     # key from explicit defaults to prove load() seeds the read default itself.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["analysis_time_preset"] = "standard"
         return data
@@ -189,7 +189,7 @@ def test_load_reads_stored_ponder(monkeypatch):
     # inert and the engine never ponders even when the user enabled it. The fake
     # omits ponder from explicit defaults to prove load() seeds the read default
     # itself (setdefault) so load_section actually reads the stored key.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["ponder"] = True
         return data
@@ -221,7 +221,7 @@ def test_load_reads_stored_coach_multipv(monkeypatch):
     # never receives candidate lines even when configured. The fake omits
     # coach_multipv from explicit defaults to prove load() seeds the read default
     # itself (setdefault), and returns an int (load_int coerces the stored string).
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["coach_multipv"] = 4
         return data
@@ -255,7 +255,7 @@ def test_load_reads_stored_lichess_clock(monkeypatch):
     board re-reads Rapid on the next boot.
     """
 
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["lichess_clock"] = "none"
         return data
@@ -288,7 +288,7 @@ def test_load_reads_stored_lichess_color(monkeypatch):
     re-reads Random on the next boot.
     """
 
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["lichess_color"] = "white"
         return data
@@ -319,7 +319,7 @@ def test_load_reads_stored_chess960(monkeypatch):
     # inert and new games never randomize even when the user enabled it. The fake
     # omits chess960 from explicit defaults to prove load() seeds the read default
     # itself (setdefault) so load_section actually reads the stored key.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["chess960"] = True
         return data
@@ -352,7 +352,7 @@ def test_load_reads_stored_alert_queen_threat(monkeypatch):
     # (the web echoes it back) but the board re-reads True on the next boot and
     # keeps warning. The fake omits the key from the caller defaults to prove
     # load() seeds the read default itself, so load_section actually reads it.
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["alert_queen_threat"] = False
         return data
@@ -374,7 +374,7 @@ def _faithful_load_section(stored: dict):
     coercing the stored string by the default's type the way load_bool/load_int do.
     """
 
-    def fake(section, defaults):
+    def fake(_section, defaults):
         result = {}
         for key, default in defaults.items():
             if key not in stored:

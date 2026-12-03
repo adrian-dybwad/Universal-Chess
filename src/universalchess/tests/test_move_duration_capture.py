@@ -245,7 +245,7 @@ def gm(monkeypatch):
     )
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.get_analysis_service",
-        lambda: type("S", (), {"get_position_analysis": staticmethod(lambda fen: None)})(),
+        lambda: type("S", (), {"get_position_analysis": staticmethod(lambda _fen: None)})(),
     )
     monkeypatch.setattr(manager, "_get_clock_times_for_db", lambda: (None, None))
     manager.recorded = recorded

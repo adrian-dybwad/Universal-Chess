@@ -56,7 +56,7 @@ def _devices_ctx(*, address="AA:AA:AA:AA:AA:AA", name="Keeb", connected=False, d
     ctx.register_provider("bluetooth_paired_devices", lambda: paired_device_rows(devs))
     ctx.register_value(
         "bt_device_status",
-        lambda node: (
+        lambda _node: (
             f"{state['name']}\n" + ("Connected" if state["connected"] else "Not connected")
         ),
     )

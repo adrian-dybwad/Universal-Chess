@@ -112,13 +112,13 @@ def _game_ctx(
     )
     ctx.register_value(
         "time_control",
-        lambda node: "Disabled" if state["time_control"] == 0 else f"{state['time_control']} min",
+        lambda _node: "Disabled" if state["time_control"] == 0 else f"{state['time_control']} min",
     )
     # The inline Preset row's board label renders {fn:time_control_preset_label};
     # the fake distinguishes Basic ("") from any named/custom preset key.
     ctx.register_value(
         "time_control_preset_label",
-        lambda node: (
+        lambda _node: (
             "Basic" if state["time_control_preset"] == "" else state["time_control_preset"]
         ),
     )
@@ -134,19 +134,19 @@ def _game_ctx(
     # app, but the fake just distinguishes Auto from an explicit pick.
     ctx.register_value(
         "coach_selected_label",
-        lambda node: "Auto" if state["coach_id"] == "auto" else state["coach_id"],
+        lambda _node: "Auto" if state["coach_id"] == "auto" else state["coach_id"],
     )
     ctx.register_value(
         "agent_key_status",
-        lambda node: "Set" if edit_state["api_key"] else "Not set",
+        lambda _node: "Set" if edit_state["api_key"] else "Not set",
     )
     ctx.register_value(
         "agent_model_label",
-        lambda node: edit_state["model"] or "Default",
+        lambda _node: edit_state["model"] or "Default",
     )
     ctx.register_value(
         "agent_base_url_label",
-        lambda node: edit_state["base_url"] or "Not set",
+        lambda _node: edit_state["base_url"] or "Not set",
     )
     ctx.register_provider(
         "coaches",

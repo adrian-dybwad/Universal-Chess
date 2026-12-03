@@ -207,7 +207,7 @@ def test_game_subscriber_does_not_treat_clock_status_as_game_state():
     game_hits = []
 
     sub.add_callback(lambda state: game_hits.append(state))
-    sub.add_raw_callback(lambda parsed: setattr(sub, "_running", False))
+    sub.add_raw_callback(lambda _parsed: setattr(sub, "_running", False))
 
     payload = {
         "type": "clock_status",

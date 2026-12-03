@@ -58,12 +58,12 @@ class _Harness:
                 job()
 
         self.coordinator = CoachCoordinator(
-            build_request=lambda ply: self._request,
+            build_request=lambda _ply: self._request,
             get_config=lambda: self._config,
             get_game_db_id=lambda: self.game_id,
             set_text=self.texts.append,
             fetch=self._fetch,
-            load_statement=lambda gid, ply: self._stored,
+            load_statement=lambda _gid, _ply: self._stored,
             save_statement=self._save,
             enrich_request=self._enrich_request if enrich is not None else None,
             run_async=run_async,
@@ -213,7 +213,7 @@ def test_fetch_error_shows_reason_specific_text_for_billing_and_auth():
     for exc, expected in cases:
         h = _Harness(stored=None)
 
-        def failing_fetch(config, request, _exc=exc):
+        def failing_fetch(_config, _request, _exc=exc):
             raise _exc
 
         h.coordinator._fetch = failing_fetch
@@ -245,7 +245,7 @@ def test_enrichment_augments_request_before_fetch():
     from dataclasses import replace
 
     enriched = replace(REQUEST, eval_before_cp=30, eval_after_cp=-10)
-    h = _Harness(stored=None, enrich=lambda req, gid, ply: enriched)
+    h = _Harness(stored=None, enrich=lambda _req, _gid, _ply: enriched)
     h.coordinator.on_selection(2)
 
     assert h.enrich_calls == [(REQUEST, GAME_ID, 2)]
@@ -259,7 +259,7 @@ def test_enrichment_runs_on_the_worker_not_the_display_thread():
     # Enrichment does DB I/O, so it must run inside the async job (worker thread),
     # never during on_selection on the display thread. Regression: enriching before
     # run_async would block move stepping on a database read.
-    h = _Harness(stored=None, sync=False, enrich=lambda req, gid, ply: req)
+    h = _Harness(stored=None, sync=False, enrich=lambda req, _gid, _ply: req)
     h.coordinator.on_selection(1)
     assert h.enrich_calls == []  # nothing enriched yet: only the job is queued
     assert len(h.jobs) == 1
@@ -272,7 +272,7 @@ def test_enrichment_failure_falls_back_to_unenriched_request():
     # If the enrichment hook raises (e.g. a DB read error), coaching must proceed
     # with the original request rather than aborting. Regression: an exception in
     # best-effort context gathering would deny the user any coaching for the move.
-    def boom(req, gid, ply):
+    def boom(_req, _gid, _ply):
         raise RuntimeError("db down")
 
     h = _Harness(stored=None, enrich=boom)

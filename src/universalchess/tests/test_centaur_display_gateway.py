@@ -66,7 +66,7 @@ def _reader(data):
 def _byte_at_a_time_reader(data):
     """A read_fn that returns at most ONE byte per call (worst-case fragmentation)."""
     buf = BytesIO(data)
-    return lambda n: buf.read(1)
+    return lambda _n: buf.read(1)
 
 
 # ---------------------------------------------------------------------------
@@ -372,7 +372,7 @@ def test_threaded_server_stop_joins_the_thread():
     with tempfile.TemporaryDirectory() as d:
         sock_path = os.path.join(d, "centaur-display.sock")
         server = ThreadedGatewayServer(
-            CentaurDisplayGateway(render_fn=lambda img: None), socket_path=sock_path
+            CentaurDisplayGateway(render_fn=lambda _img: None), socket_path=sock_path
         )
         server.start()
         assert _wait_until(lambda: os.path.exists(sock_path)), "server never bound"

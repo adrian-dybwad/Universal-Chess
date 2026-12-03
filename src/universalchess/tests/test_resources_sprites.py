@@ -344,7 +344,7 @@ def test_get_chess_piece_preview_uses_dark_square_row_as_full_tile():
     would punch holes in the tile.
     """
     loader = ResourceLoader("/unused")
-    loader.get_chess_sprites = lambda name="default": _sheet_with_dark_square_king()
+    loader.get_chess_sprites = lambda _name="default": _sheet_with_dark_square_king()
 
     image, mask = loader.get_chess_piece_preview("default", "k")
 
@@ -362,7 +362,7 @@ def test_get_chess_piece_preview_missing_sheet_returns_none_pair():
     Why: a stale/removed sheet selection must not raise while building the menu.
     """
     loader = ResourceLoader("/unused")
-    loader.get_chess_sprites = lambda name="default": None
+    loader.get_chess_sprites = lambda _name="default": None
 
     assert loader.get_chess_piece_preview("ghost", "k") == (None, None)
 
@@ -373,6 +373,6 @@ def test_get_chess_piece_preview_unknown_piece_returns_none_pair():
     Why: guards the piece->column lookup so callers can request only valid pieces.
     """
     loader = ResourceLoader("/unused")
-    loader.get_chess_sprites = lambda name="default": _sheet_with_dark_square_king()
+    loader.get_chess_sprites = lambda _name="default": _sheet_with_dark_square_king()
 
     assert loader.get_chess_piece_preview("default", "Z") == (None, None)

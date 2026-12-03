@@ -43,7 +43,7 @@ class _BlockingHandle:
         # forwarding without racing the background think thread.
         self.last_kwargs = None
 
-    def play(self, board, limit, options=None, ponder=False, game=None):
+    def play(self, _board, _limit, options=None, ponder=False, game=None):
         with self._calls_lock:
             self.play_calls += 1
             self.last_kwargs = {"options": options, "ponder": ponder, "game": game}
@@ -274,7 +274,7 @@ def test_stop_clears_handle_and_stops_even_if_release_raises():
     player._engine_handle = object()
 
     class _BoomRegistry:
-        def release(self, handle):
+        def release(self, _handle):
             raise RuntimeError("registry release failed")
 
     with patch("universalchess.players.engine.get_engine_registry", return_value=_BoomRegistry()):

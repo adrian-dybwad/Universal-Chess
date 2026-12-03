@@ -152,7 +152,7 @@ def test_read_serial_debug_setting_parses_spellings(monkeypatch, raw_value, expe
     """
     monkeypatch.setattr(
         "universalchess.board.settings.Settings.read",
-        staticmethod(lambda section, key, default="": raw_value),
+        staticmethod(lambda _section, _key, _default="": raw_value),
     )
     assert SyncCentaur._read_serial_debug_setting() is expected
 
@@ -168,7 +168,7 @@ def test_read_serial_debug_setting_defaults_off_on_error(monkeypatch):
     _read_serial_debug_setting instead of returning False.
     """
 
-    def _boom(section, key, default=""):
+    def _boom(_section, _key, _default=""):
         raise OSError("config unavailable")
 
     monkeypatch.setattr("universalchess.board.settings.Settings.read", staticmethod(_boom))

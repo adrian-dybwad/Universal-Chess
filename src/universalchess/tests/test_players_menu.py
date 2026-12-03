@@ -39,7 +39,7 @@ class _FakeMenuManager:
         build_entries,
         handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         while True:
@@ -118,7 +118,7 @@ def _detail_ctx(state, *, has_color=True, calls=None):
     player_num = 1 if has_color else 2
     ctx.register_value(
         "player_name",
-        lambda node: state.get("name") or f"Player {player_num}",
+        lambda _node: state.get("name") or f"Player {player_num}",
     )
     ctx.register_action("edit_name", lambda: calls.append("edit_name") or None)
     ctx._recorded_calls = calls
@@ -517,8 +517,8 @@ def _players_ctx(p1, p2, *, calls=None, p1_summary="P1", p2_summary="P2"):
     ctx = BoardMenuContext()
     ctx.register_store("player1", lambda k: p1[k], lambda k, v: p1.__setitem__(k, v))
     ctx.register_store("player2", lambda k: p2[k], lambda k, v: p2.__setitem__(k, v))
-    ctx.register_value("player1_summary", lambda node: p1_summary)
-    ctx.register_value("player2_summary", lambda node: p2_summary)
+    ctx.register_value("player1_summary", lambda _node: p1_summary)
+    ctx.register_value("player2_summary", lambda _node: p2_summary)
     ctx.register_action("open_player1", lambda: calls.append("open_player1") or None)
     ctx.register_action("open_player2", lambda: calls.append("open_player2") or None)
     ctx.register_action("open_accounts", lambda: calls.append("open_accounts") or None)
@@ -633,10 +633,10 @@ def test_break_from_open_action_unwinds_players_menu():
     the board stays in the Players menu instead of entering the game.
     """
     ctx = BoardMenuContext()
-    ctx.register_store("player1", lambda k: _player_state()[k], lambda k, v: None)
-    ctx.register_store("player2", lambda k: _player_state()[k], lambda k, v: None)
-    ctx.register_value("player1_summary", lambda node: "P1")
-    ctx.register_value("player2_summary", lambda node: "P2")
+    ctx.register_store("player1", lambda k: _player_state()[k], lambda _k, _v: None)
+    ctx.register_store("player2", lambda k: _player_state()[k], lambda _k, _v: None)
+    ctx.register_value("player1_summary", lambda _node: "P1")
+    ctx.register_value("player2_summary", lambda _node: "P2")
     ctx.register_action("open_player1", lambda: "PLAY")  # a break token
     ctx.register_action("open_player2", lambda: None)
     ctx.register_action("start_game", lambda: "START_GAME")

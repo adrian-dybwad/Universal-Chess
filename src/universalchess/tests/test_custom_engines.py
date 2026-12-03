@@ -250,7 +250,7 @@ def test_validate_binary_arch_rejects_non_elf(tmp_path):
 def _resolver_to(ip):
     """Fake getaddrinfo that resolves any host to a single fixed IP."""
 
-    def _resolve(host, port, *_args, **_kwargs):
+    def _resolve(_host, _port, *_args, **_kwargs):
         family = 10 if ":" in ip else 2  # AF_INET6 / AF_INET
         return [(family, 1, 6, "", (ip, 0))]
 

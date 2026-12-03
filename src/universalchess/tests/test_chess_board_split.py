@@ -281,7 +281,7 @@ class TestSplitPreview:
         from universalchess.resources import ResourceLoader
 
         loader = ResourceLoader("/unused")
-        loader.get_chess_sprites = lambda name="default": _split_sheet()
+        loader.get_chess_sprites = lambda _name="default": _split_sheet()
 
         image, mask = loader.get_chess_piece_preview("onebit", "k", on_dark_square=True)
         assert image is not None and mask is None
@@ -302,7 +302,7 @@ class TestSplitPreview:
             for x in range(192, 208):
                 px[x, y] = 0
         loader = ResourceLoader("/unused")
-        loader.get_chess_sprites = lambda name="default": sheet
+        loader.get_chess_sprites = lambda _name="default": sheet
         image, mask = loader.get_chess_piece_preview("default", "k")
         assert image is not None and mask is None
         assert set(image.getdata()) == {0}
@@ -443,7 +443,7 @@ class TestColorwayPreview:
         from universalchess.resources import ResourceLoader
 
         loader = ResourceLoader("/unused")
-        loader.get_chess_sprites = lambda name="default": _colorway_sheet()
+        loader.get_chess_sprites = lambda _name="default": _colorway_sheet()
 
         image, mask = loader.get_chess_piece_preview("onebit", "K", on_dark_square=True)
         assert image is not None and mask is None

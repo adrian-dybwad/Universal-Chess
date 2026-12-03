@@ -68,9 +68,9 @@ def _context(fake_board, flashes):
         switch_turn_with_event_fn=lambda: None,
         enqueue_post_move_tasks_fn=lambda **_k: None,
         enter_correction_mode_fn=lambda: None,
-        chess_board_to_state_fn=lambda b: None,
-        provide_correction_guidance_fn=lambda a, b: None,
-        set_is_showing_promotion_fn=lambda v: None,
+        chess_board_to_state_fn=lambda _b: None,
+        provide_correction_guidance_fn=lambda _a, _b: None,
+        set_is_showing_promotion_fn=lambda _v: None,
         on_promotion_needed_fn=None,
     )
 

@@ -104,7 +104,7 @@ def test_submit_web_move_rebroadcasts_state_when_rejected(gm, monkeypatch):
     """
     broadcasts = []
     monkeypatch.setattr(gm, "_broadcast_game_state", lambda: broadcasts.append(True))
-    monkeypatch.setattr(gm, "_execute_complete_move", lambda m: None)
+    monkeypatch.setattr(gm, "_execute_complete_move", lambda _m: None)
 
     # e2e5 is illegal from the standard opening position.
     result = gm.submit_web_move("e2e5")

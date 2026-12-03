@@ -919,7 +919,7 @@ def test_resuming_from_the_board_opens_the_progress_screen_at_the_recorded_ref(
     started = {}
     menu_manager = _ScriptedMenuManager(selections=[_selection("resume")])
 
-    def install_progress(engine_name, display_name, minutes, *_args, **kwargs):
+    def install_progress(engine_name, _display_name, _minutes, *_args, **kwargs):
         started.update(engine=engine_name, **kwargs)
         return True
 

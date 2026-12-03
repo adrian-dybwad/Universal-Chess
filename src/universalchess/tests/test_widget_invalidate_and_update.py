@@ -126,7 +126,7 @@ def test_render_that_is_invalidated_midway_does_not_become_the_cached_sprite():
             self.label = "before-reply"
             self.renders = 0
 
-        def render(self, sprite: Image.Image) -> None:
+        def render(self, _sprite: Image.Image) -> None:
             self.renders += 1
             if self.label == "before-reply":
                 self.label = "after-reply"

@@ -48,7 +48,7 @@ def ini_store(monkeypatch):
     def fake_read(section, key, default=""):
         return store.get((section, key), default)
 
-    def fake_write(section, key, value, default=""):
+    def fake_write(section, key, value, _default=""):
         store[(section, key)] = str(value)
 
     from universalchess.board import settings as settings_mod

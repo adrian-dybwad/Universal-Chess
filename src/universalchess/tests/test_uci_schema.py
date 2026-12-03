@@ -606,12 +606,12 @@ def test_a_catalog_declaration_chooses_between_ambiguous_file_axes(tmp_path, mon
     # Derived: handshake order, which puts the book first.
     assert us.default_label_keys(groups)[0] == "BookFile"
 
-    monkeypatch.setattr(us, "catalog_label_keys", lambda name: ("PersonalityFile",))
+    monkeypatch.setattr(us, "catalog_label_keys", lambda _name: ("PersonalityFile",))
     assert us.profile_label_keys("rodentIV", groups) == ("PersonalityFile",)
 
     # A declaration the installed engine cannot satisfy falls back to the probe
     # rather than leaving the profile with no label at all.
-    monkeypatch.setattr(us, "catalog_label_keys", lambda name: ("GoneInV5",))
+    monkeypatch.setattr(us, "catalog_label_keys", lambda _name: ("GoneInV5",))
     assert us.profile_label_keys("rodentIV", groups) == us.default_label_keys(groups)
 
 
@@ -955,7 +955,7 @@ def test_the_declared_axis_decides_which_file_option_seeds_the_ladder(tmp_path, 
         FakeOption("PersonalityFile", "string", str(tmp_path / "Defender.txt")),
     ]
 
-    monkeypatch.setattr(us, "catalog_label_keys", lambda name: ("PersonalityFile",))
+    monkeypatch.setattr(us, "catalog_label_keys", lambda _name: ("PersonalityFile",))
     sections = us.derive_sections(options, engine_name="rodentIV", engines_dir=str(tmp_path))
 
     assert [set(values) for _, values in sections[1:]] == [
@@ -984,7 +984,7 @@ def test_get_schema_uses_probe_and_returns_groups(monkeypatch):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_Elo", "spin", 1500, 800, 2850),
         ],
     )
@@ -999,7 +999,7 @@ def test_get_schema_raises_when_binary_missing(monkeypatch):
     Callers (endpoints) turn this into an 'editable: false' response; a different
     exception would leak as a 500.
     """
-    monkeypatch.setattr(us, "get_engine_path", lambda name: None)
+    monkeypatch.setattr(us, "get_engine_path", lambda _name: None)
     with pytest.raises(us.EngineProbeError):
         us.get_schema("eng")
 
@@ -1138,7 +1138,7 @@ def test_probe_error_for_a_missing_binary_reports_binary_missing(monkeypatch):
     How the regression manifests: reason_code is None for the missing-binary
     case, so the endpoint cannot pick the truthful message.
     """
-    monkeypatch.setattr(us, "get_engine_path", lambda name: None)
+    monkeypatch.setattr(us, "get_engine_path", lambda _name: None)
 
     with pytest.raises(us.EngineProbeError) as excinfo:
         us.get_schema("eng")
@@ -1241,7 +1241,7 @@ def test_seed_config_writes_default_section_and_sections(monkeypatch, tmp_path):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_LimitStrength", "check", False),
             FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
         ],
@@ -1279,7 +1279,7 @@ def test_seed_config_is_idempotent_and_preserves_user_edits(monkeypatch, tmp_pat
     config = tmp_path / "eng.uci"
     config.write_text("[Custom]\nUCI_Elo = 1234\n", encoding="utf-8")
 
-    def fail_probe(path):
+    def fail_probe(_path):
         raise AssertionError("probe_options must not run when config already exists")
 
     monkeypatch.setattr(us, "probe_options", fail_probe)
@@ -1294,7 +1294,7 @@ def test_seed_config_raises_and_writes_nothing_when_binary_missing(monkeypatch, 
     A stray empty file would make the next call think seeding succeeded and skip
     it forever, so the failure must leave the path absent.
     """
-    monkeypatch.setattr(us, "get_engine_path", lambda name: None)
+    monkeypatch.setattr(us, "get_engine_path", lambda _name: None)
     config = tmp_path / "config" / "engines" / "eng.uci"
 
     with pytest.raises(us.EngineProbeError):
@@ -1311,7 +1311,7 @@ def test_seed_config_creates_missing_parent_directories(monkeypatch, tmp_path):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
         ],
     )
@@ -1332,7 +1332,7 @@ def test_reset_config_replaces_existing_file_with_fresh_seed(monkeypatch, tmp_pa
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_LimitStrength", "check", False),
             FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
         ],
@@ -1359,7 +1359,7 @@ def test_reset_config_seeds_when_absent(monkeypatch, tmp_path):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_LimitStrength", "check", False),
             FakeOption("UCI_Elo", "spin", 1500, 1400, 1600),
         ],
@@ -1404,7 +1404,7 @@ def test_reconcile_config_seeds_when_absent(monkeypatch, tmp_path):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("UCI_Elo", "spin", 1500, 1400, 1800),
         ],
     )
@@ -1442,7 +1442,7 @@ def test_reconcile_config_adds_missing_sections_and_preserves_edits(monkeypatch,
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("WeightsFile", "string", "<autodiscover>"),
         ],
     )
@@ -1493,7 +1493,7 @@ def test_reconcile_config_fills_empty_default_weightsfile(monkeypatch, tmp_path)
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("WeightsFile", "string", "<autodiscover>"),
         ],
     )
@@ -1529,7 +1529,7 @@ def test_reconcile_config_is_noop_when_already_complete(monkeypatch, tmp_path):
     monkeypatch.setattr(
         us,
         "probe_options",
-        lambda path: [
+        lambda _path: [
             FakeOption("WeightsFile", "string", "<autodiscover>"),
         ],
     )

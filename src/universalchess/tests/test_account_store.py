@@ -53,7 +53,7 @@ def _resolver(username, error=None, message=""):
     code, without any network access.
     """
 
-    def resolve(fields):
+    def resolve(_fields):
         if error:
             return ResolvedIdentity(error=error, message=message)
         return ResolvedIdentity(identity=username)

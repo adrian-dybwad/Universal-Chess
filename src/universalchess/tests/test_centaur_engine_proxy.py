@@ -98,7 +98,7 @@ def test_build_config_setoptions_injects_syzygy_path(monkeypatch):
     from universalchess.services import syzygy as syzygy_service
 
     monkeypatch.setattr(syzygy_service, "is_enabled", lambda: True)
-    monkeypatch.setattr(syzygy_service, "is_ready", lambda directory=None: True)
+    monkeypatch.setattr(syzygy_service, "is_ready", lambda _directory=None: True)
     monkeypatch.setattr(syzygy_service, "table_dir", lambda: "/opt/universalchess/syzygy")
     lines = build_config_setoptions({"Threads": 1})
     assert "setoption name SyzygyPath value /opt/universalchess/syzygy" in lines
@@ -544,7 +544,7 @@ def test_load_proxy_config_parses_engine_and_options():
 def test_load_proxy_config_tolerates_bad_options_json():
     # A corrupt options value must not break launch; it yields no options so the
     # engine runs at defaults (still under the memory floor).
-    cfg = load_proxy_config(lambda s, k, d: "not json" if k == "options" else d)
+    cfg = load_proxy_config(lambda _s, k, d: "not json" if k == "options" else d)
     assert cfg.engine_name == "stockfish"
     assert cfg.options == {}
 
@@ -867,7 +867,7 @@ def test_resolve_engine_command_returns_none_when_engine_missing(monkeypatch):
     """
     from universalchess.services.centaur_engine_proxy import proxy as proxy_mod
 
-    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda name: None)
+    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: None)
     cfg = ProxyConfig(engine_name="does-not-exist", options={})
     assert proxy_mod._resolve_engine_command(cfg) is None
 
@@ -1008,7 +1008,7 @@ def test_publisher_swallows_sink_errors():
     """
     logs = []
 
-    def boom(fen):
+    def boom(_fen):
         raise OSError("disk full")
 
     publisher = CentaurStatePublisher(boom, lambda **_k: True, log_fn=logs.append)

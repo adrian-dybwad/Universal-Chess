@@ -191,7 +191,7 @@ def test_handoff_releases_display_before_launching_centaur():
     order = []
     display_manager = MagicMock()
     display_manager.release_hardware.side_effect = lambda: order.append("release")
-    launch_fn = MagicMock(side_effect=lambda path: order.append("launch"))
+    launch_fn = MagicMock(side_effect=lambda _path: order.append("launch"))
     on_centaur_exit_fn = MagicMock(side_effect=lambda: order.append("on_exit"))
 
     result = perform_centaur_handoff(
@@ -199,7 +199,7 @@ def test_handoff_releases_display_before_launching_centaur():
         software_path="/home/pi/centaur/centaur",
         launch_fn=launch_fn,
         on_centaur_exit_fn=on_centaur_exit_fn,
-        path_exists_fn=lambda p: True,
+        path_exists_fn=lambda _p: True,
     )
 
     assert result is True
@@ -225,7 +225,7 @@ def test_handoff_does_not_release_or_launch_when_binary_absent():
         software_path="/home/pi/centaur/centaur",
         launch_fn=launch_fn,
         on_centaur_exit_fn=on_centaur_exit_fn,
-        path_exists_fn=lambda p: False,
+        path_exists_fn=lambda _p: False,
     )
 
     assert result is False
@@ -249,7 +249,7 @@ def test_translate_handoff_starts_gateway_before_launch_and_stops_after():
     """
     order = []
     start_gateway_fn = MagicMock(side_effect=lambda: order.append("start"))
-    launch_fn = MagicMock(side_effect=lambda path: order.append("launch"))
+    launch_fn = MagicMock(side_effect=lambda _path: order.append("launch"))
     stop_gateway_fn = MagicMock(side_effect=lambda: order.append("stop"))
 
     result = perform_centaur_translate_handoff(
@@ -257,7 +257,7 @@ def test_translate_handoff_starts_gateway_before_launch_and_stops_after():
         start_gateway_fn=start_gateway_fn,
         launch_fn=launch_fn,
         stop_gateway_fn=stop_gateway_fn,
-        path_exists_fn=lambda p: True,
+        path_exists_fn=lambda _p: True,
     )
 
     assert result is True
@@ -273,7 +273,7 @@ def test_translate_handoff_stops_gateway_even_if_launch_raises():
     """
     stop_gateway_fn = MagicMock()
 
-    def _boom(path):
+    def _boom(_path):
         raise RuntimeError("launch failed")
 
     with pytest.raises(RuntimeError):
@@ -282,7 +282,7 @@ def test_translate_handoff_stops_gateway_even_if_launch_raises():
             start_gateway_fn=MagicMock(),
             launch_fn=_boom,
             stop_gateway_fn=stop_gateway_fn,
-            path_exists_fn=lambda p: True,
+            path_exists_fn=lambda _p: True,
         )
 
     stop_gateway_fn.assert_called_once()
@@ -301,11 +301,11 @@ def test_translate_handoff_starts_serial_and_gateway_before_launch_stops_both_af
     result = perform_centaur_translate_handoff(
         software_path="/home/pi/centaur/centaur",
         start_gateway_fn=lambda: order.append("start_gateway"),
-        launch_fn=lambda path: order.append("launch"),
+        launch_fn=lambda _path: order.append("launch"),
         stop_gateway_fn=lambda: order.append("stop_gateway"),
         start_serial_fn=lambda: order.append("start_serial"),
         stop_serial_fn=lambda: order.append("stop_serial"),
-        path_exists_fn=lambda p: True,
+        path_exists_fn=lambda _p: True,
     )
 
     assert result is True
@@ -322,7 +322,7 @@ def test_translate_handoff_stops_serial_and_gateway_even_if_launch_raises():
     """
     order = []
 
-    def _boom(path):
+    def _boom(_path):
         raise RuntimeError("launch failed")
 
     with pytest.raises(RuntimeError):
@@ -333,7 +333,7 @@ def test_translate_handoff_stops_serial_and_gateway_even_if_launch_raises():
             stop_gateway_fn=lambda: order.append("stop_gateway"),
             start_serial_fn=lambda: order.append("start_serial"),
             stop_serial_fn=lambda: order.append("stop_serial"),
-            path_exists_fn=lambda p: True,
+            path_exists_fn=lambda _p: True,
         )
 
     assert order == ["start_serial", "start_gateway", "stop_gateway", "stop_serial"]
@@ -353,7 +353,7 @@ def test_translate_handoff_does_nothing_when_binary_absent():
         start_gateway_fn=start_gateway_fn,
         launch_fn=launch_fn,
         stop_gateway_fn=stop_gateway_fn,
-        path_exists_fn=lambda p: False,
+        path_exists_fn=lambda _p: False,
     )
 
     assert result is False
@@ -413,7 +413,7 @@ def test_direct_mode_parses_stored_value_leniently(stored, expected):
     regression manifests as a truthy spelling reading False (toggle appears to do
     nothing) or a non-truthy string reading True (unexpected direct mode).
     """
-    assert centaur_direct_mode_enabled(lambda s, k, d: stored) is expected
+    assert centaur_direct_mode_enabled(lambda _s, _k, _d: stored) is expected
 
 
 # ---------------------------------------------------------------------------
@@ -559,9 +559,9 @@ def test_return_to_universal_chess_exits_nonzero_as_restart_fallback():
     """
     exit_codes = []
     return_to_universal_chess(
-        run_fn=lambda cmd: None,  # simulates a restart that returned (did not kill us)
+        run_fn=lambda _cmd: None,  # simulates a restart that returned (did not kill us)
         exit_fn=exit_codes.append,
-        sleep_fn=lambda secs: None,
+        sleep_fn=lambda _secs: None,
     )
 
     assert exit_codes == [1]

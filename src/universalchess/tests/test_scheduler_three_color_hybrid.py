@@ -80,15 +80,15 @@ class _FakeEpd(PanelDriver):
     def Clear(self):
         self.calls.append("Clear")
 
-    def display(self, buf, should_abort=None):
+    def display(self, _buf, should_abort=None):
         self.calls.append("display")  # mono full (must NOT run in 3-color)
         if should_abort and should_abort():  # simulate driver aborting mid-wait
             raise RefreshInterrupted("newer data")
 
-    def DisplayPartial(self, buf):
+    def DisplayPartial(self, _buf):
         self.calls.append("DisplayPartial")  # fast B/W path
 
-    def display_color(self, bw, red, should_abort=None):
+    def display_color(self, _bw, _red, should_abort=None):
         self.calls.append("display_color")  # full tri-color path
         if should_abort and should_abort():  # simulate driver aborting mid-wait
             raise RefreshInterrupted("newer data")
@@ -506,7 +506,7 @@ class MirrorCallbackTests(unittest.TestCase):
         # The web mirror composes RGB from the red plane, so the color path must
         # pass a non-None red image to the callback. Regression: mirror loses red.
         seen = []
-        sched, _ = _make_scheduler(True, on_display_updated=lambda img, red=None: seen.append(red))
+        sched, _ = _make_scheduler(True, on_display_updated=lambda _img, red=None: seen.append(red))
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=True))])
         self.assertEqual(len(seen), 1)
         self.assertIsNotNone(seen[0])
@@ -515,7 +515,7 @@ class MirrorCallbackTests(unittest.TestCase):
         # The fast B/W path has no red on screen, so red must be None (mirror
         # falls back to a plain B/W preview).
         seen = []
-        sched, _ = _make_scheduler(True, on_display_updated=lambda img, red=None: seen.append(red))
+        sched, _ = _make_scheduler(True, on_display_updated=lambda _img, red=None: seen.append(red))
         sched._process_batch([_item(False, _bw_image(), _red_image(has_red=False))])
         self.assertEqual(len(seen), 1)
         self.assertIsNone(seen[0])

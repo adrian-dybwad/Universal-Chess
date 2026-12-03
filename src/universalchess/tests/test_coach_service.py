@@ -312,7 +312,7 @@ def test_generate_error_includes_provider_reason_for_non_2xx():
 def test_generate_raises_on_network_error():
     # A transport-layer exception must be wrapped in CoachError so callers catch a
     # single failure type and the worker thread never crashes.
-    def post(url, headers=None, json=None, timeout=None):
+    def post(_url, _headers=None, _json=None, timeout=None):
         raise OSError("connection refused")
 
     config = CoachConfig(provider="openai", api_key="k")
@@ -385,7 +385,7 @@ def test_list_models_raises_on_non_2xx():
 def test_list_models_raises_on_network_error():
     # A transport exception must be wrapped in CoachError so callers catch one
     # failure type and never crash the refresh worker.
-    def get(url, headers=None, timeout=None):
+    def get(_url, _headers=None, timeout=None):
         raise OSError("connection refused")
 
     config = CoachConfig(provider="openai", api_key="k")

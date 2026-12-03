@@ -236,7 +236,7 @@ def failing_player(monkeypatch):
     )
     monkeypatch.setattr(player, "_resolve_engine_path", lambda: pathlib.Path(ENGINE_PATH))
     monkeypatch.setattr(player, "_resolve_uci_file_path", lambda: None)
-    monkeypatch.setattr(player, "_configure_handle", lambda handle: None)
+    monkeypatch.setattr(player, "_configure_handle", lambda _handle: None)
 
     assert player.start() is True
     assert player.state == PlayerState.ERROR, "the fake registry did not fail the load"
@@ -312,7 +312,7 @@ def test_a_successful_load_restores_the_retry_budget(failing_player, monkeypatch
     fault because the first one healed.
     """
     player, fake_registry = failing_player
-    monkeypatch.setattr(player, "_do_request_move", lambda board: None)
+    monkeypatch.setattr(player, "_do_request_move", lambda _board: None)
     board = chess.Board()
 
     fake_registry.should_fail = False

@@ -32,7 +32,7 @@ def _scripted_generate(statements):
     """Return a generator that yields the queued statements and records requests."""
     calls = []
 
-    def generate(config, request):
+    def generate(_config, request):
         calls.append(request)
         return statements[len(calls) - 1]
 
@@ -89,7 +89,7 @@ def test_provider_failure_propagates_as_coach_error():
     # A provider/network failure must propagate unchanged so the caller's existing
     # CoachError handling (panel message, no persistence) still applies. Regression:
     # swallowing it here would hide quota/auth problems behind a generic fallback.
-    def boom(config, request):
+    def boom(_config, _request):
         raise CoachError("boom", status=429, code="rate_limit_exceeded")
 
     with pytest.raises(CoachError):

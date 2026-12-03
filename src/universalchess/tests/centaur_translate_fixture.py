@@ -44,7 +44,7 @@ def fake_translate_handoff(monkeypatch):
     monkeypatch.setattr(centaur_serial, "SerialTap", MagicMock())
     monkeypatch.setattr(centaur_serial, "ThreadedSerialTap", MagicMock())
 
-    def _splash(manager, message, **_kwargs):
+    def _splash(_manager, message, **_kwargs):
         calls.append((SPLASH, message))
         return True
 

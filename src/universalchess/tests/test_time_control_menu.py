@@ -34,7 +34,7 @@ class _FakeMenuManager:
         build_entries,
         handle_selection,
         initial_index=0,
-        track_selection=True,
+        _track_selection=True,
         on_index_change=None,
     ):
         while True:

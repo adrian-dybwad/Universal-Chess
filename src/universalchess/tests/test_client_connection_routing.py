@@ -168,7 +168,7 @@ class TestAClientConnectingDuringAGame:
     ):
         # The handover waits for the answer. Doing it here would let the app drive a
         # game the user is about to keep playing on the board.
-        monkeypatch.setattr(board, "_show_ble_connection_confirm", lambda client: None)
+        monkeypatch.setattr(board, "_show_ble_connection_confirm", lambda _client: None)
         board._session.enter_game()
 
         board._on_client_connected(transport, emulator=emulator)

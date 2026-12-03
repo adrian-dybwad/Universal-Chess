@@ -94,7 +94,7 @@ def test_default_log_path_is_per_process(monkeypatch, tmp_path):
     file the other still holds open), losing lines and defeating the cap. The
     web process is distinguished by the FLASK_RUN_PORT its unit sets.
     """
-    monkeypatch.setattr(board_logging.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(board_logging.Path, "home", classmethod(lambda _cls: tmp_path))
 
     monkeypatch.delenv("FLASK_RUN_PORT", raising=False)
     assert board_logging._default_log_path() == str(tmp_path / "debug.log")

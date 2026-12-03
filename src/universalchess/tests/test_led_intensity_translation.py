@@ -195,13 +195,13 @@ class _FakeBoard:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def ledFromTo(self, lfrom, lto, intensity, speed, repeat) -> None:
+    def ledFromTo(self, _lfrom, _lto, intensity, speed, repeat) -> None:
         self.calls.append({"op": "from_to", "intensity": intensity, "speed": speed})
 
-    def ledArray(self, squares, speed, intensity, repeat) -> None:
+    def ledArray(self, _squares, speed, intensity, repeat) -> None:
         self.calls.append({"op": "array", "intensity": intensity, "speed": speed})
 
-    def led(self, num, intensity, speed, repeat) -> None:
+    def led(self, _num, intensity, speed, repeat) -> None:
         self.calls.append({"op": "single", "intensity": intensity, "speed": speed})
 
     def ledsOff(self) -> None:

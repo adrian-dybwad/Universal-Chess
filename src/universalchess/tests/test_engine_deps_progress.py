@@ -56,7 +56,7 @@ class _Recorder:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def __call__(self, message, stage=None, download_fraction=None, **kwargs) -> None:
+    def __call__(self, message, stage=None, _download_fraction=None, **kwargs) -> None:
         self.calls.append(
             {
                 "message": message,
@@ -263,7 +263,7 @@ class TestDependencyLimits:
         """
         seen = {}
 
-        def fake_monitored(cmd, cwd, on_line, **kwargs):
+        def fake_monitored(cmd, cwd, _on_line, **kwargs):
             seen["cmd"] = cmd
             seen["kwargs"] = kwargs
             return 0, ""
@@ -290,7 +290,7 @@ class TestDependencyLimits:
         """
         seen = {}
 
-        def fake_monitored(cmd, cwd, on_line, **kwargs):
+        def fake_monitored(_cmd, cwd, _on_line, **kwargs):
             seen.update(kwargs)
             return 0, ""
 
@@ -329,7 +329,7 @@ class TestDependencyLimits:
         the next failure is undiagnosable again.
         """
 
-        def fake_monitored(cmd, cwd, on_line, **_kwargs):
+        def fake_monitored(cmd, cwd, _on_line, **_kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, DEPS_STALL_SECONDS, output="Unpacking clang (1:14.0)"
             )

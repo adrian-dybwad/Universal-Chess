@@ -136,7 +136,7 @@ class TestAtomicWrite:
         original = live.read_text(encoding="utf-8")
 
         # Simulate the rename step failing (e.g. power loss at the worst moment).
-        def _boom(src, dst):
+        def _boom(_src, _dst):
             raise OSError("simulated interrupted replace")
 
         monkeypatch.setattr(os, "replace", _boom)

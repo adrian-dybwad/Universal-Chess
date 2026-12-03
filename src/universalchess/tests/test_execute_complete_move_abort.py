@@ -125,9 +125,9 @@ def _context(chess_board, game_state, fake_board, move_state, recorder):
         switch_turn_with_event_fn=lambda: recorder["turn_switched"].append(True),
         enqueue_post_move_tasks_fn=lambda **k: recorder["post_move"].append(k),
         enter_correction_mode_fn=lambda: recorder["correction_entered"].append(True),
-        chess_board_to_state_fn=lambda b: [0] * 64,
+        chess_board_to_state_fn=lambda _b: [0] * 64,
         provide_correction_guidance_fn=lambda a, b: recorder["guidance"].append((a, b)),
-        set_is_showing_promotion_fn=lambda v: None,
+        set_is_showing_promotion_fn=lambda _v: None,
         on_promotion_needed_fn=None,
     )
 

@@ -370,7 +370,7 @@ def test_default_uses_the_only_saved_credentials_host(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings, "defconfigfile", str(defcfg))
     add_lichess_credential(
         {"api_token": "lip_dev", "host": "dev"},
-        resolver=lambda fields: ResolvedIdentity(identity="Bob"),
+        resolver=lambda _fields: ResolvedIdentity(identity="Bob"),
     )
 
     settings, rng = _settings(

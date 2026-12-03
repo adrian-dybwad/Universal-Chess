@@ -16,7 +16,7 @@ def no_compatibility_data(monkeypatch):
     """No engine has a recorded Reverse Hand+Brain compatibility score."""
     from universalchess.players import hand_brain
 
-    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda name: None)
+    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda _name: None)
 
 
 def test_the_selected_engine_is_marked(no_compatibility_data):
@@ -42,7 +42,7 @@ def test_reverse_hand_brain_shows_the_compatibility_score(monkeypatch):
     """
     from universalchess.players import hand_brain
 
-    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda name: 87.4)
+    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda _name: 87.4)
 
     assert (
         engine_picker_label("stockfish", is_selected=False, show_compat=True) == "stockfish (87%)"
@@ -68,13 +68,13 @@ def test_the_stored_strength_section_resolves_to_what_the_engine_plays(monkeypat
     uncapped Default is "Unlimited". How a regression manifests: the card reads
     "Default", which tells the user nothing about the opponent's strength.
     """
-    monkeypatch.setattr(uci_schema, "seed_config", lambda name: "/config/stockfish.uci")
+    monkeypatch.setattr(uci_schema, "seed_config", lambda _name: "/config/stockfish.uci")
     from universalchess.services import engine_profiles
 
     monkeypatch.setattr(
         engine_profiles,
         "strength_section_display",
-        lambda path, section, projection: "Unlimited",
+        lambda _path, _section, _projection: "Unlimited",
     )
 
     assert uci_schema.strength_display_for_engine("stockfish", "Default") == "Unlimited"
@@ -89,7 +89,7 @@ def test_an_unprobeable_engine_falls_back_to_the_stored_section(monkeypatch):
     fabricated strength, or raises on the game thread while starting a game.
     """
 
-    def refuse(name):
+    def refuse(_name):
         raise uci_schema.EngineProbeError("no binary")
 
     monkeypatch.setattr(uci_schema, "seed_config", refuse)

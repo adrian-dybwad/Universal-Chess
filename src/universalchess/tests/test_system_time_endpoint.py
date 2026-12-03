@@ -182,7 +182,7 @@ def test_post_ntp_rejects_a_non_boolean_enabled(client, authed, monkeypatch, pay
     applied = {"count": 0}
     monkeypatch.setattr(
         "universalchess.services.system_time_service.set_ntp_enabled",
-        lambda value: applied.__setitem__("count", applied["count"] + 1) or True,
+        lambda _value: applied.__setitem__("count", applied["count"] + 1) or True,
     )
     resp = client.post("/api/system/ntp", json=payload)
     assert resp.status_code == 400
@@ -196,7 +196,7 @@ def test_post_ntp_apply_failure_reports_not_applied(client, authed, monkeypatch)
     should be told the change did not take, not handed a 500.
     """
     monkeypatch.setattr(
-        "universalchess.services.system_time_service.set_ntp_enabled", lambda value: False
+        "universalchess.services.system_time_service.set_ntp_enabled", lambda _value: False
     )
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.notify_main_process_settings_changed",
@@ -229,7 +229,7 @@ def test_post_time_reads_the_sync_state_fresh_rather_than_from_the_cache(
     )
     monkeypatch.setattr(
         "universalchess.services.system_time_service.set_clock",
-        lambda epoch, **_kwargs: True,
+        lambda _epoch, **_kwargs: True,
     )
     resp = client.post("/api/system/time", json={"epoch_seconds": _EPOCH_IN_RANGE})
     assert resp.status_code == 200
@@ -288,7 +288,7 @@ def test_post_time_is_409_while_network_sync_is_enabled(client, authed, monkeypa
     """
     _patch_status(monkeypatch, ntp_enabled=True)
 
-    def fake_set_clock(epoch_seconds, *, ntp_enabled):
+    def fake_set_clock(_epoch_seconds, *, ntp_enabled):
         raise NetworkTimeSyncEnabledError("sync is on")
 
     monkeypatch.setattr("universalchess.services.system_time_service.set_clock", fake_set_clock)
@@ -319,7 +319,7 @@ def test_post_time_rejects_a_missing_or_out_of_range_epoch(client, authed, monke
     stepped = {"count": 0}
     monkeypatch.setattr(
         "universalchess.services.system_time_service._run_helper",
-        lambda run, helper_args: stepped.__setitem__("count", stepped["count"] + 1) or True,
+        lambda _run, _helper_args: stepped.__setitem__("count", stepped["count"] + 1) or True,
     )
     resp = client.post("/api/system/time", json=payload)
     assert resp.status_code == 400

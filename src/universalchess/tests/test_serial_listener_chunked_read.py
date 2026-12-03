@@ -79,7 +79,7 @@ class _IdleSerial:
     def in_waiting(self):
         return 0
 
-    def read(self, size):
+    def read(self, _size):
         self._controller.listener_running = False
         return b""
 
@@ -113,7 +113,7 @@ def test_listener_idle_timeout_flushes_debug_and_skips_processing():
 
     flushes = []
     controller._serial_debug_flush_rx = lambda: flushes.append(True)
-    controller.processResponse = lambda b: (_ for _ in ()).throw(
+    controller.processResponse = lambda _b: (_ for _ in ()).throw(
         AssertionError("processResponse must not be called on an idle read")
     )
 

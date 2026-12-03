@@ -178,7 +178,7 @@ def test_agents_endpoint_lists_all_agents_without_leaking_keys(client, monkeypat
     monkeypatch.setattr(
         webapp.Settings if hasattr(webapp, "Settings") else Settings,
         "read",
-        staticmethod(lambda section, key, default="": stored.get(key, default)),
+        staticmethod(lambda _section, key, default="": stored.get(key, default)),
     )
 
     resp = client.get("/api/agents")
@@ -214,7 +214,7 @@ def test_agents_endpoint_exposes_a_documentation_url_for_every_agent(client, mon
     # hand-picked subset of get_info() would strip info_url and leave every card
     # without a link. Only https is accepted -- the value becomes an anchor href,
     # where any other scheme would be an injection vector.
-    monkeypatch.setattr(Settings, "read", staticmethod(lambda section, key, default="": default))
+    monkeypatch.setattr(Settings, "read", staticmethod(lambda _section, _key, default="": default))
 
     body = json.loads(client.get("/api/agents").data)
 
@@ -271,7 +271,7 @@ def test_read_coach_config_disabled_when_coach_off(monkeypatch, config_files):
     # coach_id would keep coaching live after the user disabled it.
     stored = {"coach_provider": "openai", "coach_api_key_openai": "sk-live", "coach_id": "off"}
     monkeypatch.setattr(
-        Settings, "read", staticmethod(lambda section, key, default="": stored.get(key, default))
+        Settings, "read", staticmethod(lambda _section, key, default="": stored.get(key, default))
     )
     assert webapp._read_coach_config().is_configured() is False
 
@@ -296,7 +296,7 @@ def test_models_endpoint_uses_requested_agents_config(client, monkeypatch):
         "_read_coach_config",
         lambda: (_ for _ in ()).throw(AssertionError("active config must not be used")),
     )
-    monkeypatch.setattr("universalchess.services.coach.list_models", lambda c: ["m1", "m2"])
+    monkeypatch.setattr("universalchess.services.coach.list_models", lambda _c: ["m1", "m2"])
 
     resp = client.get("/api/coach/models?agent=openai")
     assert resp.status_code == 200

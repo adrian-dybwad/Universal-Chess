@@ -174,7 +174,7 @@ def test_resolve_coach_auto_matches_the_profiles_stored_elo(profile_elo, expecte
     p2 = {"type": "engine", "engine": "stockfish", "elo": "Profile-a3f19c"}
 
     opponent_elo = registry.resolve_opponent_elo(
-        p1, p2, profile_elo=lambda engine, selection: profile_elo
+        p1, p2, profile_elo=lambda _engine, _selection: profile_elo
     )
 
     assert registry.resolve_coach(registry.AUTO, opponent_elo).id == expected

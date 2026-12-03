@@ -162,7 +162,7 @@ def test_forget_unknown_network_is_404(client, monkeypatch):
 
     So the UI does not claim it forgot a network that was never saved.
     """
-    monkeypatch.setattr(_wifi_core_module(), "forget_network", lambda ssid, log=None: False)
+    monkeypatch.setattr(_wifi_core_module(), "forget_network", lambda _ssid, log=None: False)
     resp = client.post(
         "/api/connectivity/wifi/forget",
         data=json.dumps({"ssid": "Ghost"}),

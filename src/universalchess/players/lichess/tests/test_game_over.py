@@ -92,7 +92,7 @@ def test_game_full_nested_abort_fires_the_game_over_callback():
     player = LichessPlayer()
     ended = []
     player.set_game_over_callback(
-        lambda result, termination, winner: ended.append((result, termination))
+        lambda result, termination, _winner: ended.append((result, termination))
     )
     player._process_game_state(
         {
@@ -113,7 +113,7 @@ def test_a_second_abort_event_does_not_notify_again():
     """
     player = LichessPlayer()
     ended = []
-    player.set_game_over_callback(lambda result, termination, winner: ended.append(result))
+    player.set_game_over_callback(lambda result, _termination, _winner: ended.append(result))
     event = {"type": "gameState", "moves": "", "status": "aborted"}
     player._process_game_state(event)
     player._process_game_state(event)

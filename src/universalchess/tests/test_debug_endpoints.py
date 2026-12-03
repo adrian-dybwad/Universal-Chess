@@ -258,7 +258,7 @@ def test_get_display_tuning_reports_profiles_and_selection(client, monkeypatch):
     """
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     monkeypatch.setattr(
-        webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_waveshare"
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_waveshare"
     )
     # Stub honors the per-flag default so the endpoint's default=True for
     # batch_updates is exercised. high_contrast is on, as a board that had the
@@ -303,8 +303,8 @@ def test_get_display_tuning_offers_all_profiles_when_no_panel(client, monkeypatc
     one family is listed, so there is nothing to select while the panel is down.
     """
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
-    monkeypatch.setattr(webapp, "_read_selected_profile_key", lambda controller=None: "gdem029t94")
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(webapp, "_read_selected_profile_key", lambda _controller=None: "gdem029t94")
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
 
     resp = client.get("/api/system/display-tuning")
     assert resp.status_code == 200
@@ -333,11 +333,13 @@ def test_set_display_tuning_persists_profile_when_no_panel(client, monkeypatch):
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
-    monkeypatch.setattr(webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_t5d")
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_t5d"
+    )
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: False)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: False)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -371,7 +373,9 @@ def test_set_display_tuning_persists_and_applies_live(client, monkeypatch):
     # what the resolved-selection helper returns.
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
-    monkeypatch.setattr(webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_t5d")
+    monkeypatch.setattr(
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_t5d"
+    )
     monkeypatch.setattr(
         display_settings,
         "read_flag",
@@ -415,12 +419,12 @@ def test_set_display_tuning_persists_batch_updates(client, monkeypatch):
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
     monkeypatch.setattr(
-        webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_waveshare"
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_waveshare"
     )
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -448,13 +452,13 @@ def test_set_display_tuning_persists_partial_only(client, monkeypatch):
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
     monkeypatch.setattr(
-        webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_waveshare"
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_waveshare"
     )
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: panel["key"])
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     resp = client.get("/api/system/display-tuning")
     assert resp.status_code == 200
@@ -493,13 +497,13 @@ def test_set_display_tuning_pins_i6fd_waveform(client, monkeypatch):
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
     monkeypatch.setattr(
-        webapp, "_read_selected_profile_key", lambda controller=None: "uc8151d_gdew029i6fd"
+        webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_gdew029i6fd"
     )
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: "gdew029i6fd")
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -603,12 +607,12 @@ def test_display_tuning_offers_a_replacement_recipe_only_on_its_panel(client, mo
     panel = {"key": "auto"}
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "ssd16xx")
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: panel["key"])
     monkeypatch.setattr(display_settings, "read_waveform_profile_key", lambda: "gdem029t94")
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     body = json.loads(client.get("/api/system/display-tuning").data)
     keys = {entry["key"] for entry in body["profiles"]}
@@ -651,12 +655,12 @@ def test_display_tuning_offers_the_ssd1680_waveforms_on_gdey029z95(client, monke
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
     monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
-    monkeypatch.setattr(display_settings, "read_flag", lambda name, default=False: default)
+    monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: "gdey029z95")
     monkeypatch.setattr(display_settings, "read_waveform_profile_key", lambda: "gdey029z95")
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     body = json.loads(client.get("/api/system/display-tuning").data)
     keys = {entry["key"] for entry in body["profiles"]}
@@ -723,7 +727,7 @@ def test_three_color_is_offered_and_accepted_only_for_red_ink(client, monkeypatc
     )
     import universalchess.services.game_broadcast as gb
 
-    monkeypatch.setattr(gb, "send_board_command", lambda cmd, params=None: True)
+    monkeypatch.setattr(gb, "send_board_command", lambda _cmd, _params=None: True)
 
     for key, supported in (("auto", False), ("gdey029t94", False), ("gdey029z95", True)):
         panel["key"] = key

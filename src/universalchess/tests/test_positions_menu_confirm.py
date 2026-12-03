@@ -29,7 +29,7 @@ class _ScriptedShowMenu:
         self._results = list(results)
         self.calls = 0
 
-    def __call__(self, entries, initial_index=0):
+    def __call__(self, _entries, initial_index=0):
         self.calls += 1
         return self._results.pop(0)
 

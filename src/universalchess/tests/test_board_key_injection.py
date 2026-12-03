@@ -88,7 +88,7 @@ def test_long_press_holds_release_past_threshold(controller, monkeypatch):
     captured = {}
 
     class FakeTimer:
-        def __init__(self, interval, function, args=None, kwargs=None):
+        def __init__(self, interval, function, args=None, _kwargs=None):
             captured["interval"] = interval
             captured["function"] = function
             captured["args"] = args or ()

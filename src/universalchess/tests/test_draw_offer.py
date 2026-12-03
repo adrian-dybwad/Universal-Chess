@@ -32,7 +32,7 @@ class _AnalyseHandle:
         self._pov_score = pov_score
         self.analyse_calls = 0
 
-    def analyse(self, board, limit, multipv=None):
+    def analyse(self, _board, _limit, _multipv=None):
         self.analyse_calls += 1
         return {"score": self._pov_score}
 
@@ -43,14 +43,14 @@ class _AnalyseHandle:
 class _RaisingHandle:
     """Fake engine handle whose analyse() raises, to exercise the fallback."""
 
-    def analyse(self, board, limit, multipv=None):
+    def analyse(self, _board, _limit, _multipv=None):
         raise RuntimeError("engine crashed during analysis")
 
 
 class _EmptyHandle:
     """Fake engine handle whose analyse() returns no score key."""
 
-    def analyse(self, board, limit, multipv=None):
+    def analyse(self, _board, _limit, _multipv=None):
         return {}
 
 
@@ -259,7 +259,7 @@ class _FakePlayer:
         self._accepts = accepts
         self.consider_calls = 0
 
-    def consider_draw_offer(self, board):
+    def consider_draw_offer(self, _board):
         self.consider_calls += 1
         return self._accepts
 

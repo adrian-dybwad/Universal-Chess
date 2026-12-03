@@ -135,7 +135,7 @@ def test_resolve_label_computed_token_calls_context_helper():
     the summary text is wrong/missing.
     """
     node = {"id": "settings.player1", "type": "submenu", "label": "Player 1\n{fn:player1_summary}"}
-    ctx = _FakeContext(computes={"player1_summary": lambda n: "H+B N (White)"})
+    ctx = _FakeContext(computes={"player1_summary": lambda _n: "H+B N (White)"})
     assert resolve_label(node, ctx, platform="board") == "Player 1\nH+B N (White)"
 
 
@@ -385,7 +385,7 @@ def test_build_rows_filters_invisible_and_resolves_each_row():
     }
 
     class _Catalog:
-        def children(self, cid):
+        def children(self, _cid):
             return [nodes[c] for c in container["children"]]
 
     ctx = _ctx(sound={"enabled": True}, player={"type": "engine"})
@@ -417,7 +417,7 @@ def test_build_rows_expands_dynamic_provider():
     ]
 
     class _Catalog:
-        def children(self, cid):
+        def children(self, _cid):
             return [nodes[c] for c in container["children"]]
 
     ctx = _FakeContext(providers={"engines": provided})
@@ -453,7 +453,7 @@ def test_build_rows_tags_provider_rows_with_item_action():
     ]
 
     class _Catalog:
-        def children(self, cid):
+        def children(self, _cid):
             return [nodes[c] for c in container["children"]]
 
     rows = build_rows(
@@ -491,7 +491,7 @@ def test_build_rows_item_bind_makes_provider_rows_a_radio_set():
     ]
 
     class _Catalog:
-        def children(self, cid):
+        def children(self, _cid):
             return [nodes[c] for c in container["children"]]
 
     ctx = _FakeContext(state={"game": {"chess_sprites": "retro"}}, providers={"sheets": provided})

@@ -161,7 +161,7 @@ def test_progress_updater_throttles_and_prefixes(monkeypatch, manager):
 
     calls = []
 
-    def fake_update(msg, stage=None, fraction=None):
+    def fake_update(msg, stage=None, _fraction=None):
         calls.append((msg, stage))
 
     # Freeze the clock so both lines fall inside one throttle window.

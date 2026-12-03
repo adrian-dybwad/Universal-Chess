@@ -50,7 +50,9 @@ def _make_widget():
     The update callback is irrelevant to rendering; it only triggers the
     Manager. Rendering correctness is verified directly via draw_on().
     """
-    return KeyboardWidget(update_callback=lambda full, immediate: None, title="Test", max_length=64)
+    return KeyboardWidget(
+        update_callback=lambda _full, _immediate: None, title="Test", max_length=64
+    )
 
 
 def test_typing_character_changes_rendered_output(mock_controller):

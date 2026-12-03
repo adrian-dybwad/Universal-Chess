@@ -88,7 +88,7 @@ def test_correspondence_posts_only_after_confirm():
     returns False, or is never called when it returns True.
     """
     player = _ready_lichess(correspondence=True)
-    player.set_confirm_move_callback(lambda move, remaining: False)
+    player.set_confirm_move_callback(lambda _move, _remaining: False)
     player.on_move_made(chess.Move.from_uci("e2e4"), _board_after_e4())
     player._client.board.make_move.assert_not_called()
 
@@ -114,7 +114,7 @@ def test_opponent_ply_is_not_confirmed_or_posted():
     """
     player = _ready_lichess(correspondence=True, color=chess.WHITE)
     asked = []
-    player.set_confirm_move_callback(lambda move, remaining: asked.append(True) or True)
+    player.set_confirm_move_callback(lambda _move, _remaining: asked.append(True) or True)
     player.on_move_made(chess.Move.from_uci("e2e4"), _board_after_e4())
     player._client.board.make_move.assert_not_called()
     assert asked == []

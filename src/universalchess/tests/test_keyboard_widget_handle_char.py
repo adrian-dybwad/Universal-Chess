@@ -31,7 +31,7 @@ def _canvases_differ(first: Image.Image, second: Image.Image) -> bool:
 
 def _make_widget(max_length: int = 64):
     return KeyboardWidget(
-        update_callback=lambda full, immediate: None, title="Test", max_length=max_length
+        update_callback=lambda _full, _immediate: None, title="Test", max_length=max_length
     )
 
 

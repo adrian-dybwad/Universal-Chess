@@ -58,7 +58,7 @@ def _wifi_ctx(
     ctx.connected = []
     ctx.register_store("wifi", wifi_get, wifi_set)
     ctx.register_value(
-        "wifi_enable_state", lambda node: "Enabled" if state["enabled"] else "Disabled"
+        "wifi_enable_state", lambda _node: "Enabled" if state["enabled"] else "Disabled"
     )
     # Mirror main._wifi_status_rows after the status/toggle merge: the single
     # readout row now carries the ``wifi.enabled`` toggle node (readout chrome +

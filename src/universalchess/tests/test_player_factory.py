@@ -117,7 +117,7 @@ class TestEnginePlayers:
         # that used slot.elo directly would put the config key in the PGN.
         monkeypatch.setattr(
             "universalchess.services.uci_schema.strength_display_for_engine",
-            lambda engine, elo: "Unlimited",
+            lambda _engine, _elo: "Unlimited",
         )
 
         player = build_player(

@@ -54,7 +54,7 @@ class _MenuManager:
     def cancel_selection(self, reason):
         self.cancelled.append(reason)
 
-    def handle_if_active(self, key_id):
+    def handle_if_active(self, _key_id):
         return False
 
 
@@ -80,7 +80,7 @@ class _DisplayManager:
     def is_hint_showing(self):
         return False
 
-    def step_analysis_selection(self, direction):
+    def step_analysis_selection(self, _direction):
         return False
 
     def cleanup(self, **kwargs):

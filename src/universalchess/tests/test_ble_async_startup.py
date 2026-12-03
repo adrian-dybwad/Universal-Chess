@@ -106,7 +106,7 @@ def test_start_async_survives_start_exception():
     manager = _make_manager()
     fake_loop = MagicMock()
 
-    def fake_start(mainloop):
+    def fake_start(_mainloop):
         raise RuntimeError("simulated BlueZ failure")
 
     manager.start = fake_start

@@ -140,7 +140,7 @@ def test_board_only_action_reports_board_not_running(client, monkeypatch, endpoi
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post(f"/api/system/{endpoint}")
@@ -168,7 +168,7 @@ def test_power_action_runs_locally_when_board_offline(
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post(f"/api/system/{endpoint}")
@@ -188,10 +188,10 @@ class _InstallStore:
         self.engine = engine
         self.active = engine is not None
 
-    def status_dict(self, now=None):
+    def status_dict(self, _now=None):
         return {"active": self.active, "engine": self.engine if self.active else None}
 
-    def observed_status_dict(self, now=None):
+    def observed_status_dict(self, _now=None):
         return self.status_dict()
 
 
@@ -240,7 +240,7 @@ def test_power_action_stops_a_running_install_before_acting(
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
     from universalchess.platform import system_power
 
@@ -695,7 +695,7 @@ def test_run_centaur_import_records_validation_failure_and_cleans_up(
     image = tmp_path / "centaur-sd.img.gz"
     image.write_bytes(b"\x1f\x8bDATA")
 
-    def fake_install(image_path, *_a, **_k):
+    def fake_install(_image_path, *_a, **_k):
         raise _centaur_import.CentaurImportError(
             "The uploaded image is missing required Centaur files: fonts"
         )
@@ -778,7 +778,7 @@ def test_accepted_upload_is_recorded_with_its_name_and_size(
     record of the upload, so the filename assertion fails on an empty list.
     """
     monkeypatch.setattr("universalchess.paths.TMP_DIR", str(tmp_path))
-    monkeypatch.setattr(webapp, "_start_centaur_import", lambda path: None)
+    monkeypatch.setattr(webapp, "_start_centaur_import", lambda _path: None)
 
     resp = _upload(client, content=b"\x1f\x8b" + b"D" * 4094)
 
@@ -820,7 +820,7 @@ def test_rejected_upload_is_recorded_as_a_warning(
     assertion fails while the request still returns the same 400.
     """
     monkeypatch.setattr("universalchess.paths.TMP_DIR", str(tmp_path))
-    monkeypatch.setattr(webapp, "_start_centaur_import", lambda path: None)
+    monkeypatch.setattr(webapp, "_start_centaur_import", lambda _path: None)
 
     resp = _upload(client, **kwargs)
 
@@ -847,7 +847,7 @@ def test_second_concurrent_import_is_recorded_as_a_warning(
     """
     monkeypatch.setattr("universalchess.paths.TMP_DIR", str(tmp_path))
     fresh_import_store.start()
-    monkeypatch.setattr(webapp, "_start_centaur_import", lambda path: None)
+    monkeypatch.setattr(webapp, "_start_centaur_import", lambda _path: None)
 
     resp = _upload(client)
 
@@ -876,7 +876,7 @@ def test_failed_upload_save_is_recorded_with_the_os_error(
     started = []
     monkeypatch.setattr(webapp, "_start_centaur_import", lambda path: started.append(path))
 
-    def failing_save(self, dst):
+    def failing_save(_self, _dst):
         raise OSError(errno.ENOSPC, "No space left on device")
 
     monkeypatch.setattr(FileStorage, "save", failing_save)
@@ -911,7 +911,7 @@ def test_unexpected_worker_failure_is_recorded_with_the_exception_type(
     image = tmp_path / "centaur-sd.img.gz"
     image.write_bytes(b"\x1f\x8bDATA")
 
-    def exploding_install(image_path, *_a, **_k):
+    def exploding_install(_image_path, *_a, **_k):
         raise MemoryError("cannot allocate decompression buffer")
 
     monkeypatch.setattr(_centaur_import, "install_from_image", exploding_install)

@@ -49,7 +49,7 @@ def syzygy_stub(monkeypatch, tmp_path):
 
     monkeypatch.setattr(syzygy, "set_enabled", set_enabled)
 
-    def start_download(directory=None):
+    def start_download(_directory=None):
         state["started"] = True
         return True, "Downloading 3–5-piece tablebases."
 
@@ -58,12 +58,12 @@ def syzygy_stub(monkeypatch, tmp_path):
     monkeypatch.setattr(
         syzygy,
         "delete_tables",
-        lambda directory=None: state.update(deleted=state["deleted"] + 1) or 0,
+        lambda _directory=None: state.update(deleted=state["deleted"] + 1) or 0,
     )
     monkeypatch.setattr(
         syzygy,
         "status",
-        lambda directory=None: {
+        lambda _directory=None: {
             "enabled": state["enabled"],
             "ready": False,
             "present": 0,

@@ -99,7 +99,7 @@ def manager(monkeypatch):
 
     painted_stacks: List[List[str]] = []
 
-    def _record_paint(full=False, immediate=False, clock_source=False):
+    def _record_paint(_full=False, _immediate=False, _clock_source=False):
         painted_stacks.append([type(w).__name__ for w in mgr._widgets])
         return _resolved_future()
 

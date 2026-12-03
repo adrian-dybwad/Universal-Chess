@@ -146,7 +146,7 @@ def test_add_with_single_type_skips_picker():
         list_accounts=lambda: [LICHESS],
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
         add_account_fn=lambda type_id: added.append(type_id),
-        delete_account_fn=lambda t, a: None,
+        delete_account_fn=lambda _t, _a: None,
     )
     assert added == ["lichess"]
 
@@ -170,7 +170,7 @@ def test_add_with_multiple_types_shows_picker():
             ("chesscom", "Chess.com", "account"),
         ],
         add_account_fn=lambda type_id: added.append(type_id),
-        delete_account_fn=lambda t, a: None,
+        delete_account_fn=lambda _t, _a: None,
     )
     assert added == ["chesscom"]
 
@@ -191,7 +191,7 @@ def test_selecting_account_confirmed_delete_removes_it():
         menu_manager=manager,
         list_accounts=lambda: [LICHESS, SECOND],
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
-        add_account_fn=lambda type_id: None,
+        add_account_fn=lambda _type_id: None,
         delete_account_fn=lambda t, a: deleted.append((t, a)),
     )
     assert deleted == [("lichess", "magnusc")]
@@ -212,7 +212,7 @@ def test_selecting_account_cancelled_delete_keeps_it():
         menu_manager=manager,
         list_accounts=lambda: [LICHESS],
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
-        add_account_fn=lambda type_id: None,
+        add_account_fn=lambda _type_id: None,
         delete_account_fn=lambda t, a: deleted.append((t, a)),
     )
     assert deleted == []
@@ -273,7 +273,7 @@ def test_add_flow_collects_all_fields_then_submits():
         _FIELDS,
         capture_field=capture,
         submit=lambda values: (True, "") if submitted.update(values) is None else (True, ""),
-        notify=lambda msg: None,
+        notify=lambda _msg: None,
     )
     assert ok is True
     assert captured_order == ["api_token", "range"]
@@ -295,10 +295,10 @@ def test_add_flow_aborts_when_a_field_is_cancelled():
     ok = run_add_account_flow(
         _FIELDS,
         capture_field=capture,
-        submit=lambda values: (
+        submit=lambda _values: (
             submit_calls.__setitem__("count", submit_calls["count"] + 1) or (True, "")
         ),
-        notify=lambda msg: None,
+        notify=lambda _msg: None,
     )
     assert ok is False
     assert submit_calls["count"] == 0
@@ -313,8 +313,8 @@ def test_add_flow_notifies_on_submit_failure():
     messages = []
     ok = run_add_account_flow(
         [{"key": "api_token", "label": "API Token", "required": True}],
-        capture_field=lambda field: TOKEN,
-        submit=lambda values: (False, "An account named MagnusC already exists"),
+        capture_field=lambda _field: TOKEN,
+        submit=lambda _values: (False, "An account named MagnusC already exists"),
         notify=lambda msg: messages.append(msg),
     )
     assert ok is False

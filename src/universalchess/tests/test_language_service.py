@@ -41,7 +41,7 @@ def captured_writes(monkeypatch):
     """Capture Settings.write calls and stub Settings.read, off the /opt store."""
     writes = []
     monkeypatch.setattr(ls.Settings, "write", lambda *a, **_k: writes.append(a))
-    monkeypatch.setattr(ls.Settings, "read", lambda section, key, default="": default)
+    monkeypatch.setattr(ls.Settings, "read", lambda _section, _key, default="": default)
     return writes
 
 
@@ -115,7 +115,7 @@ def test_get_language_defaults_to_english(monkeypatch):
     to a real locale ("en"), not "" (which the renderer would treat as a missing
     locale and the selector would show blank).
     """
-    monkeypatch.setattr(ls.Settings, "read", lambda section, key, default="": "")
+    monkeypatch.setattr(ls.Settings, "read", lambda _section, _key, _default="": "")
     assert ls.get_language() == "en"
     assert ls.DEFAULT == "en"
 
@@ -126,7 +126,7 @@ def test_get_language_returns_persisted_supported_value(monkeypatch):
     Guards the read path the board, web, and coach use. Uses a non-default locale
     (German) so a regression hard-coding "en" is caught.
     """
-    monkeypatch.setattr(ls.Settings, "read", lambda section, key, default="": "de")
+    monkeypatch.setattr(ls.Settings, "read", lambda _section, _key, _default="": "de")
     assert ls.get_language() == "de"
 
 
@@ -139,7 +139,7 @@ def test_get_language_falls_back_when_stored_value_unsupported(monkeypatch):
     that mixes languages instead of cleanly using the default. Uses "xx" (never a
     real locale) since the previously-invalid "fr" is now supported.
     """
-    monkeypatch.setattr(ls.Settings, "read", lambda section, key, default="": "xx")
+    monkeypatch.setattr(ls.Settings, "read", lambda _section, _key, _default="": "xx")
     assert ls.get_language() == "en"
 
 

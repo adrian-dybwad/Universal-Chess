@@ -278,7 +278,7 @@ class _FakeMounter:
         return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
 
-def _fake_decompress(src: Path, dst: Path) -> None:
+def _fake_decompress(_src: Path, dst: Path) -> None:
     """Stand-in for gunzip: the mount is faked, so content is irrelevant."""
     Path(dst).write_bytes(b"\x00")
 
@@ -619,7 +619,7 @@ def test_ensure_armhf_support_raises_on_nonzero_exit(tmp_path):
     user with no in-app next step.
     """
 
-    def runner(cmd, *_a, **_k):
+    def runner(_cmd, *_a, **_k):
         return types.SimpleNamespace(returncode=1)
 
     with pytest.raises(CentaurImportError) as exc:
@@ -637,7 +637,7 @@ def test_ensure_armhf_support_raises_when_sudo_missing(tmp_path):
     apt-failure path is asserted so the two cannot drift into different advice.
     """
 
-    def runner(cmd, *_a, **_k):
+    def runner(_cmd, *_a, **_k):
         raise FileNotFoundError("sudo")
 
     with pytest.raises(CentaurImportError) as exc:
@@ -1260,7 +1260,7 @@ def test_missing_sudo_binary_is_recorded_as_a_start_failure(tmp_path, recorded_e
     OSError-name assertion below fails.
     """
 
-    def runner(cmd, *_args, **_kwargs):
+    def runner(_cmd, *_args, **_kwargs):
         raise FileNotFoundError(errno.ENOENT, "No such file or directory", "sudo")
 
     with pytest.raises(CentaurImportError):
@@ -1286,7 +1286,7 @@ def test_armhf_helper_failure_records_the_apt_output(recorded_events):
     while the user-facing message is unchanged.
     """
 
-    def runner(cmd, *_args, **_kwargs):
+    def runner(_cmd, *_args, **_kwargs):
         return types.SimpleNamespace(
             returncode=100,
             stdout=b"Reading package lists...\n",
@@ -1344,7 +1344,7 @@ def test_recorded_helper_output_is_one_bounded_line_keeping_the_tail(recorded_ev
     """
     noise = b"Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]\n" * 500
 
-    def runner(cmd, *_args, **_kwargs):
+    def runner(_cmd, *_args, **_kwargs):
         return types.SimpleNamespace(
             returncode=100, stdout=noise, stderr=b"E: dpkg was interrupted\n"
         )
@@ -1375,7 +1375,7 @@ def test_corrupt_upload_records_the_decompress_failure_with_an_actionable_error(
     fails) and nothing reaches the event log.
     """
 
-    def bad_decompress(src, dst):
+    def bad_decompress(_src, _dst):
         raise gzip.BadGzipFile("Not a gzipped file (b'\\x00\\x00')")
 
     with pytest.raises(CentaurImportError) as exc:
@@ -1461,7 +1461,7 @@ def test_full_disk_during_the_copy_records_the_errno_and_free_space(tmp_path, re
     the guard but no disk-usage detail, the "free space" assertion fails.
     """
 
-    def failing_copytree(src, dst, **_kwargs):
+    def failing_copytree(_src, _dst, **_kwargs):
         raise OSError(errno.ENOSPC, "No space left on device")
 
     with pytest.raises(CentaurImportError):

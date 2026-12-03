@@ -221,7 +221,7 @@ def test_challenge_not_offered_after_game_attached():
     """
     player = _player()
     offered = []
-    player.set_challenge_offer_callback(lambda offer, accept, decline: offered.append(offer))
+    player.set_challenge_offer_callback(lambda offer, _accept, _decline: offered.append(offer))
     player._handle_incoming_event({"type": "gameStart", "game": {"id": "live"}})
     player._handle_incoming_event(
         {
@@ -247,7 +247,7 @@ def test_accept_after_seek_attach_declines_the_challenge():
     player = _player()
     offered = []
     player.set_challenge_offer_callback(
-        lambda offer, accept, decline: offered.append((accept, decline))
+        lambda _offer, accept, decline: offered.append((accept, decline))
     )
     player._handle_incoming_event(
         {

@@ -137,7 +137,7 @@ def test_think_time_round_trips_through_to_dict_and_load(monkeypatch):
     assert PlayerSettings(section="PlayerTwo", think_time=12).to_dict()["think_time"] == 12
     assert PlayerSettings(section="PlayerTwo").to_dict()["think_time"] == 5
 
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         data = dict(defaults)
         data["think_time"] = 20
         return data

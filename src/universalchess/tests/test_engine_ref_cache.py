@@ -38,7 +38,7 @@ def test_successful_fetch_is_reused_when_next_fetch_fails(manager, monkeypatch):
     monkeypatch.setattr(
         EngineManager,
         "_fetch_github_tags",
-        staticmethod(lambda repo_url, limit=30: (["v25.5", "v25.4"], "master")),
+        staticmethod(lambda _repo_url, _limit=30: (["v25.5", "v25.4"], "master")),
     )
     first = manager.get_engine_refs("arasan")
     assert any(r["ref"] == "v25.5" for r in first["refs"])
@@ -48,7 +48,7 @@ def test_successful_fetch_is_reused_when_next_fetch_fails(manager, monkeypatch):
     monkeypatch.setattr(
         EngineManager,
         "_fetch_github_tags",
-        staticmethod(lambda repo_url, limit=30: ([], None)),
+        staticmethod(lambda _repo_url, _limit=30: ([], None)),
     )
     second = manager.get_engine_refs("arasan")
     assert any(r["ref"] == "v25.5" for r in second["refs"])
@@ -69,7 +69,7 @@ def test_failure_with_no_cache_yields_only_local_refs(manager, monkeypatch):
     monkeypatch.setattr(
         EngineManager,
         "_fetch_github_tags",
-        staticmethod(lambda repo_url, limit=30: ([], None)),
+        staticmethod(lambda _repo_url, _limit=30: ([], None)),
     )
     result = manager.get_engine_refs("arasan")
     # No discovered tags, but the recommended pin and default branch are always

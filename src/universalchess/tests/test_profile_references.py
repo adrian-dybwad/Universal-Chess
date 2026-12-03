@@ -178,7 +178,7 @@ class TestRepairDangling:
         changed = pr.repair_dangling(
             ENGINE,
             [DEFAULT, RUNG],
-            resolve_options=lambda engine, profile: {},
+            resolve_options=lambda _engine, _profile: {},
             **store.kwargs(),
         )
 

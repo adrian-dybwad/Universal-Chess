@@ -59,15 +59,15 @@ class _FakeEpd:
     def getbuffer(self, image):
         return [0xFF]
 
-    def display(self, buf, should_abort=None):
+    def display(self, _buf, should_abort=None):
         self.display_entered.set()
         self.display_release.wait(THREAD_JOIN_SECONDS)
         self.order.append(f"{self.name}.display")
 
-    def DisplayPartial(self, buf):
+    def DisplayPartial(self, _buf):
         self.order.append(f"{self.name}.partial")
 
-    def apply_partial_only(self, enabled):
+    def apply_partial_only(self, _enabled):
         self.order.append(f"{self.name}.apply_partial_only")
 
     def idle_sleep(self):
@@ -121,7 +121,7 @@ class ReplaceEpdTests(unittest.TestCase):
             ),
             (
                 "apply_partial_only",
-                lambda manager, order: manager.apply_partial_only(True),
+                lambda manager, _order: manager.apply_partial_only(True),
                 "old.apply_partial_only",
             ),
         )
@@ -163,7 +163,7 @@ class SwitchPanelTests(unittest.TestCase):
         model = panels.get_model("gdey029t94")
         for replaced, expected_calls in ((True, 1), (False, 0)):
             with self.subTest(replaced=replaced):
-                manager = self._manager(lambda epd, result=replaced: result)
+                manager = self._manager(lambda _epd, result=replaced: result)
                 with patch("universalchess.board.hardware_info.write_display_status") as write:
                     switched = display_boot.switch_to_panel(
                         manager,
@@ -216,7 +216,7 @@ class SwitchPanelTests(unittest.TestCase):
         # Why: with neither Centaur controller answering, the running driver is
         # the only working one. How a regression manifests: a status write
         # claiming a controller, or fewer than two attempts.
-        manager = self._manager(lambda epd: False)
+        manager = self._manager(lambda _epd: False)
         with (
             patch.object(
                 ds, "controller_order", return_value=(ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680)

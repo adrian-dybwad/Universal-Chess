@@ -107,7 +107,7 @@ def _route_commands(monkeypatch, manager, handle):
     slip past unnoticed. ``handle(cmd)`` returns the exit status, or raises.
     """
 
-    def fake_monitored(cmd, cwd, on_line, **_kwargs):
+    def fake_monitored(cmd, cwd, _on_line, **_kwargs):
         return handle(cmd), ""
 
     def fake_run(cmd, **_kwargs):
@@ -182,7 +182,7 @@ def test_missing_packages_treats_half_configured_as_missing(monkeypatch):
     half-configured package as installed.
     """
 
-    def fake_run(cmd, **_kwargs):
+    def fake_run(_cmd, **_kwargs):
         return _FakeProc(returncode=0, stdout="install ok half-configured")
 
     monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
@@ -212,7 +212,7 @@ def test_install_from_source_aborts_when_dependency_missing(monkeypatch, tmp_pat
 
     seen = _record_commands(monkeypatch, manager)
     # bc remains missing after the (mocked) apt install.
-    monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: ["bc"])
+    monkeypatch.setattr(manager, "_missing_packages", lambda _pkgs: ["bc"])
 
     result = manager._install_from_source(engine, lambda *_a, **_k: None)
 
@@ -246,7 +246,7 @@ def test_install_from_source_retries_apt_once_after_fix_broken_then_aborts(monke
     engine = _make_engine(["build-essential", "git", "bc"])
 
     seen = _record_commands(monkeypatch, manager)
-    monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: ["bc"])
+    monkeypatch.setattr(manager, "_missing_packages", lambda _pkgs: ["bc"])
 
     result = manager._install_from_source(engine, lambda *_a, **_k: None)
 
@@ -324,7 +324,7 @@ def test_install_from_source_continues_when_dependencies_present(monkeypatch, tm
         return 0
 
     _route_commands(monkeypatch, manager, handle)
-    monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: [])
+    monkeypatch.setattr(manager, "_missing_packages", lambda _pkgs: [])
 
     # The fake clone raises this sentinel to stop the build once the dependency
     # gate has passed; expecting it here keeps the "reached clone" intent explicit.

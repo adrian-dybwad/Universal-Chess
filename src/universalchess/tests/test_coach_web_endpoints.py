@@ -85,7 +85,7 @@ class TestStatementIsReadOnly:
         How the regression manifests: if the read path breaks, the panel shows
         "pending" forever even for moves the board already coached.
         """
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: "Stored.")
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: "Stored.")
 
         resp = client.get("/api/coach/statement/7/3")
 
@@ -100,7 +100,7 @@ class TestStatementIsReadOnly:
         endpoint reached the provider for a move the board never coached.
         """
         _configured(monkeypatch)
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: None)
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: None)
 
         resp = client.get("/api/coach/statement/7/1")
 
@@ -119,7 +119,7 @@ class TestStatementIsReadOnly:
         so the board's later real statement is never adopted.
         """
         _configured(monkeypatch)
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: None)
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: None)
 
         def fail_save(*_args, **_kwargs):
             raise AssertionError("a read-only endpoint must not persist")
@@ -137,7 +137,7 @@ class TestStatementIsReadOnly:
         the board has coached it.
         """
         _configured(monkeypatch)
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: None)
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: None)
 
         resp = client.get("/api/coach/statement/7/9999")
 
@@ -151,7 +151,7 @@ class TestStatementIsReadOnly:
         How the regression manifests: returning not_generated instead would leave
         an permanently-empty coach panel visible on every board without a coach.
         """
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: None)
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: None)
         monkeypatch.setattr(webapp, "_read_coach_config", lambda: CoachConfig(provider="none"))
 
         resp = client.get("/api/coach/statement/7/1")
@@ -169,7 +169,7 @@ class TestStatementIsReadOnly:
         blank the coach commentary on every past game once the user rotates or
         clears their API key.
         """
-        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: "Old remark.")
+        monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda _g, _p: "Old remark.")
         monkeypatch.setattr(webapp, "_read_coach_config", lambda: CoachConfig(provider="none"))
 
         resp = client.get("/api/coach/statement/7/3")

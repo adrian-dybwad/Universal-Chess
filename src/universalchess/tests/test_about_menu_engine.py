@@ -36,7 +36,7 @@ def _about_ctx(*, version="1.2.3", telemetry=None):
 
     ctx = BoardMenuContext()
     ctx.register_store(
-        "about", about_get, lambda k, v: (_ for _ in ()).throw(NotImplementedError(k))
+        "about", about_get, lambda k, _v: (_ for _ in ()).throw(NotImplementedError(k))
     )
     ctx.register_provider("system_telemetry", lambda: list(telemetry))
     return ctx

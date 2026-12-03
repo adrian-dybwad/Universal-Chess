@@ -77,7 +77,7 @@ def test_set_effective_key_writes_only_active_provider_slot(monkeypatch):
     monkeypatch.setattr(
         settings_module,
         "save_setting",
-        lambda section, key, value, **_kw: saved.update({key: value}) or True,
+        lambda _section, key, value, **_kw: saved.update({key: value}) or True,
     )
 
     settings = GameSettings(
@@ -101,7 +101,7 @@ def test_set_base_url_routes_to_custom_slot(monkeypatch):
     monkeypatch.setattr(
         settings_module,
         "save_setting",
-        lambda section, key, value, **_kw: saved.update({key: value}) or True,
+        lambda _section, key, value, **_kw: saved.update({key: value}) or True,
     )
 
     settings = GameSettings(section="game", coach_provider="custom")
@@ -124,7 +124,7 @@ def test_load_reads_namespaced_coach_fields(monkeypatch):
         "coach_model_openai": "gpt-4o-mini",
     }
 
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         merged = dict(defaults)
         merged.update(stored)
         return merged
@@ -151,7 +151,7 @@ def test_load_migrates_legacy_flat_key_into_active_provider_slot(monkeypatch):
         "coach_model": "claude-haiku-4-5",
     }
 
-    def fake_load_section(section, defaults):
+    def fake_load_section(_section, defaults):
         merged = dict(defaults)
         merged.update(stored)
         return merged

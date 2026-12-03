@@ -1015,7 +1015,7 @@ class TestLastCheckTimestamp:
         )
         monkeypatch.setattr(service, "get_current_version", lambda: "2.0.0")
         monkeypatch.setattr(service, "get_channel", lambda: UpdateChannel.STABLE)
-        monkeypatch.setattr(service, "_is_newer", lambda a, b: True)
+        monkeypatch.setattr(service, "_is_newer", lambda _a, _b: True)
         monkeypatch.setattr(service, "_fetch_releases", lambda: [newer])
 
         assert service.check_for_updates() is not None

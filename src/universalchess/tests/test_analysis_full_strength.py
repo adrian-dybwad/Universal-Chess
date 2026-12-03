@@ -82,7 +82,7 @@ class RecordingEngine:
         self.options_at_search.append(dict(self._active))
         return {"score": chess.engine.PovScore(chess.engine.Cp(25), chess.WHITE)}
 
-    def play(self, board, limit, root_moves=None, ponder=False, game=None):
+    def play(self, board, limit, _root_moves=None, _ponder=False, _game=None):
         self.play_calls.append((board, limit))
         self.options_at_search.append(dict(self._active))
         return chess.engine.PlayResult(chess.Move.from_uci("e2e4"), None)

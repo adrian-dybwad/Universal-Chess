@@ -49,13 +49,13 @@ def capture_notifications(monkeypatch, tmp_path):
     config_path = tmp_path / "centaur.ini"
     config_path.write_text("")
     monkeypatch.setattr(Settings, "configfile", str(config_path))
-    monkeypatch.setattr(Settings, "write_config", staticmethod(lambda cfg: None))
+    monkeypatch.setattr(Settings, "write_config", staticmethod(lambda _cfg: None))
 
     recorded = {"sse_events": [], "main_notifications": 0}
     monkeypatch.setattr(
         webapp,
         "broadcast_sse_event",
-        lambda event_type, data=None: recorded["sse_events"].append(event_type),
+        lambda event_type, _data=None: recorded["sse_events"].append(event_type),
     )
 
     def _fake_notify():

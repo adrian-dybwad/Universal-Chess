@@ -331,7 +331,7 @@ def test_new_game_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post("/api/board/new-game")
@@ -384,7 +384,7 @@ def test_resume_game_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post("/api/games/42/resume")
@@ -493,7 +493,7 @@ def test_board_key_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post(
@@ -514,7 +514,7 @@ def test_setup_position_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post(
@@ -627,7 +627,7 @@ def test_board_move_reports_board_not_running(client, monkeypatch):
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: False,
+        lambda _command, _params=None: False,
     )
 
     resp = client.post(

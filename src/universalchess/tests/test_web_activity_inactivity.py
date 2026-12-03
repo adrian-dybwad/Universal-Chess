@@ -102,7 +102,7 @@ def capture_commands(monkeypatch):
     sent = []
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: sent.append(command) or True,
+        lambda command, _params=None: sent.append(command) or True,
     )
     return sent
 

@@ -283,7 +283,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": ENGINE})
@@ -305,7 +305,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": "../../etc/passwd"})
@@ -330,7 +330,7 @@ class TestResume:
         monkeypatch.setattr(
             webapp,
             "_start_engine_install",
-            lambda name, ref=None, reuse_tree_at_ref=None: dispatched.append(name),
+            lambda name, _ref=None, reuse_tree_at_ref=None: dispatched.append(name),
         )
 
         resp = _post(client, "/api/engines/resume", {"engine": ENGINE})

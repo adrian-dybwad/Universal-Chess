@@ -21,7 +21,7 @@ class _FakeDisplay:
     def clear_widgets(self):
         pass
 
-    def add_widget(self, widget):
+    def add_widget(self, _widget):
         return None
 
     def update(self):
