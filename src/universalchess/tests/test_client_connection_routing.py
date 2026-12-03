@@ -20,6 +20,8 @@ Every test runs for both transports. That is the point: a difference between the
 is now a failure rather than something to notice by reading two copies.
 """
 
+from typing import NamedTuple, Optional
+
 import pytest
 
 from universalchess.app.pending_work import PendingWork
@@ -30,14 +32,24 @@ from universalchess.managers.bluetooth_status_state import (
     BluetoothStatusState,
 )
 
-# (transport, emulator, the label the board should use for this client). BLE names
-# the emulated board it is speaking as; RFCOMM has no emulator and is named by its
-# transport.
-TRANSPORTS = [
-    (TRANSPORT_BLE, "millennium", "millennium"),
-    (TRANSPORT_RFCOMM, None, "rfcomm"),
+
+class Client(NamedTuple):
+    """A connecting app: its transport, emulated board, and the label the board uses.
+
+    BLE names the emulated board it is speaking as; RFCOMM has no emulator and is
+    named by its transport.
+    """
+
+    transport: str
+    emulator: Optional[str]
+    label: str
+
+
+CLIENTS = [
+    Client(TRANSPORT_BLE, "millennium", "millennium"),
+    Client(TRANSPORT_RFCOMM, None, "rfcomm"),
 ]
-TRANSPORT_IDS = [TRANSPORT_BLE, TRANSPORT_RFCOMM]
+CLIENT_IDS = [client.transport for client in CLIENTS]
 
 
 class FakeController:
@@ -102,10 +114,10 @@ def board(monkeypatch):
     return board_app
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestAClientConnectingWhileAMenuIsOpen:
     def test_the_menu_position_is_snapshotted_before_the_game_starts(
-        self, board, monkeypatch, transport, emulator, label
+        self, board, monkeypatch, client
     ):
         # The RFCOMM omission. The snapshot has to be taken here, while the menu
         # stack is still standing: cancelling the selection unwinds it and clears
@@ -115,42 +127,36 @@ class TestAClientConnectingWhileAMenuIsOpen:
         monkeypatch.setattr(board, "_capture_menu_for_resume", lambda: captured.append(True))
         board._menu_manager.active_widget = object()
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         assert captured == [True]
 
-    def test_the_open_menu_is_cancelled_to_start_the_game(
-        self, board, monkeypatch, transport, emulator, label
-    ):
+    def test_the_open_menu_is_cancelled_to_start_the_game(self, board, monkeypatch, client):
         # How the game actually starts from a menu: the blocking menu call returns
         # this sentinel, which the main loop reads as "enter the game".
         monkeypatch.setattr(board, "_capture_menu_for_resume", lambda: None)
         board._menu_manager.active_widget = object()
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         assert board._menu_manager.cancelled_with == "CLIENT_CONNECTED"
 
-    def test_a_connection_between_menus_is_left_for_the_main_loop(
-        self, board, transport, emulator, label
-    ):
+    def test_a_connection_between_menus_is_left_for_the_main_loop(self, board, client):
         # With no menu widget on screen there is no selection to cancel, so the
         # request is queued and the loop enters the game on its next pass. The label
         # is carried so the log names the transport that arrived.
         board._menu_manager.active_widget = None
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         request = board._pending.ble_client.take()
         assert request is not None
-        assert request.payload == label
+        assert request.payload == client.label
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestAClientConnectingDuringAGame:
-    def test_the_user_is_asked_before_the_game_is_abandoned(
-        self, board, monkeypatch, transport, emulator, label
-    ):
+    def test_the_user_is_asked_before_the_game_is_abandoned(self, board, monkeypatch, client):
         # A game in progress is not thrown away silently. The dialog names the
         # client so the user can tell which app is asking.
         asked = []
@@ -159,62 +165,66 @@ class TestAClientConnectingDuringAGame:
         )
         board._session.enter_game()
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
-        assert asked == [label]
+        assert asked == [client.label]
 
-    def test_the_controller_is_not_handed_over_behind_the_dialog(
-        self, board, monkeypatch, transport, emulator, label
-    ):
+    def test_the_controller_is_not_handed_over_behind_the_dialog(self, board, monkeypatch, client):
         # The handover waits for the answer. Doing it here would let the app drive a
         # game the user is about to keep playing on the board.
         monkeypatch.setattr(board, "_show_ble_connection_confirm", lambda _client: None)
         board._session.enter_game()
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         assert not board.controller.remote_activated
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestAClientConnectingWhileAGameIsBeingBuilt:
-    def test_the_board_hands_control_to_the_app(self, board, transport, emulator, label):
+    def test_the_board_hands_control_to_the_app(self, board, client):
         # The second RFCOMM omission. This is the window after the game screen is up
         # but before its protocol exists. Without activate_remote the board keeps
         # driving itself, so the connected app sees a board that ignores it.
         board._session.enter_game()
         board._game.protocol = None
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         assert board.controller.remote_activated
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+def _connect_with_no_menu_open(board, client):
+    board._menu_manager.active_widget = None
+    board._on_client_connected(client.transport, emulator=client.emulator)
+
+
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestAClientDisconnecting:
-    def test_the_controller_is_told_so_the_board_plays_locally_again(
-        self, board, transport, emulator, label
-    ):
+    def test_the_controller_is_told_so_the_board_plays_locally_again(self, board, client):
         # The third RFCOMM omission, and the one a user would notice: left in remote
         # mode, the board goes on routing moves to a link that is gone, so pieces
         # moved on the board do nothing.
+        _connect_with_no_menu_open(board, client)
+
         board._on_client_disconnected()
 
         assert board.controller.told_disconnected
 
-    def test_the_protocol_is_told_the_app_has_gone(self, board, transport, emulator, label):
+    def test_the_protocol_is_told_the_app_has_gone(self, board, client):
         # Its counterpart, which both handlers already did. Asserted so the unified
         # handler cannot lose it while gaining the line above.
+        _connect_with_no_menu_open(board, client)
+
         board._on_client_disconnected()
 
         assert board.protocol.app_disconnected
 
-    def test_the_engine_is_restored_before_local_play_resumes(
-        self, board, transport, emulator, label
-    ):
+    def test_the_engine_is_restored_before_local_play_resumes(self, board, client):
         # request_move used to run while the Human "Pegasus" player was still
         # seated, so the restored engine never thought on disconnect. Protocol
         # restore must happen first; the controller then asks for the move.
+        _connect_with_no_menu_open(board, client)
         order = []
         board.protocol.on_app_disconnected = lambda: order.append("protocol")
         board.controller.on_bluetooth_disconnected = lambda: order.append("controller")
@@ -224,28 +234,27 @@ class TestAClientDisconnecting:
         assert order == ["protocol", "controller"]
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestTheLiveBluetoothStatus:
-    def test_the_link_is_recorded_with_its_transport(self, board, transport, emulator, label):
+    def test_the_link_is_recorded_with_its_transport(self, board, client):
         # The BLE omission. Nothing recorded a BLE link, so a connected BLE app read
         # as disconnected on the board and the web, and the advertising state could
         # not report that advertising had paused for a connected client -- it is
         # derived from this transport field.
         board._menu_manager.active_widget = None
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         snapshot = board.status.to_dict()
         assert snapshot["connected"]
-        assert snapshot["transport"] == transport
-        assert snapshot["emulator"] == emulator
+        assert snapshot["transport"] == client.transport
+        assert snapshot["emulator"] == client.emulator
         assert snapshot["connected_since"] is not None
 
-    def test_the_link_is_cleared_when_the_app_goes(self, board, transport, emulator, label):
+    def test_the_link_is_cleared_when_the_app_goes(self, board, client):
         # A stale link left behind shows a phone still connected after it has gone,
         # and keeps the advertising state reporting "paused" while it advertises.
-        board._menu_manager.active_widget = None
-        board._on_client_connected(transport, emulator=emulator)
+        _connect_with_no_menu_open(board, client)
 
         board._on_client_disconnected()
 
@@ -255,11 +264,9 @@ class TestTheLiveBluetoothStatus:
         assert snapshot["emulator"] is None
 
 
-@pytest.mark.parametrize(("transport", "emulator", "label"), TRANSPORTS, ids=TRANSPORT_IDS)
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestABrokenStatusEngineIsNotFatal:
-    def test_a_failing_status_record_still_connects_the_client(
-        self, board, monkeypatch, transport, emulator, label
-    ):
+    def test_a_failing_status_record_still_connects_the_client(self, board, monkeypatch, client):
         # Status is for display only. A fault there must not cost the user their
         # connection, which is what an unguarded call would do -- the exception
         # would propagate into the transport's callback thread and kill it.
@@ -272,8 +279,8 @@ class TestABrokenStatusEngineIsNotFatal:
         )
         board._menu_manager.active_widget = None
 
-        board._on_client_connected(transport, emulator=emulator)
+        board._on_client_connected(client.transport, emulator=client.emulator)
 
         request = board._pending.ble_client.take()
         assert request is not None
-        assert request.payload == label
+        assert request.payload == client.label
