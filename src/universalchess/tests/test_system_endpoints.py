@@ -53,19 +53,25 @@ def client(monkeypatch):
 
 @pytest.fixture
 def capture_commands(monkeypatch):
-    """Record action commands forwarded to the board; report success by default.
+    """Record action commands forwarded to the board, which reports delivery."""
+    return _record_board_commands(monkeypatch, delivered=True)
+
+
+def _record_board_commands(monkeypatch, *, delivered):
+    """Record action commands forwarded to the board, answering ``delivered``.
 
     Filters out ``reset_inactivity`` which the after_request hook sends on
     every API request — those are tested separately in
     test_web_activity_inactivity.py.
     """
     sent = []
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.send_board_command",
-        lambda command, params=None: (
-            (sent.append((command, params)) if command != "reset_inactivity" else None) or True
-        ),
-    )
+
+    def send(command, params=None):
+        if command != "reset_inactivity":
+            sent.append((command, params))
+        return delivered
+
+    monkeypatch.setattr("universalchess.services.game_broadcast.send_board_command", send)
     return sent
 
 
@@ -136,16 +142,15 @@ def test_board_only_action_reports_board_not_running(client, monkeypatch, endpoi
 
     How a regression manifests: the endpoint returns 200/success even though the
     command was never delivered -- e.g. if the power actions' local fallback were
-    wired to every action instead of only the two that act on the Pi.
+    wired to every action instead of only the two that act on the Pi -- or the
+    attempted command is not this action's.
     """
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.send_board_command",
-        lambda _command, _params=None: False,
-    )
+    attempted = _record_board_commands(monkeypatch, delivered=False)
 
     resp = client.post(f"/api/system/{endpoint}")
     assert resp.status_code == 503
     assert json.loads(resp.data)["success"] is False
+    assert attempted == [(command, None)]
 
 
 @pytest.mark.parametrize("endpoint,power_function", _POWER_ACTIONS)
@@ -236,7 +241,7 @@ def test_power_action_stops_a_running_install_before_acting(
 
     How a regression manifests: the install is still active when the poweroff
     runs (the stop moved after it, or never happens), so the build is killed
-    mid-write exactly as before.
+    mid-write exactly as before; or the other power function runs.
     """
     monkeypatch.setattr(
         "universalchess.services.game_broadcast.send_board_command",
@@ -249,8 +254,10 @@ def test_power_action_stops_a_running_install_before_acting(
         monkeypatch.setattr(
             system_power,
             name,
-            lambda: (
-                active_when_powered_off.append(webapp._engine_install_store.status_dict()["active"])
+            lambda _name=name: (
+                active_when_powered_off.append(
+                    (_name, webapp._engine_install_store.status_dict()["active"])
+                )
                 or 0
             ),
         )
@@ -259,7 +266,7 @@ def test_power_action_stops_a_running_install_before_acting(
 
     assert resp.status_code == 200
     assert running_install.stops == 1
-    assert active_when_powered_off == [False]
+    assert active_when_powered_off == [(power_function, False)]
 
 
 def test_web_leaves_the_install_alone_when_the_board_takes_the_shutdown(
