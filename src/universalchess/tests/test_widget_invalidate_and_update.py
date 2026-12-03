@@ -122,7 +122,7 @@ def test_render_that_is_invalidated_midway_does_not_become_the_cached_sprite():
 
     class _MovesDuringRender(Widget):
         def __init__(self):
-            super().__init__(0, 0, 10, 10, update_callback=lambda *a, **k: None)
+            super().__init__(0, 0, 10, 10, update_callback=lambda *_a, **_k: None)
             self.label = "before-reply"
             self.renders = 0
 

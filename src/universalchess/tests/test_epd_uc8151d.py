@@ -45,7 +45,7 @@ class _RecordingEpd:
         self.epd.send_command = lambda c: self.ops.append(("cmd", c))
         self.epd.send_data = lambda d: self.ops.append(("data", d))
         self.epd.send_data2 = lambda d: self.ops.append(("data2", list(d)))
-        self.epd.ReadBusy = lambda *args, **kwargs: None
+        self.epd.ReadBusy = lambda *_args, **_kwargs: None
 
     def run_set_part_reg(self):
         self.ops.clear()

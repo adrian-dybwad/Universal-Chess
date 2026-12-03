@@ -26,7 +26,7 @@ def _render(icon_name: str):
         0,
         _CANVAS,
         _CANVAS,
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
         key="k",
         label="",
         icon_name=icon_name,

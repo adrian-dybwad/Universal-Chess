@@ -40,7 +40,7 @@ def _status_runner(status_stdout, status_rc=0, configure_rc=0):
     """
     calls = []
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         calls.append(cmd)
         if "dpkg-query" in cmd:
             return _FakeProc(returncode=status_rc, stdout=status_stdout)
@@ -175,7 +175,7 @@ def test_missing_dpkg_binary_is_a_noop_proceed():
     out of recovery and abort every engine install on non-Debian dev machines.
     """
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         raise FileNotFoundError(cmd[0])
 
     outcome = apt_recovery.recover_interrupted_dpkg(run=fake_run, launch_detached=lambda run: True)
@@ -194,7 +194,7 @@ def _fix_broken_runner(status_stdout, status_rc=0, fix_rc=0, fix_missing=False):
     """
     calls = []
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         calls.append(cmd)
         if "dpkg-query" in cmd:
             return _FakeProc(returncode=status_rc, stdout=status_stdout)
@@ -398,7 +398,7 @@ def test_repairs_invoke_sudo_non_interactively():
     """
     calls = []
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         calls.append(cmd)
         if "dpkg-query" in cmd:
             return _FakeProc(returncode=0, stdout="install ok installed")
@@ -428,7 +428,7 @@ def test_detached_repair_launcher_uses_sudo_non_interactively():
     """
     calls = []
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         calls.append(cmd)
         return _FakeProc(returncode=0)
 

@@ -48,15 +48,15 @@ APP_PROMOTION_FEN = "4k3/8/8/8/8/8/1p6/R1N1K3 w - - 0 1"
 
 def _recording_led(calls):
     return LedCallbacks(
-        from_to=lambda *a, **k: calls.append("from_to"),
-        array=lambda *a, **k: calls.append("array"),
-        single=lambda *a, **k: calls.append("single"),
-        off=lambda *a, **k: calls.append("off"),
-        from_to_hint=lambda *a, **k: calls.append("from_to_hint"),
-        array_hint=lambda *a, **k: calls.append("array_hint"),
-        array_fast=lambda *a, **k: calls.append("array_fast"),
-        from_to_fast=lambda *a, **k: calls.append("from_to_fast"),
-        single_fast=lambda *a, **k: calls.append("single_fast"),
+        from_to=lambda *_a, **_k: calls.append("from_to"),
+        array=lambda *_a, **_k: calls.append("array"),
+        single=lambda *_a, **_k: calls.append("single"),
+        off=lambda *_a, **_k: calls.append("off"),
+        from_to_hint=lambda *_a, **_k: calls.append("from_to_hint"),
+        array_hint=lambda *_a, **_k: calls.append("array_hint"),
+        array_fast=lambda *_a, **_k: calls.append("array_fast"),
+        from_to_fast=lambda *_a, **_k: calls.append("from_to_fast"),
+        single_fast=lambda *_a, **_k: calls.append("single_fast"),
     )
 
 
@@ -91,7 +91,7 @@ def gm(monkeypatch, physical):
     """
     reset_chess_game()
     monkeypatch.setattr(f"{GAME_MANAGER_MODULE}.board.ledsOff", lambda: None)
-    monkeypatch.setattr(f"{GAME_MANAGER_MODULE}.board.beep", lambda *a, **k: None)
+    monkeypatch.setattr(f"{GAME_MANAGER_MODULE}.board.beep", lambda *_a, **_k: None)
     manager = GameManager(save_to_database=False)
     manager.led_calls = []
     manager.set_led_callbacks(_recording_led(manager.led_calls))
@@ -319,7 +319,7 @@ def test_first_touch_after_web_play_enters_correction_during_the_session(gm, phy
     correction LEDs must reach the board. Regression: correction stays inactive,
     or it is active but led_calls stays empty because session LEDs are muted.
     """
-    monkeypatch.setattr(gm, "_process_field_event", lambda *args: None)
+    monkeypatch.setattr(gm, "_process_field_event", lambda *_args: None)
     _web_play_with_app_from_midgame(gm, physical)
     gm.led_calls.clear()
 
@@ -354,7 +354,7 @@ def test_completed_correction_returns_the_lights_to_the_app(gm, monkeypatch):
     Regression: is_withholding_physical_board stays True (the app never hears the
     board again), or GameManager keeps writing LEDs over the app's lights.
     """
-    monkeypatch.setattr(gm, "_process_field_event", lambda *args: None)
+    monkeypatch.setattr(gm, "_process_field_event", lambda *_args: None)
     _web_play_with_app(gm)
     gm.receive_field(PIECE_LIFT, chess.E2, TOUCH_TIME_SECONDS)
 
@@ -372,7 +372,7 @@ def test_app_disconnect_during_correction_keeps_correcting_locally(gm, physical,
     Regression: withholding survives the session (a later app sees nothing), or
     correction is dropped although the pieces still do not match the game.
     """
-    monkeypatch.setattr(gm, "_process_field_event", lambda *args: None)
+    monkeypatch.setattr(gm, "_process_field_event", lambda *_args: None)
     _web_play_with_app_from_midgame(gm, physical)
     gm.receive_field(PIECE_LIFT, chess.G1, TOUCH_TIME_SECONDS)
 

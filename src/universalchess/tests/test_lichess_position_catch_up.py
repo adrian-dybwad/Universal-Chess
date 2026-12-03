@@ -28,15 +28,15 @@ AFTER_NF3 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
 
 def _noop_led() -> LedCallbacks:
     return LedCallbacks(
-        from_to=lambda *a, **k: None,
-        array=lambda *a, **k: None,
-        single=lambda *a, **k: None,
-        off=lambda *a, **k: None,
-        from_to_hint=lambda *a, **k: None,
-        array_hint=lambda *a, **k: None,
-        array_fast=lambda *a, **k: None,
-        from_to_fast=lambda *a, **k: None,
-        single_fast=lambda *a, **k: None,
+        from_to=lambda *_a, **_k: None,
+        array=lambda *_a, **_k: None,
+        single=lambda *_a, **_k: None,
+        off=lambda *_a, **_k: None,
+        from_to_hint=lambda *_a, **_k: None,
+        array_hint=lambda *_a, **_k: None,
+        array_fast=lambda *_a, **_k: None,
+        from_to_fast=lambda *_a, **_k: None,
+        single_fast=lambda *_a, **_k: None,
     )
 
 
@@ -62,7 +62,7 @@ def test_apply_uci_history_replays_onto_the_logical_board_and_enters_correction(
     )
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.beep",
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
     )
     gm._provide_correction_guidance = MagicMock()
     gm._clock_service = MagicMock()
@@ -83,7 +83,7 @@ def test_apply_uci_history_skips_correction_when_the_pieces_already_match(gm, mo
     to move is never prompted.
     """
     turns = []
-    gm.event_callback = lambda event, *a, **k: turns.append(event)
+    gm.event_callback = lambda event, *_a, **_k: turns.append(event)
     gm._clock_service = MagicMock()
 
     def occupancy_after_replay():
@@ -95,7 +95,7 @@ def test_apply_uci_history_skips_correction_when_the_pieces_already_match(gm, mo
     )
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.beep",
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
     )
 
     gm.apply_uci_history(["e2e4", "e7e5"])

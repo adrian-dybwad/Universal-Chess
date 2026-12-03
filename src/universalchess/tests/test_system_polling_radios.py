@@ -44,7 +44,7 @@ def no_subprocess(monkeypatch):
     call-count check after the fact.
     """
 
-    def _forbidden(*args, **kwargs):
+    def _forbidden(*args, **_kwargs):
         raise AssertionError(f"spawned a radio command for absent hardware: {args!r}")
 
     monkeypatch.setattr(system_service.subprocess, "run", _forbidden)

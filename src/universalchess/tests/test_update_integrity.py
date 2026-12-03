@@ -79,7 +79,7 @@ def fake_download(monkeypatch):
     """
     written = {"payload": DEB_BYTES}
 
-    def fake_run(argv, *args, **kwargs):
+    def fake_run(argv, *_args, **_kwargs):
         if argv and argv[0] == "wget":
             target = argv[argv.index("-O") + 1]
             with open(target, "wb") as handle:

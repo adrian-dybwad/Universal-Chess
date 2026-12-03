@@ -18,7 +18,7 @@ from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 
 
 def _menu(entries):
-    return IconMenuWidget(0, 0, 128, 296, update_callback=lambda *a, **k: None, entries=entries)
+    return IconMenuWidget(0, 0, 128, 296, update_callback=lambda *_a, **_k: None, entries=entries)
 
 
 def test_disabled_entry_is_not_filtered_out():
@@ -88,7 +88,7 @@ def test_disabled_button_renders_greyed_not_blank():
         y=0,
         width=128,
         height=70,
-        update_callback=lambda *a, **k: None,
+        update_callback=lambda *_a, **_k: None,
         key="k",
         label="Label",
         icon_name="gear",

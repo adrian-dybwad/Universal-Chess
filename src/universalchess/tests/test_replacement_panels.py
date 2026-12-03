@@ -451,11 +451,11 @@ class ExplicitPanelBootTests(unittest.TestCase):
         panel_built = []
         dead_panel = MagicMock(name="dead_panel_manager")
 
-        def _build_epd(*args, **kwargs):
+        def _build_epd(*args, **_kwargs):
             built.append(args)
             return MagicMock(), MagicMock(key="x")
 
-        def _build_panel(model, *args, **kwargs):
+        def _build_panel(model, *_args, **_kwargs):
             panel_built.append(model.key)
             return MagicMock()
 

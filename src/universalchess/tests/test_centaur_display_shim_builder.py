@@ -47,7 +47,7 @@ def _fake_compiler(record, *, returncode=0, stderr="", write_output=True):
     the builder's non-empty-output check passes, mirroring what gcc would do.
     """
 
-    def _run(cmd, **kwargs):
+    def _run(cmd, **_kwargs):
         record.append(list(cmd))
         if returncode == 0 and write_output:
             out = cmd[cmd.index("-o") + 1]
@@ -129,7 +129,7 @@ def test_build_shim_missing_cross_compiler_hints_package(monkeypatch, tmp_path, 
     monkeypatch.delenv("UC_CENTAUR_SHIM_CC", raising=False)
     monkeypatch.setattr("platform.machine", lambda: "aarch64")
 
-    def _missing(cmd, **kwargs):
+    def _missing(cmd, **_kwargs):
         raise FileNotFoundError(2, "No such file or directory", cmd[0])
 
     with pytest.raises(ShimBuildError) as exc:
@@ -233,7 +233,7 @@ def test_build_shim_raises_when_compiler_missing(tmp_path, shim_source):
     (or is swallowed), so the caller cannot distinguish/abort cleanly.
     """
 
-    def _missing(cmd, **kwargs):
+    def _missing(cmd, **_kwargs):
         raise FileNotFoundError(2, "No such file or directory", "gcc")
 
     with pytest.raises(ShimBuildError) as exc:

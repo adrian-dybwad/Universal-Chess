@@ -231,7 +231,7 @@ def test_the_main_menu_still_fits_on_one_screen():
         STATUS_BAR_HEIGHT,
         DISPLAY_WIDTH,
         DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
         entries=entries,
     )
 
@@ -271,7 +271,7 @@ def test_play_row_keeps_inset_around_the_logo_and_label():
         STATUS_BAR_HEIGHT,
         DISPLAY_WIDTH,
         DISPLAY_HEIGHT - STATUS_BAR_HEIGHT,
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
         entries=entries,
     )
     play = next(button for button in widget._buttons if button.key == "Universal")

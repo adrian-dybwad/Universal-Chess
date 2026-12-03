@@ -19,7 +19,7 @@ from universalchess.services import timezone_service as tzs
 def captured_writes(monkeypatch):
     """Capture Settings.write calls and stub Settings.read, off the /opt store."""
     writes = []
-    monkeypatch.setattr(tzs.Settings, "write", lambda *a, **k: writes.append(a))
+    monkeypatch.setattr(tzs.Settings, "write", lambda *a, **_k: writes.append(a))
     monkeypatch.setattr(tzs.Settings, "read", lambda section, key, default="": default)
     return writes
 

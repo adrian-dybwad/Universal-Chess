@@ -52,7 +52,7 @@ class _ScriptedMenu:
         self._keys = list(keys)
         self.shown = []
 
-    def show_menu(self, entries, initial_index=0, **kwargs):
+    def show_menu(self, entries, initial_index=0, **_kwargs):
         self.shown.append(entries)
         key = self._keys.pop(0)
         return MenuSelection.from_key(key)
@@ -173,13 +173,13 @@ def test_lobby_new_game_seeks_even_when_now_playing_exists():
     started = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **kwargs):
+        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
             keys = {e.key for e in build_entries()}
             if "Seek" in keys:
                 return handle_selection(MenuSelection.from_key("Seek"))
             return handle_selection(MenuSelection.from_key("NewGame"))
 
-        def show_menu(self, entries, initial_index=0, **kwargs):
+        def show_menu(self, entries, initial_index=0, **_kwargs):
             raise AssertionError("Seek New Game must not list ongoing games")
 
     result = handle_lichess_menu(
@@ -206,10 +206,10 @@ def test_play_in_the_lobby_does_not_join_or_seek():
     started = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **kwargs):
+        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
             return MenuSelection.from_key("PLAY")
 
-        def show_menu(self, entries, initial_index=0, **kwargs):
+        def show_menu(self, entries, initial_index=0, **_kwargs):
             raise AssertionError("PLAY must not open a Lichess picker")
 
     result = handle_lichess_menu(

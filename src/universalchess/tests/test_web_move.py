@@ -23,15 +23,15 @@ from universalchess.utils.led import LedCallbacks
 
 def _noop_led() -> LedCallbacks:
     return LedCallbacks(
-        from_to=lambda *a, **k: None,
-        array=lambda *a, **k: None,
-        single=lambda *a, **k: None,
-        off=lambda *a, **k: None,
-        from_to_hint=lambda *a, **k: None,
-        array_hint=lambda *a, **k: None,
-        array_fast=lambda *a, **k: None,
-        from_to_fast=lambda *a, **k: None,
-        single_fast=lambda *a, **k: None,
+        from_to=lambda *_a, **_k: None,
+        array=lambda *_a, **_k: None,
+        single=lambda *_a, **_k: None,
+        off=lambda *_a, **_k: None,
+        from_to_hint=lambda *_a, **_k: None,
+        array_hint=lambda *_a, **_k: None,
+        array_fast=lambda *_a, **_k: None,
+        from_to_fast=lambda *_a, **_k: None,
+        single_fast=lambda *_a, **_k: None,
     )
 
 
@@ -205,14 +205,14 @@ def test_on_pending_move_enters_correction_when_physical_board_mismatches(gm, mo
     gm.set_led_callbacks(
         LedCallbacks(
             from_to=lambda *a, **k: from_to_calls.append((a, k)),
-            array=lambda *a, **k: None,
-            single=lambda *a, **k: None,
-            off=lambda *a, **k: None,
-            from_to_hint=lambda *a, **k: None,
-            array_hint=lambda *a, **k: None,
-            array_fast=lambda *a, **k: None,
-            from_to_fast=lambda *a, **k: None,
-            single_fast=lambda *a, **k: None,
+            array=lambda *_a, **_k: None,
+            single=lambda *_a, **_k: None,
+            off=lambda *_a, **_k: None,
+            from_to_hint=lambda *_a, **_k: None,
+            array_hint=lambda *_a, **_k: None,
+            array_fast=lambda *_a, **_k: None,
+            from_to_fast=lambda *_a, **_k: None,
+            single_fast=lambda *_a, **_k: None,
         )
     )
     gm._web_move_mode = False

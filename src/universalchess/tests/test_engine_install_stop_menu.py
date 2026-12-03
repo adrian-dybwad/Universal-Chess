@@ -60,7 +60,7 @@ class _Key:
 class _Splash:
     """Records every message a screen displays."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *_args, **kwargs):
         self.messages = [kwargs.get("message", "")]
 
     def set_message(self, message):
@@ -787,11 +787,11 @@ def _detail(
         menu_manager,
         board,
         logger,
-        install_progress or (lambda *args, **kwargs: True),
+        install_progress or (lambda *_args, **_kwargs: True),
         resume_store=resume_store,
         control=control or _Control(),
         read_status=read_status or (lambda: _status(active=False)),
-        watch_install_progress=watch_progress or (lambda *args, **kwargs: True),
+        watch_install_progress=watch_progress or (lambda *_args, **_kwargs: True),
     )
 
 
@@ -919,7 +919,7 @@ def test_resuming_from_the_board_opens_the_progress_screen_at_the_recorded_ref(
     started = {}
     menu_manager = _ScriptedMenuManager(selections=[_selection("resume")])
 
-    def install_progress(engine_name, display_name, minutes, *args, **kwargs):
+    def install_progress(engine_name, display_name, minutes, *_args, **kwargs):
         started.update(engine=engine_name, **kwargs)
         return True
 
@@ -1005,8 +1005,8 @@ def test_reopening_a_backgrounded_install_watches_instead_of_installing(
         logger,
         resume_store,
         read_status=lambda: _status(active=True),
-        install_progress=lambda *args, **kwargs: started.append(args) or True,
-        watch_progress=lambda *args, **kwargs: watched.append(args) or True,
+        install_progress=lambda *args, **_kwargs: started.append(args) or True,
+        watch_progress=lambda *args, **_kwargs: watched.append(args) or True,
     )
 
     assert started == []

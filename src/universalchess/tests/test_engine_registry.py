@@ -110,7 +110,7 @@ class TestEngineRegistry:
 
         engines = []
 
-        def make_engine(path, **kwargs):
+        def make_engine(path, **_kwargs):
             e = MagicMock()
             e.path = path
             engines.append(e)
@@ -196,7 +196,7 @@ class TestEngineRegistry:
         # Track if lock was held during call
         lock_held_during_call = []
 
-        def track_lock(*args, **kwargs):
+        def track_lock(*_args, **_kwargs):
             lock_held_during_call.append(handle.lock.locked())
             return mock_result
 
@@ -231,7 +231,7 @@ class TestEngineRegistry:
         # Track if lock was held during call
         lock_held_during_call = []
 
-        def track_lock(*args, **kwargs):
+        def track_lock(*_args, **_kwargs):
             lock_held_during_call.append(handle.lock.locked())
             return mock_info
 
@@ -372,7 +372,7 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_popen.side_effect = lambda *a, **k: MagicMock()
+        mock_popen.side_effect = lambda *_a, **_k: MagicMock()
 
         registry = get_engine_registry()
         d1 = registry.acquire_dedicated("/usr/games/stockfish")
@@ -544,7 +544,7 @@ class TestEngineRegistry:
 
         created = []
 
-        def make(*a, **k):
+        def make(*_a, **_k):
             e = MagicMock()
             e._shutdown = False
             created.append(e)
@@ -584,7 +584,7 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        def make(*a, **k):
+        def make(*_a, **_k):
             e = MagicMock()
             e._shutdown = False
             return e
@@ -616,7 +616,7 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        def make(*a, **k):
+        def make(*_a, **_k):
             e = MagicMock()
             e._shutdown = False
             return e

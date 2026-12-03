@@ -374,7 +374,7 @@ def test_install_refuses_a_neon_engine_on_a_neon_less_board_without_building(mon
         lambda: False,
     )
 
-    def _should_not_run(*args, **kwargs):
+    def _should_not_run(*_args, **_kwargs):
         raise AssertionError("build path must not run without the required SIMD")
 
     manager = EngineManager(engines_dir=str(tmp_path))
@@ -440,7 +440,7 @@ def test_install_engine_rejects_unsupported_arch_without_building(monkeypatch, t
         lambda: "armhf",
     )
 
-    def _should_not_run(*args, **kwargs):
+    def _should_not_run(*_args, **_kwargs):
         raise AssertionError("build path must not run for an unsupported arch")
 
     manager = EngineManager(engines_dir=str(tmp_path))

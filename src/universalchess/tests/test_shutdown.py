@@ -52,7 +52,7 @@ class _Board:
         if self._beep_raises:
             raise RuntimeError("no speaker")
 
-    def led(self, square, **kwargs):
+    def led(self, square, **_kwargs):
         self.lit.append(square)
         if self._led_raises:
             raise RuntimeError("no LEDs")

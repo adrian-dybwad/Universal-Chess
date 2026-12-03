@@ -44,14 +44,14 @@ class _MoveState:
 def _noop_led(flashes):
     """LedCallbacks with no-op LEDs except single_fast, which records squares."""
     return LedCallbacks(
-        from_to=lambda *a, **k: None,
-        array=lambda *a, **k: None,
-        single=lambda *a, **k: None,
-        off=lambda *a, **k: None,
-        from_to_hint=lambda *a, **k: None,
-        array_hint=lambda *a, **k: None,
-        array_fast=lambda *a, **k: None,
-        from_to_fast=lambda *a, **k: None,
+        from_to=lambda *_a, **_k: None,
+        array=lambda *_a, **_k: None,
+        single=lambda *_a, **_k: None,
+        off=lambda *_a, **_k: None,
+        from_to_hint=lambda *_a, **_k: None,
+        array_hint=lambda *_a, **_k: None,
+        array_fast=lambda *_a, **_k: None,
+        from_to_fast=lambda *_a, **_k: None,
         single_fast=lambda sq, repeat=0: flashes.append(sq),
     )
 
@@ -66,7 +66,7 @@ def _context(fake_board, flashes):
         led=_noop_led(flashes),
         get_game_db_id_fn=lambda: -1,
         switch_turn_with_event_fn=lambda: None,
-        enqueue_post_move_tasks_fn=lambda **k: None,
+        enqueue_post_move_tasks_fn=lambda **_k: None,
         enter_correction_mode_fn=lambda: None,
         chess_board_to_state_fn=lambda b: None,
         provide_correction_guidance_fn=lambda a, b: None,

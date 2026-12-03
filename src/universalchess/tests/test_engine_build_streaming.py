@@ -209,7 +209,7 @@ def test_observed_message_marks_a_total_it_had_to_infer(
     calls = []
     monkeypatch.setattr("universalchess.managers.engine_manager.time.monotonic", lambda: 1000.0)
     on_progress = manager._make_observed_progress_updater(
-        "Smallbrain", lambda msg, *a, **k: calls.append(msg)
+        "Smallbrain", lambda msg, *_a, **_k: calls.append(msg)
     )
 
     on_progress(

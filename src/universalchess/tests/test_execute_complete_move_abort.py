@@ -102,15 +102,15 @@ class _EndedGameState:
 
 def _noop_led():
     return LedCallbacks(
-        from_to=lambda *a, **k: None,
-        array=lambda *a, **k: None,
-        single=lambda *a, **k: None,
-        off=lambda *a, **k: None,
-        from_to_hint=lambda *a, **k: None,
-        array_hint=lambda *a, **k: None,
-        array_fast=lambda *a, **k: None,
-        from_to_fast=lambda *a, **k: None,
-        single_fast=lambda *a, **k: None,
+        from_to=lambda *_a, **_k: None,
+        array=lambda *_a, **_k: None,
+        single=lambda *_a, **_k: None,
+        off=lambda *_a, **_k: None,
+        from_to_hint=lambda *_a, **_k: None,
+        array_hint=lambda *_a, **_k: None,
+        array_fast=lambda *_a, **_k: None,
+        from_to_fast=lambda *_a, **_k: None,
+        single_fast=lambda *_a, **_k: None,
     )
 
 

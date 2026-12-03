@@ -36,7 +36,7 @@ import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -257,7 +257,7 @@ class TestResume:
         (tree / "target").mkdir(parents=True)
         (tree / "target" / "partial.o").write_text("object")
         monkeypatch.setattr(threading, "Thread", _SyncThread)
-        monkeypatch.setattr(webapp, "_run_engine_install", lambda *a, **k: None)
+        monkeypatch.setattr(webapp, "_run_engine_install", lambda *_a, **_k: None)
 
         resp = _post(client, "/api/engines/resume", {"engine": ENGINE})
 
@@ -489,7 +489,7 @@ class TestPausedInstallsInTheEngineList:
         """
         _pause(resume_store, ENGINE, ENGINE_REF)
         monkeypatch.setattr(threading, "Thread", _SyncThread)
-        monkeypatch.setattr(webapp, "_run_engine_install", lambda *a, **k: None)
+        monkeypatch.setattr(webapp, "_run_engine_install", lambda *_a, **_k: None)
 
         resp = _post(client, "/api/engines/install", {"engine": OTHER_ENGINE})
 
@@ -513,7 +513,7 @@ class TestPausedInstallsInTheEngineList:
         """
         _pause(resume_store, ENGINE, ENGINE_REF)
         monkeypatch.setattr(threading, "Thread", _SyncThread)
-        monkeypatch.setattr(webapp, "_run_engine_install", lambda *a, **k: None)
+        monkeypatch.setattr(webapp, "_run_engine_install", lambda *_a, **_k: None)
 
         resp = _post(client, "/api/engines/install", {"engine": ENGINE})
 

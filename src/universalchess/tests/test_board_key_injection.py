@@ -186,7 +186,7 @@ def test_board_inject_key_rejects_non_injectable(monkeypatch, bad):
     from universalchess.board import board
 
     class _Boom:
-        def inject_key(self, *a, **k):
+        def inject_key(self, *_a, **_k):
             raise AssertionError("controller.inject_key must not be called for bad input")
 
     monkeypatch.setattr(board, "controller", _Boom())

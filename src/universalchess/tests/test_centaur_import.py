@@ -142,7 +142,7 @@ def test_detect_app_dir_uses_mode_bits_not_exec_access(tmp_path, monkeypatch):
     os.access, detect_app_dir returns None here and the assertion fails.
     """
     app = _make_app_tree(tmp_path / "mnt", subdir="home/pi/centaur")
-    monkeypatch.setattr(os, "access", lambda *a, **k: False)
+    monkeypatch.setattr(os, "access", lambda *_a, **_k: False)
     assert detect_app_dir(tmp_path / "mnt") == app
 
 
@@ -257,7 +257,7 @@ class _FakeMounter:
         self.calls: list[str] = []
         self.commands: list[list] = []
 
-    def __call__(self, cmd, *args, **kwargs):
+    def __call__(self, cmd, *_args, **_kwargs):
         self.commands.append(list(cmd))
         verb = next((c for c in cmd if c in ("mount", "stage", "umount")), None)
         self.calls.append(verb)
@@ -372,7 +372,7 @@ def test_install_from_image_raises_and_unmounts_when_app_absent(tmp_path):
     """
     mount_root = tmp_path / "mnt"
 
-    def runner(cmd, *a, **k):
+    def runner(cmd, *_a, **_k):
         verb = next((c for c in cmd if c in ("mount", "umount")), None)
         runner.calls.append(verb)
         if verb == "mount":
@@ -588,7 +588,7 @@ def test_ensure_armhf_support_invokes_pinned_helper_via_sudo_n(tmp_path):
     """
     seen = {}
 
-    def runner(cmd, *a, **k):
+    def runner(cmd, *_a, **k):
         seen["cmd"] = list(cmd)
         seen["kwargs"] = k
         return types.SimpleNamespace(returncode=0)
@@ -619,7 +619,7 @@ def test_ensure_armhf_support_raises_on_nonzero_exit(tmp_path):
     user with no in-app next step.
     """
 
-    def runner(cmd, *a, **k):
+    def runner(cmd, *_a, **_k):
         return types.SimpleNamespace(returncode=1)
 
     with pytest.raises(CentaurImportError) as exc:
@@ -637,7 +637,7 @@ def test_ensure_armhf_support_raises_when_sudo_missing(tmp_path):
     apt-failure path is asserted so the two cannot drift into different advice.
     """
 
-    def runner(cmd, *a, **k):
+    def runner(cmd, *_a, **_k):
         raise FileNotFoundError("sudo")
 
     with pytest.raises(CentaurImportError) as exc:
@@ -723,7 +723,7 @@ class _BundleMounter(_FakeMounter):
     importer's second mount is what supplies epaper.info.
     """
 
-    def __call__(self, cmd, *args, **kwargs):
+    def __call__(self, cmd, *_args, **_kwargs):
         self.commands.append(list(cmd))
         verb = next((c for c in cmd if c in ("mount", "stage", "umount")), None)
         self.calls.append(verb)
@@ -1236,7 +1236,7 @@ def test_helper_timeout_records_the_limit_it_exceeded(tmp_path, recorded_events)
     pytest.raises(CentaurImportError) fails before the log is even read.
     """
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"], output=b"", stderr=b"")
 
     with pytest.raises(CentaurImportError):
@@ -1260,7 +1260,7 @@ def test_missing_sudo_binary_is_recorded_as_a_start_failure(tmp_path, recorded_e
     OSError-name assertion below fails.
     """
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **_kwargs):
         raise FileNotFoundError(errno.ENOENT, "No such file or directory", "sudo")
 
     with pytest.raises(CentaurImportError):
@@ -1286,7 +1286,7 @@ def test_armhf_helper_failure_records_the_apt_output(recorded_events):
     while the user-facing message is unchanged.
     """
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **_kwargs):
         return types.SimpleNamespace(
             returncode=100,
             stdout=b"Reading package lists...\n",
@@ -1317,7 +1317,7 @@ def test_armhf_helper_timeout_is_recorded(recorded_events):
     raises assertion fails.
     """
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
 
     with pytest.raises(CentaurImportError):
@@ -1344,7 +1344,7 @@ def test_recorded_helper_output_is_one_bounded_line_keeping_the_tail(recorded_ev
     """
     noise = b"Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]\n" * 500
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **_kwargs):
         return types.SimpleNamespace(
             returncode=100, stdout=noise, stderr=b"E: dpkg was interrupted\n"
         )
@@ -1401,7 +1401,7 @@ def test_image_without_the_app_records_where_it_looked(tmp_path, recorded_events
     """
     mount_root = tmp_path / "mnt"
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **_kwargs):
         if "mount" in cmd and "umount" not in cmd:
             (mount_root / "etc").mkdir(parents=True, exist_ok=True)
         return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
@@ -1427,7 +1427,7 @@ def test_incomplete_image_records_each_missing_entry(tmp_path, recorded_events):
     """
     mount_root = tmp_path / "mnt"
 
-    def runner(cmd, *args, **kwargs):
+    def runner(cmd, *_args, **_kwargs):
         if "mount" in cmd and "umount" not in cmd:
             app = mount_root / "home" / "pi" / "centaur"
             (app / "engines").mkdir(parents=True, exist_ok=True)
@@ -1461,7 +1461,7 @@ def test_full_disk_during_the_copy_records_the_errno_and_free_space(tmp_path, re
     the guard but no disk-usage detail, the "free space" assertion fails.
     """
 
-    def failing_copytree(src, dst, **kwargs):
+    def failing_copytree(src, dst, **_kwargs):
         raise OSError(errno.ENOSPC, "No space left on device")
 
     with pytest.raises(CentaurImportError):

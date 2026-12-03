@@ -30,7 +30,7 @@ def reset_i18n(monkeypatch):
 def _widget():
     """A GameOverWidget wired to a stub game state (no real subscriptions)."""
     return GameOverWidget(
-        0, 144, 128, 72, update_callback=lambda *a, **k: None, game_state=MagicMock()
+        0, 144, 128, 72, update_callback=lambda *_a, **_k: None, game_state=MagicMock()
     )
 
 

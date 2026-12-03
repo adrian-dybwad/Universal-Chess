@@ -64,7 +64,7 @@ def test_open_stockfish_raises_when_not_found(monkeypatch):
     """
     monkeypatch.setattr(stockfish, "resolve_stockfish_path", lambda: "")
 
-    def fail_popen_uci(command, **kwargs):  # pragma: no cover - must not be called
+    def fail_popen_uci(command, **_kwargs):  # pragma: no cover - must not be called
         raise AssertionError("popen_uci must not be called when Stockfish is absent")
 
     monkeypatch.setattr(chess.engine.SimpleEngine, "popen_uci", staticmethod(fail_popen_uci))

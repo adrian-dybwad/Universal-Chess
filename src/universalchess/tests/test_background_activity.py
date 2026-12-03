@@ -269,7 +269,7 @@ def webapp():
 
     uri.get_database_uri = lambda: "sqlite:///:memory:"
     orig_open = Image.open
-    Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+    Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
     try:
         if "universalchess.web.app" in sys.modules:
             module = importlib.reload(sys.modules["universalchess.web.app"])

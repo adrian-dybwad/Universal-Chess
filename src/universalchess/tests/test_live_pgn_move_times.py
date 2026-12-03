@@ -50,9 +50,9 @@ def live(monkeypatch):
 
     monkeypatch.setattr(
         "universalchess.services.chess_game.broadcast_game_state",
-        lambda **kwargs: None,
+        lambda **_kwargs: None,
     )
-    monkeypatch.setattr("universalchess.services.chess_game.write_fen_log", lambda *a, **k: None)
+    monkeypatch.setattr("universalchess.services.chess_game.write_fen_log", lambda *_a, **_k: None)
 
     return ChessGameService(), state, clock
 

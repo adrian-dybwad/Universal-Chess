@@ -40,7 +40,7 @@ def manager(tmp_path, monkeypatch):
     # "acquired" to exercise the dispatch/recording logic these tests target
     # rather than the memory gate (covered by test_engine_install_build_memory).
     @contextlib.contextmanager
-    def _fake_build_memory(*args, **kwargs):
+    def _fake_build_memory(*_args, **_kwargs):
         yield True
 
     monkeypatch.setattr("universalchess.managers.engine_manager.build_memory", _fake_build_memory)

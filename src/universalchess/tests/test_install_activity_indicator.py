@@ -164,7 +164,7 @@ class TestTheIndicatorWidget:
                 "universalchess.managers.engine_manager.get_engine_manager",
                 lambda: engine_manager,
             )
-            return InstallStatusWidget(0, 0, 16, lambda *args, **kwargs: None)
+            return InstallStatusWidget(0, 0, 16, lambda *_args, **_kwargs: None)
 
         return build
 

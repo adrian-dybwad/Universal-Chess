@@ -96,7 +96,7 @@ def _slide(gm, pieces, move):
 
 def _recording_led(calls):
     def record(name):
-        return lambda *a, **k: calls.append(name)
+        return lambda *_a, **_k: calls.append(name)
 
     return LedCallbacks(
         from_to=record("from_to"),
@@ -133,7 +133,7 @@ def gm(monkeypatch, pieces, led_calls):
     reset_chess_clock()
     module = "universalchess.managers.game.game_manager.board"
     monkeypatch.setattr(f"{module}.ledsOff", lambda: None)
-    monkeypatch.setattr(f"{module}.beep", lambda *a, **k: None)
+    monkeypatch.setattr(f"{module}.beep", lambda *_a, **_k: None)
     monkeypatch.setattr(f"{module}.getChessState", pieces.occupancy)
     manager = GameManager(save_to_database=False)
     service = ChessClockService()

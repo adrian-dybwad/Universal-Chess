@@ -34,7 +34,7 @@ import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -130,7 +130,7 @@ def test_analyze_reports_503_when_the_board_is_not_running(seeded, monkeypatch):
     because nothing is listening on the board-command socket.
     """
     game_id, client, _sent = seeded
-    monkeypatch.setattr(broadcast, "send_board_command", lambda *a, **k: False)
+    monkeypatch.setattr(broadcast, "send_board_command", lambda *_a, **_k: False)
 
     resp = client.post(f"/api/games/{game_id}/analyze")
 

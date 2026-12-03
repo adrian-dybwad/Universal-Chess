@@ -311,7 +311,7 @@ def test_in_game_offers_are_in_the_device_language(spanish):
     shown = []
 
     class Menu:
-        def show_menu(self, entries, **kwargs):
+        def show_menu(self, entries, **_kwargs):
             shown.append([entry.label for entry in entries])
 
             class Result:

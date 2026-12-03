@@ -268,7 +268,7 @@ def test_usb_gadget_select_shows_link_status_on_selected_radio(
     monkeypatch.setattr(
         ugs,
         "get_status",
-        lambda **kwargs: ugs.UsbGadgetStatus(
+        lambda **_kwargs: ugs.UsbGadgetStatus(
             desired=selected,
             live=live,
             prepared=True,

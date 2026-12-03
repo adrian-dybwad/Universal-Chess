@@ -35,7 +35,7 @@ def _forbid_real_processes(monkeypatch):
     naming the command, instead of the test passing by accident.
     """
 
-    def forbid(cmd, *args, **kwargs):
+    def forbid(cmd, *_args, **_kwargs):
         raise AssertionError(f"test spawned a real process: {cmd}")
 
     monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.Popen", forbid)
@@ -51,7 +51,7 @@ def _stub_recovery(monkeypatch, outcome=RecoveryOutcome.PROCEEDED):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.apt_recovery.recover_interrupted_dpkg",
-        lambda *a, **k: outcome,
+        lambda *_a, **_k: outcome,
     )
 
 
@@ -69,7 +69,7 @@ def _stub_fix_broken(monkeypatch, outcome=RecoveryOutcome.FAILED):
     """
     monkeypatch.setattr(
         "universalchess.managers.engine_manager.apt_recovery.attempt_fix_broken",
-        lambda *a, **k: outcome,
+        lambda *_a, **_k: outcome,
     )
 
 
@@ -107,10 +107,10 @@ def _route_commands(monkeypatch, manager, handle):
     slip past unnoticed. ``handle(cmd)`` returns the exit status, or raises.
     """
 
-    def fake_monitored(cmd, cwd, on_line, **kwargs):
+    def fake_monitored(cmd, cwd, on_line, **_kwargs):
         return handle(cmd), ""
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         return _FakeProc(returncode=handle(cmd))
 
     monkeypatch.setattr(manager, "_run_monitored_command", fake_monitored)
@@ -160,7 +160,7 @@ def test_missing_packages_reports_uninstalled(monkeypatch):
     wrongly be treated as present and the cryptic build error would return.
     """
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         pkg = cmd[-1]
         if pkg == "git":
             return _FakeProc(returncode=0, stdout="install ok installed")
@@ -182,7 +182,7 @@ def test_missing_packages_treats_half_configured_as_missing(monkeypatch):
     half-configured package as installed.
     """
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd, **_kwargs):
         return _FakeProc(returncode=0, stdout="install ok half-configured")
 
     monkeypatch.setattr("universalchess.managers.engine_manager.subprocess.run", fake_run)
@@ -214,7 +214,7 @@ def test_install_from_source_aborts_when_dependency_missing(monkeypatch, tmp_pat
     # bc remains missing after the (mocked) apt install.
     monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: ["bc"])
 
-    result = manager._install_from_source(engine, lambda *a, **k: None)
+    result = manager._install_from_source(engine, lambda *_a, **_k: None)
 
     assert result is False
     assert manager._install_error is not None
@@ -248,7 +248,7 @@ def test_install_from_source_retries_apt_once_after_fix_broken_then_aborts(monke
     seen = _record_commands(monkeypatch, manager)
     monkeypatch.setattr(manager, "_missing_packages", lambda pkgs: ["bc"])
 
-    result = manager._install_from_source(engine, lambda *a, **k: None)
+    result = manager._install_from_source(engine, lambda *_a, **_k: None)
 
     assert result is False
     assert manager._install_error is not None and "bc" in manager._install_error
@@ -329,7 +329,7 @@ def test_install_from_source_continues_when_dependencies_present(monkeypatch, tm
     # The fake clone raises this sentinel to stop the build once the dependency
     # gate has passed; expecting it here keeps the "reached clone" intent explicit.
     with pytest.raises(RuntimeError, match="stop after reaching clone"):
-        manager._install_from_source(engine, lambda *a, **k: None)
+        manager._install_from_source(engine, lambda *_a, **_k: None)
 
     assert reached_clone["value"] is True
 
@@ -360,7 +360,7 @@ def test_install_from_source_aborts_with_friendly_message_on_deferred_restart(
 
     _route_commands(monkeypatch, manager, handle)
 
-    result = manager._install_from_source(engine, lambda *a, **k: None)
+    result = manager._install_from_source(engine, lambda *_a, **_k: None)
 
     assert result is False
     assert manager._install_error is not None

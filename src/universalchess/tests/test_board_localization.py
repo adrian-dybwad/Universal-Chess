@@ -82,7 +82,7 @@ def countdown_board(monkeypatch):
 
     monkeypatch.setattr(board, "controller", MagicMock(get_next_key=lambda timeout=0.0: None))
     monkeypatch.setattr(board, "display_manager", display_manager)
-    monkeypatch.setattr(board, "beep", lambda *a, **k: None)
+    monkeypatch.setattr(board, "beep", lambda *_a, **_k: None)
     monkeypatch.setattr(board.time, "sleep", lambda s: None)
     monkeypatch.setattr("universalchess.epaper.SplashScreen", splash_class)
 
@@ -197,7 +197,7 @@ def test_the_paged_help_footer_numbers_its_pages_in_the_device_language(spanish_
     How a regression manifests: the footer reads "Page 1 of 3", or a number goes
     missing and the user cannot tell how much text is left.
     """
-    widget = PagedTextWidget(0, 0, 128, 120, lambda *args, **kwargs: None)
+    widget = PagedTextWidget(0, 0, 128, 120, lambda *_args, **_kwargs: None)
     widget.set_text("hola " * 400)
 
     assert widget.page_count > 1, "the sample text must span more than one page"

@@ -50,7 +50,7 @@ def fake_berserk(monkeypatch):
             self.closed = True
 
     class FakeClient:
-        def __init__(self, session=None, **kwargs):
+        def __init__(self, session=None, **_kwargs):
             self.session = session
             self.account = FakeAccount()
 

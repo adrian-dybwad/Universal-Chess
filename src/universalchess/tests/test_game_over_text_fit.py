@@ -51,7 +51,7 @@ def _widget(text_size="medium"):
         144,
         128,
         72,
-        update_callback=lambda *a, **k: None,
+        update_callback=lambda *_a, **_k: None,
         game_state=MagicMock(),
         text_size=text_size,
     )

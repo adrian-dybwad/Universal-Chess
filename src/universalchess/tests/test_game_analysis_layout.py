@@ -16,7 +16,7 @@ from universalchess.epaper.game_analysis import GameAnalysisWidget
 from universalchess.utils.accuracy import AccuracySummary
 
 
-def _noop(*args, **kwargs):
+def _noop(*_args, **_kwargs):
     return None
 
 

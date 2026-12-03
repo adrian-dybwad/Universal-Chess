@@ -197,7 +197,7 @@ def test_player_configures_time_control_from_game_full_before_ready():
     player._time_control_callback = lambda spec: specs.append(spec)
     player.set_clock_callback(lambda w, b, ticking=None: clocks.append((w, b)))
     player._on_game_connected = lambda: None
-    player._game_info_callback = lambda *a: None
+    player._game_info_callback = lambda *_a: None
     player._username = "adriandyb"
 
     player._process_game_state(
@@ -235,7 +235,7 @@ def test_game_full_correspondence_is_leaveable():
     """
     player = LichessPlayer()
     player._on_game_connected = lambda: None
-    player._game_info_callback = lambda *a: None
+    player._game_info_callback = lambda *_a: None
     player._username = "adriandyb"
 
     player._process_game_state(

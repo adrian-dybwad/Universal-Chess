@@ -65,7 +65,7 @@ def test_seek_new_game_opens_rated_clock_color_and_seek():
     drawn = []
 
     class Menu:
-        def run_menu_loop(self, build_entries, handle_selection, **kwargs):
+        def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
             entries = build_entries()
             drawn.append([e.key for e in entries])
             if "Seek" in {e.key for e in entries}:

@@ -73,7 +73,7 @@ class TestWebdavChmodFeatureRemoved:
         """
         monkeypatch.setattr(webapp, "WEBDAV_BASE_PATH", str(tmp_path))
         calls = []
-        monkeypatch.setattr(webapp.os, "chmod", lambda *a, **k: calls.append(a))
+        monkeypatch.setattr(webapp.os, "chmod", lambda *a, **_k: calls.append(a))
 
         client.put("/777.txt", data=b"/anything.txt\n")
 

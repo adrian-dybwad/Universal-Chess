@@ -33,7 +33,7 @@ from universalchess.services.power import (
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -421,7 +421,7 @@ def _recording_run(record, returncode=0):
     endpoints under test read), so no real process is spawned in tests.
     """
 
-    def _run(args, **kwargs):
+    def _run(args, **_kwargs):
         record.append(list(args))
         return types.SimpleNamespace(returncode=returncode, stdout=b"", stderr=b"")
 
@@ -656,7 +656,7 @@ def test_run_centaur_import_records_success_and_cleans_up(
     image.write_bytes(b"\x1f\x8bDATA")
     seen = {}
 
-    def fake_install(image_path, *a, stage_callback=None, **k):
+    def fake_install(image_path, *_a, stage_callback=None, **_k):
         seen["path"] = str(image_path)
         seen["has_callback"] = stage_callback is not None
         # Drive one stage so the callback path is exercised end to end.
@@ -695,7 +695,7 @@ def test_run_centaur_import_records_validation_failure_and_cleans_up(
     image = tmp_path / "centaur-sd.img.gz"
     image.write_bytes(b"\x1f\x8bDATA")
 
-    def fake_install(image_path, *a, **k):
+    def fake_install(image_path, *_a, **_k):
         raise _centaur_import.CentaurImportError(
             "The uploaded image is missing required Centaur files: fonts"
         )
@@ -911,7 +911,7 @@ def test_unexpected_worker_failure_is_recorded_with_the_exception_type(
     image = tmp_path / "centaur-sd.img.gz"
     image.write_bytes(b"\x1f\x8bDATA")
 
-    def exploding_install(image_path, *a, **k):
+    def exploding_install(image_path, *_a, **_k):
         raise MemoryError("cannot allocate decompression buffer")
 
     monkeypatch.setattr(_centaur_import, "install_from_image", exploding_install)
@@ -1112,14 +1112,14 @@ def test_centaur_engine_post_resolves_level_and_persists_engine_level_options(cl
     strength.
     """
     saved = {}
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **k: saved.update(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d))
     # Avoid probing a real binary: seeding is a no-op and the profiles are fixed,
     # so the resolver reads a known "1500 ELO" section.
-    monkeypatch.setattr(webapp.uci_schema, "seed_config", lambda *a, **k: None)
+    monkeypatch.setattr(webapp.uci_schema, "seed_config", lambda *_a, **_k: None)
     monkeypatch.setattr(
         webapp.engine_profiles,
         "read_profiles",
-        lambda *a, **k: [
+        lambda *_a, **_k: [
             {"name": "Default", "values": {"UCI_LimitStrength": "false"}},
             {"name": "1500 ELO", "values": {"UCI_LimitStrength": "true", "UCI_Elo": "1500"}},
         ],
@@ -1151,7 +1151,7 @@ def test_centaur_engine_post_rejects_non_string_level(client, monkeypatch):
     never match a profile and would silently persist empty options.
     """
     saved = {}
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **k: saved.update(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d))
 
     resp = client.post(
         "/api/system/centaur-engine",

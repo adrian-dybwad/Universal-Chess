@@ -50,7 +50,7 @@ def test_source_toggle_is_shown_and_toggles_without_discovery(monkeypatch):
         shown_entries.append(entries)
         return "SOURCE"
 
-    def fail_discovery(*args, **kwargs):
+    def fail_discovery(*_args, **_kwargs):
         raise AssertionError("source toggle must not start Chromecast discovery")
 
     monkeypatch.setitem(

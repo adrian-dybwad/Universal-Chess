@@ -22,7 +22,7 @@ def _patch_build_memory(monkeypatch, *, acquired):
     """Replace build_memory with a context manager yielding the given outcome."""
 
     @contextlib.contextmanager
-    def fake_build_memory(*args, **kwargs):
+    def fake_build_memory(*_args, **_kwargs):
         yield acquired
 
     monkeypatch.setattr(em, "build_memory", fake_build_memory)
@@ -33,11 +33,11 @@ def _make_manager(monkeypatch, *, build_result=True):
     is a tracked stub, so install_engine deterministically exercises the
     source-build branch without touching the network/disk."""
     mgr = EngineManager()
-    monkeypatch.setattr(mgr, "_try_install_prebuilt", lambda *a, **k: False)
-    monkeypatch.setattr(mgr._record_store, "record_install", lambda *a, **k: None)
+    monkeypatch.setattr(mgr, "_try_install_prebuilt", lambda *_a, **_k: False)
+    monkeypatch.setattr(mgr._record_store, "record_install", lambda *_a, **_k: None)
     calls = {"build": 0}
 
-    def fake_install_from_source(*args, **kwargs):
+    def fake_install_from_source(*_args, **_kwargs):
         calls["build"] += 1
         return build_result
 

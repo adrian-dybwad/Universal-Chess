@@ -296,7 +296,7 @@ def test_back_during_seek_paints_exiting_before_stop(monkeypatch):
     session.on_back(
         stop_players=lambda: order.append("stop"),
         return_to_menu=lambda reason: order.append(reason),
-        show_back_menu=lambda **kwargs: order.append("menu"),
+        show_back_menu=lambda **_kwargs: order.append("menu"),
     )
     assert order[0] == ("splash", panel)
     assert order[1] == "stop"

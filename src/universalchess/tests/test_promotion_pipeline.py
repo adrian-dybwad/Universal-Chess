@@ -117,15 +117,15 @@ class _Game:
         self.submitted_moves: List[chess.Move] = []
 
         self.led = LedCallbacks(
-            from_to=lambda *a, **k: None,
-            array=lambda *a, **k: None,
-            single=lambda *a, **k: None,
-            off=lambda *a, **k: None,
-            from_to_hint=lambda *a, **k: None,
-            array_hint=lambda *a, **k: None,
-            array_fast=lambda *a, **k: None,
-            from_to_fast=lambda *a, **k: None,
-            single_fast=lambda *a, **k: None,
+            from_to=lambda *_a, **_k: None,
+            array=lambda *_a, **_k: None,
+            single=lambda *_a, **_k: None,
+            off=lambda *_a, **_k: None,
+            from_to_hint=lambda *_a, **_k: None,
+            array_hint=lambda *_a, **_k: None,
+            array_fast=lambda *_a, **_k: None,
+            from_to_fast=lambda *_a, **_k: None,
+            single_fast=lambda *_a, **_k: None,
         )
 
         self.player = _TestPlayer()
@@ -152,7 +152,7 @@ class _Game:
             led=self.led,
             get_game_db_id_fn=lambda: -1,
             switch_turn_with_event_fn=lambda: None,
-            enqueue_post_move_tasks_fn=lambda **k: None,
+            enqueue_post_move_tasks_fn=lambda **_k: None,
             enter_correction_mode_fn=self._enter_correction,
             chess_board_to_state_fn=_presence,
             provide_correction_guidance_fn=lambda a, b: None,
@@ -175,8 +175,8 @@ class _Game:
             event_callback=None,
             enter_correction_mode_fn=self._enter_correction,
             provide_correction_guidance_fn=lambda a, b: None,
-            handle_field_event_in_correction_mode_fn=lambda *a, **k: None,
-            handle_piece_event_without_player_fn=lambda *a, **k: None,
+            handle_field_event_in_correction_mode_fn=lambda *_a, **_k: None,
+            handle_piece_event_without_player_fn=lambda *_a, **_k: None,
             on_piece_event_fn=lambda et, sq, b: self.player.on_piece_event(et, sq, b),
             on_player_move_fn=self._on_player_move,
             handle_king_lift_resign_fn=lambda field, color: None,

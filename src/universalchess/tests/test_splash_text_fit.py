@@ -74,7 +74,7 @@ def _bundle(code):
 def _splash(message, tagline=None, show_battery=False):
     """Build a real full-screen splash, as the shutdown and Centaur paths do."""
     return SplashScreen(
-        lambda *args, **kwargs: None,
+        lambda *_args, **_kwargs: None,
         message=message,
         leave_room_for_status_bar=False,
         show_battery=show_battery,

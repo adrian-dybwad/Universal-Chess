@@ -27,7 +27,7 @@ import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -59,7 +59,7 @@ def authed(monkeypatch):
 def _patch_status(monkeypatch, *, ntp_enabled, ntp_synchronised=False, epoch=_EPOCH_IN_RANGE):
     monkeypatch.setattr(
         "universalchess.services.system_time_service.get_status",
-        lambda **kwargs: TimeStatus(
+        lambda **_kwargs: TimeStatus(
             epoch_seconds=epoch,
             ntp_enabled=ntp_enabled,
             ntp_synchronised=ntp_synchronised,
@@ -229,7 +229,7 @@ def test_post_time_reads_the_sync_state_fresh_rather_than_from_the_cache(
     )
     monkeypatch.setattr(
         "universalchess.services.system_time_service.set_clock",
-        lambda epoch, **kwargs: True,
+        lambda epoch, **_kwargs: True,
     )
     resp = client.post("/api/system/time", json={"epoch_seconds": _EPOCH_IN_RANGE})
     assert resp.status_code == 200

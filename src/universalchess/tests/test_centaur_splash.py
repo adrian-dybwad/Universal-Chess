@@ -133,22 +133,22 @@ def direct_handoff(monkeypatch):
     monkeypatch.setattr(board_app, "board", fake_board)
     monkeypatch.setattr(board_app, "SplashScreen", MagicMock())
     monkeypatch.setattr(board_app.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(board_app, "t", lambda key, **kw: key)
+    monkeypatch.setattr(board_app, "t", lambda key, **_kw: key)
 
-    def _splash(manager, message, **kwargs):
+    def _splash(manager, message, **_kwargs):
         calls.append((SPLASH, message))
         return True
 
     monkeypatch.setattr(board_app, "show_fullscreen_splash", _splash)
 
-    def _handoff(display_manager, software_path, launch_fn, on_centaur_exit_fn, **kw):
+    def _handoff(display_manager, software_path, launch_fn, on_centaur_exit_fn, **_kw):
         display_manager.release_hardware()
         on_centaur_exit_fn()
         return True
 
     monkeypatch.setattr(power, "perform_centaur_handoff", _handoff)
     monkeypatch.setattr(
-        power, "return_to_universal_chess", lambda **kw: calls.append((RESTART, None))
+        power, "return_to_universal_chess", lambda **_kw: calls.append((RESTART, None))
     )
 
     return calls, fake_board

@@ -40,7 +40,7 @@ def _menu(entries, text_size="medium"):
         0,
         WIDTH,
         HEIGHT,
-        lambda *a, **k: None,
+        lambda *_a, **_k: None,
         entries=entries,
         text_size=text_size,
     )

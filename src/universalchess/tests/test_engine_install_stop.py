@@ -86,7 +86,7 @@ def manager(tmp_path, monkeypatch) -> EngineManager:
     monkeypatch.setattr(mgr, "_get_arch", lambda: "arm64")
 
     @contextlib.contextmanager
-    def _fake_build_memory(*args, **kwargs):
+    def _fake_build_memory(*_args, **_kwargs):
         yield True
 
     monkeypatch.setattr("universalchess.managers.engine_manager.build_memory", _fake_build_memory)
@@ -390,7 +390,7 @@ class TestTreeReuseOnResume:
             stdout = ""
             stderr = ""
 
-        def fake_run(cmd, **kwargs):
+        def fake_run(cmd, **_kwargs):
             git_calls.append(list(cmd))
             return _Result()
 
@@ -398,7 +398,7 @@ class TestTreeReuseOnResume:
         monkeypatch.setattr(
             manager,
             "_run_monitored_command",
-            lambda cmd, cwd, on_line, **kwargs: (0, ""),
+            lambda cmd, cwd, on_line, **_kwargs: (0, ""),
         )
         return git_calls
 
@@ -420,7 +420,7 @@ class TestTreeReuseOnResume:
 
         manager._install_from_source(
             engine,
-            lambda *a, **k: None,
+            lambda *_a, **_k: None,
             ref_label=PINNED_REF,
             reuse_tree_at_ref=PINNED_REF,
         )
@@ -444,7 +444,7 @@ class TestTreeReuseOnResume:
 
         manager._install_from_source(
             engine,
-            lambda *a, **k: None,
+            lambda *_a, **_k: None,
             ref_label=OTHER_REF,
             reuse_tree_at_ref=PINNED_REF,
         )
@@ -466,7 +466,7 @@ class TestTreeReuseOnResume:
         tree = _seed_tree(manager, "dummy")
         self._stub_git_and_build(manager, monkeypatch)
 
-        manager._install_from_source(engine, lambda *a, **k: None, ref_label=PINNED_REF)
+        manager._install_from_source(engine, lambda *_a, **_k: None, ref_label=PINNED_REF)
 
         assert not (tree / "partial.o").exists()
 

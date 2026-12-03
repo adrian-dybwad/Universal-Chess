@@ -55,7 +55,7 @@ def no_generation(monkeypatch):
     test that quietly bills the provider.
     """
 
-    def fail(*args, **kwargs):
+    def fail(*_args, **_kwargs):
         raise AssertionError("the web coach must never generate; it only reads stored text")
 
     monkeypatch.setattr(coach_service, "generate_coach_statement", fail)
@@ -121,7 +121,7 @@ class TestStatementIsReadOnly:
         _configured(monkeypatch)
         monkeypatch.setattr(coach_persistence, "get_coach_statement", lambda g, p: None)
 
-        def fail_save(*args, **kwargs):
+        def fail_save(*_args, **_kwargs):
             raise AssertionError("a read-only endpoint must not persist")
 
         monkeypatch.setattr(coach_persistence, "save_coach_statement_if_absent", fail_save)

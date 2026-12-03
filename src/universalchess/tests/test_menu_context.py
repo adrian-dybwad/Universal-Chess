@@ -211,7 +211,7 @@ def test_freeze_suppresses_persistence_so_shutdown_unwind_keeps_deep_path(monkey
     # just in-memory state (the bug was on-disk state being overwritten).
     monkeypatch.setattr(
         "universalchess.utils.settings_persistence.save_setting",
-        lambda section, key, value, **kw: writes.append((key, value)),
+        lambda section, key, value, **_kw: writes.append((key, value)),
     )
     context = MenuContext()
     # User drilled down to the deepest menu; this is the position on disk.

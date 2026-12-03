@@ -37,7 +37,7 @@ import universalchess.db.uri as _uri
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -131,7 +131,7 @@ def offline_dns(monkeypatch):
 
     from universalchess.services import custom_engines
 
-    def offline_resolver(host, port, *a, **k):
+    def offline_resolver(host, port, *_a, **_k):
         try:
             address = str(ipaddress.ip_address(host))
         except ValueError:
@@ -312,7 +312,7 @@ def test_install_url_rejects_unsafe_url(client, monkeypatch, url):
     monkeypatch.setattr(
         webapp,
         "_run_custom_url_install",
-        lambda *a, **k: dispatched.append(a),
+        lambda *a, **_k: dispatched.append(a),
     )
     monkeypatch.setattr(threading, "Thread", _SyncThread)
 
@@ -346,7 +346,7 @@ def test_install_url_while_installing_returns_409(client, monkeypatch):
     catalog installs must guard URL installs. Manifestation if dropped: two
     installs race.
     """
-    monkeypatch.setattr(webapp, "_run_custom_url_install", lambda *a, **k: None)
+    monkeypatch.setattr(webapp, "_run_custom_url_install", lambda *_a, **_k: None)
     monkeypatch.setattr(threading, "Thread", _SyncThread)
     webapp._engine_install_store.start("stockfish", "Stockfish", estimated_seconds=0)
 

@@ -50,7 +50,7 @@ def test_game_over_widget_stores_fullmoves_not_plies():
         144,
         128,
         72,
-        update_callback=lambda *a, **k: None,
+        update_callback=lambda *_a, **_k: None,
         game_state=game_state,
         led_off_callback=lambda: None,
     )

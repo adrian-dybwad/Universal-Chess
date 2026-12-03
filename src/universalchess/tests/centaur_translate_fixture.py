@@ -44,19 +44,19 @@ def fake_translate_handoff(monkeypatch):
     monkeypatch.setattr(centaur_serial, "SerialTap", MagicMock())
     monkeypatch.setattr(centaur_serial, "ThreadedSerialTap", MagicMock())
 
-    def _splash(manager, message, **kwargs):
+    def _splash(manager, message, **_kwargs):
         calls.append((SPLASH, message))
         return True
 
     monkeypatch.setattr(board_app, "show_fullscreen_splash", _splash)
-    monkeypatch.setattr(board_app, "t", lambda key, **kw: key)
+    monkeypatch.setattr(board_app, "t", lambda key, **_kw: key)
 
     def _handoff(**kwargs):
         handoff_kwargs.clear()
         handoff_kwargs.update(kwargs)
         return state["launched"]
 
-    def _return(**kwargs):
+    def _return(**_kwargs):
         calls.append((RESTART, None))
 
     monkeypatch.setattr(power, "perform_centaur_translate_handoff", _handoff)

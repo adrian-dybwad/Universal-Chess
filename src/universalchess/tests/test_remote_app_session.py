@@ -44,15 +44,15 @@ SESSION_MOVES = ("e2e4", "e7e5")
 
 def _recording_led(calls):
     return LedCallbacks(
-        from_to=lambda *a, **k: calls.append("from_to"),
-        array=lambda *a, **k: calls.append("array"),
-        single=lambda *a, **k: calls.append("single"),
-        off=lambda *a, **k: calls.append("off"),
-        from_to_hint=lambda *a, **k: calls.append("from_to_hint"),
-        array_hint=lambda *a, **k: calls.append("array_hint"),
-        array_fast=lambda *a, **k: calls.append("array_fast"),
-        from_to_fast=lambda *a, **k: calls.append("from_to_fast"),
-        single_fast=lambda *a, **k: calls.append("single_fast"),
+        from_to=lambda *_a, **_k: calls.append("from_to"),
+        array=lambda *_a, **_k: calls.append("array"),
+        single=lambda *_a, **_k: calls.append("single"),
+        off=lambda *_a, **_k: calls.append("off"),
+        from_to_hint=lambda *_a, **_k: calls.append("from_to_hint"),
+        array_hint=lambda *_a, **_k: calls.append("array_hint"),
+        array_fast=lambda *_a, **_k: calls.append("array_fast"),
+        from_to_fast=lambda *_a, **_k: calls.append("from_to_fast"),
+        single_fast=lambda *_a, **_k: calls.append("single_fast"),
     )
 
 
@@ -73,7 +73,7 @@ def gm(monkeypatch):
     reset_chess_clock()
     monkeypatch.setattr("universalchess.managers.game.game_manager.board.ledsOff", lambda: None)
     monkeypatch.setattr(
-        "universalchess.managers.game.game_manager.board.beep", lambda *a, **k: None
+        "universalchess.managers.game.game_manager.board.beep", lambda *_a, **_k: None
     )
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.getChessState",
@@ -692,7 +692,7 @@ def resumable_board_app(gm, physical_board, monkeypatch):
             suppress_initial_move_request
         ),
     )
-    monkeypatch.setattr(board_app, "_record_session_view", lambda *a, **k: None)
+    monkeypatch.setattr(board_app, "_record_session_view", lambda *_a, **_k: None)
     monkeypatch.setattr(board_app._game, "protocol", SimpleNamespace(game_manager=gm))
     monkeypatch.setattr(board_app._game, "controller", controllers)
     monkeypatch.setattr(board_app._game, "display", None)

@@ -101,7 +101,7 @@ class TestReadSystemInfoSafely:
         """
         from universalchess.board import system_info
 
-        def _boom(*a, **k):
+        def _boom(*_a, **_k):
             raise RuntimeError("sensor read failed")
 
         monkeypatch.setattr(system_info, "get_system_info", _boom)

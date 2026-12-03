@@ -34,15 +34,15 @@ PROMOTION_FEN = "1r6/P7/8/8/8/8/8/4K2k w - - 0 1"
 
 def _noop_led() -> LedCallbacks:
     return LedCallbacks(
-        from_to=lambda *a, **k: None,
-        array=lambda *a, **k: None,
-        single=lambda *a, **k: None,
-        off=lambda *a, **k: None,
-        from_to_hint=lambda *a, **k: None,
-        array_hint=lambda *a, **k: None,
-        array_fast=lambda *a, **k: None,
-        from_to_fast=lambda *a, **k: None,
-        single_fast=lambda *a, **k: None,
+        from_to=lambda *_a, **_k: None,
+        array=lambda *_a, **_k: None,
+        single=lambda *_a, **_k: None,
+        off=lambda *_a, **_k: None,
+        from_to_hint=lambda *_a, **_k: None,
+        array_hint=lambda *_a, **_k: None,
+        array_fast=lambda *_a, **_k: None,
+        from_to_fast=lambda *_a, **_k: None,
+        single_fast=lambda *_a, **_k: None,
     )
 
 

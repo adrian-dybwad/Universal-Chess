@@ -22,7 +22,7 @@ class TestStarIcon(unittest.TestCase):
             0,
             128,
             64,
-            update_callback=lambda *a, **k: None,
+            update_callback=lambda *_a, **_k: None,
             key="led_brightness",
             label="LED: 5",
             icon_name="star",

@@ -20,7 +20,9 @@ from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 
 
 def _menu(entries, height=296):
-    return IconMenuWidget(0, 0, 128, height, update_callback=lambda *a, **k: None, entries=entries)
+    return IconMenuWidget(
+        0, 0, 128, height, update_callback=lambda *_a, **_k: None, entries=entries
+    )
 
 
 def test_shared_row_places_two_entries_side_by_side():

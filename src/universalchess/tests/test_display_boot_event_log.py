@@ -32,12 +32,12 @@ def _mirror_frame_under_tmp(monkeypatch, tmp_path):
 def _stub_probe(monkeypatch, attempt, *, splash=False, manager=None):
     probed_manager = manager if manager is not None else MagicMock()
     monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *a, **k: False)
+    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
     monkeypatch.setattr(
-        display_boot, "build_epd", lambda *a, **k: (MagicMock(), MagicMock(key="x"))
+        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
     )
     monkeypatch.setattr(
-        display_boot, "attempt_display_init", lambda *a, **k: (probed_manager, attempt)
+        display_boot, "attempt_display_init", lambda *_a, **_k: (probed_manager, attempt)
     )
     hi = MagicMock()
     hi.read_display_status.return_value = None
@@ -50,7 +50,7 @@ def _stub_probe(monkeypatch, attempt, *, splash=False, manager=None):
         hi.write_display_status,
     )
     if splash:
-        monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *a, **k: None)
+        monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *_a, **_k: None)
         monkeypatch.setattr(display_boot, "SplashScreen", MagicMock())
         monkeypatch.setattr(display_boot, "t", lambda key: key)
     return hi
@@ -114,14 +114,16 @@ def test_init_display_logs_detected_v1_after_busy_timeout(monkeypatch, tmp_path)
         return results.pop(0)
 
     monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *a, **k: False)
+    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
     monkeypatch.setattr(
-        display_boot, "build_epd", lambda *a, **k: (MagicMock(), MagicMock(key="x"))
+        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
     )
     monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
     monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr("universalchess.board.hardware_info.write_display_status", lambda **k: None)
-    monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
+    )
+    monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *_a, **_k: None)
     monkeypatch.setattr(display_boot, "SplashScreen", MagicMock())
     monkeypatch.setattr(display_boot, "t", lambda key: key)
 
@@ -147,13 +149,15 @@ def test_init_display_logs_no_panel_when_both_controllers_time_out(monkeypatch, 
         return results.pop(0)
 
     monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *a, **k: False)
+    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
     monkeypatch.setattr(
-        display_boot, "build_epd", lambda *a, **k: (MagicMock(), MagicMock(key="x"))
+        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
     )
     monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
     monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr("universalchess.board.hardware_info.write_display_status", lambda **k: None)
+    monkeypatch.setattr(
+        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
+    )
 
     manager, splash = display_boot.init_display()
 

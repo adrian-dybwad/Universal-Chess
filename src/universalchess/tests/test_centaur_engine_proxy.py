@@ -1011,7 +1011,7 @@ def test_publisher_swallows_sink_errors():
     def boom(fen):
         raise OSError("disk full")
 
-    publisher = CentaurStatePublisher(boom, lambda **k: True, log_fn=logs.append)
+    publisher = CentaurStatePublisher(boom, lambda **_k: True, log_fn=logs.append)
     tracker = PositionTracker()
     tracker.update(None, ["e2e4"])
 

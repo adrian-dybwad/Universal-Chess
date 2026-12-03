@@ -19,7 +19,9 @@ from universalchess.players.lichess.lobby import (
 
 
 def _log():
-    return SimpleNamespace(error=lambda *args, **kwargs: None, info=lambda *args, **kwargs: None)
+    return SimpleNamespace(
+        error=lambda *_args, **_kwargs: None, info=lambda *_args, **_kwargs: None
+    )
 
 
 def _menu_with_panel(monkeypatch, shown):
@@ -31,7 +33,7 @@ def _menu_with_panel(monkeypatch, shown):
     """
     monkeypatch.setattr(
         "universalchess.epaper.splash_screen.show_dismissible_splash",
-        lambda manager, message, **kwargs: shown.append(message) or True,
+        lambda manager, message, **_kwargs: shown.append(message) or True,
     )
     return SimpleNamespace(_board=SimpleNamespace(display_manager=object()))
 
@@ -110,7 +112,7 @@ def test_lichess_error_uses_dismissible_splash_not_a_menu_row(monkeypatch):
     shown = []
     menus = []
     menu_manager = _menu_with_panel(monkeypatch, shown)
-    menu_manager.show_menu = lambda entries, **kwargs: menus.append(entries)
+    menu_manager.show_menu = lambda entries, **_kwargs: menus.append(entries)
 
     show_lichess_error(menu_manager, "Auth Error", "Token needs\nchallenge:read")
 

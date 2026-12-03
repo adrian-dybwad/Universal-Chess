@@ -329,7 +329,7 @@ class TestDependencyLimits:
         the next failure is undiagnosable again.
         """
 
-        def fake_monitored(cmd, cwd, on_line, **kwargs):
+        def fake_monitored(cmd, cwd, on_line, **_kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, DEPS_STALL_SECONDS, output="Unpacking clang (1:14.0)"
             )

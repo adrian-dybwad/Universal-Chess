@@ -349,7 +349,7 @@ def test_set_values_rejects_threads_above_the_slider_cap(monkeypatch):
     """
     stored = {}
 
-    def fake_save(section, key, value, **kwargs):
+    def fake_save(section, key, value, **_kwargs):
         if section == ed.SETTING_SECTION:
             stored[key] = value
         return True

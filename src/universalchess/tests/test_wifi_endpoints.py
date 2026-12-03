@@ -48,7 +48,7 @@ import universalchess.db.uri as _uri  # noqa: E402
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -120,7 +120,7 @@ def test_connect_rejects_missing_ssid(client, monkeypatch):
     monkeypatch.setattr(
         _wifi_core_module(),
         "connect_network",
-        lambda *a, **k: called.append(a) or (True, "Connected"),
+        lambda *a, **_k: called.append(a) or (True, "Connected"),
     )
     resp = client.post(
         "/api/connectivity/wifi/connect",

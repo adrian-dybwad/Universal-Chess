@@ -74,7 +74,7 @@ def test_post_engine_defaults_persists_hash(client, monkeypatch):
 
     stored = {}
 
-    def fake_save(section, key, value, **kwargs):
+    def fake_save(section, key, value, **_kwargs):
         if section == ed.SETTING_SECTION:
             stored[key] = value
         return True

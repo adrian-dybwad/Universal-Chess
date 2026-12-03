@@ -63,7 +63,7 @@ class TestRfcommManager(unittest.TestCase):
         mock_agent_proc.stdout = MagicMock()
         mock_agent_proc.poll.return_value = None
 
-        def popen_side_effect(*args, **kwargs):
+        def popen_side_effect(*args, **_kwargs):
             if "bluetoothctl" in str(args[0]):
                 return mock_btctl_proc
             if "bt-agent" in str(args[0]):

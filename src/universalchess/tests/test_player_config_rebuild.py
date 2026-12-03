@@ -165,7 +165,7 @@ def test_set_think_time_coerces_string_to_int(monkeypatch):
     import universalchess.players.settings as settings_mod
 
     # Boundary mock: avoid touching the on-disk config during set().
-    monkeypatch.setattr(settings_mod, "save_setting", lambda *a, **k: True)
+    monkeypatch.setattr(settings_mod, "save_setting", lambda *_a, **_k: True)
 
     ps = PlayerSettings(section="PlayerTwo")
     ps.set("think_time", "5")

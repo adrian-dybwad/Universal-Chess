@@ -401,14 +401,14 @@ class TestFailureMessage:
         engine = _engine(estimated_install_minutes=8)
         manager = _manager(tmp_path)
 
-        def fake_run_monitored_command(cmd, cwd, on_line, **kwargs):
+        def fake_run_monitored_command(cmd, cwd, on_line, **_kwargs):
             raise subprocess.TimeoutExpired(
                 cmd, BUILD_STALL_SECONDS, output="cc -c search.cpp\ncc -c eval.cpp"
             )
 
         monkeypatch.setattr(manager, "_run_monitored_command", fake_run_monitored_command)
 
-        result = manager._install_from_source(engine, lambda *args, **kwargs: None)
+        result = manager._install_from_source(engine, lambda *_args, **_kwargs: None)
 
         assert result is False
         assert "eval.cpp" in manager.get_install_error()

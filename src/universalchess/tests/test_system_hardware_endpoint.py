@@ -30,7 +30,7 @@ from universalchess.board.hardware_info import (
 
 _uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
-Image.open = lambda *a, **k: Image.new("RGBA", (8, 8))
+Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:
     if "universalchess.web.app" in sys.modules:
         webapp = importlib.reload(sys.modules["universalchess.web.app"])
@@ -71,7 +71,7 @@ def client(monkeypatch):
     # module so the same object the endpoint resolves is replaced.
     from universalchess.board import hardware_info
 
-    monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *a, **k: _SAMPLE_INFO)
+    monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *_a, **_k: _SAMPLE_INFO)
     return webapp.app.test_client()
 
 
@@ -96,6 +96,6 @@ def test_hardware_requires_no_auth(monkeypatch):
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
     from universalchess.board import hardware_info
 
-    monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *a, **k: _SAMPLE_INFO)
+    monkeypatch.setattr(hardware_info, "get_hardware_info", lambda *_a, **_k: _SAMPLE_INFO)
     resp = webapp.app.test_client().get("/api/system/hardware")
     assert resp.status_code == 200

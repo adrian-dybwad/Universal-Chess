@@ -251,7 +251,7 @@ def test_run_background_starts_the_retry_worker(monkeypatch):
 class _RecordingThread:
     """Records the target of every thread start instead of running it."""
 
-    def __init__(self, started, target=None, name=None, daemon=None, **kwargs):
+    def __init__(self, started, target=None, name=None, daemon=None, **_kwargs):
         self._started = started
         self._target = target
         self.daemon = daemon

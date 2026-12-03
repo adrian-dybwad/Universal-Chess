@@ -84,7 +84,7 @@ def board(monkeypatch):
 
     controller = FakeController()
     protocol = FakeProtocol()
-    status = BluetoothStatusState(broadcast=lambda *a, **k: None)
+    status = BluetoothStatusState(broadcast=lambda *_a, **_k: None)
 
     monkeypatch.setattr(board_app, "_session", Session())
     monkeypatch.setattr(board_app, "_pending", PendingWork())

@@ -147,7 +147,7 @@ def test_board_app_clock_broadcast_carries_kept_by_app(clock_state, monkeypatch,
     monkeypatch.setattr(
         game_broadcast,
         "broadcast_clock_status",
-        lambda *args, **kwargs: captured.append(kwargs.get("kept_by_app")),
+        lambda *_args, **kwargs: captured.append(kwargs.get("kept_by_app")),
     )
     clock_state.set_kept_by_app(kept_by_app)
 

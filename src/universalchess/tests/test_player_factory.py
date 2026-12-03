@@ -43,7 +43,7 @@ def recorded_configs(monkeypatch):
     captured = {}
 
     def _recorder(kind):
-        def _build(config=None, *args):
+        def _build(config=None, *_args):
             captured[kind] = config
             return f"{kind}-player"
 

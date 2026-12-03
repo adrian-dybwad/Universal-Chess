@@ -35,7 +35,7 @@ def test_widget_tick_on_empty_key_entry_reports_empty_not_back():
     from universalchess.board import board
 
     widget = IconMenuWidget(
-        0, 0, 128, 280, lambda *a, **k: None, entries=_entries(), selected_index=0
+        0, 0, 128, 280, lambda *_a, **_k: None, entries=_entries(), selected_index=0
     )
     widget._active = True
 
@@ -49,7 +49,7 @@ class _FakeWidget:
 
     result = None
 
-    def __init__(self, *args, entries=None, selected_index=0, **kwargs):
+    def __init__(self, *_args, entries=None, selected_index=0, **_kwargs):
         self.entries = entries or []
         self.selected_index = selected_index
         self._selection_event = threading.Event()
