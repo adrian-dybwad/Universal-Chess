@@ -44,8 +44,8 @@ import time
 import urllib.parse
 from dataclasses import asdict, dataclass
 from typing import Callable, Optional
-from xml.sax.saxutils import (
-    escape,  # nosec B406  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml  # saxutils.escape performs output encoding (escaping), not XML parsing
+from xml.sax.saxutils import (  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+    escape,  # nosec B406  # saxutils.escape performs output encoding (escaping), not XML parsing
 )
 
 import chess
