@@ -8,12 +8,18 @@ cross-thread connection pool issues. This module isolates:
 """
 
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from universalchess.board.logging import log
 from universalchess.db.uri import get_database_uri
 
 from .deferred_imports import _get_create_engine, _get_models, _get_sessionmaker
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 
 @dataclass
@@ -67,23 +73,49 @@ def close_game_db_context(ctx: GameDatabaseContext | None) -> None:
     if ctx is None:
         return
 
+    # Teardown: a session that fails to close must not keep the engine alive.
     if ctx.session is not None:
         try:
             log.info(f"[GameDB] Closing database session in thread {ctx.thread_id}")
             ctx.session.close()
-        except Exception as e:
-            log.error(f"[GameDB] Error closing database session: {e}")
+        except Exception:
+            log.exception("[GameDB] Error closing database session")
 
     if ctx.engine is not None:
         try:
             log.info(f"[GameDB] Disposing database engine in thread {ctx.thread_id}")
             ctx.engine.dispose()
-        except Exception as e:
-            log.error(f"[GameDB] Error disposing database engine: {e}")
+        except Exception:
+            log.exception("[GameDB] Error disposing database engine")
+
+
+@contextmanager
+def database_write(session: "Session", description: str) -> Iterator[None]:
+    """Run a game's database write so that its failure cannot stop the game.
+
+    A game plays with no database at all (position games disable it), so
+    persistence is never allowed to end one. Any failure in the block is logged
+    with its traceback, and the session is rolled back so the next write does
+    not inherit a failed transaction. A rollback that fails too is logged and
+    dropped: it must not hide the failure that caused it.
+
+    Args:
+        session: The game's SQLAlchemy session.
+        description: What the block writes, for the log (e.g. "Saving the move").
+
+    """
+    try:
+        yield
+    except Exception:
+        log.exception(f"[GameDB] {description} failed")
+        try:
+            session.rollback()
+        except Exception:
+            log.exception(f"[GameDB] Rolling back after {description.lower()} failed")
 
 
 def update_game_result(
-    session, game_db_id: int, result_string: str, termination: str | None = None
+    session: "Session | None", game_db_id: int, result_string: str, termination: str | None = None
 ) -> bool:
     """Persist a game's result and how it ended, if the record exists.
 
@@ -124,7 +156,7 @@ def update_game_result(
     return True
 
 
-def clear_game_result(session, game_db_id: int) -> bool:
+def clear_game_result(session: "Session | None", game_db_id: int) -> bool:
     """Clear a game's result and termination (e.g. after a takeback).
 
     A takeback removes the game-ending move, so the game is no longer over. The
@@ -158,7 +190,7 @@ def clear_game_result(session, game_db_id: int) -> bool:
     return True
 
 
-def reactivate_game_for_resume(session, game_db_id: int) -> bool:
+def reactivate_game_for_resume(session: "Session | None", game_db_id: int) -> bool:
     """Reactivate a stored game so it can be resumed for continued play.
 
     Backs the web "Resume" action, which continues one specific game. An
@@ -201,7 +233,7 @@ def reactivate_game_for_resume(session, game_db_id: int) -> bool:
     return True
 
 
-def delete_last_move(session) -> bool:
+def delete_last_move(session: "Session | None") -> bool:
     """Delete the last move (globally) from GameMove table."""
     if session is None:
         return False
@@ -224,6 +256,7 @@ __all__ = [
     "clear_game_result",
     "close_game_db_context",
     "create_game_db_context_if_enabled",
+    "database_write",
     "delete_last_move",
     "reactivate_game_for_resume",
     "update_game_result",

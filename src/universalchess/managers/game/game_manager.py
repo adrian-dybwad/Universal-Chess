@@ -36,9 +36,9 @@ from universalchess.managers.events import (
     EVENT_WHITE_TURN,
 )
 from universalchess.players.base import PlayerType
-from universalchess.services import get_chess_clock_service
+from universalchess.services import ChessClockService, get_chess_clock_service
 from universalchess.services.analysis import get_analysis_service
-from universalchess.services.game_broadcast import set_pending_move
+from universalchess.services.game_broadcast import set_current_game_id, set_pending_move
 from universalchess.services.pgn_time import pgn_time_control_tag
 from universalchess.state import get_chess_game
 from universalchess.state.chess_game import ChessGameState
@@ -51,6 +51,7 @@ from .database import (
     clear_game_result,
     close_game_db_context,
     create_game_db_context_if_enabled,
+    database_write,
     delete_last_move,
     update_game_result,
 )
@@ -106,12 +107,21 @@ class GameManager:
     _resyncing_physical_board = False
     _board_guidance_count = 0
 
-    def __init__(self, save_to_database: bool = True):
+    def __init__(
+        self,
+        save_to_database: bool = True,
+        *,
+        task_worker: GameTaskWorker | None = None,
+        clock_service: ChessClockService | None = None,
+    ):
         """Initialize GameManager.
 
         Args:
             save_to_database: If True, game moves are saved to the database.
                              If False, database operations are disabled (for position games).
+            task_worker: Runs post-move work in order. Defaults to a
+                GameTaskWorker thread; it is started here either way.
+            clock_service: The game clock. Defaults to the process-wide service.
 
         """
         # Game state - holds the authoritative chess.Board
@@ -216,7 +226,9 @@ class GameManager:
 
         # Clock service for time management
         # Used to get/set clock times (for database storage and Lichess sync)
-        self._clock_service = get_chess_clock_service()
+        self._clock_service = (
+            clock_service if clock_service is not None else get_chess_clock_service()
+        )
         # One live-clock write is enough in flight: the task reads the clock
         # when it runs, so a tick per second does not queue a write per second.
         self._live_clock_persist_pending = False
@@ -248,7 +260,9 @@ class GameManager:
 
         # Async task queue for post-move operations
         # Ensures all I/O operations (board serial, database, callbacks) execute in order
-        self._task_worker = GameTaskWorker(stop_event=self._stop_event)
+        self._task_worker = (
+            task_worker if task_worker is not None else GameTaskWorker(stop_event=self._stop_event)
+        )
         self._task_worker.start()
         log.debug("[GameManager] Task worker started")
 
@@ -317,31 +331,14 @@ class GameManager:
         if self._player_manager and not self._game_state.is_game_over:
             self._player_manager.request_move(self.chess_board)
 
-    def _pgn_time_control(self) -> str | None:
-        """The active control in PGN TimeControl format, or None if unavailable.
+    def _pgn_time_control(self) -> str:
+        """The active control in PGN TimeControl format.
 
         Stored on the game record when the game is created so the exporter can
         emit [TimeControl] and can tell an untimed game (clock columns hold 0)
         from a game where both players flagged.
         """
-        try:
-            return pgn_time_control_tag(self._clock_service.time_control)
-        except Exception as e:
-            log.debug(f"[GameManager._pgn_time_control] Error reading time control: {e}")
-            return None
-
-    def _get_clock_times_for_db(self) -> tuple:
-        """Get clock times for database storage.
-
-        Returns:
-            Tuple of (white_seconds, black_seconds), or (None, None) if unavailable
-
-        """
-        try:
-            return self._clock_service.get_times()
-        except Exception as e:
-            log.debug(f"[GameManager._get_clock_times_for_db] Error getting clock times: {e}")
-            return (None, None)
+        return pgn_time_control_tag(self._clock_service.time_control)
 
     def persist_live_clocks(self) -> None:
         """Save the clock's current remainders for the game in progress.
@@ -364,14 +361,11 @@ class GameManager:
 
         def write() -> None:
             try:
-                white_seconds, black_seconds = self._clock_service.get_times()
-                update_live_clocks(self.database_session, game_db_id, white_seconds, black_seconds)
-            except Exception as e:
-                log.debug(f"[GameManager.persist_live_clocks] {e}")
-                try:
-                    self.database_session.rollback()
-                except Exception:  # noqa: S110  # nosec - the write error is already logged
-                    pass
+                with database_write(self.database_session, "Saving the live clocks"):
+                    white_seconds, black_seconds = self._clock_service.get_times()
+                    update_live_clocks(
+                        self.database_session, game_db_id, white_seconds, black_seconds
+                    )
             finally:
                 self._live_clock_persist_pending = False
 
@@ -395,14 +389,8 @@ class GameManager:
         game_db_id = self.game_db_id
 
         def write():
-            try:
+            with database_write(self.database_session, "Saving a move's analysis"):
                 update_move_analysis(self.database_session, game_db_id=game_db_id, result=result)
-            except Exception as e:
-                log.error(f"[GameManager] Failed to persist analysis for a move: {e}")
-                try:
-                    self.database_session.rollback()
-                except Exception:  # noqa: S110  # nosec - best-effort rollback; the original error is logged
-                    pass
 
         self._task_worker.submit(write)
 
@@ -411,11 +399,10 @@ class GameManager:
         # Only update database if game has been properly initialized
         # This prevents database operations with invalid game ID (game_db_id = -1) before _reset_game() is called
         if self.database_session is not None and self.game_db_id >= 0:
-            try:
+            with database_write(self.database_session, f"{context}: saving the game result"):
                 updated = update_game_result(
                     self.database_session, self.game_db_id, result_string, termination
                 )
-                self.cached_result = result_string  # Cache for thread-safe access
                 if updated:
                     log.info(
                         f"[GameManager.{context}] Updated game result in database: "
@@ -426,18 +413,12 @@ class GameManager:
                         f"[GameManager.{context}] Game with id {self.game_db_id} not found in database. "
                         f"Result: {result_string}, termination: {termination}"
                     )
-            except Exception as e:
-                log.error(f"[GameManager.{context}] Error updating game result in database: {e}")
-                self.cached_result = result_string
-        elif self.database_session is not None and self.game_db_id < 0:
+        elif self.database_session is not None:
             log.warning(
                 f"[GameManager.{context}] Skipping database update: game not initialized (game_db_id={self.game_db_id}). Result: {result_string}, termination: {termination}"
             )
-            # Cache the result even if database update is skipped
-            self.cached_result = result_string
-        else:
-            # No database session, just cache the result
-            self.cached_result = result_string
+        # Cached for thread-safe access, whether or not the database took it.
+        self.cached_result = result_string
 
         # Notify game over observers via state (sets result and notifies)
         self._game_state.set_result(result_string, termination)
@@ -467,12 +448,7 @@ class GameManager:
         game) is broadcast as None.
         """
         self._game_db_id = value
-        try:
-            from universalchess.services.game_broadcast import set_current_game_id
-
-            set_current_game_id(value if value is not None and value >= 0 else None)
-        except Exception as e:  # broadcast is best-effort; never break game flow
-            log.debug(f"[GameManager] Could not mirror game_db_id to broadcast: {e}")
+        set_current_game_id(value if value is not None and value >= 0 else None)
 
     def _broadcast_game_state(self) -> None:
         """Broadcast current game state to web clients.
@@ -480,13 +456,9 @@ class GameManager:
         Called after game end events (resignation, draw, flag) to ensure
         the web frontend is notified of the game over status.
         """
-        try:
-            from universalchess.services.chess_game import get_chess_game_service
+        from universalchess.services.chess_game import get_chess_game_service
 
-            service = get_chess_game_service()
-            service.broadcast_state()
-        except Exception as e:
-            log.debug(f"[GameManager._broadcast_game_state] Error broadcasting: {e}")
+        get_chess_game_service().broadcast_state()
 
     def _check_takeback(self) -> bool:
         """Check if a takeback is in progress by comparing board states.
@@ -511,27 +483,12 @@ class GameManager:
             )
             return False
 
-        # Get expected previous state from logical chess board (the authority)
-        # Use a copy to avoid modifying the actual board during check
-        previous_state = None
-        try:
-            board_copy = self.chess_board.copy()
-            board_copy.pop()
-            previous_state = self._chess_board_to_state(board_copy)
-            log.debug(
-                "[GameManager._check_takeback] Reconstructed previous state from logical chess board copy"
-            )
-        except Exception as e:
-            log.error(
-                f"[GameManager._check_takeback] Failed to reconstruct previous state from chess board: {e}"
-            )
-            return False
-
-        if previous_state is None or len(previous_state) != BOARD_SIZE:
-            log.warning(
-                "[GameManager._check_takeback] Cannot check takeback: previous board state is invalid"
-            )
-            return False
+        # Get expected previous state from logical chess board (the authority).
+        # A copy, so the check does not modify the game; the move stack is not
+        # empty (checked above), so the pop has a move to undo.
+        board_copy = self.chess_board.copy()
+        board_copy.pop()
+        previous_state = self._chess_board_to_state(board_copy)
 
         # Check if current board state matches previous state
         if ChessGameState.states_match(current_state, previous_state):
@@ -571,11 +528,9 @@ class GameManager:
         # wrongly reappear as finished (see clear_game_result). cached_result
         # is cleared to match the now-live game state.
         if self.database_session is not None:
-            try:
+            with database_write(self.database_session, "Taking back the last move"):
                 delete_last_move(self.database_session)
                 clear_game_result(self.database_session, self.game_db_id)
-            except Exception as e:
-                log.error(f"[GameManager._pop_one_takeback] Error deleting last move: {e}")
         self.cached_result = None
 
         self._game_state.pop_move()
@@ -942,99 +897,90 @@ class GameManager:
         web_play = self._web_move_mode
 
         def execute_tasks():
-            try:
-                # 1. Database operations
-                if self.database_session is not None:
-                    try:
-                        white_clock, black_clock = self._get_clock_times_for_db()
-                        # Normally None: the search for this position is still
-                        # running and will backfill the row when it finishes.
-                        # Only already-completed analysis is written inline, for
-                        # the case where the search won the race against this
-                        # task.
-                        analysis = get_analysis_service().get_position_analysis(fen_after_move)
-                        new_game_db_id, _committed = persist_move_and_maybe_create_game(
-                            session=self.database_session,
-                            is_first_move=is_first_move,
-                            current_game_db_id=self.game_db_id,
-                            source_file=self.source_file,
-                            game_info=self.game_info,
-                            fen_before_move=fen_before_move,
-                            move_uci=move_uci,
-                            fen_after_move=fen_after_move,
-                            white_clock=white_clock,
-                            black_clock=black_clock,
-                            move_duration_ms=move_duration_ms,
-                            time_control=self._pgn_time_control(),
-                            analysis=analysis,
-                            chess960=self._game_state.chess960,
-                            web_play=web_play,
-                        )
-                        self.game_db_id = new_game_db_id
-                    except Exception as db_error:
-                        log.error(f"[GameManager.async] Database error: {db_error}")
-                        try:
-                            self.database_session.rollback()
-                        except Exception:  # noqa: S110  # nosec - best-effort rollback in an error path; the original DB error is already logged
-                            pass
-
-                # Note: _game_state.push_move() in _execute_move already notified observers
-
-                # 3. Move callback (updates display, forwards to emulators)
-                if self.move_callback is not None:
-                    try:
-                        self.move_callback(move_uci)
-                    except Exception as e:
-                        log.error(f"[GameManager.async] Error in move callback: {e}")
-
-                # Check/threat detection is now automatic via ChessGameState observers
-                # when push_move is called - no explicit call needed here
-
-                # 4. Physical board validation (low priority - yields to polling)
-                # Uses low-priority queue so validation doesn't delay piece event detection.
-                # If the queue is busy with polling, validation is skipped - which is fine
-                # since the chess engine already validates moves logically.
-                #
-                # Skip while a castling rook-follow is pending: the king's two-square
-                # move is applied but the rook has not yet been physically moved, so the
-                # physical board legitimately lags the logical board. field_events handles
-                # that follow-up; validating here would spuriously enter correction mode.
-                #
-                # Also skip in web-move mode: a move played from the web leaves the
-                # physical pieces where they are on purpose, so validating the board
-                # would always mismatch and enter correction mode. The next physical
-                # piece event disarms web-move mode (see receive_field) and restores
-                # normal validation.
-                #
-                # Skip while a remote chess app is connected: that app owns the
-                # live game, and a lagged occupancy scan would enter correction
-                # after every accepted move.
-                if (
-                    self.move_state.castling_rook_pending is None
-                    and not self._web_move_mode
-                    and not self._remote_app_session
-                ):
-                    validate_physical_board_after_move(
-                        board_module=board,
+            # 1. Database operations
+            if self.database_session is not None:
+                with database_write(self.database_session, "Saving the move"):
+                    white_clock, black_clock = self._clock_service.get_times()
+                    # Normally None: the search for this position is still
+                    # running and will backfill the row when it finishes.
+                    # Only already-completed analysis is written inline, for
+                    # the case where the search won the race against this
+                    # task.
+                    analysis = get_analysis_service().get_position_analysis(fen_after_move)
+                    new_game_db_id, _committed = persist_move_and_maybe_create_game(
+                        session=self.database_session,
+                        is_first_move=is_first_move,
+                        current_game_db_id=self.game_db_id,
+                        source_file=self.source_file,
+                        game_info=self.game_info,
+                        fen_before_move=fen_before_move,
                         move_uci=move_uci,
-                        chess_board=self.chess_board,
-                        chess_board_to_state_fn=self._chess_board_to_state,
-                        enter_correction_mode_fn=self._enter_correction_mode,
-                        provide_correction_guidance_fn=self._provide_correction_guidance,
+                        fen_after_move=fen_after_move,
+                        white_clock=white_clock,
+                        black_clock=black_clock,
+                        move_duration_ms=move_duration_ms,
+                        time_control=self._pgn_time_control(),
+                        analysis=analysis,
+                        chess960=self._game_state.chess960,
+                        web_play=web_play,
                     )
+                    self.game_db_id = new_game_db_id
 
-                # 5. Game end handling
-                if game_ended:
-                    handle_game_end(
-                        board_module=board,
-                        result_string=result_string,
-                        termination=termination,
-                        update_game_result_fn=self._update_game_result,
-                        context="_execute_move",
-                    )
+            # Note: _game_state.push_move() in _execute_move already notified observers
 
-            except Exception as e:
-                log.error(f"[GameManager.async] Unexpected error in post-move tasks: {e}")
+            # 3. Move callback (updates display, forwards to emulators)
+            if self.move_callback is not None:
+                try:
+                    self.move_callback(move_uci)
+                except Exception:
+                    # Application code: the board check and game end below still run.
+                    log.exception("[GameManager.async] Error in move callback")
+
+            # Check/threat detection is now automatic via ChessGameState observers
+            # when push_move is called - no explicit call needed here
+
+            # 4. Physical board validation (low priority - yields to polling)
+            # Uses low-priority queue so validation doesn't delay piece event detection.
+            # If the queue is busy with polling, validation is skipped - which is fine
+            # since the chess engine already validates moves logically.
+            #
+            # Skip while a castling rook-follow is pending: the king's two-square
+            # move is applied but the rook has not yet been physically moved, so the
+            # physical board legitimately lags the logical board. field_events handles
+            # that follow-up; validating here would spuriously enter correction mode.
+            #
+            # Also skip in web-move mode: a move played from the web leaves the
+            # physical pieces where they are on purpose, so validating the board
+            # would always mismatch and enter correction mode. The next physical
+            # piece event disarms web-move mode (see receive_field) and restores
+            # normal validation.
+            #
+            # Skip while a remote chess app is connected: that app owns the
+            # live game, and a lagged occupancy scan would enter correction
+            # after every accepted move.
+            if (
+                self.move_state.castling_rook_pending is None
+                and not self._web_move_mode
+                and not self._remote_app_session
+            ):
+                validate_physical_board_after_move(
+                    board_module=board,
+                    move_uci=move_uci,
+                    chess_board=self.chess_board,
+                    chess_board_to_state_fn=self._chess_board_to_state,
+                    enter_correction_mode_fn=self._enter_correction_mode,
+                    provide_correction_guidance_fn=self._provide_correction_guidance,
+                )
+
+            # 5. Game end handling
+            if game_ended:
+                handle_game_end(
+                    board_module=board,
+                    result_string=result_string,
+                    termination=termination,
+                    update_game_result_fn=self._update_game_result,
+                    context="_execute_move",
+                )
 
         # Add task to queue - worker thread will execute in order
         self._task_worker.submit(execute_tasks)
@@ -1449,7 +1395,9 @@ class GameManager:
         self._resyncing_physical_board = False
         try:
             board.ledsOff()
-        except Exception as e:
+        except OSError as e:
+            # The session flag is already switched; stopping here would leave
+            # the clock as it was for the other side of the session.
             log.debug(f"[GameManager.set_remote_app_session] ledsOff failed: {e}")
 
         self._clock_service.set_kept_by_app(active)
@@ -1457,24 +1405,19 @@ class GameManager:
             if self.correction_mode.is_active:
                 self.correction_mode.exit()
                 self.move_state.reset()
-            try:
-                self._clock_service.pause()
-            except Exception as e:
-                log.debug(f"[GameManager.set_remote_app_session] clock pause failed: {e}")
+            self._clock_service.pause()
         else:
             self._clock_service.sync_move_counters_to_position()
-            try:
-                if not self._game_state.is_game_over and self._clock_service.timed_mode:
-                    self._clock_service.resume()
-            except Exception as e:
-                log.debug(f"[GameManager.set_remote_app_session] clock resume failed: {e}")
+            if not self._game_state.is_game_over and self._clock_service.timed_mode:
+                self._clock_service.resume()
             self._align_physical_board_after_app_authority(reason="app disconnect")
 
         if self.on_remote_app_session is not None:
             try:
                 self.on_remote_app_session(active)
-            except Exception as e:
-                log.error(f"[GameManager.set_remote_app_session] on_remote_app_session: {e}")
+            except Exception:
+                # Application code: the session has switched whatever it does.
+                log.exception("[GameManager.set_remote_app_session] on_remote_app_session failed")
 
         log.info(f"[GameManager] remote_app_session = {active}")
 
@@ -1596,8 +1539,9 @@ class GameManager:
         for piece_event, field in events:
             try:
                 self.on_web_piece_event(piece_event, field)
-            except Exception as e:
-                log.error(f"[GameManager._play_on_web_board] on_web_piece_event: {e}")
+            except Exception:
+                # Application code: the rest of the move's events still go out.
+                log.exception("[GameManager._play_on_web_board] on_web_piece_event failed")
 
     def indicate_app_move(self, lit_squares: Iterable[int]) -> None:
         """Act on the squares a connected app lit for its move.
@@ -1828,17 +1772,10 @@ class GameManager:
             self._provide_correction_guidance(physical, expected)
             return
 
-        try:
-            log.debug(
-                f"[GameManager._on_pending_move] Calling ledFromTo({move.from_square}, {move.to_square})"
-            )
-            self.led.from_to(move.from_square, move.to_square, repeat=0)
-            log.debug("[GameManager._on_pending_move] ledFromTo completed")
-        except Exception as e:
-            log.error(f"[GameManager._on_pending_move] Error calling ledFromTo: {e}")
-            import traceback
-
-            traceback.print_exc()
+        log.debug(
+            f"[GameManager._on_pending_move] Calling ledFromTo({move.from_square}, {move.to_square})"
+        )
+        self.led.from_to(move.from_square, move.to_square, repeat=0)
 
     def _begin_engine_move_clock_handoff(self) -> None:
         """Start the engine-move clock hand-off for a pending local-engine move.
@@ -1981,7 +1918,7 @@ class GameManager:
         """
         if self.database_session is None or self.game_db_id < 0:
             return False
-        try:
+        with database_write(self.database_session, "Marking the game abandoned"):
             models = _get_models()
             previous_game = (
                 self.database_session.query(models.Game)
@@ -1996,10 +1933,6 @@ class GameManager:
                 )
                 self.game_db_id = -1
                 return True
-        except Exception as abandon_error:
-            log.warning(
-                f"[GameManager.abandon_current_game] Error marking game as abandoned: {abandon_error}"
-            )
         return False
 
     def _reset_game(self):
@@ -2010,94 +1943,71 @@ class GameManager:
         must be cleaned up. A new game will be created in the database only when
         the first move is made.
         """
-        try:
-            log.warning(
-                "[GameManager._reset_game] Starting position detected - abandoning current game and cleaning up state"
-            )
+        log.warning(
+            "[GameManager._reset_game] Starting position detected - abandoning current game and cleaning up state"
+        )
 
-            # Step 1: Exit correction mode if active (clean up any correction state)
-            if self.correction_mode.is_active:
-                log.info("[GameManager._reset_game] Exiting correction mode before reset")
-                self._exit_correction_mode(resume_play=False)
+        # Step 1: Exit correction mode if active (clean up any correction state)
+        if self.correction_mode.is_active:
+            log.info("[GameManager._reset_game] Exiting correction mode before reset")
+            self._exit_correction_mode(resume_play=False)
 
-            # Step 2: Clean up any pending database transactions from previous game
-            if self.database_session is not None:
-                try:
-                    # Rollback any uncommitted transactions from the previous game
-                    # Check if there are any pending changes in the session
-                    if (
-                        self.database_session.dirty
-                        or self.database_session.new
-                        or self.database_session.deleted
-                    ):
-                        self.database_session.rollback()
-                        log.debug(
-                            "[GameManager._reset_game] Rolled back pending database transactions"
-                        )
-                except Exception as rollback_error:
-                    log.warning(
-                        f"[GameManager._reset_game] Error rolling back database transactions: {rollback_error}"
-                    )
+        # Step 2: Clean up any pending database transactions from previous game
+        if self.database_session is not None and (
+            self.database_session.dirty
+            or self.database_session.new
+            or self.database_session.deleted
+        ):
+            with database_write(
+                self.database_session, "Rolling back the previous game's pending changes"
+            ):
+                self.database_session.rollback()
+                log.debug("[GameManager._reset_game] Rolled back pending database transactions")
 
-            # Step 3: Mark previous game as abandoned if it was in progress
-            self.abandon_current_game()
+        # Step 3: Mark previous game as abandoned if it was in progress
+        self.abandon_current_game()
 
-            # Step 4: Reset all game state
-            self.move_state.reset()  # Clear move state (source square, legal moves, forced moves, etc.)
-            # Home-rank confirm starts a new local opening, except Chess960
-            # which must keep the generated array (occupancy cannot tell them
-            # apart). reset() would restore a leftover correspondence start_fen.
-            self._game_state.reset_after_physical_start()
-            self.cached_result = None  # Clear cached game result
+        # Step 4: Reset all game state
+        self.move_state.reset()  # Clear move state (source square, legal moves, forced moves, etc.)
+        # Home-rank confirm starts a new local opening, except Chess960
+        # which must keep the generated array (occupancy cannot tell them
+        # apart). reset() would restore a leftover correspondence start_fen.
+        self._game_state.reset_after_physical_start()
+        self.cached_result = None  # Clear cached game result
 
-            # Step 5: Reset UI state
-            self.is_showing_promotion = False  # Clear promotion state
-            self.is_in_menu = False  # Exit menu if open
+        # Step 5: Reset UI state
+        self.is_showing_promotion = False  # Clear promotion state
+        self.is_in_menu = False  # Exit menu if open
 
-            # Step 6: Clear all board LEDs and turn off any indicators
-            # Note: Clock is managed by DisplayManager, reset via EVENT_NEW_GAME callback
-            # Note: Alert clearing is handled automatically by ChessGameState.reset()
-            #       which notifies observers (AlertWidget hides itself)
-            self.led.off()
+        # Step 6: Clear all board LEDs and turn off any indicators
+        # Note: Clock is managed by DisplayManager, reset via EVENT_NEW_GAME callback
+        # Note: Alert clearing is handled automatically by ChessGameState.reset()
+        #       which notifies observers (AlertWidget hides itself)
+        self.led.off()
 
-            # Step 8: Reset game_db_id to -1 to indicate no active game in database
-            # New game will be created when first move is made
-            self.game_db_id = -1
-            log.info(
-                "[GameManager._reset_game] Reset game_db_id to -1 - new game will be created on first move"
-            )
+        # Step 8: Reset game_db_id to -1 to indicate no active game in database
+        # New game will be created when first move is made
+        self.game_db_id = -1
+        log.info(
+            "[GameManager._reset_game] Reset game_db_id to -1 - new game will be created on first move"
+        )
 
-            # Note: _game_state.reset() already notified observers
+        # Note: _game_state.reset() already notified observers
 
-            # Step 10: Notify callbacks of new game (but don't create DB entry yet)
-            # Note: Do NOT fire turn event here - clock should only start on first actual move.
-            # The turn event is fired when a move is made, not when game is reset.
-            if self.event_callback is not None:
-                self.event_callback(EVENT_NEW_GAME)
+        # Step 10: Notify callbacks of new game (but don't create DB entry yet)
+        # Note: Do NOT fire turn event here - clock should only start on first actual move.
+        # The turn event is fired when a move is made, not when game is reset.
+        if self.event_callback is not None:
+            self.event_callback(EVENT_NEW_GAME)
 
-            # Step 11: Audio/visual feedback for game abandonment
-            board.beep(board.SOUND_GENERAL, event_type="game_event")
-            time.sleep(0.3)
-            board.beep(board.SOUND_GENERAL, event_type="game_event")
+        # Step 11: Audio/visual feedback for game abandonment
+        board.beep(board.SOUND_GENERAL, event_type="game_event")
+        time.sleep(0.3)
+        board.beep(board.SOUND_GENERAL, event_type="game_event")
 
-            log.info(
-                "[GameManager._reset_game] Game abandoned and reset complete - ready for new game (will be created on first move)"
-            )
-        except Exception as e:
-            log.error(f"[GameManager._reset_game] Error resetting game: {e}")
-            import traceback
-
-            traceback.print_exc()
-            # Try to ensure at least basic cleanup happens even on error
-            try:
-                self.move_state.reset()
-                self._game_state.reset_after_physical_start()
-                self.game_db_id = -1
-                self.led.off()
-                if self.correction_mode.is_active:
-                    self._exit_correction_mode(resume_play=False)
-            except Exception:  # noqa: S110  # nosec - best-effort cleanup on teardown; a secondary failure must not mask the original error
-                pass
+        log.info(
+            "[GameManager._reset_game] Game abandoned and reset complete - ready for new game (will be created on first move)"
+        )
 
     def _game_thread(self, event_callback, move_callback, key_callback, takeback_callback):
         """Main game thread that handles events."""
@@ -2205,16 +2115,13 @@ class GameManager:
                 that is counting; omitted leaves turn-derived ticking.
 
         """
-        try:
-            self._clock_service.set_times(white_seconds, black_seconds)
-            if ticking_color is not None:
-                self._clock_service.apply_remote_ticking(ticking_color)
-            if self._clock_service.timed_mode and not self._game_state.is_game_over:
-                self._clock_service.start()
-                if self.on_clock_started is not None:
-                    self.on_clock_started()
-        except Exception as e:
-            log.debug(f"[GameManager.set_clock] Error setting clock times: {e}")
+        self._clock_service.set_times(white_seconds, black_seconds)
+        if ticking_color is not None:
+            self._clock_service.apply_remote_ticking(ticking_color)
+        if self._clock_service.timed_mode and not self._game_state.is_game_over:
+            self._clock_service.start()
+            if self.on_clock_started is not None:
+                self.on_clock_started()
 
     def set_time_control(self, time_control) -> None:
         """Replace the local Game-menu control with the remote game's control.
@@ -2259,7 +2166,7 @@ class GameManager:
                 board.beep(board.SOUND_WRONG_MOVE, event_type="error")
                 return
         except ValueError as e:
-            log.error(
+            log.error(  # noqa: TRY400 - a malformed move from a player, not a defect
                 f"[GameManager.computer_move] Invalid move UCI format: {uci_move}. Error: {e}"
             )
             board.beep(board.SOUND_WRONG_MOVE, event_type="error")
@@ -2390,8 +2297,9 @@ class GameManager:
             return
         try:
             self._setup_display_handler(active, fen)
-        except Exception as e:
-            log.error(f"[GameManager] Error in setup display handler: {e}")
+        except Exception:
+            # UI code: a display failure must not reach the emulator tracking the setup.
+            log.exception("[GameManager] Error in setup display handler")
 
     def apply_setup_position(self, fen: str) -> None:
         """Adopt a position configured during setup mode as a fresh game.

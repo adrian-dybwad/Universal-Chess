@@ -3219,6 +3219,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     removed; the mismatch itself is still logged, and a request waiting for
     that packet still returns no answer.
 
+- **A game's failed database write was logged without its cause, and some left
+  the session unusable**: the game manager caught every exception around each
+  write and logged one line with no traceback.
+  - Saving a move, a move's analysis, the live clocks, the result, a takeback,
+    and an abandoned game now share one handler. It logs the failure with its
+    traceback and rolls the session back. The game goes on in every case, as a
+    game with no database does.
+  - A failed result save or takeback was not rolled back. When the database
+    itself had failed, the session stayed in the failed transaction and the
+    game's later writes failed with it. Marking a game abandoned was logged as
+    a warning with no rollback.
+  - A failed live-clock save was logged at debug. It is now an error, once per
+    clock tick while the database keeps failing.
+  - A failing move callback, remote-app session callback, web-board piece
+    listener, setup display handler, or background game task is logged with
+    its traceback. The game continues as before.
+  - A defect while setting the clock from a remote snapshot, reading the time
+    control, lighting a pending move, or resetting to the start position was
+    caught and logged at debug or as one line. It now raises to the caller.
+
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:
   - A NUL byte (``%00``) in Basic-auth credentials raised ``ValueError`` from the

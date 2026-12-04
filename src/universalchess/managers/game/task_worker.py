@@ -32,19 +32,18 @@ class GameTaskWorker:
         def worker():
             while not self._stop_event.is_set():
                 try:
-                    try:
-                        task = self._queue.get(timeout=0.1)
-                    except queue.Empty:  # noqa: S112 - the timeout is the idle poll that rechecks the stop event
-                        continue
+                    task = self._queue.get(timeout=0.1)
+                except queue.Empty:  # noqa: S112 - the timeout is the idle poll that rechecks the stop event
+                    continue
 
-                    try:
-                        task()
-                    except Exception as e:
-                        log.error(f"[GameTaskWorker] Error executing task: {e}")
-                    finally:
-                        self._queue.task_done()
-                except Exception as e:
-                    log.error(f"[GameTaskWorker] Unexpected error in worker loop: {e}")
+                try:
+                    task()
+                except Exception:
+                    # Each task is the boundary for what it calls: one move's
+                    # failing work must not stop every later move's.
+                    log.exception("[GameTaskWorker] Error executing task")
+                finally:
+                    self._queue.task_done()
 
         self._thread = threading.Thread(target=worker, daemon=True, name="GameManager-TaskWorker")
         self._thread.start()

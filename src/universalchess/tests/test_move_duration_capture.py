@@ -41,6 +41,7 @@ from universalchess.managers.game.game_manager import GameManager  # noqa: E402
 from universalchess.managers.game.move_persistence import (  # noqa: E402
     persist_move_and_maybe_create_game,
 )
+from universalchess.services import ChessClockService  # noqa: E402
 from universalchess.state.chess_game import ChessGameState, reset_chess_game  # noqa: E402
 from universalchess.tests.fake_clock import FakeMonotonic  # noqa: E402
 from universalchess.utils.led import LedCallbacks  # noqa: E402
@@ -230,11 +231,12 @@ def gm(monkeypatch):
 
     The database session is a sentinel: the persistence call is replaced with a
     recorder, so these tests isolate which duration reaches the row from the
-    (separately tested) SQL write. Analysis lookup and clock reads are stubbed
-    for the same reason.
+    (separately tested) SQL write. Analysis lookup is stubbed and the clock is a
+    fresh untimed service for the same reason.
     """
     reset_chess_game()
-    manager = GameManager(save_to_database=False)
+    clock_service = ChessClockService()
+    manager = GameManager(save_to_database=False, clock_service=clock_service)
     manager.set_led_callbacks(_noop_led())
     manager.database_session = object()
 
@@ -247,11 +249,11 @@ def gm(monkeypatch):
         "universalchess.managers.game.game_manager.get_analysis_service",
         lambda: type("S", (), {"get_position_analysis": staticmethod(lambda _fen: None)})(),
     )
-    monkeypatch.setattr(manager, "_get_clock_times_for_db", lambda: (None, None))
     manager.recorded = recorded
 
     yield manager
     manager._stop_event.set()
+    clock_service.stop()
 
 
 def _post_move(manager, move_uci="e2e4", is_first_move=False):
