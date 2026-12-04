@@ -465,14 +465,10 @@ class GameManager:
 
         After each piece placement, checks if the current board state matches
         the previous state (before the last move). If it matches, executes the takeback.
-        This handles all takeback scenarios regardless of piece placement order.
+        This handles all takeback scenarios regardless of piece placement order,
+        whenever ``_physical_takeback_allowed`` permits one.
         """
-        if self.takeback_callback is None:
-            return False
-
-        # Check if there are any moves to take back
-        if len(self.chess_board.move_stack) == 0:
-            log.debug("[GameManager._check_takeback] No moves to take back")
+        if not self._physical_takeback_allowed():
             return False
 
         # Get current physical board state
@@ -505,6 +501,22 @@ class GameManager:
             return True
 
         return False
+
+    def _physical_takeback_allowed(self) -> bool:
+        """Whether putting the pieces back to the previous position may undo a move.
+
+        Not when nothing listens for a takeback or there is no move to undo.
+        Not when a player cannot take back: Lichess does not accept a takeback
+        from an external board, so popping there left the board a ply behind
+        the server. Not while the pieces are being set up for a game that was
+        just loaded: setting up 1.e4 e5 2.Nf3 in order passes through the
+        position after 1.e4 e5, which is a step of the setup, not an undo.
+        """
+        if self.takeback_callback is None or len(self.chess_board.move_stack) == 0:
+            return False
+        if self._player_manager is not None and not self._player_manager.supports_takeback:
+            return False
+        return not (self.correction_mode.is_active and self.correction_mode.is_setup)
 
     def _pop_one_takeback(self) -> bool:
         """Undo the last move in game state, the database, and via takeback_callback.
@@ -615,7 +627,7 @@ class GameManager:
                 "[GameManager] Physical board unread; entering correction for "
                 f"{self.chess_board.fen()}"
             )
-            self._enter_correction_mode()
+            self._enter_correction_mode(is_setup=True)
             return applied
         if ChessGameState.states_match(current, expected_state):
             log.info("[GameManager] Physical board matches caught-up position")
@@ -626,9 +638,21 @@ class GameManager:
             "entering correction mode"
         )
         board.beep(board.SOUND_GENERAL, event_type="game_event")
-        self._enter_correction_mode()
-        self._provide_correction_guidance(current, expected_state)
+        self.guide_pieces_to_loaded_game(current, expected_state)
         return applied
+
+    def guide_pieces_to_loaded_game(
+        self, current_state: bytearray, expected_state: bytearray
+    ) -> None:
+        """Enter correction to set the pieces up for a game that was just loaded.
+
+        Used by resume, remote catch-up, and Positions when the pieces do not
+        already stand in the loaded position. The correction is marked as
+        setup, so no placement is read as a takeback until the pieces first
+        match the game (see ``_check_takeback``).
+        """
+        self._enter_correction_mode(is_setup=True)
+        self._provide_correction_guidance(current_state, expected_state)
 
     def takeback_to_ply(self, target_ply: int) -> int:
         """Undo every move after ``target_ply`` so that ply becomes the live tip.
@@ -668,7 +692,7 @@ class GameManager:
             log.debug("[GameManager.clear_pending_hint] Cleared pending hint")
             self._pending_hint_squares = None
 
-    def _enter_correction_mode(self):
+    def _enter_correction_mode(self, *, is_setup: bool = False):
         """Enter correction mode to guide user in fixing board state.
 
         Uses logical chess board state (self.chess_board) as the authority.
@@ -678,6 +702,9 @@ class GameManager:
         app played or accepted, so pieces that disagree with it are a move the
         app never made. While correcting, this manager's LEDs are live and the
         emulators hold the app's lights (``is_guiding_physical_board``).
+
+        ``is_setup`` marks guidance to a game that was just loaded (see
+        ``guide_pieces_to_loaded_game``).
         """
         expected_state = self._chess_board_to_state(self.chess_board)
 
@@ -687,7 +714,7 @@ class GameManager:
             )
             return
 
-        self.correction_mode.enter(expected_state)
+        self.correction_mode.enter(expected_state, is_setup=is_setup)
         self._board_guidance_count += 1
         log.warning(
             f"[GameManager._enter_correction_mode] Entered correction mode - physical board must match logical board (FEN: {self.chess_board.fen()})"

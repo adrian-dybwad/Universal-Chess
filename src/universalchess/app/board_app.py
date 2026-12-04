@@ -1479,8 +1479,7 @@ def _resume_game(game_data: dict) -> bool:
                 log.warning(
                     "[Resume] Physical board does not match resumed position, entering correction mode"
                 )
-                gm._enter_correction_mode()
-                gm._provide_correction_guidance(current_physical_state, expected_logical_state)
+                gm.guide_pieces_to_loaded_game(current_physical_state, expected_logical_state)
             else:
                 log.info("[Resume] Physical board matches resumed position")
                 continue_from_saved_position()
@@ -1725,8 +1724,7 @@ def _start_from_position(
                 if hint_from_sq is not None and hint_to_sq is not None:
                     gm.set_pending_hint(hint_from_sq, hint_to_sq)
 
-                gm._enter_correction_mode()
-                gm._provide_correction_guidance(current_physical_state, expected_logical_state)
+                gm.guide_pieces_to_loaded_game(current_physical_state, expected_logical_state)
             else:
                 log.info("[Positions] Physical board matches position")
                 board.beep(board.SOUND_GENERAL, event_type="game_event")

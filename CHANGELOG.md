@@ -3078,6 +3078,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   full-refreshed the panel instead of Accept, BACK opened abort/resign, and
   PLAY suspended. An in-game MenuManager overlay now receives those keys.
 
+- **Setting up a joined or resumed game took back its last move**: After
+  every piece placement the board took the last move back when the pieces
+  matched the position before it, including while it was guiding the pieces
+  into a game that had just loaded. Setting up 1.e4 e5 2.Nf3 one move at a
+  time passes through the position after 1.e4 e5, so the second to last
+  placement popped 2.Nf3 and the last one (g1 to f3) was then played as a
+  new move. In a Lichess game the board was left a ply behind the server,
+  and putting the opponent's last piece back mid-game undid that move the
+  same way, although Lichess does not accept a takeback from an external
+  board. Setup guidance after a resume, a Lichess catch-up, or a Positions
+  load now reads no placement as a takeback until the pieces first match
+  the game, and a physical takeback is taken only when both players
+  support one, so in a Lichess game putting a piece back asks for it to be
+  replaced. Taking a move back in a local game is unchanged.
+
 - **A Lichess seek is posted only from PLAY or New Game**: Starting the board
   with pieces on it, lifting a piece on the menu, connecting a BLE client, and
   resuming after a reboot all entered game mode with a Lichess slot and called

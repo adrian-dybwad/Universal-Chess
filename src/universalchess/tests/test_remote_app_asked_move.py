@@ -48,6 +48,7 @@ from universalchess.players.manager import PlayerManager
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import reset_chess_game
+from universalchess.tests.physical_pieces import PhysicalPieces, slide
 from universalchess.utils.led import LedCallbacks
 
 USER_MOVE = chess.Move.from_uci("e2e4")
@@ -76,24 +77,6 @@ def _chessnut_lights(move):
     return rows
 
 
-class _Pieces:
-    """Where the physical pieces stand; occupancy is what the board reports."""
-
-    def __init__(self):
-        self.board = chess.Board()
-
-    def occupancy(self):
-        return bytearray(1 if self.board.piece_at(sq) else 0 for sq in chess.SQUARES)
-
-
-def _slide(gm, pieces, move):
-    """Lift the piece on ``move.from_square`` and put it on ``move.to_square``."""
-    piece = pieces.board.remove_piece_at(move.from_square)
-    gm.receive_field(PIECE_LIFT, move.from_square, None)
-    pieces.board.set_piece_at(move.to_square, piece)
-    gm.receive_field(PIECE_PLACE, move.to_square, None)
-
-
 def _recording_led(calls):
     def record(name):
         return lambda *_a, **_k: calls.append(name)
@@ -113,7 +96,7 @@ def _recording_led(calls):
 
 @pytest.fixture
 def pieces():
-    return _Pieces()
+    return PhysicalPieces()
 
 
 @pytest.fixture
@@ -165,7 +148,7 @@ def king_castled(gm, pieces, app_seat):
     """The user has put the king on g1; UC has recorded e1g1, the rook is on h1."""
     gm._game_state.set_position(CASTLE_READY_FEN)
     pieces.board = chess.Board(CASTLE_READY_FEN)
-    _slide(gm, pieces, KING_CASTLES)
+    slide(gm, pieces, KING_CASTLES)
     assert gm.chess_board.move_stack == [KING_CASTLES]
     return app_seat
 
@@ -173,7 +156,7 @@ def king_castled(gm, pieces, app_seat):
 @pytest.fixture
 def app_to_move(gm, pieces, app_seat):
     """The user has played e2e4 on the board, so it is the app's turn."""
-    _slide(gm, pieces, USER_MOVE)
+    slide(gm, pieces, USER_MOVE)
     assert gm.chess_board.move_stack == [USER_MOVE]
     return app_seat
 
@@ -186,7 +169,7 @@ def test_the_users_own_legal_move_is_followed(gm, pieces):
     must record it or the two games part at the first ply.
     Regression: move_stack is empty, or correction is active.
     """
-    _slide(gm, pieces, USER_MOVE)
+    slide(gm, pieces, USER_MOVE)
 
     assert gm.chess_board.move_stack == [USER_MOVE]
     assert gm.correction_mode.is_active is False
@@ -212,7 +195,7 @@ def test_transcribing_the_asked_move_plays_it(gm, pieces, app_to_move):
     """
     gm.indicate_app_move(_lit(APP_ASKED_MOVE))
 
-    _slide(gm, pieces, APP_ASKED_MOVE)
+    slide(gm, pieces, APP_ASKED_MOVE)
 
     assert gm.chess_board.move_stack == [USER_MOVE, APP_ASKED_MOVE]
     assert app_to_move.pending_move is None
@@ -230,7 +213,7 @@ def test_a_move_one_square_short_of_the_asked_move_enters_correction(gm, pieces,
     gm.indicate_app_move(_lit(APP_ASKED_MOVE))
     led_calls.clear()
 
-    _slide(gm, pieces, ONE_SQUARE_SHORT)
+    slide(gm, pieces, ONE_SQUARE_SHORT)
 
     assert gm.chess_board.move_stack == [USER_MOVE]
     assert gm.correction_mode.is_active is True
@@ -246,14 +229,14 @@ def test_after_correction_the_asked_move_is_still_the_one_played(gm, pieces, led
     is back, the last LED write is not "off", or c7c5 is not played after.
     """
     gm.indicate_app_move(_lit(APP_ASKED_MOVE))
-    _slide(gm, pieces, ONE_SQUARE_SHORT)
+    slide(gm, pieces, ONE_SQUARE_SHORT)
 
-    _slide(gm, pieces, chess.Move(chess.C6, chess.C7))
+    slide(gm, pieces, chess.Move(chess.C6, chess.C7))
 
     assert gm.correction_mode.is_active is False
     assert led_calls[-1] == "off"
 
-    _slide(gm, pieces, APP_ASKED_MOVE)
+    slide(gm, pieces, APP_ASKED_MOVE)
 
     assert gm.chess_board.move_stack == [USER_MOVE, APP_ASKED_MOVE]
 
@@ -264,7 +247,7 @@ def test_moving_for_the_app_before_it_lights_a_move_enters_correction(gm, pieces
 
     Regression: d7d5 appears in move_stack, or correction stays inactive.
     """
-    _slide(gm, pieces, chess.Move.from_uci("d7d5"))
+    slide(gm, pieces, chess.Move.from_uci("d7d5"))
 
     assert gm.chess_board.move_stack == [USER_MOVE]
     assert gm.correction_mode.is_active is True
@@ -330,7 +313,7 @@ def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces):
     from_square, to_square = APP_PROMOTION_SQUARES
 
     gm.indicate_app_move({from_square, to_square})
-    _slide(gm, pieces, chess.Move(from_square, to_square))
+    slide(gm, pieces, chess.Move(from_square, to_square))
 
     expected = chess.Move(from_square, to_square, promotion=chess.KNIGHT)
     assert asked == [False]
@@ -349,7 +332,7 @@ def test_placing_the_castles_rook_after_the_app_replied_ends_correction(gm, piec
     gm.indicate_app_move(_lit(REPLY_TO_CASTLE))
     assert gm.correction_mode.is_active is True
 
-    _slide(gm, pieces, CASTLING_ROOK)
+    slide(gm, pieces, CASTLING_ROOK)
 
     assert gm.correction_mode.is_active is False
     assert gm.chess_board.move_stack == [KING_CASTLES]
