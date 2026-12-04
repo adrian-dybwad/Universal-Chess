@@ -880,6 +880,8 @@ def test_failed_upload_save_is_recorded_with_the_os_error(
     How the regression manifests: the log holds no error record, so the
     ENOSPC-message assertion fails even though the client still gets its 500.
     """
+    # The 500 comes from the app's error handler, which testing mode bypasses.
+    monkeypatch.setitem(webapp.app.config, "PROPAGATE_EXCEPTIONS", False)
     monkeypatch.setattr("universalchess.paths.TMP_DIR", str(tmp_path))
     started = []
     monkeypatch.setattr(webapp, "_start_centaur_import", lambda path: started.append(path))

@@ -3136,6 +3136,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   from the game settings without running the board's settings migrations, so
   listing the lobby never writes ``centaur.ini``.
 
+- **A malformed request to the web API was answered as a server error**: 85
+  API routes each wrapped their whole body in ``except Exception`` and returned
+  HTTP 500. That also caught the errors Flask raises for a bad request, so a
+  body that was not JSON sent to ``/api/settings`` got 500 instead of 415
+  Unsupported Media Type. The same handlers turned a programming error in a
+  route into a 500 response even under the test suite, where Flask otherwise
+  raises it into the failing test. Routes no longer catch
+  ``Exception``. Flask logs any unexpected error at error level with its
+  traceback and the request path, and one application-wide handler answers
+  ``/api/`` paths with the same generic JSON 500, so no exception text reaches
+  the browser.
+
 - **Rated could not be reached without a Lichess player slot**: Rated has always
   been stored once for the board (``game.lichess_rated``) but was drawn as a row
   on the player card, shown only while that slot was set to Lichess. Seek New

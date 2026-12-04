@@ -133,6 +133,8 @@ def test_post_apply_does_not_leak_helper_stderr(client, monkeypatch):
 
     Why: CWE-209. Failure: the body contains the RuntimeError text.
     """
+    # The 500 comes from the app's error handler, which testing mode bypasses.
+    monkeypatch.setitem(webapp.app.config, "PROPAGATE_EXCEPTIONS", False)
     monkeypatch.setattr(
         "universalchess.services.os_upgrade_service.start_apply",
         MagicMock(side_effect=RuntimeError("sudo: a password is required")),

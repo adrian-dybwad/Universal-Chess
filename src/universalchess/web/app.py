@@ -62,7 +62,7 @@ from flask import (
 from PIL import Image, ImageDraw, UnidentifiedImageError
 from sqlalchemy import delete, select
 from sqlalchemy.orm import sessionmaker
-from werkzeug.exceptions import NotFound
+from werkzeug.exceptions import InternalServerError, NotFound
 from werkzeug.utils import secure_filename
 
 from universalchess.board import display_settings
@@ -517,15 +517,20 @@ ENGINES_DIR = "/opt/universalchess/engines"
 WEBDAV_BASE_PATH = str(pathlib.Path.home())
 
 
-def _internal_error(exception):
-    """Build a generic 500 JSON error response and log the real exception.
+@app.errorhandler(InternalServerError)
+def api_internal_server_error(error: InternalServerError):
+    """Answer an unhandled error in an ``/api/`` route with a fixed JSON 500.
 
-    Prevents leaking internal details (file paths, DB errors, stack traces) to
-    the client while preserving them server-side for debugging. Every catch-all
-    ``except Exception`` handler should use this instead of ``str(e)``.
+    Routes do not catch ``Exception`` themselves. Flask logs the traceback of an
+    unhandled error on ``app.logger`` with the request path before calling this,
+    and the client gets a body with no exception text (CWE-209). A route-wide
+    ``except Exception`` also caught werkzeug's ``HTTPException`` -- turning a
+    client's 415 into a 500 -- and under testing mode hid programming errors as
+    responses a failure-path test accepted. Other paths keep Flask's HTML page.
     """
-    app.logger.exception("Internal error: %s", exception)
-    return jsonify({"success": False, "error": "Internal server error"}), 500
+    if request.path.startswith("/api/"):
+        return jsonify({"success": False, "error": "Internal server error"}), 500
+    return error
 
 
 def verify_webdav_authentication():
@@ -2504,22 +2509,19 @@ def api_board_key():
 
     Body: {"key": "BACK"|"TICK"|"UP"|"DOWN"|"HELP"|"PLAY", "long_press": bool}
     """
-    try:
-        body = request.get_json(silent=True) or {}
-        key = (body.get("key") or "").strip().upper()
-        if key not in _REMOTE_KEYS:
-            return jsonify({"success": False, "error": "Unknown key"}), 400
-        long_press = bool(body.get("long_press"))
+    body = request.get_json(silent=True) or {}
+    key = (body.get("key") or "").strip().upper()
+    if key not in _REMOTE_KEYS:
+        return jsonify({"success": False, "error": "Unknown key"}), 400
+    long_press = bool(body.get("long_press"))
 
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("key_press", {"key": key, "long_press": long_press})
-        if sent:
-            action = "Long-pressed" if long_press else "Pressed"
-            return jsonify({"success": True, "message": f"{action} {key}"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("key_press", {"key": key, "long_press": long_press})
+    if sent:
+        action = "Long-pressed" if long_press else "Pressed"
+        return jsonify({"success": True, "message": f"{action} {key}"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/board/move", methods=["POST"])
@@ -2536,20 +2538,17 @@ def api_board_move():
 
     Body: {"move": "e2e4"}  (5-char promotion form like "e7e8q" is accepted)
     """
-    try:
-        body = request.get_json(silent=True) or {}
-        uci = (body.get("move") or "").strip().lower()
-        if not _UCI_MOVE_RE.match(uci):
-            return jsonify({"success": False, "error": "Invalid move"}), 400
+    body = request.get_json(silent=True) or {}
+    uci = (body.get("move") or "").strip().lower()
+    if not _UCI_MOVE_RE.match(uci):
+        return jsonify({"success": False, "error": "Invalid move"}), 400
 
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("make_move", {"uci": uci})
-        if sent:
-            return jsonify({"success": True, "message": f"Played {uci}"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("make_move", {"uci": uci})
+    if sent:
+        return jsonify({"success": True, "message": f"Played {uci}"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 def fenToImage(fen):
@@ -2877,26 +2876,20 @@ def save_all_settings(settings_dict, *, broadcast: bool = True):
 @app.route("/api/settings", methods=["GET"])
 def api_get_settings():
     """Get all settings from centaur.ini as JSON."""
-    try:
-        settings = get_all_settings()
-        return jsonify(settings)
-    except Exception as e:
-        return _internal_error(e)
+    settings = get_all_settings()
+    return jsonify(settings)
 
 
 @app.route("/api/settings", methods=["POST"])
 @requires_auth
 def api_save_settings():
     """Save settings to centaur.ini from JSON body. Requires authentication."""
-    try:
-        settings = request.get_json()
-        if not settings:
-            return jsonify({"success": False, "error": "No settings provided"}), 400
+    settings = request.get_json()
+    if not settings:
+        return jsonify({"success": False, "error": "No settings provided"}), 400
 
-        save_all_settings(settings)
-        return jsonify({"success": True})
-    except Exception as e:
-        return _internal_error(e)
+    save_all_settings(settings)
+    return jsonify({"success": True})
 
 
 @app.route("/api/settings/apply", methods=["POST"])
@@ -2913,22 +2906,19 @@ def api_apply_settings():
     which binds the DB engine at process start) are NOT picked up by a hot reload
     and still require a manual service restart.
     """
-    try:
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        notified = notify_main_process_settings_changed()
-        if notified:
-            return jsonify({"success": True, "message": "Settings reloaded"})
-        # The main process may not be running (e.g. board service stopped); the
-        # settings are still persisted and will load on next start.
-        return jsonify(
-            {
-                "success": True,
-                "message": "Settings saved; board not running to reload",
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    notified = notify_main_process_settings_changed()
+    if notified:
+        return jsonify({"success": True, "message": "Settings reloaded"})
+    # The main process may not be running (e.g. board service stopped); the
+    # settings are still persisted and will load on next start.
+    return jsonify(
+        {
+            "success": True,
+            "message": "Settings saved; board not running to reload",
+        }
+    )
 
 
 def _read_coach_config():
@@ -3431,13 +3421,10 @@ def api_lichess_start():
         "challenge_id": join["challenge_id"],
         "challenge_direction": join["challenge_direction"],
     }
-    try:
-        sent = send_board_command("lichess_start", params)
-        if sent:
-            return jsonify({"success": True, "message": "Lichess game requested"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("lichess_start", params)
+    if sent:
+        return jsonify({"success": True, "message": "Lichess game requested"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 def _broadcast_settings_changed():
@@ -3647,35 +3634,31 @@ def api_get_menu_schema():
     tree, and only the System tab's selector needs it (GET /api/system/timezones).
     The board menu keeps its curated ``timezones_common`` set in the catalog.
     """
-    try:
-        from universalchess.menus.catalog import get_localized_catalog
-        from universalchess.menus.time_control_presets import preset_options
-        from universalchess.services.language_service import get_language
+    from universalchess.menus.catalog import get_localized_catalog
+    from universalchess.menus.time_control_presets import preset_options
+    from universalchess.services.language_service import get_language
 
-        # Serve the catalog localized to the device UI language so the web
-        # Settings fields (labels, help, option labels) match the board. Read the
-        # locale fresh here rather than via the board's cached active locale so a
-        # language change is reflected on the next Settings load in this process.
-        menu = dict(get_localized_catalog(get_language()).raw_menu())
-        option_sets = dict(menu.get("optionSets", {}))
-        # Fill {mdns_url} (and any future runtime tokens) so Client-mode USB
-        # gadget help names this board -- e.g. http://dgt-cm5-64.local/ -- not a
-        # generic http://dgt.local/ example.
-        from universalchess.menus.catalog.loader import fill_option_runtime_placeholders
+    # Serve the catalog localized to the device UI language so the web
+    # Settings fields (labels, help, option labels) match the board. Read the
+    # locale fresh here rather than via the board's cached active locale so a
+    # language change is reflected on the next Settings load in this process.
+    menu = dict(get_localized_catalog(get_language()).raw_menu())
+    option_sets = dict(menu.get("optionSets", {}))
+    # Fill {mdns_url} (and any future runtime tokens) so Client-mode USB
+    # gadget help names this board -- e.g. http://dgt-cm5-64.local/ -- not a
+    # generic http://dgt.local/ example.
+    from universalchess.menus.catalog.loader import fill_option_runtime_placeholders
 
-        option_sets = {
-            name: fill_option_runtime_placeholders(list(options))
-            for name, options in option_sets.items()
-        }
-        # The identical list the board renders: a leading Basic entry (empty key
-        # -> no preset -> the base-minutes control) and a trailing Custom entry
-        # bracket the registered presets.
-        option_sets["time_control_presets"] = preset_options()
-        menu["optionSets"] = option_sets
-        return jsonify(menu)
-    except Exception as e:
-        app.logger.warning(f"Failed to load menu schema: {e}")
-        return _internal_error(e)
+    option_sets = {
+        name: fill_option_runtime_placeholders(list(options))
+        for name, options in option_sets.items()
+    }
+    # The identical list the board renders: a leading Basic entry (empty key
+    # -> no preset -> the base-minutes control) and a trailing Custom entry
+    # bracket the registered presets.
+    option_sets["time_control_presets"] = preset_options()
+    menu["optionSets"] = option_sets
+    return jsonify(menu)
 
 
 def _position_category_payload(category, entries):
@@ -3707,34 +3690,30 @@ def api_get_positions():
     its positions, for callers that still want one payload:
         {"categories": [{"name", "count", "positions": [{"name", "fen", "hint"}]}]}
     """
-    try:
-        from universalchess.utils.positions import load_positions_config
+    from universalchess.utils.positions import load_positions_config
 
-        raw = load_positions_config(app.logger)
-        category = (request.args.get("category") or "").strip()
-        if category:
-            entries = raw.get(category)
-            if entries is None:
-                return jsonify({"category": None}), 404
-            return jsonify({"category": _position_category_payload(category, entries)})
-        if request.args.get("summary") == "1":
-            return jsonify(
-                {
-                    "categories": [
-                        {"name": name, "count": len(entries)} for name, entries in raw.items()
-                    ],
-                }
-            )
+    raw = load_positions_config(app.logger)
+    category = (request.args.get("category") or "").strip()
+    if category:
+        entries = raw.get(category)
+        if entries is None:
+            return jsonify({"category": None}), 404
+        return jsonify({"category": _position_category_payload(category, entries)})
+    if request.args.get("summary") == "1":
         return jsonify(
             {
                 "categories": [
-                    _position_category_payload(name, entries) for name, entries in raw.items()
+                    {"name": name, "count": len(entries)} for name, entries in raw.items()
                 ],
             }
         )
-    except Exception as e:
-        app.logger.warning(f"Failed to load positions: {e}")
-        return _internal_error(e)
+    return jsonify(
+        {
+            "categories": [
+                _position_category_payload(name, entries) for name, entries in raw.items()
+            ],
+        }
+    )
 
 
 @app.route("/api/positions", methods=["POST"])
@@ -3750,28 +3729,25 @@ def api_add_position():
 
     Body: {"name": str, "fen": str, "hint"?: str}
     """
-    try:
-        from universalchess.utils.positions import (
-            CUSTOM_POSITION_ERRORS,
-            add_custom_position,
-            validate_custom_position,
-        )
+    from universalchess.utils.positions import (
+        CUSTOM_POSITION_ERRORS,
+        add_custom_position,
+        validate_custom_position,
+    )
 
-        body = request.get_json(silent=True) or {}
-        name = (body.get("name") or "").strip()
-        fen = (body.get("fen") or "").strip()
-        hint = (body.get("hint") or "").strip() or None
+    body = request.get_json(silent=True) or {}
+    name = (body.get("name") or "").strip()
+    fen = (body.get("fen") or "").strip()
+    hint = (body.get("hint") or "").strip() or None
 
-        # Validate up front and answer from a constant message keyed by the
-        # returned code, so no exception text flows into the response (CWE-209).
-        error_code = validate_custom_position(name, fen, hint)
-        if error_code is not None:
-            return jsonify({"success": False, "error": CUSTOM_POSITION_ERRORS[error_code]}), 400
+    # Validate up front and answer from a constant message keyed by the
+    # returned code, so no exception text flows into the response (CWE-209).
+    error_code = validate_custom_position(name, fen, hint)
+    if error_code is not None:
+        return jsonify({"success": False, "error": CUSTOM_POSITION_ERRORS[error_code]}), 400
 
-        key = add_custom_position(name, fen, hint, log=app.logger)
-        return jsonify({"success": True, "name": key})
-    except Exception as e:
-        return _internal_error(e)
+    key = add_custom_position(name, fen, hint, log=app.logger)
+    return jsonify({"success": True, "name": key})
 
 
 @app.route("/api/board/setup-position", methods=["POST"])
@@ -3805,71 +3781,68 @@ def api_board_setup_position():
            "moves"?: [str], "start_fen"?: str, "chess960"?: bool,
            "white"?: str, "black"?: str}
     """
+    import chess
+
+    body = request.get_json(silent=True) or {}
+    fen = (body.get("fen") or "").strip()
+    if not fen:
+        return jsonify({"success": False, "error": "No FEN provided"}), 400
     try:
-        import chess
+        chess.Board(fen)
+    except ValueError:
+        return jsonify({"success": False, "error": "Invalid FEN"}), 400
 
-        body = request.get_json(silent=True) or {}
-        fen = (body.get("fen") or "").strip()
-        if not fen:
-            return jsonify({"success": False, "error": "No FEN provided"}), 400
-        try:
-            chess.Board(fen)
-        except ValueError:
-            return jsonify({"success": False, "error": "Invalid FEN"}), 400
+    from universalchess.menus.positions_menu import (
+        position_unavailable_message,
+        position_unavailable_with_lichess,
+    )
 
-        from universalchess.menus.positions_menu import (
-            position_unavailable_message,
-            position_unavailable_with_lichess,
-        )
+    player1, player2 = _read_player_dicts()
+    if position_unavailable_with_lichess(player1["type"], player2["type"]):
+        return jsonify({"success": False, "error": position_unavailable_message()}), 409
 
-        player1, player2 = _read_player_dicts()
-        if position_unavailable_with_lichess(player1["type"], player2["type"]):
-            return jsonify({"success": False, "error": position_unavailable_message()}), 409
+    name = (body.get("name") or "Position").strip()
+    hint = body.get("hint")
+    params = {"fen": fen, "name": name, "record": bool(body.get("record"))}
+    if hint:
+        params["hint"] = hint
 
-        name = (body.get("name") or "Position").strip()
-        hint = body.get("hint")
-        params = {"fen": fen, "name": name, "record": bool(body.get("record"))}
-        if hint:
-            params["hint"] = hint
+    # Transferred history for "Play Game from here". Accept only a list of
+    # UCI-shaped strings; the board re-validates each move's legality before
+    # persisting, so this is a shape guard, not full validation.
+    moves = body.get("moves")
+    if moves is not None:
+        if not isinstance(moves, list) or not all(
+            isinstance(m, str) and 4 <= len(m) <= 5 for m in moves
+        ):
+            return jsonify({"success": False, "error": "Invalid moves"}), 400
+        if moves:
+            start_fen = (body.get("start_fen") or fen).strip()
+            try:
+                chess.Board(start_fen, chess960=bool(body.get("chess960")))
+            except ValueError:
+                return jsonify({"success": False, "error": "Invalid start_fen"}), 400
+            params["moves"] = moves
+            params["start_fen"] = start_fen
+            params["chess960"] = bool(body.get("chess960"))
+            white = body.get("white")
+            black = body.get("black")
+            if isinstance(white, str):
+                params["white"] = white
+            if isinstance(black, str):
+                params["black"] = black
 
-        # Transferred history for "Play Game from here". Accept only a list of
-        # UCI-shaped strings; the board re-validates each move's legality before
-        # persisting, so this is a shape guard, not full validation.
-        moves = body.get("moves")
-        if moves is not None:
-            if not isinstance(moves, list) or not all(
-                isinstance(m, str) and 4 <= len(m) <= 5 for m in moves
-            ):
-                return jsonify({"success": False, "error": "Invalid moves"}), 400
-            if moves:
-                start_fen = (body.get("start_fen") or fen).strip()
-                try:
-                    chess.Board(start_fen, chess960=bool(body.get("chess960")))
-                except ValueError:
-                    return jsonify({"success": False, "error": "Invalid start_fen"}), 400
-                params["moves"] = moves
-                params["start_fen"] = start_fen
-                params["chess960"] = bool(body.get("chess960"))
-                white = body.get("white")
-                black = body.get("black")
-                if isinstance(white, str):
-                    params["white"] = white
-                if isinstance(black, str):
-                    params["black"] = black
+    from universalchess.services.game_broadcast import send_board_command
 
-        from universalchess.services.game_broadcast import send_board_command
-
-        sent = send_board_command("setup_position", params)
-        if sent:
-            return jsonify({"success": True, "message": f"Setting up {name}"})
-        return jsonify(
-            {
-                "success": False,
-                "error": "Board not running",
-            }
-        ), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("setup_position", params)
+    if sent:
+        return jsonify({"success": True, "message": f"Setting up {name}"})
+    return jsonify(
+        {
+            "success": False,
+            "error": "Board not running",
+        }
+    ), 503
 
 
 @app.route("/api/board/abort-game", methods=["POST"])
@@ -3881,15 +3854,12 @@ def api_board_abort_game():
     (result = "*") and return to the menu. The web UI confirms with the user
     before calling this.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("abort_game")
-        if sent:
-            return jsonify({"success": True, "message": "Game aborted"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("abort_game")
+    if sent:
+        return jsonify({"success": True, "message": "Game aborted"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/board/new-game", methods=["POST"])
@@ -3902,15 +3872,12 @@ def api_board_new_game():
     same outcome as "New Game" in the on-board players menu. The web UI confirms
     with the user before calling this when a game is in progress.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("new_game")
-        if sent:
-            return jsonify({"success": True, "message": "New game started"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("new_game")
+    if sent:
+        return jsonify({"success": True, "message": "New game started"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/games/<int:game_id>/resume", methods=["POST"])
@@ -3925,15 +3892,12 @@ def api_game_resume(game_id):
     the main process (they are review-only). The web UI confirms with the user
     before calling this when a game may be in progress.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("resume_game", {"game_id": game_id})
-        if sent:
-            return jsonify({"success": True, "message": "Game resume requested"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("resume_game", {"game_id": game_id})
+    if sent:
+        return jsonify({"success": True, "message": "Game resume requested"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/games/<int:game_id>/analyze", methods=["POST"])
@@ -3954,23 +3918,20 @@ def api_game_analyze(game_id):
 
     404 when the game does not exist, so a stray id costs the board nothing.
     """
+    session = get_db_session()
     try:
-        session = get_db_session()
-        try:
-            exists = session.query(models.Game.id).filter(models.Game.id == game_id).first()
-        finally:
-            session.close()
-        if exists is None:
-            return jsonify({"success": False, "error": "not_found"}), 404
+        exists = session.query(models.Game.id).filter(models.Game.id == game_id).first()
+    finally:
+        session.close()
+    if exists is None:
+        return jsonify({"success": False, "error": "not_found"}), 404
 
-        from universalchess.services import game_broadcast
+    from universalchess.services import game_broadcast
 
-        sent = game_broadcast.send_board_command("analyze_game", {"game_id": game_id})
-        if sent:
-            return jsonify({"success": True, "message": "Analysis requested"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    sent = game_broadcast.send_board_command("analyze_game", {"game_id": game_id})
+    if sent:
+        return jsonify({"success": True, "message": "Analysis requested"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 # ============================================================================
@@ -4016,33 +3977,30 @@ def _system_board_action(
             this helper stays free of any power-specific knowledge.
 
     """
-    try:
-        from universalchess.services.event_log import log_event
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.event_log import log_event
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command(command)
-        if sent:
-            # Record operator-initiated lifecycle actions (reboot/shutdown/reset/
-            # run-centaur) in the persistent event log. Only when accepted, so a
-            # board-offline 503 is not logged as if it happened.
-            log_event("system", success_message, level="info")
-            return jsonify({"success": True, "message": success_message})
-
-        if local_fallback is None:
-            return jsonify({"success": False, "error": "Board not running"}), 503
-
-        # Log before acting: the fallback powers the Pi down, so anything after
-        # it may never run. Warning level because the board service being absent
-        # is itself worth seeing in the log next to this action.
-        log_event(
-            "system",
-            f"{success_message} (board offline, run from the web service)",
-            level="warning",
-        )
-        local_fallback()
+    sent = send_board_command(command)
+    if sent:
+        # Record operator-initiated lifecycle actions (reboot/shutdown/reset/
+        # run-centaur) in the persistent event log. Only when accepted, so a
+        # board-offline 503 is not logged as if it happened.
+        log_event("system", success_message, level="info")
         return jsonify({"success": True, "message": success_message})
-    except Exception as e:
-        return _internal_error(e)
+
+    if local_fallback is None:
+        return jsonify({"success": False, "error": "Board not running"}), 503
+
+    # Log before acting: the fallback powers the Pi down, so anything after
+    # it may never run. Warning level because the board service being absent
+    # is itself worth seeing in the log next to this action.
+    log_event(
+        "system",
+        f"{success_message} (board offline, run from the web service)",
+        level="warning",
+    )
+    local_fallback()
+    return jsonify({"success": True, "message": success_message})
 
 
 @app.route("/api/system/info", methods=["GET"])
@@ -4072,20 +4030,17 @@ def api_system_info():
         needs_epaper_settings_recapture,
     )
 
-    try:
-        system_user = pwd.getpwuid(os.getuid()).pw_name
-        capability = wireless_capability.get_wireless_capability()
-        return jsonify(
-            {
-                "centaur_available": centaur_app_installed(),
-                "centaur_needs_epaper_recapture": needs_epaper_settings_recapture(),
-                "username": system_user,
-                "has_wifi": capability.has_wifi,
-                "has_bluetooth": capability.has_bluetooth,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    system_user = pwd.getpwuid(os.getuid()).pw_name
+    capability = wireless_capability.get_wireless_capability()
+    return jsonify(
+        {
+            "centaur_available": centaur_app_installed(),
+            "centaur_needs_epaper_recapture": needs_epaper_settings_recapture(),
+            "username": system_user,
+            "has_wifi": capability.has_wifi,
+            "has_bluetooth": capability.has_bluetooth,
+        }
+    )
 
 
 def _read_debug_serial_enabled() -> bool:
@@ -4104,10 +4059,7 @@ def api_get_debug_serial():
     single boolean flag, no secrets. The Debug card uses it to show the current
     switch state on load.
     """
-    try:
-        return jsonify({"enabled": _read_debug_serial_enabled()})
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify({"enabled": _read_debug_serial_enabled()})
 
 
 @app.route("/api/system/debug-serial", methods=["POST"])
@@ -4121,13 +4073,10 @@ def api_set_debug_serial():
     at boot), so the user enables it, reboots to capture the handshake, then
     downloads the debug log. Body: {"enabled": bool}.
     """
-    try:
-        body = request.get_json(silent=True) or {}
-        enabled = bool(body.get("enabled"))
-        save_all_settings({"system": {"debug_serial": enabled}})
-        return jsonify({"success": True, "enabled": enabled})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    enabled = bool(body.get("enabled"))
+    save_all_settings({"system": {"debug_serial": enabled}})
+    return jsonify({"success": True, "enabled": enabled})
 
 
 def _active_waveform_controller():
@@ -4204,46 +4153,43 @@ def api_get_display_tuning():
     be persisted for the next boot. ``available`` is always True: the card is
     the recovery path when the panel is down, so it must not be hidden.
     """
-    try:
-        from universalchess.epaper.framework.waveshare import panel_models
-        from universalchess.epaper.framework.waveshare import waveform_profiles as wp
+    from universalchess.epaper.framework.waveshare import panel_models
+    from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 
-        controller = _active_waveform_controller()
-        panel = panel_models.get_model(display_settings.read_panel_key())
-        # An explicit panel lists its own family and recipes even before the
-        # board has reported it. Automatic lists only Centaur recipes.
-        if not panel.explicit:
-            profiles = wp.profiles_metadata(controller)
-        elif panel.waveform_applicable:
-            profiles = wp.profiles_metadata(panel.waveform_controller, panel=panel.key)
-        else:
-            profiles = []
-        return jsonify(
-            {
-                "available": _display_tuning_available(),
-                "active_controller": controller,
-                "profiles": profiles,
-                "selected": _read_selected_profile_key(controller),
-                "panels": panel_models.panels_metadata(),
-                "selected_panel": panel.key,
-                "panel_mode": panel.panel_mode,
-                "waveform_applicable": panel.waveform_applicable or not panel.explicit,
-                # Three-color (red) mode, offered only for glass with red ink
-                # (GDEY029Z95 and the four-color panels). The value is what the
-                # selected panel runs: a switch left on from another panel is off.
-                "three_color": _three_color_for(panel),
-                "three_color_supported": panel.three_color_supported,
-                # Update batching (default on): coalesce a rapid burst of refreshes to
-                # one refresh of the final frame so the panel does not lag behind when
-                # updates arrive faster than it can draw. Applies to every panel, so
-                # it is reported whenever the card is available.
-                "batch_updates": display_settings.read_flag("batch_updates", default=True),
-                "partial_only": display_settings.read_flag("partial_only"),
-                "partial_only_supported": panel.partial_only_supported,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    controller = _active_waveform_controller()
+    panel = panel_models.get_model(display_settings.read_panel_key())
+    # An explicit panel lists its own family and recipes even before the
+    # board has reported it. Automatic lists only Centaur recipes.
+    if not panel.explicit:
+        profiles = wp.profiles_metadata(controller)
+    elif panel.waveform_applicable:
+        profiles = wp.profiles_metadata(panel.waveform_controller, panel=panel.key)
+    else:
+        profiles = []
+    return jsonify(
+        {
+            "available": _display_tuning_available(),
+            "active_controller": controller,
+            "profiles": profiles,
+            "selected": _read_selected_profile_key(controller),
+            "panels": panel_models.panels_metadata(),
+            "selected_panel": panel.key,
+            "panel_mode": panel.panel_mode,
+            "waveform_applicable": panel.waveform_applicable or not panel.explicit,
+            # Three-color (red) mode, offered only for glass with red ink
+            # (GDEY029Z95 and the four-color panels). The value is what the
+            # selected panel runs: a switch left on from another panel is off.
+            "three_color": _three_color_for(panel),
+            "three_color_supported": panel.three_color_supported,
+            # Update batching (default on): coalesce a rapid burst of refreshes to
+            # one refresh of the final frame so the panel does not lag behind when
+            # updates arrive faster than it can draw. Applies to every panel, so
+            # it is reported whenever the card is available.
+            "batch_updates": display_settings.read_flag("batch_updates", default=True),
+            "partial_only": display_settings.read_flag("partial_only"),
+            "partial_only_supported": panel.partial_only_supported,
+        }
+    )
 
 
 @app.route("/api/system/display-tuning", methods=["POST"])
@@ -4261,104 +4207,101 @@ def api_set_display_tuning():
     removed, and a page cached from before still posts it. It is ignored, so a
     body with no other field is rejected like any body with no known field.
     """
-    try:
-        from universalchess.epaper.framework.waveshare import panel_models
-        from universalchess.epaper.framework.waveshare import waveform_profiles as wp
+    from universalchess.epaper.framework.waveshare import panel_models
+    from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 
-        controller = _active_waveform_controller()
-        body = request.get_json(silent=True) or {}
-        updates = {}
-        target_panel = panel_models.get_model(display_settings.read_panel_key())
-        if "panel" in body:
-            panel_key = str(body["panel"]).strip()
-            if not panel_models.is_known_panel(panel_key):
-                return jsonify({"success": False, "error": "unknown panel"}), 400
-            updates["panel"] = panel_key
-            target_panel = panel_models.get_model(panel_key)
-            # Pin the manufacturer waveform when the glass is chosen. A later
-            # waveform edit is a separate request and is not overwritten.
-            if target_panel.pinned_profile:
-                updates["waveform_profile"] = target_panel.pinned_profile
-        if "profile" in body:
-            key = str(body["profile"]).strip()
-            # Validate against the panel the key will run on: a replacement
-            # panel's own family and recipes, or under Automatic the Centaur
-            # controller's family (any Centaur recipe when none has reported).
-            # A panel without a dropdown runs its manufacturer recipe only.
-            if target_panel.explicit and not target_panel.waveform_applicable:
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": f"panel {target_panel.key} has no waveform choice",
-                    }
-                ), 400
-            if target_panel.explicit:
-                known = wp.is_known_profile(
-                    key,
-                    target_panel.waveform_controller,
-                    panel=target_panel.key,
-                )
-            else:
-                known = wp.is_known_profile(key, controller)
-            if not known:
-                return jsonify({"success": False, "error": f"unknown profile: {key}"}), 400
-            updates["waveform_profile"] = key
-        if "three_color" in body:
-            three_color = bool(body["three_color"])
-            if three_color and not target_panel.three_color_supported:
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": f"panel {target_panel.key} has no red ink",
-                    }
-                ), 400
-            updates["three_color"] = three_color
-        if "batch_updates" in body:
-            updates["batch_updates"] = bool(body["batch_updates"])
-        if "partial_only" in body:
-            updates["partial_only"] = bool(body["partial_only"])
-        if not updates:
+    controller = _active_waveform_controller()
+    body = request.get_json(silent=True) or {}
+    updates = {}
+    target_panel = panel_models.get_model(display_settings.read_panel_key())
+    if "panel" in body:
+        panel_key = str(body["panel"]).strip()
+        if not panel_models.is_known_panel(panel_key):
+            return jsonify({"success": False, "error": "unknown panel"}), 400
+        updates["panel"] = panel_key
+        target_panel = panel_models.get_model(panel_key)
+        # Pin the manufacturer waveform when the glass is chosen. A later
+        # waveform edit is a separate request and is not overwritten.
+        if target_panel.pinned_profile:
+            updates["waveform_profile"] = target_panel.pinned_profile
+    if "profile" in body:
+        key = str(body["profile"]).strip()
+        # Validate against the panel the key will run on: a replacement
+        # panel's own family and recipes, or under Automatic the Centaur
+        # controller's family (any Centaur recipe when none has reported).
+        # A panel without a dropdown runs its manufacturer recipe only.
+        if target_panel.explicit and not target_panel.waveform_applicable:
             return jsonify(
                 {
                     "success": False,
-                    "error": "no profile, panel, three_color, batch_updates or partial_only given",
+                    "error": f"panel {target_panel.key} has no waveform choice",
                 }
             ), 400
-
-        save_all_settings({"display": updates})
-
-        # Apply live (no reboot): the board process re-inits the panel and forces
-        # a full refresh. Best-effort -- if the board is not running, the change
-        # still takes effect on the next boot from the persisted settings.
-        from universalchess.services.game_broadcast import send_board_command
-
-        applied_live = send_board_command(
-            "display_profile",
-            {
-                "profile": _read_selected_profile_key(controller),
-            },
-        )
-
-        selected_panel = panel_models.get_model(display_settings.read_panel_key())
+        if target_panel.explicit:
+            known = wp.is_known_profile(
+                key,
+                target_panel.waveform_controller,
+                panel=target_panel.key,
+            )
+        else:
+            known = wp.is_known_profile(key, controller)
+        if not known:
+            return jsonify({"success": False, "error": f"unknown profile: {key}"}), 400
+        updates["waveform_profile"] = key
+    if "three_color" in body:
+        three_color = bool(body["three_color"])
+        if three_color and not target_panel.three_color_supported:
+            return jsonify(
+                {
+                    "success": False,
+                    "error": f"panel {target_panel.key} has no red ink",
+                }
+            ), 400
+        updates["three_color"] = three_color
+    if "batch_updates" in body:
+        updates["batch_updates"] = bool(body["batch_updates"])
+    if "partial_only" in body:
+        updates["partial_only"] = bool(body["partial_only"])
+    if not updates:
         return jsonify(
             {
-                "success": True,
-                "applied_live": bool(applied_live),
-                "selected": _read_selected_profile_key(controller),
-                "selected_panel": selected_panel.key,
-                "panel_mode": selected_panel.panel_mode,
-                "waveform_applicable": (
-                    selected_panel.waveform_applicable or not selected_panel.explicit
-                ),
-                "three_color": _three_color_for(selected_panel),
-                "three_color_supported": selected_panel.three_color_supported,
-                "batch_updates": display_settings.read_flag("batch_updates", default=True),
-                "partial_only": display_settings.read_flag("partial_only"),
-                "partial_only_supported": selected_panel.partial_only_supported,
+                "success": False,
+                "error": "no profile, panel, three_color, batch_updates or partial_only given",
             }
-        )
-    except Exception as e:
-        return _internal_error(e)
+        ), 400
+
+    save_all_settings({"display": updates})
+
+    # Apply live (no reboot): the board process re-inits the panel and forces
+    # a full refresh. Best-effort -- if the board is not running, the change
+    # still takes effect on the next boot from the persisted settings.
+    from universalchess.services.game_broadcast import send_board_command
+
+    applied_live = send_board_command(
+        "display_profile",
+        {
+            "profile": _read_selected_profile_key(controller),
+        },
+    )
+
+    selected_panel = panel_models.get_model(display_settings.read_panel_key())
+    return jsonify(
+        {
+            "success": True,
+            "applied_live": bool(applied_live),
+            "selected": _read_selected_profile_key(controller),
+            "selected_panel": selected_panel.key,
+            "panel_mode": selected_panel.panel_mode,
+            "waveform_applicable": (
+                selected_panel.waveform_applicable or not selected_panel.explicit
+            ),
+            "three_color": _three_color_for(selected_panel),
+            "three_color_supported": selected_panel.three_color_supported,
+            "batch_updates": display_settings.read_flag("batch_updates", default=True),
+            "partial_only": display_settings.read_flag("partial_only"),
+            "partial_only_supported": selected_panel.partial_only_supported,
+        }
+    )
 
 
 @app.route("/api/system/debug-log", methods=["GET"])
@@ -4371,18 +4314,15 @@ def api_download_debug_log():
     diagnostic detail about the system.
     Returns 404 when no log exists yet (board has not run since install).
     """
-    try:
-        log_path = pathlib.Path.home() / "debug.log"
-        if not log_path.is_file():
-            return jsonify({"success": False, "error": "No debug log found"}), 404
-        return send_file(
-            str(log_path),
-            mimetype="text/plain",
-            as_attachment=True,
-            download_name="debug.log",
-        )
-    except Exception as e:
-        return _internal_error(e)
+    log_path = pathlib.Path.home() / "debug.log"
+    if not log_path.is_file():
+        return jsonify({"success": False, "error": "No debug log found"}), 404
+    return send_file(
+        str(log_path),
+        mimetype="text/plain",
+        as_attachment=True,
+        download_name="debug.log",
+    )
 
 
 @app.route("/api/system/event-log", methods=["GET"])
@@ -4396,19 +4336,16 @@ def api_system_event_log():
     200). Returns ``{"events": [...]}`` -- an empty list when nothing has been
     logged yet (fresh device), never a 404, so the viewer renders an empty state.
     """
-    try:
-        from universalchess.services.event_log import read_events
+    from universalchess.services.event_log import read_events
 
-        # Clamp the caller-supplied limit to a sane window; a bad value falls
-        # back to the default rather than erroring.
-        try:
-            limit = int(request.args.get("limit", 200))
-        except (TypeError, ValueError):
-            limit = 200
-        limit = max(1, min(1000, limit))
-        return jsonify({"events": read_events(limit=limit)})
-    except Exception as e:
-        return _internal_error(e)
+    # Clamp the caller-supplied limit to a sane window; a bad value falls
+    # back to the default rather than erroring.
+    try:
+        limit = int(request.args.get("limit", 200))
+    except (TypeError, ValueError):
+        limit = 200
+    limit = max(1, min(1000, limit))
+    return jsonify({"events": read_events(limit=limit)})
 
 
 @app.route("/api/system/centaur-log", methods=["GET"])
@@ -4423,16 +4360,13 @@ def api_system_centaur_log():
     404 when no handoff has created the file yet so the UI can show an empty
     state rather than a blank dump.
     """
-    try:
-        from universalchess.services.event_log import read_centaur_log_tail
+    from universalchess.services.event_log import read_centaur_log_tail
 
-        try:
-            text, truncated = read_centaur_log_tail()
-        except FileNotFoundError:
-            return jsonify({"success": False, "error": "No Centaur log found"}), 404
-        return jsonify({"text": text, "truncated": truncated})
-    except Exception as e:
-        return _internal_error(e)
+    try:
+        text, truncated = read_centaur_log_tail()
+    except FileNotFoundError:
+        return jsonify({"success": False, "error": "No Centaur log found"}), 404
+    return jsonify({"text": text, "truncated": truncated})
 
 
 @app.route("/api/system/stats", methods=["GET"])
@@ -4446,12 +4380,9 @@ def api_system_stats():
     this endpoint blocks briefly; the UI polls it on an interval rather than per
     keystroke.
     """
-    try:
-        from universalchess.board.system_info import get_system_info
+    from universalchess.board.system_info import get_system_info
 
-        return jsonify(get_system_info().to_dict())
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(get_system_info().to_dict())
 
 
 @app.route("/api/system/hardware", methods=["GET"])
@@ -4464,12 +4395,9 @@ def api_system_hardware():
     fetches this once. Includes the Broadcom wireless chip stepping and a
     Wi-Fi-hotspot health verdict (see ``board.hardware_info``).
     """
-    try:
-        from universalchess.board.hardware_info import get_hardware_info
+    from universalchess.board.hardware_info import get_hardware_info
 
-        return jsonify(get_hardware_info().to_dict())
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(get_hardware_info().to_dict())
 
 
 @app.route("/api/system/battery", methods=["GET"])
@@ -4487,31 +4415,28 @@ def api_system_battery():
     Contract: {battery_level: 0-20|null, battery_percent: 0-100|null,
     charger_connected: bool}.
     """
-    try:
-        from universalchess.services.game_broadcast import (
-            get_subscriber,
-            request_battery_status_broadcast,
-        )
+    from universalchess.services.game_broadcast import (
+        get_subscriber,
+        request_battery_status_broadcast,
+    )
 
-        cached = get_subscriber().get_last_battery_status()
-        if cached is None:
-            request_battery_status_broadcast()
-            return jsonify(
-                {
-                    "battery_level": None,
-                    "battery_percent": None,
-                    "charger_connected": False,
-                }
-            )
+    cached = get_subscriber().get_last_battery_status()
+    if cached is None:
+        request_battery_status_broadcast()
         return jsonify(
             {
-                "battery_level": cached.get("battery_level"),
-                "battery_percent": cached.get("battery_percent"),
-                "charger_connected": bool(cached.get("charger_connected", False)),
+                "battery_level": None,
+                "battery_percent": None,
+                "charger_connected": False,
             }
         )
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(
+        {
+            "battery_level": cached.get("battery_level"),
+            "battery_percent": cached.get("battery_percent"),
+            "charger_connected": bool(cached.get("charger_connected", False)),
+        }
+    )
 
 
 @app.route("/api/game/clock", methods=["GET"])
@@ -4531,41 +4456,38 @@ def api_game_clock():
     active_color: 'white'|'black'|null, is_running: bool, is_paused: bool,
     timed_mode: bool, kept_by_app: bool, synced_at: float|null}.
     """
-    try:
-        from universalchess.services.game_broadcast import (
-            get_subscriber,
-            request_clock_status_broadcast,
-        )
+    from universalchess.services.game_broadcast import (
+        get_subscriber,
+        request_clock_status_broadcast,
+    )
 
-        cached = get_subscriber().get_last_clock_status()
-        if cached is None:
-            request_clock_status_broadcast()
-            return jsonify(
-                {
-                    "white_time": None,
-                    "black_time": None,
-                    "active_color": None,
-                    "is_running": False,
-                    "is_paused": False,
-                    "timed_mode": False,
-                    "kept_by_app": False,
-                    "synced_at": None,
-                }
-            )
+    cached = get_subscriber().get_last_clock_status()
+    if cached is None:
+        request_clock_status_broadcast()
         return jsonify(
             {
-                "white_time": cached.get("white_time"),
-                "black_time": cached.get("black_time"),
-                "active_color": cached.get("active_color"),
-                "is_running": bool(cached.get("is_running", False)),
-                "is_paused": bool(cached.get("is_paused", False)),
-                "timed_mode": bool(cached.get("timed_mode", False)),
-                "kept_by_app": bool(cached.get("kept_by_app", False)),
-                "synced_at": cached.get("synced_at"),
+                "white_time": None,
+                "black_time": None,
+                "active_color": None,
+                "is_running": False,
+                "is_paused": False,
+                "timed_mode": False,
+                "kept_by_app": False,
+                "synced_at": None,
             }
         )
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(
+        {
+            "white_time": cached.get("white_time"),
+            "black_time": cached.get("black_time"),
+            "active_color": cached.get("active_color"),
+            "is_running": bool(cached.get("is_running", False)),
+            "is_paused": bool(cached.get("is_paused", False)),
+            "timed_mode": bool(cached.get("timed_mode", False)),
+            "kept_by_app": bool(cached.get("kept_by_app", False)),
+            "synced_at": cached.get("synced_at"),
+        }
+    )
 
 
 @app.route("/api/system/reset", methods=["POST"])
@@ -4667,19 +4589,16 @@ def api_get_centaur_display_diagnostics():
     opened). A missing install returns ``installed`` false with empty driver
     fields rather than inventing a pin map.
     """
-    try:
-        from universalchess.services.centaur_display.inspect_app import (
-            inspect_centaur_app_display,
-        )
-        from universalchess.services.centaur_display.observed_io import read_observed_io
+    from universalchess.services.centaur_display.inspect_app import (
+        inspect_centaur_app_display,
+    )
+    from universalchess.services.centaur_display.observed_io import read_observed_io
 
-        payload = inspect_centaur_app_display()
-        observed = read_observed_io()
-        payload["observed_gpio_pins"] = observed["gpio_pins"]
-        payload["observed_spi_devices"] = observed["spi_devices"]
-        return jsonify(payload)
-    except Exception as e:
-        return _internal_error(e)
+    payload = inspect_centaur_app_display()
+    observed = read_observed_io()
+    payload["observed_gpio_pins"] = observed["gpio_pins"]
+    payload["observed_spi_devices"] = observed["spi_devices"]
+    return jsonify(payload)
 
 
 @app.route("/api/system/centaur-mode", methods=["GET"])
@@ -4691,13 +4610,10 @@ def api_get_centaur_mode():
     toggle's current state on load. direct_mode=false means translate mode (the
     default), where centaur's display is routed through UC's gateway.
     """
-    try:
-        from universalchess.board.settings import Settings
-        from universalchess.services.power import centaur_direct_mode_enabled
+    from universalchess.board.settings import Settings
+    from universalchess.services.power import centaur_direct_mode_enabled
 
-        return jsonify({"direct_mode": centaur_direct_mode_enabled(Settings.read)})
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify({"direct_mode": centaur_direct_mode_enabled(Settings.read)})
 
 
 @app.route("/api/system/centaur-mode", methods=["POST"])
@@ -4711,13 +4627,10 @@ def api_set_centaur_mode():
     centaur runs under the display shim and UC re-renders its frames onto the
     fitted panel; True (direct mode) lets centaur drive the panel natively.
     """
-    try:
-        body = request.get_json(silent=True) or {}
-        direct_mode = bool(body.get("direct_mode"))
-        save_all_settings({"centaur": {"direct_mode": direct_mode}})
-        return jsonify({"success": True, "direct_mode": direct_mode})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    direct_mode = bool(body.get("direct_mode"))
+    save_all_settings({"centaur": {"direct_mode": direct_mode}})
+    return jsonify({"success": True, "direct_mode": direct_mode})
 
 
 def _resolve_centaur_engine_options(engine_name, level):
@@ -4758,20 +4671,17 @@ def api_get_centaur_engine():
     Centaur's engine path is the UC proxy. ``options`` is the resolved UCI map
     (parsed from the stored JSON) the proxy injects, returned for reference.
     """
-    try:
-        from universalchess.board.settings import Settings
-        from universalchess.services.centaur_engine_proxy.config import (
-            CONFIG_SECTION,
-            DEFAULT_LEVEL,
-            LEVEL_KEY,
-            load_proxy_config,
-        )
+    from universalchess.board.settings import Settings
+    from universalchess.services.centaur_engine_proxy.config import (
+        CONFIG_SECTION,
+        DEFAULT_LEVEL,
+        LEVEL_KEY,
+        load_proxy_config,
+    )
 
-        config = load_proxy_config(Settings.read)
-        level = str(Settings.read(CONFIG_SECTION, LEVEL_KEY, DEFAULT_LEVEL)) or DEFAULT_LEVEL
-        return jsonify({"engine": config.engine_name, "level": level, "options": config.options})
-    except Exception as e:
-        return _internal_error(e)
+    config = load_proxy_config(Settings.read)
+    level = str(Settings.read(CONFIG_SECTION, LEVEL_KEY, DEFAULT_LEVEL)) or DEFAULT_LEVEL
+    return jsonify({"engine": config.engine_name, "level": level, "options": config.options})
 
 
 @app.route("/api/system/centaur-engine", methods=["POST"])
@@ -4785,35 +4695,32 @@ def api_set_centaur_engine():
     string the proxy reads at its next launch. The proxy still clamps Hash/MultiPV
     to the memory floor, so nothing here can push the board into an OOM.
     """
-    try:
-        from universalchess.services.centaur_engine_proxy.config import (
-            CONFIG_SECTION,
-            DEFAULT_ENGINE,
-            DEFAULT_LEVEL,
-            ENGINE_KEY,
-            LEVEL_KEY,
-            OPTIONS_KEY,
-        )
+    from universalchess.services.centaur_engine_proxy.config import (
+        CONFIG_SECTION,
+        DEFAULT_ENGINE,
+        DEFAULT_LEVEL,
+        ENGINE_KEY,
+        LEVEL_KEY,
+        OPTIONS_KEY,
+    )
 
-        body = request.get_json(silent=True) or {}
-        engine = str(body.get("engine") or DEFAULT_ENGINE).strip() or DEFAULT_ENGINE
-        level = body.get("level", DEFAULT_LEVEL)
-        if not isinstance(level, str):
-            return jsonify({"success": False, "error": "level must be a string"}), 400
-        level = level.strip() or DEFAULT_LEVEL
-        options = _resolve_centaur_engine_options(engine, level)
-        save_all_settings(
-            {
-                CONFIG_SECTION: {
-                    ENGINE_KEY: engine,
-                    LEVEL_KEY: level,
-                    OPTIONS_KEY: json.dumps(options),
-                },
-            }
-        )
-        return jsonify({"success": True, "engine": engine, "level": level, "options": options})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    engine = str(body.get("engine") or DEFAULT_ENGINE).strip() or DEFAULT_ENGINE
+    level = body.get("level", DEFAULT_LEVEL)
+    if not isinstance(level, str):
+        return jsonify({"success": False, "error": "level must be a string"}), 400
+    level = level.strip() or DEFAULT_LEVEL
+    options = _resolve_centaur_engine_options(engine, level)
+    save_all_settings(
+        {
+            CONFIG_SECTION: {
+                ENGINE_KEY: engine,
+                LEVEL_KEY: level,
+                OPTIONS_KEY: json.dumps(options),
+            },
+        }
+    )
+    return jsonify({"success": True, "engine": engine, "level": level, "options": options})
 
 
 def _centaur_is_running() -> bool:
@@ -4847,10 +4754,7 @@ def api_get_centaur_status():
     "Switch to Original Centaur" when stopped and "Return to Universal Chess"
     when running.
     """
-    try:
-        return jsonify({"running": _centaur_is_running()})
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify({"running": _centaur_is_running()})
 
 
 @app.route("/api/system/return-to-universal", methods=["POST"])
@@ -4876,20 +4780,17 @@ def api_system_return_to_universal():
     endpoint sends only the stop request; the board process owns the restart.
     The stop is a fixed argv with no user input, behind ``@requires_auth``.
     """
-    try:
-        import subprocess  # nosec B404 - fixed, trusted commands below, no user input
+    import subprocess  # nosec B404 - fixed, trusted commands below, no user input
 
-        from universalchess.services.power import CENTAUR_STOP_CMD
+    from universalchess.services.power import CENTAUR_STOP_CMD
 
-        # Centaur is a child of universal-chess.service. Once it exits, the
-        # main process runs the handoff's teardown, closes SerialTap and
-        # restores /dev/ttyS0 *before* restarting itself. Do not restart the
-        # service from this separate web process: doing so after a fixed delay
-        # can kill the main process mid UART restore.
-        subprocess.run(CENTAUR_STOP_CMD, check=False, timeout=5)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
-        return jsonify({"success": True})
-    except Exception as e:
-        return _internal_error(e)
+    # Centaur is a child of universal-chess.service. Once it exits, the
+    # main process runs the handoff's teardown, closes SerialTap and
+    # restores /dev/ttyS0 *before* restarting itself. Do not restart the
+    # service from this separate web process: doing so after a fixed delay
+    # can kill the main process mid UART restore.
+    subprocess.run(CENTAUR_STOP_CMD, check=False, timeout=5)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
+    return jsonify({"success": True})
 
 
 def _resolve_centaur_import_script(filename):
@@ -5091,11 +4992,11 @@ def api_system_import_centaur():
     except OSError as e:
         # The response stays generic (CWE-209); this is the only place the reason
         # for a failed 200 MB write -- typically a full or read-only tmp dir --
-        # is preserved.
+        # is preserved where the import screen shows it.
         log_import_event(
             f"Saving the uploaded image failed: {type(e).__name__}: {e}", level="error"
         )
-        return _internal_error(e)
+        raise
 
     log_import_event(f"Upload received: {safe} ({format_bytes(saved_bytes)})")
     _start_centaur_import(target)
@@ -5128,39 +5029,27 @@ def api_system_centaur_import_status():
 @app.route("/api/connectivity/wifi/status", methods=["GET"])
 def api_wifi_status():
     """Return current WiFi adapter status (enabled, connected SSID, IP, signal)."""
-    try:
-        from universalchess.epaper.wifi_info import get_wifi_status
+    from universalchess.epaper.wifi_info import get_wifi_status
 
-        return jsonify(get_wifi_status())
-    except Exception as e:
-        app.logger.warning(f"Failed to get WiFi status: {e}")
-        return _internal_error(e)
+    return jsonify(get_wifi_status())
 
 
 @app.route("/api/connectivity/wifi/scan", methods=["POST"])
 @requires_auth
 def api_wifi_scan():
     """Scan for nearby WiFi networks. Requires authentication (privileged scan)."""
-    try:
-        from universalchess.connectivity import wifi as wifi_core
+    from universalchess.connectivity import wifi as wifi_core
 
-        return jsonify({"networks": wifi_core.scan_networks(app.logger)})
-    except Exception as e:
-        app.logger.warning(f"WiFi scan failed: {e}")
-        return _internal_error(e)
+    return jsonify({"networks": wifi_core.scan_networks(app.logger)})
 
 
 @app.route("/api/connectivity/wifi/saved", methods=["GET"])
 @requires_auth
 def api_wifi_saved():
     """List saved WiFi networks, flagging the active one. Requires authentication."""
-    try:
-        from universalchess.connectivity import wifi as wifi_core
+    from universalchess.connectivity import wifi as wifi_core
 
-        return jsonify({"networks": wifi_core.list_saved_networks(app.logger)})
-    except Exception as e:
-        app.logger.warning(f"Failed to list saved WiFi networks: {e}")
-        return _internal_error(e)
+    return jsonify({"networks": wifi_core.list_saved_networks(app.logger)})
 
 
 @app.route("/api/connectivity/wifi/connect", methods=["POST"])
@@ -5171,19 +5060,16 @@ def api_wifi_connect():
     Body: {"ssid": str, "password"?: str}. Returns the core's success flag and a
     short human-readable message (e.g. "Wrong password") on failure.
     """
-    try:
-        from universalchess.connectivity import wifi as wifi_core
+    from universalchess.connectivity import wifi as wifi_core
 
-        body = request.get_json(silent=True) or {}
-        ssid = (body.get("ssid") or "").strip()
-        if not ssid:
-            return jsonify({"success": False, "error": "No SSID provided"}), 400
-        password = body.get("password") or None
-        success, message = wifi_core.connect_network(ssid, password, app.logger)
-        status_code = 200 if success else 400
-        return jsonify({"success": success, "message": message}), status_code
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    ssid = (body.get("ssid") or "").strip()
+    if not ssid:
+        return jsonify({"success": False, "error": "No SSID provided"}), 400
+    password = body.get("password") or None
+    success, message = wifi_core.connect_network(ssid, password, app.logger)
+    status_code = 200 if success else 400
+    return jsonify({"success": success, "message": message}), status_code
 
 
 @app.route("/api/connectivity/wifi/forget", methods=["POST"])
@@ -5194,19 +5080,16 @@ def api_wifi_forget():
     Body: {"ssid": str}. Returns success=False with 404 if no matching saved
     profile existed, so the UI does not claim it forgot a network it never had.
     """
-    try:
-        from universalchess.connectivity import wifi as wifi_core
+    from universalchess.connectivity import wifi as wifi_core
 
-        body = request.get_json(silent=True) or {}
-        ssid = (body.get("ssid") or "").strip()
-        if not ssid:
-            return jsonify({"success": False, "error": "No SSID provided"}), 400
-        removed = wifi_core.forget_network(ssid, app.logger)
-        if removed:
-            return jsonify({"success": True, "message": f"Forgot {ssid}"})
-        return jsonify({"success": False, "error": "No saved network found"}), 404
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    ssid = (body.get("ssid") or "").strip()
+    if not ssid:
+        return jsonify({"success": False, "error": "No SSID provided"}), 400
+    removed = wifi_core.forget_network(ssid, app.logger)
+    if removed:
+        return jsonify({"success": True, "message": f"Forgot {ssid}"})
+    return jsonify({"success": False, "error": "No saved network found"}), 404
 
 
 @app.route("/api/connectivity/wifi/enable", methods=["POST"])
@@ -5216,15 +5099,12 @@ def api_wifi_enable():
 
     Body: {"enabled": bool}.
     """
-    try:
-        from universalchess.epaper.wifi_info import disable_wifi, enable_wifi
+    from universalchess.epaper.wifi_info import disable_wifi, enable_wifi
 
-        body = request.get_json(silent=True) or {}
-        enabled = bool(body.get("enabled"))
-        ok = enable_wifi() if enabled else disable_wifi()
-        return jsonify({"success": ok, "enabled": enabled})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    enabled = bool(body.get("enabled"))
+    ok = enable_wifi() if enabled else disable_wifi()
+    return jsonify({"success": ok, "enabled": enabled})
 
 
 # ============================================================================
@@ -5241,41 +5121,30 @@ def api_wifi_enable():
 @app.route("/api/connectivity/bluetooth/status", methods=["GET"])
 def api_bt_status():
     """Return Bluetooth radio state and the list of paired devices."""
-    try:
-        from universalchess.connectivity import bluetooth as bt
+    from universalchess.connectivity import bluetooth as bt
 
-        return jsonify(bt.get_status(log=app.logger))
-    except Exception as e:
-        app.logger.warning(f"Failed to get Bluetooth status: {e}")
-        return _internal_error(e)
+    return jsonify(bt.get_status(log=app.logger))
 
 
 @app.route("/api/connectivity/bluetooth/enable", methods=["POST"])
 @requires_auth
 def api_bt_enable():
     """Enable or disable the Bluetooth radio. Body: {"enabled": bool}."""
-    try:
-        from universalchess.connectivity import bluetooth as bt
+    from universalchess.connectivity import bluetooth as bt
 
-        body = request.get_json(silent=True) or {}
-        enabled = bool(body.get("enabled"))
-        ok = bt.set_enabled(enabled, log=app.logger)
-        return jsonify({"success": ok, "enabled": enabled})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    enabled = bool(body.get("enabled"))
+    ok = bt.set_enabled(enabled, log=app.logger)
+    return jsonify({"success": ok, "enabled": enabled})
 
 
 @app.route("/api/connectivity/bluetooth/scan", methods=["POST"])
 @requires_auth
 def api_bt_scan():
     """Scan for nearby Bluetooth keyboards (bounded window). Requires auth."""
-    try:
-        from universalchess.connectivity import bluetooth as bt
+    from universalchess.connectivity import bluetooth as bt
 
-        return jsonify({"devices": bt.scan_keyboards(log=app.logger)})
-    except Exception as e:
-        app.logger.warning(f"Bluetooth scan failed: {e}")
-        return _internal_error(e)
+    return jsonify({"devices": bt.scan_keyboards(log=app.logger)})
 
 
 def _bt_device_action(action_name):
@@ -5302,55 +5171,46 @@ def _bt_device_action(action_name):
 @requires_auth
 def api_bt_connect():
     """Connect an already-paired Bluetooth device. Body: {"address": str}."""
-    try:
-        from universalchess.connectivity import bluetooth as bt
+    from universalchess.connectivity import bluetooth as bt
 
-        body = request.get_json(silent=True) or {}
-        address = (body.get("address") or "").strip()
-        if not address:
-            return jsonify({"success": False, "error": "No address provided"}), 400
-        try:
-            status = bt.connect_device_status(address, log=app.logger)
-        except ValueError:
-            return jsonify({"success": False, "error": "Invalid address"}), 400
-        if status == "ok":
-            return jsonify({"success": True})
-        if status == "auth_failed":
-            return jsonify(
-                {
-                    "success": False,
-                    "stalePairing": True,
-                    "error": "Saved pairing was rejected. Remove it and pair again?",
-                }
-            )
+    body = request.get_json(silent=True) or {}
+    address = (body.get("address") or "").strip()
+    if not address:
+        return jsonify({"success": False, "error": "No address provided"}), 400
+    try:
+        status = bt.connect_device_status(address, log=app.logger)
+    except ValueError:
+        return jsonify({"success": False, "error": "Invalid address"}), 400
+    if status == "ok":
+        return jsonify({"success": True})
+    if status == "auth_failed":
         return jsonify(
             {
                 "success": False,
-                "error": "Could not connect. Make sure the device is on and nearby.",
+                "stalePairing": True,
+                "error": "Saved pairing was rejected. Remove it and pair again?",
             }
         )
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(
+        {
+            "success": False,
+            "error": "Could not connect. Make sure the device is on and nearby.",
+        }
+    )
 
 
 @app.route("/api/connectivity/bluetooth/disconnect", methods=["POST"])
 @requires_auth
 def api_bt_disconnect():
     """Disconnect a connected Bluetooth device. Body: {"address": str}."""
-    try:
-        return _bt_device_action(lambda bt, addr, lg: bt.disconnect_device(addr, log=lg))
-    except Exception as e:
-        return _internal_error(e)
+    return _bt_device_action(lambda bt, addr, lg: bt.disconnect_device(addr, log=lg))
 
 
 @app.route("/api/connectivity/bluetooth/forget", methods=["POST"])
 @requires_auth
 def api_bt_forget():
     """Forget (unpair) a Bluetooth device. Body: {"address": str}."""
-    try:
-        return _bt_device_action(lambda bt, addr, lg: bt.forget_device(addr, log=lg))
-    except Exception as e:
-        return _internal_error(e)
+    return _bt_device_action(lambda bt, addr, lg: bt.forget_device(addr, log=lg))
 
 
 @app.route("/api/connectivity/bluetooth/pair", methods=["POST"])
@@ -5363,19 +5223,16 @@ def api_bt_pair():
     'bt_passkey' (code to show) and 'bt_pair_result' (started/success) events,
     which the Connectivity page listens for.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        body = request.get_json(silent=True) or {}
-        address = (body.get("address") or "").strip()
-        if not address:
-            return jsonify({"success": False, "error": "No address provided"}), 400
-        sent = send_board_command("bt_pair", {"address": address})
-        if sent:
-            return jsonify({"success": True, "message": "Pairing started"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    address = (body.get("address") or "").strip()
+    if not address:
+        return jsonify({"success": False, "error": "No address provided"}), 400
+    sent = send_board_command("bt_pair", {"address": address})
+    if sent:
+        return jsonify({"success": True, "message": "Pairing started"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/connectivity/bluetooth/pair-confirm", methods=["POST"])
@@ -5387,17 +5244,14 @@ def api_bt_pair_confirm():
     one shown on the e-paper) from the web, mirrored with the board so whichever
     surface acts first decides.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        body = request.get_json(silent=True) or {}
-        accept = bool(body.get("accept"))
-        sent = send_board_command("bt_pair_confirm", {"accept": accept})
-        if sent:
-            return jsonify({"success": True})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    accept = bool(body.get("accept"))
+    sent = send_board_command("bt_pair_confirm", {"accept": accept})
+    if sent:
+        return jsonify({"success": True})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 # ============================================================================
@@ -5414,36 +5268,29 @@ def api_bt_pair_confirm():
 @requires_auth
 def api_cast_discover():
     """Discover Chromecast devices on the network (bounded scan). Requires auth."""
-    try:
-        from universalchess.connectivity import chromecast as cast
+    from universalchess.connectivity import chromecast as cast
 
-        return jsonify({"devices": cast.discover(log=app.logger)})
-    except Exception as e:
-        app.logger.warning(f"Chromecast discovery failed: {e}")
-        return _internal_error(e)
+    return jsonify({"devices": cast.discover(log=app.logger)})
 
 
 @app.route("/api/connectivity/chromecast/start", methods=["POST"])
 @requires_auth
 def api_cast_start():
     """Start streaming the board to a Chromecast device. Body: {"device": str}."""
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        body = request.get_json(silent=True) or {}
-        device = (body.get("device") or "").strip()
-        if not device:
-            return jsonify({"success": False, "error": "No device provided"}), 400
-        source = "live_board" if get_chromecast_use_live_board() else "classic"
-        sent = send_board_command(
-            "chromecast_start",
-            {"device": device, "source": source},
-        )
-        if sent:
-            return jsonify({"success": True, "message": f"Streaming to {device}"})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    device = (body.get("device") or "").strip()
+    if not device:
+        return jsonify({"success": False, "error": "No device provided"}), 400
+    source = "live_board" if get_chromecast_use_live_board() else "classic"
+    sent = send_board_command(
+        "chromecast_start",
+        {"device": device, "source": source},
+    )
+    if sent:
+        return jsonify({"success": True, "message": f"Streaming to {device}"})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/connectivity/chromecast/source", methods=["GET"])
@@ -5456,19 +5303,14 @@ def api_cast_source_get():
 @requires_auth
 def api_cast_source_set():
     """Persist the selected Chromecast display source. Body: {"useLiveBoard": bool}."""
-    try:
-        body = request.get_json(silent=True) or {}
-        raw_value = body.get("useLiveBoard", True)
-        use_live_board = (
-            raw_value
-            if isinstance(raw_value, bool)
-            else _parse_config_bool(raw_value, default=True)
-        )
-        set_chromecast_use_live_board(use_live_board)
-        broadcast_sse_event("settings_changed")
-        return jsonify({"success": True, "useLiveBoard": use_live_board})
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    raw_value = body.get("useLiveBoard", True)
+    use_live_board = (
+        raw_value if isinstance(raw_value, bool) else _parse_config_bool(raw_value, default=True)
+    )
+    set_chromecast_use_live_board(use_live_board)
+    broadcast_sse_event("settings_changed")
+    return jsonify({"success": True, "useLiveBoard": use_live_board})
 
 
 @app.route("/api/connectivity/chromecast/stop", methods=["POST"])
@@ -5478,19 +5320,16 @@ def api_cast_stop():
 
     With no device (or empty), stops every active stream ("Stop all").
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        body = request.get_json(silent=True) or {}
-        device = (body.get("device") or "").strip()
-        payload = {"device": device} if device else {}
-        sent = send_board_command("chromecast_stop", payload)
-        if sent:
-            msg = f"Stopped {device}" if device else "Streaming stopped"
-            return jsonify({"success": True, "message": msg})
-        return jsonify({"success": False, "error": "Board not running"}), 503
-    except Exception as e:
-        return _internal_error(e)
+    body = request.get_json(silent=True) or {}
+    device = (body.get("device") or "").strip()
+    payload = {"device": device} if device else {}
+    sent = send_board_command("chromecast_stop", payload)
+    if sent:
+        msg = f"Stopped {device}" if device else "Streaming stopped"
+        return jsonify({"success": True, "message": msg})
+    return jsonify({"success": False, "error": "Board not running"}), 503
 
 
 @app.route("/api/connectivity/chromecast/status", methods=["POST"])
@@ -5502,13 +5341,10 @@ def api_cast_status():
     event the Connectivity page consumes, so the page can fill on load without a
     request/response IPC channel.
     """
-    try:
-        from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.game_broadcast import send_board_command
 
-        sent = send_board_command("chromecast_status")
-        return jsonify({"success": bool(sent)})
-    except Exception as e:
-        return _internal_error(e)
+    sent = send_board_command("chromecast_status")
+    return jsonify({"success": bool(sent)})
 
 
 @app.route("/api/sprites/<sheet>/image", methods=["GET"])
@@ -6125,131 +5961,126 @@ def api_dismiss_engine_failure(engine_name):
 @app.route("/api/engines/all", methods=["GET"])
 def api_get_all_engines():
     """Get full details of all engines for management UI."""
-    try:
-        from universalchess.managers.engine_manager import (
-            ENGINES,
-            EngineManager,
-            canonical_ref,
-            documentation_url,
-            get_current_arch,
-            host_has_neon,
+    from universalchess.managers.engine_manager import (
+        ENGINES,
+        EngineManager,
+        canonical_ref,
+        documentation_url,
+        get_current_arch,
+        host_has_neon,
+    )
+    from universalchess.services.engine_catalog_view import build_engine_rows
+
+    engine_manager = EngineManager()
+    # Which engines there are, in what order, in which group, whether this
+    # device can install them and what is wrong with them are decided by the
+    # shared view so the board renders the same list from the same rules.
+    # Everything added below is web-only: it costs a disk read or a lookup
+    # per engine that an e-paper menu should not pay for.
+    rows = build_engine_rows(
+        engine_manager=engine_manager,
+        # The device architecture is constant for this process and decides
+        # what can be installed here. NEON is read separately because one
+        # architecture token spans CPUs that have it and CPUs that do not.
+        arch=get_current_arch(),
+        has_neon=host_has_neon(),
+        resume_store=_engine_resume_store,
+        custom_store=_custom_engine_store,
+        failure_payload=_failure_payload,
+        custom_binary_installed=_custom_engine_binary_present,
+    )
+    engines_list = []
+
+    for row in rows:
+        if row.is_custom:
+            engines_list.append(_custom_engine_payload(row))
+            continue
+
+        name = row.name
+        engine_def = ENGINES[name]
+        # Source-built engines support the ref picker; system packages and
+        # bundled engines (no repo_url) do not. Reported here so the list view
+        # can decide whether to fetch/show the picker without a per-engine
+        # network round-trip (tags come from the dedicated /refs endpoint).
+        source_installable = not engine_def.is_system_package and engine_def.repo_url is not None
+        installed = row.installed
+        needs_repair = row.needs_repair
+        resume_point = row.resume_point
+        engines_list.append(
+            {
+                "name": name,
+                "resume_point": None if resume_point is None else asdict(resume_point),
+                "display_name": row.display_name,
+                "summary": row.summary,
+                "description": row.description,
+                # Page describing the engine, for the card's "learn more" link;
+                # empty when the engine has none (the bundled novelty engines,
+                # which exist only inside this project). Resolved here so the
+                # frontend keeps no table of engine URLs.
+                "info_url": documentation_url(engine_def) or "",
+                "installed": installed,
+                # A net-backed engine missing its nets is installed but broken:
+                # `needs_repair` drives the UI's Repair affordance and a "needs
+                # repair" badge; `can_repair` is True only when an in-place repair
+                # procedure exists. False for every ordinary engine.
+                "needs_repair": needs_repair,
+                "can_repair": engine_manager.can_repair(name),
+                # How many expected companion nets are still missing. 0 for a
+                # complete or non-net engine. Drives the quiet "download N missing
+                # weights" top-up label for a usable-but-incomplete engine (one
+                # that can_repair yet does NOT need_repair).
+                "missing_net_count": len(engine_manager.missing_nets(name)),
+                "is_system_package": row.is_system_package,
+                # Which group the list presents this engine in, derived from its
+                # rating server-side. Sent rather than worked out in the client:
+                # the client used to group by hardcoded engine-name arrays, and
+                # anything missing from them fell through to "specialty" -- which
+                # is how the catalog's strongest engine came to be listed among
+                # the novelty ones.
+                "tier": row.tier,
+                "can_uninstall": row.can_uninstall,
+                "estimated_install_minutes": row.estimated_install_minutes,
+                "has_prebuilt": engine_def.has_prebuilt,
+                # Every installed engine is editable now: its option schema is
+                # discovered by probing the binary, not gated by a curated list.
+                # A net-backed engine that needs repair is excluded: with no nets
+                # its schema has nothing to offer (only an empty Default), so the
+                # Repair action is surfaced instead of a broken profile editor.
+                "has_profiles": installed and not needs_repair,
+                # Whether the engine actually produced a strength ladder. Read
+                # from the seeded .uci on disk, never by launching anything: this
+                # list renders every catalog engine at once. `installed` only
+                # says a file exists and stays true forever once written, so an
+                # engine that installs and then fails to start would otherwise
+                # keep reporting itself healthy -- the contradiction between the
+                # card's badge and the profile editor's error.
+                "profiles_ready": installed
+                and not needs_repair
+                and uci_schema.has_seeded_profiles(
+                    name,
+                    config_path=_config_uci_path(name),
+                ),
+                # The last install/initialize failure, or None. Fixed tokens only
+                # (see _failure_payload).
+                "last_failure": row.last_failure,
+                # Architecture support for THIS device. `supported` drives the UI's
+                # install button state; `unsupported_reason` explains why when False.
+                "supported": row.supported,
+                "unsupported_reason": row.unsupported_reason,
+                # Ref tracking (local-only, no network): whether the engine supports
+                # the picker, the canonical/recommended ref, and the ref currently
+                # installed (None if unknown/not installed). The selectable tag list
+                # is served by GET /api/engines/<name>/refs.
+                "source_installable": source_installable,
+                "recommended_ref": canonical_ref(engine_def) if source_installable else None,
+                "installed_ref": engine_manager.get_installed_ref(name)
+                if source_installable
+                else None,
+                "is_custom": False,
+            }
         )
-        from universalchess.services.engine_catalog_view import build_engine_rows
 
-        engine_manager = EngineManager()
-        # Which engines there are, in what order, in which group, whether this
-        # device can install them and what is wrong with them are decided by the
-        # shared view so the board renders the same list from the same rules.
-        # Everything added below is web-only: it costs a disk read or a lookup
-        # per engine that an e-paper menu should not pay for.
-        rows = build_engine_rows(
-            engine_manager=engine_manager,
-            # The device architecture is constant for this process and decides
-            # what can be installed here. NEON is read separately because one
-            # architecture token spans CPUs that have it and CPUs that do not.
-            arch=get_current_arch(),
-            has_neon=host_has_neon(),
-            resume_store=_engine_resume_store,
-            custom_store=_custom_engine_store,
-            failure_payload=_failure_payload,
-            custom_binary_installed=_custom_engine_binary_present,
-        )
-        engines_list = []
-
-        for row in rows:
-            if row.is_custom:
-                engines_list.append(_custom_engine_payload(row))
-                continue
-
-            name = row.name
-            engine_def = ENGINES[name]
-            # Source-built engines support the ref picker; system packages and
-            # bundled engines (no repo_url) do not. Reported here so the list view
-            # can decide whether to fetch/show the picker without a per-engine
-            # network round-trip (tags come from the dedicated /refs endpoint).
-            source_installable = (
-                not engine_def.is_system_package and engine_def.repo_url is not None
-            )
-            installed = row.installed
-            needs_repair = row.needs_repair
-            resume_point = row.resume_point
-            engines_list.append(
-                {
-                    "name": name,
-                    "resume_point": None if resume_point is None else asdict(resume_point),
-                    "display_name": row.display_name,
-                    "summary": row.summary,
-                    "description": row.description,
-                    # Page describing the engine, for the card's "learn more" link;
-                    # empty when the engine has none (the bundled novelty engines,
-                    # which exist only inside this project). Resolved here so the
-                    # frontend keeps no table of engine URLs.
-                    "info_url": documentation_url(engine_def) or "",
-                    "installed": installed,
-                    # A net-backed engine missing its nets is installed but broken:
-                    # `needs_repair` drives the UI's Repair affordance and a "needs
-                    # repair" badge; `can_repair` is True only when an in-place repair
-                    # procedure exists. False for every ordinary engine.
-                    "needs_repair": needs_repair,
-                    "can_repair": engine_manager.can_repair(name),
-                    # How many expected companion nets are still missing. 0 for a
-                    # complete or non-net engine. Drives the quiet "download N missing
-                    # weights" top-up label for a usable-but-incomplete engine (one
-                    # that can_repair yet does NOT need_repair).
-                    "missing_net_count": len(engine_manager.missing_nets(name)),
-                    "is_system_package": row.is_system_package,
-                    # Which group the list presents this engine in, derived from its
-                    # rating server-side. Sent rather than worked out in the client:
-                    # the client used to group by hardcoded engine-name arrays, and
-                    # anything missing from them fell through to "specialty" -- which
-                    # is how the catalog's strongest engine came to be listed among
-                    # the novelty ones.
-                    "tier": row.tier,
-                    "can_uninstall": row.can_uninstall,
-                    "estimated_install_minutes": row.estimated_install_minutes,
-                    "has_prebuilt": engine_def.has_prebuilt,
-                    # Every installed engine is editable now: its option schema is
-                    # discovered by probing the binary, not gated by a curated list.
-                    # A net-backed engine that needs repair is excluded: with no nets
-                    # its schema has nothing to offer (only an empty Default), so the
-                    # Repair action is surfaced instead of a broken profile editor.
-                    "has_profiles": installed and not needs_repair,
-                    # Whether the engine actually produced a strength ladder. Read
-                    # from the seeded .uci on disk, never by launching anything: this
-                    # list renders every catalog engine at once. `installed` only
-                    # says a file exists and stays true forever once written, so an
-                    # engine that installs and then fails to start would otherwise
-                    # keep reporting itself healthy -- the contradiction between the
-                    # card's badge and the profile editor's error.
-                    "profiles_ready": installed
-                    and not needs_repair
-                    and uci_schema.has_seeded_profiles(
-                        name,
-                        config_path=_config_uci_path(name),
-                    ),
-                    # The last install/initialize failure, or None. Fixed tokens only
-                    # (see _failure_payload).
-                    "last_failure": row.last_failure,
-                    # Architecture support for THIS device. `supported` drives the UI's
-                    # install button state; `unsupported_reason` explains why when False.
-                    "supported": row.supported,
-                    "unsupported_reason": row.unsupported_reason,
-                    # Ref tracking (local-only, no network): whether the engine supports
-                    # the picker, the canonical/recommended ref, and the ref currently
-                    # installed (None if unknown/not installed). The selectable tag list
-                    # is served by GET /api/engines/<name>/refs.
-                    "source_installable": source_installable,
-                    "recommended_ref": canonical_ref(engine_def) if source_installable else None,
-                    "installed_ref": engine_manager.get_installed_ref(name)
-                    if source_installable
-                    else None,
-                    "is_custom": False,
-                }
-            )
-
-        return jsonify(engines_list)
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(engines_list)
 
 
 # Engine installation progress is owned by engine_install_state.STORE: a single,
@@ -6742,15 +6573,12 @@ def api_get_engine_refs(engine_name):
     each. Drives the tag picker; the UI omits the picker when
     ``source_installable`` is False.
     """
-    try:
-        from universalchess.managers.engine_manager import ENGINES, EngineManager
+    from universalchess.managers.engine_manager import ENGINES, EngineManager
 
-        if engine_name not in ENGINES:
-            return jsonify({"error": f"Unknown engine: {engine_name}"}), 404
-        engine_manager = EngineManager()
-        return jsonify(engine_manager.get_engine_refs(engine_name))
-    except Exception as e:
-        return _internal_error(e)
+    if engine_name not in ENGINES:
+        return jsonify({"error": f"Unknown engine: {engine_name}"}), 404
+    engine_manager = EngineManager()
+    return jsonify(engine_manager.get_engine_refs(engine_name))
 
 
 @app.route("/api/engines/install", methods=["POST"])
@@ -6762,11 +6590,8 @@ def api_install_engine():
     system, so it is gated like the other privileged mutations (update install,
     delengine, board/system control).
     """
-    try:
-        data = request.get_json(silent=True) or {}
-        return _install_action_response(_install_action(data.get("engine"), data.get("ref")))
-    except Exception as e:
-        return _internal_error(e)
+    data = request.get_json(silent=True) or {}
+    return _install_action_response(_install_action(data.get("engine"), data.get("ref")))
 
 
 @app.route("/api/engines/repair", methods=["POST"])
@@ -6782,38 +6607,35 @@ def api_repair_engine():
     install-state store (one operation at a time), so the existing status poll
     shows progress exactly like an install.
     """
-    try:
-        data = request.get_json(silent=True) or {}
-        engine_name = data.get("engine")
+    data = request.get_json(silent=True) or {}
+    engine_name = data.get("engine")
 
-        if not engine_name:
-            return jsonify({"success": False, "error": "No engine specified"}), 400
+    if not engine_name:
+        return jsonify({"success": False, "error": "No engine specified"}), 400
 
-        from universalchess.managers.engine_manager import ENGINES, EngineManager
+    from universalchess.managers.engine_manager import ENGINES, EngineManager
 
-        if engine_name not in ENGINES:
-            return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
+    if engine_name not in ENGINES:
+        return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
 
-        if not EngineManager().can_repair(engine_name):
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"{engine_name} has nothing to repair.",
-                }
-            ), 400
+    if not EngineManager().can_repair(engine_name):
+        return jsonify(
+            {
+                "success": False,
+                "error": f"{engine_name} has nothing to repair.",
+            }
+        ), 400
 
-        if _engine_install_store.status_dict()["active"]:
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
-                }
-            ), 409
+    if _engine_install_store.status_dict()["active"]:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
+            }
+        ), 409
 
-        _start_engine_repair(engine_name)
-        return jsonify({"success": True, "message": f"Repairing {engine_name}"})
-    except Exception as e:
-        return _internal_error(e)
+    _start_engine_repair(engine_name)
+    return jsonify({"success": True, "message": f"Repairing {engine_name}"})
 
 
 @app.route("/api/engines/upload", methods=["POST"])
@@ -6827,66 +6649,63 @@ def api_upload_engine():
     file, and the binary's architecture must match this device. A .tar.gz must
     resolve to exactly one matching-arch binary.
     """
+    engine_id = (request.form.get("id") or "").strip()
+    display_name = (request.form.get("display_name") or "").strip()
+
+    from universalchess.managers.engine_manager import ENGINES
+
+    existing_ids = {e.id for e in _custom_engine_store.list()}
+    id_err = _custom_engines.validate_engine_id(
+        engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
+    )
+    if id_err:
+        return jsonify({"success": False, "error": id_err}), 400
+    name_err = _custom_engines.validate_display_name(display_name)
+    if name_err:
+        return jsonify({"success": False, "error": name_err}), 400
+
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"success": False, "error": "No file uploaded"}), 400
+
+    is_archive = uploaded.filename.endswith(".tar.gz") or uploaded.filename.endswith(".tgz")
+
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix="engine_upload_")
     try:
-        engine_id = (request.form.get("id") or "").strip()
-        display_name = (request.form.get("display_name") or "").strip()
+        with os.fdopen(tmp_fd, "wb") as tmp:
+            copied = _save_capped(uploaded.stream, tmp, _MAX_ENGINE_PAYLOAD_BYTES)
+        if copied is None:
+            return jsonify({"success": False, "error": "Uploaded file is too large."}), 413
 
-        from universalchess.managers.engine_manager import ENGINES
-
-        existing_ids = {e.id for e in _custom_engine_store.list()}
-        id_err = _custom_engines.validate_engine_id(
-            engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
+        # Resolve under the engines dir via the containment guard before the
+        # path reaches any filesystem operation (path-injection barrier).
+        dest_path = safe_under_base(_ENGINES_DIR, engine_id)
+        if dest_path is None:
+            return jsonify({"success": False, "error": "Invalid engine id."}), 400
+        err = _custom_engines.install_binary_payload(
+            source_path=tmp_path,
+            is_archive=is_archive,
+            dest_path=dest_path,
+            expected_arch=get_current_arch(),
+            safe_extract=_safe_extract_tar,
         )
-        if id_err:
-            return jsonify({"success": False, "error": id_err}), 400
-        name_err = _custom_engines.validate_display_name(display_name)
-        if name_err:
-            return jsonify({"success": False, "error": name_err}), 400
+        if err:
+            return jsonify({"success": False, "error": err}), 400
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
-        uploaded = request.files.get("file")
-        if uploaded is None or not uploaded.filename:
-            return jsonify({"success": False, "error": "No file uploaded"}), 400
-
-        is_archive = uploaded.filename.endswith(".tar.gz") or uploaded.filename.endswith(".tgz")
-
-        tmp_fd, tmp_path = tempfile.mkstemp(prefix="engine_upload_")
-        try:
-            with os.fdopen(tmp_fd, "wb") as tmp:
-                copied = _save_capped(uploaded.stream, tmp, _MAX_ENGINE_PAYLOAD_BYTES)
-            if copied is None:
-                return jsonify({"success": False, "error": "Uploaded file is too large."}), 413
-
-            # Resolve under the engines dir via the containment guard before the
-            # path reaches any filesystem operation (path-injection barrier).
-            dest_path = safe_under_base(_ENGINES_DIR, engine_id)
-            if dest_path is None:
-                return jsonify({"success": False, "error": "Invalid engine id."}), 400
-            err = _custom_engines.install_binary_payload(
-                source_path=tmp_path,
-                is_archive=is_archive,
-                dest_path=dest_path,
-                expected_arch=get_current_arch(),
-                safe_extract=_safe_extract_tar,
-            )
-            if err:
-                return jsonify({"success": False, "error": err}), 400
-        finally:
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
-
-        _custom_engine_store.add(
-            CustomEngine(
-                id=engine_id,
-                display_name=display_name,
-                source="upload",
-                url=None,
-                created_at=_now_iso(),
-            )
+    _custom_engine_store.add(
+        CustomEngine(
+            id=engine_id,
+            display_name=display_name,
+            source="upload",
+            url=None,
+            created_at=_now_iso(),
         )
-        _seed_uci_after_install(engine_id)
-        return jsonify({"success": True, "message": f"Uploaded {display_name}"})
-    except Exception as e:
-        return _internal_error(e)
+    )
+    _seed_uci_after_install(engine_id)
+    return jsonify({"success": True, "message": f"Uploaded {display_name}"})
 
 
 @app.route("/api/engines/install-url", methods=["POST"])
@@ -6899,84 +6718,78 @@ def api_install_engine_from_url():
     placement run asynchronously through the shared install-state store so the UI
     shows progress; only one install may run at a time.
     """
-    try:
-        data = request.get_json(silent=True) or {}
-        engine_id = (data.get("id") or "").strip()
-        display_name = (data.get("display_name") or "").strip()
-        url = (data.get("url") or "").strip()
+    data = request.get_json(silent=True) or {}
+    engine_id = (data.get("id") or "").strip()
+    display_name = (data.get("display_name") or "").strip()
+    url = (data.get("url") or "").strip()
 
-        from universalchess.managers.engine_manager import ENGINES
+    from universalchess.managers.engine_manager import ENGINES
 
-        existing_ids = {e.id for e in _custom_engine_store.list()}
-        id_err = _custom_engines.validate_engine_id(
-            engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
-        )
-        if id_err:
-            return jsonify({"success": False, "error": id_err}), 400
-        name_err = _custom_engines.validate_display_name(display_name)
-        if name_err:
-            return jsonify({"success": False, "error": name_err}), 400
-        url_err = _custom_engines.validate_download_url(url)
-        if url_err:
-            return jsonify({"success": False, "error": url_err}), 400
+    existing_ids = {e.id for e in _custom_engine_store.list()}
+    id_err = _custom_engines.validate_engine_id(
+        engine_id, builtin_ids=set(ENGINES), existing_ids=existing_ids
+    )
+    if id_err:
+        return jsonify({"success": False, "error": id_err}), 400
+    name_err = _custom_engines.validate_display_name(display_name)
+    if name_err:
+        return jsonify({"success": False, "error": name_err}), 400
+    url_err = _custom_engines.validate_download_url(url)
+    if url_err:
+        return jsonify({"success": False, "error": url_err}), 400
 
-        if _engine_install_store.status_dict()["active"]:
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
-                }
-            ), 409
+    if _engine_install_store.status_dict()["active"]:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Already installing {_engine_install_store.status_dict()['engine']}",
+            }
+        ), 409
 
-        _engine_install_store.start(engine_id, display_name, estimated_seconds=120)
-        thread = threading.Thread(
-            target=_run_custom_url_install,
-            args=(engine_id, display_name, url),
-            daemon=True,
-        )
-        thread.start()
-        return jsonify({"success": True, "message": f"Installing {display_name}"})
-    except Exception as e:
-        return _internal_error(e)
+    _engine_install_store.start(engine_id, display_name, estimated_seconds=120)
+    thread = threading.Thread(
+        target=_run_custom_url_install,
+        args=(engine_id, display_name, url),
+        daemon=True,
+    )
+    thread.start()
+    return jsonify({"success": True, "message": f"Installing {display_name}"})
 
 
 @app.route("/api/engines/uninstall", methods=["POST"])
 @requires_auth
 def api_uninstall_engine():
     """Uninstall an engine. Requires authentication (system mutation)."""
-    try:
-        data = request.get_json()
-        engine_name = data.get("engine")
+    data = request.get_json()
+    engine_name = data.get("engine")
 
-        if not engine_name:
-            return jsonify({"success": False, "error": "No engine specified"}), 400
+    if not engine_name:
+        return jsonify({"success": False, "error": "No engine specified"}), 400
 
-        from universalchess.managers.engine_manager import ENGINES, EngineManager
+    from universalchess.managers.engine_manager import ENGINES, EngineManager
 
-        # Custom (operator-added) engines are not in the catalog: remove the
-        # binary and the registry entry directly. Checked before the catalog
-        # membership test so a custom id is not rejected as "Unknown engine".
-        custom = _custom_engine_store.get(engine_name)
-        if custom is not None:
-            _remove_custom_engine_files(engine_name)
-            _custom_engine_store.remove(engine_name)
-            return jsonify({"success": True})
+    # Custom (operator-added) engines are not in the catalog: remove the
+    # binary and the registry entry directly. Checked before the catalog
+    # membership test so a custom id is not rejected as "Unknown engine".
+    custom = _custom_engine_store.get(engine_name)
+    if custom is not None:
+        _remove_custom_engine_files(engine_name)
+        _custom_engine_store.remove(engine_name)
+        return jsonify({"success": True})
 
-        if engine_name not in ENGINES:
-            return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
+    if engine_name not in ENGINES:
+        return jsonify({"success": False, "error": f"Unknown engine: {engine_name}"}), 400
 
-        engine_def = ENGINES[engine_name]
-        if not engine_def.can_uninstall:
-            return jsonify({"success": False, "error": "This engine cannot be uninstalled"}), 400
+    engine_def = ENGINES[engine_name]
+    if not engine_def.can_uninstall:
+        return jsonify({"success": False, "error": "This engine cannot be uninstalled"}), 400
 
-        engine_manager = EngineManager()
-        success = engine_manager.uninstall_engine(engine_name)
+    engine_manager = EngineManager()
+    success = engine_manager.uninstall_engine(engine_name)
 
-        if success:
-            return jsonify({"success": True})
-        return jsonify({"success": False, "error": "Uninstall failed"})
-    except Exception as e:
-        return _internal_error(e)
+    if success:
+        return jsonify({"success": True})
+    return jsonify({"success": False, "error": "Uninstall failed"})
 
 
 @app.route("/api/syzygy", methods=["GET"])
@@ -7153,10 +6966,7 @@ def api_stop_engine_install():
     a second). The install thread is what records the resume point and the
     terminal state, so this returns as soon as the request is delivered.
     """
-    try:
-        return _install_action_response(_stop_action())
-    except Exception as e:
-        return _internal_error(e)
+    return _install_action_response(_stop_action())
 
 
 def _paused_install(engine_name):
@@ -7343,11 +7153,8 @@ def api_resume_engine_install():
     not choose what was built; naming the engine in the request removes that
     argument, so the exemption went with it.
     """
-    try:
-        data = request.get_json(silent=True) or {}
-        return _install_action_response(_resume_action(data.get("engine")))
-    except Exception as e:
-        return _internal_error(e)
+    data = request.get_json(silent=True) or {}
+    return _install_action_response(_resume_action(data.get("engine")))
 
 
 @app.route("/api/engines/discard", methods=["POST"])
@@ -7361,11 +7168,8 @@ def api_discard_engine_install():
     a different engine's install is no obstacle, so paused work can be tidied up
     without waiting for an unrelated build to finish.
     """
-    try:
-        data = request.get_json(silent=True) or {}
-        return _install_action_response(_discard_action(data.get("engine")))
-    except Exception as e:
-        return _internal_error(e)
+    data = request.get_json(silent=True) or {}
+    return _install_action_response(_discard_action(data.get("engine")))
 
 
 @app.route("/api/engines/cancel", methods=["POST"])
@@ -7376,13 +7180,10 @@ def api_cancel_engine_install():
     Does not abort an actively running build (out of scope): returns 409 if an
     install is currently running so the running thread is never orphaned.
     """
-    try:
-        if _engine_install_store.status_dict()["active"]:
-            return jsonify({"success": False, "error": "Cannot cancel a running install"}), 409
-        _engine_install_store.clear()
-        return jsonify({"success": True})
-    except Exception as e:
-        return _internal_error(e)
+    if _engine_install_store.status_dict()["active"]:
+        return jsonify({"success": False, "error": "Cannot cancel a running install"}), 409
+    _engine_install_store.clear()
+    return jsonify({"success": True})
 
 
 # -----------------------------------------------------------------------------
@@ -7398,13 +7199,10 @@ def api_update_status():
         JSON with channel, versions, pending update status, etc.
 
     """
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
-        return jsonify(service.get_status_dict())
-    except Exception as e:
-        return _internal_error(e)
+    service = get_update_service()
+    return jsonify(service.get_status_dict())
 
 
 @app.route("/api/updates/check", methods=["POST"])
@@ -7453,8 +7251,6 @@ def api_update_check():
                 "error": "Could not check for updates.",
             }
         ), 503
-    except Exception as e:
-        return _internal_error(e)
 
 
 @app.route("/api/updates/download", methods=["POST"])
@@ -7466,27 +7262,24 @@ def api_update_download():
         JSON with success status and download path
 
     """
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
+    service = get_update_service()
 
-        deb_path = service.download_update()
-        if deb_path:
-            return jsonify(
-                {
-                    "success": True,
-                    "path": str(deb_path),
-                }
-            )
+    deb_path = service.download_update()
+    if deb_path:
         return jsonify(
             {
-                "success": False,
-                "error": "Download failed",
+                "success": True,
+                "path": str(deb_path),
             }
-        ), 500
-    except Exception as e:
-        return _internal_error(e)
+        )
+    return jsonify(
+        {
+            "success": False,
+            "error": "Download failed",
+        }
+    ), 500
 
 
 @app.route("/api/updates/install", methods=["POST"])
@@ -7498,46 +7291,40 @@ def api_update_install():
         JSON with success status
 
     """
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
+    service = get_update_service()
 
-        if service.install_pending_update():
-            # The install runs asynchronously in a transient systemd unit, so
-            # success here means it was *launched*, not completed. The board
-            # and web service are restarted by the package postinst when the
-            # install finishes; the client should expect a brief disconnect.
-            return jsonify(
-                {
-                    "success": True,
-                    "message": "Update installation started. The board will restart when it completes.",
-                }
-            )
+    if service.install_pending_update():
+        # The install runs asynchronously in a transient systemd unit, so
+        # success here means it was *launched*, not completed. The board
+        # and web service are restarted by the package postinst when the
+        # install finishes; the client should expect a brief disconnect.
         return jsonify(
             {
-                "success": False,
-                "error": "Could not start the update installation",
+                "success": True,
+                "message": "Update installation started. The board will restart when it completes.",
             }
-        ), 500
-    except Exception as e:
-        return _internal_error(e)
+        )
+    return jsonify(
+        {
+            "success": False,
+            "error": "Could not start the update installation",
+        }
+    ), 500
 
 
 @app.route("/api/updates/channel", methods=["GET"])
 def api_update_channel_get():
     """Get current update channel."""
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
-        return jsonify(
-            {
-                "channel": service.get_channel().value,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    service = get_update_service()
+    return jsonify(
+        {
+            "channel": service.get_channel().value,
+        }
+    )
 
 
 @app.route("/api/updates/channel", methods=["POST"])
@@ -7548,28 +7335,25 @@ def api_update_channel_set():
     Body:
         {"channel": "stable" | "nightly"}
     """
+    from universalchess.services.update_service import UpdateChannel, get_update_service
+
+    service = get_update_service()
+
+    data = request.get_json(force=True)
+    channel_str = data.get("channel", "stable")
+
     try:
-        from universalchess.services.update_service import UpdateChannel, get_update_service
+        channel = UpdateChannel(channel_str)
+    except ValueError:
+        return jsonify({"error": f"Invalid channel: {channel_str}"}), 400
 
-        service = get_update_service()
-
-        data = request.get_json(force=True)
-        channel_str = data.get("channel", "stable")
-
-        try:
-            channel = UpdateChannel(channel_str)
-        except ValueError:
-            return jsonify({"error": f"Invalid channel: {channel_str}"}), 400
-
-        service.set_channel(channel)
-        return jsonify(
-            {
-                "success": True,
-                "channel": channel.value,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    service.set_channel(channel)
+    return jsonify(
+        {
+            "success": True,
+            "channel": channel.value,
+        }
+    )
 
 
 @app.route("/api/system/timezones", methods=["GET"])
@@ -7580,27 +7364,21 @@ def api_timezones_list():
     Kept off /api/menu-schema and /api/settings so opening any other settings
     tab does not pay for a list only this selector displays.
     """
-    try:
-        from universalchess.services.timezone_service import list_timezones
+    from universalchess.services.timezone_service import list_timezones
 
-        return jsonify(
-            {
-                "timezones": [{"value": tz, "label": tz} for tz in list_timezones()],
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(
+        {
+            "timezones": [{"value": tz, "label": tz} for tz in list_timezones()],
+        }
+    )
 
 
 @app.route("/api/system/timezone", methods=["GET"])
 def api_timezone_get():
     """Return the device's configured timezone (IANA name, defaults to UTC)."""
-    try:
-        from universalchess.services.timezone_service import get_timezone
+    from universalchess.services.timezone_service import get_timezone
 
-        return jsonify({"timezone": get_timezone()})
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify({"timezone": get_timezone()})
 
 
 @app.route("/api/system/timezone", methods=["POST"])
@@ -7616,21 +7394,18 @@ def api_timezone_set():
     ``applied: false`` so the UI can reflect the selection and surface that it is
     not yet active. The main process is notified so its clock display refreshes.
     """
+    from universalchess.services.timezone_service import set_timezone
+
+    data = request.get_json(force=True)
+    tz = (data or {}).get("timezone", "")
     try:
-        from universalchess.services.timezone_service import set_timezone
+        applied = set_timezone(tz)
+    except ValueError:
+        return jsonify({"error": f"Invalid timezone: {tz}"}), 400
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        data = request.get_json(force=True)
-        tz = (data or {}).get("timezone", "")
-        try:
-            applied = set_timezone(tz)
-        except ValueError:
-            return jsonify({"error": f"Invalid timezone: {tz}"}), 400
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
-
-        notify_main_process_settings_changed()
-        return jsonify({"success": True, "timezone": tz, "applied": applied})
-    except Exception as e:
-        return _internal_error(e)
+    notify_main_process_settings_changed()
+    return jsonify({"success": True, "timezone": tz, "applied": applied})
 
 
 @app.route("/api/system/time", methods=["GET"])
@@ -7643,21 +7418,18 @@ def api_system_time_get():
     owner the clock is fine. Either is null when the state could not be
     determined, which the UI shows as unknown rather than guessing.
     """
-    try:
-        from universalchess.services.system_time_service import get_status
-        from universalchess.services.timezone_service import get_timezone
+    from universalchess.services.system_time_service import get_status
+    from universalchess.services.timezone_service import get_timezone
 
-        status = get_status()
-        return jsonify(
-            {
-                "epoch_seconds": status.epoch_seconds,
-                "timezone": get_timezone(),
-                "ntp_enabled": status.ntp_enabled,
-                "ntp_synchronised": status.ntp_synchronised,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    status = get_status()
+    return jsonify(
+        {
+            "epoch_seconds": status.epoch_seconds,
+            "timezone": get_timezone(),
+            "ntp_enabled": status.ntp_enabled,
+            "ntp_synchronised": status.ntp_synchronised,
+        }
+    )
 
 
 @app.route("/api/system/ntp", methods=["POST"])
@@ -7673,20 +7445,17 @@ def api_system_ntp_set():
     ``applied: false`` rather than erroring, mirroring the timezone contract.
     The main process is notified so the board's own toggle re-reads.
     """
-    try:
-        from universalchess.services.system_time_service import set_ntp_enabled
+    from universalchess.services.system_time_service import set_ntp_enabled
 
-        data = request.get_json(force=True, silent=True) or {}
-        enabled = data.get("enabled")
-        if not isinstance(enabled, bool):
-            return jsonify({"error": "enabled must be true or false"}), 400
-        applied = set_ntp_enabled(enabled)
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
+    data = request.get_json(force=True, silent=True) or {}
+    enabled = data.get("enabled")
+    if not isinstance(enabled, bool):
+        return jsonify({"error": "enabled must be true or false"}), 400
+    applied = set_ntp_enabled(enabled)
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        notify_main_process_settings_changed()
-        return jsonify({"success": True, "ntp_enabled": enabled, "applied": applied})
-    except Exception as e:
-        return _internal_error(e)
+    notify_main_process_settings_changed()
+    return jsonify({"success": True, "ntp_enabled": enabled, "applied": applied})
 
 
 @app.route("/api/system/usb-gadget", methods=["GET"])
@@ -7704,25 +7473,22 @@ def api_system_usb_gadget_get():
     vendor auto-switcher unit is enabled, or null when that cannot be read -- is
     what tells Auto apart from a board pinned to the mode it happens to hold.
     """
-    try:
-        from universalchess.services.usb_gadget_service import get_status
+    from universalchess.services.usb_gadget_service import get_status
 
-        status = get_status()
-        return jsonify(
-            {
-                "desired": status.desired,
-                "live": status.live,
-                "prepared": status.prepared,
-                "in_expected_state": status.in_expected_state,
-                "reboot_required": status.reboot_required,
-                "attachment": status.attachment,
-                "ipv4": status.ipv4,
-                "dhcp_lease_count": status.dhcp_lease_count,
-                "auto_switching": status.auto_switching,
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    status = get_status()
+    return jsonify(
+        {
+            "desired": status.desired,
+            "live": status.live,
+            "prepared": status.prepared,
+            "in_expected_state": status.in_expected_state,
+            "reboot_required": status.reboot_required,
+            "attachment": status.attachment,
+            "ipv4": status.ipv4,
+            "dhcp_lease_count": status.dhcp_lease_count,
+            "auto_switching": status.auto_switching,
+        }
+    )
 
 
 # Vendor ``rpi-usb-gadget on`` leaves Shared autoconnecting; after a reboot the
@@ -7751,20 +7517,17 @@ def api_system_usb_gadget_set():
     rpi-usb-gadget), matching the NTP contract. Changing mode while connected
     over USB can drop the session.
     """
-    try:
-        from universalchess.services.usb_gadget_service import MODES, set_mode
+    from universalchess.services.usb_gadget_service import MODES, set_mode
 
-        data = request.get_json(force=True, silent=True) or {}
-        mode = data.get("mode")
-        if not isinstance(mode, str) or mode.strip().lower() not in MODES:
-            return jsonify({"error": "mode must be off, auto, client, or shared"}), 400
-        applied = set_mode(mode.strip().lower())
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
+    data = request.get_json(force=True, silent=True) or {}
+    mode = data.get("mode")
+    if not isinstance(mode, str) or mode.strip().lower() not in MODES:
+        return jsonify({"error": "mode must be off, auto, client, or shared"}), 400
+    applied = set_mode(mode.strip().lower())
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        notify_main_process_settings_changed()
-        return jsonify({"success": True, "mode": mode.strip().lower(), "applied": applied})
-    except Exception as e:
-        return _internal_error(e)
+    notify_main_process_settings_changed()
+    return jsonify({"success": True, "mode": mode.strip().lower(), "applied": applied})
 
 
 @app.route("/api/system/time", methods=["POST"])
@@ -7780,43 +7543,37 @@ def api_system_time_set():
     synchronising, so that case is a 409 -- distinct from a 400 for a malformed
     or out-of-range epoch -- letting the UI say which of the two happened.
     """
-    try:
-        from universalchess.services.system_time_service import (
-            NetworkTimeSyncEnabledError,
-            get_status,
-            set_clock,
-        )
+    from universalchess.services.system_time_service import (
+        NetworkTimeSyncEnabledError,
+        get_status,
+        set_clock,
+    )
 
-        data = request.get_json(force=True, silent=True) or {}
-        epoch_seconds = data.get("epoch_seconds")
-        # bool is a subclass of int, so it has to be excluded explicitly or True
-        # would be accepted and step the clock to 1970.
-        if isinstance(epoch_seconds, bool) or not isinstance(epoch_seconds, (int, float)):
-            return jsonify({"error": "epoch_seconds must be a number"}), 400
-        try:
-            # Deliberately uncached: the service memoises the sync flags for a
-            # few seconds to keep the unauthenticated settings read cheap, but
-            # this flag decides whether stepping the clock is permissible and
-            # sync may have been switched on inside that window.
-            applied = set_clock(epoch_seconds, ntp_enabled=get_status(use_cache=False).ntp_enabled)
-        except NetworkTimeSyncEnabledError:
-            return jsonify({"error": "Network time sync must be turned off first."}), 409
-        except ValueError:
-            return jsonify({"error": "epoch_seconds is outside the supported range"}), 400
-        return jsonify({"success": True, "applied": applied})
-    except Exception as e:
-        return _internal_error(e)
+    data = request.get_json(force=True, silent=True) or {}
+    epoch_seconds = data.get("epoch_seconds")
+    # bool is a subclass of int, so it has to be excluded explicitly or True
+    # would be accepted and step the clock to 1970.
+    if isinstance(epoch_seconds, bool) or not isinstance(epoch_seconds, (int, float)):
+        return jsonify({"error": "epoch_seconds must be a number"}), 400
+    try:
+        # Deliberately uncached: the service memoises the sync flags for a
+        # few seconds to keep the unauthenticated settings read cheap, but
+        # this flag decides whether stepping the clock is permissible and
+        # sync may have been switched on inside that window.
+        applied = set_clock(epoch_seconds, ntp_enabled=get_status(use_cache=False).ntp_enabled)
+    except NetworkTimeSyncEnabledError:
+        return jsonify({"error": "Network time sync must be turned off first."}), 409
+    except ValueError:
+        return jsonify({"error": "epoch_seconds is outside the supported range"}), 400
+    return jsonify({"success": True, "applied": applied})
 
 
 @app.route("/api/system/language", methods=["GET"])
 def api_language_get():
     """Return the device's current UI language (locale code, defaults to en)."""
-    try:
-        from universalchess.services.language_service import get_language
+    from universalchess.services.language_service import get_language
 
-        return jsonify({"language": get_language()})
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify({"language": get_language()})
 
 
 @app.route("/api/system/language", methods=["POST"])
@@ -7832,37 +7589,31 @@ def api_language_set():
     re-renders in the new language, and the SSE ``settings_changed`` fan-out
     (via the notify path) lets the web app switch its own locale.
     """
+    from universalchess.services.language_service import set_language
+
+    data = request.get_json(force=True)
+    code = (data or {}).get("language", "")
     try:
-        from universalchess.services.language_service import set_language
+        set_language(code)
+    except ValueError:
+        return jsonify({"error": f"Invalid language: {code}"}), 400
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        data = request.get_json(force=True)
-        code = (data or {}).get("language", "")
-        try:
-            set_language(code)
-        except ValueError:
-            return jsonify({"error": f"Invalid language: {code}"}), 400
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
-
-        notify_main_process_settings_changed()
-        return jsonify({"success": True, "language": code})
-    except Exception as e:
-        return _internal_error(e)
+    notify_main_process_settings_changed()
+    return jsonify({"success": True, "language": code})
 
 
 @app.route("/api/updates/auto", methods=["GET"])
 def api_update_auto_get():
     """Get auto-update setting."""
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
-        return jsonify(
-            {
-                "auto_update": service.is_auto_update_enabled(),
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    service = get_update_service()
+    return jsonify(
+        {
+            "auto_update": service.is_auto_update_enabled(),
+        }
+    )
 
 
 @app.route("/api/updates/auto", methods=["POST"])
@@ -7873,23 +7624,20 @@ def api_update_auto_set():
     Body:
         {"enabled": true | false}
     """
-    try:
-        from universalchess.services.update_service import get_update_service
+    from universalchess.services.update_service import get_update_service
 
-        service = get_update_service()
+    service = get_update_service()
 
-        data = request.get_json(force=True)
-        enabled = data.get("enabled", False)
+    data = request.get_json(force=True)
+    enabled = data.get("enabled", False)
 
-        service.set_auto_update(bool(enabled))
-        return jsonify(
-            {
-                "success": True,
-                "auto_update": service.is_auto_update_enabled(),
-            }
-        )
-    except Exception as e:
-        return _internal_error(e)
+    service.set_auto_update(bool(enabled))
+    return jsonify(
+        {
+            "success": True,
+            "auto_update": service.is_auto_update_enabled(),
+        }
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -7900,12 +7648,9 @@ def api_update_auto_set():
 @app.route("/api/system/os-upgrade", methods=["GET"])
 def api_os_upgrade_status():
     """Status of the OS package check/upgrade (unauthenticated, polled)."""
-    try:
-        from universalchess.services.os_upgrade_service import get_status
+    from universalchess.services.os_upgrade_service import get_status
 
-        return jsonify(get_status())
-    except Exception as e:
-        return _internal_error(e)
+    return jsonify(get_status())
 
 
 @app.route("/api/system/os-upgrade/check", methods=["POST"])
@@ -7927,8 +7672,6 @@ def api_os_upgrade_check():
                 "error": "An operating system update is already running.",
             }
         ), 409
-    except Exception as e:
-        return _internal_error(e)
 
 
 @app.route("/api/system/os-upgrade/apply", methods=["POST"])
@@ -7958,8 +7701,6 @@ def api_os_upgrade_apply():
                 "error": "A Universal Chess update is installing. Try again after it finishes.",
             }
         ), 409
-    except Exception as e:
-        return _internal_error(e)
 
 
 # -----------------------------------------------------------------------------

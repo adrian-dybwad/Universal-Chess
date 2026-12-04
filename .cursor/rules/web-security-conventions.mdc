@@ -47,8 +47,12 @@ except OSError as e:
     return "Could not install the engine binary."
 ```
 
-For catch-all `except Exception` in a route, return `_internal_error(e)` (logs +
-generic 500).
+Do not write a catch-all `except Exception` in a route. Let an unexpected error
+propagate: Flask logs its traceback, and the app's `InternalServerError` handler
+answers `/api/` paths with the generic JSON 500. A catch-all also swallows
+werkzeug's `HTTPException` (a client's 415 becomes a 500), and under testing mode
+it hides programming errors as responses. Catch only the exceptions a route
+answers differently, such as an `OSError` that maps to a specific message.
 
 ## The local gate must stay active
 
