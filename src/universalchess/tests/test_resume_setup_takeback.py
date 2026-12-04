@@ -26,11 +26,9 @@ import chess
 import pytest
 
 from universalchess.app import board_app
-from universalchess.managers.game.game_manager import GameManager
 from universalchess.players import PlayerManager
 from universalchess.players.human import HumanPlayer
-from universalchess.state.chess_game import reset_chess_game
-from universalchess.tests.physical_pieces import PhysicalPieces, silent_leds, slide
+from universalchess.tests.physical_pieces import PhysicalPieces, game_manager_on, slide
 
 E4 = chess.Move.from_uci("e2e4")
 E5 = chess.Move.from_uci("e7e5")
@@ -55,21 +53,10 @@ def gm(monkeypatch, pieces, takebacks):
     """A two-human GameManager whose board reads ``pieces``, wired into board_app.
 
     ``_start_game_mode`` is replaced because the manager is built here; the
-    game has no display, controller, or saved session view. ``_is_ready``
-    stands in for the running game thread and the takeback callback for the
-    one ``subscribe_game`` installs, without which takeback detection is off.
+    game has no display, controller, or saved session view.
     """
-    reset_chess_game()
-    module = "universalchess.managers.game.game_manager.board"
-    monkeypatch.setattr(f"{module}.ledsOff", lambda: None)
-    monkeypatch.setattr(f"{module}.beep", lambda *_a, **_k: None)
-    monkeypatch.setattr(f"{module}.getChessState", pieces.occupancy)
-    monkeypatch.setattr(f"{module}.getChessStateLowPriority", pieces.occupancy)
-    manager = GameManager(save_to_database=False)
-    manager.set_led_callbacks(silent_leds())
+    manager = game_manager_on(monkeypatch, pieces, takebacks=takebacks)
     manager.set_player_manager(PlayerManager(HumanPlayer(), HumanPlayer()))
-    manager.takeback_callback = lambda: takebacks.append(len(manager.chess_board.move_stack))
-    manager._is_ready = True  # noqa: SLF001 - the game thread's ready flag, no public setter
 
     game = board_app._game  # noqa: SLF001 - the running game the resume fills in
     monkeypatch.setattr(game, "protocol", SimpleNamespace(game_manager=manager))

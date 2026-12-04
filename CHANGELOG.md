@@ -3093,6 +3093,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   support one, so in a Lichess game putting a piece back asks for it to be
   replaced. Taking a move back in a local game is unchanged.
 
+- **The next move after a physical takeback was guided as a misplaced
+  piece**: Taking a move back by hand starts by lifting the piece that just
+  moved. The side to move cannot move it, so that lift entered correction.
+  Putting the piece back popped the move, and the takeback then entered
+  correction if the pieces disagreed with the game, but it never ended a
+  correction they satisfied. Correction stayed on, so the next lift by the
+  side to move flashed its own square as a piece to put back, and the lift
+  was not handed to the player. Placing the piece still played the move. A
+  takeback now ends correction once the pieces match the game. It does not
+  ask the side to move for a move, so an engine whose reply was taken back
+  still waits while the human takes back their own move.
+
 - **A Lichess seek is posted only from PLAY or New Game**: Starting the board
   with pieces on it, lifting a piece on the menu, connecting a BLE client, and
   resuming after a reboot all entered game mode with a Lichess slot and called

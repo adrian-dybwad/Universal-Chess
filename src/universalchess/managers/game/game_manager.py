@@ -551,20 +551,32 @@ class GameManager:
         return True
 
     def _guide_physical_board_after_takeback(self) -> None:
-        """Enter correction if the physical pieces do not match the truncated game.
+        """Correct the pieces toward the truncated game, or end a correction they satisfy.
 
         Reviewing a move list does not move the pieces, so taking back to an
         earlier ply always leaves the board showing the discarded tail unless
         the user already replaced them (the physical one-move takeback path).
+
+        A physical takeback begins by lifting the piece that just moved, which
+        the side to move cannot move, so that lift enters correction. Once the
+        pieces match the truncated game that correction is over; left on, the
+        next lift by the side to move was guided as a misplaced piece. It ends
+        without resuming play: a takeback asks no one to move, so an engine
+        whose reply was taken back waits while the human takes back their own.
         """
         current = board.getChessStateLowPriority()
         if current is None:
             return
         expected_state = self._chess_board_to_state(self.chess_board)
-        if expected_state is not None and not ChessGameState.states_match(current, expected_state):
+        if expected_state is None:
+            return
+        if not ChessGameState.states_match(current, expected_state):
             log.info("[GameManager] Board state incorrect after takeback, entering correction mode")
             self._enter_correction_mode()
             self._provide_correction_guidance(current, expected_state)
+        elif self.correction_mode.is_active:
+            log.info("[GameManager] Pieces match the game after takeback, exiting correction mode")
+            self._exit_correction_mode(resume_play=False)
 
     def sync_move_count(self, remaining_plies: int) -> int:
         """Pop until the live game has ``remaining_plies`` half-moves.

@@ -27,6 +27,7 @@ from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import get_chess_game, reset_chess_game
 from universalchess.state.time_control import TimeControl
 from universalchess.tests.log_records import records_carrying
+from universalchess.tests.physical_pieces import ImmediateTaskWorker
 from universalchess.utils.led import LedCallbacks
 
 START_OCCUPANCY = bytearray([1] * 16 + [0] * 32 + [1] * 16)
@@ -41,16 +42,6 @@ class GameDefectError(RuntimeError):
 
 class RollbackError(RuntimeError):
     """Stands in for a session whose rollback fails too."""
-
-
-class _ImmediateTaskWorker:
-    """Runs each submitted task at once, on the caller's thread."""
-
-    def start(self):
-        pass
-
-    def submit(self, task):
-        task()
 
 
 class _FakeSession:
@@ -106,7 +97,7 @@ def _manager(clock_service):
     reset_chess_game()
     manager = GameManager(
         save_to_database=False,
-        task_worker=_ImmediateTaskWorker(),
+        task_worker=ImmediateTaskWorker(),
         clock_service=clock_service,
     )
     manager.set_led_callbacks(_noop_led())

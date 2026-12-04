@@ -23,12 +23,10 @@ the takeback callback fires, or correction never asks for the piece back.
 import chess
 import pytest
 
-from universalchess.managers.game.game_manager import GameManager
 from universalchess.players import PlayerManager
 from universalchess.players.human import HumanPlayer
 from universalchess.players.lichess import LichessPlayer
-from universalchess.state.chess_game import reset_chess_game
-from universalchess.tests.physical_pieces import PhysicalPieces, silent_leds, slide
+from universalchess.tests.physical_pieces import PhysicalPieces, game_manager_on, slide
 
 E4 = chess.Move.from_uci("e2e4")
 E5 = chess.Move.from_uci("e7e5")
@@ -50,22 +48,7 @@ def takebacks():
 
 @pytest.fixture
 def gm(monkeypatch, pieces, takebacks):
-    """GameManager whose board module reads ``pieces``; events processed at once.
-
-    ``_is_ready`` stands in for the running game thread, and the takeback
-    callback for the one ``subscribe_game`` installs, without which takeback
-    detection is off.
-    """
-    reset_chess_game()
-    module = "universalchess.managers.game.game_manager.board"
-    monkeypatch.setattr(f"{module}.ledsOff", lambda: None)
-    monkeypatch.setattr(f"{module}.beep", lambda *_a, **_k: None)
-    monkeypatch.setattr(f"{module}.getChessState", pieces.occupancy)
-    monkeypatch.setattr(f"{module}.getChessStateLowPriority", pieces.occupancy)
-    manager = GameManager(save_to_database=False)
-    manager.set_led_callbacks(silent_leds())
-    manager.takeback_callback = lambda: takebacks.append(len(manager.chess_board.move_stack))
-    manager._is_ready = True  # noqa: SLF001 - the game thread's ready flag, no public setter
+    manager = game_manager_on(monkeypatch, pieces, takebacks=takebacks)
     yield manager
     manager.unsubscribe_game()
 

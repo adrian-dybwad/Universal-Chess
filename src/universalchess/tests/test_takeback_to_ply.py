@@ -16,6 +16,7 @@ import chess
 import pytest
 
 import universalchess.managers.game.game_manager as gm_module
+from universalchess.managers.game.correction_mode import CorrectionMode
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.managers.game.move_state import MoveState
 from universalchess.state.chess_game import reset_chess_game
@@ -40,6 +41,7 @@ def _manager(moves_uci):
     mgr.chess_board = state.board
     mgr.takeback_callback = Mock()
     mgr.move_state = MoveState()
+    mgr.correction_mode = CorrectionMode()
     mgr.database_session = object()
     mgr.game_db_id = 7
     mgr.cached_result = "1-0"
