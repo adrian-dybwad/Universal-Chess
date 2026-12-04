@@ -688,8 +688,8 @@ def sleep_controller() -> bool:
     try:
         success = controller.sleep(retries=3, retry_delay=0.5)
     except Exception:
-        # Teardown boundary: a closed port is answered with a bare Exception, and
-        # shutdown goes on either way with the board reported as not slept.
+        # Teardown boundary: a failed port comes back as False, so what reaches
+        # here is a defect, and shutdown goes on with the board reported as not slept.
         log.exception("Failed to send sleep command")
         return False
     if success:

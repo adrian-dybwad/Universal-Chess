@@ -179,6 +179,19 @@ INJECTED_LONG_PRESS_RELEASE_SECONDS = 1.4
 # 1 Mbps line.
 DISCOVERY_RETRY_SECONDS = 10
 
+
+class SerialPortClosedError(OSError):
+    """The board's serial port is closed, or was dropped by cleanup."""
+
+    def __init__(self, command_name: str) -> None:
+        super().__init__(f"Serial port closed; {command_name} not sent")
+
+
+# The request worker's answer to a blocking request whose port failed or closed.
+PORT_FAILED = "port_failed"
+PORT_FAILED_MESSAGE = "Serial port failed"
+
+
 KEY_NAME_BY_CODE = dict(DGT_BUTTON_CODES)
 KEY_CODE_BY_NAME = {v: k for k, v in KEY_NAME_BY_CODE.items()}
 
@@ -315,14 +328,22 @@ class SyncCentaur:
     # aside to ``/dev/serial0.real`` while running, so _initialize self-heals it.
     SERIAL_DEVICE = "/dev/serial0"
 
-    def __init__(self, developer_mode=False, auto_init=True):
+    def __init__(
+        self,
+        developer_mode=False,
+        auto_init=True,
+        open_port: Callable[[], "serial.Serial"] | None = None,
+    ):
         """Initialize serial connection to the board.
 
         Args:
             developer_mode (bool): If True, use virtual serial ports via socat
             auto_init (bool): If True, initialize in background thread
+            open_port: Opens the board's port in place of the UART (or the
+                developer-mode PTY), for a controller run against a fake port.
 
         """
+        self._open_port = open_port
         self.ser = None
         self.addr1 = 0x00
         self.addr2 = 0x00
@@ -519,7 +540,9 @@ class SyncCentaur:
         retry forever. :func:`heal_swapped_serial_node` restores the tap node in
         that case and is a no-op otherwise. See services/centaur_serial/relay.py.
         """
-        if self.developer_mode:
+        if self._open_port is not None:
+            self.ser = self._open_port()
+        elif self.developer_mode:
             log.debug("Developer mode enabled - setting up virtual serial port")
             os.system("socat -d -d pty,raw,echo=0 pty,raw,echo=0 &")  # noqa: S605,S607  # nosec B605 B607 - dev-only fixed command
             time.sleep(10)
@@ -946,7 +969,13 @@ class SyncCentaur:
         Main queue (polling, normal commands) has priority over low-priority queue
         (validation commands like getChessState). Low-priority requests are only
         processed when the main queue is empty, ensuring polling is never delayed.
+
+        A failed or closed port answers each blocking request with
+        ``PORT_FAILED`` at once and the worker keeps going: ending it, as it once
+        did, left every later caller waiting out its timeout plus five seconds.
+        The failure is warned about once until a request succeeds again.
         """
+        port_failed = False
         while self.listener_running:
             try:
                 # Try main queue first (non-blocking check)
@@ -977,12 +1006,6 @@ class SyncCentaur:
                         self._last_n_commands.remove(command_name)
 
                 try:
-                    # Check if serial port is still valid before executing
-                    if self.ser is None or not self.ser.is_open:
-                        if result_queue is not None:
-                            result_queue.put(("error", Exception("Serial port closed")))
-                        break  # Exit processor loop
-
                     # For blocking requests (request_response), create internal queue for waiter mechanism
                     # For non-blocking requests (sendCommand), pass None to skip waiter
                     if result_queue is not None:
@@ -992,10 +1015,19 @@ class SyncCentaur:
                         result_queue.put(("success", payload))
                     else:
                         # For non-blocking (sendCommand), pass None to skip waiter
-                        payload = self._execute_request(command_name, data, timeout, None)
-                except (OSError, AttributeError):
-                    # Expected during shutdown when serial port is closed
-                    break
+                        self._execute_request(command_name, data, timeout, None)
+                    port_failed = False
+                except OSError as e:
+                    if result_queue is not None:
+                        result_queue.put((PORT_FAILED, e))
+                    # Cleanup stops the listener before closing the port.
+                    if not port_failed and self.listener_running:
+                        log.warning(
+                            "[SyncCentaur] %s: %s; requests get no answer until it recovers",
+                            PORT_FAILED_MESSAGE,
+                            e,
+                        )
+                    port_failed = True
                 except Exception as e:
                     # A blocking caller gets the error back: request_response re-raises it.
                     if result_queue is not None:
@@ -1051,8 +1083,11 @@ class SyncCentaur:
                 self._response_waiter = None
             self._response_waiter = {"expected_type": expected_type, "queue": result_queue}
 
-        # Send command
-        self._send_command(command_name, eff_data)
+        try:
+            self._send_command(command_name, eff_data)
+        except OSError:
+            self._clear_waiter(result_queue)
+            raise
 
         # Wait for response
         try:
@@ -1067,15 +1102,22 @@ class SyncCentaur:
                 return None
             return payload
         except queue.Empty:
-            # Timeout
-            with self._waiter_lock:
-                if (
-                    self._response_waiter is not None
-                    and self._response_waiter.get("queue") is result_queue
-                ):
-                    self._response_waiter = None
+            self._clear_waiter(result_queue)
             log.error(f"Request timeout for {command_name}")  # noqa: TRY400 - a silent board, not a defect
             return None
+
+    def _clear_waiter(self, result_queue: queue.Queue) -> None:
+        """Drop the response waiter if it is still the one for ``result_queue``.
+
+        A response the board sends late may already have replaced it, so only
+        this request's own waiter is cleared.
+        """
+        with self._waiter_lock:
+            if (
+                self._response_waiter is not None
+                and self._response_waiter.get("queue") is result_queue
+            ):
+                self._response_waiter = None
 
     def request_response(
         self,
@@ -1099,7 +1141,9 @@ class SyncCentaur:
             retry_delay: delay in seconds between retries (default 0.1)
 
         Returns:
-            bytes: payload of response or None on timeout after all retries
+            bytes: payload of response, or None when the board gave no answer:
+                a timeout after all retries, or a failed or closed port, which
+                is not retried and is logged by the request worker.
 
         """
         # Block all commands after sleep (except the sleep command itself which sets the flag)
@@ -1135,6 +1179,8 @@ class SyncCentaur:
                 status, result = result_queue.get(timeout=timeout + 5.0)
                 if status == "success":
                     return result
+                if status == PORT_FAILED:
+                    return None
                 raise result
             except queue.Empty:
                 if attempt < retries:
@@ -1164,7 +1210,8 @@ class SyncCentaur:
             timeout: seconds to wait for response
 
         Returns:
-            bytes: payload of response or None on timeout/queue full
+            bytes: payload of response, or None on timeout, a full queue, or a
+                failed or closed port
 
         """
         # Block all commands after sleep
@@ -1192,6 +1239,8 @@ class SyncCentaur:
             status, result = result_queue.get(timeout=timeout + 5.0)
             if status == "success":
                 return result
+            if status == PORT_FAILED:
+                return None
             raise result
         except queue.Empty:
             log.debug(f"[SyncCentaur.request_response_low_priority] Timeout for {command_name}")
@@ -1294,6 +1343,10 @@ class SyncCentaur:
             command_name: command name in COMMANDS (e.g., "LED_CMD")
             data: bytes for data payload; if None, use default_data from the named command if available
 
+        Raises:
+            OSError: the write failed; ``SerialPortClosedError`` when the port
+                is closed or cleanup has dropped it.
+
         """
         if not isinstance(command_name, str):
             raise TypeError("sendPacket requires a command name (str), e.g. command.LED_CMD")
@@ -1317,9 +1370,12 @@ class SyncCentaur:
         # polls the line above skips) so the captured conversation is complete.
         self._serial_debug_tx(command_name, tosend)
 
-        # Thread-safe serial write
+        # Thread-safe serial write. The port is read once: cleanup drops it to None.
         with self._serial_write_lock:
-            self.ser.write(tosend)
+            port = self.ser
+            if port is None or not port.is_open:
+                raise SerialPortClosedError(command_name)
+            port.write(tosend)
 
         if (
             DGT_NOTIFY_EVENTS is not None

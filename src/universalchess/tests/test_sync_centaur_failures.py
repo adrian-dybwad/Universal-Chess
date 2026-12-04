@@ -8,19 +8,22 @@ what each layer now absorbs: input the board can really send, application
 callbacks that fail, and a port that has gone away. Anything else is a defect
 and reaches a boundary that logs it with its traceback.
 
-The listener loop and the retry worker are thread targets with no public entry
-that does not open the real UART, so those two tests call them directly.
+The listener loop and the retry worker tests call those thread targets
+directly. The request tests start a controller the public way, on a fake port
+given through ``open_port``.
 """
 
+import logging
 import termios
 import threading
+import time
 
 import pytest
 
 pytest.importorskip("serial")
 
 from universalchess.board import sync_centaur
-from universalchess.board.sync_centaur import SyncCentaur
+from universalchess.board.sync_centaur import SyncCentaur, command
 from universalchess.tests.log_records import records_carrying
 
 # The header that introduces a key event in a key payload, followed by the code
@@ -291,3 +294,122 @@ def test_a_port_that_cannot_flush_is_still_closed(flush_error):
 
     assert port.closed is True
     assert controller.ser is None
+
+
+# request_response waits timeout + 5 s for the request worker's answer, so an
+# answer well inside that came from the worker, not from the wait running out.
+REQUEST_TIMEOUT_SECONDS = 0.2
+PROMPT_ANSWER_SECONDS = 2.0
+PORT_READ_TIMEOUT_SECONDS = 0.05
+
+
+class _FailablePort:
+    """A port the board never answers on; ``fail_with`` makes every write raise it."""
+
+    in_waiting = 0
+
+    def __init__(self):
+        self.is_open = True
+        self.fail_with = None
+        self._closed = threading.Event()
+
+    def read(self, _size=1):
+        self._closed.wait(PORT_READ_TIMEOUT_SECONDS)
+        return b""
+
+    def write(self, data):
+        if self.fail_with is not None:
+            raise self.fail_with
+        return len(data)
+
+    def reset_input_buffer(self):
+        pass
+
+    def reset_output_buffer(self):
+        pass
+
+    def close(self):
+        self.is_open = False
+        self._closed.set()
+
+
+@pytest.fixture
+def running_controller():
+    """A controller started on a fake port, with its listener and request worker running."""
+    port = _FailablePort()
+    controller = SyncCentaur(developer_mode=False, auto_init=False, open_port=lambda: port)
+    controller.run_background()
+    yield controller, port
+    controller.cleanup(leds_off=False)
+
+
+def _request(controller):
+    return controller.request_response(command.DGT_SEND_TRADEMARK, timeout=REQUEST_TIMEOUT_SECONDS)
+
+
+def _write_fails(port):
+    port.fail_with = OSError(5, "Input/output error")
+
+
+def _port_closes(port):
+    port.is_open = False
+
+
+@pytest.mark.parametrize("break_port", [_write_fails, _port_closes])
+def test_a_request_on_a_failed_port_gets_no_answer_at_once(running_controller, break_port):
+    """Every request on a port that failed or closed returns None at once.
+
+    Why: a write that failed ended the request worker without answering, so
+    its caller waited the timeout plus five seconds per attempt (28 s for the
+    sleep at shutdown) and every later request did the same against a worker
+    that was gone. A closed port was answered with a bare ``Exception``, where
+    callers handle only None as "no answer". How the regression manifests: a
+    request returns None only after the long wait, or raises.
+    """
+    controller, port = running_controller
+    break_port(port)
+
+    for _ in range(2):
+        started = time.monotonic()
+        assert _request(controller) is None
+        assert time.monotonic() - started < PROMPT_ANSWER_SECONDS
+
+
+def test_a_sleep_on_a_failed_port_reports_failure_without_retrying(running_controller):
+    """Sleeping the board on a failed port reports False without waiting out retries.
+
+    Why: shutdown sleeps the board with three retries, and each retry on a dead
+    port fails the same way. How the regression manifests: the sleep takes
+    the retry delays (or the long waits) before returning, or returns True.
+    """
+    controller, port = running_controller
+    _write_fails(port)
+
+    started = time.monotonic()
+    assert controller.sleep(retries=3, retry_delay=PROMPT_ANSWER_SECONDS) is False
+    assert time.monotonic() - started < PROMPT_ANSWER_SECONDS
+
+
+def test_a_failed_port_is_logged_once_while_it_stays_failed(running_controller, caplog):
+    """The request worker warns once about a failed port, not once per request.
+
+    Why: the poll loop queues two commands every 50 ms, so a warning per
+    failure would be forty a second. How the regression manifests: no warning,
+    or one per request; or a failed request leaves its response waiter set,
+    which the next request reports as "waiter still set".
+    """
+    controller, port = running_controller
+    error = OSError(5, "Input/output error")
+    port.fail_with = error
+
+    for _ in range(3):
+        assert _request(controller) is None
+
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.WARNING and sync_centaur.PORT_FAILED_MESSAGE in r.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert str(error) in warnings[0].getMessage()
+    assert [r for r in caplog.records if "waiter still set" in r.getMessage()] == []

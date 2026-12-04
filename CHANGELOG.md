@@ -3226,6 +3226,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     removed; the mismatch itself is still logged, and a request waiting for
     that packet still returns no answer.
 
+- **A serial port that failed stopped every later board request, and made
+  shutdown wait about 30 seconds to sleep the board**: when a write to the
+  board's port failed, the request worker exited without answering the request
+  it was running. That caller waited its timeout plus five seconds, and so did
+  every later request, because no worker was left to answer. Shutdown sleeps
+  the board with three retries, so it waited about 30 seconds before reporting
+  the board as not slept. A closed port was answered with a bare exception,
+  where callers expect no answer. Now the request worker keeps running: a
+  request on a failed or closed port gets no answer at once and is not retried,
+  and the failure is logged once until a request succeeds again. A failed send
+  also clears the request's response waiter, so the next request no longer
+  logs "waiter still set".
+
 - **A piece moved during the inactivity countdown did not cancel it when the
   game's piece handling failed**: the board's events thread reset the
   power-off deadline and took the countdown down only after the piece callback

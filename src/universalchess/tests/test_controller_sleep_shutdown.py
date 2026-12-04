@@ -216,14 +216,14 @@ def test_a_port_that_cannot_light_the_sleep_led_still_sleeps(monkeypatch, stamp)
 def test_a_failing_sleep_is_logged_with_its_traceback_and_reported_as_not_slept(
     monkeypatch, stamp, caplog
 ):
-    """A sleep that raises is reported as not slept, and its cause is kept.
+    """A sleep that raises a defect is reported as not slept, and its cause is kept.
 
     Why: shutdown has to go on either way, but the failure was one error line
     without its traceback. How the regression manifests: the exception
     escapes, sleep_controller returns True or writes the stamp, or no record
     carries the exception.
     """
-    error = RuntimeError("Serial port closed")
+    error = RuntimeError("defect in the request worker")
     monkeypatch.setattr(board, "controller", _FakeController(sleep_error=error))
 
     assert board.sleep_controller() is False
