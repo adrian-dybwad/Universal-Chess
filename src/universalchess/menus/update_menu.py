@@ -17,7 +17,7 @@ import time
 
 from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
-from universalchess.services.update_service import get_update_service
+from universalchess.services.update_service import UpdateCheckError, get_update_service
 
 
 def updates_row_state_and_label(status: dict) -> tuple[str, str]:
@@ -57,11 +57,12 @@ def _show_update_splash(board, message: str, timeout: float = 2.0) -> None:
             return
 
 
-def check_for_updates_interactive(board, log) -> None:
+def check_for_updates_interactive(board, _log) -> None:
     """Check the update server and report the result via splash screens.
 
-    Backs the Updates menu's "Check for Updates" action. Network/parse failures
-    are caught and surfaced as a splash rather than crashing the menu loop.
+    Backs the Updates menu's "Check for Updates" action. The service raises
+    UpdateCheckError for every failed check, after logging it, and the menu
+    shows it as a splash.
     """
     update_service = get_update_service()
     _show_update_splash(board, t("update.checking"))
@@ -77,8 +78,7 @@ def check_for_updates_interactive(board, log) -> None:
             current = update_service.get_current_version()
             _show_update_splash(board, t("update.up_to_date", version=current))
             time.sleep(2)
-    except Exception as e:
-        log.error(f"[Update] Check failed: {e}")
+    except UpdateCheckError:
         _show_update_splash(board, t("update.check_failed"))
         time.sleep(2)
 
@@ -99,8 +99,10 @@ def download_update_interactive(board, log) -> None:
         else:
             _show_update_splash(board, t("update.download_failed"))
             time.sleep(2)
-    except Exception as e:
-        log.error(f"[Update] Download failed: {e}")
+    except Exception:
+        # Menu boundary: the service reports expected failures by returning None,
+        # so this is a defect, and the menu stays up to report it.
+        log.exception("[Update] Download failed")
         _show_update_splash(board, t("update.download_failed"))
         time.sleep(2)
 

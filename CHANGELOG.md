@@ -3340,6 +3340,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A package install that stalled was logged as an error ahead of the check
     that decides whether the packages arrived. It is a warning.
 
+- **A release published without notes would have failed every update check**:
+  GitHub sends such a release with `"body": null`, which the release parser
+  read as a string, and the handler around it reported the error as "Could
+  not fetch releases" on every board while that release was among the last 20.
+  A release with no notes or no title is now read as one. No current release
+  has a null body.
+  - A missing or timed-out `curl`, and a release list that is not JSON (as
+    from a captive portal) or not a list, were logged as errors. They are
+    warnings, and the check still reports that availability is unknown.
+  - A defect while reading the release list, while downloading, or in an
+    update-event listener was logged as one line with no traceback, the first
+    two as if the network had failed. Each is logged with its traceback, and
+    the Updates menu no longer logs a failed check a second time.
+  - A version part such as `²`, which `isdigit` accepts and `int` rejects,
+    made the comparison fail and the release be skipped. It is ignored like
+    the version's other non-numeric parts.
+
 - **A classic Bluetooth app's dropped link was logged as an error, and a
   defect handling its data as one line**: the RFCOMM server caught every
   exception around its sockets and callbacks and logged one error line.

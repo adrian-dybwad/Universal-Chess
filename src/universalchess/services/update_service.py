@@ -157,6 +157,56 @@ class ReleaseInfo:
     signature_url: str | None = None
 
 
+def release_from_api_entry(item: dict) -> ReleaseInfo:
+    """Build a ReleaseInfo from one entry of GitHub's release list.
+
+    Raises when the entry is not shaped like a release, which is a change in
+    GitHub's API or a defect here rather than a network failure.
+    """
+    # Find the .deb asset, the checksum manifest that verifies it, and
+    # the detached signature that makes the manifest trustworthy.
+    # Matched independently rather than in an if/elif chain: the
+    # signature's name also fails the .deb test, so chaining them makes
+    # which asset wins depend on the order GitHub returns them.
+    deb_asset = None
+    checksums_asset = None
+    signature_asset = None
+    for asset in item.get("assets", []):
+        name = asset.get("name", "")
+        if deb_asset is None and name.endswith(".deb"):
+            deb_asset = asset
+        if name == CHECKSUMS_ASSET_NAME:
+            checksums_asset = asset
+        if name == CHECKSUMS_SIGNATURE_ASSET_NAME:
+            signature_asset = asset
+
+    tag = item.get("tag_name", "")
+    is_nightly = "nightly" in tag.lower()
+
+    # Extract version from tag
+    if is_nightly:
+        # nightly-2024-12-29-abc1234 -> extract base version from .deb name or use tag
+        version = tag
+    else:
+        version = tag.lstrip("v")
+
+    return ReleaseInfo(
+        tag=tag,
+        version=version,
+        name=item.get("name") or tag,
+        published_at=item.get("published_at", ""),
+        is_prerelease=item.get("prerelease", False),
+        is_nightly=is_nightly,
+        download_url=deb_asset.get("browser_download_url") if deb_asset else None,
+        download_size=deb_asset.get("size", 0) if deb_asset else 0,
+        # GitHub sends a release with no notes as "body": null.
+        body=(item.get("body") or "")[:500],
+        download_name=deb_asset.get("name") if deb_asset else None,
+        checksums_url=(checksums_asset.get("browser_download_url") if checksums_asset else None),
+        signature_url=(signature_asset.get("browser_download_url") if signature_asset else None),
+    )
+
+
 def parse_sha256sums(text: str, filename: str) -> str | None:
     """Return the SHA-256 hex digest listed for ``filename``, or None.
 
@@ -197,7 +247,9 @@ def sha256_of_file(path) -> str | None:
             for chunk in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(chunk)
     except OSError as exc:
-        log.error(f"[UpdateService] Could not hash {path}: {exc}")
+        log.error(  # noqa: TRY400 - a file that cannot be read; the message names it and why
+            "[UpdateService] Could not hash %s: %s", path, exc
+        )
         return None
     return digest.hexdigest()
 
@@ -289,15 +341,21 @@ class UpdateService:
     # =========================================================================
 
     def _load_state(self) -> UpdateState:
-        """Load state from disk."""
-        if STATE_FILE.exists():
-            try:
-                with open(STATE_FILE) as f:
-                    data = json.load(f)
-                    return UpdateState.from_dict(data)
-            except Exception as e:
-                log.warning(f"[UpdateService] Failed to load state: {e}")
-        return UpdateState()
+        """Load state from disk, or fresh state when the file is absent or unreadable."""
+        if not STATE_FILE.exists():
+            return UpdateState()
+        try:
+            with open(STATE_FILE) as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning("[UpdateService] Failed to load state: %s", e)
+            return UpdateState()
+        if not isinstance(data, dict):
+            log.warning(
+                "[UpdateService] Ignoring state that is a %s, not an object", type(data).__name__
+            )
+            return UpdateState()
+        return UpdateState.from_dict(data)
 
     def _save_state(self) -> None:
         """Save state to disk."""
@@ -305,8 +363,10 @@ class UpdateService:
             STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
             with open(STATE_FILE, "w") as f:
                 json.dump(self._state.to_dict(), f, indent=2)
-        except Exception as e:
-            log.error(f"[UpdateService] Failed to save state: {e}")
+        except OSError as e:
+            log.error(  # noqa: TRY400 - a state file that cannot be written; the message names why
+                "[UpdateService] Failed to save state: %s", e
+            )
 
     def get_state(self) -> UpdateState:
         """Get current update state."""
@@ -330,8 +390,9 @@ class UpdateService:
         for listener in self._listeners:
             try:
                 listener(event, message)
-            except Exception as e:
-                log.error(f"[UpdateService] Listener error: {e}")
+            except Exception:
+                # Callback boundary: the other listeners still hear the event.
+                log.exception("[UpdateService] Listener failed on %s", event.value)
 
     # =========================================================================
     # Version Information
@@ -570,7 +631,8 @@ class UpdateService:
         except UpdateCheckError:
             raise
         except Exception as e:
-            log.error(f"[UpdateService] Check failed: {e}")
+            # Availability is unknown, which callers must not read as up to date.
+            log.exception("[UpdateService] Check failed")
             self._notify(UpdateEvent.ERROR, str(e))
             raise UpdateCheckError("Could not fetch releases") from e
         finally:
@@ -578,7 +640,11 @@ class UpdateService:
                 self._checking = False
 
     def _fetch_releases(self) -> list[ReleaseInfo]:
-        """Fetch releases from GitHub API."""
+        """Fetch releases from GitHub API.
+
+        Returns an empty list, with a warning, when the list cannot be fetched
+        or is not a list; an entry the parser cannot read raises.
+        """
         try:
             result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv to a constant GitHub API URL, no shell
                 ["curl", "-s", "-H", "Accept: application/vnd.github+json", GITHUB_API_URL],  # noqa: S607
@@ -587,73 +653,31 @@ class UpdateService:
                 timeout=30,
                 check=False,
             )
-
-            if result.returncode != 0:
-                log.error(f"[UpdateService] curl failed: {result.stderr}")
-                return []
-
-            data = json.loads(result.stdout)
-
-            if isinstance(data, dict) and "message" in data:
-                log.error(f"[UpdateService] GitHub API error: {data['message']}")
-                return []
-
-            releases = []
-            for item in data[:20]:  # Check last 20 releases
-                # Find the .deb asset, the checksum manifest that verifies it, and
-                # the detached signature that makes the manifest trustworthy.
-                # Matched independently rather than in an if/elif chain: the
-                # signature's name also fails the .deb test, so chaining them makes
-                # which asset wins depend on the order GitHub returns them.
-                deb_asset = None
-                checksums_asset = None
-                signature_asset = None
-                for asset in item.get("assets", []):
-                    name = asset.get("name", "")
-                    if deb_asset is None and name.endswith(".deb"):
-                        deb_asset = asset
-                    if name == CHECKSUMS_ASSET_NAME:
-                        checksums_asset = asset
-                    if name == CHECKSUMS_SIGNATURE_ASSET_NAME:
-                        signature_asset = asset
-
-                tag = item.get("tag_name", "")
-                is_nightly = "nightly" in tag.lower()
-
-                # Extract version from tag
-                if is_nightly:
-                    # nightly-2024-12-29-abc1234 -> extract base version from .deb name or use tag
-                    version = tag
-                else:
-                    version = tag.lstrip("v")
-
-                releases.append(
-                    ReleaseInfo(
-                        tag=tag,
-                        version=version,
-                        name=item.get("name", tag),
-                        published_at=item.get("published_at", ""),
-                        is_prerelease=item.get("prerelease", False),
-                        is_nightly=is_nightly,
-                        download_url=deb_asset.get("browser_download_url") if deb_asset else None,
-                        download_size=deb_asset.get("size", 0) if deb_asset else 0,
-                        body=item.get("body", "")[:500],
-                        download_name=deb_asset.get("name") if deb_asset else None,
-                        checksums_url=(
-                            checksums_asset.get("browser_download_url") if checksums_asset else None
-                        ),
-                        signature_url=(
-                            signature_asset.get("browser_download_url") if signature_asset else None
-                        ),
-                    )
-                )
-
-            log.debug(f"[UpdateService] Fetched {len(releases)} releases")
-            return releases
-
-        except Exception as e:
-            log.error(f"[UpdateService] Fetch error: {e}")
+        except (OSError, subprocess.SubprocessError) as e:
+            log.warning("[UpdateService] Could not run curl: %s", e)
             return []
+
+        if result.returncode != 0:
+            log.error(f"[UpdateService] curl failed: {result.stderr}")
+            return []
+
+        try:
+            data = json.loads(result.stdout)
+        except ValueError as e:
+            log.warning("[UpdateService] Release list is not JSON: %s", e)
+            return []
+
+        if isinstance(data, dict) and "message" in data:
+            log.error(f"[UpdateService] GitHub API error: {data['message']}")
+            return []
+        if not isinstance(data, list):
+            log.warning("[UpdateService] Release list is a %s, not a list", type(data).__name__)
+            return []
+
+        releases = [release_from_api_entry(item) for item in data[:20]]  # last 20 releases
+
+        log.debug(f"[UpdateService] Fetched {len(releases)} releases")
+        return releases
 
     @staticmethod
     def _parse_nightly_tag(tag: str) -> tuple:
@@ -687,51 +711,48 @@ class UpdateService:
         if current_version == "unknown":
             return True
 
-        try:
-            # Handle nightly tags like "nightly-20260619-031500-0a6a09c"
-            # (and the legacy "nightly-2026-06-19-0a6a09c" form).
-            if new_version.startswith("nightly-"):
-                if current_version.startswith("nightly-"):
-                    new_stamp, new_sha = self._parse_nightly_tag(new_version)
-                    cur_stamp, cur_sha = self._parse_nightly_tag(current_version)
-                    # Align the numeric stamps so they compare positionally:
-                    # right-pad the shorter (a date-only stamp is the start of
-                    # that day) so a date+time build on the same day correctly
-                    # ranks above a legacy date-only build. The stamp is built
-                    # from date (and time, in current tags), both of which sort
-                    # chronologically.
-                    width = max(len(new_stamp), len(cur_stamp))
-                    new_stamp = new_stamp.ljust(width, "0")
-                    cur_stamp = cur_stamp.ljust(width, "0")
-                    if new_stamp != cur_stamp:
-                        return new_stamp > cur_stamp
-                    # Identical stamp: the trailing short sha has NO
-                    # chronological order, so it must never be compared with
-                    # </>. A different sha for the same stamp is a rebuild and
-                    # therefore newer; comparing the sha lexicographically (the
-                    # original bug) ordered builds at random, so a newer build
-                    # whose sha sorted earlier was judged older and no update
-                    # was offered.
-                    return new_sha != cur_sha
-                # Comparing nightly to stable - nightlies track main and are
-                # considered newer than any stable for the nightly channel.
-                return True
+        # Handle nightly tags like "nightly-20260619-031500-0a6a09c"
+        # (and the legacy "nightly-2026-06-19-0a6a09c" form).
+        if new_version.startswith("nightly-"):
+            if current_version.startswith("nightly-"):
+                new_stamp, new_sha = self._parse_nightly_tag(new_version)
+                cur_stamp, cur_sha = self._parse_nightly_tag(current_version)
+                # Align the numeric stamps so they compare positionally:
+                # right-pad the shorter (a date-only stamp is the start of
+                # that day) so a date+time build on the same day correctly
+                # ranks above a legacy date-only build. The stamp is built
+                # from date (and time, in current tags), both of which sort
+                # chronologically.
+                width = max(len(new_stamp), len(cur_stamp))
+                new_stamp = new_stamp.ljust(width, "0")
+                cur_stamp = cur_stamp.ljust(width, "0")
+                if new_stamp != cur_stamp:
+                    return new_stamp > cur_stamp
+                # Identical stamp: the trailing short sha has NO
+                # chronological order, so it must never be compared with
+                # </>. A different sha for the same stamp is a rebuild and
+                # therefore newer; comparing the sha lexicographically (the
+                # original bug) ordered builds at random, so a newer build
+                # whose sha sorted earlier was judged older and no update
+                # was offered.
+                return new_sha != cur_sha
+            # Comparing nightly to stable - nightlies track main and are
+            # considered newer than any stable for the nightly channel.
+            return True
 
-            # Handle stable versions
-            def parse_version(v: str) -> tuple:
-                # Strip 'v' prefix and nightly suffix
-                v = v.lstrip("v").split("-")[0]
-                parts = v.split(".")
-                return tuple(int(p) for p in parts if p.isdigit())
+        # Handle stable versions
+        def parse_version(v: str) -> tuple:
+            # Strip 'v' prefix and nightly suffix
+            v = v.lstrip("v").split("-")[0]
+            parts = v.split(".")
+            # isdecimal, not isdigit: int() rejects digits such as "²" that
+            # isdigit accepts, which would make a version uncomparable.
+            return tuple(int(p) for p in parts if p.isdecimal())
 
-            new_parsed = parse_version(new_version)
-            current_parsed = parse_version(current_version)
+        new_parsed = parse_version(new_version)
+        current_parsed = parse_version(current_version)
 
-            return new_parsed > current_parsed
-
-        except Exception as e:
-            log.warning(f"[UpdateService] Version comparison error: {e}")
-            return False
+        return new_parsed > current_parsed
 
     # =========================================================================
     # Download
@@ -833,8 +854,10 @@ class UpdateService:
 
             return deb_path
 
-        except Exception as e:
-            log.error(f"[UpdateService] Download error: {e}")
+        except (OSError, subprocess.SubprocessError) as e:
+            log.error(  # noqa: TRY400 - a disk or network failure; the message names it
+                "[UpdateService] Download error: %s", e
+            )
             self._notify(UpdateEvent.DOWNLOAD_FAILED, str(e))
             return None
         finally:
@@ -873,7 +896,9 @@ class UpdateService:
             (PENDING_DEB_DIR / CHECKSUMS_ASSET_NAME).write_text(manifest)
             (PENDING_DEB_DIR / CHECKSUMS_SIGNATURE_ASSET_NAME).write_text(signature)
         except OSError as e:
-            log.error(f"[UpdateService] Could not stage verification material: {e}")
+            log.error(  # noqa: TRY400 - a directory that cannot be written; the message names why
+                "[UpdateService] Could not stage verification material: %s", e
+            )
             return False
 
         return True
@@ -893,7 +918,9 @@ class UpdateService:
                 check=False,
             )
         except (subprocess.SubprocessError, OSError) as exc:
-            log.error(f"[UpdateService] Checksum fetch failed: {exc}")
+            log.error(  # noqa: TRY400 - curl missing or timed out; the message names which
+                "[UpdateService] Checksum fetch failed: %s", exc
+            )
             return None
 
         if result.returncode != 0:
@@ -1113,8 +1140,10 @@ class UpdateService:
             log.info(f"[UpdateService] Install launched as transient unit {INSTALL_UNIT}")
             return True
 
-        except Exception as e:
-            log.error(f"[UpdateService] Failed to launch install: {e}")
+        except (OSError, subprocess.SubprocessError) as e:
+            log.error(  # noqa: TRY400 - sudo missing or the helper timed out; the message names which
+                "[UpdateService] Failed to launch install: %s", e
+            )
             self._notify(UpdateEvent.INSTALL_FAILED, str(e))
             return False
 
@@ -1139,29 +1168,19 @@ class UpdateService:
     # Async Operations
     # =========================================================================
 
-    def check_and_download_async(
-        self, callback: Callable[[bool, str | None], None] | None = None
-    ) -> None:
-        """Check for updates and download in background.
+    def check_and_download_async(self) -> None:
+        """Check for updates and download a newer release in the background.
 
-        Args:
-            callback: Called with (success, version) when complete
-
+        The outcome reaches listeners as events; a failed check or download has
+        already been logged by the step that failed.
         """
 
         def worker():
             try:
-                release = self.check_for_updates()
-                if release:
-                    deb_path = self.download_update(release)
-                    if callback:
-                        callback(deb_path is not None, release.version if deb_path else None)
-                elif callback:
-                    callback(False, None)
-            except Exception as e:
-                log.error(f"[UpdateService] Async check error: {e}")
-                if callback:
-                    callback(False, None)
+                self.download_update()
+            except Exception:
+                # Thread entry point: nothing above this frame records the failure.
+                log.exception("[UpdateService] Background update check failed")
 
         thread = threading.Thread(target=worker, name="update-check", daemon=True)
         thread.start()
