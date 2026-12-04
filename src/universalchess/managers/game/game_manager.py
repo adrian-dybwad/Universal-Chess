@@ -718,15 +718,7 @@ class GameManager:
         ``is_setup`` marks guidance to a game that was just loaded (see
         ``guide_pieces_to_loaded_game``).
         """
-        expected_state = self._chess_board_to_state(self.chess_board)
-
-        if expected_state is None:
-            log.error(
-                "[GameManager._enter_correction_mode] Cannot enter correction mode: failed to convert chess board to state"
-            )
-            return
-
-        self.correction_mode.enter(expected_state, is_setup=is_setup)
+        self.correction_mode.enter(is_setup=is_setup)
         self._board_guidance_count += 1
         log.warning(
             f"[GameManager._enter_correction_mode] Entered correction mode - physical board must match logical board (FEN: {self.chess_board.fen()})"

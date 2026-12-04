@@ -225,7 +225,7 @@ def test_correction_transcribe_of_pending_with_other_mismatch_executes_pending()
         chess_board.push(move)
 
     correction_mode = CorrectionMode()
-    correction_mode.enter(_presence(chess_board))
+    correction_mode.enter()
     move_state = MoveState()
     ctx, _on_move, _enter, guidance, execute_pending, handle_correction, board_module = _ctx(
         chess_board,

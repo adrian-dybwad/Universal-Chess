@@ -89,7 +89,7 @@ def test_pending_move_executes_even_if_correction_mode_active_when_board_matches
 
     move_state = MoveState()
     correction_mode = CorrectionMode()
-    correction_mode.enter(_piece_presence_state(chess_board))
+    correction_mode.enter()
 
     board_module = Mock()
     board_module.getChessState.return_value = expected_after_state

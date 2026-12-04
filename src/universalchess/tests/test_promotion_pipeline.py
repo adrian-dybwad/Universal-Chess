@@ -139,7 +139,7 @@ class _Game:
 
     def _enter_correction(self) -> None:
         self.correction_calls += 1
-        self.correction_mode.enter(_presence(self.board))
+        self.correction_mode.enter()
 
     def _move_ctx(self) -> PlayerMoveContext:
         return PlayerMoveContext(
