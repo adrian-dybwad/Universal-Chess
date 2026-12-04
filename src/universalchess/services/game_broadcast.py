@@ -27,6 +27,7 @@ Security:
     - OS-level authentication via file ownership
 """
 
+import contextlib
 import json
 import os
 import socket
@@ -135,45 +136,64 @@ class GameState:
                 self.fen_full = self.fen
             self.fen = self.fen.split(" ", 1)[0]
 
+    def to_message(self) -> dict:
+        """Return the ``game_state`` message for this state."""
+        return {**asdict(self), "type": "game_state"}
+
     def to_json(self) -> str:
         """Serialize to JSON string."""
-        data = asdict(self)
-        data["type"] = "game_state"
-        return json.dumps(data)
+        return json.dumps(self.to_message())
+
+    @classmethod
+    def from_message(cls, message: dict) -> "GameState":
+        """Build a GameState from a ``game_state`` message without modifying it.
+
+        Raises:
+            TypeError: The message lacks ``fen`` or has a field GameState does
+                not define.
+
+        """
+        return cls(**{key: value for key, value in message.items() if key != "type"})
 
     @classmethod
     def from_json(cls, json_str: str) -> "GameState":
         """Deserialize from JSON string."""
-        data = json.loads(json_str)
-        data.pop("type", None)  # Remove type field if present
-        return cls(**data)
+        return cls.from_message(json.loads(json_str))
 
 
-class GameBroadcaster:
-    """Publisher side - sends game state updates via Unix socket.
+class _DatagramPublisher:
+    """Sends JSON messages as datagrams to a subscriber's Unix socket.
 
-    Used by the main application to broadcast moves to the web app.
+    A subscriber that is not running -- no socket file, or one left behind by a
+    process that died -- is a normal state while the board and web services
+    restart independently, so a send reports it as False. Only socket errors are
+    treated that way: a payload JSON cannot encode is the caller's bug and
+    raises, so it is not mistaken for the other process being down.
     """
+
+    _tag = "Publisher"
 
     def __init__(self):
         self._socket: socket.socket | None = None
         self._connected = False
         self._lock = threading.Lock()
 
+    def _socket_path(self) -> Path:
+        """Return the subscriber's socket path; each channel names its own."""
+        raise NotImplementedError
+
     def _ensure_socket_dir(self) -> None:
         """Ensure the socket directory exists with correct permissions."""
-        socket_path = get_socket_path()
-        socket_dir = socket_path.parent
-
+        socket_dir = self._socket_path().parent
         if not socket_dir.exists():
             socket_dir.mkdir(parents=True, mode=0o755)
-            log.info(f"[GameBroadcaster] Created socket directory: {socket_dir}")
+            log.info(f"[{self._tag}] Created socket directory: {socket_dir}")
 
     def connect(self) -> bool:
-        """Connect to the game broadcast socket.
+        """Create the sending socket.
 
         Returns:
-            True if connected, False otherwise.
+            True if the socket is ready, False if it could not be created.
 
         """
         with self._lock:
@@ -182,17 +202,190 @@ class GameBroadcaster:
 
             try:
                 self._ensure_socket_dir()
-                socket_path = get_socket_path()
-
                 self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-                # For DGRAM, we don't connect - we just send to the path
-                self._connected = True
-                log.info(f"[GameBroadcaster] Ready to broadcast to {socket_path}")
-                return True
-            except Exception as e:
-                log.debug(f"[GameBroadcaster] Failed to initialize: {e}")
+            except OSError as e:
+                log.debug(f"[{self._tag}] Failed to initialize: {e}")
                 self._connected = False
                 return False
+            # For DGRAM there is no connection; each send names the path.
+            self._connected = True
+            log.info(f"[{self._tag}] Ready to publish to {self._socket_path()}")
+            return True
+
+    def _send(self, payload: dict, description: str) -> bool:
+        """Send ``payload`` as one JSON datagram.
+
+        Args:
+            payload: Message to send; must be JSON-serialisable.
+            description: What was sent, for the debug log.
+
+        Returns:
+            True if sent, False if no subscriber is listening or the socket failed.
+
+        Raises:
+            TypeError: ``payload`` holds a value JSON cannot encode.
+
+        """
+        message = json.dumps(payload).encode("utf-8")
+        if not self._connected and not self.connect():
+            return False
+
+        try:
+            self._socket.sendto(message, str(self._socket_path()))
+        except (FileNotFoundError, ConnectionRefusedError):
+            log.debug(f"[{self._tag}] No subscriber listening")
+            return False
+        except OSError as e:
+            log.debug(f"[{self._tag}] Send failed: {e}")
+            self._connected = False
+            return False
+        log.debug(f"[{self._tag}] Sent {description}")
+        return True
+
+    def close(self) -> None:
+        """Close the socket."""
+        with self._lock:
+            if self._socket:
+                with contextlib.suppress(OSError):
+                    self._socket.close()
+                self._socket = None
+            self._connected = False
+
+
+class _DatagramSubscriber:
+    """Receives JSON datagrams on a Unix socket in a background thread.
+
+    The socket is the boundary with another process, so a datagram that is not
+    a JSON object is skipped with a warning. Callbacks are isolated: one that
+    raises is logged with its traceback as a defect and the rest still run, and
+    the loop outlives any single message so one bug cannot silence the channel.
+    """
+
+    _tag = "Subscriber"
+
+    def __init__(self):
+        self._socket: socket.socket | None = None
+        self._running = False
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+
+    def _socket_path(self) -> Path:
+        """Return this channel's socket path."""
+        raise NotImplementedError
+
+    def _handle(self, message: dict) -> None:
+        """Act on one decoded message."""
+        raise NotImplementedError
+
+    def _ensure_socket(self) -> None:
+        """Create and bind the Unix socket."""
+        socket_path = self._socket_path()
+        socket_dir = socket_path.parent
+
+        if not socket_dir.exists():
+            socket_dir.mkdir(parents=True, mode=0o755)
+
+        # Remove a socket file left by a previous run.
+        if socket_path.exists():
+            socket_path.unlink()
+
+        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self._socket.bind(str(socket_path))
+        self._socket.settimeout(1.0)  # Allow periodic check for shutdown
+
+        # Only the owner may send.
+        os.chmod(socket_path, 0o600)
+
+        log.info(f"[{self._tag}] Listening on {socket_path}")
+
+    def start(self) -> None:
+        """Start the subscriber thread."""
+        if self._running:
+            return
+
+        self._running = True
+        self._thread = threading.Thread(target=self._receive_loop, daemon=True)
+        self._thread.start()
+        log.info(f"[{self._tag}] Started")
+
+    def stop(self) -> None:
+        """Stop the subscriber thread and remove its socket file."""
+        self._running = False
+        if self._thread:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+
+        if self._socket:
+            with contextlib.suppress(OSError):
+                self._socket.close()
+            self._socket = None
+
+        with contextlib.suppress(OSError):
+            self._socket_path().unlink(missing_ok=True)
+
+        log.info(f"[{self._tag}] Stopped")
+
+    def _receive_loop(self) -> None:
+        """Main receive loop - runs in background thread."""
+        try:
+            self._ensure_socket()
+        except OSError:
+            log.exception(f"[{self._tag}] Failed to create socket")
+            self._running = False
+            return
+
+        while self._running:
+            try:
+                data, _ = self._socket.recvfrom(65536)
+            except TimeoutError:  # noqa: S112 - normal poll timeout; the loop simply continues
+                continue
+            except OSError:
+                if self._running:
+                    log.exception(f"[{self._tag}] Receive error")
+                    time.sleep(0.1)
+                continue
+
+            message = self._decode(data)
+            if message is None:
+                continue
+            try:
+                self._handle(message)
+            except Exception:
+                log.exception(f"[{self._tag}] Failed to handle a {message.get('type')!r} message")
+
+    def _decode(self, data: bytes) -> dict | None:
+        """Parse one datagram, or return None (logged) when it is not a JSON object."""
+        try:
+            message = json.loads(data.decode("utf-8"))
+        except ValueError as e:  # JSONDecodeError and UnicodeDecodeError
+            log.warning(f"[{self._tag}] Ignoring a datagram that is not UTF-8 JSON: {e}")
+            return None
+        if not isinstance(message, dict):
+            log.warning(f"[{self._tag}] Ignoring a JSON datagram that is not an object")
+            return None
+        return message
+
+    def _notify(self, callbacks: list[Callable[..., None]], *args: object, label: str) -> None:
+        """Call each of ``callbacks`` with ``args``, isolating one that raises."""
+        with self._lock:
+            snapshot = list(callbacks)
+        for callback in snapshot:
+            try:
+                callback(*args)
+            except Exception:
+                log.exception(f"[{self._tag}] {label} callback failed")
+
+
+class GameBroadcaster(_DatagramPublisher):
+    """Publisher side - sends game state updates via Unix socket.
+
+    Used by the main application to broadcast moves to the web app.
+    """
+
+    _tag = "GameBroadcaster"
+
+    def _socket_path(self) -> Path:
+        return get_socket_path()
 
     def broadcast(self, state: GameState) -> bool:
         """Broadcast game state to subscribers.
@@ -204,24 +397,7 @@ class GameBroadcaster:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_socket_path()
-            message = state.to_json().encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug(f"[GameBroadcaster] Sent: {state.fen[:20]}...")
-            return True
-        except FileNotFoundError:
-            # Subscriber not listening yet - that's OK
-            log.debug("[GameBroadcaster] No subscriber listening")
-            return False
-        except Exception as e:
-            log.debug(f"[GameBroadcaster] Send failed: {e}")
-            self._connected = False
-            return False
+        return self._send(state.to_message(), f"game state {state.fen[:20]}...")
 
     def broadcast_event(self, event_type: str, data: dict | None = None) -> bool:
         """Broadcast a generic event to subscribers.
@@ -234,40 +410,10 @@ class GameBroadcaster:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_socket_path()
-            message_dict = {"type": event_type}
-            if data:
-                message_dict.update(data)
-            message = json.dumps(message_dict).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug(f"[GameBroadcaster] Sent event: {event_type}")
-            return True
-        except FileNotFoundError:
-            log.debug("[GameBroadcaster] No subscriber listening")
-            return False
-        except Exception as e:
-            log.debug(f"[GameBroadcaster] Send failed: {e}")
-            self._connected = False
-            return False
-
-    def close(self) -> None:
-        """Close the socket."""
-        with self._lock:
-            if self._socket:
-                try:
-                    self._socket.close()
-                except Exception:  # noqa: S110  # nosec - best-effort socket close on shutdown
-                    pass
-                self._socket = None
-            self._connected = False
+        return self._send({"type": event_type, **(data or {})}, f"event {event_type}")
 
 
-class GameSubscriber:
+class GameSubscriber(_DatagramSubscriber):
     """Subscriber side - receives game state updates via Unix socket.
 
     Used by the web application to receive moves from the main app.
@@ -275,13 +421,12 @@ class GameSubscriber:
     Also supports raw message callbacks for generic events.
     """
 
+    _tag = "GameSubscriber"
+
     def __init__(self):
-        self._socket: socket.socket | None = None
-        self._running = False
-        self._thread: threading.Thread | None = None
+        super().__init__()
         self._callbacks: list[Callable[[GameState], None]] = []
         self._raw_callbacks: list[Callable[[dict], None]] = []
-        self._lock = threading.Lock()
         self._last_state: GameState | None = None
         # Latest live Bluetooth status snapshot (type == 'bt_status'). Cached so
         # the web /status endpoint and a freshly-connected SSE client can render
@@ -299,27 +444,8 @@ class GameSubscriber:
         # interpolating) the live clock without waiting for the next tick.
         self._last_clock_status: dict | None = None
 
-    def _ensure_socket(self) -> None:
-        """Create and bind the Unix socket."""
-        socket_path = get_socket_path()
-        socket_dir = socket_path.parent
-
-        # Ensure directory exists
-        if not socket_dir.exists():
-            socket_dir.mkdir(parents=True, mode=0o755)
-
-        # Remove stale socket file
-        if socket_path.exists():
-            socket_path.unlink()
-
-        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self._socket.bind(str(socket_path))
-        self._socket.settimeout(1.0)  # Allow periodic check for shutdown
-
-        # Set permissions - only owner can read/write
-        os.chmod(socket_path, 0o600)
-
-        log.info(f"[GameSubscriber] Listening on {socket_path}")
+    def _socket_path(self) -> Path:
+        return get_socket_path()
 
     def add_callback(self, callback: Callable[[GameState], None]) -> None:
         """Register a callback for game state updates.
@@ -394,104 +520,30 @@ class GameSubscriber:
         """
         return self._last_clock_status
 
-    def start(self) -> None:
-        """Start the subscriber thread."""
-        if self._running:
+    def _handle(self, message: dict) -> None:
+        """Cache status snapshots, then notify raw and game-state callbacks."""
+        message_type = message.get("type")
+        # Cache the latest status snapshots so the web can render them at once
+        # (HTTP initial fetch, fresh SSE client) without waiting for the next
+        # board change.
+        if message_type == "bt_status":
+            self._last_bt_status = message
+        elif message_type == "battery_status":
+            self._last_battery_status = message
+        elif message_type == "clock_status":
+            self._last_clock_status = message
+
+        self._notify(self._raw_callbacks, message, label="Raw")
+
+        if message_type != "game_state":
             return
-
-        self._running = True
-        self._thread = threading.Thread(target=self._receive_loop, daemon=True)
-        self._thread.start()
-        log.info("[GameSubscriber] Started")
-
-    def stop(self) -> None:
-        """Stop the subscriber thread."""
-        self._running = False
-        if self._thread:
-            self._thread.join(timeout=2.0)
-            self._thread = None
-
-        if self._socket:
-            try:
-                self._socket.close()
-            except Exception:  # noqa: S110  # nosec - best-effort socket close on shutdown
-                pass
-            self._socket = None
-
-        # Clean up socket file
-        socket_path = get_socket_path()
-        if socket_path.exists():
-            try:
-                socket_path.unlink()
-            except Exception:  # noqa: S110  # nosec - best-effort removal of the socket file on shutdown
-                pass
-
-        log.info("[GameSubscriber] Stopped")
-
-    def _receive_loop(self) -> None:
-        """Main receive loop - runs in background thread."""
         try:
-            self._ensure_socket()
-        except Exception as e:
-            log.error(f"[GameSubscriber] Failed to create socket: {e}")
-            self._running = False
+            state = GameState.from_message(message)
+        except TypeError as e:
+            log.warning(f"[{self._tag}] Ignoring a game_state that does not fit GameState: {e}")
             return
-
-        while self._running:
-            try:
-                data, _ = self._socket.recvfrom(65536)
-                message = data.decode("utf-8")
-                parsed = json.loads(message)
-
-                # Cache the latest Bluetooth status so the web can render it
-                # immediately (HTTP /status, fresh SSE client) without waiting
-                # for the next board change.
-                if parsed.get("type") == "bt_status":
-                    self._last_bt_status = parsed
-
-                # Cache the latest battery snapshot for the same reason: the web
-                # battery indicator (REST initial fetch, fresh SSE client) can
-                # render at once without waiting for the next board change.
-                if parsed.get("type") == "battery_status":
-                    self._last_battery_status = parsed
-
-                # Cache the latest clock snapshot for the same reason: the web
-                # live clock (REST seed, fresh SSE client) can render and start
-                # interpolating at once without waiting for the next tick.
-                if parsed.get("type") == "clock_status":
-                    self._last_clock_status = parsed
-
-                # Notify raw callbacks for all message types
-                with self._lock:
-                    raw_callbacks = list(self._raw_callbacks)
-                for callback in raw_callbacks:
-                    try:
-                        callback(parsed)
-                    except Exception as e:
-                        log.error(f"[GameSubscriber] Raw callback error: {e}")
-
-                # Only process as GameState if it's a game_state message
-                if parsed.get("type") == "game_state":
-                    state = GameState.from_json(message)
-                    self._last_state = state
-
-                    # Notify game state callbacks
-                    with self._lock:
-                        callbacks = list(self._callbacks)
-
-                    for callback in callbacks:
-                        try:
-                            callback(state)
-                        except Exception as e:
-                            log.error(f"[GameSubscriber] Callback error: {e}")
-
-            except TimeoutError:  # noqa: S112 - normal poll timeout; the loop simply continues
-                # Normal timeout, check if we should continue
-                continue
-            except Exception as e:
-                if self._running:
-                    log.error(f"[GameSubscriber] Receive error: {e}")
-                    time.sleep(0.1)
+        self._last_state = state
+        self._notify(self._callbacks, state, label="Game state")
 
 
 # -----------------------------------------------------------------------------
@@ -652,47 +704,16 @@ def broadcast_settings_changed() -> bool:
 # -----------------------------------------------------------------------------
 
 
-class SettingsPublisher:
+class SettingsPublisher(_DatagramPublisher):
     """Publisher side for settings changes (web app → main process).
 
     Used by the web application to notify the main process that settings changed.
     """
 
-    def __init__(self):
-        self._socket: socket.socket | None = None
-        self._connected = False
-        self._lock = threading.Lock()
+    _tag = "SettingsPublisher"
 
-    def _ensure_socket_dir(self) -> None:
-        """Ensure the socket directory exists with correct permissions."""
-        socket_path = get_settings_socket_path()
-        socket_dir = socket_path.parent
-
-        if not socket_dir.exists():
-            socket_dir.mkdir(parents=True, mode=0o755)
-            log.info(f"[SettingsPublisher] Created socket directory: {socket_dir}")
-
-    def connect(self) -> bool:
-        """Connect to the settings socket.
-
-        Returns:
-            True if connected, False otherwise.
-
-        """
-        with self._lock:
-            if self._connected:
-                return True
-
-            try:
-                self._ensure_socket_dir()
-                self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-                self._connected = True
-                log.info(f"[SettingsPublisher] Ready to publish to {get_settings_socket_path()}")
-                return True
-            except Exception as e:
-                log.debug(f"[SettingsPublisher] Failed to initialize: {e}")
-                self._connected = False
-                return False
+    def _socket_path(self) -> Path:
+        return get_settings_socket_path()
 
     def notify_settings_changed(self) -> bool:
         """Notify the main process that settings have changed.
@@ -701,23 +722,7 @@ class SettingsPublisher:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_settings_socket_path()
-            message = json.dumps({"type": "settings_changed"}).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug("[SettingsPublisher] Sent settings_changed notification")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
+        return self._send({"type": "settings_changed"}, "settings_changed notification")
 
     def send_board_command(self, command: str, params: dict | None = None) -> bool:
         """Send a board-control command to the main process.
@@ -734,27 +739,14 @@ class SettingsPublisher:
         Returns:
             True if sent successfully, False otherwise.
 
-        """
-        if not self._connected:
-            if not self.connect():
-                return False
+        Raises:
+            TypeError: ``params`` holds a value JSON cannot encode.
 
-        try:
-            socket_path = get_settings_socket_path()
-            message_dict = {"type": "board_command", "command": command}
-            if params:
-                message_dict.update(params)
-            message = json.dumps(message_dict).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug(f"[SettingsPublisher] Sent board_command: {command}")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
+        """
+        return self._send(
+            {"type": "board_command", "command": command, **(params or {})},
+            f"board_command {command}",
+        )
 
     def request_game_state(self) -> bool:
         """Ask the main process to re-broadcast the current game state.
@@ -768,23 +760,7 @@ class SettingsPublisher:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_settings_socket_path()
-            message = json.dumps({"type": "request_game_state"}).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug("[SettingsPublisher] Sent request_game_state")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
+        return self._send({"type": "request_game_state"}, "request_game_state")
 
     def request_bt_status(self) -> bool:
         """Ask the main process to re-broadcast the current Bluetooth status.
@@ -799,23 +775,7 @@ class SettingsPublisher:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_settings_socket_path()
-            message = json.dumps({"type": "request_bt_status"}).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug("[SettingsPublisher] Sent request_bt_status")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
+        return self._send({"type": "request_bt_status"}, "request_bt_status")
 
     def request_battery_status(self) -> bool:
         """Ask the main process to re-broadcast the current battery status.
@@ -830,23 +790,7 @@ class SettingsPublisher:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_settings_socket_path()
-            message = json.dumps({"type": "request_battery_status"}).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug("[SettingsPublisher] Sent request_battery_status")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
+        return self._send({"type": "request_battery_status"}, "request_battery_status")
 
     def request_clock_status(self) -> bool:
         """Ask the main process to re-broadcast the current clock status.
@@ -861,71 +805,28 @@ class SettingsPublisher:
             True if sent successfully, False otherwise.
 
         """
-        if not self._connected:
-            if not self.connect():
-                return False
-
-        try:
-            socket_path = get_settings_socket_path()
-            message = json.dumps({"type": "request_clock_status"}).encode("utf-8")
-            self._socket.sendto(message, str(socket_path))
-            log.debug("[SettingsPublisher] Sent request_clock_status")
-            return True
-        except FileNotFoundError:
-            log.debug("[SettingsPublisher] Main process not listening")
-            return False
-        except Exception as e:
-            log.debug(f"[SettingsPublisher] Send failed: {e}")
-            self._connected = False
-            return False
-
-    def close(self) -> None:
-        """Close the socket."""
-        with self._lock:
-            if self._socket:
-                try:
-                    self._socket.close()
-                except Exception:  # noqa: S110  # nosec - best-effort socket close on shutdown
-                    pass
-                self._socket = None
-            self._connected = False
+        return self._send({"type": "request_clock_status"}, "request_clock_status")
 
 
-class SettingsSubscriber:
+class SettingsSubscriber(_DatagramSubscriber):
     """Subscriber side for settings changes (main process listens).
 
     Used by the main application to receive notifications when settings change.
     """
 
+    _tag = "SettingsSubscriber"
+
     def __init__(self):
-        self._socket: socket.socket | None = None
-        self._running = False
-        self._thread: threading.Thread | None = None
+        super().__init__()
         self._callbacks: list[Callable[[], None]] = []
         self._request_callbacks: list[Callable[[], None]] = []
         self._bt_status_request_callbacks: list[Callable[[], None]] = []
         self._battery_status_request_callbacks: list[Callable[[], None]] = []
         self._clock_status_request_callbacks: list[Callable[[], None]] = []
         self._command_callbacks: list[Callable[[dict], None]] = []
-        self._lock = threading.Lock()
 
-    def _ensure_socket(self) -> None:
-        """Create and bind the Unix socket."""
-        socket_path = get_settings_socket_path()
-        socket_dir = socket_path.parent
-
-        if not socket_dir.exists():
-            socket_dir.mkdir(parents=True, mode=0o755)
-
-        if socket_path.exists():
-            socket_path.unlink()
-
-        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self._socket.bind(str(socket_path))
-        self._socket.settimeout(1.0)
-
-        os.chmod(socket_path, 0o600)
-        log.info(f"[SettingsSubscriber] Listening on {socket_path}")
+    def _socket_path(self) -> Path:
+        return get_settings_socket_path()
 
     def add_callback(self, callback: Callable[[], None]) -> None:
         """Register a callback for settings change notifications.
@@ -1007,136 +908,29 @@ class SettingsSubscriber:
         with self._lock:
             self._command_callbacks.append(callback)
 
-    def start(self) -> None:
-        """Start the subscriber thread."""
-        if self._running:
+    def _handle(self, message: dict) -> None:
+        """Dispatch one message to the callbacks registered for its type."""
+        message_type = message.get("type")
+        if message_type == "board_command":
+            log.info(f"[{self._tag}] Received board_command: {message.get('command')}")
+            self._notify(self._command_callbacks, message, label="Command")
             return
 
-        self._running = True
-        self._thread = threading.Thread(target=self._receive_loop, daemon=True)
-        self._thread.start()
-        log.info("[SettingsSubscriber] Started")
-
-    def stop(self) -> None:
-        """Stop the subscriber thread."""
-        self._running = False
-        if self._thread:
-            self._thread.join(timeout=2.0)
-            self._thread = None
-
-        if self._socket:
-            try:
-                self._socket.close()
-            except Exception:  # noqa: S110  # nosec - best-effort socket close on shutdown
-                pass
-            self._socket = None
-
-        socket_path = get_settings_socket_path()
-        if socket_path.exists():
-            try:
-                socket_path.unlink()
-            except Exception:  # noqa: S110  # nosec - best-effort removal of the socket file on shutdown
-                pass
-
-        log.info("[SettingsSubscriber] Stopped")
-
-    def _receive_loop(self) -> None:
-        """Main receive loop - runs in background thread."""
-        try:
-            self._ensure_socket()
-        except Exception as e:
-            log.error(f"[SettingsSubscriber] Failed to create socket: {e}")
-            self._running = False
+        no_argument_callbacks = {
+            "settings_changed": self._callbacks,
+            "request_game_state": self._request_callbacks,
+            "request_bt_status": self._bt_status_request_callbacks,
+            "request_battery_status": self._battery_status_request_callbacks,
+            "request_clock_status": self._clock_status_request_callbacks,
+        }
+        callbacks = no_argument_callbacks.get(message_type)
+        if callbacks is None:
             return
-
-        while self._running:
-            try:
-                data, _ = self._socket.recvfrom(65536)
-                message = data.decode("utf-8")
-                parsed = json.loads(message)
-
-                msg_type = parsed.get("type")
-                if msg_type == "settings_changed":
-                    log.info("[SettingsSubscriber] Received settings_changed, notifying callbacks")
-                    with self._lock:
-                        callbacks = list(self._callbacks)
-
-                    for callback in callbacks:
-                        try:
-                            callback()
-                        except Exception as e:
-                            log.error(f"[SettingsSubscriber] Callback error: {e}")
-                elif msg_type == "request_game_state":
-                    log.debug(
-                        "[SettingsSubscriber] Received request_game_state, notifying callbacks"
-                    )
-                    with self._lock:
-                        request_callbacks = list(self._request_callbacks)
-
-                    for callback in request_callbacks:
-                        try:
-                            callback()
-                        except Exception as e:
-                            log.error(f"[SettingsSubscriber] Request callback error: {e}")
-                elif msg_type == "request_bt_status":
-                    log.debug(
-                        "[SettingsSubscriber] Received request_bt_status, notifying callbacks"
-                    )
-                    with self._lock:
-                        bt_status_callbacks = list(self._bt_status_request_callbacks)
-
-                    for callback in bt_status_callbacks:
-                        try:
-                            callback()
-                        except Exception as e:
-                            log.error(f"[SettingsSubscriber] BT status request callback error: {e}")
-                elif msg_type == "request_battery_status":
-                    log.debug(
-                        "[SettingsSubscriber] Received request_battery_status, notifying callbacks"
-                    )
-                    with self._lock:
-                        battery_status_callbacks = list(self._battery_status_request_callbacks)
-
-                    for callback in battery_status_callbacks:
-                        try:
-                            callback()
-                        except Exception as e:
-                            log.error(
-                                f"[SettingsSubscriber] Battery status request callback error: {e}"
-                            )
-                elif msg_type == "request_clock_status":
-                    log.debug(
-                        "[SettingsSubscriber] Received request_clock_status, notifying callbacks"
-                    )
-                    with self._lock:
-                        clock_status_callbacks = list(self._clock_status_request_callbacks)
-
-                    for callback in clock_status_callbacks:
-                        try:
-                            callback()
-                        except Exception as e:
-                            log.error(
-                                f"[SettingsSubscriber] Clock status request callback error: {e}"
-                            )
-                elif msg_type == "board_command":
-                    log.info(
-                        f"[SettingsSubscriber] Received board_command: {parsed.get('command')}"
-                    )
-                    with self._lock:
-                        command_callbacks = list(self._command_callbacks)
-
-                    for callback in command_callbacks:
-                        try:
-                            callback(parsed)
-                        except Exception as e:
-                            log.error(f"[SettingsSubscriber] Command callback error: {e}")
-
-            except TimeoutError:  # noqa: S112 - normal poll timeout; the loop simply continues
-                continue
-            except Exception as e:
-                if self._running:
-                    log.error(f"[SettingsSubscriber] Receive error: {e}")
-                    time.sleep(0.1)
+        if message_type == "settings_changed":
+            log.info(f"[{self._tag}] Received settings_changed, notifying callbacks")
+        else:
+            log.debug(f"[{self._tag}] Received {message_type}, notifying callbacks")
+        self._notify(callbacks, label=message_type)
 
 
 # Singleton instances for settings notification

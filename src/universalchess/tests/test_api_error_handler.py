@@ -46,21 +46,47 @@ def _raise_unexpected(*_args, **_kwargs):
     raise UnexpectedRouteError(SECRET_DETAIL)
 
 
-# Each entry is (method, path, dotted attribute to make fail). They cover the three
-# shapes a route takes: work done in the route itself, a board command sent from
-# the route, and a board command sent through the shared _system_board_action helper.
+def _command_failing_on(failing_command):
+    """Fake send_board_command that fails only the route's own command.
+
+    Every POST under /api/ also sends ``reset_inactivity`` after the response is
+    built; failing that too would test the after-request hook, not the route.
+    """
+
+    def send(command, params=None):
+        if command == failing_command:
+            _raise_unexpected(params)
+        return False
+
+    return send
+
+
+SEND_BOARD_COMMAND = "universalchess.services.game_broadcast.send_board_command"
+
+# Each entry is (method, path, dotted attribute to make fail, its failing fake).
+# They cover the three shapes a route takes: work done in the route itself, a
+# board command sent from the route, and a board command sent through the shared
+# _system_board_action helper.
 FAILING_ROUTES = [
-    pytest.param("GET", "/api/settings", "universalchess.web.app.get_all_settings", id="direct"),
+    pytest.param(
+        "GET",
+        "/api/settings",
+        "universalchess.web.app.get_all_settings",
+        _raise_unexpected,
+        id="direct",
+    ),
     pytest.param(
         "POST",
         "/api/board/abort-game",
-        "universalchess.services.game_broadcast.send_board_command",
+        SEND_BOARD_COMMAND,
+        _command_failing_on("abort_game"),
         id="board-command",
     ),
     pytest.param(
         "POST",
         "/api/system/reset",
-        "universalchess.services.game_broadcast.send_board_command",
+        SEND_BOARD_COMMAND,
+        _command_failing_on("reset_settings"),
         id="system-action-helper",
     ),
 ]
@@ -83,8 +109,10 @@ def production_errors(monkeypatch):
 
 
 @pytest.mark.usefixtures("authed")
-@pytest.mark.parametrize(("method", "path", "target"), FAILING_ROUTES)
-def test_unexpected_route_error_reaches_the_test(client, monkeypatch, method, path, target):
+@pytest.mark.parametrize(("method", "path", "target", "failing"), FAILING_ROUTES)
+def test_unexpected_route_error_reaches_the_test(
+    client, monkeypatch, method, path, target, failing
+):
     """An unexpected error in a route must not be turned into a response by the route.
 
     Why: a per-route ``except Exception`` converted every error, including a fake
@@ -92,16 +120,16 @@ def test_unexpected_route_error_reaches_the_test(client, monkeypatch, method, pa
     failure path accepted as correct. How the regression manifests: the request
     returns a 500 response, so ``pytest.raises`` reports that nothing was raised.
     """
-    monkeypatch.setattr(target, _raise_unexpected)
+    monkeypatch.setattr(target, failing)
 
     with pytest.raises(UnexpectedRouteError):
         client.open(path, method=method)
 
 
 @pytest.mark.usefixtures("authed", "production_errors")
-@pytest.mark.parametrize(("method", "path", "target"), FAILING_ROUTES)
+@pytest.mark.parametrize(("method", "path", "target", "failing"), FAILING_ROUTES)
 def test_unexpected_api_error_is_a_generic_json_500_with_the_traceback_logged(
-    client, monkeypatch, caplog, method, path, target
+    client, monkeypatch, caplog, method, path, target, failing
 ):
     """In production an unexpected API error is the fixed JSON 500, logged in full.
 
@@ -110,7 +138,7 @@ def test_unexpected_api_error_is_a_generic_json_500_with_the_traceback_logged(
     body is Flask's HTML error page or contains the secret detail, or no ERROR
     record with exception info names the request path.
     """
-    monkeypatch.setattr(target, _raise_unexpected)
+    monkeypatch.setattr(target, failing)
 
     with caplog.at_level(logging.ERROR, logger=webapp.app.logger.name):
         resp = client.open(path, method=method)

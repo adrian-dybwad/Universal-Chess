@@ -40,16 +40,17 @@ START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 def client(monkeypatch):
     """Test client with auth stubbed to pass and the board command captured.
 
-    send_board_command is patched to record the (command, params) it receives and
-    return True, so the test reads back exactly what the endpoint forwarded
-    without needing a running board. Players slots are Human vs Engine so a host
-    ini with Lichess cannot 409 these forwarding tests.
+    send_board_command is patched to record every (command, params) it receives
+    and return True, so the test reads back exactly what the endpoint forwarded
+    without needing a running board. The fake keeps the real signature: the
+    after-request inactivity reset calls it with no params on every POST. Players
+    slots are Human vs Engine so a host ini with Lichess cannot 409 these
+    forwarding tests.
     """
-    captured = {}
+    sent = []
 
-    def fake_send(command, params):
-        captured["command"] = command
-        captured["params"] = params
+    def fake_send(command, params=None):
+        sent.append((command, params))
         return True
 
     monkeypatch.setattr(game_broadcast, "send_board_command", fake_send)
@@ -62,37 +63,43 @@ def client(monkeypatch):
             {"type": "engine", "color": "black", "elo": "Default"},
         ),
     )
-    return make_test_client(webapp), captured
+    return make_test_client(webapp), sent
+
+
+def _setup_commands(sent):
+    """Return the params of each setup_position command the endpoint forwarded."""
+    return [params for command, params in sent if command == "setup_position"]
 
 
 def test_record_flag_forwarded_when_requested(client):
     # "Play Game from here" sends record=true; the board must receive it so the
     # game is saved to history. Regression: dropping the flag would silently make
     # the game an unrecorded practice game.
-    test_client, captured = client
+    test_client, sent = client
     resp = test_client.post(
         "/api/board/setup-position",
         json={"fen": START_FEN, "name": "Analysis", "record": True},
     )
 
     assert resp.status_code == 200
-    assert captured["command"] == "setup_position"
-    assert captured["params"]["record"] is True
-    assert captured["params"]["fen"] == START_FEN
+    [params] = _setup_commands(sent)
+    assert params["record"] is True
+    assert params["fen"] == START_FEN
 
 
 def test_record_defaults_false_for_predefined_setup(client):
     # A predefined-position setup omits record; the board must receive a falsey
     # record so it stays an unrecorded practice game. Regression: defaulting to
     # True would start recording every position setup.
-    test_client, captured = client
+    test_client, sent = client
     resp = test_client.post(
         "/api/board/setup-position",
         json={"fen": START_FEN, "name": "Ruy Lopez"},
     )
 
     assert resp.status_code == 200
-    assert captured["params"]["record"] is False
+    [params] = _setup_commands(sent)
+    assert params["record"] is False
 
 
 def test_history_forwarded_for_play_from_here(client):
@@ -101,7 +108,7 @@ def test_history_forwarded_for_play_from_here(client):
     # the board it replays on (start_fen/chess960) and the transferred players.
     # Regression: dropping any of these would make the board start cold from `fen`
     # with no history, or replay the moves on the wrong board.
-    test_client, captured = client
+    test_client, sent = client
     resp = test_client.post(
         "/api/board/setup-position",
         json={
@@ -116,7 +123,7 @@ def test_history_forwarded_for_play_from_here(client):
     )
 
     assert resp.status_code == 200
-    params = captured["params"]
+    [params] = _setup_commands(sent)
     assert params["moves"] == ["e2e4"]
     assert params["start_fen"] == START_FEN
     assert params["chess960"] is False
@@ -130,33 +137,34 @@ def test_empty_moves_stays_plain_setup(client):
     # not add history params so the board does the plain `fen` setup. Regression:
     # forwarding an empty history would push the board down the play-from-history
     # path with nothing to seed the game.
-    test_client, captured = client
+    test_client, sent = client
     resp = test_client.post(
         "/api/board/setup-position",
         json={"fen": START_FEN, "record": True, "moves": []},
     )
 
     assert resp.status_code == 200
-    assert "moves" not in captured["params"]
+    [params] = _setup_commands(sent)
+    assert "moves" not in params
 
 
 def test_non_list_moves_rejected(client):
     # `moves` must be a list of UCI-shaped strings; a malformed payload is rejected
     # before touching the board. Regression: forwarding arbitrary data would push
     # unvalidated input toward the board's game builder.
-    test_client, captured = client
+    test_client, sent = client
     resp = test_client.post(
         "/api/board/setup-position",
         json={"fen": START_FEN, "record": True, "moves": "e2e4"},
     )
 
     assert resp.status_code == 400
-    assert "command" not in captured
+    assert _setup_commands(sent) == []
 
 
 def test_requires_authentication(client, monkeypatch):
     # The setup command mutates board state, so it must stay auth-gated.
-    test_client, captured = client
+    test_client, sent = client
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
 
     resp = test_client.post(
@@ -165,4 +173,4 @@ def test_requires_authentication(client, monkeypatch):
     )
 
     assert resp.status_code == 401
-    assert "command" not in captured
+    assert _setup_commands(sent) == []

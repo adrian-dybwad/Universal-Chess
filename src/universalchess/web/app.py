@@ -501,12 +501,9 @@ def reset_board_inactivity(response):
     if any(path.startswith(p) for p in _INACTIVITY_RESET_PREFIXES) or any(
         path.startswith(p) for p in _INACTIVITY_RESET_EXACT
     ):
-        try:
-            from universalchess.services.game_broadcast import send_board_command
+        from universalchess.services.game_broadcast import send_board_command
 
-            send_board_command("reset_inactivity")
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
+        send_board_command("reset_inactivity")
     return response
 
 
@@ -2862,15 +2859,7 @@ def save_all_settings(settings_dict, *, broadcast: bool = True):
     Settings.write_config(config)
 
     if broadcast:
-        # Notify SSE clients (React app)
-        broadcast_sse_event("settings_changed")
-        # Notify main process to reload settings (hot reload)
-        try:
-            from universalchess.services.game_broadcast import notify_main_process_settings_changed
-
-            notify_main_process_settings_changed()
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass  # Main process notification is optional
+        _broadcast_settings_changed()
 
 
 @app.route("/api/settings", methods=["GET"])
@@ -3143,14 +3132,7 @@ def api_clear_agent_key(agent_id):
     key = coach_settings.namespaced_key(coach_settings.API_KEY_BASE, agent_id)
     Settings.write("game", key, "")
 
-    broadcast_sse_event("settings_changed")
-    try:
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
-
-        notify_main_process_settings_changed()
-    except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-        pass
-
+    _broadcast_settings_changed()
     return jsonify({"ok": True})
 
 
@@ -3430,17 +3412,14 @@ def api_lichess_start():
 def _broadcast_settings_changed():
     """Notify web clients and the board that persisted settings changed.
 
-    Mirrors the notification a normal settings save emits so the board reloads
-    account state and other browser tabs refresh. Best-effort: a failed
-    cross-process notify must not fail the request.
+    Tells other browser tabs to refresh and the board to reload (hot reload).
+    A board that is not running is not an error: the publisher returns False,
+    and the persisted settings load when the board next starts.
     """
-    broadcast_sse_event("settings_changed")
-    try:
-        from universalchess.services.game_broadcast import notify_main_process_settings_changed
+    from universalchess.services.game_broadcast import notify_main_process_settings_changed
 
-        notify_main_process_settings_changed()
-    except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-        pass
+    broadcast_sse_event("settings_changed")
+    notify_main_process_settings_changed()
 
 
 @app.route("/api/coaches", methods=["GET"])
@@ -8172,15 +8151,15 @@ def _on_raw_message(parsed: dict) -> None:
 
 
 def _init_game_subscriber():
-    """Initialize the game state subscriber (called once on app startup)."""
-    try:
-        subscriber = get_subscriber()
-        subscriber.add_callback(_on_game_state_update)
-        subscriber.add_raw_callback(_on_raw_message)
-        subscriber.start()
-    except Exception as e:
-        # Log but don't crash - SSE is optional enhancement
-        print(f"[SSE] Failed to start game subscriber: {e}")
+    """Initialize the game state subscriber (called once on app startup).
+
+    Socket setup runs on the subscriber's thread, which logs a failure there and
+    stops, so the web app still serves pages without live updates.
+    """
+    subscriber = get_subscriber()
+    subscriber.add_callback(_on_game_state_update)
+    subscriber.add_raw_callback(_on_raw_message)
+    subscriber.start()
 
 
 # Start subscriber when module loads (Flask is already running)

@@ -3148,6 +3148,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ``/api/`` paths with the same generic JSON 500, so no exception text reaches
   the browser.
 
+- **A defect in the board-to-web messaging was logged like the other side being
+  down**: the sockets that carry game state to the web app and commands and
+  settings changes back to the board reported every failure the same way. A
+  callback that raised, a datagram that was not JSON, and a socket that could
+  not be bound were each logged as a one-line ERROR with no traceback. A
+  command parameter that JSON cannot encode was returned as "not sent", so the
+  route answered 503 "Board not running". Now each case is classified:
+  - A subscriber that is not running, whether its socket file is missing or
+    left by a process that died, is still reported as "not sent".
+  - A malformed datagram is skipped with a warning.
+  - A failing callback or socket setup is logged with its traceback, and the
+    other callbacks still run.
+  - A parameter that cannot be encoded raises.
+
 - **Rated could not be reached without a Lichess player slot**: Rated has always
   been stored once for the board (``game.lichess_rated``) but was drawn as a row
   on the player card, shown only while that slot was set to Lichess. Seek New
