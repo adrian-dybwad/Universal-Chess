@@ -53,6 +53,7 @@
   "engine.discard": "Sil",
   "engine.uninstalling": "Kaldırılıyor\n{engine}...",
   "engine.uninstalled": "{engine}\nkaldırıldı",
+  "engine.uninstall_failed": "{engine}\nkaldırılamadı",
   "engine.uninstall": "Kaldır",
   "engine.installed_required": "Kurulu (gerekli)",
   "engine.view_progress": "Kurulum ilerlemesini gör",

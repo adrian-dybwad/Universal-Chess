@@ -3327,6 +3327,9 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Such an uninstall now fails and keeps the record. An extra file such as a
   network left behind does not fail it, and is logged as a warning instead of
   an error.
+  - The board's engine screen ignored the result and always said the engine
+    was uninstalled. A failed uninstall now sounds the error beep, says the
+    engine could not be uninstalled, and stays on the engine's screen.
   - A defect while installing a prebuilt engine was taken for a missing
     prebuilt: a one-line warning, then a source build that can take an hour.
     It now fails the install and is logged with its traceback.

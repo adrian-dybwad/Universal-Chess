@@ -53,6 +53,7 @@
   "engine.discard": "Удалить",
   "engine.uninstalling": "Удаление\n{engine}...",
   "engine.uninstalled": "{engine}\nудалён",
+  "engine.uninstall_failed": "Не удалось\nудалить\n{engine}",
   "engine.uninstall": "Удалить",
   "engine.installed_required": "Установлен (нужен)",
   "engine.view_progress": "Показать ход установки",

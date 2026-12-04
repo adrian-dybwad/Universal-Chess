@@ -53,6 +53,7 @@
   "engine.discard": "Discard",
   "engine.uninstalling": "Uninstalling\n{engine}...",
   "engine.uninstalled": "{engine}\nuninstalled",
+  "engine.uninstall_failed": "Could not uninstall\n{engine}",
   "engine.uninstall": "Uninstall",
   "engine.installed_required": "Installed (required)",
   "engine.view_progress": "View install progress",

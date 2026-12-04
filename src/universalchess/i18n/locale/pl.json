@@ -53,6 +53,7 @@
   "engine.discard": "Odrzuć",
   "engine.uninstalling": "Odinstalowuję\n{engine}...",
   "engine.uninstalled": "{engine}\nodinstalowany",
+  "engine.uninstall_failed": "Nie udało się\nodinstalować\n{engine}",
   "engine.uninstall": "Odinstaluj",
   "engine.installed_required": "Zainstalowany (wymagany)",
   "engine.view_progress": "Pokaż postęp instalacji",

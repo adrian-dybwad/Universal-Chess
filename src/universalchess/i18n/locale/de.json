@@ -53,6 +53,7 @@
   "engine.discard": "Verwerfen",
   "engine.uninstalling": "Deinstalliere\n{engine}...",
   "engine.uninstalled": "{engine}\ndeinstalliert",
+  "engine.uninstall_failed": "{engine}\nkonnte nicht\ndeinstalliert werden",
   "engine.uninstall": "Deinstallieren",
   "engine.installed_required": "Installiert (nötig)",
   "engine.view_progress": "Installation ansehen",

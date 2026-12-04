@@ -53,6 +53,7 @@
   "engine.discard": "Scarta",
   "engine.uninstalling": "Disinstallo\n{engine}...",
   "engine.uninstalled": "{engine}\ndisinstallato",
+  "engine.uninstall_failed": "Impossibile\ndisinstallare\n{engine}",
   "engine.uninstall": "Disinstalla",
   "engine.installed_required": "Installato (obbligatorio)",
   "engine.view_progress": "Vedi avanzamento",

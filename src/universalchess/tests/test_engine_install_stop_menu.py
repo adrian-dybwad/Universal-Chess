@@ -34,6 +34,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from universalchess.i18n import t
 from universalchess.menus.engine_manager_menu import (
     show_engine_install_progress,
     watch_engine_install_progress,
@@ -1009,3 +1010,46 @@ def test_reopening_a_backgrounded_install_watches_instead_of_installing(logger, 
     assert started == []
     assert len(watched) == 1
     assert ENGINE in watched[0]
+
+
+@pytest.mark.parametrize(
+    ("uninstalled", "expected"),
+    [
+        pytest.param(
+            True,
+            SimpleNamespace(message_key="engine.uninstalled", selection="BACK", beeps=[]),
+            id="uninstalled",
+        ),
+        pytest.param(
+            False,
+            SimpleNamespace(
+                message_key="engine.uninstall_failed",
+                selection=None,
+                beeps=[(_Board.SOUND_GENERAL, "error")],
+            ),
+            id="removal-failed",
+        ),
+    ],
+)
+def test_uninstalling_from_the_board_reports_the_outcome(
+    logger, resume_store, local_engine_manager, uninstalled, expected
+):
+    """The board says the engine was uninstalled only when it was.
+
+    Why: the screen ignored the uninstall's result and always said the engine
+    was uninstalled, then left the screen, although an engine whose files could
+    not be removed is still installed. The success case guards the path that
+    was already right.
+
+    How a regression manifests: a failed uninstall shows "uninstalled", gives
+    no error beep, or leaves the engine's screen; or a successful one stays.
+    """
+    local_engine_manager.uninstall_engine = lambda _name: uninstalled
+    board = _Board()
+    menu_manager = _ScriptedMenuManager(selections=[_selection("uninstall")])
+
+    result = _detail(menu_manager, board, logger, resume_store)
+
+    assert board.splash.messages[-1] == t(expected.message_key, engine=DISPLAY_NAME)
+    assert (result.key if result is not None else None) == expected.selection
+    assert board.beeps == expected.beeps

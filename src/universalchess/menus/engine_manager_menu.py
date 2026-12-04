@@ -1149,22 +1149,23 @@ def handle_engine_detail_menu(
 
         if result.key == "uninstall":
             log.info(f"[EngineManager] Uninstalling {engine_name}")
-            board.display_manager.clear_widgets(addStatusBar=False)
-            uninstall_splash = SplashScreen(
-                board.display_manager.update,
-                message=t("engine.uninstalling", engine=display_name),
-                leave_room_for_status_bar=False,
-            )
-            _wait_for_splash(
-                board.display_manager.add_widget(uninstall_splash),
+            uninstall_splash = _show_splash(
+                board,
                 log,
+                t("engine.uninstalling", engine=display_name),
                 f"{display_name} uninstall",
             )
 
-            engine_manager.uninstall_engine(engine_name)
-            uninstall_splash.set_message(t("engine.uninstalled", engine=display_name))
-            time.sleep(1)
-            return MenuSelection("BACK", 0)
+            if engine_manager.uninstall_engine(engine_name):
+                uninstall_splash.set_message(t("engine.uninstalled", engine=display_name))
+                time.sleep(1)
+                return MenuSelection("BACK", 0)
+            # Files that could not be removed leave the engine installed, so the
+            # screen stays and still offers Uninstall.
+            board.beep(board.SOUND_GENERAL, event_type="error")
+            uninstall_splash.set_message(t("engine.uninstall_failed", engine=display_name))
+            time.sleep(_MESSAGE_DWELL_SECONDS)
+            return None
 
         return None
 

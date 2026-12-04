@@ -53,6 +53,7 @@
   "engine.discard": "Verwerpen",
   "engine.uninstalling": "Verwijderen\n{engine}...",
   "engine.uninstalled": "{engine}\nverwijderd",
+  "engine.uninstall_failed": "{engine}\nkon niet worden\nverwijderd",
   "engine.uninstall": "Verwijderen",
   "engine.installed_required": "Geïnstalleerd (vereist)",
   "engine.view_progress": "Voortgang bekijken",
