@@ -2342,30 +2342,33 @@ class EngineManager:
             return False
         except subprocess.TimeoutExpired as e:
             self._install_error = f"Command timed out: {e.cmd}"
-            log.error(
+            log.error(  # noqa: TRY400 - a command that outran its limit; the message names it
                 f"[EngineManager] install_engine: Timeout during installation of '{engine_name}': {e}"
             )
             return False
         except subprocess.SubprocessError as e:
             self._install_error = f"Subprocess error: {e}"
-            log.error(
+            log.error(  # noqa: TRY400 - a command that failed; the message names it and its status
                 f"[EngineManager] install_engine: Subprocess error during installation of '{engine_name}': {e}"
             )
             return False
         except OSError as e:
+            # The traceback names the file operation that failed (a copy, a
+            # chmod, a directory), which the message alone does not.
             self._install_error = f"OS error: {e}"
-            log.error(
-                f"[EngineManager] install_engine: OS error during installation of '{engine_name}': {e}"
+            log.exception(
+                "[EngineManager] install_engine: OS error during installation of '%s'",
+                engine_name,
             )
             return False
         except Exception as e:
+            # Install boundary: a defect fails this install with its message, and
+            # the finally below still cleans up and records the attempt.
             self._install_error = str(e)
-            log.error(
-                f"[EngineManager] install_engine: Unexpected exception during installation of '{engine_name}': {type(e).__name__}: {e}"
+            log.exception(
+                "[EngineManager] install_engine: Unexpected exception during installation of '%s'",
+                engine_name,
             )
-            import traceback
-
-            log.error(f"[EngineManager] install_engine: Traceback:\n{traceback.format_exc()}")
             return False
         finally:
             self._installing_engine = None
@@ -2811,9 +2814,6 @@ class EngineManager:
         except (tarfile.TarError, OSError) as e:
             log.warning(f"[EngineManager] _try_install_prebuilt: Extract/install error: {e}")
             return False
-        except Exception as e:
-            log.warning(f"[EngineManager] _try_install_prebuilt: Unexpected error: {e}")
-            return False
         finally:
             # Reclaim the downloaded archive and extract tree on every path. The
             # binary/extra files have already been copied into the engines dir by
@@ -3098,9 +3098,9 @@ class EngineManager:
                 ceiling_seconds=DEPS_CEILING_SECONDS,
             )
         except subprocess.TimeoutExpired as timeout:
-            log.error(
-                "[EngineManager] _install_packages: package install gave up after "
-                f"{int(timeout.timeout)}s"
+            log.warning(
+                "[EngineManager] _install_packages: package install gave up after %ds",
+                int(timeout.timeout),
             )
             return 1, (timeout.output or "").strip()
 
@@ -3335,7 +3335,7 @@ class EngineManager:
                     )
                 except subprocess.TimeoutExpired as timeout:
                     self._install_error = f"Repair stalled: no progress for {int(timeout.timeout)}s"
-                    log.error(f"[EngineManager] repair_engine: {self._install_error}: {cmd}")
+                    log.error(f"[EngineManager] repair_engine: {self._install_error}: {cmd}")  # noqa: TRY400 - a repair that stalled; the message says for how long
                     return False
                 if returncode != 0:
                     detail = tail.strip()[-160:] or f"exit code {returncode}"
@@ -3659,7 +3659,7 @@ class EngineManager:
                 )
             except subprocess.TimeoutExpired as timeout:
                 self._install_error = self._describe_build_timeout(timeout)
-                log.error(f"[EngineManager] _install_from_source: {self._install_error}: {cmd}")
+                log.error(f"[EngineManager] _install_from_source: {self._install_error}: {cmd}")  # noqa: TRY400 - a build that stalled; the message says for how long
                 return False
             if returncode != 0:
                 # The merged tail holds the real cause (e.g. the compiler's
@@ -3739,9 +3739,9 @@ class EngineManager:
                     log.error(
                         f"[EngineManager] _install_from_source: Executable files in repo: {executables[:20]}"
                     )
-                except Exception as e:
-                    log.error(
-                        f"[EngineManager] _install_from_source: Could not list repo files: {e}"
+                except OSError as e:
+                    log.warning(
+                        "[EngineManager] _install_from_source: Could not list repo files: %s", e
                     )
 
                 self._install_error = f"Binary not found: {engine.binary_path}"
@@ -3808,7 +3808,10 @@ class EngineManager:
             engine_name: Name of the engine to uninstall
 
         Returns:
-            True if uninstallation succeeded
+            True if uninstallation succeeded. False when the engine's binary or
+            install directory could not be removed; its install record is then
+            kept, since the engine is still installed. An extra file left behind
+            does not fail the uninstall.
 
         """
         log.info(f"[EngineManager] uninstall_engine: Starting uninstallation of '{engine_name}'")
@@ -3855,11 +3858,14 @@ class EngineManager:
             if install_path.is_dir():
                 try:
                     shutil.rmtree(install_path)
-                    log.info(f"[EngineManager] uninstall_engine: Removed directory {install_path}")
                 except OSError as e:
-                    log.error(
-                        f"[EngineManager] uninstall_engine: Failed to remove directory {install_path}: {e}"
+                    log.error(  # noqa: TRY400 - a directory the service cannot remove; the message names it
+                        "[EngineManager] uninstall_engine: Failed to remove directory %s: %s",
+                        install_path,
+                        e,
                     )
+                    return False
+                log.info(f"[EngineManager] uninstall_engine: Removed directory {install_path}")
             else:
                 log.debug(
                     f"[EngineManager] uninstall_engine: Install directory not found at {install_path}"
@@ -3869,11 +3875,14 @@ class EngineManager:
             if install_path.exists():
                 try:
                     install_path.unlink()
-                    log.info(f"[EngineManager] uninstall_engine: Removed binary {install_path}")
                 except OSError as e:
-                    log.error(
-                        f"[EngineManager] uninstall_engine: Failed to remove binary {install_path}: {e}"
+                    log.error(  # noqa: TRY400 - a binary the service cannot remove; the message names it
+                        "[EngineManager] uninstall_engine: Failed to remove binary %s: %s",
+                        install_path,
+                        e,
                     )
+                    return False
+                log.info(f"[EngineManager] uninstall_engine: Removed binary {install_path}")
             else:
                 log.debug(f"[EngineManager] uninstall_engine: Binary not found at {install_path}")
 
@@ -3890,8 +3899,9 @@ class EngineManager:
                         extra_path.unlink()
                         log.info(f"[EngineManager] uninstall_engine: Removed file {extra_path}")
                 except OSError as e:
-                    log.error(
-                        f"[EngineManager] uninstall_engine: Failed to remove {extra_path}: {e}"
+                    # The engine is uninstalled; the file is only left behind.
+                    log.warning(
+                        "[EngineManager] uninstall_engine: Failed to remove %s: %s", extra_path, e
                     )
 
         # Clean build directory
@@ -3964,8 +3974,9 @@ class EngineManager:
         for callback in self._progress_callbacks:
             try:
                 callback(engine_name, status, message)
-            except Exception as e:
-                log.error(f"[EngineManager] Progress callback error: {e}")
+            except Exception:
+                # Callback boundary: the other listeners still hear the event.
+                log.exception("[EngineManager] Progress callback error")
 
     def notify_install_activity(self, engine_name: str, status: str, message: str) -> None:
         """Report install activity observed elsewhere to this process's listeners.
@@ -4239,7 +4250,8 @@ class EngineManager:
                         )
 
             except Exception as e:
-                log.error(f"[EngineManager] Queue worker: '{engine_name}' exception: {e}")
+                # Thread boundary: the item is marked failed and the queue moves on.
+                log.exception("[EngineManager] Queue worker: '%s' exception", engine_name)
                 with self._queue_lock:
                     next_item.completed_at = time.time()
                     next_item.status = InstallStatus.FAILED

@@ -3320,6 +3320,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   loop ends the simulator with that error instead of exiting as if stopped. A
   channel that cannot be bound no longer prints a traceback on stderr.
 
+- **An engine whose files could not be removed was reported uninstalled**: the
+  uninstall logged the failed removal of the engine's binary or directory,
+  cleared its install record and returned success, so the web page said the
+  engine was uninstalled while it stayed installed with no recorded version.
+  Such an uninstall now fails and keeps the record. An extra file such as a
+  network left behind does not fail it, and is logged as a warning instead of
+  an error.
+  - A defect while installing a prebuilt engine was taken for a missing
+    prebuilt: a one-line warning, then a source build that can take an hour.
+    It now fails the install and is logged with its traceback.
+  - A defect during any install was logged as two error lines with the
+    traceback as text, and a file-system error without one. Both are logged
+    with their traceback. A defect in an install-progress listener, or in the
+    install queue, is logged with its traceback too.
+  - A package install that stalled was logged as an error ahead of the check
+    that decides whether the packages arrived. It is a warning.
+
 - **A classic Bluetooth app's dropped link was logged as an error, and a
   defect handling its data as one line**: the RFCOMM server caught every
   exception around its sockets and callbacks and logged one error line.
