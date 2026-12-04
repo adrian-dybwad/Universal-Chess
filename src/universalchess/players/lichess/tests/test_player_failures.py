@@ -18,25 +18,31 @@ import chess
 import pytest
 import requests
 
-berserk_exceptions = pytest.importorskip("berserk.exceptions")
+pytest.importorskip("berserk.exceptions")
 
-from universalchess.players.base import PlayerState  # noqa: E402
-from universalchess.players.lichess import player as player_module  # noqa: E402
-from universalchess.players.lichess.accounts import add_lichess_credential  # noqa: E402
-from universalchess.players.lichess.hosts import HOST_ORG  # noqa: E402
-from universalchess.players.lichess.player import (  # noqa: E402
+from universalchess.i18n import t
+from universalchess.players.base import PlayerState
+from universalchess.players.lichess import player as player_module
+from universalchess.players.lichess.accounts import add_lichess_credential
+from universalchess.players.lichess.hosts import HOST_ORG
+from universalchess.players.lichess.player import (
     LichessGameMode,
     LichessPlayer,
     LichessPlayerConfig,
 )
-from universalchess.services.account_store import ResolvedIdentity  # noqa: E402
-from universalchess.tests.log_records import records_carrying  # noqa: E402
+from universalchess.services.account_store import ResolvedIdentity
+from universalchess.tests.lichess_errors import (
+    UNREACHABLE_MESSAGE,
+    lichess_cloudflare_challenge,
+    lichess_refusal,
+    lichess_unreachable,
+)
+from universalchess.tests.log_records import records_carrying
 
 WAIT_SECONDS = 3.0
 POLL_SECONDS = 0.01
 GAME_ID = "g1"
 LOCAL_USERNAME = "Alice"
-NETWORK_MESSAGE = "lichess is down"
 START_MILLIS = 600_000
 CORRESPONDENCE_DAYS = 3
 SEEK_URL = "https://lichess.org/api/board/seek"
@@ -72,11 +78,6 @@ def _game_full(moves: str = "") -> dict:
 
 class GameDefectError(RuntimeError):
     """Stands in for a programming error in the player or a callback."""
-
-
-def _network_error():
-    """What berserk raises when a request cannot reach Lichess."""
-    return berserk_exceptions.ApiError(requests.ConnectionError(NETWORK_MESSAGE))
 
 
 def _raise(error):
@@ -287,12 +288,12 @@ def test_lichess_failing_a_game_action_is_a_warning(connected, action, api_metho
     error record appears, or the warning is missing, or it carries a traceback.
     """
     player, client = connected
-    client.board.errors[api_method] = _network_error()
+    client.board.errors[api_method] = lichess_unreachable()
 
     with caplog.at_level(logging.WARNING):
         action(player)
 
-    warnings = [r for r in caplog.records if NETWORK_MESSAGE in r.getMessage()]
+    warnings = [r for r in caplog.records if UNREACHABLE_MESSAGE in r.getMessage()]
     assert [r.levelno for r in warnings] == [logging.WARNING]
     assert warnings[0].exc_info is None
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
@@ -390,13 +391,13 @@ def test_a_dropped_game_stream_puts_the_player_in_error_without_a_traceback(make
     the regression manifests: the player is not in error, or the record
     carries a traceback a network drop does not need.
     """
-    error = _network_error()
+    error = lichess_unreachable()
     player, _client = _ongoing(make_player, [_game_full()], end_error=error)
 
     assert player.start()
     assert _wait_until(lambda: player.state == PlayerState.ERROR)
 
-    dropped = [r for r in caplog.records if NETWORK_MESSAGE in r.getMessage()]
+    dropped = [r for r in caplog.records if UNREACHABLE_MESSAGE in r.getMessage()]
     assert len(dropped) == 1
     assert dropped[0].exc_info is None
 
@@ -522,17 +523,33 @@ def test_a_defect_in_the_incoming_event_stream_is_logged_with_its_traceback(make
     assert _wait_until(lambda: len(records_carrying(caplog, defect)) == 1)
 
 
-def test_lichess_failing_authentication_reports_the_token(make_player):
-    """A failed account lookup puts the player in error and start() returns False.
+AUTHENTICATION_FAILURES = [
+    pytest.param(
+        lambda: lichess_refusal(401, "Unauthorized"), "lichess.error.token_invalid", id="token"
+    ),
+    pytest.param(lichess_unreachable, "lichess.error.unreachable", id="unreachable"),
+    pytest.param(
+        lambda: lichess_refusal(503, "Service Unavailable"),
+        "lichess.error.start_failed",
+        id="server-error",
+    ),
+    pytest.param(lichess_cloudflare_challenge, "lichess.error.unreachable", id="cloudflare"),
+]
 
-    Why: guards the expected-failure path of start(). How the regression
-    manifests: start() raises or returns True.
+
+@pytest.mark.parametrize(("failure", "message_key"), AUTHENTICATION_FAILURES)
+def test_lichess_failing_authentication_names_why(make_player, failure, message_key):
+    """A failed account lookup puts the player in error, naming what failed.
+
+    Why: every failure was reported as an invalid token, a network outage
+    included. How the regression manifests: start() raises or returns True, or
+    the error message blames the token for a failure Lichess never judged.
     """
     player, client = make_player(mode=LichessGameMode.ONGOING, game_id=GAME_ID)
-    client.account.errors["get"] = _network_error()
+    client.account.errors["get"] = failure()
 
     assert player.start() is False
-    assert player.state == PlayerState.ERROR
+    assert (player.state, player.error_message) == (PlayerState.ERROR, t(message_key))
 
 
 @pytest.mark.parametrize(

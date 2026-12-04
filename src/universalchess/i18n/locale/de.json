@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "Lichess-Konto nicht lesbar",
   "lichess.identity.no_berserk": "Lichess-Bibliothek nicht installiert",
   "lichess.identity.unverified": "Token konnte nicht mit Lichess geprüft werden",
+  "lichess.identity.token_rejected": "Lichess hat dieses Token abgelehnt. Prüfen Sie, ob es vollständig kopiert und nicht widerrufen wurde.",
+  "lichess.identity.unreachable": "Lichess war nicht erreichbar. Das Token wurde nicht geprüft. Versuchen Sie es später erneut.",
   "lichess.identity.host_blocked": "Dieser Lichess-Server hat die Anfrage der Brettsoftware blockiert (Cloudflare). Das Token wurde nicht geprüft. Versuchen Sie lichess.org oder später erneut.",
   "accounts.default_account": "Standardkonto",
   "accounts.unknown_host": "Unbekannter Lichess-Server: {host}",

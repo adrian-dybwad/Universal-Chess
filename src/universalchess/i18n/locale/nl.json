@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "Kon Lichess-account niet lezen",
   "lichess.identity.no_berserk": "Lichess-bibliotheek niet geïnstalleerd",
   "lichess.identity.unverified": "Kon token niet verifiëren bij Lichess",
+  "lichess.identity.token_rejected": "Lichess heeft dit token geweigerd. Controleer of het volledig is gekopieerd en niet is ingetrokken.",
+  "lichess.identity.unreachable": "Lichess was niet bereikbaar. Het token is niet gecontroleerd. Probeer het later opnieuw.",
   "lichess.identity.host_blocked": "Die Lichess-server blokkeerde de aanvraag van het bord (Cloudflare). Het token is niet gecontroleerd. Probeer lichess.org, of later opnieuw.",
   "accounts.default_account": "Standaardaccount",
   "accounts.unknown_host": "Onbekende Lichess-host {host}",

@@ -3264,8 +3264,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     the same way instead of being dropped silently.
   - A defect while posting a move was retried twice as a network drop before
     being reported. It now raises at once.
-  - A defect while connecting or authenticating showed "API client error" or
-    an invalid token on the board. It now raises to the caller, and the unused
+  - A defect while connecting or authenticating was reported as an API client
+    error or an invalid token. It now raises to the caller, and the unused
     "API client error" message is removed.
   - The clock callback was retried without the ticking side whenever it raised
     ``TypeError``, so a ``TypeError`` from inside the callback applied one clock
@@ -3274,6 +3274,25 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     Lichess".
   - The game-connected and game-over callbacks and the game-over sound log a
     failure with its traceback. The game still becomes ready, and still ends.
+
+- **A revoked Lichess token read as Lichess being unreachable, and an outage as
+  a token that could not be verified**: every failure signing in to Lichess was
+  classified the same way. Only a 401 from Lichess now counts as a rejected
+  token.
+  - The board's Lichess lobby showed "Could not reach Lichess server" for a
+    revoked or expired token, so its Invalid Token screen, with the way into
+    Accounts, never appeared. The web lobby lists answered 502 instead of the
+    409 they give for a token problem.
+  - Adding a Lichess account said "Could not verify token with Lichess" both
+    when Lichess rejected the token and when Lichess could not be reached. It
+    now says that Lichess rejected the token, or that Lichess could not be
+    reached and the token was not checked. A Cloudflare challenge is still
+    reported as the server blocking the board, and any other error answer is
+    still "Could not verify token with Lichess".
+  - A Lichess player whose sign-in failed recorded an invalid token whatever
+    the cause; it now records the same distinction.
+  - A defect while signing in was reported as one of these failures. It now
+    raises, after closing the connection the sign-in opened.
 
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:

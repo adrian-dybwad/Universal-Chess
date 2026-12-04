@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "Lichess hesabı okunamadı",
   "lichess.identity.no_berserk": "Lichess istemci kütüphanesi yok",
   "lichess.identity.unverified": "Token Lichess'te doğrulanamadı",
+  "lichess.identity.token_rejected": "Lichess bu token'ı reddetti. Tamamen kopyalandığını ve iptal edilmediğini kontrol edin.",
+  "lichess.identity.unreachable": "Lichess'e ulaşılamadı. Token kontrol edilmedi. Daha sonra tekrar deneyin.",
   "lichess.identity.host_blocked": "Bu Lichess sunucusu tahtanın isteğini engelledi (Cloudflare). Token kontrol edilmedi. lichess.org deneyin veya daha sonra tekrar deneyin.",
   "accounts.default_account": "Varsayılan hesap",
   "accounts.unknown_host": "Bilinmeyen Lichess sunucusu {host}",

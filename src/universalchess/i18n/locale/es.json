@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "No se pudo leer la cuenta de Lichess",
   "lichess.identity.no_berserk": "Falta la biblioteca cliente de Lichess",
   "lichess.identity.unverified": "No se pudo verificar el token con Lichess",
+  "lichess.identity.token_rejected": "Lichess rechazó este token. Comprueba que se copió completo y que no se ha revocado.",
+  "lichess.identity.unreachable": "No se pudo conectar con Lichess. El token no se comprobó. Inténtalo más tarde.",
   "lichess.identity.host_blocked": "Ese servidor de Lichess bloqueó la petición del tablero (Cloudflare). El token no se comprobó. Prueba lichess.org o inténtalo más tarde.",
   "accounts.default_account": "Cuenta predeterminada",
   "accounts.unknown_host": "Servidor de Lichess desconocido: {host}",

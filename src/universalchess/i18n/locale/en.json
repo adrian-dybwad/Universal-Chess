@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "Could not read Lichess account",
   "lichess.identity.no_berserk": "Lichess client library not installed",
   "lichess.identity.unverified": "Could not verify token with Lichess",
+  "lichess.identity.token_rejected": "Lichess rejected this token. Check that it was copied whole and has not been revoked.",
+  "lichess.identity.unreachable": "Could not reach Lichess. The token was not checked. Try again later.",
   "lichess.identity.host_blocked": "That Lichess server blocked the board (Cloudflare). The token was not checked. Try lichess.org, or try again later.",
   "accounts.default_account": "Default account",
   "accounts.unknown_host": "Unknown Lichess host {host}",

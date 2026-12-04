@@ -15,11 +15,23 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from universalchess.players.lichess.lobby import (
+berserk_exceptions = pytest.importorskip("berserk.exceptions")
+
+from universalchess.i18n import t  # noqa: E402
+from universalchess.players.lichess.api_errors import is_cloudflare_challenge  # noqa: E402
+from universalchess.players.lichess.lobby import (  # noqa: E402
     get_lichess_connection,
-    is_cloudflare_challenge,
     resolve_lichess_identity,
 )
+from universalchess.tests.lichess_errors import (  # noqa: E402
+    lichess_cloudflare_challenge,
+    lichess_refusal,
+    lichess_unreachable,
+)
+
+
+class SignInDefectError(RuntimeError):
+    """Stands in for a programming error while signing in."""
 
 
 @pytest.fixture
@@ -57,7 +69,9 @@ def fake_berserk(monkeypatch):
     module = types.ModuleType("berserk")
     module.TokenSession = FakeTokenSession
     module.Client = FakeClient
+    module.exceptions = berserk_exceptions
     monkeypatch.setitem(sys.modules, "berserk", module)
+    monkeypatch.setitem(sys.modules, "berserk.exceptions", berserk_exceptions)
     return state
 
 
@@ -142,37 +156,9 @@ def test_cloudflare_challenge_is_detected_from_cf_mitigated_header_only():
     assert is_cloudflare_challenge(RuntimeError("no response")) is False
 
 
-def test_cloudflare_challenge_is_host_blocked_not_auth_failed(fake_berserk):
-    """A Cloudflare HTML challenge must not tell the user the token is wrong.
-
-    Why: lichess.dev (and occasional org incidents) answer /api/account with
-    ``cf-mitigated: challenge`` HTML; berserk raises ResponseError 403 and the
-    token never reaches Lichess. How a regression manifests: error stays
-    ``auth_failed``, so Add Account says "check the token" while org works
-    and .dev is unreachable to any API client.
-    """
-
-    class _Resp:
-        headers = {
-            "cf-mitigated": "challenge",
-            "content-type": "text/html; charset=UTF-8",
-            "server": "cloudflare",
-        }
-        text = "<!DOCTYPE html><title>Just a moment...</title>"
-
-    class _Challenge(Exception):
-        response = _Resp()
-        status_code = 403
-
-    fake_berserk["raises"] = _Challenge("403 Forbidden")
-    result = resolve_lichess_identity("lip_valid", host_id="dev")
-    assert result.error == "host_blocked"
-    assert result.identity == ""
-
-
 @pytest.mark.parametrize(
     "raises,expected_error",
-    [(None, None), (RuntimeError("boom"), "auth_failed")],
+    [(None, None), (lichess_unreachable(), "network")],
     ids=["verified", "failed"],
 )
 def test_identity_resolution_closes_its_http_session(fake_berserk, raises, expected_error):
@@ -201,7 +187,7 @@ def test_a_failed_lobby_sign_in_closes_the_session_it_opened(fake_berserk):
     per failed sign-in -- the case that repeats when a token has been revoked
     and the lobby is reopened.
     """
-    fake_berserk["raises"] = RuntimeError("boom")
+    fake_berserk["raises"] = lichess_unreachable()
 
     connection, username, error = get_lichess_connection("lip_valid", MagicMock(), host_id="org")
 
@@ -226,13 +212,95 @@ def test_a_successful_lobby_sign_in_hands_over_an_open_connection(fake_berserk):
     assert fake_berserk["sessions"][0].closed is True
 
 
-def test_network_exception_is_auth_failed(fake_berserk):
-    """A berserk exception must be caught and classified, not propagated.
+SIGN_IN_FAILURES = [
+    pytest.param(
+        lambda: lichess_refusal(401, "Unauthorized"), "invalid_token", id="token-rejected"
+    ),
+    pytest.param(lichess_unreachable, "network", id="unreachable"),
+    pytest.param(lambda: lichess_refusal(503, "Service Unavailable"), "network", id="server-error"),
+    pytest.param(lichess_cloudflare_challenge, "network", id="cloudflare"),
+]
 
-    The caller (Add Account) shows a friendly message; an uncaught exception
-    would 500 the endpoint instead. A regression shows as the exception escaping
-    or a wrong code.
+
+@pytest.mark.parametrize(("failure", "expected_error"), SIGN_IN_FAILURES)
+def test_a_lobby_sign_in_names_why_it_failed(fake_berserk, failure, expected_error):
+    """A rejected token is reported as one; anything else as Lichess being unreachable.
+
+    Why: every failure was reported as ``network``, so a revoked token showed
+    "Could not reach Lichess server" and the lobby's Invalid Token panel, with
+    its way into Accounts, never appeared. How the regression manifests: a
+    401 yields ``network``, or a network failure yields ``invalid_token``.
     """
-    fake_berserk["raises"] = RuntimeError("boom")
+    fake_berserk["raises"] = failure()
+
+    connection, username, error = get_lichess_connection("lip_valid", MagicMock(), host_id="org")
+
+    assert (connection, username, error) == (None, None, expected_error)
+    assert [session.closed for session in fake_berserk["sessions"]] == [True]
+
+
+IDENTITY_FAILURES = [
+    pytest.param(
+        lambda: lichess_refusal(401, "Unauthorized"),
+        "auth_failed",
+        "lichess.identity.token_rejected",
+        id="token-rejected",
+    ),
+    pytest.param(lichess_unreachable, "network", "lichess.identity.unreachable", id="unreachable"),
+    pytest.param(
+        lambda: lichess_refusal(503, "Service Unavailable"),
+        "auth_failed",
+        "lichess.identity.unverified",
+        id="server-error",
+    ),
+    pytest.param(
+        lichess_cloudflare_challenge,
+        "host_blocked",
+        "lichess.identity.host_blocked",
+        id="cloudflare",
+    ),
+]
+
+
+@pytest.mark.parametrize(("failure", "expected_error", "message_key"), IDENTITY_FAILURES)
+def test_adding_an_account_names_why_the_token_was_not_accepted(
+    fake_berserk, failure, expected_error, message_key
+):
+    """Add Account tells a rejected token apart from Lichess being out of reach.
+
+    Why: every failure but a Cloudflare challenge was "Could not verify token
+    with Lichess", whether Lichess had rejected the token or was never reached.
+    How the regression manifests: the wrong code or message for a failure,
+    e.g. a network outage asking the user to check a token Lichess never saw.
+    """
+    fake_berserk["raises"] = failure()
+
     result = resolve_lichess_identity("lip_valid", host_id="org")
-    assert result.error == "auth_failed"
+
+    assert (result.error, result.identity, result.message) == (expected_error, "", t(message_key))
+    assert [session.closed for session in fake_berserk["sessions"]] == [True]
+
+
+@pytest.mark.parametrize(
+    "sign_in",
+    [
+        pytest.param(
+            lambda: get_lichess_connection("lip_valid", MagicMock(), host_id="org"), id="lobby"
+        ),
+        pytest.param(lambda: resolve_lichess_identity("lip_valid", host_id="org"), id="identity"),
+    ],
+)
+def test_a_defect_signing_in_raises_and_closes_the_session(fake_berserk, sign_in):
+    """A defect while signing in reaches the caller, and the session is still closed.
+
+    Why: every exception was reported as a network or token failure. How the
+    regression manifests: no exception, or the session opened for the sign-in
+    is left open.
+    """
+    defect = SignInDefectError("sign-in bug")
+    fake_berserk["raises"] = defect
+
+    with pytest.raises(SignInDefectError) as raised:
+        sign_in()
+    assert raised.value is defect
+    assert [session.closed for session in fake_berserk["sessions"]] == [True]

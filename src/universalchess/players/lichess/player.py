@@ -23,13 +23,20 @@ from universalchess.board.logging import log
 from universalchess.i18n import t
 
 from ..base import Player, PlayerConfig, PlayerState, PlayerType
-from .api_errors import lichess_api_errors
+from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 
 if TYPE_CHECKING:
     from .http_session import LichessConnection
 
 # Pause between attempts to post a move, so a brief network drop can recover.
 MOVE_RETRY_DELAY_SECONDS = 0.5
+
+AUTHENTICATION_FAILURE_MESSAGE_KEYS: dict[LichessFailure, str] = {
+    LichessFailure.TOKEN_REJECTED: "lichess.error.token_invalid",
+    LichessFailure.HOST_BLOCKED: "lichess.error.unreachable",
+    LichessFailure.UNREACHABLE: "lichess.error.unreachable",
+    LichessFailure.REFUSED: "lichess.error.start_failed",
+}
 
 
 class LichessGameMode(Enum):
@@ -595,7 +602,8 @@ class LichessPlayer(Player):
                 self._close_http_session()
                 return False
             log.error(f"[LichessPlayer] Authentication failed: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
-            self._set_state(PlayerState.ERROR, t("lichess.error.token_invalid"))
+            failure = classify_lichess_failure(e)
+            self._set_state(PlayerState.ERROR, t(AUTHENTICATION_FAILURE_MESSAGE_KEYS[failure]))
             return False
         self._username = user_info.get("username", "")
         # Update config name to use Lichess username

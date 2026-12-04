@@ -280,6 +280,8 @@
   "lichess.identity.unreadable": "Не удалось прочитать аккаунт Lichess",
   "lichess.identity.no_berserk": "Клиентская библиотека Lichess не установлена",
   "lichess.identity.unverified": "Не удалось проверить токен в Lichess",
+  "lichess.identity.token_rejected": "Lichess отклонил этот токен. Проверьте, что он скопирован целиком и не отозван.",
+  "lichess.identity.unreachable": "Не удалось связаться с Lichess. Токен не проверялся. Попробуйте позже.",
   "lichess.identity.host_blocked": "Этот сервер Lichess заблокировал запрос с доски (Cloudflare). Токен не проверялся. Попробуйте lichess.org или позже.",
   "accounts.default_account": "Аккаунт по умолчанию",
   "accounts.unknown_host": "Неизвестный хост Lichess {host}",

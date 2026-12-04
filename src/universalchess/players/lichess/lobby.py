@@ -3,36 +3,31 @@
 import copy
 import re
 from collections.abc import Callable
+from contextlib import ExitStack
 
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import is_break_result, is_play_start
 
+from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 from .match import has_lichess_slot, lichess_account_id
 
 _MISSING_SCOPE = re.compile(r"Missing scope:\s*([a-z0-9:_-]+)", re.IGNORECASE)
 
+SIGN_IN_FAILURE_ERRORS: dict[LichessFailure, str] = {
+    LichessFailure.TOKEN_REJECTED: "invalid_token",
+    LichessFailure.HOST_BLOCKED: "network",
+    LichessFailure.UNREACHABLE: "network",
+    LichessFailure.REFUSED: "network",
+}
 
-def is_cloudflare_challenge(exc: BaseException) -> bool:
-    """True when Lichess (or its CDN) returned a Cloudflare Challenge Page.
-
-    A JavaScript challenge cannot be solved by berserk/requests, so the token
-    was never checked: ``lichess.dev`` currently answers ``GET /api/account``
-    with a Challenge Page instead of a JSON 401. Treating that as
-    ``auth_failed`` told the user to re-check a token that never reached the
-    API.
-
-    Detection uses Cloudflare's documented signal only: the response header
-    ``cf-mitigated: challenge`` (set for every Challenge Page type). HTML body
-    fingerprints (``Just a moment``, script hostnames) change and are not the
-    supported check.
-    """
-    response = getattr(exc, "response", None)
-    if response is None:
-        return False
-    headers = getattr(response, "headers", None) or {}
-    return str(headers.get("cf-mitigated", "")).lower() == "challenge"
+IDENTITY_FAILURES: dict[LichessFailure, tuple[str, str]] = {
+    LichessFailure.TOKEN_REJECTED: ("auth_failed", "lichess.identity.token_rejected"),
+    LichessFailure.HOST_BLOCKED: ("host_blocked", "lichess.identity.host_blocked"),
+    LichessFailure.UNREACHABLE: ("network", "lichess.identity.unreachable"),
+    LichessFailure.REFUSED: ("auth_failed", "lichess.identity.unverified"),
+}
 
 
 def _row(node_id: str, key: str) -> str:
@@ -77,8 +72,10 @@ def get_lichess_connection(token, log, host_id: str):
     Returns ``(connection, username, error)``. The connection owns an HTTP
     session and its pooled socket, so the caller closes it when the view it
     feeds is done. A failure closes it here and returns None in its place, so no
-    caller has to unwind a connection it was never given. ``host_id`` is the
-    credential's stored host; it is not assumed to be org.
+    caller has to unwind a connection it was never given; a defect is raised
+    after closing it. ``host_id`` is the credential's stored host; it is not
+    assumed to be org. Only a 401 is ``invalid_token``: Lichess failing in any
+    other way says nothing about the token.
     """
     from .hosts import HOST_BY_ID
 
@@ -88,24 +85,22 @@ def get_lichess_connection(token, log, host_id: str):
     if host_id not in HOST_BY_ID:
         log.warning("[Lichess] No Lichess host on the stored credential")
         return None, None, "unknown_host"
-    connection = None
     try:
-        from .match import create_lichess_connection
+        with ExitStack() as close_on_failure:
+            from .match import create_lichess_connection
 
-        connection = create_lichess_connection(token, host_id=host_id)
-        user_info = connection.client.account.get()
-        username = user_info.get("username", "")
-        log.info(f"[Lichess] Authenticated as: {username}")
-        return connection, username, None
+            connection = create_lichess_connection(token, host_id=host_id)
+            close_on_failure.callback(connection.close)
+            username = connection.client.account.get().get("username", "")
+            close_on_failure.pop_all()
     except ImportError:
         log.error("[Lichess] berserk library not installed")
-        error = "no_berserk"
-    except Exception as e:
-        log.error(f"[Lichess] Failed to connect to Lichess: {e}")
-        error = "network"
-    if connection is not None:
-        connection.close()
-    return None, None, error
+        return None, None, "no_berserk"
+    except lichess_api_errors() as e:
+        log.error(f"[Lichess] Failed to connect to Lichess: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
+        return None, None, SIGN_IN_FAILURE_ERRORS[classify_lichess_failure(e)]
+    log.info(f"[Lichess] Authenticated as: {username}")
+    return connection, username, None
 
 
 def resolve_lichess_identity(token, log=None, host_id: str = ""):
@@ -118,7 +113,9 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
     :class:`account_store.ResolvedIdentity`.
 
     The connection is closed on every path: this asks one question and keeps
-    nothing, so holding its socket open past the answer serves no one.
+    nothing, so holding its socket open past the answer serves no one. A
+    defect is raised; a failure of Lichess or the network is returned with a
+    message that says whether Lichess rejected the token or never judged it.
     """
     from universalchess.services.account_store import ResolvedIdentity
 
@@ -144,20 +141,12 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
         if log:
             log.error("[Lichess] berserk library not installed")
         return ResolvedIdentity(error="no_berserk", message=t("lichess.identity.no_berserk"))
-    except Exception as e:
-        if is_cloudflare_challenge(e):
-            if log:
-                log.error(
-                    "[Lichess] Token verification blocked by Cloudflare challenge "
-                    f"on host {host_id!r}: {e}"
-                )
-            return ResolvedIdentity(
-                error="host_blocked",
-                message=t("lichess.identity.host_blocked"),
-            )
+    except lichess_api_errors() as e:
+        failure = classify_lichess_failure(e)
         if log:
-            log.error(f"[Lichess] Token verification failed: {e}")
-        return ResolvedIdentity(error="auth_failed", message=t("lichess.identity.unverified"))
+            log.error(f"[Lichess] Token verification failed on {host_id!r} ({failure.name}): {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
+        error, message_key = IDENTITY_FAILURES[failure]
+        return ResolvedIdentity(error=error, message=t(message_key))
     finally:
         if connection is not None:
             connection.close()
