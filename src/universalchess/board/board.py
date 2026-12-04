@@ -142,7 +142,7 @@ from universalchess.state import get_system as _get_system_state
 from universalchess.state.system import POWER_CHARGER, POWER_UNKNOWN
 
 # Board meta properties (extracted from DGT_SEND_TRADEMARK response)
-board_meta_properties: Optional[dict] = None
+board_meta_properties: dict | None = None
 
 # Global display manager, installed by app.bootstrap. On a board whose panel
 # did not initialize it is that Manager (``initialized`` False), which paints
@@ -168,7 +168,7 @@ dev = Settings.read("system", "developer", "False")
 MAX_INIT_RETRIES = 3
 INIT_TIMEOUT_SECONDS = 10  # Shorter timeout per attempt for faster retry
 
-controller: Optional[SyncCentaur] = None
+controller: SyncCentaur | None = None
 
 # Shutdown-time sleep. Two processes can sleep the controller: the main service
 # during its own cleanup, and the universal-chess-stop-controller hook, which

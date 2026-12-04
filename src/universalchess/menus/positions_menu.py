@@ -1,6 +1,6 @@
 """Positions menu helpers."""
 
-from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
@@ -83,10 +83,10 @@ def position_unavailable_with_lichess(player1_type: str, player2_type: str) -> b
     return player1_type == "lichess" or player2_type == "lichess"
 
 
-def build_category_entries(positions: Dict[str, Dict[str, Tuple[str, str]]]) -> List[IconMenuEntry]:
+def build_category_entries(positions: dict[str, dict[str, tuple[str, str]]]) -> list[IconMenuEntry]:
     """Build category menu entries."""
     category_icons = CATEGORY_ICONS
-    category_entries: List[IconMenuEntry] = []
+    category_entries: list[IconMenuEntry] = []
     for category in positions:
         display_name = localized_category_label(category)
         count = len(positions[category])
@@ -104,13 +104,13 @@ def build_category_entries(positions: Dict[str, Dict[str, Tuple[str, str]]]) -> 
     return category_entries
 
 
-def _wrap_display_name(display_name: str) -> Tuple[str, int, float]:
+def _wrap_display_name(display_name: str) -> tuple[str, int, float]:
     """Wrap display name into lines and return text, line count, and height ratio."""
     if len(display_name) <= 11:
         return display_name, 1, 1.0
 
     max_line_width = 10
-    wrapped_lines: List[str] = []
+    wrapped_lines: list[str] = []
     words = display_name.split()
     current_line = ""
 
@@ -137,10 +137,10 @@ def _wrap_display_name(display_name: str) -> Tuple[str, int, float]:
 
 
 def build_position_entries(
-    category: str, positions: Dict[str, Tuple[str, str]], category_icons: Dict[str, str]
-) -> List[IconMenuEntry]:
+    category: str, positions: dict[str, tuple[str, str]], category_icons: dict[str, str]
+) -> list[IconMenuEntry]:
     """Build position entries for a category."""
-    entries: List[IconMenuEntry] = []
+    entries: list[IconMenuEntry] = []
     for name in positions:
         display_name = localized_position_label(name, category=category)
         wrapped_text, _, height_ratio = _wrap_display_name(display_name)
@@ -171,7 +171,7 @@ def build_position_entries(
 
 
 def _confirm_end_running_game(
-    show_menu: Callable[[List[IconMenuEntry], int], str],
+    show_menu: Callable[[list[IconMenuEntry], int], str],
 ):
     """Ask the player to confirm ending the in-progress game.
 
@@ -187,21 +187,21 @@ def _confirm_end_running_game(
 
 
 def handle_positions_menu(
-    load_positions_config: Callable[[], Dict[str, Dict[str, Tuple[str, str]]]],
-    start_from_position: Callable[[str, str, Optional[str]], bool],
-    show_menu: Callable[[List[IconMenuEntry], int], str],
-    find_entry_index: Callable[[List[IconMenuEntry], str], int],
+    load_positions_config: Callable[[], dict[str, dict[str, tuple[str, str]]]],
+    start_from_position: Callable[[str, str, str | None], bool],
+    show_menu: Callable[[list[IconMenuEntry], int], str],
+    find_entry_index: Callable[[list[IconMenuEntry], str], int],
     board,
     log,
-    last_position_category_index_ref: List[int],
-    last_position_index_ref: List[int],
-    last_position_category_ref: List[Optional[str]],
+    last_position_category_index_ref: list[int],
+    last_position_index_ref: list[int],
+    last_position_category_ref: list[str | None],
     return_to_last_position: bool = False,
-    is_game_in_progress: Optional[Callable[[], bool]] = None,
-    abort_game: Optional[Callable[[], None]] = None,
-    lichess_as_player: Optional[Callable[[], bool]] = None,
-    show_alert: Optional[Callable[[str], None]] = None,
-) -> Optional[bool]:
+    is_game_in_progress: Callable[[], bool] | None = None,
+    abort_game: Callable[[], None] | None = None,
+    lichess_as_player: Callable[[], bool] | None = None,
+    show_alert: Callable[[str], None] | None = None,
+) -> bool | None:
     """Handle the Positions submenu.
 
     When ``is_game_in_progress`` reports a resumable game, selecting a position

@@ -31,7 +31,6 @@ overwhelmingly unlikely that unrelated traffic is mistaken for an LED command.
 """
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 from universalchess.services.centaur_serial.decoder import checksum
 
@@ -61,13 +60,13 @@ class LedCommand:
     """
 
     off: bool
-    intensity: Optional[int]
-    speed: Optional[int]
-    repeat: Optional[int]
-    squares: List[int]
+    intensity: int | None
+    speed: int | None
+    repeat: int | None
+    squares: list[int]
 
 
-def _parse_led_frame(frame: bytes) -> Optional[LedCommand]:
+def _parse_led_frame(frame: bytes) -> LedCommand | None:
     """Decode a validated 0xB0 frame into an LedCommand, or None if not LED-shaped.
 
     Returns None (rather than a fabricated default) when the payload is not a
@@ -104,15 +103,15 @@ class LedCommandDecoder:
     def __init__(self) -> None:
         self._buf = bytearray()
 
-    def feed(self, data: bytes) -> List[LedCommand]:
+    def feed(self, data: bytes) -> list[LedCommand]:
         """Append ``data`` and return LED commands from all frames now complete."""
         self._buf.extend(data)
-        commands: List[LedCommand] = []
+        commands: list[LedCommand] = []
         while self._try_one_frame(commands):
             pass
         return commands
 
-    def _try_one_frame(self, commands: List[LedCommand]) -> bool:
+    def _try_one_frame(self, commands: list[LedCommand]) -> bool:
         """Consume one frame from the head of the buffer.
 
         Returns True if the buffer head advanced (a frame consumed or a byte

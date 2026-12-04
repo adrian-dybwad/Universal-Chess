@@ -20,7 +20,6 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
 
 from universalchess.paths import CONFIG_DIR
 
@@ -35,12 +34,12 @@ class GitHubTagCacheStore:
     file; the app uses the module-level :data:`STORE`.
     """
 
-    def __init__(self, path: Union[str, Path] = DEFAULT_CACHE_PATH):
+    def __init__(self, path: str | Path = DEFAULT_CACHE_PATH):
         self._path = Path(path)
         self._lock = threading.RLock()
-        self._cache: Optional[Dict[str, dict]] = None
+        self._cache: dict[str, dict] | None = None
 
-    def put(self, repo_key: str, tags: List[str], default_branch: Optional[str]) -> None:
+    def put(self, repo_key: str, tags: list[str], default_branch: str | None) -> None:
         """Cache a successfully-fetched tag list for ``repo_key``.
 
         Callers should only cache non-empty results (an empty list usually means
@@ -61,14 +60,14 @@ class GitHubTagCacheStore:
             }
             self._save_locked()
 
-    def get(self, repo_key: str) -> Optional[dict]:
+    def get(self, repo_key: str) -> dict | None:
         """Return the cached entry for ``repo_key`` (``{tags, default_branch,
         fetched_at}``), or None if nothing is cached.
         """
         with self._lock:
             return self._load_locked().get(repo_key)
 
-    def _load_locked(self) -> Dict[str, dict]:
+    def _load_locked(self) -> dict[str, dict]:
         """Return the in-memory cache, loading from disk on first access.
 
         A missing or corrupt file is treated as an empty cache rather than

@@ -11,7 +11,6 @@ never be sent as ``setoption``.
 import configparser
 import os
 from collections.abc import Iterable, Mapping
-from typing import Dict, Optional
 
 from universalchess.utils.settings_persistence import load_bool, load_int, save_setting
 
@@ -87,7 +86,7 @@ __all__ = [
 ]
 
 
-def _ram_mb() -> Optional[int]:
+def _ram_mb() -> int | None:
     """Total system RAM in MB, or None where ``/proc/meminfo`` cannot be read."""
     try:
         with open("/proc/meminfo", encoding="utf-8") as handle:
@@ -99,7 +98,7 @@ def _ram_mb() -> Optional[int]:
     return None
 
 
-def hash_max_mb(ram_mb: Optional[int] = None) -> int:
+def hash_max_mb(ram_mb: int | None = None) -> int:
     """Return a Hash slider ceiling that will not OOM this board.
 
     Stockfish advertises a multi-terabyte max. Constrained boards use
@@ -115,7 +114,7 @@ def hash_max_mb(ram_mb: Optional[int] = None) -> int:
     return max(CONSTRAINED_HASH_MAX_MB, min(UNCONSTRAINED_HASH_CAP_MB, ram // 8))
 
 
-def slider_cap(name: str) -> Optional[int]:
+def slider_cap(name: str) -> int | None:
     """Device slider ceiling for Hash, Threads, or Move Overhead.
 
     Other option names return None so their advertised UCI max is left alone.
@@ -148,7 +147,7 @@ def clamp_shared_int(name: str, value: int) -> int:
     return value
 
 
-def _as_int(value: object) -> Optional[int]:
+def _as_int(value: object) -> int | None:
     """Parse ``value`` as an int, or None when it is not a decimal spin."""
     try:
         return int(value)  # type: ignore[arg-type]
@@ -159,7 +158,7 @@ def _as_int(value: object) -> Optional[int]:
 def clamp_spins_to_advertised(
     options: Mapping[str, object],
     advertised: Mapping[str, object],
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """Clamp spin values to each engine's advertised min/max.
 
     Shared Hash can sit below an engine's spin min (Claudia advertises min 32
@@ -170,7 +169,7 @@ def clamp_spins_to_advertised(
     strings, while ``full_strength_options()`` passes the advertised maxima as
     ints, and the options in force must equal what the caller asked for.
     """
-    out: Dict[str, object] = dict(options)
+    out: dict[str, object] = dict(options)
     for name, value in list(out.items()):
         option = advertised.get(name)
         if option is None or getattr(option, "type", None) != "spin":
@@ -193,7 +192,7 @@ def clamp_spins_to_advertised(
     return out
 
 
-def values() -> Dict[str, str]:
+def values() -> dict[str, str]:
     """Return the app-wide defaults as UCI option name -> decimal/bool string."""
     fifty = load_bool(SETTING_SECTION, "syzygy_50_move_rule", DEFAULT_SYZYGY_50_MOVE_RULE)
     return {
@@ -210,7 +209,7 @@ def values() -> Dict[str, str]:
     }
 
 
-def status() -> Dict[str, object]:
+def status() -> dict[str, object]:
     """Shape the Engines card and board row read for the shared sliders."""
     current = values()
     ram = _ram_mb()
@@ -271,7 +270,7 @@ def _folded(name: str) -> str:
     return name.casefold()
 
 
-def _advertised_key(advertised: Optional[Iterable[str]], name: str) -> Optional[str]:
+def _advertised_key(advertised: Iterable[str] | None, name: str) -> str | None:
     """Return the advertised spelling of ``name``, or ``name`` when unfiltered."""
     if advertised is None:
         return name
@@ -282,13 +281,13 @@ def _advertised_key(advertised: Optional[Iterable[str]], name: str) -> Optional[
     return None
 
 
-def _is_true(raw: Optional[str], default: bool = True) -> bool:
+def _is_true(raw: str | None, default: bool = True) -> bool:
     if raw is None or raw == "":
         return default
     return raw.strip().lower() not in {"false", "0", "no", "off"}
 
 
-def _read_default_section(uci_path: Optional[str]) -> Dict[str, str]:
+def _read_default_section(uci_path: str | None) -> dict[str, str]:
     if not uci_path or not os.path.exists(uci_path):
         return {}
     parser = configparser.ConfigParser(default_section=_NO_INHERIT, interpolation=None)
@@ -299,15 +298,15 @@ def _read_default_section(uci_path: Optional[str]) -> Dict[str, str]:
     return dict(parser["DEFAULT"])
 
 
-def _strip_group(options: Mapping[str, object], names: frozenset) -> Dict[str, object]:
+def _strip_group(options: Mapping[str, object], names: frozenset) -> dict[str, object]:
     return {key: value for key, value in options.items() if _folded(str(key)) not in names}
 
 
 def _apply_group(
-    options: Dict[str, object],
+    options: dict[str, object],
     source: Mapping[str, str],
     names: frozenset,
-    advertised: Optional[Iterable[str]],
+    advertised: Iterable[str] | None,
     overwrite: bool,
 ) -> None:
     present = {_folded(str(key)) for key in options}
@@ -324,7 +323,7 @@ def _apply_group(
         present.add(folded)
 
 
-def _drop_metadata(options: Mapping[str, object]) -> Dict[str, object]:
+def _drop_metadata(options: Mapping[str, object]) -> dict[str, object]:
     from universalchess.services.engine_profiles import METADATA_KEYS
 
     folded = {key.casefold() for key in METADATA_KEYS}
@@ -333,11 +332,11 @@ def _drop_metadata(options: Mapping[str, object]) -> Dict[str, object]:
 
 def merge_options(
     options: Mapping[str, object],
-    advertised: Optional[Iterable[str]] = None,
+    advertised: Iterable[str] | None = None,
     *,
-    uci_path: Optional[str] = None,
+    uci_path: str | None = None,
     overwrite: bool = True,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """Return ``options`` with shared defaults merged in.
 
     Profile keys other than resource/Syzygy names are kept. When Use shared is
@@ -351,7 +350,7 @@ def merge_options(
     use_syzygy = _is_true(defaults_local.get(USE_SHARED_SYZYGY_KEY), True)
     shared = values()
 
-    out: Dict[str, object] = {key: value for key, value in options.items() if value is not None}
+    out: dict[str, object] = {key: value for key, value in options.items() if value is not None}
     if overwrite:
         out = _strip_group(out, RESOURCE_NAMES)
         out = _strip_group(out, SYZYGY_NAMES - {"syzygypath"})
@@ -414,7 +413,7 @@ def set_engine_group_values(uci_path: str, group: str, payload: Mapping[str, obj
     ep.atomic_write_config(parser, uci_path)
 
 
-def engine_shared_state(uci_path: Optional[str], advertised: Iterable[str]) -> Dict[str, object]:
+def engine_shared_state(uci_path: str | None, advertised: Iterable[str]) -> dict[str, object]:
     """Per-engine Use-shared flags plus effective values for the profile editor."""
     defaults_local = _read_default_section(uci_path)
     use_resources = _is_true(defaults_local.get(USE_SHARED_RESOURCES_KEY), True)

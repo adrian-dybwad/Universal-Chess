@@ -11,7 +11,7 @@ and clock updates.
 
 import threading
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 try:
     from universalchess.board.logging import log
@@ -54,12 +54,12 @@ class _Source:
         self,
         read: Callable[[], object],
         interval_seconds: float,
-        interval_for: Optional[Callable[[object], float]] = None,
+        interval_for: Callable[[object], float] | None = None,
     ):
         self._read = read
         self._interval_seconds = interval_seconds
         self._interval_for = interval_for
-        self._last_read_at: Optional[float] = None
+        self._last_read_at: float | None = None
         self.value: object = None
 
     def read_if_due(self, now: float) -> object:
@@ -102,7 +102,7 @@ class LiveStatusSchedule:
         read_wifi: Callable[[], dict],
         read_bluetooth: Callable[[], dict],
         read_updates: Callable[[], dict],
-        read_web_build: Optional[Callable[[], object]] = None,
+        read_web_build: Callable[[], object] | None = None,
         read_capability: Callable[[], object],
         clock: Callable[[], float] = time.monotonic,
         activity_interval_seconds: float = ACTIVITY_INTERVAL_SECONDS,
@@ -176,12 +176,12 @@ class LiveStatusPump:
         self._publish = publish
         self._tick_seconds = tick_seconds
         self._lock = threading.Lock()
-        self._latest: Optional[dict] = None
+        self._latest: dict | None = None
         self._clients = 0
         self._stop = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
-    def latest(self) -> Optional[dict]:
+    def latest(self) -> dict | None:
         """The last snapshot published or sampled, or ``None`` before the first."""
         with self._lock:
             return self._latest
@@ -233,7 +233,7 @@ class LiveStatusPump:
                 return
 
 
-_pump: Optional[LiveStatusPump] = None
+_pump: LiveStatusPump | None = None
 _pump_lock = threading.Lock()
 
 
@@ -247,12 +247,12 @@ def configure_live_status_pump(
         return _pump
 
 
-def get_live_status_pump() -> Optional[LiveStatusPump]:
+def get_live_status_pump() -> LiveStatusPump | None:
     """The process-wide pump, or ``None`` when the web app has not configured it."""
     return _pump
 
 
-def sample_live_status(schedule: Optional[LiveStatusSchedule] = None) -> dict:
+def sample_live_status(schedule: LiveStatusSchedule | None = None) -> dict:
     """Read the board's live sources into one ``live_status`` snapshot.
 
     ``schedule`` is injected in tests. The default schedule reads the same
@@ -264,7 +264,7 @@ def sample_live_status(schedule: Optional[LiveStatusSchedule] = None) -> dict:
     return schedule.snapshot()
 
 
-_default: Optional[LiveStatusSchedule] = None
+_default: LiveStatusSchedule | None = None
 
 
 def _default_schedule() -> LiveStatusSchedule:
@@ -349,7 +349,7 @@ def _read_bluetooth() -> dict:
 _UNSTAMPED_BUILD_ID = "__BUILD_ID__"
 
 
-def build_id_from_html(html: str) -> Optional[str]:
+def build_id_from_html(html: str) -> str | None:
     """Return the ``uc-build`` meta content in ``html``, or None when absent or unstamped.
 
     The build scripts stamp a hash of the built files there. Attribute order
@@ -370,7 +370,7 @@ def build_id_from_html(html: str) -> Optional[str]:
     return None
 
 
-def _read_web_build() -> Optional[str]:
+def _read_web_build() -> str | None:
     """The build id of the on-disk web app, or None if it is absent or unstamped."""
     from universalchess.web.app import get_react_app_dir
 

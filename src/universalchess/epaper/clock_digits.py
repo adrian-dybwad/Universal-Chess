@@ -10,8 +10,6 @@ remainders from :func:`universalchess.clock_format.format_clock_time` stay on
 TrueType via the clock widget's TextWidget fallback.
 """
 
-from typing import Optional
-
 from PIL import Image
 
 CELL_WIDTH = 16
@@ -26,7 +24,7 @@ _CHAR_TO_INDEX = {str(d): d for d in range(10)}
 _CHAR_TO_INDEX[":"] = 10
 
 # Cached sheet from ResourceLoader (installed once at first use).
-_sheet: Optional[Image.Image] = None
+_sheet: Image.Image | None = None
 
 
 def is_digit_clock_string(text: str) -> bool:
@@ -105,7 +103,7 @@ def draw(
     return measure(text, height=height)
 
 
-def load_sheet() -> Optional[Image.Image]:
+def load_sheet() -> Image.Image | None:
     """Load and cache ``clock_digits.bmp`` via the app ResourceLoader.
 
     Returns None when no loader is registered or the file is missing (tests

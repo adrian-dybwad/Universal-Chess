@@ -21,7 +21,6 @@ import sys
 import threading
 import time
 from collections.abc import Iterable, Sequence
-from typing import Optional
 
 import chess
 
@@ -154,7 +153,7 @@ class GameManager:
 
         # Colour the connected app plays, when it replaced an engine; None when
         # unknown. Only a move lit for this seat is taken as the app's move.
-        self._remote_app_color: Optional[chess.Color] = None
+        self._remote_app_color: chess.Color | None = None
 
         # Set when the first physical touch after web play, during a remote-app
         # session, finds the pieces behind the game. Until correction completes,
@@ -230,7 +229,7 @@ class GameManager:
         # LED callbacks - must be set via set_led_callbacks() before game starts.
         # All LED operations should go through these callbacks for consistent
         # speed and intensity settings.
-        self._led: Optional[LedCallbacks] = None
+        self._led: LedCallbacks | None = None
 
         # Thread control
         self.should_stop = False
@@ -318,7 +317,7 @@ class GameManager:
         if self._player_manager and not self._game_state.is_game_over:
             self._player_manager.request_move(self.chess_board)
 
-    def _pgn_time_control(self) -> Optional[str]:
+    def _pgn_time_control(self) -> str | None:
         """The active control in PGN TimeControl format, or None if unavailable.
 
         Stored on the game record when the game is created so the exporter can
@@ -1407,7 +1406,7 @@ class GameManager:
             return self._chess_board_to_state(self.chess_board)
         return board.getChessState()
 
-    def set_remote_app_color(self, color: Optional[chess.Color]) -> None:
+    def set_remote_app_color(self, color: chess.Color | None) -> None:
         """Record the colour the connected app plays, or None when unknown."""
         self._remote_app_color = color
 
@@ -1655,12 +1654,12 @@ class GameManager:
         move = first if len(candidates) == 1 else chess.Move(first.from_square, first.to_square)
         self._player_manager.get_player(self._remote_app_color).indicate_move(move)
 
-    def _complete_destination_only_move(self, destination: int) -> Optional[chess.Move]:
+    def _complete_destination_only_move(self, destination: int) -> chess.Move | None:
         """Complete a destination-only move by finding the source square (delegates to player_moves)."""
         ctx = self._build_player_move_context()
         return complete_destination_only_move(ctx, destination)
 
-    def _check_and_handle_promotion(self, move: chess.Move) -> Optional[chess.Move]:
+    def _check_and_handle_promotion(self, move: chess.Move) -> chess.Move | None:
         """Check if a move is a pawn promotion and handle promotion selection (delegates to player_moves)."""
         ctx = self._build_player_move_context()
         return check_and_handle_promotion(ctx, move)
@@ -2189,9 +2188,7 @@ class GameManager:
                 black_rating=black_rating,
             )
 
-    def set_clock(
-        self, white_seconds: int, black_seconds: int, ticking_color: Optional[str] = None
-    ):
+    def set_clock(self, white_seconds: int, black_seconds: int, ticking_color: str | None = None):
         """Set remaining times from a remote clock and start ticking.
 
         Lichess ``wtime``/``btime`` are remaining at that instant, and White's

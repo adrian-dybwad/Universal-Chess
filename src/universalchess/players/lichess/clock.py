@@ -7,7 +7,6 @@ instead of ints. Correspondence unlimited uses ``2147483647`` ms.
 """
 
 from datetime import timedelta
-from typing import Optional, Tuple
 
 from universalchess.state.time_control import Stage, TimeControl
 
@@ -16,7 +15,7 @@ LICHESS_UNLIMITED_MILLIS = 2147483647
 _UNLIMITED_SECONDS = LICHESS_UNLIMITED_MILLIS / 1000.0
 
 
-def lichess_millis_to_seconds(value) -> Optional[int]:
+def lichess_millis_to_seconds(value) -> int | None:
     """Whole seconds from a Board API duration.
 
     Ints (and floats) are milliseconds. ``timedelta`` is already a duration.
@@ -41,7 +40,7 @@ def is_lichess_unlimited(value) -> bool:
     return False
 
 
-def remaining_from_lichess_state(state: dict) -> Optional[Tuple[int, int]]:
+def remaining_from_lichess_state(state: dict) -> tuple[int, int] | None:
     """White/black remaining seconds, or None when there is no timed clock."""
     wtime = state.get("wtime")
     btime = state.get("btime")
@@ -64,7 +63,7 @@ def ticking_color_from_lichess_moves(moves: str) -> str:
     return "black" if ply_count % 2 == 1 else "white"
 
 
-def time_control_from_lichess_event(event: dict) -> Optional[TimeControl]:
+def time_control_from_lichess_event(event: dict) -> TimeControl | None:
     """Fischer (or untimed) control from a ``gameFull`` payload.
 
     ``clock.initial`` / ``clock.increment`` are the Lichess pair. Unlimited

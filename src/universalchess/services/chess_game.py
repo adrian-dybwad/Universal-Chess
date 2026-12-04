@@ -8,8 +8,6 @@ game tree on every move. Takebacks are handled by navigating back in the
 game tree.
 """
 
-from typing import Optional
-
 import chess
 import chess.pgn
 
@@ -93,7 +91,7 @@ class ChessGameService:
         return self._state.is_game_over
 
     @property
-    def result(self) -> Optional[str]:
+    def result(self) -> str | None:
         """Game result, or None if ongoing."""
         return self._state.result
 
@@ -101,7 +99,7 @@ class ChessGameService:
     # Game lifecycle
     # -------------------------------------------------------------------------
 
-    def new_game(self, fen: Optional[str] = None) -> None:
+    def new_game(self, fen: str | None = None) -> None:
         """Start a new game.
 
         Creates a fresh PGN game tree. If a custom FEN is provided, it's set
@@ -234,7 +232,7 @@ class ChessGameService:
     # Internal
     # -------------------------------------------------------------------------
 
-    def _clock_seconds_for_latest_move(self) -> Optional[int]:
+    def _clock_seconds_for_latest_move(self) -> int | None:
         """Remaining clock of the side that just moved, or None if untimed.
 
         The clock service reports the present, so this is only meaningful for the
@@ -478,7 +476,7 @@ class ChessGameService:
             for move in legal_moves
         )
 
-    def _compute_alert(self) -> tuple[Optional[str], Optional[str]]:
+    def _compute_alert(self) -> tuple[str | None, str | None]:
         """Derive the current in-play warning for the web broadcast.
 
         Returns a (alert, alert_square) pair where alert is "check", "queen", or
@@ -505,7 +503,7 @@ class ChessGameService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChessGameService] = None
+_instance: ChessGameService | None = None
 
 
 def get_chess_game_service() -> ChessGameService:

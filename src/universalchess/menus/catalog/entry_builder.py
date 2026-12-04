@@ -10,8 +10,6 @@ their runtime logic but pass per-key overrides here so the catalog still owns th
 default chrome and the dynamic builder only supplies the parts that change.
 """
 
-from typing import Dict, List, Optional
-
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.menus.catalog.loader import MenuCatalog, get_catalog
 
@@ -19,11 +17,11 @@ from universalchess.menus.catalog.loader import MenuCatalog, get_catalog
 def node_to_entry(
     node: dict,
     *,
-    label: Optional[str] = None,
-    icon: Optional[str] = None,
-    enabled: Optional[bool] = None,
-    description: Optional[str] = None,
-    trailing_icon: Optional[str] = None,
+    label: str | None = None,
+    icon: str | None = None,
+    enabled: bool | None = None,
+    description: str | None = None,
+    trailing_icon: str | None = None,
     icon_image=None,
     icon_mask=None,
 ) -> IconMenuEntry:
@@ -88,10 +86,10 @@ def node_to_entry(
 def build_menu_entries(
     container_id: str,
     *,
-    overrides: Optional[Dict[str, dict]] = None,
-    skip_keys: Optional[set] = None,
-    catalog: Optional[MenuCatalog] = None,
-) -> List[IconMenuEntry]:
+    overrides: dict[str, dict] | None = None,
+    skip_keys: set | None = None,
+    catalog: MenuCatalog | None = None,
+) -> list[IconMenuEntry]:
     """Build the entry list for a catalog container's children, in order.
 
     Args:
@@ -111,7 +109,7 @@ def build_menu_entries(
     overrides = overrides or {}
     skip_keys = skip_keys or set()
 
-    entries: List[IconMenuEntry] = []
+    entries: list[IconMenuEntry] = []
     for child in catalog.children(container_id):
         key = child.get("key", child["id"])
         if key in skip_keys:
@@ -128,9 +126,7 @@ def build_menu_entries(
     return entries
 
 
-def help_for_key(
-    container_id: str, key: str, catalog: Optional[MenuCatalog] = None
-) -> Optional[str]:
+def help_for_key(container_id: str, key: str, catalog: MenuCatalog | None = None) -> str | None:
     """Return the help tip for a child entry of a container, or None.
 
     Used by the board's help dialog to show the focused entry's tip. Looks up the

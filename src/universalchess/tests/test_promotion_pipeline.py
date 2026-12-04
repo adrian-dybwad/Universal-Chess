@@ -18,8 +18,6 @@ legal candidate (the queen, because ``legal_moves`` yields it first) and
 submitted it fully specified, skipping the chooser and silently auto-queening.
 """
 
-from typing import List, Optional, Tuple
-
 import chess
 
 from universalchess.managers.game.correction_mode import CorrectionMode
@@ -108,13 +106,13 @@ class _Game:
         self.physical = self.game_state.to_piece_presence_state()
         self.board_module = _FakeBoard(self.physical)
         self.correction_calls = 0
-        self.pending_move: Optional[chess.Move] = None
+        self.pending_move: chess.Move | None = None
 
         self.promotion_choice = promotion_choice
-        self.promotion_calls: List[bool] = []
+        self.promotion_calls: list[bool] = []
         # Every move actually handed to on_player_move, so a test can prove the
         # move was submitted WITHOUT a premature promotion piece.
-        self.submitted_moves: List[chess.Move] = []
+        self.submitted_moves: list[chess.Move] = []
 
         self.led = LedCallbacks(
             from_to=lambda *_a, **_k: None,
@@ -136,7 +134,7 @@ class _Game:
         return self.promotion_choice
 
     # -- player_manager protocol used by field_events --
-    def get_current_pending_move(self, _board: chess.Board) -> Optional[chess.Move]:
+    def get_current_pending_move(self, _board: chess.Board) -> chess.Move | None:
         return self.pending_move
 
     def _enter_correction(self) -> None:
@@ -242,7 +240,7 @@ def test_state_match_shortcut_submits_promotion_without_a_piece():
     g.lift(chess.A7)
     g.place(chess.A8)
 
-    promotion_submissions: List[Tuple[chess.Move, Optional[int]]] = [
+    promotion_submissions: list[tuple[chess.Move, int | None]] = [
         (m, m.promotion) for m in g.submitted_moves if m.to_square == chess.A8
     ]
     assert promotion_submissions, "expected a submission for the promotion move"

@@ -28,7 +28,6 @@ the board and web processes and is fully unit-testable.
 """
 
 import re
-from typing import List, Optional
 
 import chess
 
@@ -108,7 +107,7 @@ def find_unsupported_moves(
     move_uci: str,
     *,
     chess960: bool = False,
-) -> List[str]:
+) -> list[str]:
     """Return the move tokens in ``statement`` that are illegal in the position.
 
     A token is supported when legal in the position before the move or in the
@@ -130,7 +129,7 @@ def find_unsupported_moves(
     if board_before is None:
         return []
 
-    unsupported: List[str] = []
+    unsupported: list[str] = []
     seen = set()
     for match in _TOKEN_RE.finditer(statement):
         token = match.group()
@@ -162,7 +161,7 @@ def _both_boards(fen_before: str, move_uci: str, chess960: bool):
         board_before = chess.Board(fen_before, chess960=chess960)
     except ValueError:
         return None, None
-    board_after: Optional[chess.Board] = None
+    board_after: chess.Board | None = None
     if move_uci:
         try:
             played = chess.Move.from_uci(move_uci)
@@ -180,7 +179,7 @@ def find_unsupported_claims(
     move_uci: str,
     *,
     chess960: bool = False,
-) -> List[str]:
+) -> list[str]:
     """Return phrases claiming a piece on a square where it is not actually present.
 
     Catches occupancy hallucinations the move check cannot (e.g. "the pawn on d4"
@@ -195,7 +194,7 @@ def find_unsupported_claims(
     if board_before is None:
         return []
 
-    flagged: List[str] = []
+    flagged: list[str] = []
     seen = set()
     matches = [
         (m.group(0), m.group(1).lower(), m.group(2).lower())
@@ -223,7 +222,7 @@ def find_grounding_problems(
     move_uci: str,
     *,
     chess960: bool = False,
-) -> List[str]:
+) -> list[str]:
     """Return all fabricated references in a statement: illegal moves and false
     piece-on-square claims. The single check used before showing a coach statement.
     """

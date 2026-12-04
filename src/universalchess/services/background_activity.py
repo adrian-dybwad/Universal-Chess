@@ -18,8 +18,6 @@ is directly testable. The web endpoint is the only caller that reads the live
 sources and passes them in.
 """
 
-from typing import List, Optional
-
 from universalchess.managers.bluez_patch_status import heal_label
 
 # Stable activity ids (also the React keys) and kinds (closed set). Kept as
@@ -33,7 +31,7 @@ KIND_CENTAUR_IMPORT = "centaur_import"
 KIND_BLUEZ_SELFHEAL = "bluez_selfheal"
 
 
-def _coerce_percent(value) -> Optional[int]:
+def _coerce_percent(value) -> int | None:
     """Return an int percent clamped to 0-100, or ``None`` when not usable.
 
     ``None`` makes the banner render an indeterminate bar. A non-numeric value
@@ -45,7 +43,7 @@ def _coerce_percent(value) -> Optional[int]:
     return max(0, min(100, int(value)))
 
 
-def _engine_activity(engine_status: Optional[dict]) -> Optional[dict]:
+def _engine_activity(engine_status: dict | None) -> dict | None:
     """Banner row for an *active* engine install, or ``None`` when none runs.
 
     Only an active install is surfaced. Interrupted/failed/completed states are
@@ -64,7 +62,7 @@ def _engine_activity(engine_status: Optional[dict]) -> Optional[dict]:
     }
 
 
-def _centaur_import_activity(import_status: Optional[dict]) -> Optional[dict]:
+def _centaur_import_activity(import_status: dict | None) -> dict | None:
     """Banner row for an *active* Centaur import, or ``None`` when none runs.
 
     Only an active import is surfaced. Interrupted/failed/completed states are not
@@ -84,7 +82,7 @@ def _centaur_import_activity(import_status: Optional[dict]) -> Optional[dict]:
     }
 
 
-def _bluez_activity(bluez_progress: Optional[dict]) -> Optional[dict]:
+def _bluez_activity(bluez_progress: dict | None) -> dict | None:
     """Banner row for a running BlueZ self-heal, or ``None`` when idle.
 
     ``heal_label`` returns ``None`` unless a heal is actually running, which is
@@ -104,10 +102,10 @@ def _bluez_activity(bluez_progress: Optional[dict]) -> Optional[dict]:
 
 
 def build_activities(
-    engine_status: Optional[dict],
-    bluez_progress: Optional[dict],
-    centaur_import_status: Optional[dict] = None,
-) -> List[dict]:
+    engine_status: dict | None,
+    bluez_progress: dict | None,
+    centaur_import_status: dict | None = None,
+) -> list[dict]:
     """Return the ordered list of active background activities.
 
     Order is fixed (engine install, Centaur import, then self-heal) so the banner
@@ -117,7 +115,7 @@ def build_activities(
     ``centaur_import_status`` defaults to ``None`` (treated as idle) so callers
     that predate the Centaur-import source keep working unchanged.
     """
-    activities: List[dict] = []
+    activities: list[dict] = []
     for item in (
         _engine_activity(engine_status),
         _centaur_import_activity(centaur_import_status),
@@ -129,9 +127,9 @@ def build_activities(
 
 
 def activity_snapshot(
-    engine_status: Optional[dict],
-    bluez_progress: Optional[dict],
-    centaur_import_status: Optional[dict] = None,
+    engine_status: dict | None,
+    bluez_progress: dict | None,
+    centaur_import_status: dict | None = None,
 ) -> dict:
     """Banner-ready snapshot: the activity list plus a top-level ``active`` flag."""
     activities = build_activities(engine_status, bluez_progress, centaur_import_status)

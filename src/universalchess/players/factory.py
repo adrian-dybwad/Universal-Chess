@@ -9,7 +9,7 @@ player rather than a side that can never move.
 """
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 import chess
 
@@ -24,8 +24,8 @@ def build_player(
     color: chess.Color,
     *,
     ponder: bool = False,
-    lichess_seek: Optional[Any] = None,
-    lichess_join: Optional[dict] = None,
+    lichess_seek: Any | None = None,
+    lichess_join: dict | None = None,
 ) -> Player:
     """The player described by one slot's settings, playing ``color``.
 

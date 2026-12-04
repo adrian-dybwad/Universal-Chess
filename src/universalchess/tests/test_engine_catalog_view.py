@@ -31,7 +31,6 @@ either renders".
 """
 
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, Optional
 
 import pytest
 
@@ -64,10 +63,10 @@ class _ResumePoint:
 class _FakeResumeStore:
     """Paused installs, keyed by engine, as the real store reports them."""
 
-    def __init__(self, points: Optional[Dict[str, _ResumePoint]] = None):
+    def __init__(self, points: dict[str, _ResumePoint] | None = None):
         self._points = points or {}
 
-    def list_all(self) -> Dict[str, _ResumePoint]:
+    def list_all(self) -> dict[str, _ResumePoint]:
         return dict(self._points)
 
 
@@ -92,7 +91,7 @@ class _FakeEngineManager:
     def can_repair(self, name: str) -> bool:
         return name in self._missing_nets
 
-    def missing_nets(self, name: str) -> FrozenSet[str]:
+    def missing_nets(self, name: str) -> frozenset[str]:
         return frozenset(self._missing_nets.get(name, ()))
 
 

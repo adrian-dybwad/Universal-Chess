@@ -16,7 +16,7 @@ gateway can reassemble across arbitrary socket chunk boundaries.
 """
 
 import struct
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
 # kind as uint8, payload length as little-endian uint32.
 _HEADER = struct.Struct("<BI")
@@ -60,19 +60,19 @@ def encode_spi_path(path: str) -> bytes:
     return _HEADER.pack(RECORD_SPI_PATH, len(payload)) + payload
 
 
-def gpio_mask_to_pins(mask: int) -> List[int]:
+def gpio_mask_to_pins(mask: int) -> list[int]:
     """Return sorted BCM pin numbers set in ``mask`` (header pins 0-27)."""
     return [bit for bit in range(_BCM_PIN_MAX + 1) if mask & (1 << bit)]
 
 
-def decode_gpio_mask(payload: bytes) -> Optional[int]:
+def decode_gpio_mask(payload: bytes) -> int | None:
     """Unpack a ``RECORD_GPIO_PINS`` payload, or None if the length is not 4."""
     if len(payload) != _GPIO_MASK.size:
         return None
     return _GPIO_MASK.unpack(payload)[0]
 
 
-def decode_spi_path(payload: bytes) -> Optional[str]:
+def decode_spi_path(payload: bytes) -> str | None:
     """Unpack a ``RECORD_SPI_PATH`` payload, or None if it is not a spidev node."""
     try:
         path = payload.decode("ascii")
@@ -85,7 +85,7 @@ def decode_spi_path(payload: bytes) -> Optional[str]:
     return path
 
 
-def _read_exact(read_fn: ReadFn, n: int) -> Optional[bytes]:
+def _read_exact(read_fn: ReadFn, n: int) -> bytes | None:
     """Read exactly ``n`` bytes, reassembling across short reads.
 
     Returns None if the stream closes (read_fn returns empty) before ``n`` bytes
@@ -103,7 +103,7 @@ def _read_exact(read_fn: ReadFn, n: int) -> Optional[bytes]:
     return b"".join(chunks)
 
 
-def read_record(read_fn: ReadFn) -> Optional[Tuple[int, bytes]]:
+def read_record(read_fn: ReadFn) -> tuple[int, bytes] | None:
     """Read one record from ``read_fn``.
 
     Args:

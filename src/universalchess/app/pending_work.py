@@ -20,7 +20,7 @@ belongs to this pass or waits for the next one.
 
 import threading
 from dataclasses import dataclass, field
-from typing import Any, List, Optional
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class Slot:
     the work is idempotent and the newest payload is the accurate one.
     """
 
-    def __init__(self, name: str, lock: Optional[Any] = None) -> None:
+    def __init__(self, name: str, lock: Any | None = None) -> None:
         """Create an empty slot.
 
         Args:
@@ -55,8 +55,8 @@ class Slot:
         """
         self.name = name
         self._lock = lock if lock is not None else threading.Lock()
-        self._request: Optional[Request] = None
-        self._wake: Optional[threading.Event] = None
+        self._request: Request | None = None
+        self._wake: threading.Event | None = None
 
     def bind_wake(self, wake: threading.Event) -> None:
         """Wake ``wake`` whenever this slot is requested.
@@ -80,7 +80,7 @@ class Slot:
         if wake is not None:
             wake.set()
 
-    def take(self) -> Optional[Request]:
+    def take(self) -> Request | None:
         """Claim the pending request, if there is one, and empty the slot.
 
         Atomic, so a request made on another thread during this call is either
@@ -129,7 +129,7 @@ class PieceEventQueue:
     def __init__(self) -> None:
         """Create an empty queue."""
         self._lock = threading.Lock()
-        self._events: List[Any] = []
+        self._events: list[Any] = []
 
     def add(self, event: Any) -> None:
         """Queue an event for the game to receive later.
@@ -141,7 +141,7 @@ class PieceEventQueue:
         with self._lock:
             self._events.append(event)
 
-    def next(self) -> Optional[Any]:
+    def next(self) -> Any | None:
         """Remove and return the oldest queued event.
 
         Returns:

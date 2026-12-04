@@ -16,8 +16,6 @@ Sliders resting on an intermediate that *is* a legal destination are a
 different case (the short move is legal) and must keep being accepted.
 """
 
-from typing import List, Optional
-
 import chess
 import pytest
 
@@ -73,7 +71,7 @@ def _knight_dest(origin: int, df: int, dr: int) -> int:
     return chess.square(chess.square_file(origin) + df, chess.square_rank(origin) + dr)
 
 
-def _knight_slide_path(origin: int, df: int, dr: int, *, long_first: bool) -> List[int]:
+def _knight_slide_path(origin: int, df: int, dr: int, *, long_first: bool) -> list[int]:
     """Squares visited after leaving ``origin``, including the destination.
 
     The L is walked on the orthogonal axes: either the two-step leg first
@@ -84,7 +82,7 @@ def _knight_slide_path(origin: int, df: int, dr: int, *, long_first: bool) -> Li
     rank0 = chess.square_rank(origin)
     sf = 1 if df > 0 else -1
     sr = 1 if dr > 0 else -1
-    path: List[int] = []
+    path: list[int] = []
     f, r = file0, rank0
 
     def walk(steps: int, step_f: int, step_r: int) -> None:
@@ -174,7 +172,7 @@ class _Game:
         self.physical = self.game_state.to_piece_presence_state()
         self.board_module = _FakeBoard(self.physical)
         self.correction_calls = 0
-        self.pending_move: Optional[chess.Move] = None
+        self.pending_move: chess.Move | None = None
 
         self.led = LedCallbacks(
             from_to=lambda *_a, **_k: None,
@@ -191,7 +189,7 @@ class _Game:
         self.player = _TestPlayer()
         self.player.set_move_callback(self._on_player_move)
 
-    def get_current_pending_move(self, _board: chess.Board) -> Optional[chess.Move]:
+    def get_current_pending_move(self, _board: chess.Board) -> chess.Move | None:
         return self.pending_move
 
     def _enter_correction(self) -> None:
@@ -253,7 +251,7 @@ class _Game:
         self.physical[sq] = 1
         process_field_event(self._field_ctx(), 1, sq, 0.0)
 
-    def slide(self, origin: int, path: List[int]) -> None:
+    def slide(self, origin: int, path: list[int]) -> None:
         """Lift at origin, then PLACE/LIFT each intermediate, PLACE the last square."""
         self.lift(origin)
         for i, sq in enumerate(path):

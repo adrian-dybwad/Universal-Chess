@@ -5,7 +5,8 @@ chess engine, or Lichess opponent). The physical board is the primary
 input for human moves.
 """
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Optional
 
 import chess
 
@@ -45,19 +46,19 @@ class LocalController(GameController):
 
         """
         super().__init__(game_manager)
-        self._player_manager: Optional[PlayerManager] = None
+        self._player_manager: PlayerManager | None = None
         # Per-color assistant managers for Hand+Brain mode
         # Each human player can have their own assistant engine configured
-        self._white_assistant_manager: Optional[AssistantManager] = None
-        self._black_assistant_manager: Optional[AssistantManager] = None
+        self._white_assistant_manager: AssistantManager | None = None
+        self._black_assistant_manager: AssistantManager | None = None
         # Legacy single assistant manager for backward compatibility
-        self._assistant_manager: Optional[AssistantManager] = None
-        self._suggestion_callback: Optional[Callable] = None
-        self._takeback_callback: Optional[Callable] = None
+        self._assistant_manager: AssistantManager | None = None
+        self._suggestion_callback: Callable | None = None
+        self._takeback_callback: Callable | None = None
         # Callback to forward game events to RemoteController (for Bluetooth sync)
-        self._event_forward_callback: Optional[Callable] = None
+        self._event_forward_callback: Callable | None = None
         # Callback for external game event handling (reset analysis, clocks, etc.)
-        self._external_event_callback: Optional[Callable] = None
+        self._external_event_callback: Callable | None = None
         # When True, prevent this controller from requesting moves from players.
         # Used during resume while the saved move list is being replayed into the game state.
         self._suppress_move_requests: bool = False

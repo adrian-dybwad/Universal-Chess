@@ -28,7 +28,6 @@ import re
 import struct
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
 
 from universalchess.paths import CENTAUR_HOME
 from universalchess.services.centaur_import import centaur_app_installed
@@ -132,8 +131,8 @@ def inspect_centaur_app_display(app_dir: os.PathLike | str | None = None) -> dic
         return _public(_empty(installed=installed, scanned=False))
 
     merged = _empty(installed=installed, scanned=True)
-    pin_values: Dict[str, Optional[int]] = dict(_EMPTY_PINS)
-    pin_conflict: Set[str] = set()
+    pin_values: dict[str, int | None] = dict(_EMPTY_PINS)
+    pin_conflict: set[str] = set()
 
     for path in files:
         chunk = _read_capped(path)
@@ -236,7 +235,7 @@ def _should_scan(path: Path, root: Path) -> bool:
     return False
 
 
-def _read_capped(path: Path) -> Optional[bytes]:
+def _read_capped(path: Path) -> bytes | None:
     try:
         size = path.stat().st_size
     except OSError:
@@ -251,8 +250,8 @@ def _read_capped(path: Path) -> Optional[bytes]:
 
 def _merge_file(
     merged: dict,
-    pin_values: Dict[str, Optional[int]],
-    pin_conflict: Set[str],
+    pin_values: dict[str, int | None],
+    pin_conflict: set[str],
     data: bytes,
     path: Path,
 ) -> None:
@@ -311,7 +310,7 @@ def _merge_file(
             pin_values[role] = None
 
 
-def _pick_driver(candidates: List[str]) -> Optional[str]:
+def _pick_driver(candidates: list[str]) -> str | None:
     for cls in _DRIVER_CLASS_ORDER:
         if cls in candidates:
             return cls
@@ -320,12 +319,12 @@ def _pick_driver(candidates: List[str]) -> Optional[str]:
 
 def _controller_family(
     *,
-    panel_driver: Optional[str],
+    panel_driver: str | None,
     lut_uc8151d: bool,
     token_uc8151d: bool,
     token_ssd1680: bool,
     token_il3820: bool,
-) -> Optional[str]:
+) -> str | None:
     if panel_driver in _DRIVER_TO_FAMILY:
         return _DRIVER_TO_FAMILY[panel_driver]
     if lut_uc8151d or token_uc8151d:
@@ -358,7 +357,7 @@ _ARM_PIN_NAMES = (
 )
 
 
-def _extract_elf_arm_pins(data: bytes) -> Dict[str, int]:
+def _extract_elf_arm_pins(data: bytes) -> dict[str, int]:
     """Return BCM pin roles recovered from A32 immediates in an ARM ELF32.
 
     A non-ELF blob (the ASCII fixtures) returns empty so names without
@@ -367,7 +366,7 @@ def _extract_elf_arm_pins(data: bytes) -> Dict[str, int]:
     loads = _elf32_le_arm_loads(data)
     if not loads:
         return {}
-    name_vas: Dict[int, str] = {}
+    name_vas: dict[int, str] = {}
     string_vas = set()
     for name, role in _ARM_PIN_NAMES:
         for va in _nul_term_vas(data, loads, name):
@@ -384,7 +383,7 @@ def _extract_elf_arm_pins(data: bytes) -> Dict[str, int]:
                     name_vas[header_va] = role
     if not name_vas:
         return {}
-    role_imms: Dict[str, Set[int]] = {}
+    role_imms: dict[str, set[int]] = {}
     for ldr_off, loaded in _iter_ldr_pc_values(data, loads):
         role = name_vas.get(loaded)
         if role is None:
@@ -394,13 +393,13 @@ def _extract_elf_arm_pins(data: bytes) -> Dict[str, int]:
             continue
         role_imms.setdefault(role, set()).add(imm)
     numbered = {role: next(iter(imms)) for role, imms in role_imms.items() if len(imms) == 1}
-    counts: Dict[int, int] = {}
+    counts: dict[int, int] = {}
     for number in numbered.values():
         counts[number] = counts.get(number, 0) + 1
     return {role: number for role, number in numbered.items() if counts[number] == 1}
 
 
-def _elf32_le_arm_loads(data: bytes) -> List[Tuple[int, int, int, int]]:
+def _elf32_le_arm_loads(data: bytes) -> list[tuple[int, int, int, int]]:
     if len(data) < 52:
         return []
     if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
@@ -412,7 +411,7 @@ def _elf32_le_arm_loads(data: bytes) -> List[Tuple[int, int, int, int]]:
     e_phnum = struct.unpack_from("<H", data, 44)[0]
     if e_phentsize < 32:
         return []
-    loads: List[Tuple[int, int, int, int]] = []
+    loads: list[tuple[int, int, int, int]] = []
     for i in range(e_phnum):
         off = e_phoff + i * e_phentsize
         if off + 32 > len(data):
@@ -425,25 +424,25 @@ def _elf32_le_arm_loads(data: bytes) -> List[Tuple[int, int, int, int]]:
     return loads
 
 
-_Load = Tuple[int, int, int, int]
+_Load = tuple[int, int, int, int]
 
 
-def _va_to_off(loads: List[_Load], va: int) -> Optional[int]:
+def _va_to_off(loads: list[_Load], va: int) -> int | None:
     for file_off, vbase, filesz, _flags in loads:
         if vbase <= va < vbase + filesz:
             return file_off + (va - vbase)
     return None
 
 
-def _off_to_va(loads: List[_Load], file_off: int) -> Optional[int]:
+def _off_to_va(loads: list[_Load], file_off: int) -> int | None:
     for load_off, vbase, filesz, _flags in loads:
         if load_off <= file_off < load_off + filesz:
             return vbase + (file_off - load_off)
     return None
 
 
-def _nul_term_vas(data: bytes, loads: List[_Load], name: bytes) -> List[int]:
-    vas: List[int] = []
+def _nul_term_vas(data: bytes, loads: list[_Load], name: bytes) -> list[int]:
+    vas: list[int] = []
     needle = name + b"\x00"
     start = 0
     while True:
@@ -457,7 +456,7 @@ def _nul_term_vas(data: bytes, loads: List[_Load], name: bytes) -> List[int]:
     return vas
 
 
-def _iter_ldr_pc_values(data: bytes, loads: List[_Load]) -> Iterable[Tuple[int, int]]:
+def _iter_ldr_pc_values(data: bytes, loads: list[_Load]) -> Iterable[tuple[int, int]]:
     """Yield (ldr_file_offset, loaded_word) for A32 ``ldr rd, [pc, #+/-imm]``."""
     for file_off, vbase, filesz, flags in loads:
         if not (flags & _PF_X):
@@ -481,7 +480,7 @@ def _iter_ldr_pc_values(data: bytes, loads: List[_Load]) -> Iterable[Tuple[int, 
             off += 4
 
 
-def _a32_mov_r0_imm(word: int) -> Optional[int]:
+def _a32_mov_r0_imm(word: int) -> int | None:
     # mov r0, #imm8 (rotate 0) -- Nuitka uses this for BCM pin numbers < 256.
     if (word & 0xFFFFF000) == 0xE3A00000:
         return word & 0xFF
@@ -491,7 +490,7 @@ def _a32_mov_r0_imm(word: int) -> Optional[int]:
     return None
 
 
-def _pylong_digit(data: bytes, loads: List[_Load], obj_va: int) -> Optional[int]:
+def _pylong_digit(data: bytes, loads: list[_Load], obj_va: int) -> int | None:
     """Read a CPython 3.5 32-bit PyLongObject's single digit (Nuitka interned ints)."""
     off = _va_to_off(loads, obj_va)
     if off is None or off + 16 > len(data):
@@ -505,7 +504,7 @@ def _pylong_digit(data: bytes, loads: List[_Load], obj_va: int) -> Optional[int]
     return None
 
 
-def _pylong_imm_from_ldr(data: bytes, loads: List[_Load], off: int) -> Optional[int]:
+def _pylong_imm_from_ldr(data: bytes, loads: list[_Load], off: int) -> int | None:
     """``ldr r0, [pc, #imm]`` of a pointer to an interned PyLong pin constant."""
     word = struct.unpack_from("<I", data, off)[0]
     if (word >> 16) != 0xE59F or ((word >> 12) & 0xF) != 0:
@@ -521,9 +520,9 @@ def _pylong_imm_from_ldr(data: bytes, loads: List[_Load], off: int) -> Optional[
     return _pylong_digit(data, loads, obj_va)
 
 
-def _lookback_bcm_value(data: bytes, loads: List[_Load], ldr_off: int) -> Optional[int]:
+def _lookback_bcm_value(data: bytes, loads: list[_Load], ldr_off: int) -> int | None:
     start = max(0, ldr_off - _MOV_LOOKBACK) & ~3
-    best: Optional[Tuple[int, int]] = None
+    best: tuple[int, int] | None = None
     for off in range(start, ldr_off, 4):
         word = struct.unpack_from("<I", data, off)[0]
         imm = _a32_mov_r0_imm(word)

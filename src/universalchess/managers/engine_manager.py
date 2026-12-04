@@ -40,12 +40,11 @@ import tarfile
 import threading
 import time
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from queue import Empty, Queue
-from typing import Callable, Dict, FrozenSet, List, Optional, Tuple, Union
 
 try:
     import requests
@@ -188,8 +187,8 @@ _STAGE_VERBS = {
 
 def _best_outlook(
     observed: BuildProgress,
-    reported: Optional[ReportedBuildProgress],
-) -> Tuple[Optional[float], Optional[int]]:
+    reported: ReportedBuildProgress | None,
+) -> tuple[float | None, int | None]:
     """Pick the reading to judge the build's remaining work by.
 
     A build reporting its own unit counts is preferred over process observation
@@ -214,7 +213,7 @@ def build_ceiling_seconds(engine: "EngineDefinition") -> int:
     return max(MIN_BUILD_CEILING_SECONDS, estimate_seconds * BUILD_CEILING_HEADROOM)
 
 
-def _mem_total_mb() -> Optional[int]:
+def _mem_total_mb() -> int | None:
     """Total system RAM in MB, or None where it cannot be read.
 
     Reads ``/proc/meminfo`` (Linux-only). Returns None on platforms without it
@@ -269,7 +268,7 @@ def _build_parallelism() -> int:
     return min(cores, by_mem)
 
 
-def _build_env(parallelism: Optional[int] = None) -> dict:
+def _build_env(parallelism: int | None = None) -> dict:
     """Environment for a build subprocess with centralized compile parallelism.
 
     Sets ``MAKEFLAGS=-jN`` (make reads -j from the environment) and
@@ -325,7 +324,7 @@ _DEPS_PHASE_TEXT = {
 }
 
 
-def _describe_remaining(eta_seconds: Optional[int]) -> str:
+def _describe_remaining(eta_seconds: int | None) -> str:
     """Trailing " - about Xm left", or nothing before there is a rate to project.
 
     Says nothing rather than guessing: an install has no remaining time until the
@@ -337,7 +336,7 @@ def _describe_remaining(eta_seconds: Optional[int]) -> str:
     return f" - about {_format_duration(eta_seconds)} left"
 
 
-def _format_duration(seconds: Optional[float]) -> str:
+def _format_duration(seconds: float | None) -> str:
     """Render an elapsed time compactly, or say it is not known."""
     if seconds is None:
         return "just started"
@@ -378,7 +377,7 @@ def _describe_download(display_name: str, progress: "DownloadProgress") -> str:
     return f"{where} {percent:.0f}% - {done_mb:.1f} of {total_mb:.1f} MB"
 
 
-def engine_deps_command(packages: List[str]) -> List[str]:
+def engine_deps_command(packages: list[str]) -> list[str]:
     """argv that installs ``packages`` through the pinned root helper.
 
     ``-n`` is required, not cosmetic: the web service has no controlling
@@ -455,7 +454,7 @@ def get_current_arch() -> str:
     return "arm64" if "64" in machine else "armhf"
 
 
-def find_prebuilt_archive_url(releases: list, archive_name: str) -> Optional[str]:
+def find_prebuilt_archive_url(releases: list, archive_name: str) -> str | None:
     """Return the download URL for ``archive_name`` from the newest release that has it.
 
     Takes the parsed GitHub ``/releases`` list (already newest-first) so the
@@ -573,7 +572,7 @@ class RequiredNet:
     option_name: str
     subdir: str
     glob: str
-    expected_files: FrozenSet[str] = frozenset()
+    expected_files: frozenset[str] = frozenset()
 
 
 # Rating floors for the groups the engine list is presented in. The web publishes
@@ -597,13 +596,13 @@ class EngineDefinition:
     display_name: str  # Human-readable name for UI
     summary: str  # Short summary for list display (~20 chars)
     description: str  # Full description for detail view
-    repo_url: Optional[str]  # Git repository URL (None for system package or bundled)
-    build_commands: List[str]  # Commands to build after cloning
+    repo_url: str | None  # Git repository URL (None for system package or bundled)
+    build_commands: list[str]  # Commands to build after cloning
     binary_path: str  # Path to binary after build (relative to repo)
     is_system_package: bool  # True if installed via apt
-    package_name: Optional[str]  # apt package name (if system package)
-    extra_files: List[str]  # Additional files/dirs to copy (relative to repo)
-    dependencies: List[str]  # apt packages needed to build
+    package_name: str | None  # apt package name (if system package)
+    extra_files: list[str]  # Additional files/dirs to copy (relative to repo)
+    dependencies: list[str]  # apt packages needed to build
     can_uninstall: bool = True  # Whether engine can be uninstalled
     # Bundled engine: not compiled and not an apt package. It ships with the
     # application as a Python UCI wrapper (see services.derived_engines) that
@@ -618,7 +617,7 @@ class EngineDefinition:
     # build can regress between installs -- e.g. Arasan is pinned to a tagged release
     # because its master NEON path has regressed, so an unpinned clone would
     # intermittently fail to compile depending on when the user happens to install.
-    git_ref: Optional[str] = None
+    git_ref: str | None = None
     # Drives the install-time shown in the UI, and (via build_ceiling_seconds) the
     # runaway backstop. It is NOT a budget the build must finish inside: a build is
     # killed only when it stops making progress. Per-engine build timeouts used to
@@ -633,7 +632,7 @@ class EngineDefinition:
     # it on 32-bit ARM produces a confusing build failure. An empty set means the
     # engine builds on no architecture this project targets (e.g. Koivisto is
     # x86-SIMD only with a broken upstream ARM NEON path).
-    supported_archs: Optional[FrozenSet[str]] = None
+    supported_archs: frozenset[str] | None = None
     # Set when the engine has no buildable configuration without ARM NEON. This
     # cannot be expressed through supported_archs, because the 'armhf' token
     # covers both NEON-less ARMv6 (Pi Zero W) and NEON-capable ARMv7 (Pi 2/3,
@@ -646,23 +645,23 @@ class EngineDefinition:
     # exist on disk for the engine to be usable/available; otherwise it is
     # "installed but needs repair". Kept as catalog metadata so has_required_nets
     # and the uci_schema net picker share one definition of the net location.
-    required_net: Optional[RequiredNet] = None
+    required_net: RequiredNet | None = None
     # Commands to fetch/restore a net-backed engine's missing companion files in
     # place, WITHOUT a full rebuild (for Maia, build-maia.sh --weights-only).
     # Empty for engines that cannot be repaired in place (the fresh-install path
     # is used instead). Runs through the same command runner and progress
     # plumbing as a source build (see EngineManager.repair_engine).
-    repair_commands: List[str] = field(default_factory=list)
+    repair_commands: list[str] = field(default_factory=list)
     # Page describing the engine for the "learn more" link on its card, for engines
     # whose project page is not their repository. Leave None to use ``repo_url``
     # (the usual case -- see documentation_url); set it for an engine installed
     # without a git clone (a system package, a downloaded net-backed engine).
-    info_url: Optional[str] = None
+    info_url: str | None = None
     # Approximate playing strength, the same figure the engine's ``summary``
     # quotes to the user. None for an engine chosen for how it plays rather than
     # how well -- the human-like and novelty engines -- where a rating would mean
     # nothing. Drives ``tier``.
-    elo: Optional[int] = None
+    elo: int | None = None
     # Which of the engine's options compose a profile's display label (see
     # ProfileLabel). None derives the label from the axes the probe exposes, which
     # is right for every engine whose file-backed option is its strength selector.
@@ -672,7 +671,7 @@ class EngineDefinition:
     # to know which of them is the strength axis, so the picker would label
     # profiles by the opening book they use. One declaration, read by the label
     # projection and by seeding, so those cannot disagree.
-    profile_label: Optional[ProfileLabel] = None
+    profile_label: ProfileLabel | None = None
 
     @property
     def tier(self) -> str:
@@ -695,7 +694,7 @@ class EngineDefinition:
         return "specialty"
 
 
-def catalog_engines_by_strength() -> List[Tuple[str, "EngineDefinition"]]:
+def catalog_engines_by_strength() -> list[tuple[str, "EngineDefinition"]]:
     """Return ``(name, definition)`` pairs in the order the engine list shows them.
 
     Strongest first, with the unrated engines last and ties broken by name so the
@@ -726,7 +725,7 @@ def catalog_engines_by_strength() -> List[Tuple[str, "EngineDefinition"]]:
 _GIT_URL_SUFFIX = ".git"
 
 
-def documentation_url(engine: "EngineDefinition") -> Optional[str]:
+def documentation_url(engine: "EngineDefinition") -> str | None:
     """Return the page describing ``engine``, or None when it has none.
 
     Backs the "learn more" link on the web engine card. The repository is the
@@ -768,7 +767,7 @@ def arch_unsupported_reason(
     arch: str,
     *,
     has_neon: bool = True,
-) -> Optional[str]:
+) -> str | None:
     """Human-readable reason an engine cannot be installed here, else None.
 
     Returned when the engine declares ``supported_archs`` and ``arch`` is not in
@@ -829,7 +828,7 @@ def canonical_ref(engine: "EngineDefinition") -> str:
     return engine.git_ref or DEFAULT_REF
 
 
-def resolve_requested_ref(engine: "EngineDefinition", requested: Optional[str]) -> str:
+def resolve_requested_ref(engine: "EngineDefinition", requested: str | None) -> str:
     """Resolve a requested ref to the concrete label to build and record.
 
     ``None`` (no selection / legacy client) resolves to the canonical ref so
@@ -841,7 +840,7 @@ def resolve_requested_ref(engine: "EngineDefinition", requested: Optional[str]) 
     return requested
 
 
-def prebuilt_allowed_for_ref(engine: "EngineDefinition", requested: Optional[str]) -> bool:
+def prebuilt_allowed_for_ref(engine: "EngineDefinition", requested: str | None) -> bool:
     """Whether the prebuilt archive may satisfy ``requested``.
 
     The prebuilt is built solely from the canonical ref, so it may only serve an
@@ -852,7 +851,7 @@ def prebuilt_allowed_for_ref(engine: "EngineDefinition", requested: Optional[str
     return requested is None or requested == canonical_ref(engine)
 
 
-def git_ref_for_label(label: str) -> Optional[str]:
+def git_ref_for_label(label: str) -> str | None:
     """Map a recorded/selected ref label to a value for ``git clone --branch``.
 
     :data:`DEFAULT_REF` maps to ``None`` (omit ``--branch`` -> clone the default
@@ -861,7 +860,7 @@ def git_ref_for_label(label: str) -> Optional[str]:
     return None if label == DEFAULT_REF else label
 
 
-def parse_github_repo(repo_url: Optional[str]) -> Optional[tuple]:
+def parse_github_repo(repo_url: str | None) -> tuple | None:
     """Return ``(owner, repo)`` for a GitHub HTTPS URL, else None.
 
     Only github.com HTTPS URLs are supported (the only host whose tag API the refs
@@ -883,12 +882,12 @@ def parse_github_repo(repo_url: Optional[str]) -> Optional[tuple]:
 
 def merge_ref_list(
     recommended: str,
-    installed_ref: Optional[str],
-    pin: Optional[str],
-    working_refs: List[str],
-    tags: List[str],
-    default_branch: Optional[str],
-) -> List[dict]:
+    installed_ref: str | None,
+    pin: str | None,
+    working_refs: list[str],
+    tags: list[str],
+    default_branch: str | None,
+) -> list[dict]:
     """Build the de-duplicated, flagged ref list the tag picker renders.
 
     The result lists each selectable ref once, recommended ref first, then the
@@ -919,10 +918,10 @@ def merge_ref_list(
 
     # Ordered, de-duplicated ref values. DEFAULT_REF (default branch) is always
     # offered so the latest code can be tried even when no tags are discoverable.
-    ordered: List[str] = []
+    ordered: list[str] = []
     seen = set()
 
-    def add(ref: Optional[str]) -> None:
+    def add(ref: str | None) -> None:
         if ref is None or ref in seen:
             return
         seen.add(ref)
@@ -937,7 +936,7 @@ def merge_ref_list(
     add(installed_ref)
     add(DEFAULT_REF)
 
-    entries: List[dict] = []
+    entries: list[dict] = []
     for ref in ordered:
         is_default = ref == DEFAULT_REF
         entries.append(
@@ -975,7 +974,7 @@ def is_valid_ref(ref) -> bool:
     return bool(_REF_RE.fullmatch(ref))
 
 
-def expand_extra_files(base_dir: Path, patterns: List[str]) -> List[Path]:
+def expand_extra_files(base_dir: Path, patterns: list[str]) -> list[Path]:
     """Resolve ``extra_files`` entries against ``base_dir``.
 
     An entry containing a glob metacharacter (``*``, ``?`` or ``[``) is expanded
@@ -994,7 +993,7 @@ def expand_extra_files(base_dir: Path, patterns: List[str]) -> List[Path]:
         Existing matched paths, glob matches sorted for determinism.
 
     """
-    results: List[Path] = []
+    results: list[Path] = []
     for pattern in patterns:
         if any(ch in pattern for ch in "*?["):
             results.extend(sorted(base_dir.glob(pattern)))
@@ -1022,9 +1021,9 @@ class QueuedEngine:
     name: str
     status: InstallStatus = InstallStatus.QUEUED
     progress: str = ""
-    error: Optional[str] = None
-    started_at: Optional[float] = None
-    completed_at: Optional[float] = None
+    error: str | None = None
+    started_at: float | None = None
+    completed_at: float | None = None
 
 
 # Engine definitions.
@@ -1666,7 +1665,7 @@ ENGINES = {
 }
 
 
-def engine_binary_subpath(engine_name: str) -> Optional[str]:
+def engine_binary_subpath(engine_name: str) -> str | None:
     """Return the executable path relative to ``engines_dir/<name>``, or None.
 
     Single source of truth for the one layout distinction that matters when
@@ -1691,10 +1690,10 @@ def engine_binary_subpath(engine_name: str) -> Optional[str]:
     return None
 
 
-_playable_engines: List[str] = []
+_playable_engines: list[str] = []
 
 
-def playable_engines() -> List[str]:
+def playable_engines() -> list[str]:
     """Return the engines that can be selected to play on this device.
 
     Discovery does not depend on shipped ``.uci`` files -- there are none. The
@@ -1772,8 +1771,8 @@ class EngineManager:
     def __init__(
         self,
         engines_dir: str = ENGINES_DIR,
-        record_store: Optional[EngineInstallRecordStore] = None,
-        tag_cache: Optional[GitHubTagCacheStore] = None,
+        record_store: EngineInstallRecordStore | None = None,
+        tag_cache: GitHubTagCacheStore | None = None,
     ):
         """Initialize the engine manager.
 
@@ -1791,10 +1790,10 @@ class EngineManager:
         self.build_tmp = Path(BUILD_TMP)
         self._record_store = record_store if record_store is not None else INSTALL_RECORD_STORE
         self._tag_cache = tag_cache if tag_cache is not None else TAG_CACHE_STORE
-        self._install_thread: Optional[threading.Thread] = None
+        self._install_thread: threading.Thread | None = None
         self._install_progress: str = ""
-        self._install_error: Optional[str] = None
-        self._installing_engine: Optional[str] = None
+        self._install_error: str | None = None
+        self._installing_engine: str | None = None
         # Cooperative cancellation for the install in flight. An Event rather than
         # a bool because it is set from the web/menu thread and read from the build
         # loop. ``_was_stopped`` outlives the request so the caller can still tell,
@@ -1803,11 +1802,11 @@ class EngineManager:
         self._was_stopped = False
 
         # Install queue
-        self._queue: List[QueuedEngine] = []
+        self._queue: list[QueuedEngine] = []
         self._queue_lock = threading.Lock()
-        self._queue_worker_thread: Optional[threading.Thread] = None
+        self._queue_worker_thread: threading.Thread | None = None
         self._queue_running = False
-        self._progress_callbacks: List[Callable[[str, str, str], None]] = []
+        self._progress_callbacks: list[Callable[[str, str, str], None]] = []
 
         log.info(f"[EngineManager] Initialized with engines_dir={engines_dir}")
         log.debug(f"[EngineManager] Build temp directory: {BUILD_TMP}")
@@ -1932,7 +1931,7 @@ class EngineManager:
         net = engine.required_net
         return any((self.engines_dir / net.subdir).glob(net.glob))
 
-    def present_nets(self, engine_name: str) -> FrozenSet[str]:
+    def present_nets(self, engine_name: str) -> frozenset[str]:
         """Basenames of the engine's companion nets currently on disk.
 
         Empty for an engine that declares no ``required_net``. This is the raw
@@ -1945,7 +1944,7 @@ class EngineManager:
         net = engine.required_net
         return frozenset(path.name for path in (self.engines_dir / net.subdir).glob(net.glob))
 
-    def missing_nets(self, engine_name: str) -> FrozenSet[str]:
+    def missing_nets(self, engine_name: str) -> frozenset[str]:
         """Expected companion nets that are declared but absent on disk.
 
         The difference between "complete" and merely "usable": returns the
@@ -2018,7 +2017,7 @@ class EngineManager:
         return self.needs_repair(engine_name) or bool(self.missing_nets(engine_name))
 
     @staticmethod
-    def _fetch_github_tags(repo_url: Optional[str], limit: int = 30) -> tuple:
+    def _fetch_github_tags(repo_url: str | None, limit: int = 30) -> tuple:
         """Best-effort fetch of a GitHub repo's tags and default branch.
 
         Returns ``(tag_names, default_branch)``. On any failure -- no ``requests``,
@@ -2032,8 +2031,8 @@ class EngineManager:
             return [], None
         owner, repo = parsed
         api = f"https://api.github.com/repos/{owner}/{repo}"
-        tags: List[str] = []
-        default_branch: Optional[str] = None
+        tags: list[str] = []
+        default_branch: str | None = None
         try:
             tags_resp = requests.get(f"{api}/tags", params={"per_page": limit}, timeout=15)
             if tags_resp.status_code == 200:
@@ -2052,7 +2051,7 @@ class EngineManager:
             # Keep whatever was gathered before the failure (possibly nothing).
         return tags, default_branch
 
-    def get_installed_ref(self, engine_name: str) -> Optional[str]:
+    def get_installed_ref(self, engine_name: str) -> str | None:
         """Return the ref the engine is currently recorded as installed from.
 
         None when not recorded (never installed via this path, or uninstalled).
@@ -2061,7 +2060,7 @@ class EngineManager:
         """
         return self._record_store.installed_ref(engine_name)
 
-    def _tags_with_cache(self, repo_url: Optional[str]) -> tuple:
+    def _tags_with_cache(self, repo_url: str | None) -> tuple:
         """Fetch GitHub tags, caching success and falling back to the cache on failure.
 
         A successful, non-empty fetch is cached (keyed by ``owner/repo``) and
@@ -2144,10 +2143,10 @@ class EngineManager:
     def install_engine(
         self,
         engine_name: str,
-        progress_callback: Optional[Callable[[str], None]] = None,
-        stage_callback: Optional[Callable[[InstallStage, str, Optional[float]], None]] = None,
-        ref: Optional[str] = None,
-        reuse_tree_at_ref: Optional[str] = None,
+        progress_callback: Callable[[str], None] | None = None,
+        stage_callback: Callable[[InstallStage, str, float | None], None] | None = None,
+        ref: str | None = None,
+        reuse_tree_at_ref: str | None = None,
     ) -> bool:
         """Install an engine.
 
@@ -2545,7 +2544,7 @@ class EngineManager:
         return get_current_arch()
 
     @staticmethod
-    def _missing_packages(packages: List[str]) -> List[str]:
+    def _missing_packages(packages: list[str]) -> list[str]:
         """Return the subset of apt packages that are not currently installed.
 
         Uses ``dpkg-query`` (the local package database) rather than re-running apt,
@@ -2561,7 +2560,7 @@ class EngineManager:
             The names that are not fully installed, preserving input order.
 
         """
-        missing: List[str] = []
+        missing: list[str] = []
         for pkg in packages:
             result = subprocess.run(  # noqa: S603  # nosec B603 B607
                 ["dpkg-query", "-W", "-f=${Status}", pkg],  # noqa: S607
@@ -2607,7 +2606,7 @@ class EngineManager:
             return False
         return True
 
-    def _copy_extra_files(self, src_base: Path, patterns: List[str]) -> None:
+    def _copy_extra_files(self, src_base: Path, patterns: list[str]) -> None:
         """Install an engine's ``extra_files`` from ``src_base`` into engines_dir.
 
         Each declared entry is resolved against ``src_base`` (a repo checkout or an
@@ -2683,8 +2682,8 @@ class EngineManager:
         # (including the early "binary not found" / network-error returns, which
         # previously leaked the downloaded archive and extract tree under
         # build_tmp).
-        tmp_archive: Optional[Path] = None
-        extract_dir: Optional[Path] = None
+        tmp_archive: Path | None = None
+        extract_dir: Path | None = None
         try:
             # Scan the releases list (newest-first), not /releases/latest: the
             # latter 404s when only prereleases exist. Find the newest release
@@ -2842,16 +2841,16 @@ class EngineManager:
 
     def _run_monitored_command(
         self,
-        cmd: Union[str, Sequence[str]],
+        cmd: str | Sequence[str],
         cwd: Path,
         on_line: Callable[[str], None],
         *,
         stall_seconds: int = BUILD_STALL_SECONDS,
         ceiling_seconds: int = MIN_BUILD_CEILING_SECONDS,
-        read_processes: Optional[Callable[[int], Mapping[int, ProcessInfo]]] = None,
-        on_progress: Optional[Callable[[BuildProgress], None]] = None,
-        read_reported_progress: Optional[Callable[[], ReportedBuildProgress]] = None,
-    ) -> Tuple[int, str]:
+        read_processes: Callable[[int], Mapping[int, ProcessInfo]] | None = None,
+        on_progress: Callable[[BuildProgress], None] | None = None,
+        read_reported_progress: Callable[[], ReportedBuildProgress] | None = None,
+    ) -> tuple[int, str]:
         """Run one long command, streaming combined stdout+stderr line-by-line.
 
         Used for every step that can run for minutes: source builds and the apt
@@ -2991,8 +2990,8 @@ class EngineManager:
 
     def _make_progress_publisher(
         self,
-        progress_callback: Optional[Callable[[str], None]],
-        stage_callback: Optional[Callable[..., None]],
+        progress_callback: Callable[[str], None] | None,
+        stage_callback: Callable[..., None] | None,
         log_label: str,
     ) -> Callable[..., None]:
         """Return the ``update_progress`` every install and repair step publishes to.
@@ -3013,9 +3012,9 @@ class EngineManager:
 
         def update_progress(
             msg: str,
-            stage: Optional[InstallStage] = None,
-            fraction: Optional[float] = None,
-            **measurements: Optional[float],
+            stage: InstallStage | None = None,
+            fraction: float | None = None,
+            **measurements: float | None,
         ) -> None:
             nonlocal current_stage
             if stage is not None:
@@ -3078,10 +3077,10 @@ class EngineManager:
 
     def _install_packages(
         self,
-        packages: List[str],
+        packages: list[str],
         display_name: str,
         update_progress: Callable[..., None],
-    ) -> Tuple[int, str]:
+    ) -> tuple[int, str]:
         """Install apt ``packages`` through the pinned helper, streaming progress.
 
         Returns ``(returncode, tail)``. A stall or the ceiling surfaces as a
@@ -3168,7 +3167,7 @@ class EngineManager:
         *,
         download_stage: InstallStage,
         default_stage: InstallStage = InstallStage.BUILDING,
-        build_reports: Optional[BuildReportReader] = None,
+        build_reports: BuildReportReader | None = None,
     ) -> Callable[[str], None]:
         """Return an ``on_line`` callback that reports whatever a line carries.
 
@@ -3260,8 +3259,8 @@ class EngineManager:
     def repair_engine(
         self,
         engine_name: str,
-        progress_callback: Optional[Callable[[str], None]] = None,
-        stage_callback: Optional[Callable[[InstallStage, str, Optional[float]], None]] = None,
+        progress_callback: Callable[[str], None] | None = None,
+        stage_callback: Callable[[InstallStage, str, float | None], None] | None = None,
     ) -> bool:
         """Repair an installed-but-incomplete engine in place.
 
@@ -3372,8 +3371,8 @@ class EngineManager:
         self,
         engine: EngineDefinition,
         update_progress: Callable[..., None],
-        ref_label: Optional[str] = None,
-        reuse_tree_at_ref: Optional[str] = None,
+        ref_label: str | None = None,
+        reuse_tree_at_ref: str | None = None,
     ) -> bool:
         """Install engine by building from source.
 
@@ -3434,7 +3433,7 @@ class EngineManager:
                 return False
             deps = " ".join(engine.dependencies)
 
-            def run_apt_install() -> Tuple[int, str]:
+            def run_apt_install() -> tuple[int, str]:
                 """Run the dependency install. Isolated so the fix-broken retry
                 reuses the exact command instead of duplicating it.
                 """
@@ -3921,7 +3920,7 @@ class EngineManager:
         is_running = self._install_thread is not None and self._install_thread.is_alive()
         return is_running
 
-    def get_installing_engine(self) -> Optional[str]:
+    def get_installing_engine(self) -> str | None:
         """Get the name of the engine currently being installed, if any."""
         if self.is_installing():
             return self._installing_engine
@@ -3931,7 +3930,7 @@ class EngineManager:
         """Get the current installation progress message."""
         return self._install_progress
 
-    def get_install_error(self) -> Optional[str]:
+    def get_install_error(self) -> str | None:
         """Get the last installation error, if any."""
         return self._install_error
 
@@ -3983,7 +3982,7 @@ class EngineManager:
         """
         self._notify_progress(engine_name, status, message)
 
-    def active_install_engine(self) -> Optional[str]:
+    def active_install_engine(self) -> str | None:
         """Name the engine being installed anywhere on this device, or None.
 
         Covers an install this process is running and one the web process is
@@ -4044,7 +4043,7 @@ class EngineManager:
 
         return True
 
-    def queue_engines(self, engine_names: List[str]) -> int:
+    def queue_engines(self, engine_names: list[str]) -> int:
         """Add multiple engines to the install queue.
 
         Args:
@@ -4111,7 +4110,7 @@ class EngineManager:
         log.info(f"[EngineManager] clear_queue: Cancelled {count} queued engines")
         return count
 
-    def get_queue_status(self) -> List[Dict]:
+    def get_queue_status(self) -> list[dict]:
         """Get the current queue status.
 
         Returns:
@@ -4136,7 +4135,7 @@ class EngineManager:
                 if item.status in (InstallStatus.QUEUED, InstallStatus.INSTALLING)
             ]
 
-    def get_queue_history(self, limit: int = 10) -> List[Dict]:
+    def get_queue_history(self, limit: int = 10) -> list[dict]:
         """Get recent completed/failed installations.
 
         Args:
@@ -4191,7 +4190,7 @@ class EngineManager:
 
         while self._queue_running:
             # Find next queued item
-            next_item: Optional[QueuedEngine] = None
+            next_item: QueuedEngine | None = None
             with self._queue_lock:
                 for item in self._queue:
                     if item.status == InstallStatus.QUEUED:
@@ -4252,7 +4251,7 @@ class EngineManager:
 
 
 # Module-level singleton
-_engine_manager: Optional[EngineManager] = None
+_engine_manager: EngineManager | None = None
 
 
 def get_engine_manager() -> EngineManager:

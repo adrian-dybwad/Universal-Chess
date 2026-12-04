@@ -40,7 +40,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import List, Optional
 
 log = logging.getLogger(__name__)
 
@@ -85,7 +84,7 @@ def centaur_log_path() -> Path:
 
 
 def read_centaur_log_tail(
-    *, max_bytes: int = CENTAUR_LOG_TAIL_BYTES, path: Optional[Path] = None
+    *, max_bytes: int = CENTAUR_LOG_TAIL_BYTES, path: Path | None = None
 ) -> tuple[str, bool]:
     """Return ``(text, truncated)`` for the Centaur launch log.
 
@@ -118,7 +117,7 @@ def _normalize_level(level: str) -> str:
     return lowered if lowered in LEVELS else "info"
 
 
-def _get_event_logger(path: Path) -> Optional[logging.Logger]:
+def _get_event_logger(path: Path) -> logging.Logger | None:
     """Return a cached JSON-lines logger for ``path``, or ``None`` if unusable.
 
     The handler writes the record's pre-serialized JSON verbatim (``%(message)s``
@@ -156,8 +155,8 @@ def log_event(
     message: str,
     *,
     level: str = "info",
-    duration_ms: Optional[int] = None,
-    path: Optional[Path] = None,
+    duration_ms: int | None = None,
+    path: Path | None = None,
 ) -> None:
     """Append one event record. Best-effort: never raises into the caller.
 
@@ -198,7 +197,7 @@ def timed_event(
     message: str,
     *,
     level: str = "info",
-    path: Optional[Path] = None,
+    path: Path | None = None,
 ) -> Iterator[None]:
     """Time the ``with`` block and log one event with its ``duration_ms``.
 
@@ -214,7 +213,7 @@ def timed_event(
         log_event(category, message, level=level, duration_ms=elapsed_ms, path=path)
 
 
-def read_events(limit: int = 200, *, path: Optional[Path] = None) -> List[dict]:
+def read_events(limit: int = 200, *, path: Path | None = None) -> list[dict]:
     """Return the most recent events, newest first.
 
     Reads only the current file (not rotated backups): at ~1MB it already holds
@@ -225,7 +224,7 @@ def read_events(limit: int = 200, *, path: Optional[Path] = None) -> List[dict]:
     target = path if path is not None else event_log_path()
     if not target.is_file():
         return []
-    events: List[dict] = []
+    events: list[dict] = []
     try:
         with target.open("r", encoding="utf-8") as handle:
             for line in handle:
@@ -251,7 +250,7 @@ def read_events(limit: int = 200, *, path: Optional[Path] = None) -> List[dict]:
     return events
 
 
-def _main(argv: Optional[List[str]] = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
     """CLI entry so non-Python callers (the bash self-heal) can emit one event.
 
     Example::

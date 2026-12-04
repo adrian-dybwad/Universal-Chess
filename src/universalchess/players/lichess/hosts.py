@@ -9,7 +9,6 @@ Chess.com (or any other provider) does not use this module.
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
 
 from universalchess.services.account_store import normalize_account_id
 
@@ -29,12 +28,12 @@ class LichessHost:
     base_url: str
 
 
-LICHESS_HOSTS: Tuple[LichessHost, ...] = (
+LICHESS_HOSTS: tuple[LichessHost, ...] = (
     LichessHost(id=HOST_ORG, label="lichess.org", base_url="https://lichess.org"),
     LichessHost(id=HOST_DEV, label="lichess.dev", base_url="https://lichess.dev"),
 )
 
-HOST_BY_ID: Dict[str, LichessHost] = {host.id: host for host in LICHESS_HOSTS}
+HOST_BY_ID: dict[str, LichessHost] = {host.id: host for host in LICHESS_HOSTS}
 
 
 def get_host(host_id: str) -> LichessHost:
@@ -50,7 +49,7 @@ def get_host(host_id: str) -> LichessHost:
         raise ValueError(f"unknown Lichess host {host_id!r}") from exc
 
 
-def hosts_as_dicts() -> List[dict]:
+def hosts_as_dicts() -> list[dict]:
     """JSON shape for the web Add Account host picker (id, label, baseUrl)."""
     return [
         {"id": host.id, "label": host.label, "baseUrl": host.base_url} for host in LICHESS_HOSTS
@@ -62,7 +61,7 @@ def credential_id(host_id: str, username: str) -> str:
     return f"{host_id}:{normalize_account_id(username)}"
 
 
-def parse_credential_id(account_id: str) -> Tuple[str, str]:
+def parse_credential_id(account_id: str) -> tuple[str, str]:
     """Return ``(host_id, username)`` for a Lichess credential id.
 
     Canonical ids are ``{host}:{username}`` (``org:alice``). Host comes from

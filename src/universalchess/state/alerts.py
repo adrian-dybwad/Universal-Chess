@@ -14,7 +14,6 @@ function of (position, preferences) and is testable without a config file.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 import chess
 
@@ -97,7 +96,7 @@ def _alert(kind: str, side: chess.Color, target_square: int, attackers) -> Alert
     )
 
 
-def find_check(board: chess.Board) -> Optional[Alert]:
+def find_check(board: chess.Board) -> Alert | None:
     """The CHECK alert for the side to move, or None if it is not in check.
 
     Args:
@@ -118,7 +117,7 @@ def find_check(board: chess.Board) -> Optional[Alert]:
     return _alert(CHECK, side_in_check, king_square, checkers)
 
 
-def find_queen_threat(board: chess.Board) -> Optional[Alert]:
+def find_queen_threat(board: chess.Board) -> Alert | None:
     """The QUEEN_THREAT alert for the side to move, or None if its queen is safe.
 
     Flags the SIDE-TO-MOVE's own queen -- the actionable "your queen is hanging,
@@ -151,7 +150,7 @@ def find_queen_threat(board: chess.Board) -> Optional[Alert]:
     return _alert(QUEEN_THREAT, side_to_move, queen_square, attackers)
 
 
-def resolve_alert(board: chess.Board, preferences: AlertPreferences) -> Optional[Alert]:
+def resolve_alert(board: chess.Board, preferences: AlertPreferences) -> Alert | None:
     """The single warning to show for this position, or None for a quiet one.
 
     Only one alert is shown at a time and check outranks a queen threat: a player

@@ -5,7 +5,6 @@ import logging
 import threading
 import time
 from concurrent.futures import Future
-from typing import List, Optional
 
 from PIL import Image
 
@@ -41,13 +40,13 @@ class Manager:
         self._scheduler = Scheduler(
             self._framebuffer, self._epd, on_display_updated=on_refresh, batch_updates=batch_updates
         )
-        self._widgets: List[Widget] = []
+        self._widgets: list[Widget] = []
         # Modals displaced by a later modal (shutdown/inactivity countdown over a
         # waiting splash). Only one modal is visible; the previous one is parked
         # here without stop() so remove_widget can restore it. clear_widgets and
         # shutdown still stop everything in this list so a real screen change
         # cannot resurrect a splash from the previous one.
-        self._parked_modals: List[Widget] = []
+        self._parked_modals: list[Widget] = []
         self._background = None  # Optional BackgroundWidget for dithered backgrounds
         self._initialized = False
         self._shutting_down = False
@@ -312,7 +311,7 @@ class Manager:
         self._attach_widget(widget, index=index)
         return self.update(full=False)
 
-    def _attach_widget(self, widget: Widget, index: Optional[int] = None) -> None:
+    def _attach_widget(self, widget: Widget, index: int | None = None) -> None:
         """Register a widget in the stack WITHOUT painting the panel.
 
         Split out from add_widget so a screen transition can compose its entire
@@ -703,7 +702,7 @@ class Manager:
     def _present(
         self,
         image: Image.Image,
-        red_image: Optional[Image.Image],
+        red_image: Image.Image | None,
         full: bool = False,
         immediate: bool = False,
         clock_source: bool = False,

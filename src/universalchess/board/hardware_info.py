@@ -49,10 +49,10 @@ import os
 import re
 import subprocess  # nosec B404 - only runs fixed, trusted argv lists (journalctl/dmesg), never a shell, no user input
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Optional
 
 from universalchess.board import profile, wireless_capability
 from universalchess.epaper.framework.waveshare import panel_models
@@ -153,15 +153,15 @@ class HardwareInfo:
     "hotspot health" verdict.
     """
 
-    pi_model: Optional[str]
+    pi_model: str | None
     kernel_release: str
-    wireless_chip: Optional[str]
-    wifi_firmware_version: Optional[str]
+    wireless_chip: str | None
+    wifi_firmware_version: str | None
     # The package the version came from. Which package carries the radio's
     # firmware differs per distribution, so the name travels with the version to
     # keep the card's row unambiguous.
-    wifi_firmware_package: Optional[str]
-    bluez_version: Optional[str]
+    wifi_firmware_package: str | None
+    bluez_version: str | None
     # Active bluetoothd stack (stock/patched/unknown) from the install-time
     # self-heal marker, surfaced so the operator sees when the board runs a
     # substituted binary that forgoes distro security updates (see
@@ -182,15 +182,15 @@ class HardwareInfo:
     # the controller that actually drove the panel (e.g. SSD1680 after the
     # IL3820 opt-in), or None when the display is disabled / not yet reported.
     display_busy_timeout: bool
-    display_active_controller: Optional[str]
+    display_active_controller: str | None
     # Distro identity for the Operating system row. ``os_pretty_name`` is
     # os-release PRETTY_NAME, rewritten to "Raspberry Pi OS {VERSION}" when
     # the board is Raspberry Pi OS (that distro's 64-bit image still IDs as
     # Debian). ``os_variant`` is Lite/Desktop/Full/Server/Minimal when a signal
     # actually names the edition; None rather than a guessed "Lite" on a
     # generic headless Debian.
-    os_pretty_name: Optional[str]
-    os_variant: Optional[str]
+    os_pretty_name: str | None
+    os_variant: str | None
 
     def to_dict(self) -> dict:
         """Flat, JSON-serializable contract consumed by the React System card."""
@@ -227,16 +227,16 @@ class HardwareInfoSource:
     :func:`default_source`.
     """
 
-    pi_model: Callable[[], Optional[str]]
+    pi_model: Callable[[], str | None]
     kernel_release: Callable[[], str]
     kernel_log: Callable[[], str]
     dpkg_status: Callable[[], str]
-    display_status: Callable[[], Optional[dict]]
+    display_status: Callable[[], dict | None]
     bluez_patch: Callable[[], dict]
     # The radio part this board's profile declares, or None when the profile
     # makes no claim. Used only when the kernel log names no part (see
     # collect_hardware_info).
-    declared_wireless_chip: Callable[[], Optional[str]]
+    declared_wireless_chip: Callable[[], str | None]
     # Raw /etc/os-release, /etc/rpi-issue, and the systemd default-target unit
     # name (e.g. multi-user.target). Empty string when the file is absent.
     os_release: Callable[[], str]
@@ -255,7 +255,7 @@ _CHIP_WITH_STEPPING = re.compile(r"\bBCM\d{4,5}[A-Z]\d\b")
 _CHIP_BARE = re.compile(r"\bBCM\d{4,5}\b")
 
 
-def parse_wireless_chip(kernel_log: str) -> Optional[str]:
+def parse_wireless_chip(kernel_log: str) -> str | None:
     """Extract the Broadcom wireless chip model from kernel-log text.
 
     The Bluetooth (btbcm) init line prints the precise stepping, e.g.
@@ -272,7 +272,7 @@ def parse_wireless_chip(kernel_log: str) -> Optional[str]:
     return bare.group(0) if bare else None
 
 
-def parse_dpkg_version(dpkg_status: str, package: str) -> Optional[str]:
+def parse_dpkg_version(dpkg_status: str, package: str) -> str | None:
     """Read one package's installed version from ``/var/lib/dpkg/status`` text.
 
     Parses the world-readable dpkg status file directly (no subprocess) by
@@ -386,7 +386,7 @@ def _unquote_os_release_value(value: str) -> str:
     return value
 
 
-def parse_rpi_issue_stage(rpi_issue: str) -> Optional[int]:
+def parse_rpi_issue_stage(rpi_issue: str) -> int | None:
     """Return the pi-gen stage number from ``/etc/rpi-issue``, or ``None``.
 
     stage2 is Raspberry Pi OS Lite, stage3/4 Desktop, stage5 Full. ``None``
@@ -404,7 +404,7 @@ def derive_os_identity(
     dpkg_status: str,
     default_target: str,
     rpi_issue: str,
-) -> tuple[Optional[str], Optional[str]]:
+) -> tuple[str | None, str | None]:
     """Return ``(pretty_name, variant)`` from injected OS identity files.
 
     Priority for variant (first match wins), because no single file is
@@ -451,7 +451,7 @@ def _is_raspberry_pi_os(os_release: dict[str, str], dpkg_status: str, rpi_issue:
     )
 
 
-def _os_pretty_name(os_release: dict[str, str], *, is_raspi: bool) -> Optional[str]:
+def _os_pretty_name(os_release: dict[str, str], *, is_raspi: bool) -> str | None:
     pretty = os_release.get("PRETTY_NAME") or None
     version = os_release.get("VERSION") or None
     name = os_release.get("NAME") or None
@@ -466,7 +466,7 @@ def _os_pretty_name(os_release: dict[str, str], *, is_raspi: bool) -> Optional[s
     return name
 
 
-def _variant_from_pigen_stage(stage: Optional[int]) -> Optional[str]:
+def _variant_from_pigen_stage(stage: int | None) -> str | None:
     """Map a pi-gen stage number to Lite/Desktop/Full, or ``None`` if unknown."""
     if stage is None:
         return None
@@ -484,7 +484,7 @@ def _os_variant(
     rpi_issue: str,
     *,
     is_raspi: bool,
-) -> Optional[str]:
+) -> str | None:
     declared = os_release.get("VARIANT") or os_release.get("VARIANT_ID")
     if declared:
         return _normalize_os_variant(declared) or None
@@ -513,7 +513,7 @@ def _normalize_os_variant(raw: str) -> str:
     return _VARIANT_ALIASES.get(stripped.lower(), stripped)
 
 
-def find_wifi_firmware_package(dpkg_status: str) -> tuple[Optional[str], Optional[str]]:
+def find_wifi_firmware_package(dpkg_status: str) -> tuple[str | None, str | None]:
     """The installed package supplying the Wi-Fi firmware, as ``(name, version)``.
 
     Which package holds the radio's firmware is distribution-specific, so the
@@ -534,7 +534,7 @@ def find_wifi_firmware_package(dpkg_status: str) -> tuple[Optional[str], Optiona
     return None, None
 
 
-def classify_bluez_ext_adv_fix(bluez_version: Optional[str]) -> Optional[bool]:
+def classify_bluez_ext_adv_fix(bluez_version: str | None) -> bool | None:
     """Whether this BlueZ package is known to carry the advertising-length fix.
 
     Returns ``True`` if the package is known to include upstream ``2a6968b``
@@ -569,7 +569,7 @@ def classify_bluez_ext_adv_fix(bluez_version: Optional[str]) -> Optional[bool]:
     return None
 
 
-def parse_kernel_tuple(kernel_release: str) -> Optional[tuple[int, int]]:
+def parse_kernel_tuple(kernel_release: str) -> tuple[int, int] | None:
     """Parse the leading ``major.minor`` from a kernel release string.
 
     ``"6.18.34+rpt-rpi-v7"`` -> ``(6, 18)``. Returns ``None`` when the string
@@ -583,10 +583,10 @@ def parse_kernel_tuple(kernel_release: str) -> Optional[tuple[int, int]]:
 
 
 def assess_wireless_health(
-    wireless_chip: Optional[str],
+    wireless_chip: str | None,
     kernel_release: str,
-    bluez_version: Optional[str] = None,
-    bluez_stack: Optional[str] = None,
+    bluez_version: str | None = None,
+    bluez_stack: str | None = None,
 ) -> tuple[str, str]:
     """Classify Bluetooth LE advertising reliability for this chip+kernel+BlueZ.
 
@@ -671,7 +671,7 @@ def assess_wireless_health(
     )
 
 
-def summarize_bluez_stack(stack_status: Optional[dict]) -> tuple[str, str]:
+def summarize_bluez_stack(stack_status: dict | None) -> tuple[str, str]:
     """Classify the active ``bluetoothd`` as stock/patched/unknown for the card.
 
     Returns ``(stack, summary)`` where ``stack`` is one of
@@ -711,7 +711,7 @@ def format_resolution(width_px: int, height_px: int) -> str:
     return f"{width_px} x {height_px}"
 
 
-def derive_display_status(status_raw: Optional[dict]) -> tuple[str, str]:
+def derive_display_status(status_raw: dict | None) -> tuple[str, str]:
     """Map the board-written status record to ``(display_status, detail)``.
 
     ``None`` (no record yet, or unreadable) -> ``unknown``: the board has not
@@ -730,8 +730,8 @@ def derive_display_status(status_raw: Optional[dict]) -> tuple[str, str]:
 
 
 def resolve_active_display(
-    active_controller: Optional[str],
-    panel_key: Optional[str] = None,
+    active_controller: str | None,
+    panel_key: str | None = None,
 ) -> tuple[str, str, str]:
     """Return ``(controller, driver_module, panel_model)`` for the live panel.
 
@@ -888,9 +888,9 @@ def _read_systemd_default_target() -> str:
 
 def write_display_status(
     initialized: bool,
-    error: Optional[str] = None,
+    error: str | None = None,
     busy_timeout: bool = False,
-    controller: Optional[str] = None,
+    controller: str | None = None,
     panel: str = panel_models.PANEL_AUTO,
 ) -> None:
     """Record the e-paper startup outcome for the (separate) web process.
@@ -932,7 +932,7 @@ def write_display_status(
         log.warning("[hardware_info] could not write display status: %s", e)
 
 
-def read_display_status() -> Optional[dict]:
+def read_display_status() -> dict | None:
     """Read the board-written display status, or ``None`` if absent/unreadable.
 
     ``None`` (file missing, unreadable, or not valid JSON object) means the board

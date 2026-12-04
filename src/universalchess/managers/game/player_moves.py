@@ -7,8 +7,8 @@ This module extracts the player-submitted move handling pipeline from `GameManag
 - correction mode entry for illegal moves
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 import chess
 
@@ -112,12 +112,12 @@ class PlayerMoveContext:
     switch_turn_with_event_fn: Callable[[], None]
     enqueue_post_move_tasks_fn: Callable[..., None]
     enter_correction_mode_fn: Callable[[], None]
-    chess_board_to_state_fn: Callable[[chess.Board], Optional[list]]
+    chess_board_to_state_fn: Callable[[chess.Board], list | None]
     provide_correction_guidance_fn: Callable[[list, list], None]
 
     # Promotion UI
     set_is_showing_promotion_fn: Callable[[bool], None]
-    on_promotion_needed_fn: Optional[Callable[[bool], str]]
+    on_promotion_needed_fn: Callable[[bool], str] | None
 
 
 def _abort_move_attempt(ctx: PlayerMoveContext) -> None:
@@ -221,9 +221,7 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
     )
 
 
-def complete_destination_only_move(
-    ctx: PlayerMoveContext, destination: int
-) -> Optional[chess.Move]:
+def complete_destination_only_move(ctx: PlayerMoveContext, destination: int) -> chess.Move | None:
     """Complete a destination-only move by finding the missing source square."""
     current_state = ctx.board_module.getChessState()
     if current_state is None:
@@ -287,7 +285,7 @@ def complete_destination_only_move(
     return completed_move
 
 
-def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> Optional[chess.Move]:
+def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> chess.Move | None:
     """If move is a pawn-to-last-rank without promotion, request a piece and return promotion move."""
     piece = ctx.chess_board.piece_at(move.from_square)
     if piece is None or piece.piece_type != chess.PAWN:

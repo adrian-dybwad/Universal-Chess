@@ -11,7 +11,7 @@ This worker provides:
 
 import queue
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 
@@ -22,7 +22,7 @@ class GameTaskWorker:
     def __init__(self, stop_event: threading.Event):
         self._stop_event = stop_event
         self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def start(self) -> None:
         """Start the worker thread (idempotent)."""

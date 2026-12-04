@@ -25,7 +25,6 @@ Design goals and rationale:
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Optional
 
 log = logging.getLogger(__name__)
 
@@ -36,11 +35,11 @@ _LOCALE_DIR = Path(__file__).parent / "locale"
 # this leaf utility does not depend on the service for the common path.
 DEFAULT_LOCALE = "en"
 
-_bundles: Dict[str, Dict[str, str]] = {}
-_active_locale: Optional[str] = None
+_bundles: dict[str, dict[str, str]] = {}
+_active_locale: str | None = None
 
 
-def _load_bundle(locale: str) -> Dict[str, str]:
+def _load_bundle(locale: str) -> dict[str, str]:
     """Return the (cached) flat key->string bundle for ``locale``.
 
     A missing bundle file yields an empty mapping (so lookups fall back to

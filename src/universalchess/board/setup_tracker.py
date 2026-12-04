@@ -37,8 +37,6 @@ The tracker is pure (no hardware or emulator dependencies) and exposes the resul
 as a placement-only FEN via :meth:`board_fen`.
 """
 
-from typing import Optional, Set
-
 import chess
 
 from universalchess.board.logging import log
@@ -66,16 +64,16 @@ class SetupTracker:
         placement = fen.split(maxsplit=1)[0] if fen else STANDARD_START_PLACEMENT
         self._board = chess.Board()
         self._board.set_board_fen(placement)
-        self._in_hand: Optional[chess.Piece] = None
-        self._unknown_squares: Set[int] = set()
+        self._in_hand: chess.Piece | None = None
+        self._unknown_squares: set[int] = set()
 
     @property
-    def in_hand(self) -> Optional[chess.Piece]:
+    def in_hand(self) -> chess.Piece | None:
         """The piece currently lifted off the board, or None if the hand is empty."""
         return self._in_hand
 
     @property
-    def unknown_squares(self) -> Set[int]:
+    def unknown_squares(self) -> set[int]:
         """Squares holding an unidentified piece (placed with an empty hand).
 
         Returns a copy so callers cannot mutate internal state. The integration

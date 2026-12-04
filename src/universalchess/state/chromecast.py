@@ -13,7 +13,7 @@ more than one (the web UI and the board's Chromecast menu).
 """
 
 import logging
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 log = logging.getLogger(__name__)
 
@@ -49,8 +49,8 @@ class ChromecastState:
         """Initialize with no active devices."""
         # name -> {"state": int, "error": Optional[str]}. Insertion order is
         # preserved (Python dict), which keeps the web/menu lists stable.
-        self._devices: Dict[str, Dict[str, object]] = {}
-        self._observers: List[Callable[[], None]] = []
+        self._devices: dict[str, dict[str, object]] = {}
+        self._observers: list[Callable[[], None]] = []
 
     # -------------------------------------------------------------------------
     # Aggregate view (single status-bar icon + back-compat single-device API)
@@ -70,7 +70,7 @@ class ChromecastState:
         return STATE_IDLE
 
     @property
-    def device_name(self) -> Optional[str]:
+    def device_name(self) -> str | None:
         """Name of an active device (first active, by start order), or None.
 
         Back-compat single-value accessor; multi-device callers use snapshot().
@@ -81,7 +81,7 @@ class ChromecastState:
         return None
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         """First device error message, or None if no device is errored."""
         for info in self._devices.values():
             if info["state"] == STATE_ERROR and info["error"]:
@@ -118,7 +118,7 @@ class ChromecastState:
     # Per-device view
     # -------------------------------------------------------------------------
 
-    def snapshot(self) -> List[Dict[str, object]]:
+    def snapshot(self) -> list[dict[str, object]]:
         """Return an ordered list of ``{name, state, error}`` per device.
 
         ``state`` is the integer constant; the connectivity layer maps it to a
@@ -129,7 +129,7 @@ class ChromecastState:
             for name, info in self._devices.items()
         ]
 
-    def active_device_names(self) -> List[str]:
+    def active_device_names(self) -> list[str]:
         """Names of devices currently streaming/connecting/reconnecting."""
         return [name for name, info in self._devices.items() if info["state"] in _ACTIVE_STATES]
 
@@ -164,7 +164,7 @@ class ChromecastState:
     # State mutations (called by the chromecast service, per device)
     # -------------------------------------------------------------------------
 
-    def _set(self, device_name: str, state: int, error: Optional[str]) -> None:
+    def _set(self, device_name: str, state: int, error: str | None) -> None:
         self._devices[device_name] = {"state": state, "error": error}
         self._notify()
 
@@ -184,7 +184,7 @@ class ChromecastState:
         """Mark a device as errored with a short message."""
         self._set(device_name, STATE_ERROR, message)
 
-    def set_idle(self, device_name: Optional[str] = None) -> None:
+    def set_idle(self, device_name: str | None = None) -> None:
         """Stop tracking a device, or all devices when ``device_name`` is None.
 
         Removing the entry (rather than keeping a STATE_IDLE row) keeps the
@@ -205,7 +205,7 @@ class ChromecastState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChromecastState] = None
+_instance: ChromecastState | None = None
 
 
 def get_chromecast() -> ChromecastState:

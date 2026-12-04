@@ -14,7 +14,7 @@ them through registered actions.
 import os
 import signal
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.paths import CENTAUR_LAUNCH
 from universalchess.services.centaur_import.installer import (
@@ -59,7 +59,7 @@ CENTAUR_STOP_CMD = ["sudo", "-n", CENTAUR_LAUNCH, "stop"]
 _EXPECTED_EXIT_SIGNALS = frozenset({signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGKILL})
 
 
-def classify_centaur_exit(returncode: int, *, log_text: Optional[str] = None) -> tuple[str, str]:
+def classify_centaur_exit(returncode: int, *, log_text: str | None = None) -> tuple[str, str]:
     """Map a centaur process exit code to an ``(event level, message)`` pair.
 
     ``subprocess`` reports a signal death as a negative code, while a child
@@ -139,7 +139,7 @@ def return_to_universal_chess(
     exit_fn(1)
 
 
-def restart_exit_code(pending_exception: Optional[BaseException]) -> int:
+def restart_exit_code(pending_exception: BaseException | None) -> int:
     """Process exit code the final teardown should use, given the exception in flight.
 
     Universal Chess runs as a systemd unit with ``Restart=on-failure``. When the
@@ -171,7 +171,7 @@ def restart_exit_code(pending_exception: Optional[BaseException]) -> int:
 
 
 def process_exit_code(
-    pending_exception: Optional[BaseException],
+    pending_exception: BaseException | None,
     uncaught_main_loop_error: bool = False,
 ) -> int:
     """Exit status for the board process after the main loop ends.

@@ -23,8 +23,6 @@ These tests drive the real lift/place pipeline
 - The same holds while an engine move is pending (vs-engine).
 """
 
-from typing import Optional
-
 import chess
 
 from universalchess.managers.game.correction_mode import CorrectionMode
@@ -110,7 +108,7 @@ class _Game:
         self.board_module = _FakeBoard(self.physical)
         self.flashes = []
         self.correction_calls = 0
-        self.pending_move: Optional[chess.Move] = None
+        self.pending_move: chess.Move | None = None
 
         self.led = LedCallbacks(
             from_to=lambda *_a, **_k: None,
@@ -128,7 +126,7 @@ class _Game:
         self.player.set_move_callback(self._on_player_move)
 
     # -- player_manager protocol used by field_events --
-    def get_current_pending_move(self, _board: chess.Board) -> Optional[chess.Move]:
+    def get_current_pending_move(self, _board: chess.Board) -> chess.Move | None:
         return self.pending_move
 
     # -- wiring --

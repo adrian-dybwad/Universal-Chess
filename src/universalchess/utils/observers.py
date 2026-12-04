@@ -9,8 +9,7 @@ Shared by the state layer (chess_game, chess_clock) so the dispatch behaviour is
 consistent everywhere.
 """
 
-from collections.abc import Iterable
-from typing import Callable
+from collections.abc import Callable, Iterable
 
 from universalchess.board.logging import log
 

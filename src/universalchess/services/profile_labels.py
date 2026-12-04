@@ -37,7 +37,6 @@ import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
 
 __all__ = [
     "TERM_SEPARATOR",
@@ -83,10 +82,10 @@ class ProfileLabel:
 
     """
 
-    keys: Tuple[str, ...]
+    keys: tuple[str, ...]
 
 
-def rating_in_filename(value: str) -> Optional[int]:
+def rating_in_filename(value: str) -> int | None:
     """Return the rating a file name embeds, or None when it embeds none.
 
     Distinguishes the two kinds of file-backed axis an engine can expose, which
@@ -136,7 +135,7 @@ def _is_file_backed(field) -> bool:
     return field.type == "select" and field.allow_custom
 
 
-def term_for(field, value: Optional[str]) -> Optional[str]:
+def term_for(field, value: str | None) -> str | None:
     """Render one label term for ``field`` holding ``value``, or None for no term.
 
     Returns None -- contributing nothing to the label -- when the profile does not
@@ -160,9 +159,9 @@ def term_for(field, value: Optional[str]) -> Optional[str]:
     return text
 
 
-def _by_casefolded_key(items: Iterable[Tuple[str, object]]) -> Dict[str, object]:
+def _by_casefolded_key(items: Iterable[tuple[str, object]]) -> dict[str, object]:
     """Index ``items`` by casefolded key, keeping the first spelling seen."""
-    indexed: Dict[str, object] = {}
+    indexed: dict[str, object] = {}
     for key, item in items:
         folded = key.casefold()
         if folded not in indexed:
@@ -174,7 +173,7 @@ def render_terms(
     keys: Sequence[str],
     fields: Sequence,
     values: Mapping[str, str],
-) -> List[str]:
+) -> list[str]:
     """Render the label terms for ``keys``, in the order given.
 
     Keys the schema does not advertise are skipped rather than rendered raw: a
@@ -186,7 +185,7 @@ def render_terms(
     by_key = _by_casefolded_key((field.key, field) for field in fields)
     by_value = _by_casefolded_key(values.items())
 
-    terms: List[str] = []
+    terms: list[str] = []
     for key in keys:
         field = by_key.get(key.casefold())
         if field is None:
@@ -244,16 +243,16 @@ class LabelProjection:
 
     """
 
-    keys: Tuple[str, ...]
-    fields: Tuple = ()
-    fallback: Tuple[str, ...] = ()
+    keys: tuple[str, ...]
+    fields: tuple = ()
+    fallback: tuple[str, ...] = ()
 
     def label(self, values: Mapping[str, str]) -> str:
         """Return the label for a profile holding ``values``, or "" for no terms."""
         return render_label(self.keys, self.fields, values, fallback=self.fallback)
 
 
-def selectable_keys(fields: Sequence) -> Tuple[str, ...]:
+def selectable_keys(fields: Sequence) -> tuple[str, ...]:
     """Return the keys of ``fields`` that may be used as label keys.
 
     Display-only (``info``) options are excluded: they are never written to a
@@ -263,7 +262,7 @@ def selectable_keys(fields: Sequence) -> Tuple[str, ...]:
     return tuple(field.key for field in fields if field.type != "info")
 
 
-def resolve_keys(declared: Sequence[str], fields: Sequence) -> Tuple[str, ...]:
+def resolve_keys(declared: Sequence[str], fields: Sequence) -> tuple[str, ...]:
     """Resolve ``declared`` label keys against the probed ``fields``.
 
     Keys are returned in declared order, spelled as the engine advertises them
@@ -274,7 +273,7 @@ def resolve_keys(declared: Sequence[str], fields: Sequence) -> Tuple[str, ...]:
     label out of keys the engine has no values for.
     """
     allowed = _by_casefolded_key((key, key) for key in selectable_keys(fields))
-    resolved: List[str] = []
+    resolved: list[str] = []
     for key in declared:
         if not isinstance(key, str):
             continue

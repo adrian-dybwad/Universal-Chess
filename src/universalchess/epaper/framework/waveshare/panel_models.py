@@ -20,7 +20,7 @@ runs the 4-gray waveform again.
 """
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional
 
 from . import waveform_profiles as wp
 
@@ -90,11 +90,11 @@ class PanelModel:
     key: str
     label: str
     explicit: bool
-    controller: Optional[str]
+    controller: str | None
     driver_module: str
     system_model: str
-    pinned_profile: Optional[str]
-    waveform_controller: Optional[str]
+    pinned_profile: str | None
+    waveform_controller: str | None
     native_width: int
     native_height: int
     supports_partial: bool
@@ -134,7 +134,7 @@ class PanelModel:
 _GXEPD2 = "https://github.com/ZinggJM/GxEPD2"
 _GOOD_DISPLAY_F52 = "https://www.good-display.com/product/742.html"
 
-_PANELS: Tuple[PanelModel, ...] = (
+_PANELS: tuple[PanelModel, ...] = (
     PanelModel(
         key=PANEL_AUTO,
         label="Automatic (Centaur V1 / V2)",
@@ -256,7 +256,7 @@ _PANELS: Tuple[PanelModel, ...] = (
 _BY_KEY = {panel.key: panel for panel in _PANELS}
 
 
-def all_panels() -> Tuple[PanelModel, ...]:
+def all_panels() -> tuple[PanelModel, ...]:
     """Every panel choice, Automatic first."""
     return _PANELS
 
@@ -276,7 +276,7 @@ def is_known_panel(key: str) -> bool:
 
 
 def waveform_for(
-    model: PanelModel, stored_key: str, centaur_family: Optional[str]
+    model: PanelModel, stored_key: str, centaur_family: str | None
 ) -> Optional["wp.WaveformProfile"]:
     """The waveform ``model`` runs with ``stored_key`` saved; the boot and live paths share it.
 
@@ -298,7 +298,7 @@ def waveform_for(
     return wp.get_profile(model.pinned_profile, panel=model.key)
 
 
-def waveform_family(panel_key: Optional[str], controller: Optional[str]) -> Optional[str]:
+def waveform_family(panel_key: str | None, controller: str | None) -> str | None:
     """Waveform family offered for a panel reported as ``panel_key`` on ``controller``.
 
     A replacement panel's family is its own dropdown family, None when it has
@@ -326,7 +326,7 @@ class PanelDriver:
     partial_only_supported: bool = False
     partial_only: bool = False
 
-    def _adopt_panel(self, panel: Optional[PanelModel], partial_only: bool = False) -> None:
+    def _adopt_panel(self, panel: PanelModel | None, partial_only: bool = False) -> None:
         """Record ``panel`` (Automatic when None) and the Partial refresh only switch.
 
         The switch is honored only on a panel that offers it, and turns its

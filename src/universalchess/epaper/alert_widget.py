@@ -8,7 +8,8 @@ The widget also triggers LED flashing from the attacking piece to the threatened
 Uses TextWidget for all text rendering.
 """
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw
 
@@ -57,7 +58,7 @@ class AlertWidget(Widget):
         height: int,
         update_callback,
         game_state: "ChessGameState" = None,
-        led_from_to_hint_callback: Optional[Callable[[int, int, int], None]] = None,
+        led_from_to_hint_callback: Callable[[int, int, int], None] | None = None,
     ):
         """Initialize alert widget.
 

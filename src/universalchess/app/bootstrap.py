@@ -21,7 +21,6 @@ can import any application module without a panel, a controller, or a Pi.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 from universalchess.app import display_boot, startup_splash
 from universalchess.board.logging import log
@@ -38,7 +37,7 @@ class BootResult:
     """
 
     display_manager: Manager
-    splash: Optional[SplashScreen]
+    splash: SplashScreen | None
 
 
 def initialize_resources() -> None:

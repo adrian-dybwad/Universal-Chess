@@ -13,7 +13,6 @@ piece that was actually out of place.
 """
 
 from types import SimpleNamespace
-from typing import Optional
 from unittest.mock import Mock
 
 import chess
@@ -36,7 +35,7 @@ class _RemotePlayerManager:
 
     def __init__(
         self,
-        pending_move: Optional[chess.Move] = None,
+        pending_move: chess.Move | None = None,
         player_type: PlayerType = PlayerType.REMOTE,
     ):
         self._pending_move = pending_move
@@ -58,10 +57,10 @@ def _after_e4() -> chess.Board:
 def _ctx(
     chess_board: chess.Board,
     *,
-    pending_move: Optional[chess.Move] = None,
-    physical: Optional[bytearray] = None,
-    move_state: Optional[MoveState] = None,
-    correction_mode: Optional[CorrectionMode] = None,
+    pending_move: chess.Move | None = None,
+    physical: bytearray | None = None,
+    move_state: MoveState | None = None,
+    correction_mode: CorrectionMode | None = None,
     player_type: PlayerType = PlayerType.REMOTE,
     execute_pending_move_fn=None,
 ):

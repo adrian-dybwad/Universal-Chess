@@ -30,9 +30,8 @@ import logging
 import math
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 log = logging.getLogger(__name__)
 
@@ -96,8 +95,8 @@ class TimeStatus:
     """
 
     epoch_seconds: float
-    ntp_enabled: Optional[bool]
-    ntp_synchronised: Optional[bool]
+    ntp_enabled: bool | None
+    ntp_synchronised: bool | None
 
 
 def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.CompletedProcess":
@@ -112,7 +111,7 @@ def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.Complete
     )
 
 
-def _parse_yes_no(value: str) -> Optional[bool]:
+def _parse_yes_no(value: str) -> bool | None:
     """Map systemd's ``yes``/``no`` to a bool, or None for anything else."""
     normalised = value.strip().lower()
     if normalised == "yes":
@@ -122,7 +121,7 @@ def _parse_yes_no(value: str) -> Optional[bool]:
     return None
 
 
-def _read_ntp_properties(run: CommandRunner) -> tuple[Optional[bool], Optional[bool]]:
+def _read_ntp_properties(run: CommandRunner) -> tuple[bool | None, bool | None]:
     """Return (enabled, synchronised) from ``timedatectl show``, None where unknown.
 
     Properties are matched by name rather than by position: ``timedatectl show``
@@ -161,7 +160,7 @@ def _read_ntp_properties(run: CommandRunner) -> tuple[Optional[bool], Optional[b
 # before the first read. Guarded by nothing: the value is replaced by a single
 # tuple assignment, so a concurrent reader sees either the old reading or the new
 # one, and the worst a race costs is a duplicate timedatectl call.
-_cached_flags: Optional[tuple[float, Optional[bool], Optional[bool]]] = None
+_cached_flags: tuple[float, bool | None, bool | None] | None = None
 
 
 def invalidate_status_cache() -> None:
@@ -172,7 +171,7 @@ def invalidate_status_cache() -> None:
 
 def _ntp_properties(
     run: CommandRunner, monotonic: Callable[[], float], use_cache: bool
-) -> tuple[Optional[bool], Optional[bool]]:
+) -> tuple[bool | None, bool | None]:
     """Return the sync flags, from the cache when one is current.
 
     An unknown result is cached like any other: a host without ``timedatectl``
@@ -228,7 +227,7 @@ def set_ntp_enabled(
 def set_clock(
     epoch_seconds: float,
     *,
-    ntp_enabled: Optional[bool],
+    ntp_enabled: bool | None,
     helper_path: str = HELPER_PATH,
     run: CommandRunner = _default_runner,
 ) -> bool:

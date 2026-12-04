@@ -29,7 +29,6 @@ import contextlib
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 try:
     from bleak import BleakClient, BleakScanner
@@ -117,16 +116,16 @@ class DeviceAnalysis:
     rssi: int
 
     # Advertisement data
-    local_name: Optional[str] = None
+    local_name: str | None = None
     manufacturer_data: dict = field(default_factory=dict)
     service_uuids: list = field(default_factory=list)
     service_data: dict = field(default_factory=dict)
-    tx_power: Optional[int] = None
+    tx_power: int | None = None
 
     # Connection results
     connected: bool = False
-    connection_error: Optional[str] = None
-    mtu_size: Optional[int] = None
+    connection_error: str | None = None
+    mtu_size: int | None = None
 
     # Services discovered
     services: list = field(default_factory=list)
@@ -137,13 +136,13 @@ class DeviceAnalysis:
     has_op_rx_characteristic: bool = False
 
     # Protocol responses
-    fen_response: Optional[bytes] = None
-    battery_response: Optional[bytes] = None
+    fen_response: bytes | None = None
+    battery_response: bytes | None = None
     protocol_errors: list = field(default_factory=list)
 
     # Timing
-    scan_time: Optional[datetime] = None
-    connect_time: Optional[float] = None
+    scan_time: datetime | None = None
+    connect_time: float | None = None
 
     def to_dict(self) -> dict:
         """Convert analysis to dictionary for comparison."""

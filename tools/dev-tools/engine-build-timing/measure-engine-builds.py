@@ -28,7 +28,6 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Optional
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
@@ -57,7 +56,7 @@ _SSH_OPTS = [
 ]
 
 
-def ssh(host: str, command: str, timeout: Optional[float] = 60.0) -> subprocess.CompletedProcess:
+def ssh(host: str, command: str, timeout: float | None = 60.0) -> subprocess.CompletedProcess:
     """Run a command on the board and return the completed process."""
     return subprocess.run(  # noqa: S603  # nosec B603 B607  # developer-supplied ssh target from a local dev tool, never a request path; ssh comes from PATH like the repo's other board scripts
         ["ssh", *_SSH_OPTS, host, command],  # noqa: S607
@@ -199,7 +198,7 @@ def start_build(host: str, engine_name: str, with_build_memory: bool = True) -> 
         raise SystemExit(f"could not start the build on {host}: {proc.stderr.strip()}")
 
 
-def read_progress(host: str, engine_name: str) -> Optional[Dict[str, object]]:
+def read_progress(host: str, engine_name: str) -> dict[str, object] | None:
     """Latest progress document for ``engine_name``, or None if not readable yet."""
     path = f"{_REMOTE_WORKDIR}/{engine_name}/progress.json"
     proc = ssh(host, f"cat {shlex.quote(path)} 2>/dev/null")
@@ -211,7 +210,7 @@ def read_progress(host: str, engine_name: str) -> Optional[Dict[str, object]]:
         return None
 
 
-def read_result(host: str, engine_name: str) -> Optional[Dict[str, object]]:
+def read_result(host: str, engine_name: str) -> dict[str, object] | None:
     """Final result document for ``engine_name``, or None while still building."""
     path = f"{_REMOTE_WORKDIR}/{engine_name}/result.json"
     proc = ssh(host, f"cat {shlex.quote(path)} 2>/dev/null")
@@ -223,7 +222,7 @@ def read_result(host: str, engine_name: str) -> Optional[Dict[str, object]]:
         return None
 
 
-def _format_duration(seconds: Optional[float]) -> str:
+def _format_duration(seconds: float | None) -> str:
     if seconds is None:
         return "?"
     seconds = int(seconds)
@@ -232,7 +231,7 @@ def _format_duration(seconds: Optional[float]) -> str:
     return f"{seconds // 60}m{seconds % 60:02d}s"
 
 
-def _progress_line(progress: Dict[str, object]) -> str:
+def _progress_line(progress: dict[str, object]) -> str:
     """One-line live status, including the ETA when the timer can justify one."""
     elapsed = _format_duration(progress.get("elapsed_seconds"))
     done = progress.get("units_finished")
@@ -253,7 +252,7 @@ def _progress_line(progress: Dict[str, object]) -> str:
     )
 
 
-def watch(host: str, engine_name: str, poll_seconds: float) -> Optional[Dict[str, object]]:
+def watch(host: str, engine_name: str, poll_seconds: float) -> dict[str, object] | None:
     """Print live progress until the build finishes; return its result document."""
     print(f"watching {engine_name} on {host} (Ctrl-C stops watching, not the build)")
     silent_polls = 0
@@ -285,7 +284,7 @@ def watch(host: str, engine_name: str, poll_seconds: float) -> Optional[Dict[str
         time.sleep(poll_seconds)
 
 
-def save_result(host: str, result: Dict[str, object]) -> Path:
+def save_result(host: str, result: dict[str, object]) -> Path:
     """Store a result document locally, keyed by board and engine."""
     _LOCAL_RESULTS.mkdir(parents=True, exist_ok=True)
     safe_host = host.replace("@", "_at_").replace(":", "_")
@@ -294,7 +293,7 @@ def save_result(host: str, result: Dict[str, object]) -> Path:
     return path
 
 
-def source_built_engines(arch: str) -> List[str]:
+def source_built_engines(arch: str) -> list[str]:
     """Catalog engines that compile on ``arch``, cheapest estimate first.
 
     Ordered by the existing estimate so a run on a slow board produces several
@@ -308,7 +307,7 @@ def source_built_engines(arch: str) -> List[str]:
     return sorted(names, key=lambda name: ENGINES[name].estimated_install_minutes)
 
 
-def report(results: Sequence[Dict[str, object]]) -> None:
+def report(results: Sequence[dict[str, object]]) -> None:
     """Print measured versus catalogued figures, and the headroom each implies."""
     if not results:
         return
@@ -335,7 +334,7 @@ def report(results: Sequence[Dict[str, object]]) -> None:
         )
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

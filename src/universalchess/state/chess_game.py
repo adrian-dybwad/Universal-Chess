@@ -11,7 +11,7 @@ state.alerts policy) to keep imports fast for widgets.
 """
 
 import time
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
 import chess
 
@@ -44,8 +44,8 @@ class ChessGameState:
         self._start_fen: str = chess.STARTING_FEN
         self._chess960: bool = False
         self._board = chess.Board()
-        self._result: Optional[str] = None  # '1-0', '0-1', '1/2-1/2'
-        self._termination: Optional[str] = None  # 'checkmate', 'stalemate', 'resignation', etc.
+        self._result: str | None = None  # '1-0', '0-1', '1/2-1/2'
+        self._termination: str | None = None  # 'checkmate', 'stalemate', 'resignation', etc.
         # Which warnings to raise. Defaults to all enabled so a state built before
         # settings are loaded behaves as the board always has; main.py applies the
         # persisted preferences on settings load and on hot reload.
@@ -68,26 +68,26 @@ class ChessGameState:
         # source is injectable so tests can advance time exactly, matching
         # ChessClockState._now_fn.
         self._now_monotonic: Callable[[], float] = time.monotonic
-        self._move_timing_anchor: Optional[float] = None
-        self._move_durations_ms: List[Optional[int]] = []
+        self._move_timing_anchor: float | None = None
+        self._move_durations_ms: list[int | None] = []
 
         # Observer callbacks
-        self._on_position_change: List[Callable[[], None]] = []
-        self._on_game_over: List[Callable[[str, str], None]] = []  # (result, termination)
-        self._on_check: List[
+        self._on_position_change: list[Callable[[], None]] = []
+        self._on_game_over: list[Callable[[str, str], None]] = []  # (result, termination)
+        self._on_check: list[
             Callable[[bool, int, int], None]
         ] = []  # (is_black_in_check, attacker_sq, king_sq)
-        self._on_queen_threat: List[
+        self._on_queen_threat: list[
             Callable[[bool, int, int], None]
         ] = []  # (is_black_threatened, attacker_sq, queen_sq)
-        self._on_alert_clear: List[Callable[[], None]] = []
+        self._on_alert_clear: list[Callable[[], None]] = []
 
     # -------------------------------------------------------------------------
     # Properties (read-only access to state)
     # -------------------------------------------------------------------------
 
     @property
-    def move_durations_ms(self) -> Tuple[Optional[int], ...]:
+    def move_durations_ms(self) -> tuple[int | None, ...]:
         """Elapsed milliseconds per move, aligned with ``move_stack``.
 
         An entry is None when that move was not timed. Returned as a tuple so a
@@ -96,7 +96,7 @@ class ChessGameState:
         return tuple(self._move_durations_ms)
 
     @property
-    def last_move_duration_ms(self) -> Optional[int]:
+    def last_move_duration_ms(self) -> int | None:
         """Milliseconds the most recent move took, or None if untimed/no moves."""
         return self._move_durations_ms[-1] if self._move_durations_ms else None
 
@@ -134,7 +134,7 @@ class ChessGameState:
         """
         return self._start_fen
 
-    def history_positions(self) -> List[dict]:
+    def history_positions(self) -> list[dict]:
         """Return authoritative per-ply positions for the whole game so far.
 
         Each entry is ``{"fen", "san", "uci"}``: the first is the starting
@@ -150,7 +150,7 @@ class ChessGameState:
         keeps navigation correct for both variants.
         """
         root = chess.Board(self._start_fen, chess960=self._chess960)
-        positions: List[dict] = [{"fen": root.fen(), "san": None, "uci": None}]
+        positions: list[dict] = [{"fen": root.fen(), "san": None, "uci": None}]
         node = root
         for move in self._board.move_stack:
             san = node.san(move)
@@ -184,7 +184,7 @@ class ChessGameState:
         return self._board.legal_moves
 
     @property
-    def move_stack(self) -> List[chess.Move]:
+    def move_stack(self) -> list[chess.Move]:
         """List of moves made in this game."""
         return list(self._board.move_stack)
 
@@ -204,7 +204,7 @@ class ChessGameState:
         return self._board.is_game_over() or self._result is not None
 
     @property
-    def result(self) -> Optional[str]:
+    def result(self) -> str | None:
         """Game result ('1-0', '0-1', '1/2-1/2') or None if ongoing."""
         if self._result is not None:
             return self._result
@@ -214,7 +214,7 @@ class ChessGameState:
         return None
 
     @property
-    def termination(self) -> Optional[str]:
+    def termination(self) -> str | None:
         """How the game ended ('checkmate', 'stalemate', 'resignation', etc.)."""
         if self._termination is not None:
             return self._termination
@@ -227,7 +227,7 @@ class ChessGameState:
     # Board queries (pure computations on current state)
     # -------------------------------------------------------------------------
 
-    def get_legal_destinations(self, source_square: int) -> List[int]:
+    def get_legal_destinations(self, source_square: int) -> list[int]:
         """Get legal destination squares for a piece at the given square.
 
         Returns all squares where the piece can legally move, including
@@ -262,7 +262,7 @@ class ChessGameState:
             state[square] = 1 if piece is not None else 0
         return state
 
-    def get_check_info(self) -> Optional[tuple]:
+    def get_check_info(self) -> tuple | None:
         """Get information about check state.
 
         Raw position query: reports the check regardless of alert preferences
@@ -279,7 +279,7 @@ class ChessGameState:
             return None
         return (check.is_black_threatened, check.attacker_square, check.target_square)
 
-    def get_queen_threat_info(self) -> Optional[tuple]:
+    def get_queen_threat_info(self) -> tuple | None:
         """Get information about queen threat state.
 
         Raw position query: reports an attacked own queen even when the player has
@@ -326,7 +326,7 @@ class ChessGameState:
         """
         self._alert_preferences = preferences
 
-    def current_alert(self) -> Optional[alerts.Alert]:
+    def current_alert(self) -> alerts.Alert | None:
         """The warning this position raises under the active preferences.
 
         The single source every surface reads, so the e-paper text, the LED flash,
@@ -679,7 +679,7 @@ class ChessGameState:
         self.push_move(move)
         return move
 
-    def pop_move(self) -> Optional[chess.Move]:
+    def pop_move(self) -> chess.Move | None:
         """Pop the last move (takeback).
 
         Returns:
@@ -834,7 +834,7 @@ class ChessGameState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChessGameState] = None
+_instance: ChessGameState | None = None
 
 
 def get_chess_game() -> ChessGameState:

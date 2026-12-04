@@ -5,7 +5,7 @@ kept out of hardware/UI modules.
 """
 
 import os
-from typing import Callable
+from collections.abc import Callable
 
 # The exact commands issued through sudo. Named here rather than inlined so the
 # package's sudoers grant (postinst, /etc/sudoers.d/universal-chess-power) is

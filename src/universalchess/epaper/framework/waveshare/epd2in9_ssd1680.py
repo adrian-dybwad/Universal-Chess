@@ -38,7 +38,6 @@ init()-returns-(-1) contract holds for both drivers.
 
 import logging
 import time
-from typing import Optional
 
 from . import epd2in9d, epdconfig
 from .epd2in9d import EPDTimeoutError, RefreshInterrupted, mask_bw_with_red
@@ -120,7 +119,7 @@ class EPD(PanelDriver):
         self,
         profile: WaveformProfile = None,
         three_color: bool = False,
-        panel: Optional[PanelModel] = None,
+        panel: PanelModel | None = None,
     ):
         self._adopt_panel(panel)
         self.reset_pin = epdconfig.RST_PIN

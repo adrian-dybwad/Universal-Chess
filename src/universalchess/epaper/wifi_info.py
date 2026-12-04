@@ -9,7 +9,7 @@ Supports subscribing to WiFi status changes via callbacks.
 import os
 import subprocess  # nosec B404  # trusted, fixed-arg network tool invocations below
 import threading
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from universalchess.connectivity import radio as wifi_radio
 from universalchess.i18n import t
@@ -24,11 +24,11 @@ except ImportError:
 
 
 # Module-level subscription system
-_subscribers: List[Callable[[dict], None]] = []
-_monitor_thread: Optional[threading.Thread] = None
+_subscribers: list[Callable[[dict], None]] = []
+_monitor_thread: threading.Thread | None = None
 _monitor_running = False
 _monitor_stop_event = threading.Event()
-_last_status: Optional[dict] = None
+_last_status: dict | None = None
 _hook_notification_file = "/var/run/dgtcm-wifi-hook-notify"
 _last_hook_mtime = 0.0
 
@@ -233,7 +233,7 @@ def disable_wifi() -> bool:
     return _wifi_admin("disable")
 
 
-def _status_changed(old: Optional[dict], new: dict) -> bool:
+def _status_changed(old: dict | None, new: dict) -> bool:
     """Check if WiFi status has meaningfully changed.
 
     Compares key fields to determine if subscribers should be notified.
@@ -397,7 +397,7 @@ def unsubscribe(callback: Callable[[dict], None]) -> None:
         log.debug("[WiFi] Monitor thread stopped (no subscribers)")
 
 
-def get_last_status() -> Optional[dict]:
+def get_last_status() -> dict | None:
     """Get the last cached WiFi status.
 
     Returns the most recent status from the monitor thread,

@@ -11,8 +11,6 @@ readout and the network rows so thresholds live in one place) and the
 scan-results -> rows builder (so row construction is tested, not buried inline).
 """
 
-from typing import List
-
 from universalchess.i18n import t
 from universalchess.menus.engine import MenuRow
 
@@ -47,7 +45,7 @@ def wifi_status_icon(status: dict) -> str:
     return wifi_signal_icon(status.get("signal", 0))
 
 
-def wifi_network_rows(networks: list) -> List[MenuRow]:
+def wifi_network_rows(networks: list) -> list[MenuRow]:
     """Build engine rows for scanned WiFi networks (the ``wifi_networks`` provider).
 
     Pure transform from scan results to platform-neutral rows: one selectable row
@@ -70,7 +68,7 @@ def wifi_network_rows(networks: list) -> List[MenuRow]:
                 selectable=False,
             )
         ]
-    rows: List[MenuRow] = []
+    rows: list[MenuRow] = []
     for net in networks[:10]:
         ssid = net["ssid"]
         label = ssid[:18] if len(ssid) > 18 else ssid

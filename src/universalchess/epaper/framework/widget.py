@@ -1,6 +1,7 @@
 """Base widget class for ePaper display."""
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Optional
 
 from PIL import Image, ImageChops
 
@@ -110,7 +111,7 @@ class Widget:
         self.height = height
         self.visible = True  # Whether the widget should be rendered by the Manager
         self._background_shade = max(0, min(16, background_shade))
-        self._cached_sprite: Optional[Image.Image] = None  # Cached rendered image for fast blit
+        self._cached_sprite: Image.Image | None = None  # Cached rendered image for fast blit
         # Bumped by invalidate_cache. A render that is already in progress must
         # not store its sprite when this changes underneath it: resume replays
         # the next ply while the panel is still drawing the previous one, and
@@ -119,8 +120,8 @@ class Widget:
         # Cached RED overlay sprite for three-color mode. Mirrors _cached_sprite
         # but holds the widget's red mask (0 = red, 255 = not red). Only built for
         # widgets that override render_red(); None means "no red contribution".
-        self._cached_red_sprite: Optional[Image.Image] = None
-        self._scheduler: Optional[Scheduler] = None
+        self._cached_red_sprite: Image.Image | None = None
+        self._scheduler: Scheduler | None = None
         self._update_callback: Callable[[bool], object] = update_callback
         log.debug(
             f"Widget.__init__(): Created {self.__class__.__name__} instance id={id(self)} at ({x}, {y}) size {width}x{height}"

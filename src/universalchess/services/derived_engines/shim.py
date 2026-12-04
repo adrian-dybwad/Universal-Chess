@@ -15,7 +15,6 @@
 
 import os
 from pathlib import Path
-from typing import Union
 
 from universalchess.paths import BASE_DIR
 
@@ -53,7 +52,7 @@ def render_launcher(
 
 
 def install_shim(
-    engines_dir: Union[str, Path],
+    engines_dir: str | Path,
     name: str,
     policy: str,
     *,

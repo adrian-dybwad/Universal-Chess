@@ -25,7 +25,6 @@ neither the renderer nor the coach is ever handed a locale it cannot honour.
 """
 
 import logging
-from typing import Dict, List
 
 from universalchess.board.settings import Settings
 
@@ -65,7 +64,7 @@ SUPPORTED = {
 # Display labels for the selector, in presentation order. Written as endonyms (in
 # the language they name) so a speaker recognises their own language regardless of
 # the currently-active UI locale.
-_LABELS: Dict[str, str] = {
+_LABELS: dict[str, str] = {
     "en": "English",
     "es": "Español",
     "zh": "中文",
@@ -81,7 +80,7 @@ _LABELS: Dict[str, str] = {
     "it": "Italiano",
     "tr": "Türkçe",
 }
-_ORDER: List[str] = [
+_ORDER: list[str] = [
     "en",
     "es",
     "zh",
@@ -102,7 +101,7 @@ _ORDER: List[str] = [
 # ("Write your entire response in <name>"). English by design (the model reads the
 # instruction reliably in English and the coach's guardrail prompt compares
 # against the English name "English" to decide whether to add the directive).
-_COACH_NAMES: Dict[str, str] = {
+_COACH_NAMES: dict[str, str] = {
     "en": "English",
     "es": "Spanish",
     "zh": "Chinese",
@@ -120,7 +119,7 @@ _COACH_NAMES: Dict[str, str] = {
 }
 
 
-def list_languages() -> List[dict]:
+def list_languages() -> list[dict]:
     """Return the supported locales as ``{"value", "label"}`` option entries.
 
     The board menu and the web Settings selector render from this one source so

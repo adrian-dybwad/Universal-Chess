@@ -37,7 +37,6 @@ HTTP call is owned by the caller (injectable), matching the coach service design
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
 
 # Setting-field kinds understood by both UIs. "secret" is a masked API key,
 # "model" is a select backed by the live/fallback model list, "model_text" is a
@@ -126,7 +125,7 @@ class Agent:
     #: Model id used when the configured model is empty.
     default_model: str = ""
     #: Curated fallback model ids (best-first) for when the live list is absent.
-    fallback_models: Tuple[str, ...] = ()
+    fallback_models: tuple[str, ...] = ()
     #: True when the agent needs a base URL (no fixed endpoint of its own).
     requires_base_url: bool = False
     #: The kind of the model field: a select (:data:`FIELD_MODEL`) for agents whose
@@ -150,7 +149,7 @@ class Agent:
             return False
         return True
 
-    def settings_schema(self) -> List[AgentSettingField]:
+    def settings_schema(self) -> list[AgentSettingField]:
         """Return the configurable fields for this agent, in display order.
 
         Every agent exposes an API key and a model; agents that require a base URL
@@ -175,7 +174,7 @@ class Agent:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int,
-    ) -> Tuple[str, dict, dict]:
+    ) -> tuple[str, dict, dict]:
         """Build ``(url, headers, json_body)`` for a single chat completion."""
         raise NotImplementedError
 
@@ -183,11 +182,11 @@ class Agent:
         """Extract the completion text from the response, or raise AgentError."""
         raise NotImplementedError
 
-    def build_models_request(self, config: AgentConfig) -> Tuple[str, dict]:
+    def build_models_request(self, config: AgentConfig) -> tuple[str, dict]:
         """Build ``(url, headers)`` for the list-models endpoint."""
         raise NotImplementedError
 
-    def parse_models_response(self, data: dict) -> List[str]:
+    def parse_models_response(self, data: dict) -> list[str]:
         """Extract model ids from a list-models response, or raise AgentError.
 
         Both OpenAI-compatible and Anthropic list endpoints return
@@ -202,7 +201,7 @@ class Agent:
             raise AgentError("No models returned")
         return ids
 
-    def filter_models(self, model_ids: List[str]) -> List[str]:
+    def filter_models(self, model_ids: list[str]) -> list[str]:
         """Return the model ids usable for a chat completion, sorted for display.
 
         The default keeps all ids (sorted); OpenAI-compatible agents override this
@@ -210,7 +209,7 @@ class Agent:
         """
         return sorted(model_ids)
 
-    def get_info(self) -> Dict[str, object]:
+    def get_info(self) -> dict[str, object]:
         """Return display/config metadata for the selectable/configurable list."""
         return {
             "id": self.id,

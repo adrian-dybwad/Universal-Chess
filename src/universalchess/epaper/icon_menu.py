@@ -5,8 +5,8 @@ Supports callbacks for selection and external key event routing.
 """
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Optional
 
 from PIL import Image
 
@@ -88,7 +88,7 @@ class IconMenuEntry:
     selectable: bool = True
     # Help tip shown by the e-paper help dialog when this entry is focused and
     # the HELP key is pressed. Sourced from the menu catalog; None when no tip.
-    help: Optional[str] = None
+    help: str | None = None
     height_ratio: float = 1.0
     max_height: int = None
     icon_size: int = None
@@ -98,11 +98,11 @@ class IconMenuEntry:
     border_width: int = 2
     description: str = None
     description_font_size: int = 11
-    icon_image: Optional[Image.Image] = None
-    icon_mask: Optional[Image.Image] = None
-    trailing_icon_name: Optional[str] = None
+    icon_image: Image.Image | None = None
+    icon_mask: Image.Image | None = None
+    trailing_icon_name: str | None = None
     scale_with_text_size: bool = True
-    row: Optional[str] = None
+    row: str | None = None
 
 
 class IconMenuWidget(Widget):
@@ -140,11 +140,11 @@ class IconMenuWidget(Widget):
         width: int,
         height: int,
         update_callback,
-        entries: List[IconMenuEntry],
+        entries: list[IconMenuEntry],
         selected_index: int = 0,
-        on_select: Optional[Callable[[str], None]] = None,
-        on_back: Optional[Callable[[], None]] = None,
-        on_index_change: Optional[Callable[[int], None]] = None,
+        on_select: Callable[[str], None] | None = None,
+        on_back: Callable[[], None] | None = None,
+        on_index_change: Callable[[int], None] | None = None,
         button_height: int = 70,
         button_margin: int = 4,
         background_shade: int = 2,
@@ -207,15 +207,15 @@ class IconMenuWidget(Widget):
         # Scrolling state
         self.scroll_offset = 0  # Index of first visible entry
         self._visible_count = 0  # Number of visual rows that fit on screen
-        self._visible_entry_indices: List[int] = []
+        self._visible_entry_indices: list[int] = []
 
         # Selection event handling for blocking mode
         self._selection_event = threading.Event()
-        self._selection_result: Optional[str] = None
+        self._selection_result: str | None = None
         self._active = False
 
         # Create button widgets for visible entries
-        self._buttons: List[IconButtonWidget] = []
+        self._buttons: list[IconButtonWidget] = []
         self._calculate_visible_count()
 
         # Adjust scroll_offset so selected item is visible before creating buttons
@@ -235,13 +235,13 @@ class IconMenuWidget(Widget):
         """Handle update requests from child widgets by forwarding to parent callback."""
         return self._update_callback(full, immediate)
 
-    def _visual_rows(self) -> List[List[int]]:
+    def _visual_rows(self) -> list[list[int]]:
         """Group consecutive entries that share a ``row`` id into visual lines.
 
         An entry with ``row`` None is a full-width band. Consecutive entries with
         the same non-empty ``row`` share one line (half-width columns).
         """
-        rows: List[List[int]] = []
+        rows: list[list[int]] = []
         index = 0
         while index < len(self.entries):
             row_id = self.entries[index].row
@@ -264,7 +264,7 @@ class IconMenuWidget(Widget):
                 return row_index
         return 0
 
-    def _row_height_ratio(self, indices: List[int]) -> float:
+    def _row_height_ratio(self, indices: list[int]) -> float:
         """Height weight of a visual row: the max of its members, not the sum.
 
         Sharing a line must not consume two stacked units or PLAY shrinks and
@@ -522,7 +522,7 @@ class IconMenuWidget(Widget):
 
         self.invalidate_and_update(immediate=True)
 
-    def get_selected_key(self) -> Optional[str]:
+    def get_selected_key(self) -> str | None:
         """Get the key of the currently selected entry.
 
         Returns:
@@ -533,7 +533,7 @@ class IconMenuWidget(Widget):
             return self.entries[self.selected_index].key
         return None
 
-    def get_selected_help(self) -> Optional[str]:
+    def get_selected_help(self) -> str | None:
         """Get the help tip of the currently focused entry.
 
         Returns the focused entry's ``help`` text (from the catalog), or None if
@@ -711,7 +711,7 @@ class IconMenuWidget(Widget):
         super().stop()
 
 
-def create_icon_menu_entries(entries_config: List[dict]) -> List[IconMenuEntry]:
+def create_icon_menu_entries(entries_config: list[dict]) -> list[IconMenuEntry]:
     """Helper to create IconMenuEntry list from config dictionaries.
 
     Args:

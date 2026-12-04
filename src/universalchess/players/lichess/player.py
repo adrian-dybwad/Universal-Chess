@@ -11,9 +11,9 @@
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Callable, Optional, Tuple
 
 import chess
 
@@ -247,7 +247,7 @@ class LichessPlayer(Player):
     - Piece events validate execution and submit
     """
 
-    def __init__(self, config: Optional[LichessPlayerConfig] = None):
+    def __init__(self, config: LichessPlayerConfig | None = None):
         """Initialize the Lichess player.
 
         Args:
@@ -268,7 +268,7 @@ class LichessPlayer(Player):
         self._host_id: str = ""
 
         # Game state
-        self._game_id: Optional[str] = None
+        self._game_id: str | None = None
         # The only game id that may be attached, when the start named one game
         # (an outgoing challenge waiting to be accepted). Empty lets a seek take
         # or a resume attach whatever game the account is playing.
@@ -280,8 +280,8 @@ class LichessPlayer(Player):
         self._preexisting_game_ids: set = set()
         # Board API ``speed`` from gameFull / gameStart / nowPlaying. Used to
         # leave correspondence without abort or resign.
-        self._speed: Optional[str] = None
-        self._player_is_white: Optional[bool] = None  # Is the LOCAL human white?
+        self._speed: str | None = None
+        self._player_is_white: bool | None = None  # Is the LOCAL human white?
         self._current_turn_is_white: bool = True
 
         # Player info
@@ -307,33 +307,33 @@ class LichessPlayer(Player):
         # and whose echo has not arrived. Only that ply is an echo: the same
         # account can move from lichess.org or the app, and colour alone
         # cannot tell those plies from this board's.
-        self._sent_move: Optional[Tuple[int, str]] = None
+        self._sent_move: tuple[int, str] | None = None
 
         # Pending move from server (for validation)
-        self._pending_move: Optional[chess.Move] = None
+        self._pending_move: chess.Move | None = None
 
         # Threading
         self._should_stop = threading.Event()
-        self._stream_thread: Optional[threading.Thread] = None
-        self._seek_thread: Optional[threading.Thread] = None
-        self._event_thread: Optional[threading.Thread] = None
-        self._match_thread: Optional[threading.Thread] = None
+        self._stream_thread: threading.Thread | None = None
+        self._seek_thread: threading.Thread | None = None
+        self._event_thread: threading.Thread | None = None
+        self._match_thread: threading.Thread | None = None
         self._state_lock = threading.Lock()
 
         # Callbacks for game events
-        self._on_game_connected: Optional[Callable] = None
-        self._clock_callback: Optional[Callable[..., None]] = None
-        self._game_info_callback: Optional[Callable[[str, str, str, str], None]] = None
-        self._game_over_callback: Optional[Callable[[str, str, Optional[str]], None]] = None
-        self._takeback_offer_callback: Optional[Callable[[Callable, Callable], None]] = None
-        self._draw_offer_callback: Optional[Callable[[Callable, Callable], None]] = None
+        self._on_game_connected: Callable | None = None
+        self._clock_callback: Callable[..., None] | None = None
+        self._game_info_callback: Callable[[str, str, str, str], None] | None = None
+        self._game_over_callback: Callable[[str, str, str | None], None] | None = None
+        self._takeback_offer_callback: Callable[[Callable, Callable], None] | None = None
+        self._draw_offer_callback: Callable[[Callable, Callable], None] | None = None
         self._challenge_offer_callback = None
         self._challenge_prompt_lock = threading.Lock()
         self._challenge_prompt_open = False
         self._remote_takeback_callback = None
         self._history_catch_up_callback = None
-        self._info_message_callback: Optional[Callable[[str], None]] = None
-        self._confirm_move_callback: Optional[Callable[[chess.Move, int], bool]] = None
+        self._info_message_callback: Callable[[str], None] | None = None
+        self._confirm_move_callback: Callable[[chess.Move, int], bool] | None = None
 
     @property
     def player_type(self) -> PlayerType:
@@ -346,12 +346,12 @@ class LichessPlayer(Player):
         return True
 
     @property
-    def pending_move(self) -> Optional[chess.Move]:
+    def pending_move(self) -> chess.Move | None:
         """The move from Lichess server waiting to be executed on the board."""
         return self._pending_move
 
     @property
-    def game_id(self) -> Optional[str]:
+    def game_id(self) -> str | None:
         """Current Lichess game ID."""
         return self._game_id
 
@@ -390,8 +390,8 @@ class LichessPlayer(Player):
     def bind_remote_session(
         self,
         *,
-        clock_callback: Optional[Callable[..., None]] = None,
-        game_info_callback: Optional[Callable[[str, str, str, str], None]] = None,
+        clock_callback: Callable[..., None] | None = None,
+        game_info_callback: Callable[[str, str, str, str], None] | None = None,
         time_control_callback=None,
     ) -> None:
         """Wire ProtocolManager time-control, remaining, and name updates."""
@@ -402,7 +402,7 @@ class LichessPlayer(Player):
         if time_control_callback is not None:
             self._time_control_callback = time_control_callback
 
-    def set_game_over_callback(self, callback: Callable[[str, str, Optional[str]], None]) -> None:
+    def set_game_over_callback(self, callback: Callable[[str, str, str | None], None]) -> None:
         """Set callback for game over (result, termination_type, winner).
 
         Args:
@@ -910,7 +910,7 @@ class LichessPlayer(Player):
             log.error(f"[LichessPlayer] Failed to decline takeback: {e}")
 
     @property
-    def player_is_white(self) -> Optional[bool]:
+    def player_is_white(self) -> bool | None:
         """Whether the local Lichess account sits White, once the stream has said.
 
         None until ``_extract_player_info`` runs. Used to remap Human/Lichess

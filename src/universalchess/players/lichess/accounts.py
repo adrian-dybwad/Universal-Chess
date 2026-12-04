@@ -8,8 +8,6 @@ Identity is resolved against the credential's host (the token is fetched from
 that server). Org Alice and .dev Alice are two rows.
 """
 
-from typing import Dict, List, Optional, Tuple
-
 from universalchess.board.settings import Settings
 from universalchess.i18n import t
 from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
@@ -81,7 +79,7 @@ def lichess_account_picker_choices(
     chosen_account_id: str,
     *,
     config=None,
-) -> List[Tuple[str, str, bool]]:
+) -> list[tuple[str, str, bool]]:
     """Rows for the lobby's account picker: Default plus every credential.
 
     Each item is ``(key, label, selected)``, where Default uses key ``""`` and
@@ -89,20 +87,20 @@ def lichess_account_picker_choices(
     account, so there is no second slot whose account has to be held back.
     """
     chosen = chosen_account_id or ""
-    rows: List[Tuple[str, str, bool]] = [("", t("accounts.default_account"), chosen == "")]
+    rows: list[tuple[str, str, bool]] = [("", t("accounts.default_account"), chosen == "")]
     for account in list_lichess_credentials(config=config):
         rows.append((account.id, label_of(account), chosen == account.id))
     return rows
 
 
-def lichess_play_account_choices(settings, *, config=None) -> List[Tuple[str, str, bool]]:
+def lichess_play_account_choices(settings, *, config=None) -> list[tuple[str, str, bool]]:
     """Account picker rows for the lobby, marking the account it plays as."""
     from .match import lichess_account_id
 
     return lichess_account_picker_choices(lichess_account_id(settings), config=config)
 
 
-def list_lichess_credentials(*, config=None) -> List[Account]:
+def list_lichess_credentials(*, config=None) -> list[Account]:
     """Lichess credentials, org first then other hosts, then username."""
     host_order = {host.id: index for index, host in enumerate(LICHESS_HOSTS)}
 
@@ -113,13 +111,13 @@ def list_lichess_credentials(*, config=None) -> List[Account]:
     return sorted(list_accounts(ACCOUNT_TYPE_LICHESS, config=config), key=sort_key)
 
 
-def default_lichess_credential(*, config=None) -> Optional[Account]:
+def default_lichess_credential(*, config=None) -> Account | None:
     """First credential in :func:`list_lichess_credentials` order (org before dev)."""
     accounts = list_lichess_credentials(config=config)
     return accounts[0] if accounts else None
 
 
-def get_lichess_credential(account_id: str, *, config=None) -> Optional[Account]:
+def get_lichess_credential(account_id: str, *, config=None) -> Account | None:
     """Find a credential by player-slot id.
 
     Accepts canonical ``org:alice`` and an unprefixed ``alice`` that uniquely
@@ -154,9 +152,9 @@ def get_lichess_credential(account_id: str, *, config=None) -> Optional[Account]
 
 
 def add_lichess_credential(
-    fields: Dict[str, str],
+    fields: dict[str, str],
     *,
-    resolver: Optional[Resolver],
+    resolver: Resolver | None,
     config=None,
 ) -> AddAccountResult:
     """Validate, resolve against the chosen host, and persist a Lichess credential.
@@ -191,7 +189,7 @@ def add_lichess_credential(
             None, "duplicate", t("accounts.duplicate", name=identity, host=get_host(host_id).label)
         )
 
-    values: Dict[str, str] = {
+    values: dict[str, str] = {
         "api_token": token,
         "username": identity,
         "host": host_id,
@@ -207,7 +205,7 @@ def add_lichess_credential(
     return AddAccountResult(account, None, "")
 
 
-def _copy_section(config, old_section: str, new_section: str, values: Dict[str, str]) -> None:
+def _copy_section(config, old_section: str, new_section: str, values: dict[str, str]) -> None:
     if not config.has_section(new_section):
         config.add_section(new_section)
     else:

@@ -1,7 +1,5 @@
 """Anthropic agent -- Anthropic Claude Messages API."""
 
-from typing import Tuple
-
 from universalchess.agents.base import Agent, AgentConfig, AgentError
 
 # Anthropic vendor specifics. The Messages/models endpoints, the required API
@@ -18,7 +16,7 @@ ANTHROPIC_INFO_URL = "https://docs.claude.com/en/docs/about-claude/models/overvi
 # was retired by Anthropic and now returns 404, which surfaced as "Coach
 # unavailable"; keep this pointing at a live model id.
 ANTHROPIC_DEFAULT_MODEL = "claude-haiku-4-5"
-ANTHROPIC_FALLBACK_MODELS: Tuple[str, ...] = (
+ANTHROPIC_FALLBACK_MODELS: tuple[str, ...] = (
     "claude-haiku-4-5",
     "claude-sonnet-5",
     "claude-opus-4-8",
@@ -70,7 +68,7 @@ class Anthropic(Agent):
             raise AgentError("Empty Anthropic response")
         return text
 
-    def build_models_request(self, config: AgentConfig) -> Tuple[str, dict]:
+    def build_models_request(self, config: AgentConfig) -> tuple[str, dict]:
         headers = {
             "x-api-key": config.api_key,
             "anthropic-version": ANTHROPIC_VERSION,

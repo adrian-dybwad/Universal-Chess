@@ -9,7 +9,6 @@ cross-thread connection pool issues. This module isolates:
 
 import threading
 from dataclasses import dataclass
-from typing import Optional
 
 from universalchess.board.logging import log
 from universalchess.db.uri import get_database_uri
@@ -26,7 +25,7 @@ class GameDatabaseContext:
     thread_id: int
 
 
-def create_game_db_context_if_enabled(save_to_database: bool) -> Optional[GameDatabaseContext]:
+def create_game_db_context_if_enabled(save_to_database: bool) -> GameDatabaseContext | None:
     """Create DB engine+session in the current thread if enabled.
 
     This must be called from the game thread so the connection pool is created
@@ -63,7 +62,7 @@ def create_game_db_context_if_enabled(save_to_database: bool) -> Optional[GameDa
     return GameDatabaseContext(engine=engine, session=session, thread_id=thread_id)
 
 
-def close_game_db_context(ctx: Optional[GameDatabaseContext]) -> None:
+def close_game_db_context(ctx: GameDatabaseContext | None) -> None:
     """Close session and dispose engine if present."""
     if ctx is None:
         return
@@ -84,7 +83,7 @@ def close_game_db_context(ctx: Optional[GameDatabaseContext]) -> None:
 
 
 def update_game_result(
-    session, game_db_id: int, result_string: str, termination: Optional[str] = None
+    session, game_db_id: int, result_string: str, termination: str | None = None
 ) -> bool:
     """Persist a game's result and how it ended, if the record exists.
 

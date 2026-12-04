@@ -28,7 +28,7 @@ import glob
 import os
 import pathlib
 import threading
-from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 from universalchess.paths import CONFIG_DIR, ENGINES_DIR, get_engine_path
@@ -93,7 +93,7 @@ def is_info_option(name: str) -> bool:
     return compact in _INFO_OPTION_EXACT or compact.endswith("about")
 
 
-def _file_option_overrides() -> Dict[str, Dict[str, Tuple[str, str]]]:
+def _file_option_overrides() -> dict[str, dict[str, tuple[str, str]]]:
     """Build the file-option override registry from the engine catalog.
 
     Some engines report a non-path default (e.g. lc0/Maia's ``<autodiscover>``),
@@ -111,7 +111,7 @@ def _file_option_overrides() -> Dict[str, Dict[str, Tuple[str, str]]]:
     """
     from universalchess.managers.engine_manager import ENGINES
 
-    overrides: Dict[str, Dict[str, Tuple[str, str]]] = {}
+    overrides: dict[str, dict[str, tuple[str, str]]] = {}
     for name, engine in ENGINES.items():
         net = getattr(engine, "required_net", None)
         if net is not None:
@@ -124,7 +124,7 @@ def _file_option_overrides() -> Dict[str, Dict[str, Tuple[str, str]]]:
 # tooltip the web editor renders. Kept to widely-standard options whose meaning
 # is stable across engines; anything not listed simply shows no hint (never an
 # invented one). Engine-specific text goes in _ENGINE_OPTION_HELP below.
-_OPTION_HELP: Dict[str, str] = {
+_OPTION_HELP: dict[str, str] = {
     "uci_limitstrength": (
         "Cap playing strength at the target Elo below. When off, the engine plays "
         "at full strength and the Elo setting is ignored."
@@ -176,7 +176,7 @@ _OPTION_HELP: Dict[str, str] = {
 # carried onto ProfileField.requires, so the label projection, and anything else
 # that needs to know which stored values the engine is disregarding, reads a
 # single declaration.
-_OPTION_REQUIRES: Dict[str, str] = {
+_OPTION_REQUIRES: dict[str, str] = {
     "uci_elo": "UCI_LimitStrength",
 }
 
@@ -184,14 +184,14 @@ _OPTION_REQUIRES: Dict[str, str] = {
 # Declared only where the bare number would not say: a label term of "1400" does
 # not read as a rating, whereas Hash's 256 needs no help from a picker row. One
 # entry serves every engine that advertises the option.
-_OPTION_UNIT: Dict[str, str] = {
+_OPTION_UNIT: dict[str, str] = {
     "uci_elo": "ELO",
 }
 
 # Engine-specific descriptions, keyed by engine name then option name (lower-cased).
 # These take precedence over _OPTION_HELP for the same option, for cases where an
 # option means something more specific for one engine than the generic text.
-_ENGINE_OPTION_HELP: Dict[str, Dict[str, str]] = {
+_ENGINE_OPTION_HELP: dict[str, dict[str, str]] = {
     "maia": {
         "weightsfile": (
             "Maia neural net for a target rating. Each net mimics human play at "
@@ -206,7 +206,7 @@ _ELO_STEP = 200
 # Types python-chess reports for free-text/file options.
 _TEXT_TYPES = frozenset({"string", "file", "path"})
 
-FileChoices = Callable[[object], Optional[List[str]]]
+FileChoices = Callable[[object], list[str] | None]
 
 
 class EngineProbeError(RuntimeError):
@@ -225,7 +225,7 @@ class EngineProbeError(RuntimeError):
         message: str,
         *,
         reason_code: str = LOAD_FAILURE_UNKNOWN,
-        detail: Optional[str] = None,
+        detail: str | None = None,
     ):
         super().__init__(message)
         self.reason_code = reason_code
@@ -241,9 +241,7 @@ def _file_suffix(path: str) -> str:
     return "".join(pathlib.Path(os.path.basename(path)).suffixes)
 
 
-def enumerate_file_choices(
-    engine_name: str, option: object, engines_dir: str
-) -> Optional[List[str]]:
+def enumerate_file_choices(engine_name: str, option: object, engines_dir: str) -> list[str] | None:
     """Return installed files a string option can point at, or None.
 
     Resolution order: an explicit override entry first, then the generic
@@ -301,8 +299,8 @@ def unit_for(option_name: str) -> str:
 
 
 def option_to_field(
-    option: object, file_choices: Optional[FileChoices] = None, help: str = ""
-) -> Optional[ProfileField]:
+    option: object, file_choices: FileChoices | None = None, help: str = ""
+) -> ProfileField | None:
     """Map one probed UCI option to a :class:`ProfileField`, or None to skip.
 
     Skips engine-managed options (python-chess drives MultiPV/Ponder/variant
@@ -391,17 +389,17 @@ def _group_for(field: ProfileField) -> str:
 
 def build_groups(
     options, *, engine_name: str, engines_dir: str = ENGINES_DIR
-) -> Tuple[ProfileGroup, ...]:
+) -> tuple[ProfileGroup, ...]:
     """Build the ordered schema groups from an iterable of probed options.
 
     Pure with respect to the engine (no subprocess): callers pass the probed
     option objects, which keeps this unit testable with fabricated options.
     """
 
-    def choices_for(option: object) -> Optional[List[str]]:
+    def choices_for(option: object) -> list[str] | None:
         return enumerate_file_choices(engine_name, option, engines_dir)
 
-    buckets: Dict[str, List[ProfileField]] = {
+    buckets: dict[str, list[ProfileField]] = {
         "strength": [],
         "resources": [],
         "syzygy": [],
@@ -425,7 +423,7 @@ def build_groups(
         "advanced": "Advanced",
         "about": "About",
     }
-    groups: List[ProfileGroup] = []
+    groups: list[ProfileGroup] = []
     # About first: informational text (UCI_EngineAbout) should greet the user
     # before strength/tuning knobs, not sit below a long Advanced list.
     for gid in ("about", "strength", "resources", "syzygy", "advanced"):
@@ -434,7 +432,7 @@ def build_groups(
     return tuple(groups)
 
 
-def _launch_and_read_options(engine_path: str) -> List[object]:
+def _launch_and_read_options(engine_path: str) -> list[object]:
     """Launch the engine and return its advertised UCI options.
 
     Uses the shared registry so the probe reuses an already-loaded instance when
@@ -476,11 +474,11 @@ def _launch_and_read_options(engine_path: str) -> List[object]:
 # cold requests performs one launch rather than one per request: an unauthenticated
 # endpoint reaches this code, so the bound on concurrent engine processes is the
 # security-relevant property, not just the cache hit rate.
-_probe_cache: Dict[Tuple[str, int, int], List[object]] = {}
+_probe_cache: dict[tuple[str, int, int], list[object]] = {}
 _probe_lock = threading.Lock()
 
 
-def _binary_identity(engine_path: str) -> Optional[Tuple[str, int, int]]:
+def _binary_identity(engine_path: str) -> tuple[str, int, int] | None:
     """Return a cache key identifying the binary's current contents, or None.
 
     Keyed on (path, size, mtime_ns) rather than a time-to-live: the advertised
@@ -510,7 +508,7 @@ def clear_probe_cache() -> None:
         _probe_cache.clear()
 
 
-def probe_options(engine_path: str) -> List[object]:
+def probe_options(engine_path: str) -> list[object]:
     """Return the engine's advertised UCI options, launching it only if needed.
 
     A successful probe is cached against the binary's identity, so repeated reads
@@ -546,9 +544,9 @@ def probe_options(engine_path: str) -> List[object]:
 def get_schema(
     engine_name: str,
     *,
-    engine_path: Optional[str] = None,
+    engine_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
-) -> Tuple[ProfileGroup, ...]:
+) -> tuple[ProfileGroup, ...]:
     """Probe ``engine_name`` and return its editable schema groups.
 
     Raises :class:`EngineProbeError` if the binary is missing or cannot launch.
@@ -563,7 +561,7 @@ def get_schema(
     return build_groups(options, engine_name=engine_name, engines_dir=engines_dir)
 
 
-def _elo_ladder(minimum: Optional[int], maximum: Optional[int]) -> List[int]:
+def _elo_ladder(minimum: int | None, maximum: int | None) -> list[int]:
     """Return rounded ELO steps within the engine's own [min, max] range."""
     if minimum is None or maximum is None or maximum < minimum:
         return []
@@ -575,7 +573,7 @@ def _elo_ladder(minimum: Optional[int], maximum: Optional[int]) -> List[int]:
     return levels
 
 
-def default_label_keys(groups: Tuple[ProfileGroup, ...]) -> Tuple[str, ...]:
+def default_label_keys(groups: tuple[ProfileGroup, ...]) -> tuple[str, ...]:
     """Return the label keys to project a profile through when none is declared.
 
     The axes the seeding varies, in schema order: the engine's file-backed
@@ -599,7 +597,7 @@ def default_label_keys(groups: Tuple[ProfileGroup, ...]) -> Tuple[str, ...]:
     return profile_labels.resolve_keys(keys, fields)
 
 
-def catalog_label_keys(engine_name: str) -> Tuple[str, ...]:
+def catalog_label_keys(engine_name: str) -> tuple[str, ...]:
     """Return the engine catalog's declared label keys, empty when none.
 
     An engine declares :class:`~universalchess.services.profile_labels.ProfileLabel`
@@ -616,7 +614,7 @@ def catalog_label_keys(engine_name: str) -> Tuple[str, ...]:
     return tuple(label.keys) if label is not None else ()
 
 
-def profile_label_keys(engine_name: str, groups: Tuple[ProfileGroup, ...]) -> Tuple[str, ...]:
+def profile_label_keys(engine_name: str, groups: tuple[ProfileGroup, ...]) -> tuple[str, ...]:
     """Return the label keys to project ``engine_name``'s profiles through.
 
     The catalog declaration wins where there is one, validated against the probe
@@ -632,8 +630,8 @@ def profile_label_keys(engine_name: str, groups: Tuple[ProfileGroup, ...]) -> Tu
 
 def label_projection(
     engine_name: str,
-    groups: Tuple[ProfileGroup, ...],
-    uci_path: Optional[str] = None,
+    groups: tuple[ProfileGroup, ...],
+    uci_path: str | None = None,
 ) -> profile_labels.LabelProjection:
     """Resolve how ``engine_name``'s profiles are labelled on this install.
 
@@ -663,7 +661,7 @@ def label_projection(
 
 
 def projection_for_engine(
-    engine_name: str, uci_path: Optional[str] = None
+    engine_name: str, uci_path: str | None = None
 ) -> profile_labels.LabelProjection:
     """Return ``engine_name``'s label projection, empty when it cannot be probed.
 
@@ -693,7 +691,7 @@ def _find_option(options, name_lower: str):
 
 def _strength_file_option(
     options, engine_name: str, engines_dir: str
-) -> Tuple[Optional[str], Optional[List[str]]]:
+) -> tuple[str | None, list[str] | None]:
     """Return the file-backed option that selects strength and its files.
 
     An engine can advertise several file-backed options -- a net or personality
@@ -704,7 +702,7 @@ def _strength_file_option(
     engine has no file-backed option or none of its files are installed.
     """
     declared = {key.casefold() for key in catalog_label_keys(engine_name)}
-    fallback: Tuple[Optional[str], Optional[List[str]]] = (None, None)
+    fallback: tuple[str | None, list[str] | None] = (None, None)
     for option in options:
         choices = enumerate_file_choices(engine_name, option, engines_dir)
         if not choices:
@@ -718,7 +716,7 @@ def _strength_file_option(
 
 def derive_sections(
     options, *, engine_name: str, engines_dir: str = ENGINES_DIR
-) -> List[Tuple[str, Dict[str, str]]]:
+) -> list[tuple[str, dict[str, str]]]:
     """Derive the ordered ``(id, values)`` list to seed a fresh config.
 
     Every section is identified by a generated id (see
@@ -744,11 +742,11 @@ def derive_sections(
     alphabetically middle style is not a default in any sense.
     """
     has_limit = _find_option(options, "uci_limitstrength") is not None
-    default_values: Dict[str, str] = {}
+    default_values: dict[str, str] = {}
     if has_limit:
         default_values["UCI_LimitStrength"] = "false"
 
-    rungs: List[Dict[str, str]] = []
+    rungs: list[dict[str, str]] = []
 
     file_name, file_choices = _strength_file_option(options, engine_name, engines_dir)
     if file_name and file_choices:
@@ -769,7 +767,7 @@ def derive_sections(
             values["UCI_Elo"] = str(elo)
             rungs.append(values)
 
-    sections: List[Tuple[str, Dict[str, str]]] = [
+    sections: list[tuple[str, dict[str, str]]] = [
         (engine_profiles.SEEDED_DEFAULT_PROFILE, default_values)
     ]
     taken = [engine_profiles.SEEDED_DEFAULT_PROFILE]
@@ -780,7 +778,7 @@ def derive_sections(
     return sections
 
 
-def config_path_for(engine_name: str) -> Optional[str]:
+def config_path_for(engine_name: str) -> str | None:
     """Return the writable ``.uci`` path for an engine under the config dir.
 
     ``engine_name`` may be request-derived, so it is contained under the engines
@@ -795,7 +793,7 @@ def config_path_for(engine_name: str) -> Optional[str]:
 def has_seeded_profiles(
     engine_name: str,
     *,
-    config_path: Optional[str] = None,
+    config_path: str | None = None,
 ) -> bool:
     """Report whether a usable profile ladder exists on disk, without probing.
 
@@ -827,8 +825,8 @@ def has_seeded_profiles(
 def seed_config(
     engine_name: str,
     *,
-    engine_path: Optional[str] = None,
-    config_path: Optional[str] = None,
+    engine_path: str | None = None,
+    config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
     threads: int = 1,
 ) -> str:
@@ -872,7 +870,7 @@ def seed_config(
     return path
 
 
-_strength_sections: Dict[str, List[dict]] = {}
+_strength_sections: dict[str, list[dict]] = {}
 
 # Always offered, whatever the probe returned: Default is the stored strength of
 # a freshly configured player, so a list without it cannot render the current
@@ -880,7 +878,7 @@ _strength_sections: Dict[str, List[dict]] = {}
 _DEFAULT_SECTION = {"value": "Default", "label": "Default"}
 
 
-def strength_sections_for_engine(engine_name: str) -> List[dict]:
+def strength_sections_for_engine(engine_name: str) -> list[dict]:
     """Return an engine's selectable strength sections as picker rows.
 
     Sections come from the engine's writable ``config/engines/<name>.uci``,
@@ -916,7 +914,7 @@ def strength_sections_for_engine(engine_name: str) -> List[dict]:
 
     from universalchess.services.engine_profiles import strength_level_choices
 
-    levels: List[dict] = [dict(_DEFAULT_SECTION)]
+    levels: list[dict] = [dict(_DEFAULT_SECTION)]
     try:
         config_path = seed_config(engine_name)
         choices = strength_level_choices(
@@ -936,7 +934,7 @@ def strength_sections_for_engine(engine_name: str) -> List[dict]:
     return levels
 
 
-def forget_strength_sections(uci_path: Optional[str] = None) -> None:
+def forget_strength_sections(uci_path: str | None = None) -> None:
     """Drop cached sections so the next call re-reads the engine configs.
 
     With a ``uci_path``, only that engine's rows are dropped -- rebuilding an
@@ -992,7 +990,7 @@ def strength_display_for_engine(engine_name: str, section: str) -> str:
     )
 
 
-def strength_elo_for_engine(engine_name: str, section: str) -> Optional[int]:
+def strength_elo_for_engine(engine_name: str, section: str) -> int | None:
     """Return the Elo a player's stored strength section plays, or None.
 
     The numeric counterpart to :func:`strength_display_for_engine`, for callers
@@ -1021,8 +1019,8 @@ def strength_elo_for_engine(engine_name: str, section: str) -> Optional[int]:
 def reset_config(
     engine_name: str,
     *,
-    engine_path: Optional[str] = None,
-    config_path: Optional[str] = None,
+    engine_path: str | None = None,
+    config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
     threads: int = 1,
 ) -> str:
@@ -1059,9 +1057,9 @@ def reset_config(
 
 def _section_setting(
     parser: configparser.ConfigParser,
-    values: Dict[str, str],
-    skip: Tuple[str, ...] = (),
-) -> Optional[str]:
+    values: dict[str, str],
+    skip: tuple[str, ...] = (),
+) -> str | None:
     """Return a section that already sets every key/value in ``values``.
 
     The section may set more (a rung the user has also given a Contempt of its
@@ -1079,8 +1077,8 @@ def _section_setting(
 def reconcile_config(
     engine_name: str,
     *,
-    engine_path: Optional[str] = None,
-    config_path: Optional[str] = None,
+    engine_path: str | None = None,
+    config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
     threads: int = 1,
 ) -> str:

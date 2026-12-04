@@ -12,7 +12,6 @@
 # See LICENSE.md for details.
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
 
 import chess
 
@@ -39,7 +38,7 @@ class HintConfig(AssistantConfig):
     auto_suggest: bool = False  # Only provide hints on request
     engine_name: str = "stockfish"
     elo_section: str = "Default"
-    predefined_hint: Optional[chess.Move] = None
+    predefined_hint: chess.Move | None = None
 
 
 class HintAssistant(Assistant):
@@ -57,7 +56,7 @@ class HintAssistant(Assistant):
     when explicitly requested via get_suggestion() (e.g., HELP button).
     """
 
-    def __init__(self, config: Optional[HintConfig] = None):
+    def __init__(self, config: HintConfig | None = None):
         """Initialize the hint assistant.
 
         Args:
@@ -68,16 +67,16 @@ class HintAssistant(Assistant):
         self._hint_config: HintConfig = self._config
 
         # Predefined hint (for puzzles)
-        self._predefined_hint: Optional[chess.Move] = self._hint_config.predefined_hint
-        self._predefined_from_sq: Optional[int] = None
-        self._predefined_to_sq: Optional[int] = None
+        self._predefined_hint: chess.Move | None = self._hint_config.predefined_hint
+        self._predefined_from_sq: int | None = None
+        self._predefined_to_sq: int | None = None
 
         # Analysis callback for dynamic hints
         self._analysis_callback = None
 
         # Current hint state
-        self._current_hint: Optional[chess.Move] = None
-        self._pending_hint: Optional[Tuple[int, int]] = None  # (from_sq, to_sq)
+        self._current_hint: chess.Move | None = None
+        self._pending_hint: tuple[int, int] | None = None  # (from_sq, to_sq)
 
     @property
     def has_predefined_hint(self) -> bool:
@@ -85,7 +84,7 @@ class HintAssistant(Assistant):
         return self._predefined_hint is not None or self._predefined_from_sq is not None
 
     @property
-    def current_hint(self) -> Optional[chess.Move]:
+    def current_hint(self) -> chess.Move | None:
         """The current hint move, if any."""
         return self._current_hint
 
@@ -136,7 +135,7 @@ class HintAssistant(Assistant):
         self._pending_hint = (from_sq, to_sq)
         log.debug(f"[HintAssistant] Pending hint set: {from_sq} -> {to_sq}")
 
-    def get_pending_hint(self) -> Optional[Tuple[int, int]]:
+    def get_pending_hint(self) -> tuple[int, int] | None:
         """Get and clear the pending hint.
 
         Returns:
@@ -178,7 +177,7 @@ class HintAssistant(Assistant):
         self._active = False
         self._current_hint = None
 
-    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Optional[Suggestion]:
+    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Suggestion | None:
         """Get a hint for the current position.
 
         Priority:
@@ -277,7 +276,7 @@ class HintAssistant(Assistant):
 
 
 def create_hint_assistant(
-    predefined_hint: Optional[chess.Move] = None,
+    predefined_hint: chess.Move | None = None,
     engine_name: str = "stockfish",
     elo_section: str = "Default",
     time_limit: float = 2.0,

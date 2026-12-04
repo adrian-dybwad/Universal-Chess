@@ -7,7 +7,7 @@ reset identically; the confirmation UI itself lives in the catalog/engine, not
 in this module.
 """
 
-from typing import Callable
+from collections.abc import Callable
 
 from universalchess.utils.settings_persistence import clear_section
 

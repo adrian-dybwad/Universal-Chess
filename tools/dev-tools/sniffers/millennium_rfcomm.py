@@ -26,7 +26,6 @@ import socket
 import subprocess  # nosec B404 - fixed hcitool/sdptool argv lists only
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 # RFCOMM constants
 DEFAULT_CHANNEL = 1
@@ -48,18 +47,18 @@ class RFCOMMDeviceAnalysis:
 
     # Connection results
     connected: bool = False
-    connection_error: Optional[str] = None
-    channel_used: Optional[int] = None
+    connection_error: str | None = None
+    channel_used: int | None = None
 
     # Protocol responses
-    version_response: Optional[bytes] = None
-    board_response: Optional[bytes] = None
-    version_v_response: Optional[bytes] = None
-    identity_response: Optional[bytes] = None
+    version_response: bytes | None = None
+    board_response: bytes | None = None
+    version_v_response: bytes | None = None
+    identity_response: bytes | None = None
     protocol_errors: list = field(default_factory=list)
 
     # Timing
-    connect_time: Optional[float] = None
+    connect_time: float | None = None
 
     def to_dict(self) -> dict:
         """Convert analysis to dictionary for comparison."""
@@ -83,7 +82,7 @@ class RFCOMMDeviceAnalysis:
 logger = logging.getLogger(__name__)
 
 
-def scan_bluetooth_devices(timeout: float = 10.0, name_filter: Optional[str] = None) -> list:
+def scan_bluetooth_devices(timeout: float = 10.0, name_filter: str | None = None) -> list:
     """Scan for Classic Bluetooth devices using hcitool."""
     logger.error(f"Scanning for Classic Bluetooth devices ({timeout}s)...")
 
@@ -130,7 +129,7 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: Optional[str] = N
     return devices
 
 
-def find_rfcomm_channel(address: str) -> Optional[int]:
+def find_rfcomm_channel(address: str) -> int | None:
     """Find the RFCOMM channel for SPP service using sdptool."""
     try:
         result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv, no shell

@@ -28,8 +28,8 @@ import os
 import platform
 import subprocess  # nosec B404 - runs the configured C compiler on shipped source only
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, List, Optional
 
 from universalchess.paths import CENTAUR_DISPLAY_SHIM
 
@@ -49,7 +49,7 @@ NATIVE_COMPILER = "gcc"
 DEFAULT_COMPILER = NATIVE_COMPILER
 
 
-def _resolve_compiler(compiler: Optional[str]) -> str:
+def _resolve_compiler(compiler: str | None) -> str:
     """Pick a compiler that emits centaur's 32-bit armhf ABI.
 
     centaur is a 32-bit ARM (armhf) binary and the shim is ``LD_PRELOAD``ed into
@@ -101,7 +101,7 @@ def _read_stamp(stamp_path) -> str:
         return ""
 
 
-def _compile_command(compiler: str, src, out) -> List[str]:
+def _compile_command(compiler: str, src, out) -> list[str]:
     """The exact ``gcc`` command that builds the shim.
 
     Non-LFS (32-bit ``off_t``/``time_t``) is load-bearing: under armhf's default
@@ -134,7 +134,7 @@ def build_shim(
     out_path,
     *,
     source_path=SHIM_SOURCE,
-    compiler: Optional[str] = None,
+    compiler: str | None = None,
     runner: Callable = subprocess.run,
 ) -> None:
     """Compile the shim source to ``out_path``; raise ShimBuildError on failure.
@@ -154,7 +154,7 @@ def build_shim(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".spishim-", suffix=".so", dir=str(out_path.parent))
     os.close(fd)
-    tmp_path: Optional[Path] = Path(tmp_name)
+    tmp_path: Path | None = Path(tmp_name)
     try:
         cmd = _compile_command(compiler, source_path, tmp_path)
         try:
@@ -195,7 +195,7 @@ def ensure_display_shim(
     shim_path=CENTAUR_DISPLAY_SHIM,
     *,
     source_path=SHIM_SOURCE,
-    compiler: Optional[str] = None,
+    compiler: str | None = None,
     runner: Callable = subprocess.run,
 ) -> bool:
     """Ensure ``spishim.so`` exists and is built from the current shipped source.
@@ -221,7 +221,7 @@ def ensure_display_shim(
     return True
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """CLI entry: ``python -m universalchess.services.centaur_display.shim_builder``.
 
     Builds the shim into the default location for the *current user's* home (the

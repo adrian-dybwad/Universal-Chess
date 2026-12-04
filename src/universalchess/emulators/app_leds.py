@@ -9,7 +9,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 
 def manager_guides_board(manager) -> bool:
@@ -40,9 +40,9 @@ class AppLedPainter:
     def __init__(self, is_held: Callable[[], bool], guidance_count: Callable[[], int]):
         self._is_held = is_held
         self._guidance_count = guidance_count
-        self._latest: Optional[Callable[[], None]] = None
+        self._latest: Callable[[], None] | None = None
         # guidance_count() when _latest was last painted; None while unpainted.
-        self._painted_at: Optional[int] = None
+        self._painted_at: int | None = None
 
     def paint(self, command: Callable[[], None]) -> None:
         """Run ``command`` now, or keep it until guidance ends."""

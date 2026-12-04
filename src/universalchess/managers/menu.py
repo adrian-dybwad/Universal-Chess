@@ -10,9 +10,10 @@ and provides a clean API for showing menus and handling results.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Any, Callable, List, Optional, Union
+from typing import Any, Optional
 
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 from universalchess.epaper.text_scale import read_text_size
@@ -82,7 +83,7 @@ class MenuSelection:
     """
 
     key: str
-    result_type: Optional[MenuResult] = None
+    result_type: MenuResult | None = None
     is_break: bool = False
 
     @classmethod
@@ -135,7 +136,7 @@ class MenuManager:
 
     def __init__(self):
         """Initialize the menu manager."""
-        self._active_widget: Optional[IconMenuWidget] = None
+        self._active_widget: IconMenuWidget | None = None
         self._board = None  # Set via set_board()
         self._status_bar_height = 16  # Default, can be overridden
         self._display_width = 128
@@ -143,7 +144,7 @@ class MenuManager:
 
         # Key queue for caching key presses while menu is loading
         # This allows users to press keys before a menu finishes rendering
-        self._key_queue: List[Any] = []
+        self._key_queue: list[Any] = []
         self._menu_loading = False  # True while menu is being set up
 
         # Latched when a shutdown is requested (long-press PLAY) so that any
@@ -161,11 +162,11 @@ class MenuManager:
         # the application (which owns the modal widget + key routing) via
         # set_help_presenter(). When unset, HELP propagates to the caller as
         # before, keeping the manager usable without a presenter (e.g. in tests).
-        self._help_presenter: Optional[Callable[[str, Optional[str]], None]] = None
+        self._help_presenter: Callable[[str, str | None], None] | None = None
         # Optional binder for dismissible error splashes. The application owns
         # key routing (same split as the help presenter); the binder is called
         # with the splash widget, then with None when the splash is gone.
-        self._error_splash_binder: Optional[Callable[[Optional[object]], None]] = None
+        self._error_splash_binder: Callable[[object | None], None] | None = None
 
     @classmethod
     def get_instance(cls) -> "MenuManager":
@@ -183,7 +184,7 @@ class MenuManager:
         """
         self._board = board
 
-    def set_help_presenter(self, presenter: Optional[Callable[[str, Optional[str]], None]]):
+    def set_help_presenter(self, presenter: Callable[[str, str | None], None] | None):
         """Register a callback to present a focused entry's help tip.
 
         The presenter receives ``(title, body)`` where title is the focused
@@ -198,7 +199,7 @@ class MenuManager:
         """
         self._help_presenter = presenter
 
-    def set_error_splash_binder(self, binder: Optional[Callable[[Optional[object]], None]]):
+    def set_error_splash_binder(self, binder: Callable[[object | None], None] | None):
         """Register key routing for dismissible error splashes.
 
         The binder receives the splash widget so the application can send board
@@ -226,7 +227,7 @@ class MenuManager:
         self._status_bar_height = status_bar_height
 
     @property
-    def active_widget(self) -> Optional[IconMenuWidget]:
+    def active_widget(self) -> IconMenuWidget | None:
         """Get the currently active menu widget."""
         return self._active_widget
 
@@ -356,9 +357,9 @@ class MenuManager:
 
     def show_menu(
         self,
-        entries: List[IconMenuEntry],
+        entries: list[IconMenuEntry],
         initial_index: int = 0,
-        on_index_change: Optional[Callable[[int], None]] = None,
+        on_index_change: Callable[[int], None] | None = None,
     ) -> MenuSelection:
         """Display a menu and wait for selection.
 
@@ -503,12 +504,12 @@ class MenuManager:
 
     def run_menu_loop(
         self,
-        build_entries: Callable[[], List[IconMenuEntry]],
-        handle_selection: Callable[[MenuSelection], Optional[MenuSelection]],
+        build_entries: Callable[[], list[IconMenuEntry]],
+        handle_selection: Callable[[MenuSelection], MenuSelection | None],
         initial_index: int = 0,
         track_selection: bool = True,
-        on_index_change: Optional[Callable[[int], None]] = None,
-    ) -> Optional[MenuSelection]:
+        on_index_change: Callable[[int], None] | None = None,
+    ) -> MenuSelection | None:
         """Run a menu loop with automatic break handling.
 
         Simplifies the common pattern of:
@@ -576,7 +577,7 @@ class MenuManager:
             if handler_result is not None:
                 return handler_result
 
-    def _find_entry_index(self, entries: List[IconMenuEntry], key: str) -> int:
+    def _find_entry_index(self, entries: list[IconMenuEntry], key: str) -> int:
         """Find the index of an entry by its key.
 
         Args:
@@ -593,7 +594,7 @@ class MenuManager:
         return 0
 
 
-def is_break_result(result: Union[str, MenuSelection, None]) -> bool:
+def is_break_result(result: str | MenuSelection | None) -> bool:
     """Check if a result should break out of all nested menus.
 
     Utility function for checking results without MenuManager.
@@ -615,7 +616,7 @@ def is_break_result(result: Union[str, MenuSelection, None]) -> bool:
     return MenuSelection.from_key(result).is_break
 
 
-def is_play_start(result: Union[str, MenuSelection, None]) -> bool:
+def is_play_start(result: str | MenuSelection | None) -> bool:
     """True when the menu result is PLAY (the button) or the main-menu PLAY row.
 
     Both unwind the menus to start a game, and both the app loop and the Lichess
@@ -626,7 +627,7 @@ def is_play_start(result: Union[str, MenuSelection, None]) -> bool:
     return getattr(result, "key", None) in ("PLAY", "Universal")
 
 
-def is_refresh_result(result: Union[str, MenuSelection, None]) -> bool:
+def is_refresh_result(result: str | MenuSelection | None) -> bool:
     """Check if a result indicates the menu should refresh.
 
     When settings change from an external source (web app), menus receive
@@ -647,7 +648,7 @@ def is_refresh_result(result: Union[str, MenuSelection, None]) -> bool:
     return result == "REFRESH"
 
 
-def signal_from(result) -> Optional[str]:
+def signal_from(result) -> str | None:
     """Map a board sub-handler result to a menu-engine action signal.
 
     Sub-handlers (engine/ELO lists, Lichess) return None on normal completion, a
@@ -671,7 +672,7 @@ def signal_from(result) -> Optional[str]:
     return None
 
 
-def find_entry_index(entries: List[IconMenuEntry], key: str) -> int:
+def find_entry_index(entries: list[IconMenuEntry], key: str) -> int:
     """Find the index of an entry by its key.
 
     Utility function for finding entry indices.

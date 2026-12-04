@@ -19,9 +19,9 @@
 
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Callable, Dict, List, Optional
 
 import chess
 import chess.engine
@@ -38,7 +38,7 @@ _ROOT_MOVES_STATS_SECTION = "engine_stats"
 _ROOT_MOVES_STATS_KEY = "root_moves_compat"
 
 
-def _load_root_moves_stats() -> Dict[str, Dict[str, int]]:
+def _load_root_moves_stats() -> dict[str, dict[str, int]]:
     """Load root_moves compatibility statistics from settings.
 
     Returns:
@@ -52,7 +52,7 @@ def _load_root_moves_stats() -> Dict[str, Dict[str, int]]:
         return {}
 
 
-def _save_root_moves_stats(stats: Dict[str, Dict[str, int]]) -> None:
+def _save_root_moves_stats(stats: dict[str, dict[str, int]]) -> None:
     """Save root_moves compatibility statistics to settings.
 
     Args:
@@ -86,7 +86,7 @@ def _record_root_moves_result(engine_name: str, success: bool) -> None:
     )
 
 
-def get_root_moves_compatibility(engine_name: str) -> Optional[float]:
+def get_root_moves_compatibility(engine_name: str) -> float | None:
     """Get the root_moves compatibility percentage for an engine.
 
     Args:
@@ -154,9 +154,9 @@ class HandBrainConfig(PlayerConfig):
     mode: HandBrainMode = HandBrainMode.NORMAL
     time_limit_seconds: float = 2.0
     engine_name: str = "stockfish"
-    engine_path: Optional[str] = None
+    engine_path: str | None = None
     elo_section: str = "Default"
-    uci_options: Dict[str, str] = field(default_factory=dict)
+    uci_options: dict[str, str] = field(default_factory=dict)
 
 
 # Callback for displaying the suggested piece type in NORMAL mode
@@ -165,11 +165,11 @@ BrainHintCallback = Callable[[str, str], None]
 
 # Callback for lighting up squares with pieces of a given type (REVERSE mode)
 # Args: list of square indices (0-63)
-PieceSquaresLedCallback = Callable[[List[int]], None]
+PieceSquaresLedCallback = Callable[[list[int]], None]
 
 # Callback for flashing squares to indicate invalid selection (REVERSE mode)
 # Args: list of square indices (0-63), flash_count (number of times to flash)
-InvalidSelectionFlashCallback = Callable[[List[int], int], None]
+InvalidSelectionFlashCallback = Callable[[list[int], int], None]
 
 
 class HandBrainPlayer(Player):
@@ -195,7 +195,7 @@ class HandBrainPlayer(Player):
     - stop() waits for threads to complete
     """
 
-    def __init__(self, config: Optional[HandBrainConfig] = None):
+    def __init__(self, config: HandBrainConfig | None = None):
         """Initialize the Hand+Brain player.
 
         Args:
@@ -206,11 +206,11 @@ class HandBrainPlayer(Player):
         self._hb_config: HandBrainConfig = self._config
 
         # Engine handle from registry (shared, serialized access)
-        self._engine_handle: Optional[EngineHandle] = None
+        self._engine_handle: EngineHandle | None = None
 
         # Threading
-        self._init_thread: Optional[threading.Thread] = None
-        self._think_thread: Optional[threading.Thread] = None
+        self._init_thread: threading.Thread | None = None
+        self._think_thread: threading.Thread | None = None
         self._lock = threading.Lock()
         # Incremented each time a constrained-move computation is started.
         # Used to ignore stale thread results after reverse-mode reselection.
@@ -220,34 +220,32 @@ class HandBrainPlayer(Player):
         self._phase = HandBrainPhase.IDLE
 
         # Current board position for this turn
-        self._current_board: Optional[chess.Board] = None
+        self._current_board: chess.Board | None = None
 
         # NORMAL mode state
-        self._suggested_piece_type: Optional[chess.PieceType] = None
-        self._suggested_best_move: Optional[chess.Move] = (
+        self._suggested_piece_type: chess.PieceType | None = None
+        self._suggested_best_move: chess.Move | None = (
             None  # The move used to derive the suggestion
         )
-        self._brain_hint_callback: Optional[BrainHintCallback] = None
+        self._brain_hint_callback: BrainHintCallback | None = None
 
         # REVERSE mode state
-        self._selected_piece_type: Optional[chess.PieceType] = None
-        self._selection_lifted_square: Optional[int] = None
-        self._opponent_lifted_square: Optional[int] = (
-            None  # Track opponent piece lifts for correction
-        )
-        self._pending_move: Optional[chess.Move] = None
-        self._piece_squares_led_callback: Optional[PieceSquaresLedCallback] = None
-        self._invalid_selection_flash_callback: Optional[InvalidSelectionFlashCallback] = None
+        self._selected_piece_type: chess.PieceType | None = None
+        self._selection_lifted_square: int | None = None
+        self._opponent_lifted_square: int | None = None  # Track opponent piece lifts for correction
+        self._pending_move: chess.Move | None = None
+        self._piece_squares_led_callback: PieceSquaresLedCallback | None = None
+        self._invalid_selection_flash_callback: InvalidSelectionFlashCallback | None = None
         # Tracks whether the user has started executing the pending move (lifted the source square).
         # Used to decide whether piece events in WAITING_EXECUTION are execution vs reselection bumps.
         self._reverse_execution_started = False
 
         # UCI options loaded from config file
-        self._uci_options: Dict[str, str] = {}
+        self._uci_options: dict[str, str] = {}
 
         # Queue for piece events that arrive before player is ready
         # Each entry is (event_type, square, board_fen)
-        self._pending_piece_events: List[tuple] = []
+        self._pending_piece_events: list[tuple] = []
 
     @property
     def player_type(self) -> PlayerType:
@@ -276,7 +274,7 @@ class HandBrainPlayer(Player):
         return self._hb_config.elo_section
 
     @property
-    def pending_move(self) -> Optional[chess.Move]:
+    def pending_move(self) -> chess.Move | None:
         """The computed move waiting to be executed (REVERSE mode only)."""
         return self._pending_move
 
@@ -347,7 +345,7 @@ class HandBrainPlayer(Player):
             return HelpKeyResult(show_move=move)
         return HelpKeyResult(show_move=None)
 
-    def get_hint(self, board: chess.Board) -> Optional[chess.Move]:
+    def get_hint(self, board: chess.Board) -> chess.Move | None:
         """Get a hint move for the ? key.
 
         In NORMAL mode: Returns the stored best move that was used to derive
@@ -376,7 +374,7 @@ class HandBrainPlayer(Player):
         # REVERSE mode: compute best move and show piece type on LEDs
         return self._compute_hint_for_reverse_mode(board)
 
-    def _compute_hint_for_reverse_mode(self, board: chess.Board) -> Optional[chess.Move]:
+    def _compute_hint_for_reverse_mode(self, board: chess.Board) -> chess.Move | None:
         """Compute a hint for REVERSE mode - shows which piece type to select.
 
         This mirrors what NORMAL mode does automatically: compute best move,
@@ -675,7 +673,7 @@ class HandBrainPlayer(Player):
 
     def _get_squares_with_piece_type(
         self, board: chess.Board, piece_type: chess.PieceType, color: chess.Color
-    ) -> List[int]:
+    ) -> list[int]:
         """Get all squares containing pieces of a given type and color.
 
         Args:
@@ -949,8 +947,8 @@ class HandBrainPlayer(Player):
         self._think_thread.start()
 
     def _evaluate_candidates(
-        self, board: chess.Board, candidates: List[chess.Move], piece_name: str
-    ) -> Optional[chess.Move]:
+        self, board: chess.Board, candidates: list[chess.Move], piece_name: str
+    ) -> chess.Move | None:
         """Evaluate candidate moves by analyzing resulting positions.
 
         This method is used when the engine doesn't support root_moves properly.
@@ -1044,7 +1042,7 @@ class HandBrainPlayer(Player):
 
     def _get_legal_moves_for_piece_type(
         self, board: chess.Board, piece_type: chess.PieceType
-    ) -> List[chess.Move]:
+    ) -> list[chess.Move]:
         """Get all legal moves where the moving piece is of the specified type.
 
         Uses _get_squares_with_piece_type to find piece locations, then filters

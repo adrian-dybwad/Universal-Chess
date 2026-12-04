@@ -28,7 +28,6 @@ per-unit config.
 
 import logging
 import re
-from typing import Optional
 
 # Branded prefix for the adapter alias.
 ALIAS_PREFIX = "Universal Chess "
@@ -42,7 +41,7 @@ UNIQUE_OCTET_COUNT = 2
 _OCTET_RE = re.compile(r"^[0-9A-Fa-f]{2}$")
 
 
-def derive_adapter_alias(mac_address: str) -> Optional[str]:
+def derive_adapter_alias(mac_address: str) -> str | None:
     """Return the branded alias ``Universal Chess <tail>``, or ``None`` if invalid.
 
     Args:
@@ -67,7 +66,7 @@ def derive_adapter_alias(mac_address: str) -> Optional[str]:
     return ALIAS_PREFIX + "".join(octet.upper() for octet in tail)
 
 
-def resolve_adapter_alias(manager=None, log: Optional[logging.Logger] = None) -> Optional[str]:
+def resolve_adapter_alias(manager=None, log: logging.Logger | None = None) -> str | None:
     """Read the adapter MAC via BlueZ and derive the branded alias.
 
     Args:

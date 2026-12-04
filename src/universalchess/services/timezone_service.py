@@ -20,9 +20,8 @@ import logging
 import os
 import subprocess  # nosec B404 - only ever runs a fixed argv list (sudo + pinned helper + validated zone), never shell=True
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, List, Optional
 from zoneinfo import available_timezones
 
 from universalchess.board.settings import Settings
@@ -49,7 +48,7 @@ CommandRunner = Callable[[Sequence[str], float], "subprocess.CompletedProcess"]
 # available_timezones() stats every file under the zoneinfo tree. That walk is
 # the slow part of building the System-tab selector; the set does not change
 # for the life of the process, so it is kept after the first read.
-_zone_names: Optional[frozenset[str]] = None
+_zone_names: frozenset[str] | None = None
 
 
 def _zone_name_set() -> frozenset[str]:
@@ -72,7 +71,7 @@ def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.Complete
     )
 
 
-def list_timezones() -> List[str]:
+def list_timezones() -> list[str]:
     """Return all IANA timezone names, sorted (always includes ``UTC``)."""
     return sorted(_zone_name_set())
 
@@ -82,7 +81,7 @@ def is_valid_timezone(tz: str) -> bool:
     return tz in _zone_name_set()
 
 
-def _canonical_zone(tz: str) -> Optional[str]:
+def _canonical_zone(tz: str) -> str | None:
     """Return the IANA name as sourced from the trusted zoneinfo database.
 
     Returns the matching entry from :func:`zoneinfo.available_timezones` (an
@@ -99,7 +98,7 @@ def _canonical_zone(tz: str) -> Optional[str]:
     return next((zone for zone in _zone_name_set() if zone == tz), None)
 
 
-def _read_os_timezone() -> Optional[str]:
+def _read_os_timezone() -> str | None:
     """Return the OS's configured IANA zone, or None if it can't be determined.
 
     The OS clock is the source of truth for what the device actually displays

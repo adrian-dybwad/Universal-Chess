@@ -7,8 +7,6 @@ own database via the shared SQLAlchemy models, so Centaur games appear alongside
 UC games with no modified engine.
 """
 
-from typing import Optional
-
 from universalchess.services.centaur_engine_proxy.tracker import GameUpdate
 
 
@@ -38,7 +36,7 @@ class GameRecorder:
         self._session = session
         self._source = source
         self._models = models if models is not None else _default_models()
-        self._game_id: Optional[int] = None
+        self._game_id: int | None = None
         self._result_recorded = False
 
     def apply(self, update: GameUpdate) -> None:

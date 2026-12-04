@@ -29,7 +29,6 @@ import time
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Union
 
 from universalchess.paths import TMP_DIR
 
@@ -109,21 +108,21 @@ class InstallState:
     stage_started_at: float
     updated_at: float
     estimated_seconds: float
-    download_fraction: Optional[float]
+    download_fraction: float | None
     active: bool
-    result: Optional[dict]
+    result: dict | None
     # Frozen percent recorded when the install reaches a terminal stage, so the
     # bar holds its last position instead of recomputing while idle.
-    percent_snapshot: Optional[int]
+    percent_snapshot: int | None
     # Observed build progress, derived from the compiler's own processes rather
     # than from elapsed time. None when the toolchain could not be observed, in
     # which case the build bar falls back to the time-based creep.
-    build_fraction: Optional[float] = None
+    build_fraction: float | None = None
     # Remaining seconds projected from work actually completed. Shown by the UI;
     # None until there is completed work to project from.
-    build_eta_seconds: Optional[int] = None
+    build_eta_seconds: int | None = None
     # How far apt has got through the dependency step, as apt itself reports it.
-    deps_fraction: Optional[float] = None
+    deps_fraction: float | None = None
     # Resolved git ref being installed (a tag/branch), or None for an engine with
     # no ref concept. Recorded at dispatch rather than derived later: the request
     # usually names no ref at all, meaning "whatever the catalog pins", and the pin
@@ -131,7 +130,7 @@ class InstallState:
     # only be reused for the ref it actually holds, so this is what makes resuming
     # safe. Defaulted so a state file written before the field existed still loads
     # -- an install in flight across an upgrade must not vanish from the UI.
-    ref: Optional[str] = None
+    ref: str | None = None
 
 
 # Stages whose position inside their band comes from a measurement rather than
@@ -201,14 +200,14 @@ class InstallStateStore:
     module-level :data:`STORE` bound to :data:`DEFAULT_STATE_PATH`.
     """
 
-    def __init__(self, path: Union[str, Path] = DEFAULT_STATE_PATH):
+    def __init__(self, path: str | Path = DEFAULT_STATE_PATH):
         self._path = Path(path)
         self._lock = threading.RLock()
-        self._state: Optional[InstallState] = None
+        self._state: InstallState | None = None
 
     # -- mutation -----------------------------------------------------------
     def start(
-        self, engine: str, display_name: str, estimated_seconds: float, ref: Optional[str] = None
+        self, engine: str, display_name: str, estimated_seconds: float, ref: str | None = None
     ) -> InstallState:
         """Begin tracking a new install (active, stage STARTING) and persist it.
 
@@ -241,10 +240,10 @@ class InstallStateStore:
         self,
         stage: InstallStage,
         message: str,
-        download_fraction: Optional[float] = None,
-        build_fraction: Optional[float] = None,
-        build_eta_seconds: Optional[int] = None,
-        deps_fraction: Optional[float] = None,
+        download_fraction: float | None = None,
+        build_fraction: float | None = None,
+        build_eta_seconds: int | None = None,
+        deps_fraction: float | None = None,
     ) -> None:
         """Record a progress update from the install thread and persist it.
 
@@ -293,7 +292,7 @@ class InstallStateStore:
             self._state.updated_at = now
             self._save_locked()
 
-    def finish(self, success: bool, error: Optional[str] = None) -> None:
+    def finish(self, success: bool, error: str | None = None) -> None:
         """Mark the install finished, freezing the percent on failure."""
         now = time.time()
         with self._lock:
@@ -317,7 +316,7 @@ class InstallStateStore:
             self._state.updated_at = now
             self._save_locked()
 
-    def stopped(self) -> Optional[InstallState]:
+    def stopped(self) -> InstallState | None:
         """Mark the install stopped on purpose, freezing the percent it reached.
 
         A third terminal outcome, distinct from both existing ones because both
@@ -344,7 +343,7 @@ class InstallStateStore:
             self._save_locked()
             return self._state
 
-    def reconcile_interrupted(self) -> Optional[InstallState]:
+    def reconcile_interrupted(self) -> InstallState | None:
         """Load persisted state and flag an orphaned active install.
 
         Called once at process startup. If the persisted state was ``active`` but
@@ -382,20 +381,20 @@ class InstallStateStore:
                 pass
 
     # -- reads --------------------------------------------------------------
-    def get(self) -> Optional[InstallState]:
+    def get(self) -> InstallState | None:
         """Return the in-memory state, loading from disk on first access."""
         with self._lock:
             if self._state is None:
                 self._state = self._load_locked()
             return self._state
 
-    def load(self) -> Optional[InstallState]:
+    def load(self) -> InstallState | None:
         """Force a reload from disk into memory."""
         with self._lock:
             self._state = self._load_locked()
             return self._state
 
-    def observed_status_dict(self, now: Optional[float] = None) -> dict:
+    def observed_status_dict(self, now: float | None = None) -> dict:
         """Return the status as it stands on disk, for a process that is not the writer.
 
         The board renders install progress from this file while the web process
@@ -406,7 +405,7 @@ class InstallStateStore:
         self.load()
         return self.status_dict(now)
 
-    def status_dict(self, now: Optional[float] = None) -> dict:
+    def status_dict(self, now: float | None = None) -> dict:
         """Return the JSON-serializable status for the HTTP endpoint.
 
         Percent is computed at read time so the build bar creeps between polls
@@ -470,7 +469,7 @@ class InstallStateStore:
             json.dump(data, f)
         os.replace(tmp_path, self._path)
 
-    def _load_locked(self) -> Optional[InstallState]:
+    def _load_locked(self) -> InstallState | None:
         """Read state from disk, or None if absent/corrupt (caller holds lock)."""
         if not self._path.is_file():
             return None

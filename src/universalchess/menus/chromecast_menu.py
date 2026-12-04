@@ -7,7 +7,7 @@ add does not stop the others.
 """
 
 import time
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from universalchess.epaper import SplashScreen
 from universalchess.epaper.icon_menu import IconMenuEntry
@@ -37,13 +37,13 @@ def _truncate(name: str, width: int = 16) -> str:
 
 
 def handle_chromecast_menu(
-    show_menu: Callable[[List[IconMenuEntry]], str],
+    show_menu: Callable[[list[IconMenuEntry]], str],
     board,
     log,
     get_chromecast_service,
     get_use_live_board: Callable[[], bool] = None,
     set_use_live_board: Callable[[bool], None] = None,
-) -> Optional[MenuSelection]:
+) -> MenuSelection | None:
     """Handle the Chromecast menu - manage streams to one or more devices."""
     cc_service = get_chromecast_service()
     if get_use_live_board is None:

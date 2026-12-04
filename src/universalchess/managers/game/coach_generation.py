@@ -17,8 +17,8 @@ a safe generic remark instead of nonsense. Provider/network failures raise
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable, Optional
 
 from universalchess.services.coach import CoachConfig, CoachRequest
 
@@ -66,8 +66,8 @@ def generate_validated_statement(
     config: CoachConfig,
     request: CoachRequest,
     *,
-    generate: Optional[Callable[[CoachConfig, CoachRequest], str]] = None,
-    http_post: Optional[Callable] = None,
+    generate: Callable[[CoachConfig, CoachRequest], str] | None = None,
+    http_post: Callable | None = None,
     max_attempts: int = _MAX_ATTEMPTS,
 ) -> str:
     """Return a coach statement guaranteed to name no illegal move.

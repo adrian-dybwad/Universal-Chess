@@ -14,9 +14,8 @@
 # See LICENSE.md for details.
 
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 import chess
 import chess.engine
@@ -74,7 +73,7 @@ class SelectionContext:
     """
 
     options: Mapping[str, int]
-    rng: Optional[random.Random] = None
+    rng: random.Random | None = None
 
 
 def _delivers_mate(score: chess.engine.Score) -> bool:
@@ -112,7 +111,7 @@ def _select_from_ranked(
     ranked: Sequence[Candidate],
     objective: Callable[[Candidate], int],
     randomness: int,
-    rng: Optional[random.Random],
+    rng: random.Random | None,
 ) -> chess.Move:
     """Pick from ``ranked`` (best-first), shuffling only among near-best moves.
 
@@ -136,7 +135,7 @@ def _select_from_ranked(
 
 
 def select_worst_move(
-    candidates: Sequence[Candidate], ctx: Optional[SelectionContext] = None
+    candidates: Sequence[Candidate], ctx: SelectionContext | None = None
 ) -> chess.Move:
     """Worstfish: (near) the move Stockfish rates worst for the side to move.
 
@@ -155,7 +154,7 @@ def select_worst_move(
     when there is at least one legal move).
     """
     randomness = 0
-    rng: Optional[random.Random] = None
+    rng: random.Random | None = None
     if ctx is not None:
         randomness = ctx.options.get(OPTION_RANDOMNESS, 0)
         rng = ctx.rng
@@ -165,7 +164,7 @@ def select_worst_move(
 
 
 def select_drawfish_move(
-    candidates: Sequence[Candidate], ctx: Optional[SelectionContext] = None
+    candidates: Sequence[Candidate], ctx: SelectionContext | None = None
 ) -> chess.Move:
     """Drawfish: refuse to win -- never willingly checkmate, steer toward equality.
 
@@ -197,7 +196,7 @@ def select_drawfish_move(
     """
     randomness = 0
     avoid_captures = False
-    rng: Optional[random.Random] = None
+    rng: random.Random | None = None
     if ctx is not None:
         randomness = ctx.options.get(OPTION_RANDOMNESS, 0)
         avoid_captures = bool(ctx.options.get(OPTION_AVOID_CAPTURES, 0))

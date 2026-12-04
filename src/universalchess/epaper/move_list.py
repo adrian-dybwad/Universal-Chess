@@ -11,7 +11,8 @@ Analysis is off -- those settings only control the eval panel.
 """
 
 import math
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw
 
@@ -104,7 +105,7 @@ class MoveListWidget(Widget):
         # Invoked with the new selection index whenever it changes; drives the
         # clock widget's compact mode and the board/coach-text swap (see
         # set_selection_change_callback).
-        self._selection_change_callback: Optional[callable] = None
+        self._selection_change_callback: Callable[[int], None] | None = None
         self._sprites = sprites
 
         if game_state is None:
@@ -149,7 +150,7 @@ class MoveListWidget(Widget):
             self._notation = normalized
             self.invalidate_and_update()
 
-    def _move_pairs(self) -> List[Tuple[int, str, Optional[str]]]:
+    def _move_pairs(self) -> list[tuple[int, str, str | None]]:
         """Group the formatted move history into (number, white, black) rows.
 
         Reads the notation-formatted move list from the game state and pairs
@@ -162,7 +163,7 @@ class MoveListWidget(Widget):
         if not formatted:
             return []
         first_number = board.root().fullmove_number
-        rows: List[Tuple[int, str, Optional[str]]] = []
+        rows: list[tuple[int, str, str | None]] = []
         for i in range(0, len(formatted), 2):
             number = first_number + (i // 2)
             white = formatted[i]
@@ -221,7 +222,7 @@ class MoveListWidget(Widget):
             if self._selection_change_callback is not None:
                 self._selection_change_callback(self._selection)
 
-    def set_selection_change_callback(self, callback: Optional[callable]) -> None:
+    def set_selection_change_callback(self, callback: Callable[[int], None] | None) -> None:
         """Register a callback invoked with the new selection on every change.
 
         DisplayManager uses this to (a) switch the clock to compact mode while a
@@ -236,7 +237,7 @@ class MoveListWidget(Widget):
         """The current selection index (0 = home/board view; 1..N = ply)."""
         return self._selection
 
-    def selected_ply(self) -> Optional[int]:
+    def selected_ply(self) -> int | None:
         """The selected ply (1-based), or None when the home view is shown."""
         return None if self._selection == 0 else self._selection
 
@@ -267,14 +268,14 @@ class MoveListWidget(Widget):
         self._set_selection(target)
         self.invalidate_and_update(immediate=True)
 
-    def _selected_pair_index(self) -> Optional[int]:
+    def _selected_pair_index(self) -> int | None:
         """Index into ``_move_pairs`` of the selected ply's row, or None."""
         ply = self.selected_ply()
         if ply is None:
             return None
         return (ply - 1) // 2
 
-    def selected_is_white(self) -> Optional[bool]:
+    def selected_is_white(self) -> bool | None:
         """Whether the selected ply is the white half-move, or None if home."""
         ply = self.selected_ply()
         if ply is None:
@@ -297,7 +298,7 @@ class MoveListWidget(Widget):
         pages_from_end = (len(pairs) - 1 - pair_index) // per_page
         return self.num_move_pages() - pages_from_end
 
-    def _page_window(self, page: int) -> Tuple[List[Tuple[int, str, Optional[str]]], int]:
+    def _page_window(self, page: int) -> tuple[list[tuple[int, str, str | None]], int]:
         """Return ``(rows, start_pair_index)`` for a 1-based end-anchored page."""
         pairs = self._move_pairs()
         per_page = self._rows_per_page()
@@ -306,14 +307,14 @@ class MoveListWidget(Widget):
         start = max(0, end - per_page)
         return pairs[start:end], start
 
-    def visible_rows(self) -> List[Tuple[int, str, Optional[str]]]:
+    def visible_rows(self) -> list[tuple[int, str, str | None]]:
         """Move rows shown for the current selection ([] on home)."""
         if self._selection == 0:
             return []
         rows, _start = self._page_window(self._current_page())
         return rows
 
-    def selected_row_index(self) -> Optional[int]:
+    def selected_row_index(self) -> int | None:
         """Index of the selected ply's row within :meth:`visible_rows`, or None."""
         pair_index = self._selected_pair_index()
         if pair_index is None:

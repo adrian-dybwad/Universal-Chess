@@ -6,7 +6,7 @@ Encapsulates socket lifecycle with clean start/stop semantics.
 
 import threading
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 from universalchess.i18n import t
@@ -39,9 +39,9 @@ class RfcommServer:
         on_connected: Callable[[], None],
         on_disconnected: Callable[[], None],
         on_data_received: Callable[[bytes], None],
-        port: Optional[int] = None,
+        port: int | None = None,
         rfcomm_manager=None,
-        adapter_alias: Optional[str] = None,
+        adapter_alias: str | None = None,
     ):
         """Initialize the RFCOMM server.
 
@@ -72,8 +72,8 @@ class RfcommServer:
         self._client_sock = None
         self._client_connected = False
         self._running = False
-        self._accept_thread: Optional[threading.Thread] = None
-        self._reader_thread: Optional[threading.Thread] = None
+        self._accept_thread: threading.Thread | None = None
+        self._reader_thread: threading.Thread | None = None
 
         self._uuid = "94f39d29-7d6d-437d-973b-fba39e49d4ee"
 

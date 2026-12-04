@@ -6,8 +6,6 @@ so the highlighted ply can become the live position (takeback) or the start of
 a recorded game (the current game stays in history to resume later).
 """
 
-from typing import List, Optional, Tuple
-
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 
@@ -28,7 +26,7 @@ def players_support_takeback(player_manager) -> bool:
 
 def takeback_is_available(
     *,
-    selected_ply: Optional[int],
+    selected_ply: int | None,
     num_plies: int,
     supports_takeback: bool,
 ) -> bool:
@@ -51,7 +49,7 @@ def should_open_move_list_action_menu(*, reviewing: bool, long_tick: bool) -> bo
     return reviewing and long_tick
 
 
-def history_to_transfer(*, positions: List[dict], ply: int) -> Optional[Tuple[str, List[str]]]:
+def history_to_transfer(*, positions: list[dict], ply: int) -> tuple[str, list[str]] | None:
     """Opening FEN plus UCIs through the highlighted ply, for a forked recorded game.
 
     ``history_positions()[0]`` is the start (no UCI). Entries 1..ply are the
@@ -65,7 +63,7 @@ def history_to_transfer(*, positions: List[dict], ply: int) -> Optional[Tuple[st
     start_fen = positions[0].get("fen")
     if not start_fen:
         return None
-    moves: List[str] = []
+    moves: list[str] = []
     for index in range(1, ply + 1):
         uci = positions[index].get("uci")
         if not uci:
@@ -76,7 +74,7 @@ def history_to_transfer(*, positions: List[dict], ply: int) -> Optional[Tuple[st
 
 def snapshot_analyses_for_positions(
     *,
-    positions: List[dict],
+    positions: list[dict],
     ply: int,
     live_lookup,
     stored_lookup=None,
@@ -105,7 +103,7 @@ def snapshot_analyses_for_positions(
     return snapshot
 
 
-def build_move_list_action_entries(*, takeback_enabled: bool) -> List[IconMenuEntry]:
+def build_move_list_action_entries(*, takeback_enabled: bool) -> list[IconMenuEntry]:
     """Rows for the long-press-OK overlay on a highlighted move."""
     return [
         IconMenuEntry(

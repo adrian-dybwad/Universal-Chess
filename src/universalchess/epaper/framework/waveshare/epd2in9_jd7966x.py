@@ -19,7 +19,6 @@ BUSY is active-low on both (the vendor waits until the pin reads 1).
 
 import logging
 from dataclasses import dataclass
-from typing import Tuple
 
 from . import epd2in9d, epdconfig
 from .epd2in9d import EPDTimeoutError
@@ -80,8 +79,8 @@ class ColorPanelSpec:
     controller: str
     width: int
     height: int
-    phases: Tuple[Tuple[Tuple[int, Tuple[int, ...]], ...], ...]
-    refresh_pairs: Tuple[Tuple[int, Tuple[int, ...]], ...]
+    phases: tuple[tuple[tuple[int, tuple[int, ...]], ...], ...]
+    refresh_pairs: tuple[tuple[int, tuple[int, ...]], ...]
 
 
 def f51h_spec() -> ColorPanelSpec:

@@ -9,7 +9,6 @@ Pure logic (parsing + board replay via python-chess); no I/O.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
 
 import chess
 
@@ -17,7 +16,7 @@ import chess
 START_FEN = chess.STARTING_FEN
 
 
-def parse_position_command(line: str) -> Optional[Tuple[Optional[str], List[str]]]:
+def parse_position_command(line: str) -> tuple[str | None, list[str]] | None:
     """Parse a UCI ``position`` command into (start_fen, moves).
 
     Returns ``(None, moves)`` for ``startpos`` (None meaning the standard start)
@@ -43,7 +42,7 @@ def parse_position_command(line: str) -> Optional[Tuple[Optional[str], List[str]
     else:
         return None
 
-    moves: List[str] = []
+    moves: list[str] = []
     if rest:
         if rest[0].lower() != "moves":
             return None
@@ -69,11 +68,11 @@ class GameUpdate:
 
     is_new_game: bool
     start_fen: str
-    moves_added: List[Tuple[str, str]] = field(default_factory=list)
+    moves_added: list[tuple[str, str]] = field(default_factory=list)
     moves_removed: int = 0
     total_moves: int = 0
-    result: Optional[str] = None
-    termination: Optional[str] = None
+    result: str | None = None
+    termination: str | None = None
 
 
 class PositionTracker:
@@ -110,18 +109,18 @@ class PositionTracker:
     """
 
     def __init__(self) -> None:
-        self._game_start_fen: Optional[str] = None
-        self._history: List[str] = []
-        self._board: Optional[chess.Board] = None
+        self._game_start_fen: str | None = None
+        self._history: list[str] = []
+        self._board: chess.Board | None = None
         # Position identity (see _key) after each mainline ply: index 0 is the
         # start position, index i the position after history[:i]. Lets a command's
         # origin be located on the mainline without re-replaying it every time.
-        self._mainline_keys: List[str] = []
+        self._mainline_keys: list[str] = []
         self._started = False
         self._new_game_pending = False
 
     @property
-    def board(self) -> Optional[chess.Board]:
+    def board(self) -> chess.Board | None:
         """The current reconstructed board, or None before the first position.
 
         Read-only by convention. Exposed so a consumer (the web-state publisher)
@@ -153,7 +152,7 @@ class PositionTracker:
         """
         return board.epd()
 
-    def update(self, start_fen: Optional[str], moves: List[str]) -> GameUpdate:
+    def update(self, start_fen: str | None, moves: list[str]) -> GameUpdate:
         """Fold one parsed ``position`` into the tracker and return the delta.
 
         Raises ValueError if a move in the stream is illegal for the position it
@@ -167,7 +166,7 @@ class PositionTracker:
         origin = chess.Board(normalized_start)
         origin_key = self._key(origin)
         board = chess.Board(normalized_start)
-        move_objs: List[chess.Move] = []
+        move_objs: list[chess.Move] = []
         for uci in moves:
             move = chess.Move.from_uci(uci)
             if move not in board.legal_moves:
@@ -192,7 +191,7 @@ class PositionTracker:
 
         return self._reconcile(rejoin, move_objs)
 
-    def apply_terminal_engine_move(self, uci: str) -> Optional[GameUpdate]:
+    def apply_terminal_engine_move(self, uci: str) -> GameUpdate | None:
         """Commit an engine ``bestmove`` to the mainline, but only if it ends the game.
 
         Centaur issues ``go`` solely to obtain the move for the side to move, then
@@ -225,7 +224,7 @@ class PositionTracker:
         added = self._push_all([move])
         return self._build_update(is_new_game=False, added=added)
 
-    def _reconcile(self, rejoin: int, move_objs: List[chess.Move]) -> GameUpdate:
+    def _reconcile(self, rejoin: int, move_objs: list[chess.Move]) -> GameUpdate:
         """Merge a command rejoining the mainline at ply ``rejoin`` into the game.
 
         Keeps the moves that still match from ``rejoin`` (so an unchanged prefix
@@ -254,7 +253,7 @@ class PositionTracker:
         added = self._push_all(move_objs[common:])
         return self._build_update(is_new_game=False, added=added, removed=removed)
 
-    def _start_new_game(self, start_fen: str, move_objs: List[chess.Move]) -> GameUpdate:
+    def _start_new_game(self, start_fen: str, move_objs: list[chess.Move]) -> GameUpdate:
         """Begin a fresh game from ``start_fen`` and apply ``move_objs``."""
         self._started = True
         self._new_game_pending = False
@@ -265,9 +264,9 @@ class PositionTracker:
         added = self._push_all(move_objs)
         return self._build_update(is_new_game=True, added=added)
 
-    def _push_all(self, move_objs: List[chess.Move]) -> List[Tuple[str, str]]:
+    def _push_all(self, move_objs: list[chess.Move]) -> list[tuple[str, str]]:
         """Push moves onto the board, recording (uci, fen-after) and mainline key."""
-        added: List[Tuple[str, str]] = []
+        added: list[tuple[str, str]] = []
         for move in move_objs:
             if move not in self._board.legal_moves:
                 raise ValueError(f"Illegal move {move.uci()} for position {self._board.fen()}")
@@ -278,7 +277,7 @@ class PositionTracker:
         return added
 
     def _build_update(
-        self, *, is_new_game: bool, added: List[Tuple[str, str]], removed: int = 0
+        self, *, is_new_game: bool, added: list[tuple[str, str]], removed: int = 0
     ) -> GameUpdate:
         """Assemble a GameUpdate from current state plus the moves just changed."""
         outcome = self._board.outcome(claim_draw=True)

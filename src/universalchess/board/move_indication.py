@@ -14,15 +14,14 @@ say which piece a pawn promotes to. Pure functions only; callers decide what to 
 with the result.
 """
 
-from collections.abc import Hashable, Iterable
-from typing import Callable, List, Set
+from collections.abc import Callable, Hashable, Iterable
 
 import chess
 
 from universalchess.board.piece_events import castling_rook_squares
 
 
-def move_squares(board: chess.Board, move: chess.Move) -> Set[int]:
+def move_squares(board: chess.Board, move: chess.Move) -> set[int]:
     """Return all squares a single move lights.
 
     For a normal move that is {from, to}. For castling it additionally includes
@@ -38,7 +37,7 @@ def find_moves_lighting(
     lit_marks: Iterable[Hashable],
     game_fen: str,
     marks_for_square: Callable[[int], Iterable[Hashable]],
-) -> List[chess.Move]:
+) -> list[chess.Move]:
     """Return the legal moves whose squares light exactly ``lit_marks``.
 
     A "mark" is whatever the app's protocol lights for a square: the square
@@ -61,11 +60,11 @@ def find_moves_lighting(
         The matching legal moves, empty when the lights describe no move.
 
     """
-    lit: Set[Hashable] = set(lit_marks)
+    lit: set[Hashable] = set(lit_marks)
     if not lit:
         return []
 
-    def marks(squares: Set[int]) -> Set[Hashable]:
+    def marks(squares: set[int]) -> set[Hashable]:
         return {mark for square in squares for mark in marks_for_square(square)}
 
     board = chess.Board(game_fen)
@@ -76,7 +75,7 @@ def find_moves_lighting(
     ]
 
 
-def find_indicated_moves(lit_squares: Iterable[int], game_fen: str) -> List[chess.Move]:
+def find_indicated_moves(lit_squares: Iterable[int], game_fen: str) -> list[chess.Move]:
     """Return the legal moves whose squares are exactly the lit squares.
 
     The square-per-light case of find_moves_lighting (Pegasus, Chessnut).

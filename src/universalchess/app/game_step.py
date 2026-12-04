@@ -12,7 +12,6 @@ are testable -- the ranking, and the rule that exactly one request is claimed.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from universalchess.app.pending_work import PendingWork
 
@@ -44,7 +43,7 @@ class GameStep:
     """
 
     action: GameAction
-    lichess_reason: Optional[str] = None
+    lichess_reason: str | None = None
 
 
 # Highest priority first. A new game outranks the repairs because they all fix up a

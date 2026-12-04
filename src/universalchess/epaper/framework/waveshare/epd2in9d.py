@@ -31,7 +31,6 @@
 
 import logging
 import time
-from typing import Optional
 
 import numpy as np
 
@@ -428,7 +427,7 @@ class EPD(PanelDriver):
         self,
         profile: WaveformProfile = None,
         three_color: bool = False,
-        panel: Optional[PanelModel] = None,
+        panel: PanelModel | None = None,
         partial_only: bool = False,
     ):
         self._adopt_panel(panel, partial_only)
@@ -471,7 +470,7 @@ class EPD(PanelDriver):
         # The 4-gray frame on the glass (gray_levels 4 only), recorded after a
         # refresh completes. The fast partial may run only when it changes no
         # gray pixel of this frame. None until the first 4-gray refresh.
-        self._shown_gray: Optional[Gray4Frame] = None
+        self._shown_gray: Gray4Frame | None = None
 
     def _red_blank(self) -> list:
         """The 'no red' red-channel buffer for the current polarity."""

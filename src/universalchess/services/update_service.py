@@ -24,10 +24,10 @@ import json
 import os
 import subprocess  # nosec B404 - only runs fixed, trusted argv lists (dpkg-query/curl/wget/systemctl and the pinned install helper); no shell, no user input
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Callable, List, Optional
 
 try:
     from universalchess.board.logging import log
@@ -91,7 +91,7 @@ class UpdateChannel(Enum):
     NIGHTLY = "nightly"
 
 
-def channel_for_version(version: Optional[str]) -> UpdateChannel:
+def channel_for_version(version: str | None) -> UpdateChannel:
     """The channel a build belongs to, read from its version string.
 
     The installed build is the ground truth for which channel a board is on. A
@@ -140,24 +140,24 @@ class ReleaseInfo:
     published_at: str
     is_prerelease: bool
     is_nightly: bool
-    download_url: Optional[str]
+    download_url: str | None
     download_size: int
     body: str = ""
     # The .deb asset's published name. SHA256SUMS.txt lists assets under these
     # names, while the local copy is renamed to universal-chess_<version>_all.deb,
     # so the checksum lookup must use this rather than the local filename.
-    download_name: Optional[str] = None
+    download_name: str | None = None
     # URL of the release's SHA256SUMS.txt asset. Without it the download cannot be
     # verified and is refused.
-    checksums_url: Optional[str] = None
+    checksums_url: str | None = None
     # URL of the detached signature over SHA256SUMS.txt. The root install helper
     # verifies this against the keyring shipped in the package, which is what lets
     # it trust a manifest that was downloaded into a service-user-writable
     # directory. Without it the helper refuses to install.
-    signature_url: Optional[str] = None
+    signature_url: str | None = None
 
 
-def parse_sha256sums(text: str, filename: str) -> Optional[str]:
+def parse_sha256sums(text: str, filename: str) -> str | None:
     """Return the SHA-256 hex digest listed for ``filename``, or None.
 
     Parses the format ``sha256sum`` emits: ``<64 hex chars><space><space or '*'
@@ -186,7 +186,7 @@ def parse_sha256sums(text: str, filename: str) -> Optional[str]:
     return None
 
 
-def sha256_of_file(path) -> Optional[str]:
+def sha256_of_file(path) -> str | None:
     """Return the SHA-256 hex digest of a file, or None if it cannot be read.
 
     Reads in chunks so a large .deb is not loaded into memory on a Pi Zero.
@@ -213,13 +213,13 @@ class UpdateState:
     the switch has been carried out. Use :func:`resolve_channel` to read it.
     """
 
-    channel: Optional[str] = None
+    channel: str | None = None
     auto_update: bool = False
-    pending_deb: Optional[str] = None
-    last_check: Optional[str] = None
-    available_version: Optional[str] = None
-    available_release_tag: Optional[str] = None
-    current_version: Optional[str] = None
+    pending_deb: str | None = None
+    last_check: str | None = None
+    available_version: str | None = None
+    available_release_tag: str | None = None
+    current_version: str | None = None
     state_version: int = STATE_VERSION
 
     def to_dict(self) -> dict:
@@ -247,7 +247,7 @@ class UpdateState:
         )
 
 
-def resolve_channel(state: UpdateState, installed_version: Optional[str]) -> UpdateChannel:
+def resolve_channel(state: UpdateState, installed_version: str | None) -> UpdateChannel:
     """The channel the board is following.
 
     A pending switch recorded in ``state.channel`` wins while it is set;
@@ -271,7 +271,7 @@ class UpdateService:
         self._checking = False
         self._downloading = False
         self._installing = False
-        self._listeners: List[Callable[[UpdateEvent, str], None]] = []
+        self._listeners: list[Callable[[UpdateEvent, str], None]] = []
         self._lock = threading.Lock()
 
         # Update current version on init
@@ -501,7 +501,7 @@ class UpdateService:
     # Update Checking
     # =========================================================================
 
-    def check_for_updates(self) -> Optional[ReleaseInfo]:
+    def check_for_updates(self) -> ReleaseInfo | None:
         """Check for available updates.
 
         Returns:
@@ -577,7 +577,7 @@ class UpdateService:
             with self._lock:
                 self._checking = False
 
-    def _fetch_releases(self) -> List[ReleaseInfo]:
+    def _fetch_releases(self) -> list[ReleaseInfo]:
         """Fetch releases from GitHub API."""
         try:
             result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed argv to a constant GitHub API URL, no shell
@@ -737,7 +737,7 @@ class UpdateService:
     # Download
     # =========================================================================
 
-    def download_update(self, release: Optional[ReleaseInfo] = None) -> Optional[Path]:
+    def download_update(self, release: ReleaseInfo | None = None) -> Path | None:
         """Download an update.
 
         Args:
@@ -878,7 +878,7 @@ class UpdateService:
 
         return True
 
-    def _fetch_checksums(self, url: str) -> Optional[str]:
+    def _fetch_checksums(self, url: str) -> str | None:
         """Fetch the SHA256SUMS.txt body, or None if it cannot be retrieved.
 
         ``-L`` follows the redirect GitHub issues for release asset downloads;
@@ -962,7 +962,7 @@ class UpdateService:
         """
         return self.get_pending_update_path() is not None
 
-    def get_pending_update_path(self) -> Optional[Path]:
+    def get_pending_update_path(self) -> Path | None:
         """Path to the staged pending .deb, or None if nothing is staged.
 
         Sourced from the persisted state (not this instance's in-memory copy) so
@@ -1140,7 +1140,7 @@ class UpdateService:
     # =========================================================================
 
     def check_and_download_async(
-        self, callback: Optional[Callable[[bool, Optional[str]], None]] = None
+        self, callback: Callable[[bool, str | None], None] | None = None
     ) -> None:
         """Check for updates and download in background.
 
@@ -1242,7 +1242,7 @@ class UpdateService:
 
 
 # Module singleton
-_update_service: Optional[UpdateService] = None
+_update_service: UpdateService | None = None
 
 
 def get_update_service() -> UpdateService:

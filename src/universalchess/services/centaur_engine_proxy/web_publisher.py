@@ -14,7 +14,7 @@ publish is best-effort: a web/IO failure must never disturb engine play, so the
 whole computation is guarded and a failure is logged, not raised.
 """
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import chess
 import chess.pgn
@@ -42,13 +42,13 @@ class CentaurStatePublisher:
         write_fen_log: Callable[[str], object],
         broadcast: Callable[..., object],
         *,
-        log_fn: Optional[Callable[[str], None]] = None,
+        log_fn: Callable[[str], None] | None = None,
     ) -> None:
         self._write_fen_log = write_fen_log
         self._broadcast = broadcast
         self._log_fn = log_fn
 
-    def publish(self, board: Optional[chess.Board]) -> None:
+    def publish(self, board: chess.Board | None) -> None:
         """Mirror ``board`` to fen.log and the broadcast socket.
 
         A no-op when ``board`` is None (no position seen yet). Derives turn,

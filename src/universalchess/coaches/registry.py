@@ -31,8 +31,7 @@ import importlib
 import importlib.util
 import os
 import pkgutil
-from collections.abc import Mapping
-from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable, Mapping
 
 from universalchess.coaches.base import Coach, CoachingSituation, MoveContext
 
@@ -50,7 +49,7 @@ OFF = "off"
 # most basic nor the most advanced when strength cannot be determined.
 DEFAULT_TARGET_ELO = 1200
 
-_cache: Optional[Dict[str, Coach]] = None
+_cache: dict[str, Coach] | None = None
 
 
 def _log():
@@ -71,7 +70,7 @@ def user_coaches_dir() -> str:
     return os.path.join(os.path.dirname(Settings.configfile), "coaches")
 
 
-def _coach_classes_in(module) -> List[type]:
+def _coach_classes_in(module) -> list[type]:
     """Return the Coach subclasses defined/exposed by a module (excluding base)."""
     classes = []
     for value in vars(module).values():
@@ -80,7 +79,7 @@ def _coach_classes_in(module) -> List[type]:
     return classes
 
 
-def _instantiate(cls: type) -> Optional[Coach]:
+def _instantiate(cls: type) -> Coach | None:
     """Instantiate a coach class, returning None (logged) on failure or blank id.
 
     A blank id cannot be selected or persisted, so such a class is skipped rather
@@ -97,7 +96,7 @@ def _instantiate(cls: type) -> Optional[Coach]:
     return coach
 
 
-def _discover_builtin(registry: Dict[str, Coach]) -> None:
+def _discover_builtin(registry: dict[str, Coach]) -> None:
     """Load every built-in coach module and register its coaches."""
     from universalchess.coaches import builtin
 
@@ -116,7 +115,7 @@ def _discover_builtin(registry: Dict[str, Coach]) -> None:
                 registry[coach.id] = coach
 
 
-def _discover_user(registry: Dict[str, Coach], user_dir: str) -> None:
+def _discover_user(registry: dict[str, Coach], user_dir: str) -> None:
     """Load user coach modules from ``user_dir``; user ids override built-ins."""
     if not user_dir or not os.path.isdir(user_dir):
         return
@@ -142,9 +141,7 @@ def _discover_user(registry: Dict[str, Coach], user_dir: str) -> None:
                 registry[coach.id] = coach
 
 
-def discover_coaches(
-    *, user_dir: Optional[str] = None, include_user: bool = True
-) -> Dict[str, Coach]:
+def discover_coaches(*, user_dir: str | None = None, include_user: bool = True) -> dict[str, Coach]:
     """Build the coach registry (built-in + user), keyed by id.
 
     Args:
@@ -157,14 +154,14 @@ def discover_coaches(
         built-ins sharing an id.
 
     """
-    registry: Dict[str, Coach] = {}
+    registry: dict[str, Coach] = {}
     _discover_builtin(registry)
     if include_user:
         _discover_user(registry, user_dir if user_dir is not None else user_coaches_dir())
     return registry
 
 
-def get_registry() -> Dict[str, Coach]:
+def get_registry() -> dict[str, Coach]:
     """Return the cached registry, discovering it on first use."""
     global _cache
     if _cache is None:
@@ -178,19 +175,19 @@ def refresh() -> None:
     _cache = None
 
 
-def list_coaches() -> List[Dict[str, object]]:
+def list_coaches() -> list[dict[str, object]]:
     """Return coach display info, sorted by Elo then name, for the selector."""
     coaches = get_registry().values()
     ordered = sorted(coaches, key=lambda c: (c.elo, c.name))
     return [c.get_info() for c in ordered]
 
 
-def get_coach(coach_id: str) -> Optional[Coach]:
+def get_coach(coach_id: str) -> Coach | None:
     """Return the coach with ``coach_id``, or None if unknown."""
     return get_registry().get(coach_id)
 
 
-def _parse_elo(value: object) -> Optional[int]:
+def _parse_elo(value: object) -> int | None:
     """Return ``value`` as an Elo when it is a number, else None.
 
     Deliberately does NOT dig a number out of a non-numeric string. It used to,
@@ -212,7 +209,7 @@ def _parse_elo(value: object) -> Optional[int]:
         return None
 
 
-def resolve_profile_elo_from_engine(engine: str, selection: str) -> Optional[int]:
+def resolve_profile_elo_from_engine(engine: str, selection: str) -> int | None:
     """Look up the Elo an engine's strength profile plays, or None when unknown.
 
     The default resolver injected into :func:`resolve_opponent_elo`. Kept as a
@@ -225,7 +222,7 @@ def resolve_profile_elo_from_engine(engine: str, selection: str) -> Optional[int
     return strength_elo_for_engine(engine, selection)
 
 
-def resolve_coach(coach_id_setting: str, opponent_elo: object) -> Optional[Coach]:
+def resolve_coach(coach_id_setting: str, opponent_elo: object) -> Coach | None:
     """Resolve the active coach from the setting and the opponent's Elo.
 
     ``"off"`` turns coaching off and resolves to None regardless of the roster, so
@@ -255,15 +252,13 @@ def resolve_coach(coach_id_setting: str, opponent_elo: object) -> Optional[Coach
     )
 
 
-def resolve_coach_info(coach_id_setting: str, opponent_elo: object) -> Optional[Dict[str, object]]:
+def resolve_coach_info(coach_id_setting: str, opponent_elo: object) -> dict[str, object] | None:
     """Return the resolved coach's display info (for showing the Auto choice)."""
     coach = resolve_coach(coach_id_setting, opponent_elo)
     return coach.get_info() if coach is not None else None
 
 
-def resolve_human_color(
-    player1: Mapping[str, object], player2: Mapping[str, object]
-) -> Optional[str]:
+def resolve_human_color(player1: Mapping[str, object], player2: Mapping[str, object]) -> str | None:
     """Return the human player's color, or None when there is no single human.
 
     Used to decide whether a played move is the player's own (Player persona) or
@@ -281,7 +276,7 @@ def resolve_human_color(
 
 def resolve_opponent_slot(
     player1: Mapping[str, object], player2: Mapping[str, object]
-) -> Optional[Mapping[str, object]]:
+) -> Mapping[str, object] | None:
     """Return the opponent (non-human) player's settings, or None.
 
     With one human, the opponent is the other player. With two engines, player two
@@ -302,8 +297,8 @@ def resolve_opponent_elo(
     player1: Mapping[str, object],
     player2: Mapping[str, object],
     *,
-    profile_elo: Optional[Callable[[str, str], Optional[int]]] = None,
-) -> Optional[int]:
+    profile_elo: Callable[[str, str], int | None] | None = None,
+) -> int | None:
     """Return the opponent's numeric Elo for Auto coach matching, or None.
 
     A slot stores its strength as a profile identity, not a rating, so the rating
@@ -342,7 +337,7 @@ def resolve_opponent_elo(
 
 
 def select_move_context(
-    is_potential_move: bool, side_to_move: str, human_color: Optional[str]
+    is_potential_move: bool, side_to_move: str, human_color: str | None
 ) -> MoveContext:
     """Choose the persona context for a move.
 
@@ -361,16 +356,16 @@ def resolve_persona(
     coach_id_setting: str,
     opponent_elo: object,
     *,
-    human_color: Optional[str],
+    human_color: str | None,
     is_potential_move: bool,
     side_to_move: str,
-    fen_before: Optional[str] = None,
-    move_text: Optional[str] = None,
-    facts: Tuple[str, ...] = (),
-    eval_before_cp: Optional[int] = None,
-    eval_after_cp: Optional[int] = None,
-    move_number: Optional[int] = None,
-) -> Optional[str]:
+    fen_before: str | None = None,
+    move_text: str | None = None,
+    facts: tuple[str, ...] = (),
+    eval_before_cp: int | None = None,
+    eval_after_cp: int | None = None,
+    move_number: int | None = None,
+) -> str | None:
     """Resolve the persona text for a move, or None when no coach is available.
 
     Combines coach selection (:func:`resolve_coach`) with the move-context choice

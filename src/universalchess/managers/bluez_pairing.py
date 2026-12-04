@@ -53,7 +53,7 @@ package.
 import re
 import subprocess  # nosec B404 - fixed, trusted argv list (journalctl); no shell, no user input
 import time
-from typing import Callable, Dict, List
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 
@@ -108,7 +108,7 @@ class BluezPairingManager:
     # Pure helpers (no D-Bus) -- directly unit-testable
     # ------------------------------------------------------------------
     @staticmethod
-    def is_keyboard(properties: Dict[str, object]) -> bool:
+    def is_keyboard(properties: dict[str, object]) -> bool:
         """Classify a BlueZ ``Device1`` property map as a keyboard.
 
         Uses, in order, the most reliable signals BlueZ exposes: the ``Icon``
@@ -235,7 +235,7 @@ class BluezPairingManager:
         except dbus.exceptions.DBusException as exc:
             log.debug(f"[BluezPairing] StopDiscovery: {exc}")
 
-    def _managed_objects(self) -> Dict[str, Dict[str, Dict[str, object]]]:
+    def _managed_objects(self) -> dict[str, dict[str, dict[str, object]]]:
         import dbus
 
         manager = dbus.Interface(
@@ -398,7 +398,7 @@ class BluezPairingManager:
     # Orchestration (unit-testable via the primitives above)
     # ------------------------------------------------------------------
     def _scan(
-        self, should_continue: "Callable[[], bool]", on_found: "Callable[[Dict[str, object]], None]"
+        self, should_continue: "Callable[[], bool]", on_found: "Callable[[dict[str, object]], None]"
     ) -> None:
         """Run a discovery, reporting each keyboard as it appears.
 
@@ -415,7 +415,7 @@ class BluezPairingManager:
             log.warning(f"[BluezPairing] SetDiscoveryFilter failed: {exc}")
         self._start_discovery()
 
-        emitted: Dict[str, str] = {}
+        emitted: dict[str, str] = {}
         try:
             while should_continue():
                 for _path, interfaces in self._managed_objects().items():
@@ -434,7 +434,7 @@ class BluezPairingManager:
         finally:
             self._stop_discovery()
 
-    def discover_keyboards(self, timeout: int = 12) -> List[Dict[str, object]]:
+    def discover_keyboards(self, timeout: int = 12) -> list[dict[str, object]]:
         """Discover keyboard-class devices for a bounded window.
 
         Returns a list of ``{"address", "name"}`` dicts. Discovery runs for up to
@@ -443,7 +443,7 @@ class BluezPairingManager:
         :meth:`discover_keyboards_stream` for an interactive screen where a
         keyboard may appear at any time.
         """
-        found: Dict[str, Dict[str, object]] = {}
+        found: dict[str, dict[str, object]] = {}
         deadline = time.time() + timeout
         self._scan(
             lambda: time.time() < deadline,
@@ -453,7 +453,7 @@ class BluezPairingManager:
 
     def discover_keyboards_stream(
         self,
-        on_found: "Callable[[Dict[str, object]], None]",
+        on_found: "Callable[[dict[str, object]], None]",
         stop_event,
     ) -> None:
         """Continuously discover keyboards until ``stop_event`` is set.
@@ -568,7 +568,7 @@ class BluezPairingManager:
     # ------------------------------------------------------------------
     # Paired-device management (list / connect / disconnect / forget)
     # ------------------------------------------------------------------
-    def get_adapter_info(self) -> Dict[str, str]:
+    def get_adapter_info(self) -> dict[str, str]:
         """Return this adapter's identity for the connectivity UI.
 
         Reads the ``Adapter1`` object from the cached BlueZ object tree and
@@ -596,7 +596,7 @@ class BluezPairingManager:
             "name": str(props.get("Alias") or props.get("Name", "") or ""),
         }
 
-    def list_paired_devices(self) -> List[Dict[str, object]]:
+    def list_paired_devices(self) -> list[dict[str, object]]:
         """List paired devices belonging to this adapter for the management UI.
 
         Each entry is ``{"address", "name", "connected"}``. Reads the cached
@@ -608,7 +608,7 @@ class BluezPairingManager:
         shift rows under the user's selection).
         """
         prefix = self._adapter_path + "/dev_"
-        devices: List[Dict[str, object]] = []
+        devices: list[dict[str, object]] = []
         for path, interfaces in self._managed_objects().items():
             if not path.startswith(prefix):
                 continue

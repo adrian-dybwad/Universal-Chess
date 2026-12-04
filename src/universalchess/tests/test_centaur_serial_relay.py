@@ -12,7 +12,6 @@ end-to-end without hardware or root.
 import os
 import threading
 import time
-from typing import List, Optional
 
 import pytest
 
@@ -52,7 +51,7 @@ class FakeSerial:
     """In-memory stand-in for pyserial.Serial with a thread-safe read queue."""
 
     def __init__(self) -> None:
-        self._reads: List[bytes] = []
+        self._reads: list[bytes] = []
         self.written = bytearray()
         self.closed = False
         self._lock = threading.Lock()
@@ -77,7 +76,7 @@ class FakeSerial:
         self.closed = True
 
 
-def make_tap(*, real_exists: bool = False, is_link: bool = True, run_log: Optional[List] = None):
+def make_tap(*, real_exists: bool = False, is_link: bool = True, run_log: list | None = None):
     """Build a SerialTap with fully injected fakes (no /dev, no root, no pyserial)."""
     log = run_log if run_log is not None else []
     serial = FakeSerial()
@@ -206,9 +205,9 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
     run_cmd on the ``rm`` is simulated. Regression manifests as the mv being
     skipped, stranding the device behind a symlink until reboot.
     """
-    calls: List[List[str]] = []
+    calls: list[list[str]] = []
 
-    def flaky_run(cmd: List[str]) -> None:
+    def flaky_run(cmd: list[str]) -> None:
         calls.append(cmd)
         if cmd[:2] == ["rm", "-f"]:
             raise RuntimeError("rm failed")
@@ -344,7 +343,7 @@ def test_heal_is_noop_when_nothing_to_restore():
 # ---------------------------------------------------------------------------
 
 
-def _draining_reader(chunks: List[bytes]):
+def _draining_reader(chunks: list[bytes]):
     """Return (read_fn, should_stop): yields chunks then stops once drained."""
     state = {"i": 0}
 
@@ -397,7 +396,7 @@ def test_pump_commands_forwards_verbatim_and_surfaces_led_commands():
 
     read_fn, should_stop = _draining_reader([led_frame])
     written = bytearray()
-    leds: List = []
+    leds: list = []
     pump_commands(
         read_fn,
         written.extend,
@@ -422,7 +421,7 @@ def test_pump_events_forwards_verbatim_and_decodes_and_exits():
     """
     read_fn, should_stop = _draining_reader([BACK_DOWN_FRAME])
     written = bytearray()
-    events: List = []
+    events: list = []
     exits = {"n": 0}
 
     pump_events(
@@ -450,7 +449,7 @@ def test_pump_events_forwards_unknown_bytes_without_events_or_exit():
     """
     read_fn, should_stop = _draining_reader([b"\x11\x22\x33"])
     written = bytearray()
-    events: List = []
+    events: list = []
     exits = {"n": 0}
 
     pump_events(
@@ -684,8 +683,8 @@ class PtyTap:
 
     def __init__(self) -> None:
         self._serial = FakeSerial()
-        self._master_fd: Optional[int] = None
-        self.slave_fd: Optional[int] = None
+        self._master_fd: int | None = None
+        self.slave_fd: int | None = None
         self.restored = False
 
     def setup(self) -> None:
@@ -699,7 +698,7 @@ class PtyTap:
         self.slave_fd = slave_fd
 
     @property
-    def master_fd(self) -> Optional[int]:
+    def master_fd(self) -> int | None:
         return self._master_fd
 
     @property
@@ -736,7 +735,7 @@ def test_threaded_tap_forwards_board_to_app_and_restores_on_stop():
     frame not reaching the slave, no event, or a lingering thread after stop.
     """
     tap = PtyTap()
-    events: List = []
+    events: list = []
     threaded = ThreadedSerialTap(
         tap,
         on_event=events.append,

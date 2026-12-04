@@ -14,7 +14,6 @@ board commands rather than instantiating a second, conflicting streamer.
 """
 
 import logging
-from typing import List, Optional
 
 from universalchess.state.chromecast import (
     STATE_CONNECTING,
@@ -45,11 +44,11 @@ STATE_NAMES = {
 }
 
 
-def _resolve_log(log: Optional[logging.Logger]) -> logging.Logger:
+def _resolve_log(log: logging.Logger | None) -> logging.Logger:
     return log if log is not None else _DEFAULT_LOG
 
 
-def _video_cast_name(cc) -> Optional[str]:
+def _video_cast_name(cc) -> str | None:
     """Return a discovered cast's friendly name if it is video-capable, else None.
 
     Reads the friendly name and cast_type from whichever attribute the installed
@@ -64,7 +63,7 @@ def _video_cast_name(cc) -> Optional[str]:
     return name
 
 
-def discover(timeout: int = 10, log: Optional[logging.Logger] = None) -> List[str]:
+def discover(timeout: int = 10, log: logging.Logger | None = None) -> list[str]:
     """Discover video-capable Chromecast device names on the network.
 
     Runs a bounded pychromecast scan and always stops the discovery browser so it

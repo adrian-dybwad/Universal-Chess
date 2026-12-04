@@ -50,7 +50,6 @@ raising (these run on the board's startup path). The classification
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 # Kernel-populated class directories. Stable sysfs ABI; overridable per call so
 # the probes are testable against a synthetic tree.
@@ -100,7 +99,7 @@ class WirelessCapability:
 
     has_wifi: bool
     has_bluetooth: bool
-    pi_model: Optional[str]
+    pi_model: str | None
 
     def to_dict(self) -> dict:
         """JSON-serializable contract consumed by the web UI."""
@@ -111,7 +110,7 @@ class WirelessCapability:
         }
 
 
-def model_has_onboard_wireless(model: Optional[str]) -> Optional[bool]:
+def model_has_onboard_wireless(model: str | None) -> bool | None:
     """Classify a board model string as having onboard radios.
 
     Returns ``True``/``False`` only for models whose wireless fitment is fixed and
@@ -128,7 +127,7 @@ def model_has_onboard_wireless(model: Optional[str]) -> Optional[bool]:
     return None
 
 
-def read_pi_model() -> Optional[str]:
+def read_pi_model() -> str | None:
     """Read the board model from the device tree (rootless), or ``None``.
 
     ``/proc/device-tree/model`` is a NUL-terminated string (e.g. ``"Raspberry Pi
@@ -178,7 +177,7 @@ def bluetooth_adapter_present(sysfs_bluetooth: str = SYSFS_BLUETOOTH) -> bool:
 
 
 def derive_capability(
-    pi_model: Optional[str], *, wifi_present: bool, bluetooth_present: bool
+    pi_model: str | None, *, wifi_present: bool, bluetooth_present: bool
 ) -> WirelessCapability:
     """Combine the model classification with observed device presence.
 

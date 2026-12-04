@@ -36,7 +36,6 @@ import json
 import os
 import time
 from datetime import datetime, timezone
-from typing import Optional
 
 # Active-stack values (closed set). ``unknown`` is the honest default when no
 # marker exists (e.g. the self-heal installer never ran on this image); it is
@@ -99,10 +98,10 @@ HEAL_MAX_AGE_SECONDS = 6000
 
 def make_status(
     active: str = STACK_UNKNOWN,
-    base_version: Optional[str] = None,
-    fix: Optional[str] = None,
-    reason: Optional[str] = None,
-    applied_at: Optional[str] = None,
+    base_version: str | None = None,
+    fix: str | None = None,
+    reason: str | None = None,
+    applied_at: str | None = None,
 ) -> dict:
     """Build a normalized stack-status dict.
 
@@ -133,7 +132,7 @@ def unknown_status() -> dict:
     return make_status(STACK_UNKNOWN)
 
 
-def derive_status(marker: Optional[dict]) -> dict:
+def derive_status(marker: dict | None) -> dict:
     """Normalize a raw marker dict into the status schema.
 
     Anything that is not a dict (``None``, a list from a corrupt file, ...)
@@ -151,7 +150,7 @@ def derive_status(marker: Optional[dict]) -> dict:
     )
 
 
-def warning_label(status: Optional[dict]) -> Optional[str]:
+def warning_label(status: dict | None) -> str | None:
     """Return a one-line patched-stack warning, or ``None`` when not patched.
 
     Shared by the device e-paper menu and the web card so the wording stays
@@ -239,8 +238,8 @@ def read_status(path: str = DEFAULT_MARKER_PATH, bluetoothd_paths=BLUETOOTHD_PAT
 
 def make_progress(
     running: bool = False,
-    phase: Optional[str] = None,
-    started_at: Optional[str] = None,
+    phase: str | None = None,
+    started_at: str | None = None,
 ) -> dict:
     """Build a normalized self-heal progress dict.
 
@@ -261,7 +260,7 @@ def idle_progress() -> dict:
     return make_progress(False)
 
 
-def derive_progress(raw: Optional[dict]) -> dict:
+def derive_progress(raw: dict | None) -> dict:
     """Normalize a raw progress dict; a non-dict degrades to idle (never raises)."""
     if not isinstance(raw, dict):
         return idle_progress()
@@ -272,7 +271,7 @@ def derive_progress(raw: Optional[dict]) -> dict:
     )
 
 
-def heal_label(progress: Optional[dict]) -> Optional[str]:
+def heal_label(progress: dict | None) -> str | None:
     """Return a one-line "self-heal in progress" label, or ``None`` when idle.
 
     Shared by the web card and the device screen so the wording stays identical.
@@ -286,7 +285,7 @@ def heal_label(progress: Optional[dict]) -> Optional[str]:
     return f"{base}..."
 
 
-def _parse_iso_utc(value: Optional[str]) -> Optional[float]:
+def _parse_iso_utc(value: str | None) -> float | None:
     """Parse an ISO-8601 UTC timestamp (``...Z``) to epoch seconds, or ``None``.
 
     The self-heal writes ``started_at`` as ``date -u +%Y-%m-%dT%H:%M:%SZ``. Any
@@ -304,7 +303,7 @@ def _parse_iso_utc(value: Optional[str]) -> Optional[float]:
 def read_progress(
     path: str = DEFAULT_PROGRESS_PATH,
     max_age_seconds: float = HEAL_MAX_AGE_SECONDS,
-    now: Optional[float] = None,
+    now: float | None = None,
 ) -> dict:
     """Read the self-heal progress file; never raises.
 

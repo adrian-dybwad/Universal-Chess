@@ -19,7 +19,6 @@ no emulator state) makes the emulator glue thin and the decision unit-testable.
 """
 
 from collections.abc import Iterable
-from typing import Set
 
 import chess
 
@@ -30,10 +29,10 @@ CLASS_MOVE = "move"
 CLASS_SETUP = "setup"
 
 # Squares occupied in the standard start position (ranks 1-2 and 7-8).
-_START_OCCUPIED: Set[int] = set(range(16)) | set(range(48, 64))
+_START_OCCUPIED: set[int] = set(range(16)) | set(range(48, 64))
 
 
-def _occupied_squares(placement_fen: str) -> Set[int]:
+def _occupied_squares(placement_fen: str) -> set[int]:
     """Return the set of occupied squares for a placement (or full) FEN.
 
     Only occupancy is considered - piece identity is irrelevant, matching the
@@ -44,7 +43,7 @@ def _occupied_squares(placement_fen: str) -> Set[int]:
     return set(chess.SquareSet(board.occupied))
 
 
-def squares_to_restore_start(placement_fen: str) -> Set[int]:
+def squares_to_restore_start(placement_fen: str) -> set[int]:
     """Return the squares to light to return the board to the start occupancy.
 
     This is the symmetric difference between the current occupancy and the start
@@ -134,7 +133,7 @@ def classify_led_matrix(lit_squares: Iterable[int], game_fen: str) -> str:
         castling king+rook); CLASS_SETUP otherwise.
 
     """
-    lit: Set[int] = set(lit_squares)
+    lit: set[int] = set(lit_squares)
     if not lit:
         return CLASS_OFF
 

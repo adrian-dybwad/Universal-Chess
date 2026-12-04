@@ -22,7 +22,7 @@ import contextlib
 import os
 import threading
 import time
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 try:
     from universalchess.board.logging import log
@@ -44,7 +44,7 @@ _MONITOR_POLL = 2.0
 _CAST_CONTENT_TYPE = "image/jpeg"
 
 
-def media_state_action(player_state: Optional[str]) -> str:
+def media_state_action(player_state: str | None) -> str:
     """Return how the stream loop should respond to a Chromecast player state.
 
     Chromecast can pause a live MJPEG URL without dropping the socket. If the
@@ -184,7 +184,7 @@ class _DeviceStream:
         self.name = name
         self._state = state
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._cc = None
 
     def start(self) -> None:
@@ -345,7 +345,7 @@ class ChromecastService:
     Widgets should import from state/, not this service.
     """
 
-    def __init__(self, stream_factory: Optional[Callable[[str], object]] = None):
+    def __init__(self, stream_factory: Callable[[str], object] | None = None):
         """Initialize the service.
 
         Args:
@@ -355,7 +355,7 @@ class ChromecastService:
 
         """
         self._state = get_chromecast_state()
-        self._streams: Dict[str, object] = {}
+        self._streams: dict[str, object] = {}
         self._lock = threading.Lock()
         self._stream_factory = stream_factory or self._default_stream_factory
 
@@ -372,12 +372,12 @@ class ChromecastService:
         return self._state.state
 
     @property
-    def device_name(self) -> Optional[str]:
+    def device_name(self) -> str | None:
         """Name of an active device (back-compat single value)."""
         return self._state.device_name
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         """First device error message, if any."""
         return self._state.error_message
 
@@ -387,7 +387,7 @@ class ChromecastService:
         return self._state.is_active
 
     @property
-    def active_devices(self) -> List[str]:
+    def active_devices(self) -> list[str]:
         """Names of devices with a live stream object, in start order."""
         with self._lock:
             return list(self._streams.keys())
@@ -408,7 +408,7 @@ class ChromecastService:
     # Streaming control
     # -------------------------------------------------------------------------
 
-    def start_streaming(self, device_name: Optional[str]) -> bool:
+    def start_streaming(self, device_name: str | None) -> bool:
         """Start streaming to a device, adding it to the active set.
 
         Starting a device that is already tracked refreshes that device's stream
@@ -443,7 +443,7 @@ class ChromecastService:
         stream.start()
         return True
 
-    def stop_streaming(self, device_name: Optional[str] = None) -> None:
+    def stop_streaming(self, device_name: str | None = None) -> None:
         """Stop one device's stream, or all devices when ``device_name`` is None."""
         with self._lock:
             if device_name is None:
@@ -464,7 +464,7 @@ class ChromecastService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChromecastService] = None
+_instance: ChromecastService | None = None
 _lock = threading.Lock()
 
 

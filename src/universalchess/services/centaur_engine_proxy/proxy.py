@@ -13,8 +13,7 @@ it to real stdio and a real engine subprocess on the board.
 
 import sys
 import threading
-from collections.abc import Iterable
-from typing import Callable, Optional
+from collections.abc import Callable, Iterable
 
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
@@ -45,11 +44,11 @@ def run_proxy(
     engine_in,
     engine_out: Iterable[str],
     *,
-    tracker: Optional[PositionTracker] = None,
+    tracker: PositionTracker | None = None,
     recorder=None,
     publisher=None,
     inject_options: Iterable[str] = (),
-    log_fn: Optional[Callable[[str], None]] = None,
+    log_fn: Callable[[str], None] | None = None,
     debug: bool = False,
 ) -> None:
     """Forward UCI between Centaur and the engine, recording the game.
@@ -231,7 +230,7 @@ def run_proxy(
     pump.join(timeout=5)
 
 
-def _resolve_engine_command(config) -> Optional[list]:
+def _resolve_engine_command(config) -> list | None:
     """Resolve the configured UC engine executable to run.
 
     The whole point of the hook is that Centaur plays a UC engine, and UC always
@@ -251,7 +250,7 @@ def _resolve_engine_command(config) -> Optional[list]:
     return None
 
 
-def main(argv: Optional[list] = None) -> int:
+def main(argv: list | None = None) -> int:
     """Entry point invoked at the ``engines/stockfish_pi`` path Centaur execs.
 
     Loads the proxy config, starts the engine subprocess, and runs the proxy

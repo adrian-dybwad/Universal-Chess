@@ -18,7 +18,6 @@ Why these tests exist:
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 import pytest
 
@@ -46,7 +45,7 @@ KERNEL_INVALID_TEMPERATURE_CELSIUS = -274.0
 class _Reading:
     """The one field of psutil's ``shwtemp`` that the selection reads."""
 
-    current: Optional[float]
+    current: float | None
 
 
 def _fake_source(

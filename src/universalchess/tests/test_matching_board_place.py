@@ -17,7 +17,6 @@ A real missed-lift move vacates a source square, so occupancy no longer matches
 and must still be forwarded for destination-only recovery.
 """
 
-from typing import Optional
 from unittest.mock import Mock
 
 import chess
@@ -35,7 +34,7 @@ def _presence(board: chess.Board) -> bytearray:
 
 
 class _PlayerManagerStub:
-    def __init__(self, pending_move: Optional[chess.Move] = None):
+    def __init__(self, pending_move: chess.Move | None = None):
         self._pending_move = pending_move
 
     def get_current_pending_move(self, _board: chess.Board):
@@ -45,9 +44,9 @@ class _PlayerManagerStub:
 def _ctx(
     chess_board: chess.Board,
     *,
-    pending_move: Optional[chess.Move] = None,
-    physical: Optional[bytearray] = None,
-    move_state: Optional[MoveState] = None,
+    pending_move: chess.Move | None = None,
+    physical: bytearray | None = None,
+    move_state: MoveState | None = None,
 ) -> tuple[FieldEventContext, Mock, Mock, Mock]:
     on_piece_event_fn = Mock()
     enter_correction_mode_fn = Mock()

@@ -37,8 +37,8 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Callable, Optional
 from xml.sax.saxutils import (  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
     escape,  # nosec B406  # saxutils.escape performs output encoding (escaping), not XML parsing
 )
@@ -3988,7 +3988,7 @@ def api_game_analyze(game_id):
 
 
 def _system_board_action(
-    command: str, success_message: str, local_fallback: Optional[Callable[[], object]] = None
+    command: str, success_message: str, local_fallback: Callable[[], object] | None = None
 ):
     """Forward a system action to the board and shape the JSON response.
 
@@ -6385,7 +6385,7 @@ def _looks_like_gzip(path: str) -> bool:
         return False
 
 
-def _save_capped(src, dst, cap: int) -> Optional[int]:
+def _save_capped(src, dst, cap: int) -> int | None:
     """Copy ``src`` to ``dst`` in chunks, returning the byte count or None if over ``cap``.
 
     Returning None (rather than raising) lets the caller surface a clean 413 for
@@ -6528,7 +6528,7 @@ def _run_custom_url_install(engine_id: str, display_name: str, url: str):
             os.unlink(tmp_path)
 
 
-def _seed_uci_after_install(engine_name: str, display_name: Optional[str] = None) -> None:
+def _seed_uci_after_install(engine_name: str, display_name: str | None = None) -> None:
     """Seed ``config/engines/<name>.uci`` after an install outside EngineManager.
 
     Covers the custom upload / URL paths; catalog installs run the same step from
@@ -6578,7 +6578,7 @@ def _tell_board_install_status(engine_name: str, status: str, message: str) -> N
 
 
 def _run_engine_install(
-    engine_name: str, ref: Optional[str] = None, reuse_tree_at_ref: Optional[str] = None
+    engine_name: str, ref: str | None = None, reuse_tree_at_ref: str | None = None
 ):
     """Background thread to install an engine, persisting structured progress.
 
@@ -6631,7 +6631,7 @@ def _run_engine_install(
 
 
 def _start_engine_install(
-    engine_name: str, ref: Optional[str] = None, reuse_tree_at_ref: Optional[str] = None
+    engine_name: str, ref: str | None = None, reuse_tree_at_ref: str | None = None
 ):
     """Initialize the persisted state and spawn the install thread.
 
@@ -7211,7 +7211,7 @@ def _install_action_response(action: InstallAction):
     return jsonify({"success": False, "error": action.message}), action.status_code
 
 
-def _already_installing() -> Optional[InstallAction]:
+def _already_installing() -> InstallAction | None:
     """Refuse when an install is in flight, naming the engine holding the slot."""
     status = _engine_install_store.status_dict()
     if status["active"]:
@@ -7219,7 +7219,7 @@ def _already_installing() -> Optional[InstallAction]:
     return None
 
 
-def _install_action(engine_name: Optional[str], ref: Optional[str] = None) -> InstallAction:
+def _install_action(engine_name: str | None, ref: str | None = None) -> InstallAction:
     """Start installing a catalog engine, optionally at a chosen git ref."""
     from universalchess.managers.engine_manager import ENGINES, is_valid_ref
 
@@ -7252,7 +7252,7 @@ def _stop_action() -> InstallAction:
     return InstallAction.taken(f"Stopping {status['engine']}")
 
 
-def _resume_action(engine_name: Optional[str]) -> InstallAction:
+def _resume_action(engine_name: str | None) -> InstallAction:
     """Continue one paused install from the tree and ref it preserved."""
     busy = _already_installing()
     if busy is not None:
@@ -7266,7 +7266,7 @@ def _resume_action(engine_name: Optional[str]) -> InstallAction:
     return InstallAction.taken(f"Resuming {engine_name}")
 
 
-def _discard_action(engine_name: Optional[str]) -> InstallAction:
+def _discard_action(engine_name: str | None) -> InstallAction:
     """Throw away one paused install: its resume point and its build tree."""
     _point, refusal = _paused_install(engine_name)
     if refusal is not None:

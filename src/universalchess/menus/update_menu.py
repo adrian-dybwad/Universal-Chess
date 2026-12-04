@@ -14,14 +14,13 @@ state goes through the unified UpdateService.
 
 import os
 import time
-from typing import List, Tuple
 
 from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
 from universalchess.services.update_service import get_update_service
 
 
-def updates_row_state_and_label(status: dict) -> Tuple[str, str]:
+def updates_row_state_and_label(status: dict) -> tuple[str, str]:
     """Return the (icon-state, summary label) pair for the System menu Updates row.
 
     Both derive from the one update-service status so the row's state-mapped icon
@@ -151,7 +150,7 @@ def perform_local_deb_install(board, log, source_path: str) -> None:
         time.sleep(2)
 
 
-def find_local_deb_files(search_dir: str = None) -> List[str]:
+def find_local_deb_files(search_dir: str = None) -> list[str]:
     """Find .deb files in a directory.
 
     Args:

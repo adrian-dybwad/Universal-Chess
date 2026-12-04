@@ -35,10 +35,9 @@ does not read Off (or the wrong mode) on a card that script prepared.
 import configparser
 import logging
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from universalchess.board.profile import (
     USB_GADGET_STACK_DWC3,

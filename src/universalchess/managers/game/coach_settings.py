@@ -27,7 +27,6 @@ No I/O lives here; callers own persistence.
 """
 
 from collections.abc import Mapping
-from typing import Dict, Tuple
 
 # Effective field base names. ``coach_base_url`` is only meaningful for agents that
 # have no fixed endpoint (they require a base URL), so it is stored per agent only
@@ -37,12 +36,12 @@ MODEL_BASE = "coach_model"
 BASE_URL_BASE = "coach_base_url"
 
 # Bases every agent stores vs. the base-URL-only base.
-_ALL_PROVIDER_BASES: Tuple[str, ...] = (API_KEY_BASE, MODEL_BASE)
-_BASE_URL_BASES: Tuple[str, ...] = (BASE_URL_BASE,)
-_LEGACY_BASES: Tuple[str, ...] = (API_KEY_BASE, MODEL_BASE, BASE_URL_BASE)
+_ALL_PROVIDER_BASES: tuple[str, ...] = (API_KEY_BASE, MODEL_BASE)
+_BASE_URL_BASES: tuple[str, ...] = (BASE_URL_BASE,)
+_LEGACY_BASES: tuple[str, ...] = (API_KEY_BASE, MODEL_BASE, BASE_URL_BASE)
 
 
-def _agent_ids() -> Tuple[str, ...]:
+def _agent_ids() -> tuple[str, ...]:
     """Return the registered agent ids that keep their own stored credentials."""
     from universalchess.agents import registry
 
@@ -83,7 +82,7 @@ def _stores_base_for_provider(base: str, provider: str) -> bool:
     return True
 
 
-def per_provider_keys() -> Tuple[str, ...]:
+def per_provider_keys() -> tuple[str, ...]:
     """Return every namespaced storage key, for building defaults/config seeds."""
     keys = []
     for provider in _agent_ids():
@@ -95,12 +94,12 @@ def per_provider_keys() -> Tuple[str, ...]:
     return tuple(keys)
 
 
-def default_namespaced_settings() -> Dict[str, str]:
+def default_namespaced_settings() -> dict[str, str]:
     """Return all namespaced coach keys defaulted to empty strings."""
     return dict.fromkeys(per_provider_keys(), "")
 
 
-def migrate_legacy(game: Mapping[str, str]) -> Dict[str, str]:
+def migrate_legacy(game: Mapping[str, str]) -> dict[str, str]:
     """Fold legacy flat coach values into the active provider's namespaced slot.
 
     The old layout stored a single ``coach_api_key``/``coach_model``/
@@ -135,7 +134,7 @@ def migrate_legacy(game: Mapping[str, str]) -> Dict[str, str]:
     return result
 
 
-def resolve_effective(game: Mapping[str, str]) -> Dict[str, str]:
+def resolve_effective(game: Mapping[str, str]) -> dict[str, str]:
     """Resolve the effective coach config for the active provider.
 
     Returns a dict with ``coach_provider``, ``coach_api_key``, ``coach_model``,
@@ -168,7 +167,7 @@ def resolve_effective(game: Mapping[str, str]) -> Dict[str, str]:
     }
 
 
-def writes_for_effective(provider: str, base: str, value: str) -> Dict[str, str]:
+def writes_for_effective(provider: str, base: str, value: str) -> dict[str, str]:
     """Map setting an effective coach field to the namespaced key(s) to persist.
 
     When the board edits ``coach_api_key`` (etc.) it edits the *active* provider's

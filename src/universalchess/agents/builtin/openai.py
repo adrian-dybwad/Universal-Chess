@@ -1,7 +1,5 @@
 """OpenAI agent -- OpenAI Chat Completions at the default v1 endpoint."""
 
-from typing import Tuple
-
 from universalchess.agents.base import AgentConfig
 from universalchess.agents.openai_compatible import OpenAICompatibleAgent
 
@@ -16,7 +14,7 @@ OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 # dropdown with their capabilities and per-token pricing.
 OPENAI_INFO_URL = "https://platform.openai.com/docs/models"
 OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
-OPENAI_FALLBACK_MODELS: Tuple[str, ...] = (
+OPENAI_FALLBACK_MODELS: tuple[str, ...] = (
     "gpt-4o-mini",
     "gpt-4o",
     "gpt-4.1-mini",
@@ -34,7 +32,7 @@ OPENAI_FALLBACK_MODELS: Tuple[str, ...] = (
 #      empty message (no visible content).
 # ``gpt-5-chat`` is the non-reasoning GPT-5 chat variant and is deliberately
 # excluded so it keeps the classic parameters.
-_REASONING_MODEL_PREFIXES: Tuple[str, ...] = ("gpt-5", "o1", "o3", "o4")
+_REASONING_MODEL_PREFIXES: tuple[str, ...] = ("gpt-5", "o1", "o3", "o4")
 _NON_REASONING_GPT5_PREFIX = "gpt-5-chat"
 
 # Extra completion budget reserved for hidden reasoning tokens, added on top of the

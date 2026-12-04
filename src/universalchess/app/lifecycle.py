@@ -13,7 +13,6 @@ read on the main one.
 """
 
 import threading
-from typing import Optional
 
 
 class Lifecycle:
@@ -23,7 +22,7 @@ class Lifecycle:
         """Start a board that is running, with nothing torn down."""
         self._lock = threading.Lock()
         self._keep_running = True
-        self._stop_reason: Optional[str] = None
+        self._stop_reason: str | None = None
         self._shutdown_requested = False
         self._cleanup_started = False
 
@@ -34,7 +33,7 @@ class Lifecycle:
             return self._keep_running
 
     @property
-    def stop_reason(self) -> Optional[str]:
+    def stop_reason(self) -> str | None:
         """Why the board stopped, or None while it is still running.
 
         The first reason wins: teardown stops the board again on its way out,

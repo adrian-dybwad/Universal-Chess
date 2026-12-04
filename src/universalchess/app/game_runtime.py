@@ -11,14 +11,14 @@ that has already ended.
 import dataclasses
 import logging
 from dataclasses import dataclass
-from typing import Any, Optional, Tuple
+from typing import Any
 
 log = logging.getLogger(__name__)
 
 # Each component and the method that releases it, in the order teardown requires.
 # Stated as data so the order is readable in one place instead of being the order
 # of four near-identical blocks.
-_TEARDOWN_ORDER: Tuple[Tuple[str, str, str], ...] = (
+_TEARDOWN_ORDER: tuple[tuple[str, str, str], ...] = (
     ("lichess_session", "close", "Lichess session"),
     ("controller", "cleanup", "controller manager"),
     ("protocol", "cleanup", "game handler"),
@@ -35,19 +35,19 @@ class GameRuntime:
     resumable, which is what the PLAY button and the RESUME relabel consult.
     """
 
-    protocol: Optional[Any] = None
-    display: Optional[Any] = None
-    controller: Optional[Any] = None
+    protocol: Any | None = None
+    display: Any | None = None
+    controller: Any | None = None
     # Held so a board-reset new game -- which reuses the same coordinator instead
     # of rebuilding it -- can drop the prior game's cached statements and never
     # coach a new move with an old game's text.
-    coach: Optional[Any] = None
-    lichess_session: Optional[Any] = None
+    coach: Any | None = None
+    lichess_session: Any | None = None
     is_position_game: bool = False
     # The player-defining settings this game was built from, so a settings change
     # made while the game is suspended starts a fresh game instead of resuming one
     # whose players no longer match.
-    player_signature: Optional[tuple] = None
+    player_signature: tuple | None = None
 
     @property
     def is_running(self) -> bool:

@@ -14,7 +14,7 @@ import logging
 import os
 import socket
 import threading
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from PIL import Image
 
@@ -35,7 +35,7 @@ from .protocol import (
 log = logging.getLogger(__name__)
 
 RenderFn = Callable[[Image.Image], object]
-PersistObservedIo = Callable[[List[int], List[str]], None]
+PersistObservedIo = Callable[[list[int], list[str]], None]
 
 
 def render_and_signal(render_fn: RenderFn, event: threading.Event) -> RenderFn:
@@ -79,8 +79,8 @@ class CentaurDisplayGateway:
     def __init__(
         self,
         render_fn: RenderFn,
-        decoder: Optional[CentaurDisplayDecoder] = None,
-        persist_observed_io: Optional[PersistObservedIo] = None,
+        decoder: CentaurDisplayDecoder | None = None,
+        persist_observed_io: PersistObservedIo | None = None,
     ):
         self._render_fn = render_fn
         self._decoder = decoder if decoder is not None else CentaurDisplayDecoder()
@@ -97,7 +97,7 @@ class CentaurDisplayGateway:
         stream closes.
         """
         gpio_pins: set[int] = set()
-        spi_devices: List[str] = []
+        spi_devices: list[str] = []
         while True:
             record = read_record(read_fn)
             if record is None:
@@ -127,7 +127,7 @@ class CentaurDisplayGateway:
             if frame is not None:
                 self._render_fn(frame)
 
-    def _persist_observation(self, gpio_pins: List[int], spi_devices: List[str]) -> None:
+    def _persist_observation(self, gpio_pins: list[int], spi_devices: list[str]) -> None:
         try:
             self._persist_observed(gpio_pins, spi_devices)
         except OSError:
@@ -136,7 +136,7 @@ class CentaurDisplayGateway:
     def serve(
         self,
         socket_path: str = DEFAULT_SOCKET_PATH,
-        stop_check: Optional[Callable[[], bool]] = None,
+        stop_check: Callable[[], bool] | None = None,
     ) -> None:
         """Bind a unix socket and serve shim connections until stopped.
 
@@ -185,7 +185,7 @@ class ThreadedGatewayServer:
         self._gateway = gateway
         self._socket_path = socket_path
         self._stop = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def start(self) -> None:
         """Start the serve loop on a daemon thread (no-op if already running)."""

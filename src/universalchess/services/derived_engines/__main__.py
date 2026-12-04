@@ -14,7 +14,6 @@
 import logging
 import sys
 from collections.abc import Sequence
-from typing import Optional
 
 from universalchess.board.logging import log, setup_logging
 
@@ -37,7 +36,7 @@ def _configure_logging_for_uci() -> None:
     setup_logging(log_file_path="", log_level=logging.INFO, console_stream=sys.stderr)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Start the derived engine selected by the first CLI argument.
 
     Returns a process exit code: 2 for a missing/unknown engine argument, 0

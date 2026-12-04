@@ -42,7 +42,6 @@ hardware. Without it a panel swap would leave the board permanently blank.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 from universalchess.epaper.framework.waveshare.panel_models import (
     CONTROLLER_SSD1680,
@@ -63,7 +62,7 @@ class DisplayAttempt:
 
     ok: bool
     busy_timeout: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,15 +76,15 @@ class DisplayOutcome:
 
     initialized: bool
     busy_timeout: bool
-    active_controller: Optional[str]
-    error: Optional[str]
+    active_controller: str | None
+    error: str | None
 
 
 # Probe order used when no usable hint exists: the shipped V2 driver first.
 DEFAULT_CONTROLLER_ORDER = (CONTROLLER_UC8151D, CONTROLLER_SSD1680)
 
 
-def hint_from_status(status: Optional[dict]) -> Optional[str]:
+def hint_from_status(status: dict | None) -> str | None:
     """Extract the controller to probe first from a persisted display status.
 
     ``status`` is the dict written by a previous boot (see
@@ -113,7 +112,7 @@ def hint_from_status(status: Optional[dict]) -> Optional[str]:
     return None
 
 
-def controller_order(hint: Optional[str]) -> tuple:
+def controller_order(hint: str | None) -> tuple:
     """Return ``(first, second)`` controllers to probe, most likely first.
 
     Both controllers are always present, so a wrong hint always has somewhere to
@@ -147,8 +146,8 @@ def should_attempt_alt(primary: DisplayAttempt, hinted: bool = False) -> bool:
 
 def resolve_outcome(
     primary: DisplayAttempt,
-    alt: Optional[DisplayAttempt] = None,
-    order: Optional[tuple] = None,
+    alt: DisplayAttempt | None = None,
+    order: tuple | None = None,
     prior_busy_timeout: bool = False,
 ) -> DisplayOutcome:
     """Fold the attempt results into the final :class:`DisplayOutcome`.
@@ -244,8 +243,8 @@ def explicit_panel_log_entry(
 def event_log_entry(
     outcome: DisplayOutcome,
     primary: DisplayAttempt,
-    alt: Optional[DisplayAttempt] = None,
-    order: Optional[tuple] = None,
+    alt: DisplayAttempt | None = None,
+    order: tuple | None = None,
 ) -> tuple[str, str]:
     """Return ``(level, message)`` for the Settings diagnostics event log.
 

@@ -28,7 +28,6 @@ signature ``00 14 0a 05`` followed by the button code (key-down) or ``00 <code>`
 """
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 # Piece event markers within a piece payload.
 LIFT_MARKER = 0x40
@@ -82,7 +81,7 @@ class PieceEvent:
 
     action: str  # "lift" or "place"
     field: int
-    square: Optional[str]
+    square: str | None
 
 
 @dataclass(frozen=True)
@@ -99,7 +98,7 @@ def checksum(data: bytes) -> int:
     return sum(data) % 128
 
 
-def rotate_field(field: int) -> Optional[str]:
+def rotate_field(field: int) -> str | None:
     """Convert a raw controller square index to an algebraic square name.
 
     Mirrors ``universalchess.board.rotateFieldHex``: the board numbers rows in
@@ -115,13 +114,13 @@ def rotate_field(field: int) -> Optional[str]:
     return f"{'abcdefgh'[idx % 8]}{idx // 8 + 1}"
 
 
-def _extract_piece_events(payload: bytes) -> List[PieceEvent]:
+def _extract_piece_events(payload: bytes) -> list[PieceEvent]:
     """Pull lift/place events from a piece frame's payload.
 
     Events are ``<marker><field>`` pairs; any non-marker byte (e.g. leading time
     bytes) is skipped, matching sync_centaur.handle_board_payload.
     """
-    events: List[PieceEvent] = []
+    events: list[PieceEvent] = []
     i = 0
     while i < len(payload) - 1:
         marker = payload[i]
@@ -135,7 +134,7 @@ def _extract_piece_events(payload: bytes) -> List[PieceEvent]:
     return events
 
 
-def _extract_key_event(frame: bytes) -> Optional[KeyEvent]:
+def _extract_key_event(frame: bytes) -> KeyEvent | None:
     """Pull a single key event from a key frame, or None if absent.
 
     Scans for the ``00 14 0a 05`` signature: the following byte is the button
@@ -175,17 +174,17 @@ class EventDecoder:
     def __init__(self) -> None:
         self._buf = bytearray()
 
-    def feed(self, data: bytes) -> List[PieceEvent | KeyEvent]:
+    def feed(self, data: bytes) -> list[PieceEvent | KeyEvent]:
         """Append ``data`` and return events from all frames now complete."""
         self._buf.extend(data)
-        events: List[PieceEvent | KeyEvent] = []
+        events: list[PieceEvent | KeyEvent] = []
         while True:
             consumed = self._try_one_frame(events)
             if not consumed:
                 break
         return events
 
-    def _try_one_frame(self, events: List[PieceEvent | KeyEvent]) -> bool:
+    def _try_one_frame(self, events: list[PieceEvent | KeyEvent]) -> bool:
         """Attempt to consume one frame from the head of the buffer.
 
         Returns True if the buffer head advanced (a frame consumed, or a byte
@@ -230,7 +229,7 @@ class EventDecoder:
         return True
 
     @staticmethod
-    def _emit_events(frame: bytes, events: List[PieceEvent | KeyEvent]) -> None:
+    def _emit_events(frame: bytes, events: list[PieceEvent | KeyEvent]) -> None:
         """Decode and append the events carried by a validated frame."""
         frame_type = frame[0]
         if frame_type in PIECE_FRAME_TYPES:
@@ -259,7 +258,7 @@ class HoldToExitDetector:
     def __init__(self, button: str = "BACK", hold_seconds: float = 1.0) -> None:
         self._button = button
         self._hold_seconds = hold_seconds
-        self._down_since: Optional[float] = None
+        self._down_since: float | None = None
         self._fired = False
 
     def observe(self, event: PieceEvent | KeyEvent, now: float) -> None:

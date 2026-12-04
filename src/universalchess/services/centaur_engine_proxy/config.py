@@ -7,8 +7,8 @@ use any installed UC engine.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Dict
 
 # Settings section and keys the Original Centaur card writes and the proxy reads.
 CONFIG_SECTION = "centaur_engine"
@@ -34,7 +34,7 @@ class ProxyConfig:
     """
 
     engine_name: str = DEFAULT_ENGINE
-    options: Dict[str, object] = field(default_factory=dict)
+    options: dict[str, object] = field(default_factory=dict)
 
 
 def load_proxy_config(read_setting_fn: Callable[[str, str, str], str]) -> ProxyConfig:

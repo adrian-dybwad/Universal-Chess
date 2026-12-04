@@ -20,7 +20,6 @@ Usage:
 
 import logging
 import os
-from typing import Dict, Optional, Tuple
 
 from PIL import Image, ImageFont
 
@@ -48,18 +47,18 @@ class ResourceLoader:
         self.user_dir = user_dir
 
         # Font cache: {(path, size): ImageFont}
-        self._font_cache: Dict[Tuple[str, int], ImageFont.FreeTypeFont] = {}
+        self._font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
         # Image cache: {name: Image}
-        self._image_cache: Dict[str, Image.Image] = {}
+        self._image_cache: dict[str, Image.Image] = {}
 
         # Resized image cache: {(name, width, height): Image}
-        self._resized_cache: Dict[Tuple[str, int, int], Image.Image] = {}
+        self._resized_cache: dict[tuple[str, int, int], Image.Image] = {}
 
         # Default font path (resolved on first use)
-        self._default_font_path: Optional[str] = None
+        self._default_font_path: str | None = None
 
-    def get_resource_path(self, filename: str) -> Optional[str]:
+    def get_resource_path(self, filename: str) -> str | None:
         """Get full path to a resource file.
 
         Checks user directory first (for overrides), then system directory.
@@ -133,7 +132,7 @@ class ResourceLoader:
         self._font_cache[cache_key] = font
         return font
 
-    def get_image(self, name: str) -> Optional[Image.Image]:
+    def get_image(self, name: str) -> Image.Image | None:
         """Get an image resource by name.
 
         Images are cached after first load.
@@ -230,7 +229,7 @@ class ResourceLoader:
             ordered.insert(0, self.DEFAULT_SPRITE_SHEET)
         return ordered
 
-    def chess_sprite_sheet_path(self, name: str) -> Optional[str]:
+    def chess_sprite_sheet_path(self, name: str) -> str | None:
         """Path of the file ``get_chess_sprites(name)`` loads, or None.
 
         ``.bmp`` wins over ``.png``, and the user directory wins over the
@@ -246,7 +245,7 @@ class ResourceLoader:
                 return path
         return None
 
-    def get_chess_sprites(self, name: str = DEFAULT_SPRITE_SHEET) -> Optional[Image.Image]:
+    def get_chess_sprites(self, name: str = DEFAULT_SPRITE_SHEET) -> Image.Image | None:
         """Get a chess piece sprite sheet by identifier.
 
         Resolves ``chesssprites_<name>.<ext>`` (``.bmp`` preferred over ``.png``)
@@ -305,9 +304,9 @@ class ResourceLoader:
         self,
         sheet_name: str,
         piece: str = "k",
-        size: Optional[int] = None,
+        size: int | None = None,
         on_dark_square: bool = True,
-    ) -> Tuple[Optional[Image.Image], Optional[Image.Image]]:
+    ) -> tuple[Image.Image | None, Image.Image | None]:
         """Get a single chess piece preview tile composed from a sprite sheet.
 
         Returns the whole 16px cell (square plus piece) as an opaque tile. The
@@ -386,7 +385,7 @@ class ResourceLoader:
             return Image.LANCZOS
 
     @staticmethod
-    def _bilevel_and_mask(img: Image.Image) -> Tuple[Image.Image, Image.Image]:
+    def _bilevel_and_mask(img: Image.Image) -> tuple[Image.Image, Image.Image]:
         """Threshold a (grayscale or 1-bit) logo to 1-bit + build its ink mask.
 
         A hard threshold is used rather than ``convert("1")`` because the latter
@@ -398,9 +397,7 @@ class ResourceLoader:
         mask = Image.eval(bilevel, lambda p: 255 if p == 0 else 0).convert("1")
         return bilevel, mask
 
-    def get_knight_logo(
-        self, size: int = 100
-    ) -> Tuple[Optional[Image.Image], Optional[Image.Image]]:
+    def get_knight_logo(self, size: int = 100) -> tuple[Image.Image | None, Image.Image | None]:
         """Get the square knight-head logo image and its transparency mask.
 
         This is the head crop used for square placements (menu/icon buttons).
@@ -436,9 +433,7 @@ class ResourceLoader:
 
         return bilevel, mask
 
-    def get_knight_logo_full(
-        self, height: int
-    ) -> Tuple[Optional[Image.Image], Optional[Image.Image]]:
+    def get_knight_logo_full(self, height: int) -> tuple[Image.Image | None, Image.Image | None]:
         """Get the full knight-piece logo scaled to ``height``, plus its mask.
 
         The full piece is portrait (taller than wide); the width is derived from
@@ -484,16 +479,16 @@ class ResourceLoader:
 # and its caches - instead of re-instantiating it.
 # ---------------------------------------------------------------------------
 
-_resource_loader: Optional[ResourceLoader] = None
+_resource_loader: ResourceLoader | None = None
 
 
-def set_resource_loader(loader: Optional[ResourceLoader]) -> None:
+def set_resource_loader(loader: ResourceLoader | None) -> None:
     """Register the application-wide ResourceLoader singleton, or clear it."""
     global _resource_loader
     _resource_loader = loader
 
 
-def get_resource_loader() -> Optional[ResourceLoader]:
+def get_resource_loader() -> ResourceLoader | None:
     """Get the application-wide ResourceLoader, or None if not yet set."""
     return _resource_loader
 

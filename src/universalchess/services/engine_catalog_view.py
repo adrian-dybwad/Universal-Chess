@@ -22,9 +22,9 @@ would trade one real problem for another. The endpoint adds them on top of these
 rows. The boundary is what both render, not everything either renders.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Callable, List, Optional, Protocol
+from typing import Any, Protocol
 
 from universalchess.managers.engine_manager import (
     arch_unsupported_reason,
@@ -65,22 +65,22 @@ class EngineRow:
     # Strength band the row is grouped under, derived from the rating.
     tier: str
     # Published rating, or None for the unrated and for custom engines.
-    elo: Optional[int]
+    elo: int | None
     installed: bool
     # Installed but unusable -- a net-backed engine whose weights are missing.
     # Distinct from not installed: the answer is Repair, not Install.
     needs_repair: bool
     # Whether THIS device can install it, and why not when it cannot.
     supported: bool
-    unsupported_reason: Optional[str]
+    unsupported_reason: str | None
     is_system_package: bool
     can_uninstall: bool
     estimated_install_minutes: int
     # A stopped or restart-killed install whose build tree survives, or None.
     # Carried per engine because several can be paused at once.
-    resume_point: Optional[Any]
+    resume_point: Any | None
     # The last install failure as the caller chose to expose it, or None.
-    last_failure: Optional[Mapping[str, Any]]
+    last_failure: Mapping[str, Any] | None
     is_custom: bool
 
 
@@ -91,9 +91,9 @@ def build_engine_rows(
     has_neon: bool,
     resume_store,
     custom_store,
-    failure_payload: Callable[[str], Optional[Mapping[str, Any]]],
+    failure_payload: Callable[[str], Mapping[str, Any] | None],
     custom_binary_installed: Callable[[Any], bool],
-) -> List[EngineRow]:
+) -> list[EngineRow]:
     """Build the engine list: catalog engines strongest first, then custom ones.
 
     Args:
@@ -172,7 +172,7 @@ def _catalog_row(
     )
 
 
-def _custom_rows(customs: Sequence[Any], binary_installed, failure_payload) -> List[EngineRow]:
+def _custom_rows(customs: Sequence[Any], binary_installed, failure_payload) -> list[EngineRow]:
     """Build the rows for operator-added engines, in registry order.
 
     They declare no architecture, so nothing excludes them: the support gate

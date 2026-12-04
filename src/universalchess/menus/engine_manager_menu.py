@@ -21,8 +21,9 @@ compiler still holds open races the build instead of reclaiming finished work.
 
 import os
 import time
+from collections.abc import Callable
 from concurrent.futures import TimeoutError as RenderTimeoutError
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from universalchess.epaper import SplashScreen
 from universalchess.epaper.icon_menu import IconMenuEntry
@@ -75,7 +76,7 @@ _THREAD_STEPS = (1, 2, 3, 4, 6, 8)
 _OVERHEAD_STEPS = (10, 50, 100, 200, 500)
 
 
-def _next_step(current: int, steps: tuple, cap: Optional[int] = None) -> int:
+def _next_step(current: int, steps: tuple, cap: int | None = None) -> int:
     allowed = [step for step in steps if cap is None or step <= cap] or list(steps[:1])
     if current in allowed:
         return allowed[(allowed.index(current) + 1) % len(allowed)]
@@ -85,7 +86,7 @@ def _next_step(current: int, steps: tuple, cap: Optional[int] = None) -> int:
     return allowed[0]
 
 
-def engine_defaults_list_entry(snapshot: Optional[Dict[str, Any]] = None) -> IconMenuEntry:
+def engine_defaults_list_entry(snapshot: dict[str, Any] | None = None) -> IconMenuEntry:
     """Engine-list row for app-wide Hash and Threads."""
     from universalchess.services import engine_defaults
 
@@ -111,9 +112,9 @@ def handle_engine_defaults_menu(
     menu_manager,
     log,
     *,
-    read_status: Optional[Callable[[], Dict[str, Any]]] = None,
-    set_values: Optional[Callable[[Dict[str, Any]], bool]] = None,
-) -> Optional[MenuSelection]:
+    read_status: Callable[[], dict[str, Any]] | None = None,
+    set_values: Callable[[dict[str, Any]], bool] | None = None,
+) -> MenuSelection | None:
     """Detail screen: Hash, Threads, Move Overhead. Probe knobs live under Tablebases."""
     from universalchess.services import engine_defaults
 
@@ -219,7 +220,7 @@ def handle_engine_defaults_menu(
     return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=1)
 
 
-def tablebases_list_entry(snapshot: Optional[Dict[str, Any]] = None) -> IconMenuEntry:
+def tablebases_list_entry(snapshot: dict[str, Any] | None = None) -> IconMenuEntry:
     """Engine-list row for the shared tablebase folder.
 
     The subtitle is presence, not the toggle: whether the files are on disk is
@@ -255,12 +256,12 @@ def handle_syzygy_menu(
     menu_manager,
     log,
     *,
-    read_status: Optional[Callable[[], Dict[str, Any]]] = None,
-    set_enabled: Optional[Callable[[bool], bool]] = None,
-    start_download: Optional[Callable[[], Tuple[bool, str]]] = None,
-    cancel_download: Optional[Callable[[], None]] = None,
-    delete_tables: Optional[Callable[[], int]] = None,
-) -> Optional[MenuSelection]:
+    read_status: Callable[[], dict[str, Any]] | None = None,
+    set_enabled: Callable[[bool], bool] | None = None,
+    start_download: Callable[[], tuple[bool, str]] | None = None,
+    cancel_download: Callable[[], None] | None = None,
+    delete_tables: Callable[[], int] | None = None,
+) -> MenuSelection | None:
     """Detail screen: warning, use toggle, download/remove.
 
     Download runs in this process (the web card is the other starter). Progress
@@ -368,7 +369,7 @@ def handle_syzygy_menu(
 _TEASER_CHARS = 60
 
 
-def board_engine_rows() -> List[Any]:
+def board_engine_rows() -> list[Any]:
     """Read this device's engine list through the shared view.
 
     Imports are deferred for the reason the resume store is: pulling the install
@@ -412,7 +413,7 @@ def board_engine_rows() -> List[Any]:
     )
 
 
-def build_engine_list_entries(rows) -> List[IconMenuEntry]:
+def build_engine_list_entries(rows) -> list[IconMenuEntry]:
     """Render the shared engine rows as board menu entries.
 
     Order and grouping are not decided here -- the rows arrive in the order both
@@ -430,7 +431,7 @@ def build_engine_list_entries(rows) -> List[IconMenuEntry]:
         Heading and engine entries, ready for the menu loop.
 
     """
-    entries: List[IconMenuEntry] = []
+    entries: list[IconMenuEntry] = []
     current_group = None
 
     for row in rows:
@@ -576,8 +577,8 @@ def show_engine_install_progress(
     *,
     menu_manager,
     control=None,
-    read_status: Optional[Callable[[], dict]] = None,
-    resume_at_ref: Optional[str] = None,
+    read_status: Callable[[], dict] | None = None,
+    resume_at_ref: str | None = None,
 ) -> bool:
     """Ask the web process to install an engine, then watch it happen.
 
@@ -650,7 +651,7 @@ def watch_engine_install_progress(
     *,
     menu_manager,
     control=None,
-    read_status: Optional[Callable[[], dict]] = None,
+    read_status: Callable[[], dict] | None = None,
 ) -> bool:
     """Reopen the progress screen for an install that is already running.
 
@@ -909,9 +910,9 @@ def handle_engine_detail_menu(
     show_install_progress: Callable,
     resume_store=None,
     control=None,
-    read_status: Optional[Callable[[], dict]] = None,
-    watch_install_progress: Optional[Callable] = None,
-) -> Optional[MenuSelection]:
+    read_status: Callable[[], dict] | None = None,
+    watch_install_progress: Callable | None = None,
+) -> MenuSelection | None:
     """Handle engine detail submenu.
 
     Shows the engine description and its install/uninstall option; the option to
@@ -1174,9 +1175,9 @@ def handle_engine_manager_menu(
     menu_manager,
     board,
     log,
-    handle_detail_menu: Callable[[Any], Optional[MenuSelection]],
-    read_rows: Optional[Callable[[], List[Any]]] = None,
-) -> Optional[MenuSelection]:
+    handle_detail_menu: Callable[[Any], MenuSelection | None],
+    read_rows: Callable[[], list[Any]] | None = None,
+) -> MenuSelection | None:
     """Show the engine list and open whichever engine is chosen.
 
     The list is the one the web renders: same engines, same order, same strength

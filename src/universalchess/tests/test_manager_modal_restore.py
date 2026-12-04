@@ -16,7 +16,6 @@ reappear on a later screen.
 """
 
 from concurrent.futures import Future
-from typing import List
 
 import pytest
 
@@ -76,9 +75,9 @@ def _resolved_future() -> Future:
     return fut
 
 
-def _track_stop(widget: Widget) -> List[bool]:
+def _track_stop(widget: Widget) -> list[bool]:
     """Record Manager-driven stop() without skipping the real teardown."""
-    calls: List[bool] = []
+    calls: list[bool] = []
     original = widget.stop
 
     def wrapped():
@@ -97,7 +96,7 @@ def manager(monkeypatch):
     mgr = Manager(epd=_FakePanel())
     mgr._initialized = True
 
-    painted_stacks: List[List[str]] = []
+    painted_stacks: list[list[str]] = []
 
     def _record_paint(_full=False, _immediate=False, _clock_source=False):
         painted_stacks.append([type(w).__name__ for w in mgr._widgets])
@@ -108,7 +107,7 @@ def manager(monkeypatch):
     return mgr
 
 
-def _stack_of(manager) -> List[str]:
+def _stack_of(manager) -> list[str]:
     return [type(w).__name__ for w in manager._widgets]
 
 

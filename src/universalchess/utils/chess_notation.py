@@ -13,8 +13,6 @@ Supported notations (matching the ``notation`` option set in the menu catalog):
     - ``uci``: pure coordinate notation (``g1f3``).
 """
 
-from typing import List
-
 import chess
 
 DEFAULT_NOTATION = "figurine"
@@ -71,7 +69,7 @@ def format_move(board_before: chess.Board, move: chess.Move, notation: str) -> s
     return _to_figurine(san)
 
 
-def format_move_history(board: chess.Board, notation: str) -> List[str]:
+def format_move_history(board: chess.Board, notation: str) -> list[str]:
     """Format every move in ``board``'s move stack in ``notation``.
 
     Replays the moves from the board's root position (``board.root()``) so games
@@ -84,7 +82,7 @@ def format_move_history(board: chess.Board, notation: str) -> List[str]:
     """
     notation = normalize_notation(notation)
     work = board.root()
-    formatted: List[str] = []
+    formatted: list[str] = []
     for move in board.move_stack:
         formatted.append(format_move(work, move, notation))
         work.push(move)

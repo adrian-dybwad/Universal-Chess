@@ -13,15 +13,13 @@ reported to a connected chess app as the events the board would have produced,
 so an app that follows piece events sees the same move.
 """
 
-from typing import List, Tuple
-
 import chess
 
 PIECE_LIFT = 0
 PIECE_PLACE = 1
 
 
-def castling_rook_squares(board: chess.Board, move: chess.Move) -> Tuple[int, int]:
+def castling_rook_squares(board: chess.Board, move: chess.Move) -> tuple[int, int]:
     """Return the castling rook's (origin, destination) for a standard castle."""
     rank = chess.square_rank(move.from_square)
     if board.is_kingside_castling(move):
@@ -29,7 +27,7 @@ def castling_rook_squares(board: chess.Board, move: chess.Move) -> Tuple[int, in
     return chess.square(0, rank), chess.square(3, rank)
 
 
-def piece_events_for_move(board: chess.Board, move: chess.Move) -> List[Tuple[int, int]]:
+def piece_events_for_move(board: chess.Board, move: chess.Move) -> list[tuple[int, int]]:
     """Return (piece_event, square) pairs for ``move`` played on ``board``.
 
     Fixed order: a capture lifts the captured piece, then lifts and places the
@@ -52,7 +50,7 @@ def piece_events_for_move(board: chess.Board, move: chess.Move) -> List[Tuple[in
             (PIECE_PLACE, rook_to),
         ]
 
-    events: List[Tuple[int, int]] = []
+    events: list[tuple[int, int]] = []
     if board.is_en_passant(move):
         passed_pawn = chess.square(
             chess.square_file(move.to_square), chess.square_rank(move.from_square)

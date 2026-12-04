@@ -22,8 +22,8 @@ Design
   a transient failure is retried on the next review.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
 
 from universalchess.agents import registry as agents
 from universalchess.agents.base import AgentConfig, AgentError
@@ -64,7 +64,7 @@ class CoachError(Exception):
     rejected key vs. a transient rate limit -- instead of a generic "try later".
     """
 
-    def __init__(self, message: str, *, status: Optional[int] = None, code: Optional[str] = None):
+    def __init__(self, message: str, *, status: int | None = None, code: str | None = None):
         super().__init__(message)
         self.status = status
         self.code = code
@@ -238,24 +238,24 @@ class CoachRequest:
     fen_before: str
     move_text: str
     side_to_move: str
-    eval_before_cp: Optional[int] = None
-    eval_after_cp: Optional[int] = None
-    move_number: Optional[int] = None
-    facts: Tuple[str, ...] = ()
+    eval_before_cp: int | None = None
+    eval_after_cp: int | None = None
+    move_number: int | None = None
+    facts: tuple[str, ...] = ()
     is_potential_move: bool = False
     is_opponent_move: bool = False
-    persona: Optional[str] = None
+    persona: str | None = None
     language: str = DEFAULT_LANGUAGE
-    candidate_lines: Tuple[str, ...] = ()
+    candidate_lines: tuple[str, ...] = ()
     chess960: bool = False
     move_uci: str = ""
-    opponent_reply_lines: Tuple[str, ...] = ()
+    opponent_reply_lines: tuple[str, ...] = ()
     retry_note: str = ""
     board_after_text: str = ""
     move_history: str = ""
 
 
-def _language_instruction(language: Optional[str]) -> str:
+def _language_instruction(language: str | None) -> str:
     """Return a "respond in this language" line, or "" for English/unset.
 
     English is the model default so it needs no instruction; any other language
@@ -289,7 +289,7 @@ def build_system_prompt(request: CoachRequest) -> str:
     return prompt
 
 
-def _format_eval(cp: Optional[int]) -> str:
+def _format_eval(cp: int | None) -> str:
     """Human-readable eval from centipawns (white's perspective), or 'unknown'."""
     if cp is None:
         return "unknown"
@@ -391,7 +391,7 @@ def build_user_prompt(request: CoachRequest) -> str:
     return "\n".join(lines)
 
 
-def fallback_models(provider: str) -> List[str]:
+def fallback_models(provider: str) -> list[str]:
     """Return the curated fallback model ids for an agent (may be empty).
 
     Used when the live model list cannot be fetched. An unknown/disabled provider,
@@ -403,7 +403,7 @@ def fallback_models(provider: str) -> List[str]:
     return list(agent.fallback_models)
 
 
-def _error_info(response) -> Tuple[Optional[str], str]:
+def _error_info(response) -> tuple[str | None, str]:
     """Best-effort (code, detail) from a non-2xx response, for diagnostics.
 
     A bare status code (e.g. 429) hides *why* the provider refused: an unfunded
@@ -436,9 +436,9 @@ def _error_info(response) -> Tuple[Optional[str], str]:
 def list_models(
     config: CoachConfig,
     *,
-    http_get: Optional[Callable] = None,
+    http_get: Callable | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
-) -> List[str]:
+) -> list[str]:
     """Fetch the available model ids for the configured agent.
 
     Queries the agent's list-models endpoint with the configured key so the model
@@ -494,7 +494,7 @@ def generate_coach_statement(
     config: CoachConfig,
     request: CoachRequest,
     *,
-    http_post: Optional[Callable] = None,
+    http_post: Callable | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> str:
     """Produce a coach statement for a move via the configured agent.

@@ -22,8 +22,6 @@ injected-session path lets tests exercise the mapping against an in-memory DB
 without touching the on-disk database.
 """
 
-from typing import Optional
-
 from universalchess.db.uri import get_database_uri
 
 
@@ -86,7 +84,7 @@ def _move_row_for_ply(session, models, game_db_id: int, ply_index: int):
     return move_rows[ply_index - 1]
 
 
-def get_coach_statement(game_db_id: int, ply_index: int, *, session=None) -> Optional[str]:
+def get_coach_statement(game_db_id: int, ply_index: int, *, session=None) -> str | None:
     """Return the stored coach statement for a ply, or None if absent.
 
     None is returned for an unsaved statement, an out-of-range ply, an
@@ -152,7 +150,7 @@ def save_coach_statement(game_db_id: int, ply_index: int, statement: str, *, ses
 
 def save_coach_statement_if_absent(
     game_db_id: int, ply_index: int, statement: str, *, session=None
-) -> Optional[str]:
+) -> str | None:
     """Persist ``statement`` for a ply only if none is stored yet; return canonical.
 
     First-writer-wins: the board and the web each read-through the database and
@@ -218,7 +216,7 @@ def save_coach_statement_if_absent(
                 engine.dispose()
 
 
-def get_move_context(game_db_id: int, ply_index: int, *, session=None) -> Optional[tuple[str, str]]:
+def get_move_context(game_db_id: int, ply_index: int, *, session=None) -> tuple[str, str] | None:
     """Return ``(fen_before, move_uci)`` for a 1-based ply, or None if unavailable.
 
     ``fen_before`` is the FEN of the position the mover faced: the previous played
@@ -314,7 +312,7 @@ def get_game_chess960(game_db_id: int, *, session=None) -> bool:
 
 def get_move_evals(
     game_db_id: int, ply_index: int, *, session=None
-) -> tuple[Optional[int], Optional[int]]:
+) -> tuple[int | None, int | None]:
     """Return ``(eval_before_cp, eval_after_cp)`` for a 1-based ply.
 
     Both values are engine evaluations in centipawns from White's perspective

@@ -9,7 +9,6 @@ Widgets observe the state object directly, not this service.
 
 import threading
 import time
-from typing import Optional
 
 try:
     from universalchess.board.logging import log
@@ -62,7 +61,7 @@ def _elapsed_whole_seconds(last_anchor: float, now: float) -> tuple:
 
 
 def _rephased_anchor(
-    last_anchor: Optional[float], last_active: Optional[str], active: Optional[str], now: float
+    last_anchor: float | None, last_active: str | None, active: str | None, now: float
 ) -> float:
     """Return the tick anchor for this cycle, re-phasing on a turn switch.
 
@@ -88,7 +87,7 @@ def _rephased_anchor(
 
 
 def _seconds_until_next_boundary(
-    last_anchor: Optional[float], now: float, period_seconds: float = 1.0
+    last_anchor: float | None, now: float, period_seconds: float = 1.0
 ) -> float:
     """Return how long to wait until the next whole-second tick boundary.
 
@@ -180,7 +179,7 @@ class ChessClockService:
         # from the observable ChessClockState._is_running flag, which other code
         # writes. Each run gets its OWN event (never a cleared and reused one) so
         # a start can never revive a thread a previous stop failed to join.
-        self._countdown_thread: Optional[threading.Thread] = None
+        self._countdown_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
     # -------------------------------------------------------------------------
@@ -209,7 +208,7 @@ class ChessClockService:
         return self._state.black_time
 
     @property
-    def active_color(self) -> Optional[str]:
+    def active_color(self) -> str | None:
         """Which player's clock is active."""
         return self._state.active_color
 
@@ -443,7 +442,7 @@ class ChessClockService:
     # Clock control methods
     # -------------------------------------------------------------------------
 
-    def _signal_countdown_thread(self) -> Optional[threading.Thread]:
+    def _signal_countdown_thread(self) -> threading.Thread | None:
         """Tell the current countdown thread to exit and drop our reference.
 
         Caller must hold ``self._lock``. The thread is returned rather than
@@ -460,7 +459,7 @@ class ChessClockService:
         self._stop_event.set()
         return thread
 
-    def _join_countdown_thread(self, thread: Optional[threading.Thread]) -> None:
+    def _join_countdown_thread(self, thread: threading.Thread | None) -> None:
         """Wait for a detached countdown thread to exit. Call without the lock.
 
         Skips a self-join: clock observers (notably the flag callback) run on the
@@ -678,7 +677,7 @@ class ChessClockService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChessClockService] = None
+_instance: ChessClockService | None = None
 _lock = threading.Lock()
 
 

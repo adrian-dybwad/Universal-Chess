@@ -21,8 +21,6 @@ run, so a failed probe must not turn a completed install into a reported
 failure -- that would offer the user a reinstall that cannot help.
 """
 
-from typing import Optional
-
 from universalchess.board.logging import log
 from universalchess.services import uci_schema
 from universalchess.services.engine_failure_record import (
@@ -42,9 +40,9 @@ EVENT_CATEGORY = "engine_init"
 def initialize_profiles(
     engine_name: str,
     *,
-    config_path: Optional[str] = None,
-    display_name: Optional[str] = None,
-    store: Optional[EngineFailureStore] = None,
+    config_path: str | None = None,
+    display_name: str | None = None,
+    store: EngineFailureStore | None = None,
 ) -> bool:
     """Seed ``engine_name``'s profile config if absent, recording the outcome.
 
@@ -75,9 +73,9 @@ def initialize_profiles(
 def reset_profiles(
     engine_name: str,
     *,
-    config_path: Optional[str] = None,
-    display_name: Optional[str] = None,
-    store: Optional[EngineFailureStore] = None,
+    config_path: str | None = None,
+    display_name: str | None = None,
+    store: EngineFailureStore | None = None,
 ) -> str:
     """Discard ``engine_name``'s profile config and seed a fresh one, recording it.
 

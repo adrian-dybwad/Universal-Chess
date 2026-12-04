@@ -22,7 +22,6 @@ import os
 import sys
 import threading
 import time
-from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial
@@ -63,7 +62,7 @@ class PacketReader:
         self._stop = threading.Event()
         self._thread = None
         self._cv = threading.Condition()
-        self.log: List[Tuple[float, bytes]] = []
+        self.log: list[tuple[float, bytes]] = []
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -171,7 +170,7 @@ def build_full_from_type0(type0: int, addr1: int, addr2: int, data: bytes) -> by
     return bytes(base)
 
 
-def build_from_command_name(name: str, addr1: int, addr2: int) -> Optional[bytes]:
+def build_from_command_name(name: str, addr1: int, addr2: int) -> bytes | None:
     if AC_COMMANDS is None:
         return None
     # Case-insensitive lookup
@@ -197,7 +196,7 @@ def build_from_command_name(name: str, addr1: int, addr2: int) -> Optional[bytes
     return build_full_from_type0(cmd_bytes, addr1, addr2, default_data or b"")
 
 
-def parse_hex_byte(s: str) -> Optional[int]:
+def parse_hex_byte(s: str) -> int | None:
     s = s.strip().lower()
     s = s.removeprefix("0x")
     if len(s) != 2 or any(c not in "0123456789abcdef" for c in s):
@@ -205,7 +204,7 @@ def parse_hex_byte(s: str) -> Optional[int]:
     return int(s, 16)
 
 
-def parse_hex_two_bytes(s: str) -> Optional[Tuple[int, int]]:
+def parse_hex_two_bytes(s: str) -> tuple[int, int] | None:
     s = s.strip().lower().replace(" ", "")
     s = s.removeprefix("0x")
     if len(s) != 4 or any(c not in "0123456789abcdef" for c in s):

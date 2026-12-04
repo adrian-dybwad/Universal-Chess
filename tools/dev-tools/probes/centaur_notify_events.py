@@ -25,7 +25,6 @@ import sys
 import threading
 import time
 from datetime import datetime
-from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial
@@ -106,8 +105,8 @@ class PacketReader:
         self._stop = threading.Event()
         self._thread = None
         self._cv = threading.Condition()
-        self.log: List[Tuple[float, bytes]] = []
-        self._inbox: List[Tuple[float, bytes]] = []
+        self.log: list[tuple[float, bytes]] = []
+        self._inbox: list[tuple[float, bytes]] = []
         self._notice_handler = None
         self.packet_count = 0
 
@@ -369,7 +368,7 @@ class PacketReader:
         except Exception as e:
             out(f"Error in _draw_piece_events_from_payload: {e}")
 
-    def wait_for_type(self, type_byte: int, timeout: float) -> Optional[bytes]:
+    def wait_for_type(self, type_byte: int, timeout: float) -> bytes | None:
         deadline = time.time() + timeout
         while True:
             remaining = deadline - time.time()
@@ -406,7 +405,7 @@ def build_short(cmd: int, addr1: int, addr2: int, data: bytes = b"") -> bytes:
 
 def discover_with_0x46(
     ser: serial.Serial, reader: PacketReader, timeout: float = 5.0
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """Discovery flow matching async_centaur.py logic using 0x46.
     1) Send 0x46 with addr=00 00 → expect 0x90; set (addr1, addr2) from packet.
     2) Send 0x46 again with (addr1, addr2) → expect 0x90 that matches.

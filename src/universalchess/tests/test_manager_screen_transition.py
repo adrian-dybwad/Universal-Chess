@@ -22,7 +22,6 @@ frames would reach the panel without any hardware.
 """
 
 from concurrent.futures import Future
-from typing import List
 
 import pytest
 
@@ -87,7 +86,7 @@ def manager(monkeypatch):
     mgr = Manager(epd=_FakePanel())
     mgr._initialized = True
 
-    painted_stacks: List[List[str]] = []
+    painted_stacks: list[list[str]] = []
 
     def _record_paint(_full=False, _immediate=False, _clock_source=False):
         painted_stacks.append([type(w).__name__ for w in mgr._widgets])
@@ -95,7 +94,7 @@ def manager(monkeypatch):
 
     mgr._do_update = _record_paint
 
-    cleared_pending: List[bool] = []
+    cleared_pending: list[bool] = []
     monkeypatch.setattr(mgr._scheduler, "clear_pending", lambda: cleared_pending.append(True))
 
     mgr._test_painted_stacks = painted_stacks
@@ -103,7 +102,7 @@ def manager(monkeypatch):
     return mgr
 
 
-def _stack_of(manager) -> List[str]:
+def _stack_of(manager) -> list[str]:
     return [type(w).__name__ for w in manager._widgets]
 
 
@@ -181,7 +180,7 @@ def test_clear_widgets_stops_cleared_widgets_and_drops_pending_refreshes(manager
     False or no clear_pending call.
     """
     splash = _show_splash(manager)
-    stopped: List[bool] = []
+    stopped: list[bool] = []
     splash.stop = lambda: stopped.append(True)
 
     manager.clear_widgets()

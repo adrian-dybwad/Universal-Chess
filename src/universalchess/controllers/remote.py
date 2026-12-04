@@ -5,7 +5,8 @@ controls the game. The physical board becomes a sensor that reports piece
 positions to the app.
 """
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 try:
     from universalchess.board.logging import log
@@ -37,7 +38,7 @@ class RemoteController(GameController):
     Auto-detects the protocol from incoming data.
     """
 
-    def __init__(self, game_manager: "GameManager", send_callback: Optional[Callable] = None):
+    def __init__(self, game_manager: "GameManager", send_callback: Callable | None = None):
         """Initialize the remote controller.
 
         Args:
@@ -47,7 +48,7 @@ class RemoteController(GameController):
         """
         super().__init__(game_manager)
         self._send_callback = send_callback
-        self._client_type_hint: Optional[str] = None
+        self._client_type_hint: str | None = None
         self._client_type = CLIENT_UNKNOWN
 
         # Protocol detection flags
@@ -65,9 +66,9 @@ class RemoteController(GameController):
         self._pending_response = None
 
         # Callback for protocol detection notification
-        self._protocol_detected_callback: Optional[Callable[[str], None]] = None
+        self._protocol_detected_callback: Callable[[str], None] | None = None
 
-    def set_protocol_detected_callback(self, callback: Optional[Callable[[str], None]]) -> None:
+    def set_protocol_detected_callback(self, callback: Callable[[str], None] | None) -> None:
         """Set callback for when a protocol is detected.
 
         Called once when the protocol (Millennium, Pegasus, Chessnut) is first
@@ -81,7 +82,7 @@ class RemoteController(GameController):
         """
         self._protocol_detected_callback = callback
 
-    def set_client_type_hint(self, hint: Optional[str]) -> None:
+    def set_client_type_hint(self, hint: str | None) -> None:
         """Set a hint for the expected client type.
 
         Args:
@@ -176,7 +177,7 @@ class RemoteController(GameController):
         self._reset_protocol_detection()
         log.info("[RemoteController] Stopped")
 
-    def on_field_event(self, piece_event: int, field: int, time_seconds: Optional[float]) -> None:
+    def on_field_event(self, piece_event: int, field: int, time_seconds: float | None) -> None:
         """Handle piece lift/place from the physical board, or from the web board.
 
         Forwards to the detected emulator for state sync with the app.
@@ -458,7 +459,7 @@ class RemoteController(GameController):
     # Compare Mode (for relay)
     # =========================================================================
 
-    def get_pending_response(self) -> Optional[bytes]:
+    def get_pending_response(self) -> bytes | None:
         """Get and clear the pending emulator response.
 
         Used in compare mode for relay functionality.

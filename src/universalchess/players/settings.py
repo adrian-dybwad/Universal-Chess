@@ -4,7 +4,7 @@ Encapsulates settings loading, saving, and access in a clean interface.
 """
 
 from dataclasses import MISSING, dataclass, field, fields
-from typing import Any, Dict, Optional
+from typing import Any
 
 from universalchess.managers.game.coach_settings import (
     API_KEY_BASE,
@@ -38,7 +38,7 @@ _COACH_EFFECTIVE_BASES = (API_KEY_BASE, MODEL_BASE, BASE_URL_BASE)
 # the preset NAME (not the seconds) so the seconds can be retuned later without
 # invalidating saved configs. "quick" is the historical 0.3s default, so leaving the
 # setting untouched changes nothing.
-ANALYSIS_TIME_PRESETS: Dict[str, float] = {
+ANALYSIS_TIME_PRESETS: dict[str, float] = {
     "quick": 0.3,
     "standard": 0.8,
     "deep": 2.0,
@@ -87,7 +87,7 @@ def default_player_name(player_num: int) -> str:
     return f"Player {player_num}"
 
 
-def _field_defaults(cls) -> Dict[str, Any]:
+def _field_defaults(cls) -> dict[str, Any]:
     """Default value for every persisted field of a settings dataclass.
 
     Single source of truth for a section's read set. ``load_section`` reads ONLY
@@ -144,7 +144,7 @@ class PlayerSettings:
     elo: str = "Default"
     hand_brain_mode: str = "normal"
     think_time: int = 5
-    _log: Optional[Any] = field(default=None, repr=False)
+    _log: Any | None = field(default=None, repr=False)
 
     @property
     def slot(self) -> int:
@@ -200,7 +200,7 @@ class PlayerSettings:
         setattr(self, key, value)
         self.save(key)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert settings to a dictionary.
 
         Returns:
@@ -221,7 +221,7 @@ class PlayerSettings:
     def load(
         cls,
         section: str,
-        defaults: Optional[Dict[str, Any]] = None,
+        defaults: dict[str, Any] | None = None,
         log=None,
     ) -> "PlayerSettings":
         """Load player settings from config file.
@@ -424,9 +424,9 @@ class GameSettings:
     coach_base_url_custom: str = ""
     coach_id: str = "auto"
     coach_multipv: int = 1
-    _log: Optional[Any] = field(default=None, repr=False)
+    _log: Any | None = field(default=None, repr=False)
 
-    def _coach_storage(self) -> Dict[str, str]:
+    def _coach_storage(self) -> dict[str, str]:
         """Raw per-agent coach mapping for resolution (namespaced + provider).
 
         Uses a default of "" for any namespaced key that has no attribute yet: the
@@ -438,7 +438,7 @@ class GameSettings:
         storage["coach_provider"] = self.coach_provider
         return storage
 
-    def effective_coach(self) -> Dict[str, str]:
+    def effective_coach(self) -> dict[str, str]:
         """Effective coach provider/key/model/base_url for the active provider."""
         return resolve_effective(self._coach_storage())
 
@@ -480,7 +480,7 @@ class GameSettings:
         setattr(self, key, value)
         self.save(key)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert settings to a dictionary.
 
         The coach fields are exposed both as the namespaced per-provider keys (so
@@ -540,7 +540,7 @@ class GameSettings:
     def load(
         cls,
         section: str,
-        defaults: Optional[Dict[str, Any]] = None,
+        defaults: dict[str, Any] | None = None,
         log=None,
     ) -> "GameSettings":
         """Load game settings from config file.
@@ -716,9 +716,9 @@ class AllSettings:
         player1_section: str,
         player2_section: str,
         game_section: str,
-        player1_defaults: Optional[Dict[str, Any]] = None,
-        player2_defaults: Optional[Dict[str, Any]] = None,
-        game_defaults: Optional[Dict[str, Any]] = None,
+        player1_defaults: dict[str, Any] | None = None,
+        player2_defaults: dict[str, Any] | None = None,
+        game_defaults: dict[str, Any] | None = None,
         log=None,
     ) -> "AllSettings":
         """Load all settings from config file.
@@ -785,9 +785,9 @@ class AllSettings:
         player1_section: str,
         player2_section: str,
         game_section: str,
-        player1_defaults: Optional[Dict[str, Any]] = None,
-        player2_defaults: Optional[Dict[str, Any]] = None,
-        game_defaults: Optional[Dict[str, Any]] = None,
+        player1_defaults: dict[str, Any] | None = None,
+        player2_defaults: dict[str, Any] | None = None,
+        game_defaults: dict[str, Any] | None = None,
     ) -> None:
         """Reset all settings to defaults.
 

@@ -32,8 +32,8 @@ import shutil
 import socket
 import tarfile
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional, Tuple
 from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ _ELF_ARCH_BY_MACHINE = {_EM_AARCH64: "arm64", _EM_ARM: "armhf"}
 _ELF_HEADER_READ = 64
 
 
-def validate_engine_id(engine_id, *, builtin_ids, existing_ids) -> Optional[str]:
+def validate_engine_id(engine_id, *, builtin_ids, existing_ids) -> str | None:
     """Return an error string if ``engine_id`` is unsafe/colliding, else None.
 
     Rejects empty/non-string ids, anything outside the conservative id charset
@@ -74,7 +74,7 @@ def validate_engine_id(engine_id, *, builtin_ids, existing_ids) -> Optional[str]
     return None
 
 
-def validate_display_name(name) -> Optional[str]:
+def validate_display_name(name) -> str | None:
     """Return an error string if ``name`` is empty/over-long/control-laden, else None."""
     if not name or not isinstance(name, str) or not name.strip():
         return "Display name is required."
@@ -85,7 +85,7 @@ def validate_display_name(name) -> Optional[str]:
     return None
 
 
-def detect_elf_arch(header: bytes) -> Optional[str]:
+def detect_elf_arch(header: bytes) -> str | None:
     """Classify an ELF header as 'arm64' / 'armhf', or None if not a known ARM ELF.
 
     Returns None for non-ELF, truncated, or non-ARM (e.g. x86) inputs so a
@@ -104,7 +104,7 @@ def detect_elf_arch(header: bytes) -> Optional[str]:
     return _ELF_ARCH_BY_MACHINE.get(e_machine)
 
 
-def validate_binary_arch(path, expected_arch) -> Optional[str]:
+def validate_binary_arch(path, expected_arch) -> str | None:
     """Return an error string if the file at ``path`` is not an ARM ELF for ``expected_arch``."""
     try:
         with open(path, "rb") as f:
@@ -142,7 +142,7 @@ def _is_blocked_ip(ip_text: str) -> bool:
     )
 
 
-def validate_download_url(url, *, resolver: Callable = socket.getaddrinfo) -> Optional[str]:
+def validate_download_url(url, *, resolver: Callable = socket.getaddrinfo) -> str | None:
     """Return an error string if ``url`` is not a safe HTTPS download target, else None.
 
     Enforces HTTPS and that the host resolves only to public addresses. The
@@ -169,7 +169,7 @@ def validate_download_url(url, *, resolver: Callable = socket.getaddrinfo) -> Op
     return None
 
 
-def locate_engine_binary_in_dir(root, expected_arch) -> Tuple[Optional[str], Optional[str]]:
+def locate_engine_binary_in_dir(root, expected_arch) -> tuple[str | None, str | None]:
     """Find exactly one ``expected_arch`` ELF binary under ``root``.
 
     Returns ``(path, None)`` when exactly one matching binary exists, else
@@ -199,7 +199,7 @@ def locate_engine_binary_in_dir(root, expected_arch) -> Tuple[Optional[str], Opt
 
 def install_binary_payload(
     *, source_path, is_archive, dest_path, expected_arch, safe_extract
-) -> Optional[str]:
+) -> str | None:
     """Place a single validated UCI binary at ``dest_path``; return an error or None.
 
     For a raw binary, the file's architecture is validated and the file is copied
@@ -217,7 +217,7 @@ def install_binary_payload(
     return _place_binary(source_path, dest_path)
 
 
-def _install_archive(source_path, dest_path, expected_arch, safe_extract) -> Optional[str]:
+def _install_archive(source_path, dest_path, expected_arch, safe_extract) -> str | None:
     tmpdir = tempfile.mkdtemp(prefix="custom_engine_")
     try:
         try:
@@ -239,7 +239,7 @@ def _install_archive(source_path, dest_path, expected_arch, safe_extract) -> Opt
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _place_binary(source_path, dest_path) -> Optional[str]:
+def _place_binary(source_path, dest_path) -> str | None:
     try:
         os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
         shutil.copyfile(source_path, dest_path)

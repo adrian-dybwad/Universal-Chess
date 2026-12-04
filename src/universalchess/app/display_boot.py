@@ -12,7 +12,6 @@ handshake that follow.
 """
 
 import os
-from typing import Optional, Tuple
 
 from universalchess.board.display_settings import read_flag, read_waveform_profile_key
 from universalchess.board.logging import log
@@ -203,7 +202,7 @@ def switch_to_automatic(manager, key: str, three_color: bool) -> bool:
     return False
 
 
-def init_display() -> Tuple[Manager, Optional[SplashScreen]]:
+def init_display() -> tuple[Manager, SplashScreen | None]:
     """Initialize the display and show the splash, before board initialization.
 
     Probes the controller that drove the panel on the previous boot first, read

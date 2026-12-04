@@ -20,7 +20,7 @@ Every test runs for both transports. That is the point: a difference between the
 is now a failure rather than something to notice by reading two copies.
 """
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 import pytest
 
@@ -41,7 +41,7 @@ class Client(NamedTuple):
     """
 
     transport: str
-    emulator: Optional[str]
+    emulator: str | None
     label: str
 
 

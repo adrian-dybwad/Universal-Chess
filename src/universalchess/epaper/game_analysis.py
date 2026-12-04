@@ -19,7 +19,7 @@ Analysis layout:
   for the quality bar).
 """
 
-from typing import TYPE_CHECKING, Optional, Tuple
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw
 
@@ -337,7 +337,7 @@ class GameAnalysisWidget(Widget):
             return "M"
         return f"+{display_value:.1f}" if display_value >= 0 else f"{display_value:.1f}"
 
-    def _column_accuracies(self, summary) -> Tuple[Optional[float], Optional[float]]:
+    def _column_accuracies(self, summary) -> tuple[float | None, float | None]:
         """Return ``(top, bottom)`` accuracy % for the score column.
 
         The bottom player's colour is fixed by ``bottom_color``; its accuracy is

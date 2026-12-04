@@ -11,7 +11,6 @@ calls the same ``_notify_disconnected`` path ``StopNotify`` uses.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Optional
 
 from universalchess.managers.bluetooth_status_state import TRANSPORT_BLE
 
@@ -19,7 +18,7 @@ from universalchess.managers.bluetooth_status_state import TRANSPORT_BLE
 def should_end_ble_session_after_active_instances(
     *,
     session_active: bool,
-    transport: Optional[str],
+    transport: str | None,
     active_instances: int,
     advertising_was_paused: bool,
 ) -> bool:
@@ -42,8 +41,8 @@ def should_end_ble_session_after_active_instances(
 def should_end_ble_session_after_device_disconnect(
     *,
     session_active: bool,
-    transport: Optional[str],
-    peer_address: Optional[str],
+    transport: str | None,
+    peer_address: str | None,
     disconnected_address: str,
     remaining_device_addresses: Iterable[str],
 ) -> bool:
@@ -62,7 +61,7 @@ def should_end_ble_session_after_device_disconnect(
 
 def peer_from_connected_devices(
     devices: Sequence[Mapping[str, object]],
-) -> Optional[dict]:
+) -> dict | None:
     """Bind the chess-app peer when exactly one BlueZ device is Connected.
 
     Zero or many Connected devices leave the peer unset so a later disconnect

@@ -19,7 +19,7 @@ transient recommendation not tied to a stored ply, so they live only in memory.
 """
 
 import threading
-from typing import Callable, Dict, Optional, Tuple
+from collections.abc import Callable
 
 from universalchess.services.coach import (
     DEFAULT_LANGUAGE,
@@ -32,7 +32,7 @@ from .coach_generation import generate_validated_statement
 from .coach_request_builder import build_coach_request
 
 _lock = threading.Lock()
-_cache: Dict[Tuple[str, str, str, str, str, str, bool], str] = {}
+_cache: dict[tuple[str, str, str, str, str, str, bool], str] = {}
 
 
 def _signature(config: CoachConfig) -> str:
@@ -48,13 +48,13 @@ def get_tip_statement(
     move_uci: str,
     *,
     notation: str = DEFAULT_NOTATION,
-    persona: Optional[str] = None,
+    persona: str | None = None,
     persona_key: str = "",
     language: str = DEFAULT_LANGUAGE,
     chess960: bool = False,
-    generate_fn: Optional[Callable[[CoachConfig, object], str]] = None,
-    http_post: Optional[Callable] = None,
-) -> Optional[str]:
+    generate_fn: Callable[[CoachConfig, object], str] | None = None,
+    http_post: Callable | None = None,
+) -> str | None:
     """Return a coaching remark for playing ``move_uci`` in ``fen``.
 
     Returns the cached statement when this exact tip was produced before (same

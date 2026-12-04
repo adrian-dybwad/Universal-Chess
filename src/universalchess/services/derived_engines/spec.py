@@ -13,9 +13,8 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Optional, Tuple
 
 import chess
 
@@ -29,7 +28,7 @@ from .policies import (
 )
 
 # A selection policy: scored candidates plus the runtime context -> chosen move.
-SelectFn = Callable[[Sequence[Candidate], Optional[SelectionContext]], chess.Move]
+SelectFn = Callable[[Sequence[Candidate], SelectionContext | None], chess.Move]
 
 # UCI option types this wrapper supports. ``spin`` is a bounded integer; ``check``
 # is a boolean rendered as true/false over UCI and stored as 0/1 internally.
@@ -74,7 +73,7 @@ class UciOption:
         literal = "true" if self.default else "false"
         return f"option name {self.name} type check default {literal}"
 
-    def coerce(self, raw: str) -> Optional[int]:
+    def coerce(self, raw: str) -> int | None:
         """Convert a ``setoption`` value string to a stored int, or None if invalid.
 
         A spin value must be an (optionally signed) integer and is clamped into
@@ -101,13 +100,13 @@ class DerivedEngineSpec:
     engine_id: str
     display_name: str
     select: SelectFn
-    options: Tuple[UciOption, ...] = field(default_factory=tuple)
+    options: tuple[UciOption, ...] = field(default_factory=tuple)
 
-    def default_option_values(self) -> Dict[str, int]:
+    def default_option_values(self) -> dict[str, int]:
         """The initial option map (name -> default), mutated by ``setoption``."""
         return {option.name: option.default for option in self.options}
 
-    def resolve_options(self, raw: Mapping[str, str]) -> Dict[str, int]:
+    def resolve_options(self, raw: Mapping[str, str]) -> dict[str, int]:
         """Coerce a name->string option map into the int map policies expect.
 
         Starts from the defaults and overlays each advertised option whose raw
@@ -129,7 +128,7 @@ class DerivedEngineSpec:
 # Registry keyed by engine id. The id is also the installed engine name and the
 # launcher-shim argument, so the catalog entry, the shim, and this registry all
 # agree on one string per engine.
-SPECS: Dict[str, DerivedEngineSpec] = {
+SPECS: dict[str, DerivedEngineSpec] = {
     "worstfish": DerivedEngineSpec(
         engine_id="worstfish",
         display_name="Worstfish",

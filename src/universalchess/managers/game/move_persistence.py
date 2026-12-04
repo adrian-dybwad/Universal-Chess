@@ -11,7 +11,8 @@ Keeping this logic here:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Dict, Optional, Tuple
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import chess
 
@@ -77,18 +78,18 @@ def persist_move_and_maybe_create_game(
     is_first_move: bool,
     current_game_db_id: int,
     source_file: str,
-    game_info: Dict[str, str],
+    game_info: dict[str, str],
     fen_before_move: str,
     move_uci: str,
     fen_after_move: str,
-    white_clock: Optional[int],
-    black_clock: Optional[int],
-    move_duration_ms: Optional[int] = None,
-    time_control: Optional[str] = None,
-    analysis: Optional[PositionAnalysis] = None,
+    white_clock: int | None,
+    black_clock: int | None,
+    move_duration_ms: int | None = None,
+    time_control: str | None = None,
+    analysis: PositionAnalysis | None = None,
     chess960: bool = False,
     web_play: bool = False,
-) -> Tuple[int, bool]:
+) -> tuple[int, bool]:
     """Persist a move, creating the game record if needed.
 
     Args:
@@ -252,11 +253,11 @@ def create_game_from_moves(
     *,
     start_fen: str,
     moves_uci: list,
-    game_info: Dict[str, str],
+    game_info: dict[str, str],
     chess960: bool = False,
     source_file: str = "web-play-from-here",
-    analysis_for_fen: Optional[Callable[[str], Optional[PositionAnalysis]]] = None,
-) -> Optional[int]:
+    analysis_for_fen: Callable[[str], PositionAnalysis | None] | None = None,
+) -> int | None:
     """Persist a new in-progress game whose history is a given move sequence.
 
     Used by "Play Game from here" on the web review page and by "New game from

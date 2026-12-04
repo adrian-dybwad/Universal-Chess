@@ -24,8 +24,8 @@ at startup still recovers whatever was reached.
 """
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 try:
     from universalchess.board.logging import log
@@ -59,7 +59,7 @@ class QuiesceOutcome:
 
     """
 
-    engine: Optional[str]
+    engine: str | None
     wound_down: bool
 
 

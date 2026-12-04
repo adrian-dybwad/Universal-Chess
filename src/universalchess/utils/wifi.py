@@ -7,14 +7,14 @@ board-specific presentation: splash screens, beeps, and on-board keyboard entry.
 """
 
 import time
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from universalchess.connectivity import wifi as wifi_core
 from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
 
 
-def scan_wifi_networks(board, log) -> List[dict]:
+def scan_wifi_networks(board, log) -> list[dict]:
     """Scan for WiFi networks, showing a board "Scanning..." splash first."""
     board.display_manager.clear_widgets(addStatusBar=False)
     promise = board.display_manager.add_widget(
@@ -41,7 +41,7 @@ def remove_wifi_profiles(log, ssid: str) -> None:
     wifi_core.remove_profiles(ssid, log)
 
 
-def connect_to_wifi(board, log, ssid: str, password: Optional[str] = None) -> bool:
+def connect_to_wifi(board, log, ssid: str, password: str | None = None) -> bool:
     """Connect to a WiFi network, with board splash/beep feedback.
 
     Delegates the nmcli work (including stale-profile cleanup and error mapping)
@@ -95,7 +95,7 @@ def get_wifi_password_from_board(
     keyboard_factory: Callable[[Callable, str, int], object],
     set_active_keyboard: Callable[[object], None],
     clear_active_keyboard: Callable[[], None],
-) -> Optional[str]:
+) -> str | None:
     """Display keyboard widget to collect WiFi password."""
     log.info(f"[WiFi] Opening keyboard for password entry: {ssid}")
     board.display_manager.clear_widgets(addStatusBar=False)

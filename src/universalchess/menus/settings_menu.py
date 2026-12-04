@@ -7,8 +7,6 @@ pure label helpers that container's computed tokens reuse: the player-type label
 and the Players summary shown under the Players row.
 """
 
-from typing import Dict
-
 from universalchess.menus.catalog.loader import get_catalog
 
 
@@ -53,7 +51,7 @@ def engine_picker_label(engine_name: str, is_selected: bool, show_compat: bool =
     return label
 
 
-def player_summary(player_settings: Dict[str, str], with_color: bool) -> str:
+def player_summary(player_settings: dict[str, str], with_color: bool) -> str:
     """Compose the one-line summary of a configured player.
 
     An engine player is named by the engine's display name, Hand+Brain by its
@@ -80,7 +78,7 @@ def player_summary(player_settings: Dict[str, str], with_color: bool) -> str:
     return summary
 
 
-def _get_players_summary(player1_settings: Dict[str, str], player2_settings: Dict[str, str]) -> str:
+def _get_players_summary(player1_settings: dict[str, str], player2_settings: dict[str, str]) -> str:
     """Return the two-line "P1 vs P2" summary for the Settings > Players row."""
     return (
         f"{player_summary(player1_settings, with_color=False)}\n"

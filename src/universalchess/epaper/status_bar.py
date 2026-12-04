@@ -1,7 +1,6 @@
 """Status bar widget displaying time, Chromecast, WiFi, Bluetooth, and battery icons."""
 
 import os
-from typing import List
 
 from PIL import Image
 
@@ -96,7 +95,7 @@ class StatusBarWidget(Widget):
         self._battery_widget = BatteryWidget(self.BATTERY_X, 0, 20, 16, child_callback)
 
         # Collect child widgets for unified lifecycle management
-        self._child_widgets: List[Widget] = [
+        self._child_widgets: list[Widget] = [
             self._clock_widget,
             self._install_widget,
             self._update_widget,

@@ -2,7 +2,6 @@
 
 import threading
 from datetime import datetime
-from typing import Optional
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -46,8 +45,8 @@ class ClockWidget(Widget):
 
         # Background update thread
         self._running = False
-        self._thread: Optional[threading.Thread] = None
-        self._last_rendered_time: Optional[str] = None
+        self._thread: threading.Thread | None = None
+        self._last_rendered_time: str | None = None
         self._stop_event = threading.Event()
         self._start_update_loop()
 

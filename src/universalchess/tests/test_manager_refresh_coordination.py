@@ -17,8 +17,8 @@ The Manager is built with a fake panel (no hardware) and its render primitive
 observe the dispatch decision, not real rendering.
 """
 
+from collections.abc import Callable
 from concurrent.futures import Future
-from typing import List
 
 import pytest
 
@@ -53,13 +53,13 @@ def manager():
     mgr = Manager(epd=_FakePanel())
     mgr._initialized = True
 
-    render_calls: List[bool] = []
+    render_calls: list[bool] = []
 
     def _fake_do_update(full=False, _immediate=False, _clock_source=False):
         render_calls.append(full)
         return _resolved_future()
 
-    deferred_callbacks: List[callable] = []
+    deferred_callbacks: list[Callable[[], object]] = []
 
     mgr._do_update = _fake_do_update
     mgr._scheduler.submit_deferred = lambda cb: deferred_callbacks.append(cb)

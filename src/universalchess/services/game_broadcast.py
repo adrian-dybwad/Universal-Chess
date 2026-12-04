@@ -32,9 +32,9 @@ import os
 import socket
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, List, Optional
 
 try:
     from universalchess.board.logging import log
@@ -78,39 +78,39 @@ class GameState:
     fen: str
     # Full FEN (optional). When not provided and `fen` looks like a full FEN,
     # __post_init__ will normalize `fen` to placement-only and store the full value here.
-    fen_full: Optional[str] = None
+    fen_full: str | None = None
     pgn: str = ""
     turn: str = "w"
     move_number: int = 1
-    last_move: Optional[str] = None
+    last_move: str | None = None
     game_over: bool = False
-    result: Optional[str] = None
+    result: str | None = None
     # How the game ended: 'checkmate', 'stalemate', 'resignation', 'time_forfeit', etc.
-    termination: Optional[str] = None
+    termination: str | None = None
     white: str = "White"
     black: str = "Black"
     timestamp: float = 0.0
     # Pending move: a move in progress on the physical board (from-to in UCI format)
     # Set when a piece is lifted (from square known) and optionally to square
-    pending_move: Optional[str] = None
+    pending_move: str | None = None
     # Database id of the current game, or None before the first move is persisted.
     # Lets the web live board resolve per-move AI coach statements for this game
     # (GET /api/coach/statement/<game_id>/<ply>); without it the live coach panel
     # cannot identify which game's moves it is viewing.
-    game_id: Optional[int] = None
+    game_id: int | None = None
     # Chess960 (Fischer Random) variant flag. Reported for both variants so the
     # web knows which castling rules a position uses. False for a standard game.
     chess960: bool = False
     # The game's starting FEN. For a 960 game this is the generated random start;
     # for a standard game it is the standard start. Lets the web anchor the board
     # even before any move.
-    start_fen: Optional[str] = None
+    start_fen: str | None = None
     # Authoritative per-ply positions (python-chess computed): a list of
     # {"fen", "san", "uci"} with the start first. The web navigates and lists
     # history by these server-computed FENs/SANs for BOTH variants instead of
     # replaying the PGN in the browser (the web no longer uses chess.js). None
     # only before any game state has been broadcast.
-    positions: Optional[List[dict]] = None
+    positions: list[dict] | None = None
     # Active board warning for the current (latest) position, mirroring the
     # e-paper AlertWidget so the web shows the same in-play warnings. One of
     # "check" (the side to move is in check) or "queen" (the mover's queen is
@@ -118,11 +118,11 @@ class GameState:
     # threat, matching ChessGameState._notify_check_and_threats. Suppressed once
     # the game is over so it never conflicts with the game-over panel (checkmate
     # leaves the board in check but is reported as game over, not as a warning).
-    alert: Optional[str] = None
+    alert: str | None = None
     # Algebraic square (e.g. "e8") the alert refers to: the checked king for a
     # "check" alert, or the threatened queen for a "queen" alert. Lets the web
     # highlight the piece at risk. None when there is no alert.
-    alert_square: Optional[str] = None
+    alert_square: str | None = None
 
     def __post_init__(self):
         if self.timestamp == 0.0:
@@ -156,7 +156,7 @@ class GameBroadcaster:
     """
 
     def __init__(self):
-        self._socket: Optional[socket.socket] = None
+        self._socket: socket.socket | None = None
         self._connected = False
         self._lock = threading.Lock()
 
@@ -223,7 +223,7 @@ class GameBroadcaster:
             self._connected = False
             return False
 
-    def broadcast_event(self, event_type: str, data: Optional[dict] = None) -> bool:
+    def broadcast_event(self, event_type: str, data: dict | None = None) -> bool:
         """Broadcast a generic event to subscribers.
 
         Args:
@@ -276,28 +276,28 @@ class GameSubscriber:
     """
 
     def __init__(self):
-        self._socket: Optional[socket.socket] = None
+        self._socket: socket.socket | None = None
         self._running = False
-        self._thread: Optional[threading.Thread] = None
-        self._callbacks: List[Callable[[GameState], None]] = []
-        self._raw_callbacks: List[Callable[[dict], None]] = []
+        self._thread: threading.Thread | None = None
+        self._callbacks: list[Callable[[GameState], None]] = []
+        self._raw_callbacks: list[Callable[[dict], None]] = []
         self._lock = threading.Lock()
-        self._last_state: Optional[GameState] = None
+        self._last_state: GameState | None = None
         # Latest live Bluetooth status snapshot (type == 'bt_status'). Cached so
         # the web /status endpoint and a freshly-connected SSE client can render
         # immediately, mirroring _last_state for game state. The board owns the
         # authoritative engine; this is the web process's most-recent copy.
-        self._last_bt_status: Optional[dict] = None
+        self._last_bt_status: dict | None = None
         # Latest live battery snapshot (type == 'battery_status'). Battery is read
         # from the board controller in the main process; this is the web process's
         # most-recent copy so GET /api/system/battery and a fresh SSE client can
         # render the indicator without waiting for the next board poll to change.
-        self._last_battery_status: Optional[dict] = None
+        self._last_battery_status: dict | None = None
         # Latest live clock snapshot (type == 'clock_status'). The clock counts
         # down in the main process; this is the web process's most-recent copy so
         # GET /api/game/clock and a fresh SSE client can render (and start
         # interpolating) the live clock without waiting for the next tick.
-        self._last_clock_status: Optional[dict] = None
+        self._last_clock_status: dict | None = None
 
     def _ensure_socket(self) -> None:
         """Create and bind the Unix socket."""
@@ -355,7 +355,7 @@ class GameSubscriber:
             if callback in self._callbacks:
                 self._callbacks.remove(callback)
 
-    def get_last_state(self) -> Optional[GameState]:
+    def get_last_state(self) -> GameState | None:
         """Get the most recent game state received.
 
         Returns:
@@ -364,7 +364,7 @@ class GameSubscriber:
         """
         return self._last_state
 
-    def get_last_bt_status(self) -> Optional[dict]:
+    def get_last_bt_status(self) -> dict | None:
         """Get the most recent Bluetooth status snapshot received.
 
         Returns:
@@ -374,7 +374,7 @@ class GameSubscriber:
         """
         return self._last_bt_status
 
-    def get_last_battery_status(self) -> Optional[dict]:
+    def get_last_battery_status(self) -> dict | None:
         """Get the most recent battery status snapshot received.
 
         Returns:
@@ -384,7 +384,7 @@ class GameSubscriber:
         """
         return self._last_battery_status
 
-    def get_last_clock_status(self) -> Optional[dict]:
+    def get_last_clock_status(self) -> dict | None:
         """Get the most recent clock status snapshot received.
 
         Returns:
@@ -498,8 +498,8 @@ class GameSubscriber:
 # Singleton instances
 # -----------------------------------------------------------------------------
 
-_broadcaster: Optional[GameBroadcaster] = None
-_subscriber: Optional[GameSubscriber] = None
+_broadcaster: GameBroadcaster | None = None
+_subscriber: GameSubscriber | None = None
 
 
 def get_broadcaster() -> GameBroadcaster:
@@ -519,16 +519,16 @@ def get_subscriber() -> GameSubscriber:
 
 
 # Global pending move state - shared between broadcast functions
-_pending_move: Optional[str] = None
+_pending_move: str | None = None
 
 # Current game's database id, shared into every broadcast so the web live board
 # can address per-move coach statements. A side channel (like _pending_move)
 # because the position-centric broadcast helper does not otherwise know it; the
 # GameManager mirrors its game_db_id here as games start and reset.
-_current_game_id: Optional[int] = None
+_current_game_id: int | None = None
 
 
-def set_current_game_id(game_id: Optional[int]) -> None:
+def set_current_game_id(game_id: int | None) -> None:
     """Set the current game's database id for subsequent broadcasts.
 
     Pass None when no game is active (before the first move is persisted or after
@@ -538,12 +538,12 @@ def set_current_game_id(game_id: Optional[int]) -> None:
     _current_game_id = game_id
 
 
-def get_current_game_id() -> Optional[int]:
+def get_current_game_id() -> int | None:
     """Return the current game's database id, or None when no game is active."""
     return _current_game_id
 
 
-def set_pending_move(pending_move: Optional[str]) -> None:
+def set_pending_move(pending_move: str | None) -> None:
     """Set the pending move (piece lifted, awaiting destination).
 
     This updates the global pending move state which is included in
@@ -558,7 +558,7 @@ def set_pending_move(pending_move: Optional[str]) -> None:
     _pending_move = pending_move
 
 
-def get_pending_move() -> Optional[str]:
+def get_pending_move() -> str | None:
     """Get the current pending move."""
     return _pending_move
 
@@ -568,19 +568,19 @@ def broadcast_game_state(
     pgn: str = "",
     turn: str = "w",
     move_number: int = 1,
-    last_move: Optional[str] = None,
+    last_move: str | None = None,
     game_over: bool = False,
-    result: Optional[str] = None,
-    termination: Optional[str] = None,
+    result: str | None = None,
+    termination: str | None = None,
     white: str = "White",
     black: str = "Black",
-    pending_move: Optional[str] = None,
-    game_id: Optional[int] = None,
+    pending_move: str | None = None,
+    game_id: int | None = None,
     chess960: bool = False,
-    start_fen: Optional[str] = None,
-    positions: Optional[List[dict]] = None,
-    alert: Optional[str] = None,
-    alert_square: Optional[str] = None,
+    start_fen: str | None = None,
+    positions: list[dict] | None = None,
+    alert: str | None = None,
+    alert_square: str | None = None,
 ) -> bool:
     """Convenience function to broadcast game state.
 
@@ -659,7 +659,7 @@ class SettingsPublisher:
     """
 
     def __init__(self):
-        self._socket: Optional[socket.socket] = None
+        self._socket: socket.socket | None = None
         self._connected = False
         self._lock = threading.Lock()
 
@@ -719,7 +719,7 @@ class SettingsPublisher:
             self._connected = False
             return False
 
-    def send_board_command(self, command: str, params: Optional[dict] = None) -> bool:
+    def send_board_command(self, command: str, params: dict | None = None) -> bool:
         """Send a board-control command to the main process.
 
         Carries web-initiated actions that change the board's live game (e.g.
@@ -898,15 +898,15 @@ class SettingsSubscriber:
     """
 
     def __init__(self):
-        self._socket: Optional[socket.socket] = None
+        self._socket: socket.socket | None = None
         self._running = False
-        self._thread: Optional[threading.Thread] = None
-        self._callbacks: List[Callable[[], None]] = []
-        self._request_callbacks: List[Callable[[], None]] = []
-        self._bt_status_request_callbacks: List[Callable[[], None]] = []
-        self._battery_status_request_callbacks: List[Callable[[], None]] = []
-        self._clock_status_request_callbacks: List[Callable[[], None]] = []
-        self._command_callbacks: List[Callable[[dict], None]] = []
+        self._thread: threading.Thread | None = None
+        self._callbacks: list[Callable[[], None]] = []
+        self._request_callbacks: list[Callable[[], None]] = []
+        self._bt_status_request_callbacks: list[Callable[[], None]] = []
+        self._battery_status_request_callbacks: list[Callable[[], None]] = []
+        self._clock_status_request_callbacks: list[Callable[[], None]] = []
+        self._command_callbacks: list[Callable[[dict], None]] = []
         self._lock = threading.Lock()
 
     def _ensure_socket(self) -> None:
@@ -1140,8 +1140,8 @@ class SettingsSubscriber:
 
 
 # Singleton instances for settings notification
-_settings_publisher: Optional[SettingsPublisher] = None
-_settings_subscriber: Optional[SettingsSubscriber] = None
+_settings_publisher: SettingsPublisher | None = None
+_settings_subscriber: SettingsSubscriber | None = None
 
 
 def get_settings_publisher() -> SettingsPublisher:
@@ -1172,7 +1172,7 @@ def notify_main_process_settings_changed() -> bool:
     return get_settings_publisher().notify_settings_changed()
 
 
-def send_board_command(command: str, params: Optional[dict] = None) -> bool:
+def send_board_command(command: str, params: dict | None = None) -> bool:
     """Send a board-control command to the main process.
 
     Called from the web app to set up a position or abort the running game on
@@ -1245,8 +1245,8 @@ def request_clock_status_broadcast() -> bool:
 
 
 def broadcast_battery_status(
-    battery_level: Optional[int],
-    battery_percent: Optional[int],
+    battery_level: int | None,
+    battery_percent: int | None,
     charger_connected: bool,
 ) -> bool:
     """Broadcast the current battery status to the web (board -> web).
@@ -1296,8 +1296,8 @@ def broadcast_epaper_changed(mtime: float) -> bool:
 def broadcast_position_analysed(
     game_id: int,
     fen: str,
-    eval_score: Optional[int],
-    best_move: Optional[str],
+    eval_score: int | None,
+    best_move: str | None,
 ) -> bool:
     """Broadcast one gap-fill analysis result (board -> web).
 
@@ -1333,7 +1333,7 @@ def broadcast_position_analysed(
 def broadcast_clock_status(
     white_time: int,
     black_time: int,
-    active_color: Optional[str],
+    active_color: str | None,
     is_running: bool,
     is_paused: bool,
     timed_mode: bool,

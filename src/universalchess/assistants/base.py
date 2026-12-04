@@ -13,9 +13,9 @@
 # See LICENSE.md for details.
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Callable, List, Optional
 
 import chess
 
@@ -53,15 +53,15 @@ class Suggestion:
     """
 
     suggestion_type: SuggestionType
-    piece_type: Optional[str] = None
-    move: Optional[chess.Move] = None
-    squares: List[int] = field(default_factory=list)
-    evaluation: Optional[int] = None
-    text: Optional[str] = None
-    confidence: Optional[float] = None
+    piece_type: str | None = None
+    move: chess.Move | None = None
+    squares: list[int] = field(default_factory=list)
+    evaluation: int | None = None
+    text: str | None = None
+    confidence: float | None = None
 
     @classmethod
-    def piece(cls, piece_symbol: str, squares: List[int]) -> "Suggestion":
+    def piece(cls, piece_symbol: str, squares: list[int]) -> "Suggestion":
         """Create a piece type suggestion (e.g., for Hand+Brain).
 
         Args:
@@ -98,7 +98,7 @@ class Suggestion:
         )
 
     @classmethod
-    def highlight(cls, squares: List[int]) -> "Suggestion":
+    def highlight(cls, squares: list[int]) -> "Suggestion":
         """Create a squares highlight suggestion.
 
         Args:
@@ -180,7 +180,7 @@ class Assistant(ABC):
     assistant will be discovered and usable through the normal game flow.
     """
 
-    def __init__(self, config: Optional[AssistantConfig] = None):
+    def __init__(self, config: AssistantConfig | None = None):
         """Initialize the assistant.
 
         Args:
@@ -189,11 +189,11 @@ class Assistant(ABC):
         """
         self._config = config or AssistantConfig()
         self._active = False
-        self._error_message: Optional[str] = None
+        self._error_message: str | None = None
 
         # Callbacks set by the game coordinator
-        self._suggestion_callback: Optional[Callable[[Suggestion], None]] = None
-        self._status_callback: Optional[Callable[[str], None]] = None
+        self._suggestion_callback: Callable[[Suggestion], None] | None = None
+        self._status_callback: Callable[[str], None] | None = None
 
     @property
     def name(self) -> str:
@@ -211,7 +211,7 @@ class Assistant(ABC):
         return self._config.auto_suggest
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         """Error message if initialization failed, None otherwise."""
         return self._error_message
 
@@ -281,7 +281,7 @@ class Assistant(ABC):
         """
 
     @abstractmethod
-    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Optional[Suggestion]:
+    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Suggestion | None:
         """Compute and return a suggestion for the current position.
 
         Called when the user requests a suggestion or when it's the

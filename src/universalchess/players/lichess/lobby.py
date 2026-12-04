@@ -2,7 +2,7 @@
 
 import copy
 import re
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
@@ -49,7 +49,7 @@ def _row(node_id: str, key: str) -> str:
     return get_catalog().get_node(node_id)[key]
 
 
-def _lichess_permission_panel_message(error_msg: str, fallback: str) -> Optional[str]:
+def _lichess_permission_panel_message(error_msg: str, fallback: str) -> str | None:
     """E-paper copy for a missing OAuth scope or HTTP 401/403, else None.
 
     Listing challenges with ``board:play`` but without ``challenge:read`` is
@@ -166,7 +166,7 @@ DEFAULT_ACCOUNT_MENU_KEY = "Default"
 ACCOUNTS_MENU_KEY = "Accounts"
 
 
-def build_lichess_menu_entries(username: Optional[str]):
+def build_lichess_menu_entries(username: str | None):
     """Build Lichess Settings rows (the lobby, not a nested Play page).
 
     Account is first and selectable: it opens the account picker. Ongoing Games
@@ -533,7 +533,7 @@ _NEXT_GAME_PROMPT_KEYS = {
 }
 
 
-def lichess_next_game_prompt_key(reason: Optional[str] = None) -> str:
+def lichess_next_game_prompt_key(reason: str | None = None) -> str:
     """i18n key for the next-game menu header.
 
     Board-reset asks whether to seek, because the user put the pieces back.
@@ -546,7 +546,7 @@ def lichess_next_game_prompt_key(reason: Optional[str] = None) -> str:
     return _NEXT_GAME_PROMPT_KEYS.get(reason, "lichess.unfinished.ended")
 
 
-def choose_lichess_reset_action(menu_manager, *, reason: Optional[str] = None) -> str:
+def choose_lichess_reset_action(menu_manager, *, reason: str | None = None) -> str:
     """Ask what to do next: ``lobby``, ``seek`` or ``cancel``.
 
     Used when a Lichess game ended without an explicit PLAY / Seek New Game
@@ -590,7 +590,7 @@ def choose_lichess_reset_action(menu_manager, *, reason: Optional[str] = None) -
 
 
 def board_reset_rebuild_action(
-    menu_manager, *, is_lichess: bool, reason: Optional[str] = None, start_local: bool = False
+    menu_manager, *, is_lichess: bool, reason: str | None = None, start_local: bool = False
 ) -> str:
     """Decide what a Lichess next-game prompt does.
 
@@ -804,7 +804,7 @@ def challenge_summaries(payload) -> list:
     return rows
 
 
-def _challenge_summary(challenge: dict, direction: str) -> Optional[dict]:
+def _challenge_summary(challenge: dict, direction: str) -> dict | None:
     challenge_id = (challenge or {}).get("id")
     if not challenge_id:
         return None
@@ -898,7 +898,7 @@ def confirm_ongoing_game(menu_manager, row: dict, player1_color: str = "white") 
     return key == "Join"
 
 
-def lichess_join_from_web_params(params: dict) -> Optional[dict]:
+def lichess_join_from_web_params(params: dict) -> dict | None:
     """Parse a ``lichess_start`` board command into the ``_lichess_join`` stash.
 
     ``mode`` is ``new``, ``ongoing``, or ``challenge``. Ongoing requires
@@ -936,7 +936,7 @@ def lichess_join_from_web_params(params: dict) -> Optional[dict]:
 
 def show_lichess_ongoing_games(
     client, menu_manager, log, player1_color: str = "white"
-) -> Optional[str]:
+) -> str | None:
     """Show list of ongoing Lichess games and return selected game ID.
 
     An empty list returns None without a splash: the caller already showed
@@ -1001,7 +1001,7 @@ def show_lichess_ongoing_games(
         return None
 
 
-def show_lichess_challenges(client, menu_manager, log) -> Optional[dict]:
+def show_lichess_challenges(client, menu_manager, log) -> dict | None:
     """Show list of Lichess challenges and return selected challenge.
 
     An empty list returns None without a splash: the caller already showed
@@ -1092,15 +1092,15 @@ def handle_lichess_menu(
     start_lichess_game_fn: Callable,
     handle_accounts_menu_fn: Callable,
     log,
-    list_account_choices_fn: Optional[Callable] = None,
-    bind_account_fn: Optional[Callable] = None,
-    rated_fn: Optional[Callable] = None,
-    set_rated_fn: Optional[Callable] = None,
-    clock_fn: Optional[Callable] = None,
-    set_clock_fn: Optional[Callable] = None,
-    color_fn: Optional[Callable] = None,
-    set_color_fn: Optional[Callable] = None,
-    player1_color_fn: Optional[Callable] = None,
+    list_account_choices_fn: Callable | None = None,
+    bind_account_fn: Callable | None = None,
+    rated_fn: Callable | None = None,
+    set_rated_fn: Callable | None = None,
+    clock_fn: Callable | None = None,
+    set_clock_fn: Callable | None = None,
+    color_fn: Callable | None = None,
+    set_color_fn: Callable | None = None,
+    player1_color_fn: Callable | None = None,
 ):
     """Handle Lichess Settings: Account, Ongoing, Challenges, Seek New Game.
 

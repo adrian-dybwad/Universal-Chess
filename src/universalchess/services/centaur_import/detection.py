@@ -9,7 +9,6 @@ import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 # Any of the three execute bits marks a file as a program.
 _EXEC_BITS = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
@@ -58,7 +57,7 @@ def _is_executable_file(path: Path) -> bool:
     return stat.S_ISREG(st.st_mode) and bool(st.st_mode & _EXEC_BITS)
 
 
-def detect_app_dir(root) -> Optional[Path]:
+def detect_app_dir(root) -> Path | None:
     """Find the Centaur app directory anywhere under ``root``.
 
     The app's location varies by image (``/home/pi/centaur``, ``/opt/centaur``,

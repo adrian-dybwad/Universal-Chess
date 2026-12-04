@@ -43,7 +43,7 @@ import os
 import signal
 import subprocess  # nosec B404 - used only for fixed btmgmt management commands, never shell/untrusted input
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import dbus
 import dbus.mainloop.glib
@@ -152,10 +152,10 @@ class BleManager:
         on_disconnected: Callable[[], None] = None,
         relay_mode: bool = False,
         on_relay_data: Callable[[bytes], None] = None,
-        on_display_passkey: Callable[[Optional[str]], None] = None,
-        on_confirm_pairing: Callable[[Optional[str]], bool] = None,
+        on_display_passkey: Callable[[str | None], None] = None,
+        on_confirm_pairing: Callable[[str | None], bool] = None,
         status_state=None,
-        adapter_alias: Optional[str] = None,
+        adapter_alias: str | None = None,
     ):
         """Initialize the BLE manager.
 
@@ -657,7 +657,7 @@ class BleManager:
         log.info("[BleManager] Status signal receivers registered")
 
     @staticmethod
-    def _device_address_from_path(path: Optional[str]) -> str:
+    def _device_address_from_path(path: str | None) -> str:
         """Derive a device MAC from its BlueZ object path.
 
         ``/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF`` -> ``AA:BB:CC:DD:EE:FF``. Used
@@ -668,7 +668,7 @@ class BleManager:
             return ""
         return path.rsplit("/dev_", 1)[1].replace("_", ":")
 
-    def _device_name_safe(self, path: Optional[str]) -> str:
+    def _device_name_safe(self, path: str | None) -> str:
         """Best-effort friendly name for a connected device path.
 
         Falls back to the address when the name cannot be read (e.g. the device

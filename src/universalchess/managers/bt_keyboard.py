@@ -38,7 +38,8 @@ Design notes:
 """
 
 import threading
-from typing import Callable, Optional, Protocol
+from collections.abc import Callable
+from typing import Protocol
 
 from universalchess.board.logging import log
 
@@ -134,7 +135,7 @@ _SYMBOL_BY_KEYCODE: dict[int, tuple[str, str]] = {
 }
 
 
-def map_button_keycode(keycode: int) -> Optional[str]:
+def map_button_keycode(keycode: int) -> str | None:
     """Return the board ``Key`` member name for a navigation keycode.
 
     Args:
@@ -148,7 +149,7 @@ def map_button_keycode(keycode: int) -> Optional[str]:
     return ACTION_BY_KEYCODE.get(keycode)
 
 
-def keycode_to_char(keycode: int, shift: bool, caps_lock: bool = False) -> Optional[str]:
+def keycode_to_char(keycode: int, shift: bool, caps_lock: bool = False) -> str | None:
     """Translate a keycode into a printable US-QWERTY character.
 
     Letters honour ``shift XOR caps_lock``; symbols/digits honour ``shift`` only
@@ -245,7 +246,7 @@ class BluetoothKeyboardManager:
     def __init__(
         self,
         on_button: Callable[[object], None],
-        get_text_sink: Callable[[], Optional[TextSink]] = lambda: None,
+        get_text_sink: Callable[[], TextSink | None] = lambda: None,
         resolve_button: Callable[[str], object] = _resolve_board_key,
         on_keyboard_connected: Callable[[], None] = None,
         poll_interval_seconds: float = 3.0,
@@ -261,7 +262,7 @@ class BluetoothKeyboardManager:
         self._caps_lock_active = False
 
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     # -- Core routing (pure, hardware-free) --------------------------------
 

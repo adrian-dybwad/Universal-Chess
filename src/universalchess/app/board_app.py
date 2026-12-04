@@ -37,7 +37,7 @@ import time
 # panel. Each note is a no-op when this module is imported without one (tests,
 # tooling), which is the point: nothing here touches hardware.
 import time as _import_time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from universalchess.app import startup_splash
 from universalchess.app.bluetooth_plan import plan_bluetooth
@@ -239,14 +239,14 @@ relay_mode = False  # Whether relay mode is enabled (connects to relay target)
 mainloop = None  # GLib mainloop for BLE
 rfcomm_manager = None  # RfcommManager for RFCOMM pairing
 bluez_pairing_manager = None  # BluezPairingManager for host-side keyboard pairing
-rfcomm_server: Optional[RfcommServer] = None  # RFCOMM server for classic Bluetooth
+rfcomm_server: RfcommServer | None = None  # RFCOMM server for classic Bluetooth
 ble_manager = None  # BleManager for BLE GATT services
 relay_manager = None  # RelayManager for shadow target connections
 wifi_power_save = None  # WifiPowerSaveController; None on a board without Wi-Fi
-_connection_manager: Optional[ConnectionManager] = None  # Initialized in main()
+_connection_manager: ConnectionManager | None = None  # Initialized in main()
 
 # Menu state - managed by MenuManager singleton
-_menu_manager: Optional[MenuManager] = None  # Initialized in main()
+_menu_manager: MenuManager | None = None  # Initialized in main()
 # Work requested on the serial, Bluetooth and web threads and performed on the
 # main loop, which must be the only thread that mutates the game or the display.
 # Each of these was a bare module flag whose test-and-clear could drop a request
@@ -256,15 +256,15 @@ _pending = PendingWork()
 # PLAY and New Game stash mode NEW (explicit seek). Piece lift, client connect,
 # and boot resume leave it None (ATTACH, no seek). Consumed at start so a
 # failed start cannot reuse a stale game id.
-_lichess_join: Optional[dict] = None
+_lichess_join: dict | None = None
 # Cursor memory for the Positions menu. The menu writes the category and position
 # the user chose back through these lists, so they are held here for the life of
 # the process rather than rebuilt per call: a list rebuilt at the call site would
 # discard the write, leaving "return to the position just played" with nothing to
 # return to and sending the user back to the category list instead.
-_positions_category_index_ref: List[int] = [0]
-_positions_index_ref: List[int] = [0]
-_positions_category_ref: List[Optional[str]] = [None]
+_positions_category_index_ref: list[int] = [0]
+_positions_index_ref: list[int] = [0]
+_positions_category_ref: list[str | None] = [None]
 
 # The overlays that consume board keys before the menu or the game sees them,
 # in the order they are offered one. See app/modals.py.
@@ -284,7 +284,7 @@ def _clear_active_keyboard_widget() -> None:
     _modals.keyboard.hide()
 
 
-def _present_menu_help(title: str, body: "Optional[str]") -> None:
+def _present_menu_help(title: str, body: "str | None") -> None:
     """Show the focused menu entry's help tip as a modal, blocking until dismissed.
 
     Registered with MenuManager as the help presenter. Runs on the menu thread
@@ -817,7 +817,7 @@ PLAYER2_DEFAULTS = {
 # non-dataclass defaults below (black/engine) as per-key overrides.
 
 # Global settings instance (populated from centaur.ini on startup)
-_settings: Optional[AllSettings] = None
+_settings: AllSettings | None = None
 
 # Cached engine data
 
@@ -904,17 +904,17 @@ def _save_game_setting(key: str, value):
 
 
 # Dict accessors for compatibility with menu functions that expect dicts
-def _player1_settings_dict() -> Dict[str, Any]:
+def _player1_settings_dict() -> dict[str, Any]:
     """Get Player 1 settings as a dict."""
     return _get_settings().player1.to_dict()
 
 
-def _player2_settings_dict() -> Dict[str, Any]:
+def _player2_settings_dict() -> dict[str, Any]:
     """Get Player 2 settings as a dict."""
     return _get_settings().player2.to_dict()
 
 
-def _game_settings_dict() -> Dict[str, Any]:
+def _game_settings_dict() -> dict[str, Any]:
     """Get game settings as a dict."""
     return _get_settings().game.to_dict()
 
@@ -931,7 +931,7 @@ def _player_config_changed_since_game_start() -> bool:
     return _get_settings().player_config_signature() != _game.player_signature
 
 
-def _list_chess_sprite_sheets() -> List[str]:
+def _list_chess_sprite_sheets() -> list[str]:
     """List available chess sprite-sheet identifiers for the display menu.
 
     Uses the app-wide ResourceLoader singleton; returns an empty list if it has
@@ -964,7 +964,7 @@ def _chess_sprite_preview(sheet_name: str):
 
 
 # Global menu context instance (MenuContext imported from utils/settings_persistence.py)
-_menu_context: Optional[MenuContext] = None
+_menu_context: MenuContext | None = None
 
 
 def _get_menu_context() -> MenuContext:
@@ -992,7 +992,7 @@ def _clear_menu_state():
 
 # Global session view-state snapshot (persists what the user was looking at so a
 # restart/shutdown restores the exact view: board, coach panel, or paused menu).
-_session_snapshot: Optional[SessionSnapshot] = None
+_session_snapshot: SessionSnapshot | None = None
 
 
 def _get_session_snapshot() -> SessionSnapshot:
@@ -1018,7 +1018,7 @@ def _current_game_db_id() -> int:
 
 
 def _record_session_view(
-    view: str, *, game_db_id: Optional[int] = None, analysis_selection: Optional[int] = None
+    view: str, *, game_db_id: int | None = None, analysis_selection: int | None = None
 ) -> None:
     """Persist the current view-state so the next boot restores it exactly.
 
@@ -1069,7 +1069,7 @@ def _capture_menu_for_resume():
 # ============================================================================
 
 
-def _build_resume_data(models, session, game) -> Optional[dict]:
+def _build_resume_data(models, session, game) -> dict | None:
     """Build the resume payload for a Game row, or None if it cannot be resumed.
 
     Shared by the incomplete-game (legacy) and by-id (session restore) lookups so
@@ -1176,7 +1176,7 @@ def _build_resume_data(models, session, game) -> Optional[dict]:
     }
 
 
-def _get_incomplete_game() -> Optional[dict]:
+def _get_incomplete_game() -> dict | None:
     """Check if there's an incomplete game that can be resumed.
 
     An incomplete game is one where result is NULL (not completed, not abandoned).
@@ -1220,7 +1220,7 @@ def _get_incomplete_game() -> Optional[dict]:
         return None
 
 
-def _get_game_by_id(game_id: int) -> Optional[dict]:
+def _get_game_by_id(game_id: int) -> dict | None:
     """Load a specific game for resume by its database id, regardless of result.
 
     Unlike :func:`_get_incomplete_game`, this returns finished games too, so a
@@ -1264,7 +1264,7 @@ def _get_game_by_id(game_id: int) -> Optional[dict]:
         return None
 
 
-def _resolve_resume_target(snapshot) -> Optional[dict]:
+def _resolve_resume_target(snapshot) -> dict | None:
     """Pick the game to resume for a session snapshot, or None.
 
     Prefers the exact game the snapshot recorded (which may be finished, so it
@@ -1774,8 +1774,8 @@ def _start_from_position(
 def _play_from_history(
     start_fen: str,
     moves_uci: list,
-    white: Optional[str],
-    black: Optional[str],
+    white: str | None,
+    black: str | None,
     chess960: bool = False,
     *,
     abandon_current: bool = True,
@@ -1861,7 +1861,7 @@ def _play_from_history(
 # ============================================================================
 
 
-def _get_installed_engines() -> List[str]:
+def _get_installed_engines() -> list[str]:
     """Get list of engines available for selection.
 
     :func:`~universalchess.managers.engine_manager.playable_engines` applies the
@@ -1883,7 +1883,7 @@ def _get_installed_engines() -> List[str]:
 # ============================================================================
 
 
-def _show_menu(entries: List[IconMenuEntry], initial_index: int = 0) -> str:
+def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
     """Display a menu and wait for selection.
 
     Uses the MenuManager singleton for menu management.
@@ -2355,11 +2355,11 @@ def _start_game_mode(
         """Display brain hint on the clock widget."""
         _game.display.set_brain_hint(color, piece_symbol)
 
-    def _on_piece_squares_led(squares: List[int]) -> None:
+    def _on_piece_squares_led(squares: list[int]) -> None:
         """Light up squares for piece type selection (REVERSE mode)."""
         led_callbacks.array(squares, repeat=0)
 
-    def _on_invalid_selection_flash(squares: List[int], flash_count: int) -> None:
+    def _on_invalid_selection_flash(squares: list[int], flash_count: int) -> None:
         """Flash squares rapidly to indicate invalid piece selection."""
         led_callbacks.array_fast(squares, repeat=flash_count)
 
@@ -3340,7 +3340,7 @@ def _process_pending_board_command() -> None:
         log.warning(f"[App] Unknown board command: {command}")
 
 
-def _rebuild_players_for_new_game(lichess_reason: Optional[str]) -> None:
+def _rebuild_players_for_new_game(lichess_reason: str | None) -> None:
     """Restart play with players re-read from settings, asking first when remote.
 
     A board-reset new game was detected while player-defining settings had changed
@@ -3470,7 +3470,7 @@ _SETTINGS_ENTRY_BY_CONTAINER = {
 }
 
 
-def _settings_entry_for_token(token: Optional[str]) -> Optional[str]:
+def _settings_entry_for_token(token: str | None) -> str | None:
     """Return the Settings entry key that reopens a saved level-1 menu token."""
     if token is None:
         return None
@@ -4291,7 +4291,7 @@ def _build_player_detail_context(player_num: int):
     return ctx
 
 
-def _open_player_detail(player_num: int) -> Optional[str]:
+def _open_player_detail(player_num: int) -> str | None:
     """Run one player's detail menu; forward only a break result to the caller."""
     from universalchess.menus.board_context import run_engine_menu
 
@@ -4322,7 +4322,7 @@ def _handle_players_menu():
     return None
 
 
-def _get_wifi_password_from_board(ssid: str) -> Optional[str]:
+def _get_wifi_password_from_board(ssid: str) -> str | None:
     """Get WiFi password using keyboard widget (delegated to wifi_service)."""
 
     def _factory(update_fn, title, max_len):
@@ -6399,7 +6399,7 @@ def _run_centaur_translate():
     # authoritative position/PGN comes from the UCI proxy in a separate process.
     # It is left off by default until relay latency is validated on hardware (the
     # plan's Phase 1), then can be enabled with UC_CENTAUR_SERIAL_WEB_FEEDBACK=1.
-    def _publish_pending(pending: Optional[str]) -> None:
+    def _publish_pending(pending: str | None) -> None:
         import chess
 
         from universalchess.paths import get_current_fen
@@ -6568,7 +6568,7 @@ def _on_ble_data_received(data: bytes, client_type: str):
     _connection_manager.receive_data(data, client_type)
 
 
-def _record_client_link(transport: str, emulator: Optional[str]) -> None:
+def _record_client_link(transport: str, emulator: str | None) -> None:
     """Record a connected chess app in the live Bluetooth status, or clear it.
 
     Best-effort: the status only feeds the board and web indicators, so a fault
@@ -6592,7 +6592,7 @@ def _record_client_link(transport: str, emulator: Optional[str]) -> None:
         log.debug(f"[Client] Failed to record link in Bluetooth status: {e}")
 
 
-def _on_client_connected(transport: str, *, emulator: Optional[str] = None) -> None:
+def _on_client_connected(transport: str, *, emulator: str | None = None) -> None:
     """Route a chess app connecting over BLE or classic RFCOMM into a game.
 
     One handler for both transports. It was two -- this one for BLE, a copy nested
@@ -6804,7 +6804,7 @@ def sendMessage(data):
 
 
 def _show_shutdown_splash(
-    message: str, timeout: float = 5.0, show_battery: bool = False, tagline: Optional[str] = None
+    message: str, timeout: float = 5.0, show_battery: bool = False, tagline: str | None = None
 ) -> None:
     """Render a full-screen shutdown splash on the panel.
 

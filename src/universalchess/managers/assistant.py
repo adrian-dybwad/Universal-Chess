@@ -13,9 +13,9 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Callable, Optional
 
 import chess
 
@@ -94,8 +94,8 @@ class AssistantManager:
     def __init__(
         self,
         config: AssistantManagerConfig,
-        suggestion_callback: Optional[Callable[[Suggestion], None]] = None,
-        status_callback: Optional[Callable[[str], None]] = None,
+        suggestion_callback: Callable[[Suggestion], None] | None = None,
+        status_callback: Callable[[str], None] | None = None,
     ):
         """Initialize the assistant manager.
 
@@ -106,7 +106,7 @@ class AssistantManager:
 
         """
         self._config = config
-        self._assistant: Optional[Assistant] = None
+        self._assistant: Assistant | None = None
         self._suggestion_callback = suggestion_callback
         self._status_callback = status_callback
 

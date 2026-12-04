@@ -13,7 +13,6 @@ Pair action.
 """
 
 import time
-from typing import List
 
 from universalchess.board.logging import log
 from universalchess.epaper import SplashScreen
@@ -71,7 +70,7 @@ _KEYBOARD_LIST_LIMIT = 10
 _DEVICE_LABEL_MAX_CHARS = 18
 
 
-def paired_device_rows(devices: List[dict]) -> List[MenuRow]:
+def paired_device_rows(devices: list[dict]) -> list[MenuRow]:
     """Build engine rows for the paired-device list (the provider's output).
 
     Pure transform from BlueZ paired devices to platform-neutral rows: one
@@ -85,7 +84,7 @@ def paired_device_rows(devices: List[dict]) -> List[MenuRow]:
     platform-neutral); the board renderer applies default entry chrome. Kept pure
     so row construction is unit-tested rather than buried in a board closure.
     """
-    rows: List[MenuRow] = []
+    rows: list[MenuRow] = []
     for dev in devices[:_PAIRED_DEVICE_LIST_LIMIT]:
         name = str(dev.get("name") or dev.get("address") or "")
         rows.append(
@@ -100,7 +99,7 @@ def paired_device_rows(devices: List[dict]) -> List[MenuRow]:
     return rows
 
 
-def keyboard_rows(named_devices: List[dict], scanning: bool) -> List[MenuRow]:
+def keyboard_rows(named_devices: list[dict], scanning: bool) -> list[MenuRow]:
     """Build engine rows for the keyboard-discovery list (the provider's output).
 
     Pure transform from the live scan results to platform-neutral rows: one
@@ -117,7 +116,7 @@ def keyboard_rows(named_devices: List[dict], scanning: bool) -> List[MenuRow]:
     list providers this sets no e-paper chrome; the board renderer applies default
     entry chrome.
     """
-    rows: List[MenuRow] = []
+    rows: list[MenuRow] = []
     for dev in named_devices[:_KEYBOARD_LIST_LIMIT]:
         name = str(dev.get("name") or "")
         rows.append(

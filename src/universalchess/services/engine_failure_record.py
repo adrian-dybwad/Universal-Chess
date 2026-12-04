@@ -32,7 +32,6 @@ import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Optional, Union
 
 from universalchess.board.logging import log
 from universalchess.paths import CONFIG_DIR
@@ -66,8 +65,8 @@ class EngineFailure:
 
     phase: str
     reason_code: str
-    detail: Optional[str] = None
-    failed_at: Optional[float] = None
+    detail: str | None = None
+    failed_at: float | None = None
     dismissed: bool = False
 
 
@@ -79,11 +78,11 @@ class EngineFailureStore:
     mirrors :class:`engine_install_record.EngineInstallRecordStore`.
     """
 
-    def __init__(self, path: Union[str, Path] = DEFAULT_RECORD_PATH):
+    def __init__(self, path: str | Path = DEFAULT_RECORD_PATH):
         self._path = Path(path)
         self._lock = threading.RLock()
         # Lazily loaded from disk on first access so construction never does I/O.
-        self._records: Optional[Dict[str, EngineFailure]] = None
+        self._records: dict[str, EngineFailure] | None = None
 
     # -- mutation -----------------------------------------------------------
     def record_failure(
@@ -92,7 +91,7 @@ class EngineFailureStore:
         *,
         phase: str,
         reason_code: str,
-        detail: Optional[str] = None,
+        detail: str | None = None,
     ) -> None:
         """Record ``engine_name``'s most recent failure, replacing any previous one.
 
@@ -154,13 +153,13 @@ class EngineFailureStore:
             self._save_locked()
 
     # -- reads --------------------------------------------------------------
-    def get(self, engine_name: str) -> Optional[EngineFailure]:
+    def get(self, engine_name: str) -> EngineFailure | None:
         """Return the record for ``engine_name``, or None if none exists."""
         with self._lock:
             return self._load_locked().get(engine_name)
 
     # -- persistence boundary ----------------------------------------------
-    def _load_locked(self) -> Dict[str, EngineFailure]:
+    def _load_locked(self) -> dict[str, EngineFailure]:
         """Return the in-memory map, loading from disk on first access.
 
         A missing or corrupt file is treated as "no failures" rather than

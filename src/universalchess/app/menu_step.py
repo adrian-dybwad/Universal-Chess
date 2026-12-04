@@ -14,9 +14,10 @@ without entering a game discards the lift half of the user's first move, and
 nothing reports it.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import Session
@@ -55,7 +56,7 @@ class StartupRestore:
     #: Reopen Settings.
     to_settings: bool = False
     #: The Settings entry to open within it, or None for the Settings root.
-    settings_submenu: Optional[str] = None
+    settings_submenu: str | None = None
     #: Reopen the Positions list (at the top, not at a position).
     to_positions: bool = False
 
@@ -66,7 +67,7 @@ class MenuStep:
 
     action: MenuAction
     #: For OPEN_SETTINGS: the entry to open within Settings, None for its root.
-    settings_submenu: Optional[str] = None
+    settings_submenu: str | None = None
     #: For OPEN_POSITIONS: reopen at the position last played rather than the list.
     #: False for a startup restore, which must land on the list the user chooses
     #: from rather than on a board they did not pick this session.
@@ -74,13 +75,13 @@ class MenuStep:
     #: The saved navigation path to restore first, so the menu engine auto-descends
     #: to where the suspended game was started. None when there is nothing to
     #: restore beyond the action itself.
-    restore_path: Optional[Any] = None
+    restore_path: Any | None = None
     #: For ENTER_GAME via a client: which transport connected, for the log. None
     #: when the game is being entered because a piece moved.
-    client_transport: Optional[str] = None
+    client_transport: str | None = None
 
 
-def _path_head(path: Any) -> Optional[str]:
+def _path_head(path: Any) -> str | None:
     """The level-0 token of a saved menu path, or None when there is not one.
 
     An empty capture is a real case -- PLAY pressed with no navigation recorded --
@@ -93,7 +94,7 @@ def _path_head(path: Any) -> Optional[str]:
 
 
 def plan_startup_restore(
-    saved_menu_path: Any, *, settings_entry_for_token: Callable[[str], Optional[str]]
+    saved_menu_path: Any, *, settings_entry_for_token: Callable[[str], str | None]
 ) -> StartupRestore:
     """Decide where a restarted board reopens, from the path saved at shutdown.
 
@@ -129,7 +130,7 @@ def plan_startup_restore(
 
 
 def _suspended_menu_step(
-    path: Any, settings_entry_for_token: Callable[[str], Optional[str]]
+    path: Any, settings_entry_for_token: Callable[[str], str | None]
 ) -> MenuStep:
     """Reopen the submenu a suspended game was started from.
 
@@ -168,7 +169,7 @@ def claim_menu_step(
     session: Session,
     restore: StartupRestore,
     *,
-    settings_entry_for_token: Callable[[str], Optional[str]],
+    settings_entry_for_token: Callable[[str], str | None],
 ) -> MenuStep:
     """Claim the highest-priority thing to do before the menu is drawn.
 

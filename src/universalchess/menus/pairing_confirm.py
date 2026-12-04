@@ -14,7 +14,7 @@ agent (``managers.ble``) and the display modal (``managers.display``) are thin
 adapters over these helpers.
 """
 
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from universalchess.i18n import t
 
@@ -32,7 +32,7 @@ PAIR_KEY = "PAIR"
 REJECT_KEY = "REJECT"
 
 
-def is_pairing_accepted(menu_result: Optional[str]) -> bool:
+def is_pairing_accepted(menu_result: str | None) -> bool:
     """Return True only when the user explicitly selected Pair.
 
     Every other outcome -- the Reject entry, a BACK press, the 30s ``TIMEOUT``,
@@ -44,9 +44,9 @@ def is_pairing_accepted(menu_result: Optional[str]) -> bool:
 
 
 def build_pairing_confirm_entries(
-    passkey: Optional[str],
+    passkey: str | None,
     make_entry: Callable[[str, str, str, bool], object],
-) -> List[object]:
+) -> list[object]:
     """Build the [info, Pair, Reject] rows for the confirmation screen.
 
     Args:
@@ -72,8 +72,8 @@ def build_pairing_confirm_entries(
 
 
 def run_pairing_confirmation(
-    on_confirm: Optional[Callable[[Optional[str]], bool]],
-    passkey: Optional[str],
+    on_confirm: Callable[[str | None], bool] | None,
+    passkey: str | None,
     accept: Callable[[], None],
     reject: Callable[[], None],
     log=_default_log,

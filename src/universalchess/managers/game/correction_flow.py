@@ -6,8 +6,7 @@ make the correction subsystem more testable.
 """
 
 import time
-from collections.abc import Sequence
-from typing import Callable, Optional
+from collections.abc import Callable, Sequence
 
 from universalchess.board.logging import log
 from universalchess.state.chess_game import ChessGameState
@@ -20,7 +19,7 @@ def handle_field_event_in_correction_mode(
     piece_event: int,
     board_module,
     board_size: int,
-    expected_logical_state: Optional[Sequence[int]],
+    expected_logical_state: Sequence[int] | None,
     chess_board,
     chess_board_to_state_fn: Callable,
     reset_game_fn: Callable[[], None],

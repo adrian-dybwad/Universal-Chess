@@ -19,7 +19,6 @@ import ssl
 import threading
 from collections.abc import Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Optional
 
 from .hosts import covered_https_url
 from .manager import CertManager
@@ -36,8 +35,8 @@ HANDSHAKE_TIMEOUT_SECONDS = 10
 IDLE_CONNECTION_TIMEOUT_SECONDS = 30
 
 _lock = threading.Lock()
-_server: Optional[ThreadingHTTPServer] = None
-_thread: Optional[threading.Thread] = None
+_server: ThreadingHTTPServer | None = None
+_thread: threading.Thread | None = None
 _listening = False
 
 

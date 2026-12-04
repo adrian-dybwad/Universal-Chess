@@ -10,21 +10,19 @@ and in any process that never brings up a panel, so progress reporting never
 becomes a reason a module cannot be imported.
 """
 
-from typing import Optional
-
 from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
 
-_splash: Optional[SplashScreen] = None
+_splash: SplashScreen | None = None
 
 
-def set_splash(splash: Optional[SplashScreen]) -> None:
+def set_splash(splash: SplashScreen | None) -> None:
     """Register the splash that startup progress is reported to."""
     global _splash
     _splash = splash
 
 
-def current() -> Optional[SplashScreen]:
+def current() -> SplashScreen | None:
     """Return the startup splash, or None when the panel never came up."""
     return _splash
 

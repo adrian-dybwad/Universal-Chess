@@ -11,7 +11,6 @@
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Dict, Optional
 
 from universalchess.board import board
 from universalchess.board.logging import log
@@ -40,11 +39,11 @@ def _flip_rank_order(index: int) -> int:
 @dataclass(frozen=True)
 class CommandSpec:
     cmd: int
-    resp: Optional[int] = None
-    short: Optional[bool] = True
+    resp: int | None = None
+    short: bool | None = True
 
 
-COMMANDS: Dict[str, CommandSpec] = {
+COMMANDS: dict[str, CommandSpec] = {
     "LED_CONTROL": CommandSpec(0x60, short=False),
     "DEVELOPER_KEY": CommandSpec(0x63, short=False),
     "INITIAL_COMMAND": CommandSpec(0x40),

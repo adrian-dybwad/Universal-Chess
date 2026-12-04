@@ -10,24 +10,24 @@ failure early in the sequence used to be paid for as a flat battery.
 import functools
 import logging
 import time
-from collections.abc import Sequence
-from typing import Any, Callable, List, Optional, Tuple
+from collections.abc import Callable, Sequence
+from typing import Any
 
 log = logging.getLogger(__name__)
 
 # The teardown to run for one subsystem, or None when it was never started.
-Step = Tuple[str, Optional[Callable[[], None]]]
+Step = tuple[str, Callable[[], None] | None]
 
 # Squares lit as the power-off cascade, h8 down to h1. Held as data so the
 # direction can be asserted; a reversed cascade reads as the board starting up.
-LED_CASCADE_SQUARES: List[int] = list(range(7, -1, -1))
+LED_CASCADE_SQUARES: list[int] = list(range(7, -1, -1))
 
 # Pause between cascade squares, long enough to read as a sweep rather than a
 # flash but short enough not to delay a power-off noticeably.
 _LED_CASCADE_PAUSE_SECONDS = 0.2
 
 
-def released_by(subject: Optional[Any], method: str, **kwargs) -> Optional[Callable[[], None]]:
+def released_by(subject: Any | None, method: str, **kwargs) -> Callable[[], None] | None:
     """The bound teardown for ``subject``, or None when there is nothing to release.
 
     Returning None rather than a call that would fail on None keeps an absent
@@ -40,7 +40,7 @@ def released_by(subject: Optional[Any], method: str, **kwargs) -> Optional[Calla
     return functools.partial(getattr(subject, method), **kwargs)
 
 
-def run_teardown(steps: Sequence[Step]) -> List[str]:
+def run_teardown(steps: Sequence[Step]) -> list[str]:
     """Run every step in order and return the labels of those that raised.
 
     Each step is isolated because the sequence must complete: the steps after a
@@ -48,7 +48,7 @@ def run_teardown(steps: Sequence[Step]) -> List[str]:
     and skipping those costs the battery. Every failure is collected, not just the
     first, because the log is the only record of why a board came back up dirty.
     """
-    failed: List[str] = []
+    failed: list[str] = []
     for label, release in steps:
         if release is None:
             log.info(f"[Cleanup] {label} was not running")

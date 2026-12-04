@@ -32,9 +32,8 @@ import os
 import re
 import secrets
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple, Union
 
 log = logging.getLogger(__name__)
 
@@ -155,7 +154,7 @@ METADATA_KEYS = frozenset(
 # build, which personality files are present) rather than on the shipped catalog.
 LABEL_KEYS_KEY = "ProfileLabel"
 
-ProfileValue = Union[int, str, bool]
+ProfileValue = int | str | bool
 
 
 @dataclass(frozen=True)
@@ -198,9 +197,9 @@ class ProfileField:
     label: str
     type: str
     default: ProfileValue
-    minimum: Optional[int] = None
-    maximum: Optional[int] = None
-    options: Optional[Tuple[Tuple[str, str], ...]] = None
+    minimum: int | None = None
+    maximum: int | None = None
+    options: tuple[tuple[str, str], ...] | None = None
     help: str = ""
     allow_custom: bool = False
     requires: str = ""
@@ -213,10 +212,10 @@ class ProfileGroup:
 
     id: str
     label: str
-    fields: Tuple[ProfileField, ...]
+    fields: tuple[ProfileField, ...]
 
 
-def schema_to_json(groups: Tuple[ProfileGroup, ...]) -> List[dict]:
+def schema_to_json(groups: tuple[ProfileGroup, ...]) -> list[dict]:
     """Serialize a schema to JSON-friendly dicts for the frontend form.
 
     Hash, Threads, and Move Overhead use the same device slider ceilings as
@@ -226,7 +225,7 @@ def schema_to_json(groups: Tuple[ProfileGroup, ...]) -> List[dict]:
     """
     from universalchess.services.engine_defaults import slider_cap
 
-    out: List[dict] = []
+    out: list[dict] = []
     for group in groups:
         fields = []
         for f in group.fields:
@@ -253,7 +252,7 @@ def schema_to_json(groups: Tuple[ProfileGroup, ...]) -> List[dict]:
     return out
 
 
-def _metadata_fields() -> Dict[str, ProfileField]:
+def _metadata_fields() -> dict[str, ProfileField]:
     """Return the metadata keys a profile section may carry, as schema fields.
 
     Validation is strict by design: a key that is neither a probed option nor
@@ -280,9 +279,9 @@ def _metadata_fields() -> Dict[str, ProfileField]:
     }
 
 
-def _field_index(groups: Tuple[ProfileGroup, ...]) -> Dict[str, ProfileField]:
+def _field_index(groups: tuple[ProfileGroup, ...]) -> dict[str, ProfileField]:
     """Map each schema key to its field for O(1) validation lookups."""
-    index: Dict[str, ProfileField] = {}
+    index: dict[str, ProfileField] = {}
     for group in groups:
         for field in group.fields:
             index[field.key] = field
@@ -303,7 +302,7 @@ def is_reserved_profile_name(name: str) -> bool:
     return folded in (_DEFAULTS_SECTION.casefold(), SEEDED_DEFAULT_PROFILE.casefold())
 
 
-def matching_section_name(existing_names: List[str], name: str) -> Optional[str]:
+def matching_section_name(existing_names: list[str], name: str) -> str | None:
     """Return the on-disk section spelling that matches ``name``.
 
     Prefers an exact spelling match so editing ``attacker`` updates ``[attacker]``
@@ -321,7 +320,7 @@ def matching_section_name(existing_names: List[str], name: str) -> Optional[str]
     return None
 
 
-def casefold_matches(existing_names: List[str], name: str) -> List[str]:
+def casefold_matches(existing_names: list[str], name: str) -> list[str]:
     """Return every on-disk name that equals ``name`` case-insensitively."""
     if not isinstance(name, str) or not name:
         return []
@@ -329,14 +328,14 @@ def casefold_matches(existing_names: List[str], name: str) -> List[str]:
     return [existing for existing in existing_names if existing.casefold() == folded]
 
 
-def case_collision_groups(names: List[str]) -> List[List[str]]:
+def case_collision_groups(names: list[str]) -> list[list[str]]:
     """Return groups of two or more profile names that differ only by case.
 
     Order within each group follows ``names`` order; groups are ordered by first
     appearance. Used to surface legacy twin sections for operator reconcile.
     """
-    buckets: Dict[str, List[str]] = {}
-    order: List[str] = []
+    buckets: dict[str, list[str]] = {}
+    order: list[str] = []
     for name in names:
         key = name.casefold()
         if key not in buckets:
@@ -349,8 +348,8 @@ def case_collision_groups(names: List[str]) -> List[List[str]]:
 def reconcile_case_duplicate(
     uci_path: str,
     keep: str,
-    defaults_path: Optional[str] = None,
-) -> List[str]:
+    defaults_path: str | None = None,
+) -> list[str]:
     """Keep section ``keep`` and delete other sections that match it case-insensitively.
 
     Returns the removed section names (empty when ``keep`` had no twins). Raises
@@ -363,7 +362,7 @@ def reconcile_case_duplicate(
     sections = list(parser.sections())
     if keep not in sections:
         raise ProfileValidationError(f"profile '{keep}' not found")
-    removed: List[str] = []
+    removed: list[str] = []
     for twin in casefold_matches(sections, keep):
         if twin == keep:
             continue
@@ -436,8 +435,8 @@ class ProfileValidationError(ValueError):
 
 
 def validate_profile_values(
-    groups: Tuple[ProfileGroup, ...], values: Dict[str, object]
-) -> Dict[str, str]:
+    groups: tuple[ProfileGroup, ...], values: dict[str, object]
+) -> dict[str, str]:
     """Validate/coerce submitted ``values`` against ``groups``.
 
     Returns a new dict of ``key -> str`` ready to write to the ``.uci`` file
@@ -456,7 +455,7 @@ def validate_profile_values(
     return coerced
 
 
-def validation_error(groups: Tuple[ProfileGroup, ...], values: Dict[str, object]) -> Optional[str]:
+def validation_error(groups: tuple[ProfileGroup, ...], values: dict[str, object]) -> str | None:
     """Return the first schema problem as a user-facing message, or None if valid.
 
     This is the value-returning counterpart to :func:`validate_profile_values`.
@@ -470,8 +469,8 @@ def validation_error(groups: Tuple[ProfileGroup, ...], values: Dict[str, object]
 
 
 def _validate_and_coerce(
-    groups: Tuple[ProfileGroup, ...], values: Dict[str, object]
-) -> Tuple[Optional[str], Dict[str, str]]:
+    groups: tuple[ProfileGroup, ...], values: dict[str, object]
+) -> tuple[str | None, dict[str, str]]:
     """Single source of truth for validation: returns ``(error, coerced)``.
 
     On the first problem ``error`` is the message and ``coerced`` is empty; on
@@ -485,7 +484,7 @@ def _validate_and_coerce(
 
     index = _field_index(groups)
     metadata = _metadata_fields()
-    coerced: Dict[str, str] = {}
+    coerced: dict[str, str] = {}
 
     for key, raw in values.items():
         field = index.get(key) or metadata.get(key)
@@ -514,7 +513,7 @@ def _validate_and_coerce(
     return None, coerced
 
 
-def _coerce_int(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
+def _coerce_int(field: ProfileField, raw: object) -> tuple[str | None, str]:
     """Return ``(error, decimal_string)``; ``error`` is set iff invalid."""
     if isinstance(raw, bool):  # bool is an int subclass; reject to avoid surprises
         return f"'{field.key}' must be a number", ""
@@ -530,7 +529,7 @@ def _coerce_int(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
     return None, str(value)
 
 
-def _coerce_select(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
+def _coerce_select(field: ProfileField, raw: object) -> tuple[str | None, str]:
     """Return ``(error, value_string)`` for a combo/enumerated option.
 
     Combo values are strings (the engine's ``var`` entries or enumerated file
@@ -554,7 +553,7 @@ def _coerce_select(field: ProfileField, raw: object) -> Tuple[Optional[str], str
     return None, text
 
 
-def _coerce_bool(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
+def _coerce_bool(field: ProfileField, raw: object) -> tuple[str | None, str]:
     """Return ``(error, 'true'|'false')``; ``error`` is set iff not boolean-like."""
     if isinstance(raw, bool):
         return None, ("true" if raw else "false")
@@ -565,7 +564,7 @@ def _coerce_bool(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
     return f"'{field.key}' must be true or false", ""
 
 
-def _coerce_text(field: ProfileField, raw: object) -> Tuple[Optional[str], str]:
+def _coerce_text(field: ProfileField, raw: object) -> tuple[str | None, str]:
     """Return ``(error, single_line_text)``; ``error`` is set iff invalid."""
     if raw is None:
         return None, ""
@@ -592,7 +591,7 @@ def _new_parser() -> configparser.ConfigParser:
     return parser
 
 
-def _load(uci_path: str, defaults_path: Optional[str]) -> configparser.ConfigParser:
+def _load(uci_path: str, defaults_path: str | None) -> configparser.ConfigParser:
     """Load the engine's config, seeding from ``defaults_path`` when absent.
 
     On a fresh install the writable config file may not exist yet; seeding from
@@ -607,7 +606,7 @@ def _load(uci_path: str, defaults_path: Optional[str]) -> configparser.ConfigPar
     return parser
 
 
-_change_listeners: List[Callable[[str], None]] = []
+_change_listeners: list[Callable[[str], None]] = []
 
 
 def add_change_listener(listener: Callable[[str], None]) -> None:
@@ -657,7 +656,7 @@ def notify_profiles_changed(uci_path: str) -> None:
         listener(uci_path)
 
 
-def read_profiles(uci_path: str, defaults_path: Optional[str] = None) -> List[dict]:
+def read_profiles(uci_path: str, defaults_path: str | None = None) -> list[dict]:
     """Return the editable profiles from the engine's config.
 
     Reads ``uci_path`` if present, otherwise the packaged ``defaults_path``.
@@ -670,7 +669,7 @@ def read_profiles(uci_path: str, defaults_path: Optional[str] = None) -> List[di
         return []
     parser.read(source)
 
-    profiles: List[dict] = []
+    profiles: list[dict] = []
     for section in parser.sections():
         if section == _DEFAULTS_SECTION:
             continue
@@ -679,7 +678,7 @@ def read_profiles(uci_path: str, defaults_path: Optional[str] = None) -> List[di
     return profiles
 
 
-def uci_options_only(values: Mapping[str, str]) -> Dict[str, str]:
+def uci_options_only(values: Mapping[str, str]) -> dict[str, str]:
     """Return ``values`` without this app's metadata keys (:data:`METADATA_KEYS`).
 
     What remains is what may be sent to the engine as ``setoption``. Keys are
@@ -691,7 +690,7 @@ def uci_options_only(values: Mapping[str, str]) -> Dict[str, str]:
     return {key: value for key, value in values.items() if key.casefold() not in folded}
 
 
-def uci_options_for_section(uci_path: str, section: Optional[str]) -> Dict[str, str]:
+def uci_options_for_section(uci_path: str, section: str | None) -> dict[str, str]:
     """Return the UCI options to apply for a stored strength ``section``.
 
     The one reader used at game start by every engine-backed player. Shared
@@ -719,14 +718,14 @@ def uci_options_for_section(uci_path: str, section: Optional[str]) -> Dict[str, 
             section,
             os.path.basename(uci_path),
         )
-        local: Dict[str, str] = {}
+        local: dict[str, str] = {}
     else:
         local = dict(parser[resolved]) if resolved in parser else {}
     merged = engine_defaults.merge_options(uci_options_only(local), uci_path=uci_path)
     return {str(key): str(value) for key, value in merged.items()}
 
 
-def read_label_keys(uci_path: str, defaults_path: Optional[str] = None) -> Tuple[str, ...]:
+def read_label_keys(uci_path: str, defaults_path: str | None = None) -> tuple[str, ...]:
     """Return this install's label key selection, empty when none is stored.
 
     Reads ``[DEFAULT] ProfileLabel`` (see :data:`LABEL_KEYS_KEY`) as an ordered,
@@ -751,7 +750,7 @@ def read_label_keys(uci_path: str, defaults_path: Optional[str] = None) -> Tuple
     return tuple(key.strip() for key in raw.split(",") if key.strip())
 
 
-def read_profile_names(uci_path: str, defaults_path: Optional[str] = None) -> List[str]:
+def read_profile_names(uci_path: str, defaults_path: str | None = None) -> list[str]:
     """Return the ordered profile (section) names from the engine's config.
 
     Single source of truth for "which sections are selectable profiles": the
@@ -777,7 +776,7 @@ def _is_uncapped(values: Mapping[str, str]) -> bool:
     )
 
 
-def _effective_uci_elo(values: Dict[str, str]) -> Optional[int]:
+def _effective_uci_elo(values: dict[str, str]) -> int | None:
     """Return the capped UCI_Elo from profile values, or None when uncapped/absent.
 
     When ``UCI_LimitStrength`` is explicitly false the Elo setting is ignored by
@@ -829,8 +828,8 @@ def profile_phrase(values: Mapping[str, str], projection) -> str:
 
 
 def profile_rows(
-    uci_path: str, projection, defaults_path: Optional[str] = None
-) -> List[Dict[str, object]]:
+    uci_path: str, projection, defaults_path: str | None = None
+) -> list[dict[str, object]]:
     """Return every profile as an ``{id, name, label, values}`` row.
 
     The shape the profile editor and the pickers are built from, with the four
@@ -854,7 +853,7 @@ def profile_rows(
     if not any(p["name"] == SEEDED_DEFAULT_PROFILE for p in profiles):
         profiles.insert(0, {"name": SEEDED_DEFAULT_PROFILE, "values": {}})
 
-    rows: List[Dict[str, object]] = []
+    rows: list[dict[str, object]] = []
     for profile in profiles:
         section, values = profile["name"], profile["values"]
         phrase = profile_phrase(values, projection)
@@ -874,8 +873,8 @@ def profile_rows(
 
 
 def strength_level_choices(
-    uci_path: str, projection, defaults_path: Optional[str] = None
-) -> List[Dict[str, str]]:
+    uci_path: str, projection, defaults_path: str | None = None
+) -> list[dict[str, str]]:
     """Return the strength profiles as ordered ``{"value", "label"}`` picker rows.
 
     ``value`` is the profile id persisted as the player's ``elo``; ``label`` is
@@ -890,7 +889,7 @@ def strength_level_choices(
 
 
 def strength_section_display(
-    uci_path: str, section: str, projection, defaults_path: Optional[str] = None
+    uci_path: str, section: str, projection, defaults_path: str | None = None
 ) -> str:
     """Resolve a stored strength ``section`` to the strength it plays.
 
@@ -925,8 +924,8 @@ def _metadata_value(values: Mapping[str, str], key: str) -> str:
 
 
 def resolve_section(
-    reference_source: str, reference: Optional[str], defaults_path: Optional[str] = None
-) -> Optional[str]:
+    reference_source: str, reference: str | None, defaults_path: str | None = None
+) -> str | None:
     """Return the section a stored ``reference`` names, or None when unresolved.
 
     A player's profile and the Original Centaur profile are stored as a reference
@@ -970,8 +969,8 @@ def resolve_section(
 
 
 def strength_section_elo(
-    uci_path: str, section: str, defaults_path: Optional[str] = None
-) -> Optional[int]:
+    uci_path: str, section: str, defaults_path: str | None = None
+) -> int | None:
     """Return the Elo a stored strength ``section`` plays, or None when unknown.
 
     Reads the Elo out of the section's own values, which is the only place it
@@ -992,7 +991,7 @@ def strength_section_elo(
     return _effective_uci_elo(values)
 
 
-def _with_kept_metadata(coerced: Dict[str, str], existing: Mapping[str, str]) -> Dict[str, str]:
+def _with_kept_metadata(coerced: dict[str, str], existing: Mapping[str, str]) -> dict[str, str]:
     """Return ``coerced`` plus the metadata of ``existing`` it does not mention.
 
     An empty submitted metadata value is dropped rather than written, so clearing
@@ -1014,9 +1013,9 @@ def _with_kept_metadata(coerced: Dict[str, str], existing: Mapping[str, str]) ->
 def write_profile(
     uci_path: str,
     name: str,
-    values: Dict[str, object],
-    groups: Tuple[ProfileGroup, ...],
-    defaults_path: Optional[str] = None,
+    values: dict[str, object],
+    groups: tuple[ProfileGroup, ...],
+    defaults_path: str | None = None,
 ) -> None:
     """Create or replace profile ``name`` with validated ``values``.
 
@@ -1065,7 +1064,7 @@ def write_profile(
     atomic_write_config(parser, uci_path)
 
 
-def delete_blocked_reason(name: str) -> Optional[str]:
+def delete_blocked_reason(name: str) -> str | None:
     """Return why ``name`` may not be deleted, or None if deletion is allowed.
 
     The value-returning counterpart to the guard inside :func:`delete_profile`,
@@ -1091,7 +1090,7 @@ def delete_blocked_reason(name: str) -> Optional[str]:
 def delete_profile(
     uci_path: str,
     name: str,
-    defaults_path: Optional[str] = None,
+    defaults_path: str | None = None,
 ) -> bool:
     """Remove profile ``name``. Returns whether a section was removed.
 

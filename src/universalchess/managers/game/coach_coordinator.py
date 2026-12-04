@@ -17,7 +17,7 @@ threads.
 """
 
 import threading
-from typing import Callable, Dict, Optional, Tuple
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
@@ -27,7 +27,7 @@ from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
 # game (a board-reset new game reuses the same coordinator) serve the previous
 # game's statement for the same ply number -- coaching the wrong move. The key
 # must fully encode the statement's identity.
-CoachKey = Tuple[int, int]
+CoachKey = tuple[int, int]
 
 
 NOT_CONFIGURED_TEXT = "Set up AI Coach in\nSettings > Game"
@@ -78,15 +78,15 @@ class CoachCoordinator:
     def __init__(
         self,
         *,
-        build_request: Callable[[int], Optional[CoachRequest]],
+        build_request: Callable[[int], CoachRequest | None],
         get_config: Callable[[], CoachConfig],
         get_game_db_id: Callable[[], int],
         set_text: Callable[[str], None],
-        fetch: Optional[Callable[[CoachConfig, CoachRequest], str]] = None,
-        load_statement: Optional[Callable[[int, int], Optional[str]]] = None,
-        save_statement: Optional[Callable[[int, int, str], Optional[str]]] = None,
-        enrich_request: Optional[Callable[[CoachRequest, int, int], CoachRequest]] = None,
-        run_async: Optional[Callable[[Callable[[], None]], None]] = None,
+        fetch: Callable[[CoachConfig, CoachRequest], str] | None = None,
+        load_statement: Callable[[int, int], str | None] | None = None,
+        save_statement: Callable[[int, int, str], str | None] | None = None,
+        enrich_request: Callable[[CoachRequest, int, int], CoachRequest] | None = None,
+        run_async: Callable[[Callable[[], None]], None] | None = None,
     ):
         """Create a coordinator.
 
@@ -147,17 +147,17 @@ class CoachCoordinator:
         # None for the analysis view. A background result is applied only when it
         # still matches this, so a late fetch (including one from a prior game)
         # never overwrites the panel for a different selection.
-        self._current_key: Optional[CoachKey] = None
-        self._cache: Dict[CoachKey, str] = {}
+        self._current_key: CoachKey | None = None
+        self._cache: dict[CoachKey, str] = {}
         # In-flight fetches map their key to the token identifying that specific
         # fetch. A fetch only caches/shows its result when its token is still the
         # one registered for the key, so a fetch whose ply was invalidated (a
         # takeback) or superseded (a re-selection after invalidation) is dropped
         # instead of re-caching now-stale coaching against a reused ply.
-        self._inflight: Dict[CoachKey, int] = {}
+        self._inflight: dict[CoachKey, int] = {}
         self._fetch_seq = 0
 
-    def on_selection(self, ply: Optional[int]) -> None:
+    def on_selection(self, ply: int | None) -> None:
         """React to a selection change: resolve the statement for ``ply``.
 
         ``ply`` is the selected 1-based ply, or None for the analysis view (which

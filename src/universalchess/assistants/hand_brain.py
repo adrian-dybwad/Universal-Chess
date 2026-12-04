@@ -14,7 +14,7 @@ import os
 import pathlib
 import threading
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING
 
 import chess
 import chess.engine
@@ -49,7 +49,7 @@ class HandBrainConfig(AssistantConfig):
     name: str = "Brain"
     auto_suggest: bool = True  # Always auto-suggest in Hand+Brain
     engine_name: str = "stockfish"
-    engine_path: Optional[str] = None
+    engine_path: str | None = None
     elo_section: str = "Default"
 
 
@@ -70,7 +70,7 @@ class HandBrainAssistant(Assistant):
     - Suggestions are delivered via callback when ready
     """
 
-    def __init__(self, config: Optional[HandBrainConfig] = None):
+    def __init__(self, config: HandBrainConfig | None = None):
         """Initialize the Hand+Brain assistant.
 
         Args:
@@ -83,19 +83,19 @@ class HandBrainAssistant(Assistant):
         self._hand_brain_config: HandBrainConfig = self._brain_config
 
         # Engine handle from registry (replaces direct engine process)
-        self._engine_handle: Optional[EngineHandle] = None
+        self._engine_handle: EngineHandle | None = None
 
         # Threading
-        self._think_thread: Optional[threading.Thread] = None
+        self._think_thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._thinking = False
 
         # UCI options
-        self._uci_options: Dict[str, str] = {}
+        self._uci_options: dict[str, str] = {}
 
         # Current suggestion (for display persistence)
-        self._current_piece: Optional[str] = None
-        self._current_squares: List[int] = []
+        self._current_piece: str | None = None
+        self._current_squares: list[int] = []
 
     @property
     def engine_name(self) -> str:
@@ -103,12 +103,12 @@ class HandBrainAssistant(Assistant):
         return self._brain_config.engine_name
 
     @property
-    def current_piece(self) -> Optional[str]:
+    def current_piece(self) -> str | None:
         """Currently suggested piece type (K, Q, R, B, N, P)."""
         return self._current_piece
 
     @property
-    def current_squares(self) -> List[int]:
+    def current_squares(self) -> list[int]:
         """Squares containing the suggested piece type."""
         return self._current_squares.copy()
 
@@ -182,7 +182,7 @@ class HandBrainAssistant(Assistant):
         self._current_piece = None
         self._current_squares = []
 
-    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Optional[Suggestion]:
+    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Suggestion | None:
         """Compute and return a piece type suggestion.
 
         Analyzes the position and determines which piece type should
@@ -336,7 +336,7 @@ class HandBrainAssistant(Assistant):
         self._current_piece = None
         self._current_squares = []
 
-    def _resolve_engine_path(self) -> Optional[pathlib.Path]:
+    def _resolve_engine_path(self) -> pathlib.Path | None:
         """Find the engine executable.
 
         Uses paths.get_engine_path() which checks installed location first,
@@ -357,7 +357,7 @@ class HandBrainAssistant(Assistant):
         log.error(f"[HandBrain] Engine not found: {self._brain_config.engine_name}")
         return None
 
-    def _resolve_uci_file_path(self) -> Optional[str]:
+    def _resolve_uci_file_path(self) -> str | None:
         """Find (generating if needed) the UCI configuration file for this engine.
 
         No ``.uci`` files are shipped. The writable config at

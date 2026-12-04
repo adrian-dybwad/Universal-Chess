@@ -17,6 +17,7 @@ Responsibilities:
 
 import threading
 import time
+from collections.abc import Callable
 
 import chess
 import chess.engine
@@ -131,15 +132,15 @@ class DisplayManager:
         flip_board: bool = False,
         show_analysis: bool = True,
         analysis_engine_path: str = None,
-        on_exit: callable = None,
+        on_exit: Callable[[], None] | None = None,
         initial_fen: str = None,
         time_control: int = 0,
         show_board: bool = True,
         show_clock: bool = True,
         show_graph: bool = True,
         analysis_mode: bool = True,
-        led_from_to_hint_callback: callable = None,
-        led_off_callback: callable = None,
+        led_from_to_hint_callback: Callable[[int, int, int], None] | None = None,
+        led_off_callback: Callable[[], None] | None = None,
         time_control_spec: TimeControl = None,
         engine_move_clock_delay_seconds: int = 1,
         defer_widgets: bool = False,
@@ -696,7 +697,7 @@ class DisplayManager:
         """
         return self._layout_signature != self._compute_layout_signature()
 
-    def set_key_callback(self, callback: callable):
+    def set_key_callback(self, callback: Callable[[board.Key], None]):
         """Set the key callback for routing keys during normal play.
 
         Args:
@@ -1569,7 +1570,7 @@ class DisplayManager:
 
     def show_back_menu(
         self,
-        on_result: callable,
+        on_result: Callable[[str], None],
         is_two_player: bool = False,
         allow_abort: bool = False,
         allow_leave: bool = False,
@@ -1684,7 +1685,7 @@ class DisplayManager:
 
             self._current_menu.handle_key(board.Key.BACK)
 
-    def show_king_lift_resign_menu(self, king_color, on_result: callable):
+    def show_king_lift_resign_menu(self, king_color, on_result: Callable[[str], None]):
         """Show resign confirmation menu when king is held off board for 3+ seconds.
 
         Non-blocking - calls on_result when user makes a selection.
@@ -1764,7 +1765,9 @@ class DisplayManager:
         wait_thread = threading.Thread(target=wait_for_result, daemon=True)
         wait_thread.start()
 
-    def show_move_list_action_menu(self, on_result: callable, *, takeback_enabled: bool):
+    def show_move_list_action_menu(
+        self, on_result: Callable[[str], None], *, takeback_enabled: bool
+    ):
         """Show take-back / new-game options for the highlighted move-list ply.
 
         Non-blocking -- calls on_result when the user makes a selection.

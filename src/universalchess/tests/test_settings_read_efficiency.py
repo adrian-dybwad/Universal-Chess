@@ -25,7 +25,6 @@ Why these tests exist:
 """
 
 import configparser
-from typing import Dict, List
 
 import pytest
 
@@ -49,7 +48,7 @@ _MAX_LIVE_PARSES_PER_SECTION_READ = 1
 
 # Keys used by the section-read tests, with the caller-supplied defaults that
 # `load_section` also uses for type inference (bool / int / str).
-_GAME_DEFAULTS: Dict[str, object] = {
+_GAME_DEFAULTS: dict[str, object] = {
     "notation": "algebraic",  # present in live -> live wins
     "text_size": 12,  # present in live -> live wins, coerced to int
     "analysis_mode": True,  # present in live -> live wins, coerced to bool
@@ -57,7 +56,7 @@ _GAME_DEFAULTS: Dict[str, object] = {
     "only_caller_default": "fallback",  # absent from both -> caller default
 }
 
-_EXPECTED_GAME_VALUES: Dict[str, object] = {
+_EXPECTED_GAME_VALUES: dict[str, object] = {
     "notation": "figurine",
     "text_size": 14,
     "analysis_mode": False,
@@ -80,13 +79,13 @@ def cfg_paths(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def parse_log(monkeypatch) -> List[str]:
+def parse_log(monkeypatch) -> list[str]:
     """Record every path handed to ConfigParser.read.
 
     Returns the list of parsed paths so a test can assert both how many parses
     happened and which file each one touched (live vs defaults).
     """
-    calls: List[str] = []
+    calls: list[str] = []
     original = configparser.ConfigParser.read
 
     def _counting_read(self, filenames, encoding=None):
@@ -97,11 +96,11 @@ def parse_log(monkeypatch) -> List[str]:
     return calls
 
 
-def _live_parses(parse_log: List[str], live_path) -> List[str]:
+def _live_parses(parse_log: list[str], live_path) -> list[str]:
     return [p for p in parse_log if p == str(live_path)]
 
 
-def _defaults_parses(parse_log: List[str], defaults_path) -> List[str]:
+def _defaults_parses(parse_log: list[str], defaults_path) -> list[str]:
     return [p for p in parse_log if p == str(defaults_path)]
 
 

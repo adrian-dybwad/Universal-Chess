@@ -17,9 +17,9 @@
 # See LICENSE.md for details.
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Callable, List, Optional
 
 import chess
 
@@ -69,7 +69,7 @@ class HelpKeyResult:
     None) means the standard analysis hint must not run.
     """
 
-    show_move: Optional[chess.Move] = None
+    show_move: chess.Move | None = None
 
 
 @dataclass
@@ -86,7 +86,7 @@ class PlayerConfig:
     """
 
     name: str = "Player"
-    color: Optional[chess.Color] = None
+    color: chess.Color | None = None
 
 
 class Player(ABC):
@@ -121,7 +121,7 @@ class Player(ABC):
     background threads.
     """
 
-    def __init__(self, config: Optional[PlayerConfig] = None):
+    def __init__(self, config: PlayerConfig | None = None):
         """Initialize the player.
 
         Args:
@@ -130,23 +130,23 @@ class Player(ABC):
         """
         self._config = config or PlayerConfig()
         self._state = PlayerState.UNINITIALIZED
-        self._error_message: Optional[str] = None
-        self._color: Optional[chess.Color] = config.color if config else None
+        self._error_message: str | None = None
+        self._color: chess.Color | None = config.color if config else None
 
         # Callbacks set by the game coordinator
-        self._move_callback: Optional[Callable[[chess.Move], bool]] = None
-        self._pending_move_callback: Optional[Callable[[chess.Move], None]] = None
-        self._status_callback: Optional[Callable[[str], None]] = None
-        self._error_callback: Optional[Callable[[str], None]] = None
-        self._ready_callback: Optional[Callable[[], None]] = None
+        self._move_callback: Callable[[chess.Move], bool] | None = None
+        self._pending_move_callback: Callable[[chess.Move], None] | None = None
+        self._status_callback: Callable[[str], None] | None = None
+        self._error_callback: Callable[[str], None] | None = None
+        self._ready_callback: Callable[[], None] | None = None
 
         # Track lifted squares for move formation.
         # For captures, two pieces are lifted (moving piece + captured piece).
         # Order doesn't matter - when placed, we determine source from context.
-        self._lifted_squares: List[int] = []
+        self._lifted_squares: list[int] = []
 
         # Queued board position (if request_move called before player ready)
-        self._pending_board: Optional[chess.Board] = None
+        self._pending_board: chess.Board | None = None
 
     # =========================================================================
     # Properties
@@ -158,7 +158,7 @@ class Player(ABC):
         return self._config.name
 
     @property
-    def color(self) -> Optional[chess.Color]:
+    def color(self) -> chess.Color | None:
         """The color this player plays (WHITE or BLACK)."""
         return self._color
 
@@ -183,7 +183,7 @@ class Player(ABC):
         return self._state == PlayerState.THINKING
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         """Error message if state is ERROR, None otherwise."""
         return self._error_message
 
@@ -217,8 +217,8 @@ class Player(ABC):
     def bind_remote_session(  # noqa: B027 - optional hook, a no-op unless overridden
         self,
         *,
-        clock_callback: Optional[Callable[[int, int], None]] = None,
-        game_info_callback: Optional[Callable[[str, str, str, str], None]] = None,
+        clock_callback: Callable[[int, int], None] | None = None,
+        game_info_callback: Callable[[str, str, str, str], None] | None = None,
         time_control_callback=None,
     ) -> None:
         """Wire clock and game-info updates from an attached remote session.
@@ -258,9 +258,9 @@ class Player(ABC):
     def bind_board_cues(  # noqa: B027 - optional hook, a no-op unless overridden
         self,
         *,
-        brain_hint: Optional[Callable] = None,
-        piece_squares_led: Optional[Callable] = None,
-        invalid_selection_flash: Optional[Callable] = None,
+        brain_hint: Callable | None = None,
+        piece_squares_led: Callable | None = None,
+        invalid_selection_flash: Callable | None = None,
     ) -> None:
         """Wire piece-type hint and LED cues.
 
@@ -269,7 +269,7 @@ class Player(ABC):
         that class.
         """
 
-    def help_key_result(self, board: chess.Board) -> Optional[HelpKeyResult]:
+    def help_key_result(self, board: chess.Board) -> HelpKeyResult | None:
         """Outcome of the ? key for this side.
 
         None: this player does not own ?; the standard analysis hint runs.
@@ -278,7 +278,7 @@ class Player(ABC):
         return None
 
     @property
-    def pending_move(self) -> Optional[chess.Move]:
+    def pending_move(self) -> chess.Move | None:
         """The pending move this player wants executed on the board.
 
         For engine/Lichess players, this is the computed/received move
@@ -381,7 +381,7 @@ class Player(ABC):
     # State Management (Protected)
     # =========================================================================
 
-    def _set_state(self, state: PlayerState, error: Optional[str] = None) -> None:
+    def _set_state(self, state: PlayerState, error: str | None = None) -> None:
         """Update the player state.
 
         If transitioning to READY and a move request was queued,

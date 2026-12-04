@@ -5,7 +5,6 @@ button menus on the small e-paper display.
 """
 
 import math
-from typing import Dict, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -21,7 +20,7 @@ except ImportError:
 
 
 # Module-level knight logo cache by size, set by application at startup
-_knight_logos: Dict[int, Tuple[Image.Image, Image.Image]] = {}
+_knight_logos: dict[int, tuple[Image.Image, Image.Image]] = {}
 
 
 def _filled_silhouette(mask: Image.Image) -> Image.Image:

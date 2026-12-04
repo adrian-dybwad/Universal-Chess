@@ -7,8 +7,6 @@ move list and the hint alert render figurine identically. Non-figurine
 notations (SAN/LAN/UCI) contain no glyphs and draw as a single text run.
 """
 
-from typing import Optional
-
 from PIL import Image
 
 # Figurine glyph -> piece letter, to swap the notation formatter's glyph for the
@@ -22,7 +20,7 @@ _FIGURINE_TO_LETTER = {
 }
 
 
-def sprite_sheet(explicit: Optional[Image.Image] = None) -> Optional[Image.Image]:
+def sprite_sheet(explicit: Image.Image | None = None) -> Image.Image | None:
     """The piece sprite sheet to composite from.
 
     Uses ``explicit`` when provided (e.g. a widget given its own sheet), else
@@ -36,7 +34,7 @@ def sprite_sheet(explicit: Optional[Image.Image] = None) -> Optional[Image.Image
     return chess_board._chess_sprites
 
 
-def _piece_glyph_image(sheet, letter: str, size: int) -> Optional[Image.Image]:
+def _piece_glyph_image(sheet, letter: str, size: int) -> Image.Image | None:
     """Build (and scale) the figurine glyph for ``letter`` from the sheet.
 
     LEGACY/SPLIT: crop row 0, which is black-on-white glyph art (LEGACY light-

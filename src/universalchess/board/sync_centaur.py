@@ -17,7 +17,6 @@ import time
 from collections import deque
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Dict, Optional
 
 import serial
 
@@ -38,10 +37,10 @@ from universalchess.services.centaur_serial.relay import (
 class CommandSpec:
     cmd: bytes
     expected_resp_type: int = None
-    default_data: Optional[bytes] = None
+    default_data: bytes | None = None
 
 
-COMMANDS: Dict[str, CommandSpec] = {
+COMMANDS: dict[str, CommandSpec] = {
     "DGT_BUS_SEND_87": CommandSpec(
         0x87, 0x87
     ),  # Sent after initial init but before ADDR1 ADDR2 is populated. This is a SHORT command.
@@ -1039,9 +1038,9 @@ class SyncCentaur:
     def _execute_request(
         self,
         command_name: str,
-        data: Optional[bytes],
+        data: bytes | None,
         timeout: float,
-        result_queue: Optional[queue.Queue] = None,
+        result_queue: queue.Queue | None = None,
     ):
         """Execute a single request synchronously
 
@@ -1110,10 +1109,10 @@ class SyncCentaur:
     def request_response(
         self,
         command_name: str,
-        data: Optional[bytes] = None,
+        data: bytes | None = None,
         timeout=2.0,
         callback=None,
-        raw_len: Optional[int] = None,
+        raw_len: int | None = None,
         retries=0,
         retry_delay=0.1,
     ):
@@ -1180,7 +1179,7 @@ class SyncCentaur:
         return None
 
     def request_response_low_priority(
-        self, command_name: str, data: Optional[bytes] = None, timeout=10.0
+        self, command_name: str, data: bytes | None = None, timeout=10.0
     ):
         """Send a command and wait for response using the low-priority queue.
 
@@ -1317,7 +1316,7 @@ class SyncCentaur:
         else:
             self.key_up_queue.put(up)
 
-    def _send_command(self, command_name: str, data: Optional[bytes] = None):
+    def _send_command(self, command_name: str, data: bytes | None = None):
         """Send a packet to the board using a command name.
 
         Args:
@@ -1359,7 +1358,7 @@ class SyncCentaur:
         ):
             self.sendCommand(DGT_NOTIFY_EVENTS)
 
-    def sendCommand(self, command_name: str, data: Optional[bytes] = None, timeout: float = 10.0):
+    def sendCommand(self, command_name: str, data: bytes | None = None, timeout: float = 10.0):
         """Send a command asynchronously without waiting for a response.
 
         Fire-and-forget commands (beep, LED) are sent immediately via serial.
@@ -1407,7 +1406,7 @@ class SyncCentaur:
         except queue.Full:
             log.error(f"Request queue full, cannot queue command {command_name}")
 
-    def _send_immediate(self, command_name: str, data: Optional[bytes] = None):
+    def _send_immediate(self, command_name: str, data: bytes | None = None):
         """Send a fire-and-forget command immediately via serial, bypassing the queue.
 
         Used for commands that don't expect responses (beep, LED) to minimize latency.

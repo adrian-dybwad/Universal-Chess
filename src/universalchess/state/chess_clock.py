@@ -8,7 +8,7 @@ just tracks time remaining for the countdown.
 """
 
 import time
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 from universalchess.state.time_control import DelayMode, TimeControl
 from universalchess.utils.observers import notify_observers
@@ -64,7 +64,7 @@ class ChessClockState:
         # Active color at the previous tick, so a turn switch can refresh the
         # per-move SIMPLE delay even if the move-completed hook is momentarily
         # behind the countdown thread.
-        self._last_tick_color: Optional[str] = None
+        self._last_tick_color: str | None = None
 
         # Forced active-color override for the engine-move hand-off. When an
         # engine shows its move, it "presses its clock": neither side counts for
@@ -76,14 +76,14 @@ class ChessClockState:
         # neither side counts). Both None means no override (normal turn-derived
         # counting). _now_fn is injectable so the grace window is unit-testable
         # without real sleeping.
-        self._forced_active_color: Optional[str] = None
-        self._forced_active_at: Optional[float] = None
+        self._forced_active_color: str | None = None
+        self._forced_active_at: float | None = None
         self._now_fn: Callable[[], float] = time.monotonic
 
         # Observer callbacks
-        self._on_tick: List[Callable[[], None]] = []
-        self._on_state_change: List[Callable[[], None]] = []
-        self._on_flag: List[Callable[[str], None]] = []  # color that flagged
+        self._on_tick: list[Callable[[], None]] = []
+        self._on_state_change: list[Callable[[], None]] = []
+        self._on_flag: list[Callable[[str], None]] = []  # color that flagged
 
     def set_game_state(self, game_state) -> None:
         """Set the game state reference for active player lookup.
@@ -129,7 +129,7 @@ class ChessClockState:
         return self._black_time
 
     @property
-    def active_color(self) -> Optional[str]:
+    def active_color(self) -> str | None:
         """Which player's clock is currently counting.
 
         Normally the side to move (from the game state). During an engine-move
@@ -476,7 +476,7 @@ class ChessClockState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[ChessClockState] = None
+_instance: ChessClockState | None = None
 
 
 def get_chess_clock() -> ChessClockState:

@@ -44,7 +44,7 @@ import shutil
 import subprocess  # nosec B404 - fixed bluetoothctl / bt-agent argv lists only, never shell or untrusted input
 import threading
 import time
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 
@@ -54,7 +54,7 @@ except ImportError:  # pragma: no cover (platform/environment dependent)
     _psutil = None
 
 
-def _process_iter(attrs: List[str]):
+def _process_iter(attrs: list[str]):
     """Iterate processes if psutil is available; otherwise return an empty iterator.
 
     This keeps RFCOMM utilities usable in minimal environments (unit tests, non-Linux dev)
@@ -159,8 +159,8 @@ class RfcommManager:
 
         self.device_name = device_name
         self._use_external_agent = use_external_agent
-        self._discovery_thread: Optional[threading.Thread] = None
-        self._pairing_thread: Optional[threading.Thread] = None
+        self._discovery_thread: threading.Thread | None = None
+        self._pairing_thread: threading.Thread | None = None
         self._discovery_running = False
         self._stop_event = threading.Event()  # Interruptible stop signal for pairing thread
 
@@ -201,7 +201,7 @@ class RfcommManager:
 
     @staticmethod
     def _send_bluetoothctl_commands(
-        process: subprocess.Popen, commands: List[str], wait_time: float = 2.0
+        process: subprocess.Popen, commands: list[str], wait_time: float = 2.0
     ):
         """Send commands to bluetoothctl process and wait.
 
@@ -229,8 +229,8 @@ class RfcommManager:
     def _read_bluetoothctl_output(
         process: subprocess.Popen,
         timeout: float,
-        line_processor: Optional[Callable[[str], bool]] = None,
-    ) -> List[str]:
+        line_processor: Callable[[str], bool] | None = None,
+    ) -> list[str]:
         """Read output from bluetoothctl process using polling.
 
         Args:
@@ -242,11 +242,11 @@ class RfcommManager:
             List of lines read
 
         """
-        lines: List[str] = []
+        lines: list[str] = []
 
         # Prefer poll-based reading for real subprocess pipes, but fall back to a simple
         # readline loop for test doubles / non-file-descriptor streams.
-        poll_obj: Optional[select.poll] = None
+        poll_obj: select.poll | None = None
         try:
             poll_obj = select.poll()
             poll_obj.register(process.stdout, select.POLLIN)
@@ -294,7 +294,7 @@ class RfcommManager:
     _MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 
     @staticmethod
-    def _parse_hex_int(value: str) -> Optional[int]:
+    def _parse_hex_int(value: str) -> int | None:
         """Parse the leading integer token of a bluetoothctl property value.
 
         Values look like ``0x000540`` (Class) or ``0x03c1 (961)`` (Appearance);
@@ -310,7 +310,7 @@ class RfcommManager:
             return None
 
     @staticmethod
-    def _parse_device_fields(line: str) -> Optional[Dict[str, object]]:
+    def _parse_device_fields(line: str) -> dict[str, object] | None:
         """Extract the device address and any single field from a bluetoothctl line.
 
         Interactive bluetoothctl emits, with ANSI-colored ``[NEW]``/``[CHG]``/
@@ -348,7 +348,7 @@ class RfcommManager:
         if not RfcommManager._MAC_RE.match(device_addr):
             return None
 
-        fields: Dict[str, object] = {"address": device_addr}
+        fields: dict[str, object] = {"address": device_addr}
         remainder = parts[2].strip() if len(parts) > 2 else ""
         if not remainder:
             return fields
@@ -380,7 +380,7 @@ class RfcommManager:
         return fields
 
     @staticmethod
-    def _parse_device_line(line: str) -> Optional[Dict[str, str]]:
+    def _parse_device_line(line: str) -> dict[str, str] | None:
         """Parse a bluetoothctl line into ``{'address', 'name'}`` or None.
 
         Thin wrapper over :meth:`_parse_device_fields` for callers that only
@@ -414,7 +414,7 @@ class RfcommManager:
         return normalized == addr_upper or normalized == addr_upper.replace(":", "-")
 
     @staticmethod
-    def _safe_terminate(p: Optional[subprocess.Popen]):
+    def _safe_terminate(p: subprocess.Popen | None):
         """Safely terminate a subprocess by closing pipes before termination.
         Follows industry best practices for subprocess resource management.
 
@@ -533,7 +533,7 @@ class RfcommManager:
             log.error(f"Error setting device name: {e}")
             raise
 
-    def keep_discoverable(self, device_name: Optional[str] = None):
+    def keep_discoverable(self, device_name: str | None = None):
         """Keep Bluetooth device discoverable and set device name.
         This is critical for iPhone compatibility as iPhones need the device
         to be discoverable during the entire pairing window.
@@ -567,7 +567,7 @@ class RfcommManager:
             # Don't raise - this is a maintenance function that may fail occasionally
 
     @staticmethod
-    def get_pin_conf_path() -> Optional[str]:
+    def get_pin_conf_path() -> str | None:
         """Find pin.conf file in standard locations"""
         for path in RfcommManager.PIN_CONF_PATHS:
             if pathlib.Path(path).exists():
@@ -575,7 +575,7 @@ class RfcommManager:
         return None
 
     def start_pairing(
-        self, timeout: int = 60, on_device_detected: Optional[Callable[[], None]] = None
+        self, timeout: int = 60, on_device_detected: Callable[[], None] | None = None
     ) -> bool:
         """Start Bluetooth pairing mode.
         Compatible with both Android and iPhone devices.
@@ -814,7 +814,7 @@ class RfcommManager:
         self.kill_bt_agent()
         log.info("[RfcommManager] Stop complete")
 
-    def get_paired_devices(self) -> List[Dict[str, str]]:
+    def get_paired_devices(self) -> list[dict[str, str]]:
         """Get list of currently paired devices.
 
         Returns:
@@ -845,7 +845,7 @@ class RfcommManager:
             log.error(f"Error getting paired devices: {e}")
             return paired_devices
 
-    def get_known_devices(self) -> List[Dict[str, str]]:
+    def get_known_devices(self) -> list[dict[str, str]]:
         """Get list of all known devices (paired and previously seen).
 
         Returns:
@@ -876,7 +876,7 @@ class RfcommManager:
             log.error(f"Error getting known devices: {e}")
             return known_devices
 
-    def find_device_by_name(self, name: str) -> Optional[str]:
+    def find_device_by_name(self, name: str) -> str | None:
         """Find a device address by name (case-insensitive partial match).
 
         Args:
@@ -925,7 +925,7 @@ class RfcommManager:
             log.error(f"Error removing device {device_address}: {e}")
             return False
 
-    def get_bluetooth_status(self) -> Dict[str, bool]:
+    def get_bluetooth_status(self) -> dict[str, bool]:
         """Get current Bluetooth status.
 
         Returns:

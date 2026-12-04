@@ -20,7 +20,6 @@ import re
 import shutil
 import subprocess  # nosec B404  # fixed-argv wireless tool invocations, never shell=True
 from pathlib import Path
-from typing import List, Optional
 
 _log = logging.getLogger(__name__)
 
@@ -32,7 +31,7 @@ _SBIN = ("/usr/sbin", "/sbin")
 _NO_LINK = {"connected": False, "ssid": "", "signal_dbm": None, "frequency": ""}
 
 
-def find_tool(name: str) -> Optional[str]:
+def find_tool(name: str) -> str | None:
     """Return an executable path for ``name``, including /sbin (often absent from PATH)."""
     found = shutil.which(name)
     if found:
@@ -69,11 +68,11 @@ def parse_iw_link(text: str) -> dict:
     return parsed
 
 
-def parse_iwlist_scan(text: str) -> List[dict]:
+def parse_iwlist_scan(text: str) -> list[dict]:
     """Parse classic ``iwlist scan`` Cell blocks (Raspberry Pi OS)."""
-    networks: List[dict] = []
+    networks: list[dict] = []
     seen = set()
-    current_ssid: Optional[str] = None
+    current_ssid: str | None = None
     current_signal = 0
     current_security = ""
 
@@ -110,7 +109,7 @@ def parse_iwlist_scan(text: str) -> List[dict]:
     return networks
 
 
-def parse_iw_scan(text: str) -> List[dict]:
+def parse_iw_scan(text: str) -> list[dict]:
     """Parse ``iw dev <iface> scan`` BSS blocks (nl80211 / Armbian)."""
     best: dict[str, dict] = {}
     for block in re.split(r"(?m)^BSS ", text):
@@ -137,7 +136,7 @@ def parse_iw_scan(text: str) -> List[dict]:
     return networks
 
 
-def parse_scan_output(text: str) -> List[dict]:
+def parse_scan_output(text: str) -> list[dict]:
     """Parse helper stdout from either iwlist or iw scan."""
     if "Cell " in text or "ESSID:" in text:
         return parse_iwlist_scan(text)
@@ -281,7 +280,7 @@ def _merge_link(primary: dict, secondary: dict) -> dict:
 _POWER_SAVE_LINE = re.compile(r"(?:Power Management|Power save)\s*:\s*(on|off)\b", re.IGNORECASE)
 
 
-def parse_power_save(text: str) -> Optional[bool]:
+def parse_power_save(text: str) -> bool | None:
     """Power management from ``iw dev <iface> get power_save`` or ``iwconfig <iface>``.
 
     None when neither line is present: a missing tool or an interface without
@@ -293,7 +292,7 @@ def parse_power_save(text: str) -> Optional[bool]:
     return match.group(1).lower() == "on"
 
 
-def power_save_enabled(iface: str = WLAN_IFACE) -> Optional[bool]:
+def power_save_enabled(iface: str = WLAN_IFACE) -> bool | None:
     """Whether Wi-Fi power management is on for ``iface``; None if no tool answers.
 
     Reading needs no privilege; only setting it goes through the root helper.

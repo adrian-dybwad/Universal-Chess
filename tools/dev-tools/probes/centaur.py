@@ -30,7 +30,6 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial
@@ -80,13 +79,13 @@ DGT_DISCOVERY_ACK = b"\x87"  # expect 0x87 packet with addr1/addr2
 class CommandSpec:
     name: str
     cmd: bytes
-    expected_resp_type: Optional[int]
-    default_data: Optional[bytes] = None
+    expected_resp_type: int | None
+    default_data: bytes | None = None
     disruptive: bool = False  # skip unless explicitly enabled
     full_header: bool = False  # if True, cmd is header with 0x00 and length
 
 
-PROBE_COMMANDS: List[CommandSpec] = [
+PROBE_COMMANDS: list[CommandSpec] = [
     # Snapshot: full header; default data chosen to match length accounting
     CommandSpec("DGT_BUS_SEND_SNAPSHOT", b"\xf0\x00\x07", 0xF0, b"\x7f", False, True),
     # Board piece changes: short bus command (no length field)
@@ -131,9 +130,9 @@ class PacketReader:
         self._stop = threading.Event()
         self._thread = None
         # All parsed packets logged here: (ts, packet_bytes)
-        self.log: List[Tuple[float, bytes]] = []
+        self.log: list[tuple[float, bytes]] = []
         # Queue-like list for consumers; consumed by pop(0)
-        self._inbox: List[Tuple[float, bytes]] = []
+        self._inbox: list[tuple[float, bytes]] = []
         self._cv = threading.Condition()
         # Optional handler invoked when a NOTICE (0x8E) is observed
         self._notice_handler = None
@@ -219,11 +218,11 @@ class PacketReader:
             del self._buf[:total_needed]
             i = 0
 
-    def get_all_since(self, t0: float) -> List[Tuple[float, bytes]]:
+    def get_all_since(self, t0: float) -> list[tuple[float, bytes]]:
         with self._lock:
             return [x for x in self.log if x[0] >= t0]
 
-    def wait_for_type(self, type_byte: int, timeout: float) -> Optional[bytes]:
+    def wait_for_type(self, type_byte: int, timeout: float) -> bytes | None:
         deadline = time.time() + timeout
         while True:
             remaining = deadline - time.time()
@@ -237,7 +236,7 @@ class PacketReader:
                         return pkt
                 self._cv.wait(timeout=min(0.1, max(0.0, remaining)))
 
-    def wait_for_any_since(self, t0: float, timeout: float) -> Optional[bytes]:
+    def wait_for_any_since(self, t0: float, timeout: float) -> bytes | None:
         """Wait for the first packet whose timestamp is >= t0. Returns the packet bytes or None on timeout."""
         deadline = time.time() + timeout
         while True:
@@ -274,7 +273,7 @@ def drain_serial(ser: serial.Serial):
 
 def send_discovery(
     ser: serial.Serial, reader: PacketReader, timeout: float = 5.0
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """Perform robust discovery using two strategies:
       Preferred:
         1) send 0x4d 0x4e and wait up to timeout/2 for a 0x93 packet
@@ -314,7 +313,7 @@ def send_discovery(
 
 
 def build_packet(
-    cmd: bytes, addr1: int, addr2: int, data: Optional[bytes], full_header: bool
+    cmd: bytes, addr1: int, addr2: int, data: bytes | None, full_header: bool
 ) -> bytes:
     """Build a complete outbound packet.
 
@@ -346,7 +345,7 @@ def send_and_wait(
     addr1: int,
     addr2: int,
     timeout: float,
-) -> Tuple[Optional[bytes], List[bytes]]:
+) -> tuple[bytes | None, list[bytes]]:
     """Send a command and wait for its expected response type (if any).
     Also capture any extra packets that arrive within 'post' window (handled by caller).
     Returns (matching_packet_payload or None, extras list captured later by caller filtering).

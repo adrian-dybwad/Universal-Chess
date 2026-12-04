@@ -26,7 +26,6 @@ current command until the next command; a refresh opcode emits the frame.
 """
 
 from dataclasses import dataclass
-from typing import FrozenSet, Optional
 
 import numpy as np
 from PIL import Image
@@ -65,9 +64,9 @@ class ControllerProfile:
     """
 
     name: str
-    ram_write_commands: FrozenSet[int]
+    ram_write_commands: frozenset[int]
     current_ram_command: int
-    refresh_commands: FrozenSet[int]
+    refresh_commands: frozenset[int]
 
 
 # UC8151D (Universal-Chess "V2"; the controller the current DGT Centaur build
@@ -126,7 +125,7 @@ class CentaurDisplayDecoder:
         self,
         width: int = PANEL_WIDTH,
         height: int = PANEL_HEIGHT,
-        profile: Optional[ControllerProfile] = None,
+        profile: ControllerProfile | None = None,
         white_bit_is_set: bool = True,
     ):
         self._width = width
@@ -134,15 +133,15 @@ class CentaurDisplayDecoder:
         self._profile = profile
         self._white_bit_is_set = white_bit_is_set
         self._buffers = {}  # opcode -> bytearray of accumulated RAM data
-        self._current_command: Optional[int] = None
-        self._last_frame: Optional[Image.Image] = None
+        self._current_command: int | None = None
+        self._last_frame: Image.Image | None = None
 
     @property
-    def controller(self) -> Optional[str]:
+    def controller(self) -> str | None:
         """Name of the detected/selected controller, or None if not yet known."""
         return self._profile.name if self._profile is not None else None
 
-    def feed(self, dc: int, data: bytes) -> Optional[Image.Image]:
+    def feed(self, dc: int, data: bytes) -> Image.Image | None:
         """Feed one SPI transfer.
 
         Args:
@@ -165,12 +164,12 @@ class CentaurDisplayDecoder:
         self._on_data(data)
         return None
 
-    def take_frame(self) -> Optional[Image.Image]:
+    def take_frame(self) -> Image.Image | None:
         """Return and clear the most recently decoded frame (None if none)."""
         frame, self._last_frame = self._last_frame, None
         return frame
 
-    def _on_command(self, opcode: int) -> Optional[Image.Image]:
+    def _on_command(self, opcode: int) -> Image.Image | None:
         self._current_command = opcode
         # Every command opens a fresh data phase for that opcode, so a re-sent
         # frame replaces the previous one instead of appending. Resetting the
@@ -206,7 +205,7 @@ class CentaurDisplayDecoder:
                 self._profile = profile
                 return
 
-    def _emit_frame(self) -> Optional[Image.Image]:
+    def _emit_frame(self) -> Image.Image | None:
         if self._profile is None:
             return None
         buf = self._buffers.get(self._profile.current_ram_command)

@@ -7,7 +7,6 @@ for a given number with ``chess960`` already set to True.
 """
 
 import random
-from typing import Optional, Tuple
 
 import chess
 
@@ -36,7 +35,7 @@ def chess960_fen(position_number: int) -> str:
     return board.fen()
 
 
-def random_chess960_fen(rng: Optional[random.Random] = None) -> Tuple[str, int]:
+def random_chess960_fen(rng: random.Random | None = None) -> tuple[str, int]:
     """Pick a random Chess960 starting position.
 
     Args:

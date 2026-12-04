@@ -28,11 +28,10 @@ import importlib
 import importlib.util
 import os
 import pkgutil
-from typing import Dict, List, Optional
 
 from universalchess.agents.base import Agent
 
-_cache: Optional[Dict[str, Agent]] = None
+_cache: dict[str, Agent] | None = None
 
 
 def _log():
@@ -53,7 +52,7 @@ def user_agents_dir() -> str:
     return os.path.join(os.path.dirname(Settings.configfile), "agents")
 
 
-def _agent_classes_in(module) -> List[type]:
+def _agent_classes_in(module) -> list[type]:
     """Return the concrete Agent subclasses a module defines/exposes.
 
     The framework base classes (``Agent`` and the OpenAI-compatible transport
@@ -69,7 +68,7 @@ def _agent_classes_in(module) -> List[type]:
     return classes
 
 
-def _instantiate(cls: type) -> Optional[Agent]:
+def _instantiate(cls: type) -> Agent | None:
     """Instantiate an agent class, returning None (logged) on failure or blank id.
 
     A blank id cannot be selected or persisted, so such a class is skipped rather
@@ -86,7 +85,7 @@ def _instantiate(cls: type) -> Optional[Agent]:
     return agent
 
 
-def _discover_builtin(registry: Dict[str, Agent]) -> None:
+def _discover_builtin(registry: dict[str, Agent]) -> None:
     """Load every built-in agent module and register its agents."""
     from universalchess.agents import builtin
 
@@ -105,7 +104,7 @@ def _discover_builtin(registry: Dict[str, Agent]) -> None:
                 registry[agent.id] = agent
 
 
-def _discover_user(registry: Dict[str, Agent], user_dir: str) -> None:
+def _discover_user(registry: dict[str, Agent], user_dir: str) -> None:
     """Load user agent modules from ``user_dir``; user ids override built-ins."""
     if not user_dir or not os.path.isdir(user_dir):
         return
@@ -131,9 +130,7 @@ def _discover_user(registry: Dict[str, Agent], user_dir: str) -> None:
                 registry[agent.id] = agent
 
 
-def discover_agents(
-    *, user_dir: Optional[str] = None, include_user: bool = True
-) -> Dict[str, Agent]:
+def discover_agents(*, user_dir: str | None = None, include_user: bool = True) -> dict[str, Agent]:
     """Build the agent registry (built-in + user), keyed by id.
 
     Args:
@@ -146,14 +143,14 @@ def discover_agents(
         built-ins sharing an id.
 
     """
-    registry: Dict[str, Agent] = {}
+    registry: dict[str, Agent] = {}
     _discover_builtin(registry)
     if include_user:
         _discover_user(registry, user_dir if user_dir is not None else user_agents_dir())
     return registry
 
 
-def get_registry() -> Dict[str, Agent]:
+def get_registry() -> dict[str, Agent]:
     """Return the cached registry, discovering it on first use."""
     global _cache
     if _cache is None:
@@ -167,19 +164,19 @@ def refresh() -> None:
     _cache = None
 
 
-def list_agents() -> List[Dict[str, object]]:
+def list_agents() -> list[dict[str, object]]:
     """Return agent display/config info, sorted by name, for the settings UIs."""
     agents = get_registry().values()
     ordered = sorted(agents, key=lambda a: a.name)
     return [a.get_info() for a in ordered]
 
 
-def agent_ids() -> List[str]:
+def agent_ids() -> list[str]:
     """Return every registered agent id, sorted, for building storage keys."""
     return sorted(get_registry().keys())
 
 
-def get_agent(agent_id: str) -> Optional[Agent]:
+def get_agent(agent_id: str) -> Agent | None:
     """Return the agent with ``agent_id``, or None if unknown/disabled."""
     if not agent_id:
         return None

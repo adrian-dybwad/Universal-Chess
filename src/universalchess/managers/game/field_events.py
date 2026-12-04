@@ -6,8 +6,8 @@ from `GameManager._process_field_event` while preserving behavior.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 import chess
 
@@ -23,11 +23,11 @@ from .move_state import INVALID_SQUARE
 def find_legal_move_matching_occupancy(
     board: chess.Board,
     physical_state,
-    chess_board_to_state_fn: Callable[[chess.Board], Optional[bytearray]],
+    chess_board_to_state_fn: Callable[[chess.Board], bytearray | None],
     *,
-    from_square: Optional[int] = None,
-    prefer_to_square: Optional[int] = None,
-) -> Optional[chess.Move]:
+    from_square: int | None = None,
+    prefer_to_square: int | None = None,
+) -> chess.Move | None:
     """Return the unique legal move whose resulting occupancy matches ``physical_state``.
 
     Presence-only boards cannot distinguish promotions of the same from-to: all
@@ -66,7 +66,7 @@ def find_legal_move_matching_occupancy(
     if not matches:
         return None
 
-    chosen: Optional[chess.Move] = None
+    chosen: chess.Move | None = None
     if prefer_to_square is not None:
         preferred = [move for (_, to_sq), move in matches.items() if to_sq == prefer_to_square]
         if len(preferred) == 1:
@@ -111,7 +111,7 @@ class FieldEventContext:
     led: LedCallbacks
 
     # Callbacks
-    event_callback: Optional[Callable]
+    event_callback: Callable | None
     enter_correction_mode_fn: Callable[[], None]
     provide_correction_guidance_fn: Callable[[object, object], None]
     handle_field_event_in_correction_mode_fn: Callable[[int, int, float], None]
@@ -125,14 +125,14 @@ class FieldEventContext:
     # Menu state and callbacks
     get_kings_in_center_menu_active_fn: Callable[[], bool]
     set_kings_in_center_menu_active_fn: Callable[[bool], None]
-    on_kings_in_center_cancel_fn: Optional[Callable[[], None]]
+    on_kings_in_center_cancel_fn: Callable[[], None] | None
 
     get_king_lift_resign_menu_active_fn: Callable[[], bool]
     set_king_lift_resign_menu_active_fn: Callable[[bool], None]
-    on_king_lift_resign_cancel_fn: Optional[Callable[[], None]]
+    on_king_lift_resign_cancel_fn: Callable[[], None] | None
 
     # Expected state helper
-    chess_board_to_state_fn: Callable[[chess.Board], Optional[bytearray]]
+    chess_board_to_state_fn: Callable[[chess.Board], bytearray | None]
 
     # Setup mode (Chessnut): when active, the emulator tracks lift/place as a board
     # setup (relocations), so this module must NOT interpret them as chess moves.

@@ -12,8 +12,8 @@ import shutil
 import subprocess  # nosec B404  # fixed-argv `netplan apply` only, never shell=True
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, List, Optional
 
 WIFI_NETPLAN_NAME = "60-universal-chess-wifi.yaml"
 _IFACE_RE = re.compile(r"^wlan[0-9]+$")
@@ -115,7 +115,7 @@ def connect_wifi(
     netplan_dir: Path,
     ssid: str,
     password: str,
-    apply: Optional[Callable[[], int]] = None,
+    apply: Callable[[], int] | None = None,
 ) -> int:
     """Write the Wi-Fi netplan file and apply it."""
     if _IFACE_RE.fullmatch(iface) is None:
@@ -134,7 +134,7 @@ def connect_wifi(
     return runner()
 
 
-def saved_ssids(netplan_dir: Path) -> List[str]:
+def saved_ssids(netplan_dir: Path) -> list[str]:
     """Return SSIDs configured in the Universal Chess Wi-Fi netplan file."""
     path = Path(netplan_dir) / WIFI_NETPLAN_NAME
     try:
@@ -147,7 +147,7 @@ def saved_ssids(netplan_dir: Path) -> List[str]:
 def forget_wifi(
     netplan_dir: Path,
     ssid: str,
-    apply: Optional[Callable[[], int]] = None,
+    apply: Callable[[], int] | None = None,
 ) -> int:
     """Remove the Universal Chess Wi-Fi file if it names ``ssid``."""
     if ssid not in saved_ssids(netplan_dir):
@@ -162,7 +162,7 @@ def forget_wifi(
     return runner()
 
 
-def main(argv: List[str]) -> int:
+def main(argv: list[str]) -> int:
     """Dispatch connect / forget / saved. Unknown argv is a usage error."""
     if not argv:
         return 2

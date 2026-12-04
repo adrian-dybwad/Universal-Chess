@@ -11,8 +11,7 @@ unaware of games and databases: it evaluates positions and publishes results by
 FEN. The mapping from a result back to a particular stored game belongs here.
 """
 
-from collections.abc import Sequence
-from typing import Callable, Dict, List, Tuple
+from collections.abc import Callable, Sequence
 
 import chess
 
@@ -28,12 +27,12 @@ from universalchess.services.analysis import PositionAnalysis
 # One stored move row as this module consumes it: (move_uci, fen, eval_score).
 # The initial-position row has an empty move; a NULL eval_score means the
 # position was never analysed.
-MoveRow = Tuple[str, str, object]
+MoveRow = tuple[str, str, object]
 
 
 def plies_needing_analysis(
     rows: Sequence[MoveRow], start_fen: str, chess960: bool
-) -> List[chess.Board]:
+) -> list[chess.Board]:
     """Return a board for each played ply that has no stored evaluation.
 
     Pure. Replays the game from ``start_fen`` on a board carrying the variant
@@ -48,7 +47,7 @@ def plies_needing_analysis(
     replay rather than raising, so the plies before it are still usable.
     """
     board = chess.Board(start_fen, chess960=chess960)
-    needed: List[chess.Board] = []
+    needed: list[chess.Board] = []
 
     for move_uci, _fen, eval_score in rows:
         if not move_uci:
@@ -89,7 +88,7 @@ class GameGapFiller:
         # for anything else (the live game continues analysing throughout) are
         # ignored: matching on FEN alone would write one game's evaluation onto
         # another's row, since opening positions recur across games.
-        self._awaiting: Dict[str, int] = {}
+        self._awaiting: dict[str, int] = {}
         self._listening = False
 
     def fill(self, game_db_id: int, rows: Sequence[MoveRow], start_fen: str, chess960: bool) -> int:

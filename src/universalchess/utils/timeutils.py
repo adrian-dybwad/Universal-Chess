@@ -13,7 +13,6 @@ Single source of truth for the app's timestamp convention:
 """
 
 from datetime import datetime, timezone
-from typing import Optional
 
 
 def utcnow_naive() -> datetime:
@@ -26,7 +25,7 @@ def utcnow_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def to_utc_iso(value: Optional[datetime]) -> Optional[str]:
+def to_utc_iso(value: datetime | None) -> str | None:
     """Serialize a datetime to an ISO-8601 string with a UTC (+00:00) designator.
 
     A naive value is assumed to be UTC (the storage convention); an aware value

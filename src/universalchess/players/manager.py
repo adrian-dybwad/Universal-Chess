@@ -9,7 +9,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import chess
 
@@ -62,11 +62,11 @@ class PlayerManager:
         self,
         white_player: Player,
         black_player: Player,
-        move_callback: Optional[Callable[[chess.Move], bool]] = None,
-        pending_move_callback: Optional[Callable[[chess.Move], None]] = None,
-        status_callback: Optional[Callable[[str], None]] = None,
-        error_callback: Optional[Callable[[str], None]] = None,
-        ready_callback: Optional[Callable[[], None]] = None,
+        move_callback: Callable[[chess.Move], bool] | None = None,
+        pending_move_callback: Callable[[chess.Move], None] | None = None,
+        status_callback: Callable[[str], None] | None = None,
+        error_callback: Callable[[str], None] | None = None,
+        ready_callback: Callable[[], None] | None = None,
     ):
         """Initialize the player manager.
 
@@ -441,7 +441,7 @@ class PlayerManager:
         """
         return self.get_player(board.turn)
 
-    def get_current_pending_move(self, board: chess.Board) -> Optional[chess.Move]:
+    def get_current_pending_move(self, board: chess.Board) -> chess.Move | None:
         """Get the pending move from the current player, if any.
 
         For engine/Lichess players, this returns the computed move waiting

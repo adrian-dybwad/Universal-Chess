@@ -45,7 +45,6 @@ driver behavior exactly so a working panel is unchanged.
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, Tuple
 
 # --- Waveform look-up tables ------------------------------------------------
 # 159 bytes: 153 LUT bytes written via 0x32, then 6 trailing bytes consumed by
@@ -728,19 +727,17 @@ class Uc8151dWaveform:
 
     """
 
-    vcom: Tuple[int, ...]
-    ww: Tuple[int, ...]
-    bw: Tuple[int, ...]
-    wb: Tuple[int, ...]
-    bb: Tuple[int, ...]
+    vcom: tuple[int, ...]
+    ww: tuple[int, ...]
+    bw: tuple[int, ...]
+    wb: tuple[int, ...]
+    bb: tuple[int, ...]
     vcom_dc: int
     interval: int
-    pll: Optional[int]
+    pll: int | None
 
 
-def _uc8151d_waveform(
-    luts: dict, vcom_dc: int, interval: int, pll: Optional[int]
-) -> Uc8151dWaveform:
+def _uc8151d_waveform(luts: dict, vcom_dc: int, interval: int, pll: int | None) -> Uc8151dWaveform:
     """Assemble a :class:`Uc8151dWaveform` from a ``_uc8151d_lut_set`` dict."""
     return Uc8151dWaveform(
         vcom=luts["vcom"],
@@ -796,12 +793,12 @@ class WaveformProfile:
     controller: str = CONTROLLER_SSD16XX
     driver: str = DRIVER_SSD1680
     use_otp: bool = False
-    full_lut: Tuple[int, ...] = field(default=())
-    partial_lut: Tuple[int, ...] = field(default=())
-    uc8151d: Optional[Uc8151dWaveform] = None
-    panel: Optional[str] = None
+    full_lut: tuple[int, ...] = field(default=())
+    partial_lut: tuple[int, ...] = field(default=())
+    uc8151d: Uc8151dWaveform | None = None
+    panel: str | None = None
 
-    def runs_on(self, controller: Optional[str], panel: Optional[str]) -> bool:
+    def runs_on(self, controller: str | None, panel: str | None) -> bool:
         """Whether this recipe may drive ``panel`` on the ``controller`` family.
 
         ``controller`` None accepts any family. ``panel`` None is the Centaur
@@ -921,8 +918,8 @@ DEFAULT_PROFILE_KEY = DEFAULT_PROFILE_KEY_BY_CONTROLLER[CONTROLLER_SSD16XX]
 
 
 def all_profiles(
-    controller: Optional[str] = None, panel: Optional[str] = None
-) -> Tuple[WaveformProfile, ...]:
+    controller: str | None = None, panel: str | None = None
+) -> tuple[WaveformProfile, ...]:
     """Return the profiles that may drive ``panel``, in display order.
 
     ``controller`` ``None`` spans both families; otherwise only that family
@@ -933,7 +930,7 @@ def all_profiles(
 
 
 def get_profile(
-    key: str, controller: Optional[str] = None, panel: Optional[str] = None
+    key: str, controller: str | None = None, panel: str | None = None
 ) -> WaveformProfile:
     """Return the profile for ``key``, falling back to a verified default.
 
@@ -953,9 +950,7 @@ def get_profile(
     return _PROFILES_BY_KEY[default_key]
 
 
-def is_known_profile(
-    key: str, controller: Optional[str] = None, panel: Optional[str] = None
-) -> bool:
+def is_known_profile(key: str, controller: str | None = None, panel: str | None = None) -> bool:
     """Whether ``key`` names a profile that may drive ``panel`` (web input check).
 
     With ``controller`` given, also requires the profile to target that
@@ -966,7 +961,7 @@ def is_known_profile(
     return profile is not None and profile.runs_on(controller, panel)
 
 
-def profiles_metadata(controller: Optional[str] = None, panel: Optional[str] = None) -> list:
+def profiles_metadata(controller: str | None = None, panel: str | None = None) -> list:
     """Serializable profile list for the web API (no waveform bytes)."""
     return [
         {

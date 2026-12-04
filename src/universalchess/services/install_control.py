@@ -32,8 +32,8 @@ restart of either process.
 import logging
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional
 
 log = logging.getLogger(__name__)
 
@@ -85,16 +85,16 @@ class InstallControlClient:
 
     def __init__(
         self,
-        send_request: Optional[Callable[[str, dict], bool]] = None,
+        send_request: Callable[[str, dict], bool] | None = None,
         reply_timeout_seconds: float = REPLY_TIMEOUT_SECONDS,
     ):
         self._send_request = send_request if send_request is not None else _broadcast_request
         self._reply_timeout_seconds = reply_timeout_seconds
         self._lock = threading.Lock()
-        self._pending: Dict[str, _PendingRequest] = {}
+        self._pending: dict[str, _PendingRequest] = {}
 
     # -- actions ------------------------------------------------------------
-    def install(self, engine: str, ref: Optional[str] = None) -> InstallActionResult:
+    def install(self, engine: str, ref: str | None = None) -> InstallActionResult:
         """Ask for a fresh install of ``engine``, optionally at a chosen git ref."""
         return self._request("install", engine=engine, ref=ref)
 
@@ -178,13 +178,13 @@ class _PendingRequest:
 
     def __init__(self):
         self._event = threading.Event()
-        self._result: Optional[InstallActionResult] = None
+        self._result: InstallActionResult | None = None
 
     def resolve(self, result: InstallActionResult) -> None:
         self._result = result
         self._event.set()
 
-    def wait(self, timeout_seconds: float) -> Optional[InstallActionResult]:
+    def wait(self, timeout_seconds: float) -> InstallActionResult | None:
         if not self._event.wait(timeout_seconds):
             return None
         return self._result
@@ -201,7 +201,7 @@ def _broadcast_request(event_type: str, data: dict) -> bool:
     return get_broadcaster().broadcast_event(event_type, data)
 
 
-_CLIENT: Optional[InstallControlClient] = None
+_CLIENT: InstallControlClient | None = None
 
 
 def get_install_control() -> InstallControlClient:

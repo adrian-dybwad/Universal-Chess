@@ -20,7 +20,6 @@ import logging
 import signal
 import sys
 from queue import Queue
-from typing import Optional
 
 # CoreBluetooth imports
 import objc
@@ -176,10 +175,10 @@ class PeripheralManagerDelegate(NSObject):
 class PegasusProxy:
     """BLE proxy between DGT app and real Pegasus board."""
 
-    def __init__(self, target_name: Optional[str] = None, target_address: Optional[str] = None):
+    def __init__(self, target_name: str | None = None, target_address: str | None = None):
         self.target_name = target_name
         self.target_address = target_address
-        self.target_client: Optional[BleakClient] = None
+        self.target_client: BleakClient | None = None
         self.running = True
 
         # CoreBluetooth peripheral
@@ -190,7 +189,7 @@ class PegasusProxy:
         # Command queue
         self.command_queue = Queue()
 
-    async def find_pegasus(self) -> Optional[str]:
+    async def find_pegasus(self) -> str | None:
         """Find the real Pegasus board."""
         logger.info("Scanning for Pegasus board...")
 

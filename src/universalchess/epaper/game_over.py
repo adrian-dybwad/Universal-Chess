@@ -13,7 +13,7 @@ game state, rather than being externally managed by other widgets.
 """
 
 import logging
-from typing import Optional, Tuple
+from collections.abc import Callable
 
 from PIL import Image, ImageChops, ImageDraw
 
@@ -71,7 +71,7 @@ class GameOverWidget(Widget):
         height: int,
         update_callback,
         game_state=None,
-        led_off_callback: callable = None,
+        led_off_callback: Callable[[], None] | None = None,
         text_size: str = DEFAULT_TEXT_SIZE,
     ):
         """Initialize game over widget.
@@ -101,8 +101,8 @@ class GameOverWidget(Widget):
         self.winner = ""  # "White wins", "Black wins", "Draw"
         self.termination = ""  # "Checkmate", "Stalemate", "Resignation", etc.
         self.move_count = 0  # Full moves played (not plies)
-        self.white_time: Optional[int] = None  # Final white time in seconds
-        self.black_time: Optional[int] = None  # Final black time in seconds
+        self.white_time: int | None = None  # Final white time in seconds
+        self.black_time: int | None = None  # Final black time in seconds
 
         # Start hidden - will show on game_over event
         self.visible = False
@@ -260,7 +260,7 @@ class GameOverWidget(Widget):
         result: str,
         termination: str = None,
         move_count: int = 0,
-        final_times: Optional[Tuple[int, int]] = None,
+        final_times: tuple[int, int] | None = None,
     ) -> None:
         """Set the game result and termination type.
 

@@ -18,8 +18,8 @@ the identity resolver) are injected so this module stays UI-logic only and is
 unit-testable with a scripted menu manager.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
@@ -47,7 +47,7 @@ def account_row_key(type_id: str, account_id: str) -> str:
     return f"account:{type_id}:{account_id}"
 
 
-def parse_account_row_key(key: str) -> Optional[Tuple[str, str]]:
+def parse_account_row_key(key: str) -> tuple[str, str] | None:
     """Return ``(type_id, account_id)`` for an account row key, else None."""
     if not key.startswith("account:"):
         return None
@@ -58,13 +58,13 @@ def parse_account_row_key(key: str) -> Optional[Tuple[str, str]]:
     return type_id, account_id
 
 
-def account_list_entries(accounts: List[AccountView]) -> List[IconMenuEntry]:
+def account_list_entries(accounts: list[AccountView]) -> list[IconMenuEntry]:
     """Build the Accounts menu rows: one per account plus an "Add Account" row.
 
     Kept pure (no menu manager) so the exact row composition -- type label,
     identity, masked secret, and the trailing Add row -- can be asserted directly.
     """
-    entries: List[IconMenuEntry] = []
+    entries: list[IconMenuEntry] = []
     for account in accounts:
         detail = account.identity or account.account_id
         label = f"{account.type_label}\n{detail}"
@@ -115,8 +115,8 @@ def confirm_delete_account(menu_manager, identity: str = "") -> bool:
 
 
 def choose_account_type(
-    menu_manager, account_type_choices: List[Tuple[str, str, str]]
-) -> Optional[str]:
+    menu_manager, account_type_choices: list[tuple[str, str, str]]
+) -> str | None:
     """Pick an account type id, or None if cancelled.
 
     ``account_type_choices`` is a list of ``(type_id, label, icon)``. With a
@@ -142,9 +142,9 @@ def choose_account_type(
 
 
 def run_add_account_flow(
-    fields: List[dict],
-    capture_field: Callable[[dict], Optional[str]],
-    submit: Callable[[dict], Tuple[bool, str]],
+    fields: list[dict],
+    capture_field: Callable[[dict], str | None],
+    submit: Callable[[dict], tuple[bool, str]],
     notify: Callable[[str], None],
 ) -> bool:
     """Collect each field for a new account and submit it.
@@ -204,8 +204,8 @@ def handle_account_detail(
 
 def handle_accounts_menu(
     menu_manager,
-    list_accounts: Callable[[], List[AccountView]],
-    account_type_choices: Callable[[], List[Tuple[str, str, str]]],
+    list_accounts: Callable[[], list[AccountView]],
+    account_type_choices: Callable[[], list[tuple[str, str, str]]],
     add_account_fn: Callable[[str], None],
     delete_account_fn: Callable[[str, str], None],
 ) -> MenuSelection:

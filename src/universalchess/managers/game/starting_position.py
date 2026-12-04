@@ -17,15 +17,14 @@ start is never catch-up: home-rank setup must run the new-game reset so
 database row has no result yet, so a finished forfeit/resign stays recorded.
 """
 
-from collections.abc import Sequence
-from typing import Callable, Optional
+from collections.abc import Callable, Sequence
 
 from universalchess.state.chess_game import ChessGameState
 
 
 def is_starting_position_state(
     *,
-    current_state: Optional[Sequence[int]],
+    current_state: Sequence[int] | None,
     board_size: int,
 ) -> bool:
     """Return True if the physical board state represents the standard starting position."""
@@ -36,12 +35,12 @@ def is_starting_position_state(
 
 def interpret_physical_start(
     *,
-    current_state: Optional[Sequence[int]],
+    current_state: Sequence[int] | None,
     board_size: int,
-    expected_logical_state: Optional[Sequence[int]],
+    expected_logical_state: Sequence[int] | None,
     game_is_over: bool = False,
     allow_matching_continue: bool = False,
-) -> Optional[str]:
+) -> str | None:
     """How a physical starting setup relates to the live game.
 
     Returns ``continue`` only when the live occupancy is already start, the game
@@ -65,10 +64,10 @@ def interpret_physical_start(
 
 def reset_game_if_starting_position(
     *,
-    current_state: Optional[Sequence[int]],
+    current_state: Sequence[int] | None,
     board_size: int,
     reset_game_fn: Callable[[], None],
-    expected_logical_state: Optional[Sequence[int]] = None,
+    expected_logical_state: Sequence[int] | None = None,
     game_is_over: bool = False,
     allow_matching_continue: bool = False,
 ) -> bool:

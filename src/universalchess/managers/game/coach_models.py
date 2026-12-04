@@ -22,13 +22,13 @@ cached list.
 """
 
 import threading
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 from universalchess.services.coach import CoachConfig, CoachError, fallback_models, list_models
 
 _lock = threading.Lock()
-_cache: Dict[str, List[str]] = {}
+_cache: dict[str, list[str]] = {}
 
 
 def _signature(config: CoachConfig) -> str:
@@ -40,14 +40,14 @@ def _signature(config: CoachConfig) -> str:
     return f"{config.provider}|{config.base_url}|{config.api_key}"
 
 
-def get_cached_models(config: CoachConfig) -> Optional[List[str]]:
+def get_cached_models(config: CoachConfig) -> list[str] | None:
     """Return the cached model list for this config, or None if not cached."""
     with _lock:
         cached = _cache.get(_signature(config))
         return list(cached) if cached is not None else None
 
 
-def get_models_or_fallback(config: CoachConfig) -> List[str]:
+def get_models_or_fallback(config: CoachConfig) -> list[str]:
     """Return the cached live model list, or the curated fallback if uncached.
 
     The dropdown provider calls this so it always has something to show: the live
@@ -62,8 +62,8 @@ def get_models_or_fallback(config: CoachConfig) -> List[str]:
 def refresh_models(
     config: CoachConfig,
     *,
-    list_models_fn: Optional[Callable[[CoachConfig], List[str]]] = None,
-) -> List[str]:
+    list_models_fn: Callable[[CoachConfig], list[str]] | None = None,
+) -> list[str]:
     """Fetch the live model list and store it in the cache; return it.
 
     Raises :class:`CoachError` (propagated from the service) if not configured or
@@ -80,8 +80,8 @@ def refresh_models(
 def refresh_models_async(
     config: CoachConfig,
     *,
-    list_models_fn: Optional[Callable[[CoachConfig], List[str]]] = None,
-    run_async: Optional[Callable[[Callable[[], None]], None]] = None,
+    list_models_fn: Callable[[CoachConfig], list[str]] | None = None,
+    run_async: Callable[[Callable[[], None]], None] | None = None,
 ) -> None:
     """Refresh the model cache on a background thread; never raises.
 

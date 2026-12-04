@@ -19,8 +19,8 @@ renders them, so any other spacing would leave a page a line short or a line
 half-drawn.
 """
 
+from collections.abc import Callable
 from enum import Enum
-from typing import Callable
 
 from PIL import Image, ImageDraw
 

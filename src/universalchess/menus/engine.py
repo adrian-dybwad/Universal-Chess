@@ -58,7 +58,7 @@ Node behavior schema (fields read here; all optional unless noted):
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, List, Optional, Protocol
+from typing import Any, Protocol
 
 # Label tokens of the form ``{token}``. ``{value}`` resolves to the node's bound
 # value; ``{fn:NAME}`` resolves to the context's named compute helper. Anything
@@ -81,7 +81,7 @@ class MenuRow:
     label: str
     icon: str
     enabled: bool = True
-    help: Optional[str] = None
+    help: str | None = None
     node: dict = field(default_factory=dict)
     # Whether the row can be focused/selected. False for display-only rows
     # (e.g. About's Version and telemetry readouts), which the cursor skips and
@@ -92,18 +92,18 @@ class MenuRow:
     # for ordinary catalog rows whose icon is resolved from the node.
     icon_image: Any = None
     icon_mask: Any = None
-    trailing_icon: Optional[str] = None
+    trailing_icon: str | None = None
     # Optional secondary line rendered below the icon+label (board vertical
     # layout). Used by the WiFi/Bluetooth merged status button to show the
     # radio's Enabled/Disabled state next to a checkbox (the trailing_icon),
     # making it read as a toggle. None for ordinary rows.
-    description: Optional[str] = None
+    description: str | None = None
     # Action to run when this row is selected, with the row's ``key`` passed as
     # the argument. Set on ``dynamic`` provider rows whose container node declares
     # an ``itemAction`` so a runtime-listed item (e.g. a scanned WiFi network) can
     # act on its own identity. ``None`` for ordinary rows, which instead dispatch
     # through their catalog ``node``.
-    action: Optional[str] = None
+    action: str | None = None
 
 
 @dataclass
@@ -121,17 +121,17 @@ class DispatchOutcome:
     """
 
     kind: str
-    target: Optional[str] = None
-    option_set: Optional[str] = None
-    store: Optional[str] = None
-    key: Optional[str] = None
-    provider: Optional[str] = None
-    action: Optional[str] = None
-    signal: Optional[str] = None
+    target: str | None = None
+    option_set: str | None = None
+    store: str | None = None
+    key: str | None = None
+    provider: str | None = None
+    action: str | None = None
+    signal: str | None = None
     # Optional per-node icons for the option list a ``select`` opens; when unset
     # the adapter falls back to radio glyphs.
-    selected_icon: Optional[str] = None
-    unselected_icon: Optional[str] = None
+    selected_icon: str | None = None
+    unselected_icon: str | None = None
 
 
 class MenuContext(Protocol):
@@ -144,9 +144,9 @@ class MenuContext(Protocol):
 
     def get(self, store: str, key: str) -> Any: ...
     def set(self, store: str, key: str, value: Any) -> None: ...
-    def options(self, name: str) -> List[dict]: ...
-    def provide(self, provider: str) -> List["MenuRow"]: ...
-    def run_action(self, name: str, arg: Optional[str] = None) -> Optional[str]: ...
+    def options(self, name: str) -> list[dict]: ...
+    def provide(self, provider: str) -> list["MenuRow"]: ...
+    def run_action(self, name: str, arg: str | None = None) -> str | None: ...
     def compute(self, name: str, node: dict) -> str: ...
 
 
@@ -315,7 +315,7 @@ def applies_to_platform(node: dict, platform: str) -> bool:
     return platform in node.get("platforms", ["board", "web"])
 
 
-def build_rows(container_id: str, ctx: MenuContext, *, platform: str, catalog) -> List[MenuRow]:
+def build_rows(container_id: str, ctx: MenuContext, *, platform: str, catalog) -> list[MenuRow]:
     """Build the resolved rows for a container's children, in declared order.
 
     The generic constructor that replaces the per-menu builders: it filters
@@ -336,7 +336,7 @@ def build_rows(container_id: str, ctx: MenuContext, *, platform: str, catalog) -
         catalog: Object exposing ``children(container_id) -> list[node]``.
 
     """
-    rows: List[MenuRow] = []
+    rows: list[MenuRow] = []
     for child in catalog.children(container_id):
         if not applies_to_platform(child, platform):
             continue
@@ -389,7 +389,7 @@ def build_rows(container_id: str, ctx: MenuContext, *, platform: str, catalog) -
     return rows
 
 
-def _next_option_value(option_set: List[dict], current: Any) -> Any:
+def _next_option_value(option_set: list[dict], current: Any) -> Any:
     """Return the option value after ``current``, wrapping at the end.
 
     Used by in-place cyclers. When the current value is not found, starts at the

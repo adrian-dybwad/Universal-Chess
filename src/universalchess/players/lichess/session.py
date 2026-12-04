@@ -7,7 +7,7 @@ wiring so ``main`` does not import :class:`LichessPlayer` to isinstance it.
 from __future__ import annotations
 
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.board.logging import log
 from universalchess.epaper.icon_menu import IconMenuEntry
@@ -79,7 +79,7 @@ class LichessPlaySession:
         self._on_unfinished_game = None
 
     @classmethod
-    def from_players(cls, white_player, black_player) -> Optional[LichessPlaySession]:
+    def from_players(cls, white_player, black_player) -> LichessPlaySession | None:
         """Return a session when either slot is a Lichess player, else None."""
         for player in (white_player, black_player):
             if isinstance(player, LichessPlayer):
@@ -113,11 +113,11 @@ class LichessPlaySession:
         beep: Callable,
         set_game_result: Callable,
         splash_seconds: float,
-        show_started_splash: Optional[Callable] = None,
-        rewind_to_move_count: Optional[Callable[[int], None]] = None,
-        catch_up_moves: Optional[Callable] = None,
+        show_started_splash: Callable | None = None,
+        rewind_to_move_count: Callable[[int], None] | None = None,
+        catch_up_moves: Callable | None = None,
         player1_color: str = "white",
-        on_unfinished_game: Optional[Callable[[str], None]] = None,
+        on_unfinished_game: Callable[[str], None] | None = None,
     ) -> None:
         """Wire stream callbacks onto the remote player.
 

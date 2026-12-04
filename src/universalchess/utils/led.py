@@ -17,8 +17,8 @@ Intensity (a logical 1-10 brightness level; higher = brighter):
   exclusively in the 1-10 level.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List
 
 # Speed constants
 LED_SPEED_SLOW = 2  # Hints, check/threat alerts
@@ -144,16 +144,16 @@ class LedCallbacks:
 
     # Standard operations (normal speed, standard intensity)
     from_to: Callable[[int, int, int], None]  # (from_sq, to_sq, repeat)
-    array: Callable[[List[int], int], None]  # (squares, repeat)
+    array: Callable[[list[int], int], None]  # (squares, repeat)
     single: Callable[[int, int], None]  # (square, repeat)
     off: Callable[[], None]
 
     # Hint operations (slow speed, standard intensity)
     from_to_hint: Callable[[int, int, int], None]  # (from_sq, to_sq, repeat)
-    array_hint: Callable[[List[int], int], None]  # (squares, repeat)
+    array_hint: Callable[[list[int], int], None]  # (squares, repeat)
 
     # Fast operations (fast speed, standard intensity) - for corrections/errors
-    array_fast: Callable[[List[int], int], None]  # (squares, repeat)
+    array_fast: Callable[[list[int], int], None]  # (squares, repeat)
     from_to_fast: Callable[[int, int, int], None]  # (from_sq, to_sq, repeat)
     single_fast: Callable[[int, int], None]  # (square, repeat)
 
@@ -211,7 +211,7 @@ class LedController:
             from_sq, to_sq, intensity=self._intensity, speed=LED_SPEED_NORMAL, repeat=repeat
         )
 
-    def array(self, squares: List[int], repeat: int = 0) -> None:
+    def array(self, squares: list[int], repeat: int = 0) -> None:
         """Light up array of squares - standard intensity, normal speed."""
         if squares:
             self._board.ledArray(
@@ -237,7 +237,7 @@ class LedController:
             from_sq, to_sq, intensity=self._intensity, speed=LED_SPEED_SLOW, repeat=repeat
         )
 
-    def array_hint(self, squares: List[int], repeat: int = 0) -> None:
+    def array_hint(self, squares: list[int], repeat: int = 0) -> None:
         """Light up array of squares for hints - standard intensity, slow speed.
 
         Hints share the standard brightness; only the slow pulse sets them apart.
@@ -249,7 +249,7 @@ class LedController:
 
     # === Fast operations (fast speed, standard intensity) ===
 
-    def array_fast(self, squares: List[int], repeat: int) -> None:
+    def array_fast(self, squares: list[int], repeat: int) -> None:
         """Flash squares urgently - standard intensity, fast speed."""
         if squares:
             self._board.ledArray(

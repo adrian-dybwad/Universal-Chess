@@ -33,7 +33,7 @@ plain board; otherwise the menu), which is a known-good state.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from universalchess.utils.settings_persistence import (
     load_int,
@@ -95,7 +95,7 @@ class SessionSnapshot:
     analysis_selection: int = 0
     restore_attempts: int = 0
     _section: str = field(default=SESSION_STATE_SECTION, repr=False)
-    _log: Optional[Any] = field(default=None, repr=False)
+    _log: Any | None = field(default=None, repr=False)
 
     def attempts_exhausted(self) -> bool:
         """Whether snapshot-driven restore has failed too many times.

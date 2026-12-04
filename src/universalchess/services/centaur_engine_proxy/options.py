@@ -11,7 +11,6 @@ transforms so they are unit-tested directly.
 """
 
 import re
-from typing import Optional
 
 # Memory-safety caps for a low-RAM board (~512 MB). Centaur requests Hash 128 +
 # MultiPV 10, which makes modern NNUE Stockfish grow past available memory and
@@ -111,7 +110,7 @@ def is_uci_engine_output_line(line: str) -> bool:
     return True
 
 
-def _info_tokens(line: str) -> Optional[list]:
+def _info_tokens(line: str) -> list | None:
     """Split an ``info`` line into tokens, or None if it is not a search info line.
 
     ``info string`` is a free-form message, not a PV, and is excluded so callers
@@ -155,7 +154,7 @@ def ensure_info_multipv(line: str) -> str:
     return " ".join(tokens)
 
 
-def parse_bestmove(line: str) -> Optional[str]:
+def parse_bestmove(line: str) -> str | None:
     """Return the UCI move from a ``bestmove`` line, or None if there is no move."""
     parts = line.strip().split()
     if len(parts) < 2 or parts[0].lower() != "bestmove":
@@ -179,7 +178,7 @@ def synthetic_info_for_move(uci_move: str) -> str:
     )
 
 
-def parse_advertised_option_name(line: str) -> Optional[str]:
+def parse_advertised_option_name(line: str) -> str | None:
     """Return the option name from an engine ``option name ... type ...`` line.
 
     UCI option names may contain spaces (``Skill Level``). The name runs from
@@ -197,7 +196,7 @@ def parse_advertised_option_name(line: str) -> Optional[str]:
     return name or None
 
 
-def setoption_name(line: str) -> Optional[str]:
+def setoption_name(line: str) -> str | None:
     """Return the option name from a ``setoption name ... value ...`` line."""
     match = _SETOPTION_RE.match(line)
     if not match:

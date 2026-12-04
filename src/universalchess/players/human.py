@@ -10,7 +10,6 @@
 # See LICENSE.md for details.
 
 from dataclasses import dataclass
-from typing import Optional
 
 import chess
 
@@ -55,7 +54,7 @@ class HumanPlayer(Player):
     - Submits moves via move_callback like all players
     """
 
-    def __init__(self, config: Optional[HumanPlayerConfig] = None):
+    def __init__(self, config: HumanPlayerConfig | None = None):
         """Initialize the human player.
 
         Args:

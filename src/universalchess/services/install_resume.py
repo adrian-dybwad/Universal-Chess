@@ -39,7 +39,6 @@ import os
 import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Optional, Union
 
 from universalchess.utils.safe_path import safe_under_base
 
@@ -78,7 +77,7 @@ class ResumePoint:
     """
 
     engine: str
-    ref: Optional[str]
+    ref: str | None
     stage: str
     message: str
     percent: int
@@ -93,11 +92,11 @@ class ResumePointStore:
     the real engine build directory.
     """
 
-    def __init__(self, build_root: Union[str, Path]):
+    def __init__(self, build_root: str | Path):
         self._build_root = Path(build_root)
 
     # -- paths --------------------------------------------------------------
-    def _engine_dir(self, engine: str) -> Optional[Path]:
+    def _engine_dir(self, engine: str) -> Path | None:
         """Resolve an engine's build directory, or None if it escapes the root.
 
         The root itself may not exist yet (nothing has been built on this board),
@@ -112,7 +111,7 @@ class ResumePointStore:
         return Path(contained)
 
     # -- reads --------------------------------------------------------------
-    def read(self, engine: str) -> Optional[ResumePoint]:
+    def read(self, engine: str) -> ResumePoint | None:
         """Return the engine's resume point, or None if it has none.
 
         Never raises: this is called for every engine on every render of the
@@ -126,7 +125,7 @@ class ResumePointStore:
             return None
         return self._read_marker(engine_dir / RESUME_MARKER_NAME)
 
-    def list_all(self) -> Dict[str, ResumePoint]:
+    def list_all(self) -> dict[str, ResumePoint]:
         """Return every paused install, keyed by engine name.
 
         One directory scan rather than a lookup per catalog engine, because the
@@ -135,7 +134,7 @@ class ResumePointStore:
         """
         if not self._build_root.is_dir():
             return {}
-        points: Dict[str, ResumePoint] = {}
+        points: dict[str, ResumePoint] = {}
         for entry in self._build_root.iterdir():
             if not entry.is_dir():
                 continue
@@ -145,7 +144,7 @@ class ResumePointStore:
         return points
 
     @staticmethod
-    def _read_marker(path: Path) -> Optional[ResumePoint]:
+    def _read_marker(path: Path) -> ResumePoint | None:
         """Load one marker file, or None if absent or unusable."""
         if not path.is_file():
             return None

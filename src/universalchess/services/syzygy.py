@@ -16,10 +16,10 @@ import shutil
 import threading
 import urllib.parse
 import urllib.request
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from itertools import combinations_with_replacement, product
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any
 
 from universalchess.paths import SYZYGY_DIR
 from universalchess.utils.settings_persistence import load_bool, save_setting
@@ -76,7 +76,7 @@ WRITE_REFUSED = "Cannot write tablebases to the shared folder."
 # only describes a fetch that is running in this process.
 _download_lock = threading.Lock()
 _download_stop = threading.Event()
-_download_state: Dict[str, Any] = {
+_download_state: dict[str, Any] = {
     "active": False,
     "percent": 0,
     "message": "",
@@ -90,7 +90,7 @@ def download_active() -> bool:
         return bool(_download_state["active"])
 
 
-def table_names() -> Tuple[str, ...]:
+def table_names() -> tuple[str, ...]:
     """Canonical 3–5-piece Syzygy table names (no extension).
 
     Filenames put the side with more pieces first, and the stronger extras
@@ -125,7 +125,7 @@ def _sorted_side(chars: Iterable[str]) -> str:
     return "K" + "".join(extras)
 
 
-def _material_key(name: str) -> Tuple[int, ...]:
+def _material_key(name: str) -> tuple[int, ...]:
     """Piece-value order for an equal-count Syzygy side string (Q>R>B>N>P)."""
     extras = name.removeprefix("K")
     return tuple("QRBNP".find(piece) for piece in extras)
@@ -156,7 +156,7 @@ def _usable_file(path: Path) -> bool:
         return False
 
 
-def present_stems(directory: Optional[str] = None) -> Tuple[str, ...]:
+def present_stems(directory: str | None = None) -> tuple[str, ...]:
     """Stems that have both a non-empty WDL and DTZ file in ``directory``."""
     folder = Path(directory if directory is not None else table_dir())
     ready = []
@@ -168,10 +168,10 @@ def present_stems(directory: Optional[str] = None) -> Tuple[str, ...]:
     return tuple(ready)
 
 
-_ready_cache: Optional[Tuple[str, float, int, bool]] = None
+_ready_cache: tuple[str, float, int, bool] | None = None
 
 
-def _folder_fingerprint(folder: str) -> Tuple[float, int]:
+def _folder_fingerprint(folder: str) -> tuple[float, int]:
     """Directory mtime plus ``.rtbw`` count, so a same-second write still busts the cache."""
     try:
         if not os.path.isdir(folder):
@@ -183,7 +183,7 @@ def _folder_fingerprint(folder: str) -> Tuple[float, int]:
         return (-1.0, 0)
 
 
-def is_ready(directory: Optional[str] = None) -> bool:
+def is_ready(directory: str | None = None) -> bool:
     """True when every 3–5-piece table pair is present.
 
     Cached on the directory fingerprint so play/analyse can call this on every
@@ -200,7 +200,7 @@ def is_ready(directory: Optional[str] = None) -> bool:
     return result
 
 
-def should_probe(directory: Optional[str] = None) -> bool:
+def should_probe(directory: str | None = None) -> bool:
     """True when engines should be given SyzygyPath.
 
     Both the user toggle and a complete file set are required. A half-downloaded
@@ -214,10 +214,10 @@ def merge_path(
     options: Mapping[str, Any],
     advertised_names: Iterable[str],
     *,
-    enabled: Optional[bool] = None,
-    ready: Optional[bool] = None,
-    directory: Optional[str] = None,
-) -> Dict[str, Any]:
+    enabled: bool | None = None,
+    ready: bool | None = None,
+    directory: str | None = None,
+) -> dict[str, Any]:
     """Return ``options`` with SyzygyPath filled in when probing should happen.
 
     The advertised option name is preserved (Stockfish's ``SyzygyPath``). A
@@ -251,7 +251,7 @@ def merge_path(
     return merged
 
 
-def _mem_total_mb() -> Optional[int]:
+def _mem_total_mb() -> int | None:
     """Total system RAM in MB, or None where ``/proc/meminfo`` cannot be read."""
     try:
         with open("/proc/meminfo", encoding="utf-8") as handle:
@@ -284,7 +284,7 @@ def _ensure_writable(directory: str) -> bool:
     return True
 
 
-def _free_bytes(directory: str) -> Optional[int]:
+def _free_bytes(directory: str) -> int | None:
     """Free bytes on the filesystem that will hold ``directory``."""
     probe = directory
     while probe and not os.path.isdir(probe):
@@ -314,7 +314,7 @@ def _file_bytes(directory: str) -> int:
     return total
 
 
-def status(directory: Optional[str] = None) -> Dict[str, Any]:
+def status(directory: str | None = None) -> dict[str, Any]:
     """Snapshot used by the web and board UIs.
 
     ``constrained`` is True when RAM is known and below :data:`LOW_RAM_MB`. A
@@ -345,7 +345,7 @@ def status(directory: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
-def file_jobs() -> Tuple[Tuple[str, str], ...]:
+def file_jobs() -> tuple[tuple[str, str], ...]:
     """``(url, filename)`` pairs for the 3–5-piece WDL and DTZ set."""
     jobs = []
     for name in table_names():
@@ -387,10 +387,10 @@ def _default_fetch(url: str, dest: Path) -> None:
 
 def download_tables(
     *,
-    directory: Optional[str] = None,
-    fetch: Optional[Callable[[str, Path], None]] = None,
-    should_stop: Optional[Callable[[], bool]] = None,
-    on_progress: Optional[Callable[[int, int, str], None]] = None,
+    directory: str | None = None,
+    fetch: Callable[[str, Path], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
+    on_progress: Callable[[int, int, str], None] | None = None,
 ) -> bool:
     """Download any missing 3–5-piece files into ``directory``.
 
@@ -428,7 +428,7 @@ def _set_download_state(**updates: Any) -> None:
         _download_state.update(updates)
 
 
-def start_download(directory: Optional[str] = None) -> Tuple[bool, str]:
+def start_download(directory: str | None = None) -> tuple[bool, str]:
     """Start a background download if one is not already running.
 
     Returns ``(accepted, message)``. Refusal is information the UI cannot work
@@ -486,7 +486,7 @@ def cancel_download() -> None:
     _download_stop.set()
 
 
-def delete_tables(directory: Optional[str] = None) -> int:
+def delete_tables(directory: str | None = None) -> int:
     """Remove the 3–5-piece files this feature owns. Returns how many were deleted.
 
     Only the expected stems are touched, so a file the user placed beside them

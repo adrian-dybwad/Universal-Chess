@@ -19,8 +19,8 @@ not share a player name (case-insensitively), which is the rule the Add Account
 flow surfaces to the user.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Tuple
 
 from universalchess.board.settings import Settings
 
@@ -45,7 +45,7 @@ class Account:
 
     type: str
     id: str
-    values: Dict[str, str] = field(default_factory=dict)
+    values: dict[str, str] = field(default_factory=dict)
 
     def get(self, key: str, default: str = "") -> str:
         """Return a stored field value, or ``default`` when absent."""
@@ -63,8 +63,8 @@ class ResolvedIdentity:
     """
 
     identity: str = ""
-    extra_values: Dict[str, str] = field(default_factory=dict)
-    error: Optional[str] = None
+    extra_values: dict[str, str] = field(default_factory=dict)
+    error: str | None = None
     message: str = ""
 
 
@@ -78,13 +78,13 @@ class AddAccountResult:
     exists), or any code returned by the resolver (e.g. ``auth_failed``).
     """
 
-    account: Optional[Account]
-    error: Optional[str]
+    account: Account | None
+    error: str | None
     message: str = ""
 
 
 # Resolver: given the submitted field values, return the resolved identity.
-Resolver = Callable[[Dict[str, str]], ResolvedIdentity]
+Resolver = Callable[[dict[str, str]], ResolvedIdentity]
 
 
 def section_name(type_id: str, account_id: str) -> str:
@@ -92,7 +92,7 @@ def section_name(type_id: str, account_id: str) -> str:
     return f"{SECTION_PREFIX}{type_id}:{account_id}"
 
 
-def parse_section(section: str) -> Optional[Tuple[str, str]]:
+def parse_section(section: str) -> tuple[str, str] | None:
     """Return ``(type_id, account_id)`` for an account section, else None.
 
     Non-account sections (``game``, ``lichess``, ``PlayerOne``, ...) and
@@ -118,14 +118,14 @@ def normalize_account_id(identity: str) -> str:
     return (identity or "").strip().lower()
 
 
-def list_accounts(type_id: Optional[str] = None, *, config=None) -> List[Account]:
+def list_accounts(type_id: str | None = None, *, config=None) -> list[Account]:
     """Return stored accounts, optionally filtered to one type, sorted by (type, id).
 
     Reads the live config unless ``config`` is supplied (tests pass a prepared
     parser). Only ``account:*`` sections are returned.
     """
     config = config if config is not None else Settings.get_config()
-    accounts: List[Account] = []
+    accounts: list[Account] = []
     for section in config.sections():
         parsed = parse_section(section)
         if parsed is None:
@@ -137,7 +137,7 @@ def list_accounts(type_id: Optional[str] = None, *, config=None) -> List[Account
     return sorted(accounts, key=lambda a: (a.type, a.id))
 
 
-def get_account(type_id: str, account_id: str, *, config=None) -> Optional[Account]:
+def get_account(type_id: str, account_id: str, *, config=None) -> Account | None:
     """Return the account with ``(type_id, account_id)``, or None if absent."""
     config = config if config is not None else Settings.get_config()
     section = section_name(type_id, account_id)
@@ -146,7 +146,7 @@ def get_account(type_id: str, account_id: str, *, config=None) -> Optional[Accou
     return Account(type=type_id, id=account_id, values=dict(config.items(section)))
 
 
-def default_account(type_id: str, *, config=None) -> Optional[Account]:
+def default_account(type_id: str, *, config=None) -> Account | None:
     """Return the first account of ``type_id`` (used by back-compat single-token reads)."""
     accounts = list_accounts(type_id, config=config)
     return accounts[0] if accounts else None
@@ -184,9 +184,9 @@ def delete_account(type_id: str, account_id: str) -> bool:
 
 def add_account(
     account_type: dict,
-    fields: Dict[str, str],
+    fields: dict[str, str],
     *,
-    resolver: Optional[Resolver] = None,
+    resolver: Resolver | None = None,
     config=None,
 ) -> AddAccountResult:
     """Validate, resolve, and persist a new account from submitted fields.
@@ -227,7 +227,7 @@ def add_account(
     if get_account(type_id, account_id, config=config) is not None:
         return AddAccountResult(None, "duplicate", f"An account named {identity} already exists")
 
-    values: Dict[str, str] = {}
+    values: dict[str, str] = {}
     for fld in account_type["fields"]:
         value = fields.get(fld["key"])
         if value is not None:
@@ -244,8 +244,8 @@ def add_account(
 def migrate_legacy_lichess(
     account_type: dict,
     *,
-    resolver: Optional[Resolver] = None,
-) -> Optional[Account]:
+    resolver: Resolver | None = None,
+) -> Account | None:
     """Move a legacy single ``[lichess]`` credential into an account, once.
 
     The former model stored one token/username/range in ``[lichess]``. This
@@ -307,7 +307,7 @@ def migrate_legacy_lichess(
     return account
 
 
-def ensure_lichess_migrated(resolver: Optional[Resolver] = None) -> Optional[Account]:
+def ensure_lichess_migrated(resolver: Resolver | None = None) -> Account | None:
     """Migrate a legacy ``[lichess]`` credential using the packaged definition.
 
     Convenience entry point for startup / first account read: looks up the

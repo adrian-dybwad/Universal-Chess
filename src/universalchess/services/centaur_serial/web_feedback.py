@@ -14,7 +14,7 @@ and place transition the overlay, key events are ignored, and an event whose
 square could not be decoded is skipped rather than publishing a bogus highlight.
 """
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from universalchess.services.centaur_serial.decoder import PieceEvent
 
@@ -35,9 +35,9 @@ class PieceInHandTracker:
 
     """
 
-    def __init__(self, publish_pending: Callable[[Optional[str]], None]) -> None:
+    def __init__(self, publish_pending: Callable[[str | None], None]) -> None:
         self._publish_pending = publish_pending
-        self._source: Optional[str] = None
+        self._source: str | None = None
 
     def observe(self, event: object) -> None:
         """Update the overlay from one decoded event (non-piece events ignored)."""

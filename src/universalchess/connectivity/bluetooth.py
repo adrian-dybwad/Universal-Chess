@@ -14,7 +14,6 @@ no adapter, rfkill missing); the caller decides how to surface that.
 
 import logging
 import subprocess  # nosec B404 - fixed, trusted argv lists (rfkill/sudo bt-admin); no shell, no user input
-from typing import List, Optional
 
 from universalchess.managers.bluez_pairing import BluezPairingManager
 from universalchess.paths import BT_ADMIN
@@ -27,15 +26,15 @@ _RFKILL_TIMEOUT_SECONDS = 5
 _SCAN_TIMEOUT_SECONDS = 12
 
 
-def _resolve_log(log: Optional[logging.Logger]) -> logging.Logger:
+def _resolve_log(log: logging.Logger | None) -> logging.Logger:
     return log if log is not None else _DEFAULT_LOG
 
 
-def _get_manager(manager: Optional[BluezPairingManager]) -> BluezPairingManager:
+def _get_manager(manager: BluezPairingManager | None) -> BluezPairingManager:
     return manager if manager is not None else BluezPairingManager()
 
 
-def is_enabled(log: Optional[logging.Logger] = None) -> bool:
+def is_enabled(log: logging.Logger | None = None) -> bool:
     """Return True when the Bluetooth radio is not soft-blocked by rfkill."""
     log = _resolve_log(log)
     try:
@@ -52,7 +51,7 @@ def is_enabled(log: Optional[logging.Logger] = None) -> bool:
         return False
 
 
-def set_enabled(enabled: bool, log: Optional[logging.Logger] = None) -> bool:
+def set_enabled(enabled: bool, log: logging.Logger | None = None) -> bool:
     """Enable or disable the Bluetooth radio. Returns command success.
 
     Goes through the pinned ``bt-admin`` helper (passwordless via the postinst
@@ -106,7 +105,7 @@ def _live_bt_status() -> dict:
 
 
 def get_status(
-    manager: Optional[BluezPairingManager] = None, log: Optional[logging.Logger] = None
+    manager: BluezPairingManager | None = None, log: logging.Logger | None = None
 ) -> dict:
     """Return Bluetooth status for the web Bluetooth card.
 
@@ -140,7 +139,7 @@ def get_status(
     from universalchess.managers.ble_advertising_status import unknown_status
 
     log = _resolve_log(log)
-    paired: List[dict] = []
+    paired: list[dict] = []
     host_name = ""
     address = ""
     if is_enabled(log):
@@ -179,10 +178,10 @@ def get_status(
 
 
 def scan_keyboards(
-    manager: Optional[BluezPairingManager] = None,
+    manager: BluezPairingManager | None = None,
     timeout: int = _SCAN_TIMEOUT_SECONDS,
-    log: Optional[logging.Logger] = None,
-) -> List[dict]:
+    log: logging.Logger | None = None,
+) -> list[dict]:
     """Discover nearby Bluetooth keyboards for a bounded window.
 
     Returns ``{address, name}`` dicts. Returns an empty list on failure.
@@ -197,8 +196,8 @@ def scan_keyboards(
 
 def connect_device(
     address: str,
-    manager: Optional[BluezPairingManager] = None,
-    log: Optional[logging.Logger] = None,
+    manager: BluezPairingManager | None = None,
+    log: logging.Logger | None = None,
 ) -> bool:
     """Connect an already-paired device. Returns success."""
     return _get_manager(manager).connect_device(address)
@@ -206,8 +205,8 @@ def connect_device(
 
 def connect_device_status(
     address: str,
-    manager: Optional[BluezPairingManager] = None,
-    log: Optional[logging.Logger] = None,
+    manager: BluezPairingManager | None = None,
+    log: logging.Logger | None = None,
 ) -> str:
     """Connect an already-paired device and return ok/auth_failed/failed."""
     manager = _get_manager(manager)
@@ -218,8 +217,8 @@ def connect_device_status(
 
 def disconnect_device(
     address: str,
-    manager: Optional[BluezPairingManager] = None,
-    log: Optional[logging.Logger] = None,
+    manager: BluezPairingManager | None = None,
+    log: logging.Logger | None = None,
 ) -> bool:
     """Disconnect a connected device. Returns success."""
     return _get_manager(manager).disconnect_device(address)
@@ -227,8 +226,8 @@ def disconnect_device(
 
 def forget_device(
     address: str,
-    manager: Optional[BluezPairingManager] = None,
-    log: Optional[logging.Logger] = None,
+    manager: BluezPairingManager | None = None,
+    log: logging.Logger | None = None,
 ) -> bool:
     """Remove a device's bond and BlueZ object ('forget'). Returns success."""
     return _get_manager(manager).forget_device(address)

@@ -30,7 +30,6 @@ override :meth:`Coach.persona` and read the richer fields on
 
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Dict, Optional, Tuple
 
 
 class MoveContext(Enum):
@@ -71,13 +70,13 @@ class CoachingSituation:
     move_context: MoveContext
     is_potential_move: bool = False
     side_to_move: str = ""
-    human_color: Optional[str] = None
-    fen_before: Optional[str] = None
-    move_text: Optional[str] = None
-    facts: Tuple[str, ...] = ()
-    eval_before_cp: Optional[int] = None
-    eval_after_cp: Optional[int] = None
-    move_number: Optional[int] = None
+    human_color: str | None = None
+    fen_before: str | None = None
+    move_text: str | None = None
+    facts: tuple[str, ...] = ()
+    eval_before_cp: int | None = None
+    eval_after_cp: int | None = None
+    move_number: int | None = None
 
 
 class Coach:
@@ -120,7 +119,7 @@ class Coach:
             return self.player_move_persona
         return self.opponent_move_persona
 
-    def get_info(self) -> Dict[str, object]:
+    def get_info(self) -> dict[str, object]:
         """Return display metadata for the selectable coach list."""
         return {
             "id": self.id,

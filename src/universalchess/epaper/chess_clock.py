@@ -9,7 +9,7 @@ Turn indicator comes from ChessGameState (single source of truth for whose turn)
 Time comes from ChessClockState (manages countdown).
 """
 
-from typing import Optional
+from collections.abc import Callable
 
 from PIL import Image, ImageDraw
 
@@ -121,7 +121,7 @@ class ChessClockWidget(Widget):
         update_callback,
         timed_mode: bool = True,
         flip: bool = False,
-        on_tick_refresh: Optional[callable] = None,
+        on_tick_refresh: Callable[[], None] | None = None,
         text_size: str = DEFAULT_TEXT_SIZE,
     ):
         """Initialize chess clock widget.
@@ -179,7 +179,7 @@ class ChessClockWidget(Widget):
         self._players = get_players_state()
         self._players.on_names_change(self._on_player_names_change)
 
-        self._on_flag_callback: Optional[callable] = None
+        self._on_flag_callback: Callable[[str], None] | None = None
 
         # Create TextWidgets for timed mode - use parent handler for child updates.
         # Name/Elo width stops before the time column so later seven-segment
@@ -544,7 +544,7 @@ class ChessClockWidget(Widget):
         return self._clock.black_time
 
     @property
-    def active_color(self) -> Optional[str]:
+    def active_color(self) -> str | None:
         """Which player's clock is counting (drives the turn indicator/highlight).
 
         Follows the clock state rather than the raw board turn so the highlighted
@@ -568,12 +568,12 @@ class ChessClockWidget(Widget):
         return self._players.black_name
 
     @property
-    def on_flag(self) -> Optional[callable]:
+    def on_flag(self) -> Callable[[str], None] | None:
         """Callback for when time expires."""
         return self._on_flag_callback
 
     @on_flag.setter
-    def on_flag(self, callback: Optional[callable]) -> None:
+    def on_flag(self, callback: Callable[[str], None] | None) -> None:
         """Set flag callback. Registers with ChessClock."""
         self._on_flag_callback = callback
         if callback:
@@ -674,7 +674,7 @@ class ChessClockWidget(Widget):
         time_widget.set_text(time_str)
         time_widget.draw_on(sprite, self.width - 68, section_y + 6)
 
-    def _annotation_for(self, color: str, active_color: Optional[str]) -> str:
+    def _annotation_for(self, color: str, active_color: str | None) -> str:
         """Annotation string for one side's clock (increment/delay or live delay).
 
         For the side on the move in SIMPLE (US) delay mode with delay still
@@ -712,7 +712,7 @@ class ChessClockWidget(Widget):
         display_name = name if show_names else ""
         display_rating = rating if show_names else ""
         # Optional text to set before draw; color label is fixed at construction.
-        lines: list[tuple[TextWidget, Optional[str]]] = [(color_label, None)]
+        lines: list[tuple[TextWidget, str | None]] = [(color_label, None)]
         if display_name:
             lines.append((name_widget, display_name))
         if display_rating:

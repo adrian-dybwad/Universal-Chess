@@ -30,8 +30,6 @@ stored numbers and pass them in, which keeps the format rules testable on their
 own and reusable by any exporter (stored games, live games, the Centaur proxy).
 """
 
-from typing import Dict, Optional, Tuple
-
 import chess.pgn
 
 from universalchess.state.time_control import Stage, TimeControl
@@ -74,7 +72,7 @@ def _stage_field(stage: Stage, is_final: bool) -> str:
     return f"{stage.moves}/{stage.base_seconds}{increment}"
 
 
-def _side_value(stages: Tuple[Stage, ...]) -> str:
+def _side_value(stages: tuple[Stage, ...]) -> str:
     """Render one side's stages as a colon-separated TimeControl value."""
     last = len(stages) - 1
     return ":".join(
@@ -109,7 +107,7 @@ def pgn_time_control_tag(time_control: TimeControl) -> str:
     )
 
 
-def pgn_time_control_headers(stored_value: Optional[str]) -> Dict[str, str]:
+def pgn_time_control_headers(stored_value: str | None) -> dict[str, str]:
     """Expand a stored control value into the PGN header pairs to emit.
 
     A symmetric value passes through as ``[TimeControl]``. A time-odds value is
@@ -144,8 +142,8 @@ def pgn_time_control_headers(stored_value: Optional[str]) -> Dict[str, str]:
 def annotate_node_times(
     node: chess.pgn.GameNode,
     *,
-    clock_seconds: Optional[int] = None,
-    duration_ms: Optional[int] = None,
+    clock_seconds: int | None = None,
+    duration_ms: int | None = None,
 ) -> None:
     """Attach ``[%clk]`` and ``[%emt]`` commands to a move's comment.
 

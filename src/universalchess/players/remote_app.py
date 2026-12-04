@@ -11,7 +11,6 @@
 # See LICENSE.md for details.
 
 import threading
-from typing import Optional
 
 import chess
 
@@ -39,9 +38,9 @@ class RemoteAppPlayer(Player):
     one and the GameManager asks the user to pick the piece the app shows.
     """
 
-    def __init__(self, config: Optional[PlayerConfig] = None):
+    def __init__(self, config: PlayerConfig | None = None):
         super().__init__(config or PlayerConfig(name="App"))
-        self._pending_move: Optional[chess.Move] = None
+        self._pending_move: chess.Move | None = None
         # indicate_move runs on the Bluetooth thread, move and piece events on
         # the game threads.
         self._lock = threading.Lock()
@@ -52,7 +51,7 @@ class RemoteAppPlayer(Player):
         return PlayerType.REMOTE
 
     @property
-    def pending_move(self) -> Optional[chess.Move]:
+    def pending_move(self) -> chess.Move | None:
         """The move the app lit for this ply, or None before it has lit one."""
         return self._pending_move
 

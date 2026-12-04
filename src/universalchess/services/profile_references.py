@@ -25,9 +25,9 @@ without a config file on disk.
 """
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
 from universalchess.services.centaur_engine_proxy.config import (
@@ -58,7 +58,7 @@ ReadSetting = Callable[[str, str, str], str]
 WriteSetting = Callable[[str, str, Any], bool]
 # Resolves ``(engine, profile) -> {uci_option: value}`` for sites that cache the
 # profile's resolved options alongside the reference.
-ResolveOptions = Callable[[str, str], Dict[str, Any]]
+ResolveOptions = Callable[[str, str], dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -84,13 +84,13 @@ class ReferenceSite:
     section: str
     engine_key: str
     profile_key: str
-    options_key: Optional[str] = None
+    options_key: str | None = None
 
 
 # Every place a profile name is stored. Player slots keep the engine and its
 # strength in the same section; the Centaur card mirrors that shape and adds the
 # resolved-options cache the proxy actually launches with.
-REFERENCE_SITES: Tuple[ReferenceSite, ...] = (
+REFERENCE_SITES: tuple[ReferenceSite, ...] = (
     ReferenceSite(section=PLAYER1_SECTION, engine_key="engine", profile_key="elo"),
     ReferenceSite(section=PLAYER2_SECTION, engine_key="engine", profile_key="elo"),
     ReferenceSite(
@@ -114,7 +114,7 @@ class ProfileReference:
     site: ReferenceSite
     engine: str
     profile: str
-    repointed_to: Optional[str] = None
+    repointed_to: str | None = None
 
     @property
     def description(self) -> str:
@@ -149,8 +149,8 @@ def find_references(
     engine: str,
     profile: str,
     *,
-    read_setting: Optional[ReadSetting] = None,
-) -> List[ProfileReference]:
+    read_setting: ReadSetting | None = None,
+) -> list[ProfileReference]:
     """Return every stored reference to ``(engine, profile)``.
 
     Args:
@@ -168,7 +168,7 @@ def find_references(
     read = read_setting or _default_read()
     if not engine or not profile:
         return []
-    found: List[ProfileReference] = []
+    found: list[ProfileReference] = []
     for site in REFERENCE_SITES:
         stored_engine = read(site.section, site.engine_key, "").strip()
         if stored_engine != engine:
@@ -183,9 +183,9 @@ def _repoint(
     references: Iterable[ProfileReference],
     target: str,
     *,
-    write_setting: Optional[WriteSetting] = None,
-    resolve_options: Optional[ResolveOptions] = None,
-) -> List[ProfileReference]:
+    write_setting: WriteSetting | None = None,
+    resolve_options: ResolveOptions | None = None,
+) -> list[ProfileReference]:
     """Write ``target`` over each reference, refreshing option caches.
 
     A site with an ``options_key`` only has its cache rewritten when a resolver
@@ -194,7 +194,7 @@ def _repoint(
     defaults" and would silently change how the proxy plays.
     """
     write = write_setting or _default_write()
-    changed: List[ProfileReference] = []
+    changed: list[ProfileReference] = []
     for reference in references:
         site = reference.site
         write(site.section, site.profile_key, target)
@@ -220,10 +220,10 @@ def repair_dangling(
     existing_profiles: Sequence[str],
     *,
     fallback: str = SEEDED_DEFAULT_PROFILE,
-    read_setting: Optional[ReadSetting] = None,
-    write_setting: Optional[WriteSetting] = None,
-    resolve_options: Optional[ResolveOptions] = None,
-) -> List[ProfileReference]:
+    read_setting: ReadSetting | None = None,
+    write_setting: WriteSetting | None = None,
+    resolve_options: ResolveOptions | None = None,
+) -> list[ProfileReference]:
     """Repoint references to ``engine`` profiles that no longer exist.
 
     Uniform across delete and re-seed: rather than assuming which profile a
@@ -251,7 +251,7 @@ def repair_dangling(
     if not engine:
         return []
     existing = {name.strip().casefold() for name in existing_profiles}
-    dangling: List[ProfileReference] = []
+    dangling: list[ProfileReference] = []
     for site in REFERENCE_SITES:
         stored_engine = read(site.section, site.engine_key, "").strip()
         if stored_engine != engine:

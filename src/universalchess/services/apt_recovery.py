@@ -35,8 +35,8 @@ an interrupted transaction does not block queries, only mutations.
 """
 
 import subprocess  # nosec B404  # subprocess use is intentional; every call runs a fixed dpkg/apt argv list (or an injected run callable), never user input
+from collections.abc import Callable
 from enum import Enum
-from typing import Callable, Optional
 
 try:
     from universalchess.board.logging import log
@@ -89,7 +89,7 @@ class RecoveryOutcome(Enum):
     FAILED = "failed"
 
 
-def _own_package_state(run: Callable[..., subprocess.CompletedProcess]) -> Optional[str]:
+def _own_package_state(run: Callable[..., subprocess.CompletedProcess]) -> str | None:
     """Return the dpkg state word for :data:`OWN_PACKAGE`, or None if unknown.
 
     Reads the third field of dpkg's ``${Status}`` (e.g. "installed",
@@ -209,7 +209,7 @@ def _run_guarded_repair(
 
 def recover_interrupted_dpkg(
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
-    launch_detached: Optional[Callable[..., bool]] = None,
+    launch_detached: Callable[..., bool] | None = None,
 ) -> RecoveryOutcome:
     """Finish any interrupted dpkg transaction before the caller runs apt.
 
@@ -242,7 +242,7 @@ def recover_interrupted_dpkg(
 
 def attempt_fix_broken(
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
-    launch_detached: Optional[Callable[..., bool]] = None,
+    launch_detached: Callable[..., bool] | None = None,
 ) -> RecoveryOutcome:
     """Correct broken/unmet dependencies via ``apt-get install -f`` before a retry.
 

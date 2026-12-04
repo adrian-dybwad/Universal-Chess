@@ -21,7 +21,6 @@
 
 import pathlib
 import random
-from typing import List, Optional
 
 import chess
 import chess.engine
@@ -60,8 +59,8 @@ class PolicyEnginePlayer(EnginePlayer):
 
     def __init__(
         self,
-        config: Optional[EnginePlayerConfig] = None,
-        spec: Optional[DerivedEngineSpec] = None,
+        config: EnginePlayerConfig | None = None,
+        spec: DerivedEngineSpec | None = None,
     ) -> None:
         """Create the player for a derived-engine spec.
 
@@ -93,7 +92,7 @@ class PolicyEnginePlayer(EnginePlayer):
             )
             self._engine_config.ponder = False
 
-    def _resolve_engine_path(self) -> Optional[pathlib.Path]:
+    def _resolve_engine_path(self) -> pathlib.Path | None:
         """Resolve to the shared Stockfish binary (not the derived-engine shim).
 
         Acquiring Stockfish's path means the registry hands back the same pooled,
@@ -119,7 +118,7 @@ class PolicyEnginePlayer(EnginePlayer):
             "[PolicyEnginePlayer] Skipping engine configure; policy options applied in-process"
         )
 
-    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> Optional[chess.Move]:
+    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> chess.Move | None:
         """Choose a move via multi-PV analyse + the engine's selection policy.
 
         Returns None with no legal moves, and plays a forced single move without
@@ -141,7 +140,7 @@ class PolicyEnginePlayer(EnginePlayer):
             multipv=len(legal),
         )
 
-        candidates: List[Candidate] = []
+        candidates: list[Candidate] = []
         for info in infos:
             principal_variation = info.get("pv")
             score = info.get("score")

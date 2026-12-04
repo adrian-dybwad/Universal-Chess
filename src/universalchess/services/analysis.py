@@ -13,8 +13,9 @@ This follows the pattern:
 import queue
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Optional
 
 import chess
 import chess.engine
@@ -42,9 +43,9 @@ MATE_SCORE_CP = 10000
 
 
 def annotate_positions_with_analysis(
-    positions: List[dict],
+    positions: list[dict],
     lookup: Callable[[str], Optional["PositionAnalysis"]],
-) -> List[dict]:
+) -> list[dict]:
     """Attach ``eval`` and ``best_move`` to each per-ply position entry.
 
     Pure: ``lookup`` supplies the analysis for a FEN, so the same function
@@ -90,9 +91,9 @@ class PositionAnalysis:
     """
 
     fen: str
-    score_cp: Optional[int]
-    mate_in: Optional[int]
-    best_move: Optional[str]
+    score_cp: int | None
+    mate_in: int | None
+    best_move: str | None
 
     @property
     def eval_score_cp(self) -> int:
@@ -111,10 +112,10 @@ class PositionAnalysis:
 
 
 def position_analysis_from_stored(
-    fen: Optional[str],
-    eval_cp: Optional[int],
-    best_move: Optional[str],
-) -> Optional[PositionAnalysis]:
+    fen: str | None,
+    eval_cp: int | None,
+    best_move: str | None,
+) -> PositionAnalysis | None:
     """Rebuild a PositionAnalysis from the integers stored on a move row.
 
     NULL eval_cp means the ply was never analysed. The +/-MATE_SCORE_CP
@@ -170,14 +171,14 @@ class AnalysisService:
         # writes while consumers (hint, web request handlers) read.
         self._position_results: OrderedDict[str, PositionAnalysis] = OrderedDict()
         self._results_lock = threading.Lock()
-        self._position_listeners: List[Callable[[PositionAnalysis], None]] = []
+        self._position_listeners: list[Callable[[PositionAnalysis], None]] = []
 
         # Analysis engine handle from registry
-        self._engine_handle: Optional[EngineHandle] = None
+        self._engine_handle: EngineHandle | None = None
 
         # Analysis queue and worker
         self._analysis_queue: queue.Queue = queue.Queue(maxsize=50)
-        self._worker_thread: Optional[threading.Thread] = None
+        self._worker_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
         # Reset generation - incremented on reset to discard stale results
@@ -516,7 +517,7 @@ class AnalysisService:
     # Per-position results
     # -------------------------------------------------------------------------
 
-    def get_position_analysis(self, fen: str) -> Optional[PositionAnalysis]:
+    def get_position_analysis(self, fen: str) -> PositionAnalysis | None:
         """Return the recorded analysis for ``fen``, or None if not analysed.
 
         Absence is reported as None rather than a zero-valued result: a
@@ -564,7 +565,7 @@ class AnalysisService:
                 while len(self._position_results) > self.MAX_POSITION_RESULTS:
                     self._position_results.popitem(last=False)
 
-    def _build_position_analysis(self, fen: str, analysis_info: dict) -> Optional[PositionAnalysis]:
+    def _build_position_analysis(self, fen: str, analysis_info: dict) -> PositionAnalysis | None:
         """Convert a python-chess InfoDict into a PositionAnalysis.
 
         Scores are read through ``PovScore.white()`` rather than by slicing the
@@ -592,7 +593,7 @@ class AnalysisService:
             best_move=best_move,
         )
 
-    def _record_position_analysis(self, result: Optional[PositionAnalysis]) -> None:
+    def _record_position_analysis(self, result: PositionAnalysis | None) -> None:
         """Cache a completed result by FEN and notify listeners.
 
         Listener exceptions are contained: an analysis result feeds several
@@ -620,8 +621,8 @@ class AnalysisService:
         self,
         analysis_info: dict,
         add_to_history: bool,
-        mover_white: Optional[bool] = None,
-        fen: Optional[str] = None,
+        mover_white: bool | None = None,
+        fen: str | None = None,
     ) -> None:
         """Update AnalysisState from an engine analysis result.
 
@@ -655,7 +656,7 @@ class AnalysisService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[AnalysisService] = None
+_instance: AnalysisService | None = None
 
 
 def get_analysis_service() -> AnalysisService:

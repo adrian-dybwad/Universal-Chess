@@ -30,7 +30,8 @@ import logging
 import os
 import threading
 import time
-from typing import Callable, List, Optional, Protocol, Tuple
+from collections.abc import Callable
+from typing import Protocol
 
 from universalchess.services.centaur_serial.command_decoder import (
     LedCommand,
@@ -86,9 +87,9 @@ def pump_commands(
     should_stop: Callable[[], bool],
     *,
     sleep_fn: Callable[[float], None] = time.sleep,
-    led_decoder: Optional[LedCommandDecoder] = None,
-    on_led: Optional[LedCallback] = None,
-    release_event: Optional[threading.Event] = None,
+    led_decoder: LedCommandDecoder | None = None,
+    on_led: LedCallback | None = None,
+    release_event: threading.Event | None = None,
 ) -> None:
     """Forward the app -> board direction verbatim until stopped.
 
@@ -164,12 +165,12 @@ def pump_events(
     should_stop: Callable[[], bool],
     *,
     decoder: EventDecoder,
-    detector: Optional[HoldToExitDetector] = None,
+    detector: HoldToExitDetector | None = None,
     clock_fn: Callable[[], float] = time.monotonic,
-    on_event: Optional[EventCallback] = None,
-    on_exit: Optional[Callable[[], None]] = None,
+    on_event: EventCallback | None = None,
+    on_exit: Callable[[], None] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
-    release_event: Optional[threading.Event] = None,
+    release_event: threading.Event | None = None,
     release_timeout_seconds: float = SERIAL_HOLD_TIMEOUT_SECONDS,
 ) -> None:
     """Forward the board -> app direction verbatim, decoding events on the side.
@@ -249,7 +250,7 @@ def _safe_call(fn: Callable, *args) -> None:
         log.error("[SerialTap] relay callback error: %s", exc)
 
 
-def _default_run_cmd(cmd: List[str]) -> None:
+def _default_run_cmd(cmd: list[str]) -> None:
     """Run a privileged device-node step through the pinned serial-admin helper.
 
     The port swap needs root (stty/mv/ln on /dev). Call sites pass the bare
@@ -295,7 +296,7 @@ def heal_swapped_serial_node(
     device: str,
     *,
     exists_fn: Callable[[str], bool] = os.path.exists,
-    run_cmd: Callable[[List[str]], None] = _default_run_cmd,
+    run_cmd: Callable[[list[str]], None] = _default_run_cmd,
 ) -> bool:
     """Move a real serial node back if the tap left it swapped aside.
 
@@ -342,8 +343,8 @@ class SerialTap:
     def __init__(
         self,
         *,
-        run_cmd: Callable[[List[str]], None] = _default_run_cmd,
-        openpty_fn: Callable[[], Tuple[int, int]] = os.openpty,
+        run_cmd: Callable[[list[str]], None] = _default_run_cmd,
+        openpty_fn: Callable[[], tuple[int, int]] = os.openpty,
         ttyname_fn: Callable[[int], str] = os.ttyname,
         configure_pty_fn: Callable[[int, int], None] = _default_configure_pty,
         serial_open_fn: Callable[[str, int], SerialLike] = _default_serial_open,
@@ -361,16 +362,16 @@ class SerialTap:
         self._exists_fn = exists_fn
         self._islink_fn = islink_fn
 
-        self._master_fd: Optional[int] = None
-        self._slave_fd: Optional[int] = None
-        self._serial: Optional[SerialLike] = None
+        self._master_fd: int | None = None
+        self._slave_fd: int | None = None
+        self._serial: SerialLike | None = None
 
     @property
-    def master_fd(self) -> Optional[int]:
+    def master_fd(self) -> int | None:
         return self._master_fd
 
     @property
-    def serial(self) -> Optional[SerialLike]:
+    def serial(self) -> SerialLike | None:
         return self._serial
 
     def setup(self) -> None:
@@ -452,7 +453,7 @@ class SerialTap:
                 self._run_node_cmd(["rm", "-f", self._device])
             self._run_node_cmd(["mv", self._real, self._device])
 
-    def _run_node_cmd(self, cmd: List[str]) -> None:
+    def _run_node_cmd(self, cmd: list[str]) -> None:
         """Run a device-node command during restore, logging any failure.
 
         Restore must be best-effort but complete: one failed step must not abort
@@ -491,13 +492,13 @@ class ThreadedSerialTap:
         self,
         tap: SerialTap,
         *,
-        on_event: Optional[EventCallback] = None,
-        on_led: Optional[LedCallback] = None,
-        stop_centaur_fn: Optional[Callable[[], None]] = None,
+        on_event: EventCallback | None = None,
+        on_led: LedCallback | None = None,
+        stop_centaur_fn: Callable[[], None] | None = None,
         exit_button: str = "BACK",
         hold_seconds: float = 1.0,
         clock_fn: Callable[[], float] = time.monotonic,
-        release_event: Optional[threading.Event] = None,
+        release_event: threading.Event | None = None,
         release_timeout_seconds: float = SERIAL_HOLD_TIMEOUT_SECONDS,
     ) -> None:
         self._tap = tap
@@ -510,7 +511,7 @@ class ThreadedSerialTap:
         self._release_event = release_event
         self._release_timeout_seconds = release_timeout_seconds
         self._stop = threading.Event()
-        self._threads: List[threading.Thread] = []
+        self._threads: list[threading.Thread] = []
 
     def start(self) -> None:
         """Swap the port and start the two relay pumps (no-op if already running)."""

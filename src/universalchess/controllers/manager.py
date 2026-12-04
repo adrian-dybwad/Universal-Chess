@@ -4,7 +4,8 @@ Manages switching between LocalController and RemoteController.
 Only one controller is active at a time.
 """
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 try:
     from universalchess.board.logging import log
@@ -36,26 +37,26 @@ class ControllerManager:
 
         """
         self._game_manager = game_manager
-        self._local: Optional[LocalController] = None
-        self._remote: Optional[RemoteController] = None
-        self._protocol_detected_listener: Optional[Callable[[str], None]] = None
-        self._active: Optional[GameController] = None
+        self._local: LocalController | None = None
+        self._remote: RemoteController | None = None
+        self._protocol_detected_listener: Callable[[str], None] | None = None
+        self._active: GameController | None = None
 
         # Callback when controller changes
-        self._on_controller_change: Optional[Callable] = None
+        self._on_controller_change: Callable | None = None
 
     @property
-    def local_controller(self) -> Optional[LocalController]:
+    def local_controller(self) -> LocalController | None:
         """Get the local controller."""
         return self._local
 
     @property
-    def remote_controller(self) -> Optional[RemoteController]:
+    def remote_controller(self) -> RemoteController | None:
         """Get the remote controller."""
         return self._remote
 
     @property
-    def active_controller(self) -> Optional[GameController]:
+    def active_controller(self) -> GameController | None:
         """Get the currently active controller."""
         return self._active
 
@@ -119,8 +120,8 @@ class ControllerManager:
 
     def create_remote_controller(
         self,
-        send_callback: Optional[Callable] = None,
-        protocol_detected_callback: Optional[Callable[[str], None]] = None,
+        send_callback: Callable | None = None,
+        protocol_detected_callback: Callable[[str], None] | None = None,
     ) -> RemoteController:
         """Create and return the remote controller.
 

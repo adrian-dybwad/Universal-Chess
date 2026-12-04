@@ -21,7 +21,8 @@ room in the board area below the status bar. The header label is still tracked
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from .framework.widget import Widget
 from .paged_text import NavigationHint, PagedTextWidget, ignore_updates

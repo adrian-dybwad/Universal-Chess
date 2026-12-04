@@ -25,8 +25,8 @@ Assumptions / pitfalls guarded here:
 import os
 import socket
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 # psutil.cpu_percent(interval=None) returns 0.0 until it has two samples to
 # compare. A single About-screen / API call must produce a real number, so the
@@ -69,11 +69,11 @@ class SystemInfo:
 
     hostname: str
     cpu_percent: float
-    cpu_temperature_celsius: Optional[float]
+    cpu_temperature_celsius: float | None
     memory: MemorySnapshot
     disk: DiskSnapshot
     uptime_seconds: float
-    load_average_1m: Optional[float]
+    load_average_1m: float | None
 
     def to_dict(self) -> dict:
         """Flat, JSON-serializable contract consumed by the web client.
@@ -107,11 +107,11 @@ class SystemInfoSource:
 
     hostname: Callable[[], str]
     cpu_percent: Callable[[], float]
-    cpu_temperature_celsius: Callable[[], Optional[float]]
+    cpu_temperature_celsius: Callable[[], float | None]
     memory: Callable[[], MemorySnapshot]
     disk: Callable[[], DiskSnapshot]
     uptime_seconds: Callable[[], float]
-    load_average_1m: Callable[[], Optional[float]]
+    load_average_1m: Callable[[], float | None]
 
 
 def collect_system_info(source: SystemInfoSource) -> SystemInfo:
@@ -140,7 +140,7 @@ def default_source(root_path: str = "/") -> SystemInfoSource:
     """
     import psutil
 
-    def read_cpu_temperature_celsius() -> Optional[float]:
+    def read_cpu_temperature_celsius() -> float | None:
         # psutil.sensors_temperatures() is missing on some platforms (macOS,
         # Windows) and returns an empty/uninteresting dict on others. Treat any
         # of those as "no sensor" -> None.
@@ -149,7 +149,7 @@ def default_source(root_path: str = "/") -> SystemInfoSource:
             return None
         return select_cpu_temperature_celsius(read_sensors())
 
-    def read_load_average_1m() -> Optional[float]:
+    def read_load_average_1m() -> float | None:
         # os.getloadavg() is unavailable on some platforms; absence -> None.
         getloadavg = getattr(os, "getloadavg", None)
         if getloadavg is None:
@@ -185,7 +185,7 @@ def get_system_info(root_path: str = "/") -> SystemInfo:
     return collect_system_info(default_source(root_path))
 
 
-def select_cpu_temperature_celsius(sensors: dict) -> Optional[float]:
+def select_cpu_temperature_celsius(sensors: dict) -> float | None:
     """The CPU temperature from psutil's ``{label: [readings]}`` sensor map.
 
     Prefers the Raspberry Pi SoC sensor (``cpu_thermal``), then ``coretemp``,
@@ -218,14 +218,14 @@ def _flatten(sensors: dict) -> list:
 # ---------------------------------------------------------------------------
 
 
-def format_temperature_celsius(celsius: Optional[float]) -> str:
+def format_temperature_celsius(celsius: float | None) -> str:
     """Whole-degree temperature (e.g. "48 C"), or an em dash when unknown."""
     if celsius is None:
         return _EM_DASH
     return f"{round(celsius)}{_DEGREE}C"
 
 
-def format_percent(value: Optional[float]) -> str:
+def format_percent(value: float | None) -> str:
     """Whole-number percentage (e.g. "38%"), or an em dash when unknown."""
     if value is None:
         return _EM_DASH

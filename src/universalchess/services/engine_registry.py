@@ -18,8 +18,8 @@ import pathlib
 import re
 import shutil
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
 
 import chess
 import chess.engine
@@ -97,7 +97,7 @@ class EngineLoadError(Exception):
         message: str,
         *,
         reason_code: str = LOAD_FAILURE_UNKNOWN,
-        detail: Optional[str] = None,
+        detail: str | None = None,
     ):
         super().__init__(message)
         self.reason_code = reason_code
@@ -133,7 +133,7 @@ def describe_load_failure(exc: BaseException) -> str:
     return f"{name} {symbol}" if symbol else name
 
 
-def sanitize_reason_code(reason_code: Optional[str]) -> str:
+def sanitize_reason_code(reason_code: str | None) -> str:
     """Reduce ``reason_code`` to a member of :data:`LOAD_FAILURE_REASONS`.
 
     Pure. The reason travels from an exception attribute, through a persisted
@@ -149,7 +149,7 @@ def sanitize_reason_code(reason_code: Optional[str]) -> str:
     return LOAD_FAILURE_UNKNOWN
 
 
-def sanitize_detail(detail: Optional[str]) -> Optional[str]:
+def sanitize_detail(detail: str | None) -> str | None:
     """Return ``detail`` if it is a publishable token, otherwise None.
 
     Pure. Companion to :func:`sanitize_reason_code` for the free-form half of a
@@ -188,8 +188,8 @@ class EngineHandle:
     shared: bool = True
 
     def _supported_options(
-        self, options: Dict[str, str], *, apply_shared: bool = False
-    ) -> Dict[str, str]:
+        self, options: dict[str, str], *, apply_shared: bool = False
+    ) -> dict[str, str]:
         """Keep only options this engine advertised in its UCI handshake.
 
         python-chess raises ``EngineError`` for any option a UCI engine did not
@@ -229,7 +229,7 @@ class EngineHandle:
         # raw shared value makes python-chess reject configure.
         return engine_defaults.clamp_spins_to_advertised(supported, advertised)
 
-    def full_strength_options(self) -> Dict[str, object]:
+    def full_strength_options(self) -> dict[str, object]:
         """Return the options that clear any playing-strength limit on this engine.
 
         A pooled engine is shared by every consumer of the same binary, and a
@@ -250,7 +250,7 @@ class EngineHandle:
         is also what keeps this safe to call unconditionally.
         """
         advertised = self.engine.options
-        options: Dict[str, object] = {}
+        options: dict[str, object] = {}
 
         limit_strength = advertised.get("UCI_LimitStrength")
         if limit_strength is not None:
@@ -263,7 +263,7 @@ class EngineHandle:
 
         return options
 
-    def configure(self, options: Dict[str, str]) -> None:
+    def configure(self, options: dict[str, str]) -> None:
         """Configure UCI options (serialized).
 
         Options the engine did not advertise are ignored (see
@@ -284,8 +284,8 @@ class EngineHandle:
         self,
         board: chess.Board,
         limit: chess.engine.Limit,
-        options: Optional[Dict[str, str]] = None,
-        root_moves: Optional[List[chess.Move]] = None,
+        options: dict[str, str] | None = None,
+        root_moves: list[chess.Move] | None = None,
         ponder: bool = False,
         game: object = None,
     ) -> chess.engine.PlayResult:
@@ -320,8 +320,8 @@ class EngineHandle:
         self,
         board: chess.Board,
         limit: chess.engine.Limit,
-        multipv: Optional[int] = None,
-        options: Optional[Dict[str, object]] = None,
+        multipv: int | None = None,
+        options: dict[str, object] | None = None,
     ):
         """Analyze position (serialized).
 
@@ -365,16 +365,16 @@ class EngineRegistry:
         registry.release(handle)
     """
 
-    _instance: Optional[EngineRegistry] = None
+    _instance: EngineRegistry | None = None
     _instance_lock = threading.Lock()
 
     def __init__(self):
-        self._engines: Dict[str, EngineHandle] = {}
-        self._loading: Dict[str, threading.Event] = {}  # Tracks engines currently being loaded
+        self._engines: dict[str, EngineHandle] = {}
+        self._loading: dict[str, threading.Event] = {}  # Tracks engines currently being loaded
         # Dedicated (non-shared) handles are not pooled by path, so they are
         # tracked separately purely so shutdown() can quit any that a consumer
         # failed to release (e.g. an abrupt exit mid-game).
-        self._dedicated: List[EngineHandle] = []
+        self._dedicated: list[EngineHandle] = []
         self._lock = threading.Lock()
 
     @classmethod
@@ -461,8 +461,8 @@ class EngineRegistry:
         return normalized
 
     def acquire(
-        self, engine_path: str, on_ready: Optional[Callable[[EngineHandle], None]] = None
-    ) -> Optional[EngineHandle]:
+        self, engine_path: str, on_ready: Callable[[EngineHandle], None] | None = None
+    ) -> EngineHandle | None:
         """Acquire a handle to an engine, loading it if necessary.
 
         Thin wrapper over :meth:`acquire_or_raise` preserving the None-on-failure
@@ -484,7 +484,7 @@ class EngineRegistry:
             return None
 
     def acquire_or_raise(
-        self, engine_path: str, on_ready: Optional[Callable[[EngineHandle], None]] = None
+        self, engine_path: str, on_ready: Callable[[EngineHandle], None] | None = None
     ) -> EngineHandle:
         """Acquire a handle to an engine, raising with the reason on failure.
 
@@ -507,8 +507,8 @@ class EngineRegistry:
 
         """
         resolved = self._canonicalize_path(engine_path)
-        wait_event: Optional[threading.Event] = None
-        dead_engine: Optional[chess.engine.SimpleEngine] = None
+        wait_event: threading.Event | None = None
+        dead_engine: chess.engine.SimpleEngine | None = None
 
         with self._lock:
             # Check if already loaded. A cached handle is only reused when its
@@ -585,8 +585,8 @@ class EngineRegistry:
 
         # We're responsible for loading
         log.info(f"[EngineRegistry] Loading engine: {resolved}")
-        handle: Optional[EngineHandle] = None
-        load_error: Optional[EngineLoadError] = None
+        handle: EngineHandle | None = None
+        load_error: EngineLoadError | None = None
         try:
             engine = chess.engine.SimpleEngine.popen_uci(resolved, timeout=None)
             handle = EngineHandle(path=resolved, engine=engine, ref_count=1)
@@ -618,7 +618,7 @@ class EngineRegistry:
         self,
         engine_path: str,
         on_ready: Callable[[EngineHandle], None],
-        on_error: Optional[Callable[[Exception], None]] = None,
+        on_error: Callable[[Exception], None] | None = None,
     ) -> None:
         """Acquire engine handle asynchronously in a background thread.
 
@@ -630,7 +630,7 @@ class EngineRegistry:
         """
 
         def _load():
-            handle: Optional[EngineHandle] = None
+            handle: EngineHandle | None = None
             try:
                 handle = self.acquire(engine_path)
                 if handle:
@@ -656,7 +656,7 @@ class EngineRegistry:
         )
         thread.start()
 
-    def acquire_dedicated(self, engine_path: str) -> Optional[EngineHandle]:
+    def acquire_dedicated(self, engine_path: str) -> EngineHandle | None:
         """Acquire a private engine instance not shared with other consumers.
 
         Unlike :meth:`acquire`, this always spawns a fresh engine process and does
@@ -808,7 +808,7 @@ class EngineRegistry:
             self._dedicated.clear()
         log.info("[EngineRegistry] All engines shut down")
 
-    def get_loaded_engines(self) -> Dict[str, int]:
+    def get_loaded_engines(self) -> dict[str, int]:
         """Get dict of loaded engine paths -> ref counts (for debugging)."""
         with self._lock:
             return {path: handle.ref_count for path, handle in self._engines.items()}

@@ -6,8 +6,6 @@ the exact protocol bytes, frames split across reads must still decode, and
 unrelated or corrupt traffic must never fabricate a bogus LED command.
 """
 
-from typing import List
-
 from universalchess.services.centaur_serial.command_decoder import (
     LedCommand,
     LedCommandDecoder,
@@ -27,7 +25,7 @@ def _frame(frame_type: int, payload: bytes, addr1: int = 0x3E, addr2: int = 0x5E
     return body + bytes((checksum(body),))
 
 
-def _led_set(intensity: int, squares: List[int], speed: int = 3, repeat: int = 0) -> bytes:
+def _led_set(intensity: int, squares: list[int], speed: int = 3, repeat: int = 0) -> bytes:
     """A LED "set" frame: sub-command 0x05 then speed, repeat, intensity, squares."""
     return _frame(0xB0, bytes((0x05, speed, repeat, intensity, *squares)))
 

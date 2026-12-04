@@ -13,7 +13,6 @@ of the command-line flags and the hardware can be asserted.
 """
 
 from dataclasses import dataclass
-from typing import Optional
 
 #: The board has no Bluetooth controller, so nothing Bluetooth can run.
 NO_CONTROLLER = "no Bluetooth controller"
@@ -38,8 +37,8 @@ class BluetoothPlan:
     #: whenever there is an adapter -- including with both transports turned off,
     #: which leaves a later subsystem an alias to brand itself with.
     resolve_adapter_alias: bool
-    ble_skipped_because: Optional[str] = None
-    rfcomm_skipped_because: Optional[str] = None
+    ble_skipped_because: str | None = None
+    rfcomm_skipped_because: str | None = None
 
 
 def plan_bluetooth(

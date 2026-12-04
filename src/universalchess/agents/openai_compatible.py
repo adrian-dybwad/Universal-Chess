@@ -24,15 +24,13 @@ so vendors that speak the protocol subclass it and only provide the base URL via
 :meth:`OpenAICompatibleAgent.chat_base_url`.
 """
 
-from typing import List, Tuple
-
 from universalchess.agents.base import Agent, AgentConfig, AgentError
 
 # Substrings that mark an OpenAI-compatible model id as non-chat (audio, images,
 # embeddings, etc.). Used to keep the model dropdown focused on models usable for
 # a text completion. Applies to any OpenAI-compatible listing (OpenAI and custom
 # endpoints); Anthropic does not use this (its listed models are all chat).
-NON_CHAT_MODEL_KEYWORDS: Tuple[str, ...] = (
+NON_CHAT_MODEL_KEYWORDS: tuple[str, ...] = (
     "embedding",
     "embed",
     "whisper",
@@ -100,11 +98,11 @@ class OpenAICompatibleAgent(Agent):
             raise AgentError("Empty OpenAI response")
         return text
 
-    def build_models_request(self, config: AgentConfig) -> Tuple[str, dict]:
+    def build_models_request(self, config: AgentConfig) -> tuple[str, dict]:
         headers = {"Authorization": f"Bearer {config.api_key}"}
         return f"{self.chat_base_url(config)}/models", headers
 
-    def filter_models(self, model_ids: List[str]) -> List[str]:
+    def filter_models(self, model_ids: list[str]) -> list[str]:
         """Drop non-chat model ids; keep the unfiltered list if all would drop.
 
         Emptying the dropdown is worse than showing a few unusual ids, so a custom

@@ -6,7 +6,6 @@ Provides:
 """
 
 import subprocess  # nosec B404 - fixed, trusted argv lists (rfkill/hciconfig/bt-admin); no shell, no user input
-from typing import Optional
 
 from PIL import Image, ImageDraw
 
@@ -32,7 +31,7 @@ ADVERTISED_NAMES = {
 
 
 def get_bluetooth_status(
-    device_name: Optional[str] = None, ble_manager=None, rfcomm_connected: bool = False
+    device_name: str | None = None, ble_manager=None, rfcomm_connected: bool = False
 ) -> dict:
     """Get current Bluetooth adapter status and information.
 

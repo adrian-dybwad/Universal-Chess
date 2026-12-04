@@ -24,7 +24,7 @@ back on.
 
 import subprocess  # nosec B404 - fixed argv to the pinned root helper, never shell=True
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 try:
     from universalchess.board.logging import log
@@ -42,7 +42,7 @@ _HELPER_TIMEOUT_SECONDS = 5
 _DESIRED_BY_SOURCE = {POWER_CHARGER: False, POWER_BATTERY: True}
 
 
-def desired_power_save(power_source: int) -> Optional[bool]:
+def desired_power_save(power_source: int) -> bool | None:
     """Power saving wanted for ``power_source``; None means leave the driver's setting."""
     return _DESIRED_BY_SOURCE.get(power_source)
 
@@ -89,7 +89,7 @@ class WifiPowerSaveController:
         self,
         state: SystemState,
         *,
-        read_power_save: Callable[[], Optional[bool]],
+        read_power_save: Callable[[], bool | None],
         apply_power_save: Callable[[bool], bool],
     ):
         self._state = state
@@ -97,7 +97,7 @@ class WifiPowerSaveController:
         self._apply_power_save = apply_power_save
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def reconcile(self) -> None:
         """Apply the wanted setting if the radio does not already have it.

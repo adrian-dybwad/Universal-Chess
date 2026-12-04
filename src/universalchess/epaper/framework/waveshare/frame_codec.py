@@ -18,7 +18,6 @@ Pixel conventions match the drivers that already ship:
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Tuple
 
 import numpy as np
 
@@ -59,7 +58,7 @@ def pack_bwry(
     black_white: Sequence[int],
     width: int,
     height: int,
-    red: Optional[Sequence[int]] = None,
+    red: Sequence[int] | None = None,
 ) -> list:
     """Pack a 1-bit black/white frame, and an optional red mask, into 2-bit BWRY.
 
@@ -124,10 +123,10 @@ class Gray4Frame:
     and dark gray are 0. ``gray_mask`` is 1 on the two gray levels.
     """
 
-    previous: Tuple[int, ...]
-    current: Tuple[int, ...]
-    mono: Tuple[int, ...]
-    gray_mask: Tuple[int, ...]
+    previous: tuple[int, ...]
+    current: tuple[int, ...]
+    mono: tuple[int, ...]
+    gray_mask: tuple[int, ...]
 
 
 def gray4_frame(image, width: int, height: int) -> Gray4Frame:
@@ -164,7 +163,7 @@ def gray4_frame_from_mono(black_white: Sequence[int]) -> Gray4Frame:
     return Gray4Frame(previous=mono, current=mono, mono=mono, gray_mask=(0x00,) * len(mono))
 
 
-def pack_gray4(image, width: int, height: int) -> Tuple[list, list]:
+def pack_gray4(image, width: int, height: int) -> tuple[list, list]:
     """Split an image into the two planes of the GDEW029I6FD 4-gray waveform.
 
     GxEPD2_4G ``writeImage_4G`` (2 bits per pixel) maps each pixel onto the

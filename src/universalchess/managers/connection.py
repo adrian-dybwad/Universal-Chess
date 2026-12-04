@@ -10,7 +10,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Optional
 
 from universalchess.board.logging import log
 
@@ -47,13 +47,13 @@ class ConnectionManager:
             return
 
         self._initialized = True
-        self._controller_manager: Optional[ControllerManager] = None
+        self._controller_manager: ControllerManager | None = None
         self._relay_manager = None
         self._relay_mode = False
 
         # Queue of (data_bytes, source) tuples for data received before handler is ready
         # source is 'millennium', 'pegasus', 'chessnut', or 'rfcomm'
-        self._pending_data: List[Tuple[bytes, str]] = []
+        self._pending_data: list[tuple[bytes, str]] = []
 
         log.info("[ConnectionManager] Initialized")
 

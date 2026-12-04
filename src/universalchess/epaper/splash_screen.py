@@ -5,7 +5,7 @@ and an updateable message at the bottom.
 """
 
 import threading
-from typing import Callable, Optional, Tuple
+from collections.abc import Callable
 
 from PIL import Image
 
@@ -22,7 +22,7 @@ except ImportError:
 
 
 # Module-level knight logo and mask, set by application at startup
-_knight_logo: Optional[Tuple[Image.Image, Image.Image]] = None
+_knight_logo: tuple[Image.Image, Image.Image] | None = None
 
 
 def set_knight_logo(logo: Image.Image, mask: Image.Image) -> None:
@@ -102,7 +102,7 @@ class SplashScreen(Widget):
         logo: Image.Image = None,
         logo_mask: Image.Image = None,
         show_battery: bool = False,
-        tagline: Optional[str] = None,
+        tagline: str | None = None,
         dismissible: bool = False,
     ):
         """Initialize splash screen widget.
@@ -383,7 +383,7 @@ def show_fullscreen_splash(
     message: str,
     timeout: float = 5.0,
     show_battery: bool = False,
-    tagline: Optional[str] = None,
+    tagline: str | None = None,
 ) -> bool:
     """Render a full-screen modal splash on the given panel manager.
 
@@ -439,7 +439,7 @@ def show_dismissible_splash(
     manager,
     message: str,
     timeout: float = SplashScreen.DISMISS_TIMEOUT_SECONDS,
-    bind_keys: Optional[Callable[[Optional[object]], None]] = None,
+    bind_keys: Callable[[object | None], None] | None = None,
 ) -> bool:
     """Overlay a splash, block until any key (or idle timeout), then remove it.
 

@@ -9,8 +9,7 @@ This module is responsible for:
 It is intentionally independent from GameManager so it can be tested in isolation.
 """
 
-from collections.abc import Sequence
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable, Sequence
 
 import chess
 
@@ -24,10 +23,10 @@ def compute_state_deltas(
     *,
     current_state: Sequence[int],
     expected_state: Sequence[int],
-) -> Tuple[List[int], List[int]]:
+) -> tuple[list[int], list[int]]:
     """Compute missing and extra squares from piece-presence states."""
-    missing_squares: List[int] = []
-    extra_squares: List[int] = []
+    missing_squares: list[int] = []
+    extra_squares: list[int] = []
 
     for i in range(len(expected_state)):
         if expected_state[i] == 1 and current_state[i] == 0:
@@ -41,8 +40,8 @@ def compute_state_deltas(
 def check_kings_in_center_from_state(
     *,
     chess_board: chess.Board,
-    missing_squares: List[int],
-    extra_squares: List[int],
+    missing_squares: list[int],
+    extra_squares: list[int],
 ) -> bool:
     """Detect kings-in-center gesture from state deltas.
 
@@ -67,7 +66,7 @@ def check_kings_in_center_from_state(
     return len(center_extras) >= 2
 
 
-def _square_to_row_col(square_idx: int) -> Tuple[int, int]:
+def _square_to_row_col(square_idx: int) -> tuple[int, int]:
     return (square_idx // BOARD_WIDTH), (square_idx % BOARD_WIDTH)
 
 
@@ -79,10 +78,10 @@ def _manhattan_distance(sq1: int, sq2: int) -> int:
 
 def choose_guidance_pair(
     *,
-    extra_squares: List[int],
-    missing_squares: List[int],
-    get_linear_sum_assignment_fn: Callable[[], Optional[Callable]],
-) -> Tuple[int, int]:
+    extra_squares: list[int],
+    missing_squares: list[int],
+    get_linear_sum_assignment_fn: Callable[[], Callable | None],
+) -> tuple[int, int]:
     """Choose a (from_square, to_square) guidance pair."""
     if len(extra_squares) == 1 and len(missing_squares) == 1:
         return extra_squares[0], missing_squares[0]
@@ -120,8 +119,8 @@ def provide_correction_guidance(
     chess_board: chess.Board,
     current_state: Sequence[int],
     expected_state: Sequence[int],
-    get_linear_sum_assignment_fn: Callable[[], Optional[Callable]],
-    on_kings_in_center: Optional[Callable[[], None]],
+    get_linear_sum_assignment_fn: Callable[[], Callable | None],
+    on_kings_in_center: Callable[[], None] | None,
     on_kings_in_center_detected: Callable[[], None],
 ) -> None:
     """Drive LED guidance for correcting misplaced pieces."""

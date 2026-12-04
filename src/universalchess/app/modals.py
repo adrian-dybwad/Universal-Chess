@@ -11,7 +11,7 @@ inside the board's key handler, where it could only be read by reading the
 handler. It is :attr:`Modals.by_priority` here, stated once.
 """
 
-from typing import Any, Tuple
+from typing import Any
 
 
 class Modal:
@@ -95,7 +95,7 @@ class Modals:
         self.pairing_confirm = Modal("pairing_confirm")
 
     @property
-    def by_priority(self) -> Tuple[Modal, ...]:
+    def by_priority(self) -> tuple[Modal, ...]:
         """The overlays, in the order a key is offered to them."""
         return (self.help_dialog, self.error_splash, self.keyboard, self.pairing_confirm)
 

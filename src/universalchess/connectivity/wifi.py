@@ -24,7 +24,6 @@ operation.
 import logging
 import re
 import subprocess  # nosec B404  # trusted, fixed-arg helper/nmcli/iwgetid calls below
-from typing import List, Optional, Tuple
 
 from universalchess.connectivity.radio import find_tool, parse_iw_link, parse_scan_output
 from universalchess.paths import WIFI_ADMIN
@@ -66,7 +65,7 @@ _AP_LIST_TIMEOUT_SECONDS = 30
 _TERSE_ESCAPE_RE = re.compile(r"\\(.)")
 
 
-def _admin_argv(verb: str, *args: str) -> List[str]:
+def _admin_argv(verb: str, *args: str) -> list[str]:
     """Argv for a privileged Wi-Fi operation through the pinned helper.
 
     ``sudo -n`` so a board missing the grant reports "a password is required"
@@ -76,7 +75,7 @@ def _admin_argv(verb: str, *args: str) -> List[str]:
     return ["sudo", "-n", WIFI_ADMIN, verb, *args]
 
 
-def _resolve_log(log: Optional[logging.Logger]) -> logging.Logger:
+def _resolve_log(log: logging.Logger | None) -> logging.Logger:
     return log if log is not None else _DEFAULT_LOG
 
 
@@ -85,7 +84,7 @@ def _unescape_terse(value: str) -> str:
     return _TERSE_ESCAPE_RE.sub(r"\1", value)
 
 
-def _resolve_visible_ssid(ssid: str, log: logging.Logger) -> Optional[str]:
+def _resolve_visible_ssid(ssid: str, log: logging.Logger) -> str | None:
     """Return ``ssid`` as reported by NetworkManager's AP list, or None if absent.
 
     The returned string originates from nmcli's output rather than from the
@@ -129,7 +128,7 @@ def _resolve_visible_ssid(ssid: str, log: logging.Logger) -> Optional[str]:
     return None
 
 
-def scan_networks(log: Optional[logging.Logger] = None) -> List[dict]:
+def scan_networks(log: logging.Logger | None = None) -> list[dict]:
     """Scan for nearby WiFi networks via the pinned helper's ``scan`` verb.
 
     Returns a list of ``{"ssid", "signal", "security"}`` dicts, de-duplicated by
@@ -138,7 +137,7 @@ def scan_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     skipped because they are not selectable.
     """
     log = _resolve_log(log)
-    networks: List[dict] = []
+    networks: list[dict] = []
     try:
         result = subprocess.run(  # noqa: S603  # nosec B603
             _admin_argv("scan"),
@@ -163,7 +162,7 @@ def scan_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     return networks
 
 
-def get_active_ssid(log: Optional[logging.Logger] = None) -> Optional[str]:
+def get_active_ssid(log: logging.Logger | None = None) -> str | None:
     """Return the SSID currently associated, or None if not connected.
 
     ``iwgetid`` is wireless-tools (Raspberry Pi OS). Armbian ships ``iw``
@@ -205,7 +204,7 @@ def get_active_ssid(log: Optional[logging.Logger] = None) -> Optional[str]:
     return parsed["ssid"] or None
 
 
-def list_saved_networks(log: Optional[logging.Logger] = None) -> List[dict]:
+def list_saved_networks(log: logging.Logger | None = None) -> list[dict]:
     """List saved NetworkManager WiFi profiles.
 
     Returns ``{"ssid", "active"}`` dicts where ``active`` marks the profile of the
@@ -214,7 +213,7 @@ def list_saved_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     """
     log = _resolve_log(log)
     active_ssid = get_active_ssid(log)
-    saved: List[dict] = []
+    saved: list[dict] = []
     try:
         listing = subprocess.run(  # nosec B603 B607
             ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"],  # noqa: S607
@@ -249,7 +248,7 @@ def list_saved_networks(log: Optional[logging.Logger] = None) -> List[dict]:
     return saved
 
 
-def remove_profiles(ssid: str, log: Optional[logging.Logger] = None) -> int:
+def remove_profiles(ssid: str, log: logging.Logger | None = None) -> int:
     """Delete saved NetworkManager profiles whose name matches ``ssid``.
 
     Returns the number of profiles deleted. Matching is by exact connection name
@@ -316,9 +315,9 @@ def _drop_stale_profiles(ssid: str, log: logging.Logger) -> None:
         log.debug("[WiFi] nmcli absent; no saved profile to drop for '%s'", ssid)
 
 
-def _list_saved_netplan(log: logging.Logger, active_ssid: Optional[str]) -> List[dict]:
+def _list_saved_netplan(log: logging.Logger, active_ssid: str | None) -> list[dict]:
     """List SSIDs from the netplan file the helper writes on Armbian."""
-    saved: List[dict] = []
+    saved: list[dict] = []
     try:
         result = subprocess.run(  # noqa: S603  # nosec B603
             _admin_argv("saved"),
@@ -356,7 +355,7 @@ def _forget_netplan_ssid(ssid: str, log: logging.Logger) -> bool:
     return proc.returncode == 0
 
 
-def forget_network(ssid: str, log: Optional[logging.Logger] = None) -> bool:
+def forget_network(ssid: str, log: logging.Logger | None = None) -> bool:
     """Forget a saved WiFi network. Returns True if a profile was removed."""
     log = _resolve_log(log)
     try:
@@ -366,8 +365,8 @@ def forget_network(ssid: str, log: Optional[logging.Logger] = None) -> bool:
 
 
 def connect_network(
-    ssid: str, password: Optional[str] = None, log: Optional[logging.Logger] = None
-) -> Tuple[bool, str]:
+    ssid: str, password: str | None = None, log: logging.Logger | None = None
+) -> tuple[bool, str]:
     """Connect to ``ssid``, returning ``(success, message)``.
 
     Raspberry Pi OS uses NetworkManager (``nmcli``). Armbian has no
@@ -464,7 +463,7 @@ def connect_network(
 
 def _connect_wpa2_psk_fallback(
     resolved_ssid: str, password: str, log: logging.Logger
-) -> Tuple[bool, str]:
+) -> tuple[bool, str]:
     """Retry a failed connect by forcing a WPA2-PSK profile, bypassing WPA3-SAE.
 
     See :func:`connect_network` for why this exists (brcmfmac cannot complete the

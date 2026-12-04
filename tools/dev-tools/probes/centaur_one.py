@@ -20,7 +20,6 @@ import contextlib
 import sys
 import threading
 import time
-from typing import List, Optional, Tuple
 
 try:
     import serial  # pyserial
@@ -49,8 +48,8 @@ class PacketReader:
         self._thread = None
         self._cv = threading.Condition()
         # (ts, packet)
-        self.log: List[Tuple[float, bytes]] = []
-        self._inbox: List[Tuple[float, bytes]] = []
+        self.log: list[tuple[float, bytes]] = []
+        self._inbox: list[tuple[float, bytes]] = []
         self._notice_handler = None
 
     def set_notice_handler(self, handler):
@@ -120,7 +119,7 @@ class PacketReader:
             del self._buf[:end]
             i = 0
 
-    def wait_for_type(self, type_byte: int, timeout: float) -> Optional[bytes]:
+    def wait_for_type(self, type_byte: int, timeout: float) -> bytes | None:
         deadline = time.time() + timeout
         while True:
             rem = deadline - time.time()
@@ -176,7 +175,7 @@ def build_short(cmd: int, addr1: int, addr2: int) -> bytes:
     return bytes(tosend)
 
 
-def parse_hex4(s: str) -> Tuple[int, int]:
+def parse_hex4(s: str) -> tuple[int, int]:
     s = s.strip().lower()
     if len(s) != 4 or any(c not in "0123456789abcdef" for c in s):
         raise ValueError("expected 4 hex digits, e.g., 4387 or 8e43")

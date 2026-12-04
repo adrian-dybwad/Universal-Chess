@@ -39,7 +39,6 @@ from universalchess.players import PlayerManager
 log.debug(f"[protocol import] players/assistant managers: {(_t.time() - _s) * 1000:.0f}ms")
 _s = _t.time()
 
-from typing import Optional
 
 import chess
 
@@ -72,10 +71,10 @@ class ProtocolManager:
         self._suggestion_callback = None
 
         # Player manager for white and black players
-        self._player_manager: Optional[PlayerManager] = None
+        self._player_manager: PlayerManager | None = None
 
         # Assistant manager for Hand+Brain, hints, etc.
-        self._assistant_manager: Optional[AssistantManager] = None
+        self._assistant_manager: AssistantManager | None = None
 
         # Game manager (injected dependency)
         self.game_manager = game_manager
@@ -83,7 +82,7 @@ class ProtocolManager:
         # Original player saved when remote client takes over.
         # Used to restore the player when remote client disconnects.
         # Tuple of (color, original_player) or None if no swap has occurred.
-        self._original_player: Optional[tuple] = None
+        self._original_player: tuple | None = None
 
         # Protocol detection flags (set by RemoteController callback)
         self.is_millennium = False
@@ -106,7 +105,7 @@ class ProtocolManager:
         return True
 
     @property
-    def player_manager(self) -> Optional[PlayerManager]:
+    def player_manager(self) -> PlayerManager | None:
         """Get the player manager."""
         return self._player_manager
 
@@ -212,7 +211,7 @@ class ProtocolManager:
     # =========================================================================
 
     def _on_remote_clock_update(
-        self, white_time: int, black_time: int, ticking_color: Optional[str] = None
+        self, white_time: int, black_time: int, ticking_color: str | None = None
     ):
         """Handle clock update from a remote player.
 

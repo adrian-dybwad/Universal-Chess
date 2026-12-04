@@ -17,7 +17,6 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
 
 log = logging.getLogger(__name__)
 
@@ -43,8 +42,8 @@ _WIFI_REACH_TOKEN_RE = re.compile(r"\{wifi_or_ethernet_reach:([^}]*)\}")
 def fill_runtime_placeholders(
     text: str,
     *,
-    mdns_name: Optional[str] = None,
-    has_wifi: Optional[bool] = None,
+    mdns_name: str | None = None,
+    has_wifi: bool | None = None,
 ) -> str:
     """Replace runtime tokens in catalog strings with this device's values.
 
@@ -76,11 +75,11 @@ def fill_runtime_placeholders(
 
 
 def fill_option_runtime_placeholders(
-    options: List[dict],
+    options: list[dict],
     *,
-    mdns_name: Optional[str] = None,
-    has_wifi: Optional[bool] = None,
-) -> List[dict]:
+    mdns_name: str | None = None,
+    has_wifi: bool | None = None,
+) -> list[dict]:
     """Return option dicts with ``description`` (and ``help``) tokens filled.
 
     Shallow-copies only options that need a rewrite so callers can mutate the
@@ -97,7 +96,7 @@ def fill_option_runtime_placeholders(
             log.debug("catalog placeholders: wireless capability unread (%s)", exc)
             wifi = None
 
-    filled: List[dict] = []
+    filled: list[dict] = []
     for option in options:
         description = option.get("description")
         help_text = option.get("help")
@@ -187,7 +186,7 @@ class MenuCatalog:
     def __init__(self, menu_data: dict, icons_data: dict):
         self._menu = menu_data
         self._icons = icons_data
-        self._nodes_by_id: Dict[str, dict] = {n["id"]: n for n in menu_data.get("nodes", [])}
+        self._nodes_by_id: dict[str, dict] = {n["id"]: n for n in menu_data.get("nodes", [])}
 
     # -- raw access -------------------------------------------------------
 
@@ -217,24 +216,24 @@ class MenuCatalog:
         """Return whether a node with ``node_id`` exists."""
         return node_id in self._nodes_by_id
 
-    def children(self, node_id: str) -> List[dict]:
+    def children(self, node_id: str) -> list[dict]:
         """Return the child node dicts of a container node, in declared order."""
         node = self._nodes_by_id[node_id]
         return [self._nodes_by_id[cid] for cid in node.get("children", [])]
 
-    def child_ids(self, node_id: str) -> List[str]:
+    def child_ids(self, node_id: str) -> list[str]:
         """Return the child ids of a container node, in declared order."""
         return list(self._nodes_by_id[node_id].get("children", []))
 
-    def roots(self) -> List[str]:
+    def roots(self) -> list[str]:
         """Return the declared root container ids."""
         return list(self._menu.get("roots", []))
 
-    def sections(self) -> List[dict]:
+    def sections(self) -> list[dict]:
         """Return the ordered web section (tab) descriptors."""
         return list(self._menu.get("sections", []))
 
-    def option_set(self, name: str) -> List[dict]:
+    def option_set(self, name: str) -> list[dict]:
         """Return the option list for an option set name.
 
         Runtime tokens in option ``description``/``help`` (e.g. ``{mdns_url}``)
@@ -247,7 +246,7 @@ class MenuCatalog:
 
     # -- account types ----------------------------------------------------
 
-    def account_types(self) -> List[dict]:
+    def account_types(self) -> list[dict]:
         """Return the declared online account type definitions, in order.
 
         Each entry describes an online player type's account: the fields the Add
@@ -276,7 +275,7 @@ class MenuCatalog:
                 return entry
         raise KeyError(type_id)
 
-    def option_label(self, name: str, value: object, default: Optional[str] = None) -> str:
+    def option_label(self, name: str, value: object, default: str | None = None) -> str:
         """Return the label for ``value`` within the named option set.
 
         The board and web render the same choices, so both resolve a stored
@@ -300,7 +299,7 @@ class MenuCatalog:
                 return option["label"]
         return default if default is not None else target
 
-    def fields_for_section(self, section_id: str) -> List[dict]:
+    def fields_for_section(self, section_id: str) -> list[dict]:
         """Return field nodes tagged with ``section`` equal to ``section_id``.
 
         Order follows the node declaration order in ``menu.json``. Used by the
@@ -579,8 +578,8 @@ def _validate_account_types(menu_data: dict, icon_ids: "set[str]") -> None:
 
 
 def load_catalog(
-    menu_path: Optional[Path] = None,
-    icons_path: Optional[Path] = None,
+    menu_path: Path | None = None,
+    icons_path: Path | None = None,
 ) -> MenuCatalog:
     """Load and validate the menu catalog.
 
@@ -616,7 +615,7 @@ def load_catalog(
     return MenuCatalog(menu_data, icons_data)
 
 
-def load_overlay(locale: str) -> Optional[dict]:
+def load_overlay(locale: str) -> dict | None:
     """Return the parsed translation overlay for ``locale``, or None if absent.
 
     A missing overlay file is not an error: it means the locale has no
@@ -634,7 +633,7 @@ def load_overlay(locale: str) -> Optional[dict]:
         return None
 
 
-def localize_catalog(menu_data: dict, locale: str, *, overlay: Optional[dict] = None) -> dict:
+def localize_catalog(menu_data: dict, locale: str, *, overlay: dict | None = None) -> dict:
     """Return a copy of ``menu_data`` with ``locale``'s translations applied.
 
     English (:data:`_SOURCE_LOCALE`) is the authored source, so it is returned
@@ -726,9 +725,9 @@ def localize_catalog(menu_data: dict, locale: str, *, overlay: Optional[dict] = 
     return localized
 
 
-_base_catalog: Optional[MenuCatalog] = None
-_localized_catalogs: Dict[str, MenuCatalog] = {}
-_active_locale: Optional[str] = None
+_base_catalog: MenuCatalog | None = None
+_localized_catalogs: dict[str, MenuCatalog] = {}
+_active_locale: str | None = None
 
 
 def _base() -> MenuCatalog:

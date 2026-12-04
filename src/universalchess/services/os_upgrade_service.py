@@ -18,9 +18,8 @@ import json
 import logging
 import re
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable
 
 from universalchess.paths import OS_UPGRADE_ADMIN
 from universalchess.services.event_log import log_event

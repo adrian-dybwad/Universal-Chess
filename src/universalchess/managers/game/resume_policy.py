@@ -6,8 +6,6 @@ This mirrors why the web "Resume" DB policy lives in
 :mod:`universalchess.managers.game.database` rather than in ``main.py``.
 """
 
-from typing import Optional
-
 # Non-NULL, non-"*" result tokens: a game carrying one of these has genuinely
 # finished and is review-only, never a live in-progress game.
 FINISHED_RESULTS = frozenset({"1-0", "0-1", "1/2-1/2"})
@@ -31,7 +29,7 @@ def _is_lichess_originated(game: dict) -> bool:
     return "lichess" in site or source == "lichess"
 
 
-def _recorded_for_startup(recorded: Optional[dict]) -> Optional[dict]:
+def _recorded_for_startup(recorded: dict | None) -> dict | None:
     """Drop abandoned snapshot ids and in-progress Lichess leftovers.
 
     Abandoned (``*``) is not a finished result, so the snapshot used to restore
@@ -47,7 +45,7 @@ def _recorded_for_startup(recorded: Optional[dict]) -> Optional[dict]:
     return recorded
 
 
-def _incomplete_for_startup(incomplete: Optional[dict]) -> Optional[dict]:
+def _incomplete_for_startup(incomplete: dict | None) -> dict | None:
     """Drop Lichess leftovers; correspondence continues from the lobby."""
     if incomplete is None:
         return None
@@ -58,7 +56,7 @@ def _incomplete_for_startup(incomplete: Optional[dict]) -> Optional[dict]:
     return incomplete
 
 
-def choose_resume_target(recorded: Optional[dict], incomplete: Optional[dict]) -> Optional[dict]:
+def choose_resume_target(recorded: dict | None, incomplete: dict | None) -> dict | None:
     """Pick which game a restart should resume.
 
     Args:

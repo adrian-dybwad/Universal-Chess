@@ -9,7 +9,7 @@ routes board keys and piece lifts into a game that is not on screen.
 
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Any, Optional
+from typing import Any
 
 
 class AppState(Enum):
@@ -27,7 +27,7 @@ class Session:
     state: AppState = AppState.MENU
     # Where the menu was when a game was entered from it, so suspending that game
     # (PLAY) reopens that exact submenu. None means "start at the top".
-    menu_restore_path: Optional[Any] = None
+    menu_restore_path: Any | None = None
 
     @property
     def showing_menu(self) -> bool:
@@ -64,7 +64,7 @@ class Session:
         """Record where the menu was, before a game takes the screen."""
         self.menu_restore_path = path
 
-    def take_menu_path(self) -> Optional[Any]:
+    def take_menu_path(self) -> Any | None:
         """Return the captured menu position and forget it.
 
         Read and clear are one call because they must not diverge: a path left

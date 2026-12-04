@@ -16,7 +16,6 @@ pure, network-only module with no chess dependency.
 """
 
 from collections.abc import Iterable
-from typing import Optional, Tuple
 
 from universalchess.services.coach import DEFAULT_LANGUAGE, CoachRequest
 from universalchess.utils.chess_notation import DEFAULT_NOTATION, format_move
@@ -78,14 +77,14 @@ def build_coach_request(
     move_uci: str,
     *,
     notation: str = DEFAULT_NOTATION,
-    eval_before_cp: Optional[int] = None,
-    eval_after_cp: Optional[int] = None,
+    eval_before_cp: int | None = None,
+    eval_after_cp: int | None = None,
     is_potential_move: bool = False,
     is_opponent_move: bool = False,
-    persona: Optional[str] = None,
+    persona: str | None = None,
     language: str = DEFAULT_LANGUAGE,
     chess960: bool = False,
-) -> Optional[CoachRequest]:
+) -> CoachRequest | None:
     """Return a :class:`CoachRequest` for a move, or None if it can't be built.
 
     Args:
@@ -198,7 +197,7 @@ def format_candidate_lines(
     notation: str = DEFAULT_NOTATION,
     *,
     chess960: bool = False,
-) -> Tuple[str, ...]:
+) -> tuple[str, ...]:
     """Format MultiPV analysis results into coach candidate-line strings.
 
     Turns the ``analyse(multipv=N)`` output for the position before a move into

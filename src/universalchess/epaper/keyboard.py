@@ -11,7 +11,7 @@ Usage:
 """
 
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PIL import Image, ImageDraw
 
@@ -114,7 +114,7 @@ class KeyboardWidget(Widget):
         update_callback,
         title: str = "",
         max_length: int = 64,
-        on_complete: Optional[Callable[[Optional[str]], None]] = None,
+        on_complete: Callable[[str | None], None] | None = None,
     ):
         """Initialize keyboard widget.
 
@@ -137,7 +137,7 @@ class KeyboardWidget(Widget):
 
         # Input state
         self._input_complete = threading.Event()
-        self._result: Optional[str] = None
+        self._result: str | None = None
         self._cancelled = False
 
         # Load fonts
@@ -162,7 +162,7 @@ class KeyboardWidget(Widget):
             return self.CHARS_PAGE1
         return self.CHARS_PAGE2
 
-    def _field_to_char(self, field: int) -> Optional[str]:
+    def _field_to_char(self, field: int) -> str | None:
         """Convert field index to character.
 
         Field indices: 0-63 where 0=a1, 1=b1, ..., 63=h8
@@ -311,7 +311,7 @@ class KeyboardWidget(Widget):
 
         return False
 
-    def wait_for_input(self, timeout: float = 300.0) -> Optional[str]:
+    def wait_for_input(self, timeout: float = 300.0) -> str | None:
         """Wait for user to complete input.
 
         Blocks until user confirms or cancels, or timeout expires.

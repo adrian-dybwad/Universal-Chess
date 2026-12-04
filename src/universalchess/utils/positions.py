@@ -14,7 +14,6 @@ overlay over the base, so the board and the web UI share one catalog.
 import configparser
 import pathlib
 import re
-from typing import Dict, List, Optional, Tuple
 
 from universalchess.paths import CONFIG_DIR
 
@@ -75,7 +74,7 @@ def normalize_position_name(name: str) -> str:
     return key[:_MAX_KEY_LENGTH]
 
 
-def parse_position_entry(value: str) -> Tuple[str, Optional[str]]:
+def parse_position_entry(value: str) -> tuple[str, str | None]:
     """Parse a position entry from positions.ini.
 
     Format: FEN | hint_move (hint_move is optional)
@@ -98,7 +97,7 @@ def parse_position_entry(value: str) -> Tuple[str, Optional[str]]:
     return (value.strip(), None)
 
 
-def _default_base_paths() -> List[pathlib.Path]:
+def _default_base_paths() -> list[pathlib.Path]:
     """Return candidate base positions.ini paths, runtime first then packaged."""
     return [
         pathlib.Path(CONFIG_DIR) / "positions.ini",
@@ -107,7 +106,7 @@ def _default_base_paths() -> List[pathlib.Path]:
 
 
 def _merge_positions_file(
-    positions: Dict[str, Dict[str, Tuple[str, Optional[str]]]],
+    positions: dict[str, dict[str, tuple[str, str | None]]],
     config_file: pathlib.Path,
     log=None,
 ) -> None:
@@ -135,9 +134,9 @@ def _merge_positions_file(
 def load_positions_config(
     log=None,
     *,
-    base_paths: Optional[List[pathlib.Path]] = None,
-    overlay_path: Optional[str] = None,
-) -> Dict[str, Dict[str, Tuple[str, Optional[str]]]]:
+    base_paths: list[pathlib.Path] | None = None,
+    overlay_path: str | None = None,
+) -> dict[str, dict[str, tuple[str, str | None]]]:
     """Load predefined positions, merging user overlay over the packaged base.
 
     The base is the first existing file in ``base_paths`` (runtime copy, then
@@ -156,7 +155,7 @@ def load_positions_config(
         Example: {'test': {'en_passant': ('fen...', 'e5d6')}, 'puzzles': {...}}
 
     """
-    positions: Dict[str, Dict[str, Tuple[str, Optional[str]]]] = {}
+    positions: dict[str, dict[str, tuple[str, str | None]]] = {}
 
     candidates = base_paths if base_paths is not None else _default_base_paths()
     base_file = next((path for path in candidates if path.exists()), None)
@@ -191,8 +190,8 @@ def load_positions_config(
 def validate_custom_position(
     name: str,
     fen: str,
-    hint_move: Optional[str] = None,
-) -> Optional[str]:
+    hint_move: str | None = None,
+) -> str | None:
     """Validate a user-entered position without side effects.
 
     Returns a stable error code (a key of ``CUSTOM_POSITION_ERRORS``) describing
@@ -241,9 +240,9 @@ def validate_custom_position(
 def add_custom_position(
     name: str,
     fen: str,
-    hint_move: Optional[str] = None,
+    hint_move: str | None = None,
     *,
-    overlay_path: Optional[str] = None,
+    overlay_path: str | None = None,
     log=None,
 ) -> str:
     """Persist a user-entered position to the custom overlay file.

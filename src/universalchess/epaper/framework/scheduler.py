@@ -5,7 +5,6 @@ import queue
 import threading
 import time
 from concurrent.futures import Future
-from typing import Optional
 
 from PIL import Image
 
@@ -199,8 +198,8 @@ class Scheduler:
         self,
         full: bool = False,
         immediate: bool = False,
-        image: Optional[Image.Image] = None,
-        red_image: Optional[Image.Image] = None,
+        image: Image.Image | None = None,
+        red_image: Image.Image | None = None,
         clock_source: bool = False,
     ) -> Future:
         """Submit a refresh request.
@@ -318,7 +317,7 @@ class Scheduler:
         self._partial_refresh_count = 0
         log.debug("Scheduler: panel parked in idle deep sleep")
 
-    def _maybe_idle_sleep(self, now: Optional[float] = None) -> None:
+    def _maybe_idle_sleep(self, now: float | None = None) -> None:
         """Park the panel if it has been idle past the threshold."""
         if self._stop_event.is_set():
             return
@@ -476,7 +475,7 @@ class Scheduler:
         return [0xFF] * ((self._epd.width // 8) * self._epd.height)
 
     def emit_display_updated(
-        self, image: Image.Image, red_image: Optional[Image.Image] = None
+        self, image: Image.Image, red_image: Image.Image | None = None
     ) -> None:
         """Notify the refresh callback of the just-displayed frame.
 
@@ -500,8 +499,8 @@ class Scheduler:
         self,
         full: bool,
         future: Future,
-        image: Optional[Image.Image],
-        red_image: Optional[Image.Image],
+        image: Image.Image | None,
+        red_image: Image.Image | None,
     ) -> None:
         """Route one three-color update to the fast B/W or full tri-color path.
 
@@ -574,9 +573,9 @@ class Scheduler:
     def _execute_color_refresh_single(
         self,
         future: Future,
-        image: Optional[Image.Image],
+        image: Image.Image | None,
         red_buf: list,
-        red_image: Optional[Image.Image] = None,
+        red_image: Image.Image | None = None,
     ) -> bool:
         """Execute a full three-color (red/white/black) refresh for one request.
 
@@ -644,7 +643,7 @@ class Scheduler:
         return False
 
     def _execute_full_refresh_single(
-        self, full: bool, future: Future, image: Optional[Image.Image]
+        self, full: bool, future: Future, image: Image.Image | None
     ) -> None:
         """Execute a full screen refresh for a single request."""
         # Check if shutdown was requested before using hardware
@@ -713,7 +712,7 @@ class Scheduler:
             future.set_result("full")
 
     def _execute_partial_refresh_single(
-        self, full: bool, future: Future, image: Optional[Image.Image]
+        self, full: bool, future: Future, image: Image.Image | None
     ) -> None:
         """Execute partial refresh for a single request."""
         # Check if shutdown was requested before using hardware

@@ -14,13 +14,13 @@ treats custom engines identically without consulting this registry.
 
 from __future__ import annotations
 
+import builtins
 import json
 import logging
 import os
 import tempfile
 import threading
 from dataclasses import dataclass
-from typing import List, Optional
 
 log = logging.getLogger(__name__)
 
@@ -46,8 +46,8 @@ class CustomEngine:
     id: str
     display_name: str
     source: str
-    url: Optional[str] = None
-    created_at: Optional[str] = None
+    url: str | None = None
+    created_at: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -83,7 +83,7 @@ class CustomEngineRegistry:
         # rather than an empty string makedirs/mkstemp would reject.
         return os.path.dirname(self._path) or "."
 
-    def _load(self) -> List[CustomEngine]:
+    def _load(self) -> builtins.list[CustomEngine]:
         """Read entries from disk, tolerating a missing or corrupt file.
 
         A partially written or hand-edited file must not break the engines page,
@@ -103,7 +103,7 @@ class CustomEngineRegistry:
             log.warning("Custom engine registry is not a list; treating as empty")
             return []
 
-        engines: List[CustomEngine] = []
+        engines: list[CustomEngine] = []
         for item in data:
             try:
                 engines.append(CustomEngine.from_dict(item))
@@ -111,7 +111,7 @@ class CustomEngineRegistry:
                 log.warning("Skipping malformed custom engine entry %r: %s", item, e)
         return engines
 
-    def _save(self, engines: List[CustomEngine]) -> None:
+    def _save(self, engines: builtins.list[CustomEngine]) -> None:
         """Persist atomically so a crash mid-write cannot truncate the registry."""
         directory = self._directory()
         os.makedirs(directory, exist_ok=True)
@@ -125,11 +125,11 @@ class CustomEngineRegistry:
                 os.unlink(tmp)
             raise
 
-    def list(self) -> List[CustomEngine]:
+    def list(self) -> builtins.list[CustomEngine]:
         with self._lock:
             return self._load()
 
-    def get(self, engine_id: str) -> Optional[CustomEngine]:
+    def get(self, engine_id: str) -> CustomEngine | None:
         with self._lock:
             for engine in self._load():
                 if engine.id == engine_id:

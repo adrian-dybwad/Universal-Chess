@@ -12,11 +12,11 @@ import subprocess  # nosec B404 - only the pinned, path-validated mount/runtime 
 import tarfile
 import time
 import zlib
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple
 
 from universalchess.paths import CENTAUR_HOME, SCRIPTS_DIR, TMP_DIR
 from universalchess.services.centaur_import.detection import (
@@ -348,7 +348,7 @@ def needs_epaper_settings_recapture(app_dir=CENTAUR_HOME) -> bool:
     return _binary_references(binary, stat.st_size, stat.st_mtime_ns, _EPAPER_INFO_REFERENCE)
 
 
-def find_settings_dir(root) -> Optional[Path]:
+def find_settings_dir(root) -> Path | None:
     """Return the original DGT settings directory on a mounted volume, or None.
 
     Official DGT mounts the smaller ext4 data partition at ``~/centaur/settings``,
@@ -378,9 +378,9 @@ def find_settings_dir(root) -> Optional[Path]:
     return None
 
 
-def _snapshot_dir(path: Path) -> Dict[str, bytes]:
+def _snapshot_dir(path: Path) -> dict[str, bytes]:
     """Read a settings tree into memory, skipping ext4 ``lost+found``."""
-    snapshot: Dict[str, bytes] = {}
+    snapshot: dict[str, bytes] = {}
     if not path.is_dir():
         return snapshot
     for file_path in path.rglob("*"):
@@ -393,7 +393,7 @@ def _snapshot_dir(path: Path) -> Dict[str, bytes]:
     return snapshot
 
 
-def _restore_snapshot(dest: Path, snapshot: Dict[str, bytes], *, overwrite: bool) -> None:
+def _restore_snapshot(dest: Path, snapshot: dict[str, bytes], *, overwrite: bool) -> None:
     """Write ``snapshot`` under ``dest``. Existing files win unless ``overwrite``."""
     if not snapshot:
         return
@@ -420,7 +420,7 @@ def _is_capture_bundle(raw_image: Path) -> bool:
     return header[_TAR_MAGIC_OFFSET : _TAR_MAGIC_OFFSET + len(_TAR_MAGIC)] == _TAR_MAGIC
 
 
-def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optional[Path]]:
+def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> tuple[Path, Path | None]:
     """Return ``(root_ext4, data_member_gz)`` for a capture file.
 
     Older captures are a gzip of a single ext4 (already decompressed into
@@ -457,14 +457,14 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> Tuple[Path, Optiona
     return root_img, data_gz if data_gz.is_file() else None
 
 
-def _skip_settings_partition() -> Dict[str, bytes]:
+def _skip_settings_partition() -> dict[str, bytes]:
     log_import_event(SETTINGS_PARTITION_UNREADABLE_EVENT, level="warning")
     return {}
 
 
 def _read_settings_partition(
     runner: Callable, data_gz: Path, data_img: Path, mount_root: Path, staging: Path
-) -> Dict[str, bytes]:
+) -> dict[str, bytes]:
     """Return the settings files on a bundle's data partition, or ``{}``.
 
     The data partition only supplies ``epaper.info`` and its siblings; an
@@ -651,7 +651,7 @@ def install_from_image(
 
     data_image = tmp_dir / "centaur-data.img"
     settings_staging = tmp_dir / "centaur-settings-stage"
-    data_settings: Dict[str, bytes] = {}
+    data_settings: dict[str, bytes] = {}
     try:
         # Older uploads are a bare ext4; current captures are a tar of root+data
         # gzip members. Split before the first mount so the helper always sees

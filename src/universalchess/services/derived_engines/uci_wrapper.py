@@ -22,7 +22,8 @@
 # See LICENSE.md for details.
 
 import random
-from typing import Callable, Dict, List, Optional, TextIO, Tuple
+from collections.abc import Callable
+from typing import TextIO
 
 import chess
 import chess.engine
@@ -58,7 +59,7 @@ def run(
     spec: DerivedEngineSpec,
     in_stream: TextIO,
     out_stream: TextIO,
-    rng: Optional[random.Random] = None,
+    rng: random.Random | None = None,
 ) -> None:
     """Run the UCI command loop until EOF or ``quit``.
 
@@ -80,11 +81,11 @@ def run(
         # add nothing and cannot be seeded for reproducibility.
         rng = random.Random()  # noqa: S311  # nosec B311
     board = chess.Board()
-    option_values: Dict[str, int] = spec.default_option_values()
+    option_values: dict[str, int] = spec.default_option_values()
 
     # Lazily opened backing engine, cached after the first analysis so the same
     # process reuses one Stockfish for the whole game.
-    engine: Optional[chess.engine.SimpleEngine] = None
+    engine: chess.engine.SimpleEngine | None = None
 
     def get_engine() -> chess.engine.SimpleEngine:
         nonlocal engine
@@ -130,7 +131,7 @@ def run(
 
 
 def _apply_setoption(
-    spec: DerivedEngineSpec, option_values: Dict[str, int], args: List[str]
+    spec: DerivedEngineSpec, option_values: dict[str, int], args: list[str]
 ) -> None:
     """Apply a ``setoption name <name> value <value>`` command in place.
 
@@ -151,7 +152,7 @@ def _apply_setoption(
             return
 
 
-def _parse_setoption(args: List[str]) -> Tuple[Optional[str], Optional[str]]:
+def _parse_setoption(args: list[str]) -> tuple[str | None, str | None]:
     """Split ``name <name...> value <value...>`` into (name, value) strings.
 
     Returns ``(None, None)`` when either keyword is absent, so the caller can
@@ -170,7 +171,7 @@ def _parse_setoption(args: List[str]) -> Tuple[Optional[str], Optional[str]]:
     return name, value
 
 
-def _parse_position(args: List[str]) -> chess.Board:
+def _parse_position(args: list[str]) -> chess.Board:
     """Build a board from the arguments of a ``position`` command.
 
     Handles ``startpos`` and ``fen <6 fields>``, each optionally followed by
@@ -200,10 +201,10 @@ def _choose_move(
     get_engine: EngineProvider,
     spec: DerivedEngineSpec,
     board: chess.Board,
-    go_args: List[str],
-    option_values: Dict[str, int],
+    go_args: list[str],
+    option_values: dict[str, int],
     rng: random.Random,
-) -> Optional[chess.Move]:
+) -> chess.Move | None:
     """Select the move to play for the current position.
 
     Returns None only when there are no legal moves (the game is already over,
@@ -225,7 +226,7 @@ def _choose_move(
     engine = get_engine()
     infos = engine.analyse(board, chess.engine.Limit(time=budget), multipv=len(legal))
 
-    candidates: List[Candidate] = []
+    candidates: list[Candidate] = []
     for info in infos:
         principal_variation = info.get("pv")
         score = info.get("score")
@@ -246,7 +247,7 @@ def _choose_move(
     return spec.select(candidates, ctx)
 
 
-def _parse_time_budget(go_args: List[str], turn: chess.Color) -> float:
+def _parse_time_budget(go_args: list[str], turn: chess.Color) -> float:
     """Derive the analysis time budget (seconds) from ``go`` parameters.
 
     An explicit ``movetime`` is honoured as given (only floored). Otherwise a
@@ -266,7 +267,7 @@ def _parse_time_budget(go_args: List[str], turn: chess.Color) -> float:
     return DEFAULT_MOVETIME_SECONDS
 
 
-def _parse_go_ints(go_args: List[str]) -> dict:
+def _parse_go_ints(go_args: list[str]) -> dict:
     """Extract the integer-valued ``go`` sub-parameters, ignoring malformed ones.
 
     A non-integer operand is skipped (checked before conversion, so no parse of

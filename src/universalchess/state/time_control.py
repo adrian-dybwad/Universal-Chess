@@ -27,7 +27,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Tuple
 
 
 class DelayMode(Enum):
@@ -82,7 +81,7 @@ class Stage:
     increment_seconds: int = 0
 
 
-def _stage_index_for_move(stages: Tuple[Stage, ...], move_number: int) -> int:
+def _stage_index_for_move(stages: tuple[Stage, ...], move_number: int) -> int:
     """Index of the stage that the player's ``move_number`` (1-based) falls in.
 
     Stages are consumed in order by cumulative move count; a final stage with
@@ -98,19 +97,19 @@ def _stage_index_for_move(stages: Tuple[Stage, ...], move_number: int) -> int:
     return len(stages) - 1
 
 
-def _per_side_initial(stages: Tuple[Stage, ...]) -> int:
+def _per_side_initial(stages: tuple[Stage, ...]) -> int:
     """Starting seconds for a side: the first stage's base only."""
     return stages[0].base_seconds if stages else 0
 
 
-def _per_side_increment(stages: Tuple[Stage, ...], move_number: int) -> int:
+def _per_side_increment(stages: tuple[Stage, ...], move_number: int) -> int:
     """Increment granted after the player's ``move_number`` (1-based)."""
     if not stages:
         return 0
     return stages[_stage_index_for_move(stages, move_number)].increment_seconds
 
 
-def _per_side_base_added(stages: Tuple[Stage, ...], move_number: int) -> int:
+def _per_side_base_added(stages: tuple[Stage, ...], move_number: int) -> int:
     """Base time granted because completing ``move_number`` enters a new stage.
 
     Returns the next stage's ``base_seconds`` exactly when ``move_number`` equals
@@ -126,7 +125,7 @@ def _per_side_base_added(stages: Tuple[Stage, ...], move_number: int) -> int:
     return 0
 
 
-def _describe_side(stages: Tuple[Stage, ...]) -> str:
+def _describe_side(stages: tuple[Stage, ...]) -> str:
     """Human-readable summary of a single side's stages (no delay suffix)."""
     if not stages or _per_side_initial(stages) == 0:
         return "Untimed"
@@ -139,7 +138,7 @@ def _describe_side(stages: Tuple[Stage, ...]) -> str:
         return text
 
     # Staged (tournament) control: "40 moves/90 min, then 30 min[, then ...]".
-    parts: List[str] = []
+    parts: list[str] = []
     for index, stage in enumerate(stages):
         minutes = _format_minutes(stage.base_seconds)
         if index == 0:
@@ -172,8 +171,8 @@ class TimeControl:
     and ``delay_mode`` are shared by both sides (standard for chess clocks).
     """
 
-    white_stages: Tuple[Stage, ...]
-    black_stages: Tuple[Stage, ...]
+    white_stages: tuple[Stage, ...]
+    black_stages: tuple[Stage, ...]
     delay_seconds: int = 0
     delay_mode: DelayMode = DelayMode.NONE
 
@@ -197,7 +196,7 @@ class TimeControl:
     @classmethod
     def symmetric(
         cls,
-        stages: Tuple[Stage, ...],
+        stages: tuple[Stage, ...],
         delay_seconds: int = 0,
         delay_mode: DelayMode = DelayMode.NONE,
     ) -> TimeControl:
@@ -211,7 +210,7 @@ class TimeControl:
 
     # -- queries --------------------------------------------------------------
 
-    def _stages_for(self, color: str) -> Tuple[Stage, ...]:
+    def _stages_for(self, color: str) -> tuple[Stage, ...]:
         return self.black_stages if color == "black" else self.white_stages
 
     @property
@@ -285,7 +284,7 @@ def _fischer(minutes: int, increment: int) -> TimeControl:
 # Ordered preset registry -- single source of truth for the board menu provider.
 # Covers untimed, sudden death and Fischer across bullet/blitz/rapid/classical,
 # both delay modes, and representative multi-stage tournament controls.
-_PRESET_LIST: Tuple[TimeControlPreset, ...] = (
+_PRESET_LIST: tuple[TimeControlPreset, ...] = (
     TimeControlPreset(
         "untimed",
         "Untimed",
@@ -411,7 +410,7 @@ CUSTOM_PRESET_KEY = "custom"
 UNTIMED_PRESET_KEY = "untimed"
 
 
-def list_presets() -> List[TimeControlPreset]:
+def list_presets() -> list[TimeControlPreset]:
     """All presets in menu order (single source of truth for the board menu)."""
     return list(_PRESET_LIST)
 

@@ -21,9 +21,8 @@ install because of a memory-management problem.
 import logging
 import os
 import subprocess  # nosec B404 - runs only the pinned uc-build-memory helper
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from typing import Callable, Optional
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +44,7 @@ def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.Complete
 
 @contextmanager
 def build_memory(
-    owner_pid: Optional[int] = None,
+    owner_pid: int | None = None,
     helper_path: str = HELPER_PATH,
     run: CommandRunner = _default_runner,
 ) -> Iterator[bool]:

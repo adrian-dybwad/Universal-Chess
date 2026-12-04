@@ -26,8 +26,6 @@ separately as the eval swing. Emitting only verifiable facts is the whole point 
 a fabricated fact would defeat the purpose of grounding the model.
 """
 
-from typing import List
-
 import chess
 
 _PIECE_NAMES = {
@@ -46,7 +44,7 @@ _TARGET_TYPES = {chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN}
 _SLIDERS = {chess.BISHOP, chess.ROOK, chess.QUEEN}
 
 
-def summarize_move_facts(fen_before: str, move_uci: str, *, chess960: bool = False) -> List[str]:
+def summarize_move_facts(fen_before: str, move_uci: str, *, chess960: bool = False) -> list[str]:
     """Return verified factual statements about ``move_uci`` played in ``fen_before``.
 
     Each returned string is a plain-English fact that is unconditionally true of
@@ -80,7 +78,7 @@ def summarize_move_facts(fen_before: str, move_uci: str, *, chess960: bool = Fal
     enemy = not board.turn
     enemy_adj = "black" if enemy == chess.BLACK else "white"
     mover_piece = board.piece_at(move.from_square)
-    facts: List[str] = []
+    facts: list[str] = []
 
     if board.is_en_passant(move):
         facts.append("Captures a pawn en passant.")

@@ -29,7 +29,6 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Union
 
 from universalchess.paths import CONFIG_DIR
 
@@ -60,9 +59,9 @@ class EngineRefRecord:
 
     """
 
-    installed_ref: Optional[str] = None
-    installed_at: Optional[float] = None
-    working_refs: List[str] = field(default_factory=list)
+    installed_ref: str | None = None
+    installed_at: float | None = None
+    working_refs: list[str] = field(default_factory=list)
 
 
 class EngineInstallRecordStore:
@@ -72,11 +71,11 @@ class EngineInstallRecordStore:
     module-level :data:`STORE` bound to :data:`DEFAULT_RECORD_PATH`.
     """
 
-    def __init__(self, path: Union[str, Path] = DEFAULT_RECORD_PATH):
+    def __init__(self, path: str | Path = DEFAULT_RECORD_PATH):
         self._path = Path(path)
         self._lock = threading.RLock()
         # Lazily loaded from disk on first access so construction never does I/O.
-        self._records: Optional[Dict[str, EngineRefRecord]] = None
+        self._records: dict[str, EngineRefRecord] | None = None
 
     # -- mutation -----------------------------------------------------------
     def record_install(self, engine_name: str, ref: str) -> None:
@@ -122,23 +121,23 @@ class EngineInstallRecordStore:
             self._save_locked()
 
     # -- reads --------------------------------------------------------------
-    def get(self, engine_name: str) -> Optional[EngineRefRecord]:
+    def get(self, engine_name: str) -> EngineRefRecord | None:
         """Return the record for ``engine_name``, or None if none exists."""
         with self._lock:
             return self._load_locked().get(engine_name)
 
-    def installed_ref(self, engine_name: str) -> Optional[str]:
+    def installed_ref(self, engine_name: str) -> str | None:
         """Return the currently-installed ref label, or None if not recorded."""
         record = self.get(engine_name)
         return record.installed_ref if record else None
 
-    def working_refs(self, engine_name: str) -> List[str]:
+    def working_refs(self, engine_name: str) -> list[str]:
         """Return the refs that have ever built successfully (copy), newest last."""
         record = self.get(engine_name)
         return list(record.working_refs) if record else []
 
     # -- persistence boundary ----------------------------------------------
-    def _load_locked(self) -> Dict[str, EngineRefRecord]:
+    def _load_locked(self) -> dict[str, EngineRefRecord]:
         """Return the in-memory map, loading from disk on first access.
 
         A missing or corrupt file is treated as "no records" rather than crashing

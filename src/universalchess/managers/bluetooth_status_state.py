@@ -26,7 +26,7 @@ failure wording) cannot drift from what the rest of the code already expects.
 
 import threading
 import time
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 from universalchess.managers.ble_advertising_status import make_status
 from universalchess.managers.bluez_patch_status import (
@@ -69,7 +69,7 @@ class BluetoothStatusState:
 
     def __init__(
         self,
-        broadcast: Optional[Callable[[str, dict], None]] = None,
+        broadcast: Callable[[str, dict], None] | None = None,
         clock: Callable[[], float] = time.time,
     ):
         """Create the engine.
@@ -88,32 +88,32 @@ class BluetoothStatusState:
         # In-process observers (e.g. the open board menu) notified on every
         # change so they can redraw live. Separate from the IPC ``broadcast``
         # sink, which carries the state to the web process.
-        self._observers: List[Callable[[], None]] = []
+        self._observers: list[Callable[[], None]] = []
 
         # Radio. Default powered/enabled True so the brief window before the
         # adapter is probed does not render as ``radio_off``; the real values
         # arrive from BleManager.start() and the Adapter1 ``Powered`` signal.
         self._powered = True
         self._enabled = True
-        self._active_instances: Optional[int] = None
+        self._active_instances: int | None = None
 
         # Advertising registration counters (the board's intent + BlueZ result).
         self._expected = 0
         self._registered = 0
         self._failed = 0
-        self._error: Optional[str] = None
-        self._names: List[str] = []
+        self._error: str | None = None
+        self._names: list[str] = []
 
         # Link / active app.
         self._connected = False
-        self._transport: Optional[str] = None
-        self._emulator: Optional[str] = None
-        self._peer: Optional[dict] = None
-        self._connected_since: Optional[float] = None
+        self._transport: str | None = None
+        self._emulator: str | None = None
+        self._peer: dict | None = None
+        self._connected_since: float | None = None
 
         # OS-level connected devices, keyed by address so repeated signals
         # de-duplicate and a name that resolves later overwrites the address.
-        self._devices: Dict[str, str] = {}
+        self._devices: dict[str, str] = {}
 
         # Whether the board runs a patched (non-stock) bluetoothd. A static-ish
         # system fact (set once at BLE bring-up from the self-heal marker), not
@@ -128,11 +128,11 @@ class BluetoothStatusState:
         # instead of the bare ADV_FAILED that stock BlueZ produces during the
         # multi-minute on-board rebuild.
         self._healing = False
-        self._heal_phase: Optional[str] = None
+        self._heal_phase: str | None = None
 
     # -- advertising registration ----------------------------------------
 
-    def begin_advertising(self, expected: int, names: List[str]) -> None:
+    def begin_advertising(self, expected: int, names: list[str]) -> None:
         """Reset counters for a fresh registration of ``expected`` adverts.
 
         Called when :class:`BleManager` (re)registers its advertisements so a
@@ -195,7 +195,7 @@ class BluetoothStatusState:
         if changed:
             self._publish()
 
-    def set_active_instances(self, count: Optional[int]) -> None:
+    def set_active_instances(self, count: int | None) -> None:
         """Record ``LEAdvertisingManager1.ActiveInstances`` (informational).
 
         Stored for diagnostics; ``adv_state`` is derived from the registration
@@ -213,8 +213,8 @@ class BluetoothStatusState:
     def client_connected(
         self,
         transport: str,
-        emulator: Optional[str] = None,
-        peer: Optional[dict] = None,
+        emulator: str | None = None,
+        peer: dict | None = None,
     ) -> None:
         """Record that a chess app connected over ``transport``.
 
@@ -258,7 +258,7 @@ class BluetoothStatusState:
 
     # -- OS-level devices ------------------------------------------------
 
-    def device_connected(self, address: str, name: Optional[str] = None) -> None:
+    def device_connected(self, address: str, name: str | None = None) -> None:
         """Record a BlueZ device connecting (phone, keyboard, ...)."""
         if not address:
             return
@@ -273,7 +273,7 @@ class BluetoothStatusState:
         if existed:
             self._publish()
 
-    def set_devices(self, devices: List[dict]) -> None:
+    def set_devices(self, devices: list[dict]) -> None:
         """Replace the connected-device set (e.g. from an initial enumeration)."""
         with self._lock:
             self._devices = {
@@ -298,7 +298,7 @@ class BluetoothStatusState:
 
     # -- self-heal progress ----------------------------------------------
 
-    def set_heal_status(self, running: bool, phase: Optional[str] = None) -> None:
+    def set_heal_status(self, running: bool, phase: str | None = None) -> None:
         """Record whether the bluez self-heal is running (and its phase).
 
         Fed by a poll of the self-heal progress file. Broadcasts only on change
@@ -439,7 +439,7 @@ class BluetoothStatusState:
 # Singleton
 # -----------------------------------------------------------------------------
 
-_state: Optional[BluetoothStatusState] = None
+_state: BluetoothStatusState | None = None
 
 
 def _default_broadcast(event_type: str, payload: dict) -> None:

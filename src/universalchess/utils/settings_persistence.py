@@ -5,7 +5,7 @@ Does not contain any knowledge of specific setting names or structures.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 def _get_settings_module():
@@ -111,7 +111,7 @@ def has_setting(section: str, key: str) -> bool:
     return Settings.get_config().has_option(section, key)
 
 
-def load_section(section: str, defaults: Dict[str, Any]) -> Dict[str, Any]:
+def load_section(section: str, defaults: dict[str, Any]) -> dict[str, Any]:
     """Load all settings from a section using defaults for type inference and missing values.
 
     Type inference is based on the default value type:
@@ -218,10 +218,10 @@ class MenuContext:
 
     """
 
-    path_stack: List[str] = field(default_factory=list)
-    index_stack: List[int] = field(default_factory=list)
+    path_stack: list[str] = field(default_factory=list)
+    index_stack: list[int] = field(default_factory=list)
     _nav_depth: int = field(default=0, repr=False)
-    _log: Optional[Any] = field(default=None, repr=False)
+    _log: Any | None = field(default=None, repr=False)
     _section: str = field(default="MenuState", repr=False)
     _frozen: bool = field(default=False, repr=False)
 
@@ -290,7 +290,7 @@ class MenuContext:
             return self.index_stack[idx]
         return 0
 
-    def current_menu(self) -> Optional[str]:
+    def current_menu(self) -> str | None:
         """Get the name of the current menu.
 
         Returns:
@@ -412,7 +412,7 @@ class MenuContext:
                 log.warning(f"[MenuContext] Error loading state: {e}")
             return cls(_log=log, _section=section)
 
-    def get_restore_path(self) -> List[tuple]:
+    def get_restore_path(self) -> list[tuple]:
         """Get the full restoration path as a list of (menu_name, index) tuples.
 
         Useful for programmatically navigating to a saved position.
@@ -423,7 +423,7 @@ class MenuContext:
         """
         return list(zip(self.path_stack, self.index_stack, strict=False))
 
-    def restore_from_path(self, path: List[tuple]) -> None:
+    def restore_from_path(self, path: list[tuple]) -> None:
         """Reset navigation to a previously captured (menu_name, index) path.
 
         Repopulates the path/index stacks and rewinds the runtime navigation
@@ -455,7 +455,7 @@ class MenuContext:
             self.index_stack = self.index_stack[: self._nav_depth]
             self.save()
 
-    def next_restore_token(self) -> Optional[str]:
+    def next_restore_token(self) -> str | None:
         """Peek the saved menu token the current depth would descend into next.
 
         Returns ``path_stack[_nav_depth]`` -- the child container recorded one

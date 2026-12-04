@@ -8,8 +8,6 @@ formatting it reuses. The board's ``system_telemetry`` provider returns
 rows" so the menu never crashes.
 """
 
-from typing import List, Optional
-
 from universalchess.board.system_info import (
     SystemInfo,
     format_gibibytes,
@@ -21,7 +19,7 @@ from universalchess.i18n import t
 from universalchess.menus.engine import MenuRow
 
 
-def build_system_info_entries(system_info: Optional[SystemInfo]) -> List[MenuRow]:
+def build_system_info_entries(system_info: SystemInfo | None) -> list[MenuRow]:
     """Build the read-only telemetry rows shown beneath Version.
 
     Returns engine ``MenuRow``s (the menu engine's row type, consumed directly by
@@ -69,7 +67,7 @@ def build_system_info_entries(system_info: Optional[SystemInfo]) -> List[MenuRow
     ]
 
 
-def build_shutdown_warning_entries(shutdown_was_incomplete: bool) -> List[MenuRow]:
+def build_shutdown_warning_entries(shutdown_was_incomplete: bool) -> list[MenuRow]:
     """Build the row that reports a previous shutdown that lost filesystem state.
 
     The verdict comes from the boot-time audit (``board/boot_report.py``), which
@@ -89,7 +87,7 @@ def build_shutdown_warning_entries(shutdown_was_incomplete: bool) -> List[MenuRo
     ]
 
 
-def read_system_info_safely(log=None) -> Optional[SystemInfo]:
+def read_system_info_safely(log=None) -> SystemInfo | None:
     """Collect telemetry, returning ``None`` on any failure.
 
     The About screen must never crash because a sensor read failed or psutil is

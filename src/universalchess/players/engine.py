@@ -14,7 +14,6 @@ import os
 import pathlib
 import threading
 from dataclasses import dataclass, field
-from typing import Dict, Optional
 
 import chess
 import chess.engine
@@ -58,9 +57,9 @@ class EnginePlayerConfig(PlayerConfig):
 
     time_limit_seconds: float = 5.0
     engine_name: str = "stockfish"
-    engine_path: Optional[str] = None
+    engine_path: str | None = None
     elo_section: str = "Default"
-    uci_options: Dict[str, str] = field(default_factory=dict)
+    uci_options: dict[str, str] = field(default_factory=dict)
     ponder: bool = False
 
 
@@ -92,7 +91,7 @@ class EnginePlayer(Player):
     # configured move time so the decision is quick and consistent.
     DRAW_OFFER_ANALYSIS_SECONDS = 1.0
 
-    def __init__(self, config: Optional[EnginePlayerConfig] = None):
+    def __init__(self, config: EnginePlayerConfig | None = None):
         """Initialize the engine player.
 
         Args:
@@ -103,15 +102,15 @@ class EnginePlayer(Player):
         self._engine_config: EnginePlayerConfig = self._config
 
         # Engine handle from registry (shared, serialized access)
-        self._engine_handle: Optional[EngineHandle] = None
+        self._engine_handle: EngineHandle | None = None
 
         # Load attempts spent on the current episode of failure; reset whenever
         # an engine becomes ready. See MAX_ENGINE_LOAD_RETRIES.
         self._load_retries = 0
 
         # Threading
-        self._init_thread: Optional[threading.Thread] = None
-        self._think_thread: Optional[threading.Thread] = None
+        self._init_thread: threading.Thread | None = None
+        self._think_thread: threading.Thread | None = None
         # _lock guards the cross-thread state below (_engine_handle, _thinking,
         # _pending_move, _think_generation), shared by the game thread and the
         # background think thread.
@@ -125,10 +124,10 @@ class EnginePlayer(Player):
         self._think_generation = 0
 
         # UCI options loaded from config file
-        self._uci_options: Dict[str, str] = {}
+        self._uci_options: dict[str, str] = {}
 
         # Pending move from engine computation (for LED display)
-        self._pending_move: Optional[chess.Move] = None
+        self._pending_move: chess.Move | None = None
 
         # Opaque per-game token passed to the engine's play() so python-chess only
         # issues ponderhit across moves of the same game. Refreshed on_new_game so
@@ -151,7 +150,7 @@ class EnginePlayer(Player):
         return self._engine_config.elo_section
 
     @property
-    def pending_move(self) -> Optional[chess.Move]:
+    def pending_move(self) -> chess.Move | None:
         """The computed move waiting to be executed on the board."""
         return self._pending_move
 
@@ -313,7 +312,7 @@ class EnginePlayer(Player):
         finally:
             self._set_state(PlayerState.STOPPED)
 
-    def _invalidate_pending(self) -> Optional[chess.Move]:
+    def _invalidate_pending(self) -> chess.Move | None:
         """Cancel any in-flight computation and clear the pending move.
 
         Bumps the think generation (so a background computation still running
@@ -440,7 +439,7 @@ class EnginePlayer(Player):
             log.info(f"[EnginePlayer] Configuring with options: {self._uci_options}")
             handle.configure(self._uci_options)
 
-    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> Optional[chess.Move]:
+    def _compute_move(self, handle: EngineHandle, board: chess.Board) -> chess.Move | None:
         """Compute the move to play for ``board`` using ``handle``.
 
         The single seam a subclass overrides to change HOW a move is chosen
@@ -656,7 +655,7 @@ class EnginePlayer(Player):
         )
         return info
 
-    def _resolve_engine_path(self) -> Optional[pathlib.Path]:
+    def _resolve_engine_path(self) -> pathlib.Path | None:
         """Find the engine executable.
 
         Searches in standard locations if not explicitly configured.
@@ -682,7 +681,7 @@ class EnginePlayer(Player):
         log.error(f"[EnginePlayer] Engine not found: {self._engine_config.engine_name}")
         return None
 
-    def _resolve_uci_file_path(self) -> Optional[str]:
+    def _resolve_uci_file_path(self) -> str | None:
         """Find (generating if needed) the UCI configuration file for this engine.
 
         No ``.uci`` files are shipped. The writable config at

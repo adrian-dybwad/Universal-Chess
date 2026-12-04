@@ -14,8 +14,6 @@ state-driven activity block, so the layout is predictable and the whole readout
 can double as the enable/disable toggle.
 """
 
-from typing import List, Optional
-
 from universalchess.i18n import t
 from universalchess.managers.ble_advertising_status import failure_label
 from universalchess.managers.bluetooth_status_state import (
@@ -30,9 +28,9 @@ from universalchess.managers.bluetooth_status_state import (
 
 def bluetooth_status_menu_rows(
     snapshot: dict,
-    device_name: Optional[str],
-    address: Optional[str],
-) -> List[dict]:
+    device_name: str | None,
+    address: str | None,
+) -> list[dict]:
     """Return the single merged Bluetooth status/enable button row.
 
     The row always begins with the device identity -- host name and, when known,
@@ -72,7 +70,7 @@ def bluetooth_status_menu_rows(
         address: The adapter MAC address, or empty/``None`` when not yet probed.
 
     """
-    lines: List[str] = []
+    lines: list[str] = []
     if device_name:
         lines.append(device_name)
     if address:

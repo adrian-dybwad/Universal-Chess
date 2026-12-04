@@ -26,8 +26,6 @@ defines the whole clock. Because Basic's value is "", the board relies on
 empty-string selections being valid (see ``icon_menu``/``MenuManager.show_menu``).
 """
 
-from typing import Dict, List
-
 from universalchess.state.time_control import (
     CUSTOM_PRESET_KEY,
     UNTIMED_PRESET_KEY,
@@ -46,12 +44,12 @@ _CUSTOM_DESCRIPTION = (
 )
 
 
-def _preset_row(preset) -> Dict[str, str]:
+def _preset_row(preset) -> dict[str, str]:
     """Map a registered preset to a selector ``{value, label, description}`` row."""
     return {"value": preset.key, "label": preset.label, "description": preset.description}
 
 
-def preset_options() -> List[Dict[str, str]]:
+def preset_options() -> list[dict[str, str]]:
     """Return ``{value, label, description}`` options for the preset selector.
 
     The Untimed preset leads the list, then the Basic entry (``value == ""``),
@@ -70,7 +68,7 @@ def preset_options() -> List[Dict[str, str]]:
 
     """
     presets = list_presets()
-    options: List[Dict[str, str]] = []
+    options: list[dict[str, str]] = []
     untimed = next((p for p in presets if p.key == UNTIMED_PRESET_KEY), None)
     if untimed is not None:
         options.append(_preset_row(untimed))

@@ -15,7 +15,7 @@ not woken to run four subprocesses against missing hardware.
 import os
 import subprocess  # nosec B404 - subprocess is only ever invoked with fixed argv lists, never shell=True
 import threading
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 try:
     from universalchess.board.logging import log
@@ -57,7 +57,7 @@ class BatteryReading(NamedTuple):
     charger_connected: bool
 
 
-def decode_battery_packet(response: Optional[bytes]) -> Optional[BatteryReading]:
+def decode_battery_packet(response: bytes | None) -> BatteryReading | None:
     """Decode the first byte of a ``DGT_SEND_BATTERY_INFO`` reply.
 
     Bits 0-4 are the level (0-20 in practice) and bits 5-7 the charger state.
@@ -78,7 +78,7 @@ def decode_battery_packet(response: Optional[bytes]) -> Optional[BatteryReading]
 class SystemPollingService:
     """Service that polls system status and updates SystemState."""
 
-    def __init__(self, capability: Optional[WirelessCapability] = None):
+    def __init__(self, capability: WirelessCapability | None = None):
         """Initialize the system polling service.
 
         Args:
@@ -92,8 +92,8 @@ class SystemPollingService:
         # Thread control
         self._running = False
         self._stop_event = threading.Event()
-        self._battery_thread: Optional[threading.Thread] = None
-        self._network_thread: Optional[threading.Thread] = None
+        self._battery_thread: threading.Thread | None = None
+        self._network_thread: threading.Thread | None = None
 
         # WiFi hook notification file (dhcpcd writes here on state change)
         self._hook_notification_file = "/var/run/dgtcm-wifi-hook-notify"
@@ -101,7 +101,7 @@ class SystemPollingService:
 
         # Last raw battery payload logged, so the packet is recorded on change
         # only (not every 5s poll). None until the first successful read.
-        self._last_battery_raw: Optional[bytes] = None
+        self._last_battery_raw: bytes | None = None
 
     def start(self) -> None:
         """Start the polling threads."""
@@ -373,7 +373,7 @@ class SystemPollingService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[SystemPollingService] = None
+_instance: SystemPollingService | None = None
 _lock = threading.Lock()
 
 

@@ -7,7 +7,7 @@ Widgets observe this state to display status indicators in the status bar.
 """
 
 import logging
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ class SystemState:
     def __init__(self):
         """Initialize with unknown/default states."""
         # Battery state
-        self._battery_level: Optional[int] = None  # 0-20 scale, None = unknown
+        self._battery_level: int | None = None  # 0-20 scale, None = unknown
         self._charger_connected: bool = False
         # Where the power comes from, as far as anything has been able to tell.
         # Stays POWER_UNKNOWN until the baseboard answers a battery request; see
@@ -68,24 +68,24 @@ class SystemState:
             WIFI_DISCONNECTED  # WIFI_DISABLED, WIFI_DISCONNECTED, WIFI_CONNECTED
         )
         self._wifi_signal_strength: int = 0  # 0-3 (0 = no signal, 1-3 = weak/medium/strong)
-        self._wifi_ssid: Optional[str] = None
+        self._wifi_ssid: str | None = None
 
         # Bluetooth state
         self._bt_state: int = BT_DISCONNECTED  # BT_DISABLED, BT_DISCONNECTED, BT_CONNECTED
-        self._bt_device_name: Optional[str] = None  # Connected device name
-        self._bt_client_type: Optional[str] = None  # 'millennium', 'pegasus', 'chessnut', etc.
+        self._bt_device_name: str | None = None  # Connected device name
+        self._bt_client_type: str | None = None  # 'millennium', 'pegasus', 'chessnut', etc.
 
         # Observer callbacks
-        self._on_battery_change: List[Callable[[], None]] = []
-        self._on_wifi_change: List[Callable[[], None]] = []
-        self._on_bluetooth_change: List[Callable[[], None]] = []
+        self._on_battery_change: list[Callable[[], None]] = []
+        self._on_wifi_change: list[Callable[[], None]] = []
+        self._on_bluetooth_change: list[Callable[[], None]] = []
 
     # -------------------------------------------------------------------------
     # Battery properties
     # -------------------------------------------------------------------------
 
     @property
-    def battery_level(self) -> Optional[int]:
+    def battery_level(self) -> int | None:
         """Battery level on 0-20 scale, or None if unknown."""
         return self._battery_level
 
@@ -112,7 +112,7 @@ class SystemState:
         return self._power_source
 
     @property
-    def battery_percent(self) -> Optional[int]:
+    def battery_percent(self) -> int | None:
         """Battery level as percentage (0-100), or None if unknown."""
         if self._battery_level is None:
             return None
@@ -133,7 +133,7 @@ class SystemState:
         return self._wifi_signal_strength
 
     @property
-    def wifi_ssid(self) -> Optional[str]:
+    def wifi_ssid(self) -> str | None:
         """Connected WiFi network name, or None."""
         return self._wifi_ssid
 
@@ -162,12 +162,12 @@ class SystemState:
         return self._bt_state
 
     @property
-    def bt_device_name(self) -> Optional[str]:
+    def bt_device_name(self) -> str | None:
         """Connected Bluetooth device name, or None."""
         return self._bt_device_name
 
     @property
-    def bt_client_type(self) -> Optional[str]:
+    def bt_client_type(self) -> str | None:
         """Type of connected Bluetooth client, or None."""
         return self._bt_client_type
 
@@ -261,7 +261,7 @@ class SystemState:
     # State mutations
     # -------------------------------------------------------------------------
 
-    def set_battery(self, level: Optional[int], charger_connected: bool) -> None:
+    def set_battery(self, level: int | None, charger_connected: bool) -> None:
         """Update battery state.
 
         Args:
@@ -283,7 +283,7 @@ class SystemState:
         if changed:
             self._notify_battery()
 
-    def set_wifi(self, state: int, signal_strength: int = 0, ssid: Optional[str] = None) -> None:
+    def set_wifi(self, state: int, signal_strength: int = 0, ssid: str | None = None) -> None:
         """Update WiFi state.
 
         Args:
@@ -304,7 +304,7 @@ class SystemState:
             self._notify_wifi()
 
     def set_bluetooth(
-        self, state: int, device_name: Optional[str] = None, client_type: Optional[str] = None
+        self, state: int, device_name: str | None = None, client_type: str | None = None
     ) -> None:
         """Update Bluetooth state.
 
@@ -330,7 +330,7 @@ class SystemState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[SystemState] = None
+_instance: SystemState | None = None
 
 
 def get_system() -> SystemState:

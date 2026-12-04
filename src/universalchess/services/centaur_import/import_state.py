@@ -33,7 +33,6 @@ import time
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Union
 
 from universalchess.paths import TMP_DIR
 
@@ -137,10 +136,10 @@ class ImportState:
     stage_started_at: float
     updated_at: float
     active: bool
-    result: Optional[dict]
+    result: dict | None
     # Frozen percent recorded when the import reaches a terminal non-completed
     # stage, so the bar holds its last position instead of recomputing while idle.
-    percent_snapshot: Optional[int]
+    percent_snapshot: int | None
 
 
 class ImportStateStore:
@@ -150,10 +149,10 @@ class ImportStateStore:
     module-level :data:`STORE` bound to :data:`DEFAULT_STATE_PATH`.
     """
 
-    def __init__(self, path: Union[str, Path] = DEFAULT_STATE_PATH):
+    def __init__(self, path: str | Path = DEFAULT_STATE_PATH):
         self._path = Path(path)
         self._lock = threading.RLock()
-        self._state: Optional[ImportState] = None
+        self._state: ImportState | None = None
 
     # -- mutation -----------------------------------------------------------
     def start(self) -> ImportState:
@@ -190,7 +189,7 @@ class ImportStateStore:
             self._state.updated_at = now
             self._save_locked()
 
-    def finish(self, success: bool, error: Optional[str] = None) -> None:
+    def finish(self, success: bool, error: str | None = None) -> None:
         """Mark the import finished, freezing the percent on failure."""
         now = time.time()
         with self._lock:
@@ -212,7 +211,7 @@ class ImportStateStore:
             self._state.updated_at = now
             self._save_locked()
 
-    def reconcile_interrupted(self) -> Optional[ImportState]:
+    def reconcile_interrupted(self) -> ImportState | None:
         """Load persisted state and flag an orphaned active import.
 
         Called once at process startup. If the persisted state was ``active`` but
@@ -250,14 +249,14 @@ class ImportStateStore:
                 logger.debug("Could not remove import state file %s: %s", self._path, exc)
 
     # -- reads --------------------------------------------------------------
-    def get(self) -> Optional[ImportState]:
+    def get(self) -> ImportState | None:
         """Return the in-memory state, loading from disk on first access."""
         with self._lock:
             if self._state is None:
                 self._state = self._load_locked()
             return self._state
 
-    def status_dict(self, now: Optional[float] = None) -> dict:
+    def status_dict(self, now: float | None = None) -> dict:
         """Return the JSON-serializable status for the HTTP endpoint.
 
         Percent is computed at read time so the armhf creep advances between polls
@@ -300,7 +299,7 @@ class ImportStateStore:
             json.dump(data, f)
         os.replace(tmp_path, self._path)
 
-    def _load_locked(self) -> Optional[ImportState]:
+    def _load_locked(self) -> ImportState | None:
         """Read state from disk, or None if absent/corrupt (caller holds lock)."""
         if not self._path.is_file():
             return None

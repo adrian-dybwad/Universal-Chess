@@ -7,7 +7,6 @@ Tracks in-progress move information, including special handling for:
 """
 
 import threading
-from typing import Optional
 
 import chess
 
@@ -49,7 +48,7 @@ class MoveState:
         # King lift resign tracking
         self.king_lifted_square = INVALID_SQUARE
         self.king_lifted_color = None
-        self.king_lift_timer: Optional[threading.Timer] = None
+        self.king_lift_timer: threading.Timer | None = None
 
         # Capture square event tracking for pending moves
         # Tracks which capture squares have had events (LIFT or PLACE)

@@ -7,7 +7,7 @@ Widgets observe this state to display evaluation bar and history graph.
 """
 
 import logging
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
 from universalchess.utils.accuracy import AccuracySummary, summarize
 
@@ -34,27 +34,27 @@ class AnalysisState:
         self._score: float = 0.0  # In pawns, positive = white advantage
         self._score_text: str = "0.0"  # Formatted score string
         self._is_mate: bool = False  # Whether score is a mate score
-        self._mate_in: Optional[int] = None  # Moves to mate, or None
+        self._mate_in: int | None = None  # Moves to mate, or None
 
         # Move annotation for current position
         self._annotation: str = ""  # !, !!, ?, ??, !?, ?!
 
         # Score history for graphing
-        self._history: List[float] = []
+        self._history: list[float] = []
 
         # Per-ply record for accuracy: one (eval_white_pov_pawns, mover_white)
         # tuple per played half-move, in order. Distinct from ``_history``, which
         # is display-only and omits the first move (its opening eval is the graph
         # baseline). This list stays complete -- including the first move -- so
         # per-colour accuracy is not missing a ply.
-        self._move_evals: List[Tuple[float, bool]] = []
+        self._move_evals: list[tuple[float, bool]] = []
 
         # Previous score for annotation calculation
         self._previous_score: float = 0.0
 
         # Observer callbacks
-        self._on_score_change: List[Callable[[], None]] = []
-        self._on_history_change: List[Callable[[], None]] = []
+        self._on_score_change: list[Callable[[], None]] = []
+        self._on_history_change: list[Callable[[], None]] = []
 
     # -------------------------------------------------------------------------
     # Properties
@@ -76,7 +76,7 @@ class AnalysisState:
         return self._is_mate
 
     @property
-    def mate_in(self) -> Optional[int]:
+    def mate_in(self) -> int | None:
         """Moves to mate, or None if not a mate score."""
         return self._mate_in
 
@@ -86,7 +86,7 @@ class AnalysisState:
         return self._annotation
 
     @property
-    def history(self) -> List[float]:
+    def history(self) -> list[float]:
         """Score history for graphing. Returns a copy."""
         return list(self._history)
 
@@ -161,7 +161,7 @@ class AnalysisState:
     # -------------------------------------------------------------------------
 
     def set_score(
-        self, score: float, add_to_history: bool = True, mover_white: Optional[bool] = None
+        self, score: float, add_to_history: bool = True, mover_white: bool | None = None
     ) -> None:
         """Set the current evaluation score.
 
@@ -199,7 +199,7 @@ class AnalysisState:
             self._add_to_history(score)
 
     def set_mate_score(
-        self, mate_in: int, add_to_history: bool = True, mover_white: Optional[bool] = None
+        self, mate_in: int, add_to_history: bool = True, mover_white: bool | None = None
     ) -> None:
         """Set a forced mate score.
 
@@ -293,7 +293,7 @@ class AnalysisState:
         self._previous_score = 0.0
         self._notify_history()
 
-    def set_history(self, scores: List[float]) -> None:
+    def set_history(self, scores: list[float]) -> None:
         """Set the score history directly.
 
         Used for restoring history from database on game resume.
@@ -321,7 +321,7 @@ class AnalysisState:
         self._notify_score()
         self._notify_history()
 
-    def set_move_evals(self, move_evals: List[Tuple[float, bool]]) -> None:
+    def set_move_evals(self, move_evals: list[tuple[float, bool]]) -> None:
         """Replace the per-ply accuracy record.
 
         Used on resume to rebuild the complete per-ply ``(eval_white_pov,
@@ -380,7 +380,7 @@ class AnalysisState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[AnalysisState] = None
+_instance: AnalysisState | None = None
 
 
 def get_analysis() -> AnalysisState:

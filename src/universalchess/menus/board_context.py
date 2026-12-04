@@ -15,7 +15,8 @@ registered getter/setter owns that translation rather than leaking it into the
 shared catalog.
 """
 
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_index
@@ -28,7 +29,7 @@ from universalchess.menus.engine import MenuRow, build_rows, dispatch, dispatch_
 # :func:`set_nav_context`; the engine then records/replays the container chain
 # without importing the app. Left None in isolated engine unit tests, which pass
 # their own ``nav_context`` to :func:`run_engine_menu` instead.
-_nav_context: Optional[Any] = None
+_nav_context: Any | None = None
 
 
 def set_nav_context(nav_context: Any) -> None:
@@ -60,11 +61,11 @@ class BoardMenuContext:
     override them.
     """
 
-    def __init__(self, option_set_fn: Optional[Callable[[str], List[dict]]] = None):
-        self._stores: Dict[str, _Store] = {}
-        self._providers: Dict[str, Callable[[], List[MenuRow]]] = {}
-        self._actions: Dict[str, Callable[[], Optional[str]]] = {}
-        self._values: Dict[str, Callable[[dict], str]] = {}
+    def __init__(self, option_set_fn: Callable[[str], list[dict]] | None = None):
+        self._stores: dict[str, _Store] = {}
+        self._providers: dict[str, Callable[[], list[MenuRow]]] = {}
+        self._actions: dict[str, Callable[[], str | None]] = {}
+        self._values: dict[str, Callable[[dict], str]] = {}
         self._option_set_fn = option_set_fn or (lambda name: get_catalog().option_set(name))
 
     def register_store(
@@ -73,11 +74,11 @@ class BoardMenuContext:
         """Register a value store backing ``bind.store == name``."""
         self._stores[name] = _Store(getter, setter)
 
-    def register_provider(self, name: str, fn: Callable[[], List[MenuRow]]) -> None:
+    def register_provider(self, name: str, fn: Callable[[], list[MenuRow]]) -> None:
         """Register a dynamic-list provider producing rows for ``provider == name``."""
         self._providers[name] = fn
 
-    def register_action(self, name: str, fn: Callable[[], Optional[str]]) -> None:
+    def register_action(self, name: str, fn: Callable[[], str | None]) -> None:
         """Register an action handler invoked for ``action == name``.
 
         The handler may return a result string (e.g. a break/exit token) which
@@ -102,13 +103,13 @@ class BoardMenuContext:
     def set(self, store: str, key: str, value: Any) -> None:
         self._stores[store].set(key, value)
 
-    def options(self, name: str) -> List[dict]:
+    def options(self, name: str) -> list[dict]:
         return self._option_set_fn(name)
 
-    def provide(self, provider: str) -> List[MenuRow]:
+    def provide(self, provider: str) -> list[MenuRow]:
         return self._providers[provider]()
 
-    def run_action(self, name: str, arg: Optional[str] = None) -> Optional[str]:
+    def run_action(self, name: str, arg: str | None = None) -> str | None:
         """Invoke a registered action, optionally with an item argument.
 
         ``arg`` is supplied only for actionable provider rows (e.g. a scanned
@@ -157,7 +158,7 @@ def _row_to_entry(row: MenuRow) -> IconMenuEntry:
     )
 
 
-def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
+def _run_select(outcome, ctx, menu_manager) -> MenuSelection | None:
     """Show an option list for a ``select`` outcome; persist the chosen value.
 
     The active value is marked, and picking a row writes that value to the
@@ -176,7 +177,7 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
     selected_icon = outcome.selected_icon or "radio_checked"
     unselected_icon = outcome.unselected_icon or "radio_empty"
 
-    def _choices() -> List[tuple]:
+    def _choices() -> list[tuple]:
         """Return ``(value, label, icon, font_size, help)`` choices from provider/option set.
 
         Provider rows are keyed by the value to persist (``row.key``), always carry
@@ -205,11 +206,11 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
             for opt in ctx.options(outcome.option_set)
         ]
 
-    def build_entries() -> List[IconMenuEntry]:
+    def build_entries() -> list[IconMenuEntry]:
         current = str(ctx.get(outcome.store, outcome.key))
         # Live USB gadget link under the selected radio only (Wi-Fi style
         # secondary line). Long mode copy stays on HELP via option description.
-        gadget_status_line: Optional[str] = None
+        gadget_status_line: str | None = None
         if outcome.option_set == "usb_gadget_mode":
             from universalchess.services import usb_gadget_service
 
@@ -218,7 +219,7 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
                 attachment=status.attachment,
                 ipv4=status.ipv4,
             )
-        entries: List[IconMenuEntry] = []
+        entries: list[IconMenuEntry] = []
         for value, option_label, option_icon, option_font_size, option_help in _choices():
             selected = str(value) == current
             if option_icon:
@@ -248,7 +249,7 @@ def _run_select(outcome, ctx, menu_manager) -> Optional[MenuSelection]:
             )
         return entries
 
-    def handle_selection(selection: MenuSelection) -> Optional[MenuSelection]:
+    def handle_selection(selection: MenuSelection) -> MenuSelection | None:
         ctx.set(outcome.store, outcome.key, selection.key)
         return MenuSelection.from_key("BACK")  # one pick, then return to parent
 
@@ -268,7 +269,7 @@ def render_container(
     *,
     platform: str = "board",
     catalog=None,
-) -> List[IconMenuEntry]:
+) -> list[IconMenuEntry]:
     """Build a container's child rows as e-paper entries, without a dispatch loop.
 
     For callers that render data-driven entries through the engine but keep their
@@ -293,14 +294,14 @@ class _Descent:
 
     __slots__ = ("focus_index", "result")
 
-    def __init__(self, result: Optional[MenuSelection], focus_index: int):
+    def __init__(self, result: MenuSelection | None, focus_index: int):
         self.result = result
         self.focus_index = focus_index
 
 
 def _auto_descend_restore(
     nav, container_id, state, build_entries, handle_selection
-) -> Optional[_Descent]:
+) -> _Descent | None:
     """Dispatch the row leading to the next saved container, if any.
 
     Peeks the saved path one level below this container. When a child row leads
@@ -333,10 +334,10 @@ def run_engine_menu(
     *,
     platform: str = "board",
     initial_index: int = 0,
-    initial_key: Optional[str] = None,
+    initial_key: str | None = None,
     catalog=None,
     nav_context: Any = None,
-) -> Optional[MenuSelection]:
+) -> MenuSelection | None:
     """Run a catalog container as a board menu via the shared engine.
 
     Builds rows from the container's children each iteration (so toggles/values
@@ -390,9 +391,9 @@ def run_engine_menu(
         node = catalog.get_node(container_id) if catalog.has_node(container_id) else {}
         recordable = node.get("restorable", True)
 
-    state: Dict[str, List[MenuRow]] = {"rows": []}
+    state: dict[str, list[MenuRow]] = {"rows": []}
 
-    def build_entries() -> List[IconMenuEntry]:
+    def build_entries() -> list[IconMenuEntry]:
         rows = build_rows(container_id, ctx, platform=platform, catalog=catalog)
         state["rows"] = rows
         return [_row_to_entry(row) for row in rows]
@@ -408,7 +409,7 @@ def run_engine_menu(
                 initial_index = index
                 break
 
-    def handle_selection(selection: MenuSelection) -> Optional[MenuSelection]:
+    def handle_selection(selection: MenuSelection) -> MenuSelection | None:
         row = next((r for r in state["rows"] if r.key == selection.key), None)
         if row is None or (not row.action and not row.node):
             # Unknown key (e.g. an injected WIFI_REFRESH) or a display-only
@@ -455,7 +456,7 @@ def run_engine_menu(
         )
 
     focus_index = nav.enter_menu(container_id, initial_index)
-    result: Optional[MenuSelection] = None
+    result: MenuSelection | None = None
     try:
         descended = _auto_descend_restore(nav, container_id, state, build_entries, handle_selection)
         if descended is not None:
@@ -506,7 +507,7 @@ def run_node(
     *,
     platform: str = "board",
     catalog=None,
-) -> Optional[MenuSelection]:
+) -> MenuSelection | None:
     """Dispatch a single catalog node and run its resulting interaction.
 
     Entry point for invoking one node's behavior outside a container loop -- used

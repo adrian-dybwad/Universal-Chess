@@ -25,15 +25,13 @@ Schema (``make_status``)::
     }
 """
 
-from typing import List, Optional
-
 
 def make_status(
     expected: int,
     registered: int,
     failed: int,
-    error: Optional[str] = None,
-    names: Optional[List[str]] = None,
+    error: str | None = None,
+    names: list[str] | None = None,
 ) -> dict:
     """Build a normalized advertisement-status dict.
 
@@ -62,7 +60,7 @@ def unknown_status() -> dict:
     return make_status(0, 0, 0, error=None, names=[])
 
 
-def failure_label(status: dict) -> Optional[str]:
+def failure_label(status: dict) -> str | None:
     """Return a short one-line failure summary, or ``None`` when ok.
 
     Shared by the board e-paper menu and the web card so the wording stays

@@ -8,7 +8,7 @@ this state object provides an observable interface for the UI layer.
 """
 
 import logging
-from typing import Callable, List, Optional
+from collections.abc import Callable
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ class PlayersState:
         self._black_hand_brain: bool = False
 
         # Observer callbacks
-        self._on_names_change: List[Callable[[str, str], None]] = []
+        self._on_names_change: list[Callable[[str, str], None]] = []
 
     # -------------------------------------------------------------------------
     # Properties (read-only access to state)
@@ -203,7 +203,7 @@ class PlayersState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: Optional[PlayersState] = None
+_instance: PlayersState | None = None
 
 
 def get_players_state() -> PlayersState:

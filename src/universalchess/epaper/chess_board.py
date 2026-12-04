@@ -5,7 +5,7 @@ Subscribes to ChessGameState and updates automatically when position changes.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import chess
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -270,7 +270,7 @@ def composite_piece(
     return False
 
 
-def piece_silhouette(sheet: Image.Image, layout: SheetLayout, piece: str) -> Optional[Image.Image]:
+def piece_silhouette(sheet: Image.Image, layout: SheetLayout, piece: str) -> Image.Image | None:
     """A mode-'1' glyph where black (0) marks the piece area, for the red overlay.
 
     The silhouette source depends on layout: COLORWAY uses the alpha channel,
@@ -319,7 +319,7 @@ def compose_preview_strip(sheet: Image.Image, layout: SheetLayout) -> Image.Imag
 
 
 # Module-level chess sprites, set by application at startup
-_chess_sprites: Optional[Image.Image] = None
+_chess_sprites: Image.Image | None = None
 
 
 def set_chess_sprites(sprites: Image.Image) -> None:
@@ -383,7 +383,7 @@ class ChessBoardWidget(Widget):
         self._chess_font = sprites if sprites is not None else _chess_sprites
         # Layout (LEGACY vs SPLIT) is derived from the sheet dimensions in
         # _validate_sprites; None until a valid sheet is present.
-        self._layout: Optional[SheetLayout] = None
+        self._layout: SheetLayout | None = None
 
         if self._chess_font is None:
             log.error("[ChessBoardWidget] No chess sprites provided and none set at module level")

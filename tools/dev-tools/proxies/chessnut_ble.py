@@ -17,7 +17,6 @@ import argparse
 import asyncio
 import logging
 import sys
-from typing import Optional
 
 try:
     from bleak import BleakClient, BleakScanner
@@ -146,9 +145,9 @@ class PeripheralManagerDelegate(NSObject):
 class ChessnutProxy:
     """Chessnut Air BLE Proxy."""
 
-    def __init__(self, target_address: Optional[str] = None):
+    def __init__(self, target_address: str | None = None):
         self.target_address = target_address
-        self.client: Optional[BleakClient] = None
+        self.client: BleakClient | None = None
         self.peripheral_manager = None
         self.delegate = None
         self.loop = None
@@ -156,7 +155,7 @@ class ChessnutProxy:
         self.op_rx_char = None
         self.running = False
 
-    async def find_chessnut(self) -> Optional[str]:
+    async def find_chessnut(self) -> str | None:
         """Scan for Chessnut Air device."""
         logger.info("Scanning for Chessnut Air...")
 

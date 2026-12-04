@@ -25,7 +25,6 @@ White-perspective eval down) is credited to Black rather than penalised.
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
 
 # Logistic win-probability model over centipawns and the accuracy curve fitted
 # to it (Lichess' published constants). ``win_percent`` maps a centipawn eval to
@@ -68,10 +67,10 @@ class AccuracySummary:
 
     """
 
-    white: Optional[float]
-    black: Optional[float]
-    last_accuracy: Optional[float]
-    last_mover_white: Optional[bool]
+    white: float | None
+    black: float | None
+    last_accuracy: float | None
+    last_mover_white: bool | None
     last_word: str
 
 
@@ -146,7 +145,7 @@ def classify_move(before_white_pov: float, after_white_pov: float, mover_white: 
 
 
 def summarize(
-    move_evals: Sequence[Tuple[float, bool]],
+    move_evals: Sequence[tuple[float, bool]],
     start_eval: float = 0.0,
 ) -> AccuracySummary:
     """Summarise accuracy for a sequence of played moves.
@@ -165,10 +164,10 @@ def summarize(
         empty word.
 
     """
-    white_accuracies: List[float] = []
-    black_accuracies: List[float] = []
-    last_accuracy: Optional[float] = None
-    last_mover_white: Optional[bool] = None
+    white_accuracies: list[float] = []
+    black_accuracies: list[float] = []
+    last_accuracy: float | None = None
+    last_mover_white: bool | None = None
     last_word = ""
 
     previous_eval = start_eval
@@ -191,7 +190,7 @@ def summarize(
     )
 
 
-def _mean(values: List[float]) -> Optional[float]:
+def _mean(values: list[float]) -> float | None:
     """Arithmetic mean of ``values``, or None when empty."""
     if not values:
         return None
