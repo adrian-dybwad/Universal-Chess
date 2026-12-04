@@ -132,7 +132,6 @@ class DisplayManager:
         flip_board: bool = False,
         show_analysis: bool = True,
         analysis_engine_path: str | None = None,
-        on_exit: Callable[[], None] | None = None,
         initial_fen: str | None = None,
         time_control: int = 0,
         show_board: bool = True,
@@ -156,7 +155,6 @@ class DisplayManager:
                 turning the panel.
             show_analysis: If True, show analysis widget (default visible)
             analysis_engine_path: Path to UCI engine for analysis (e.g., ct800)
-            on_exit: Callback function() when user requests exit via back menu
             initial_fen: FEN string for initial position. If None, uses starting position.
             time_control: Time per player in minutes (0 = disabled/untimed, shows turn only)
             show_board: If True, show the chess board widget
@@ -189,7 +187,6 @@ class DisplayManager:
         self._sync_panel_content_rotation()
         self._show_analysis = show_analysis
         self._analysis_mode = analysis_mode  # Whether to create analysis engine/widget at all
-        self._on_exit = on_exit
         self._time_control = time_control  # Minutes per player (0 = disabled)
         # Full time-control spec (increment / delay / stages / asymmetric). When
         # not provided by the caller, fall back to a symmetric sudden-death

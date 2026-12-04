@@ -2151,7 +2151,6 @@ def _start_game_mode(
         face_far_end=orientation.face_far_end,
         show_analysis=game.show_analysis,
         analysis_engine_path=analysis_engine_path,
-        on_exit=lambda: _return_to_menu("Menu exit"),
         initial_fen=starting_fen,
         time_control=game.time_control,
         show_board=game.show_board,
