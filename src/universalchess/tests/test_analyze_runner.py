@@ -17,7 +17,20 @@ import universalchess
 
 REPO_ROOT = Path(universalchess.__file__).resolve().parent.parent.parent
 ANALYZE = REPO_ROOT / "scripts" / "analyze.sh"
-BLOCKING_TOOLS = ("ruff-sec", "ruff-correctness", "bandit", "semgrep", "ruff-format")
+BLOCKING_TOOLS = (
+    "ruff-sec",
+    "ruff-correctness",
+    "bandit",
+    "semgrep",
+    "ruff-format",
+    "ruff-ratchet",
+)
+RUFF_BASELINE = REPO_ROOT / "ruff-baseline.json"
+# A module inside a package with no finding under the full ruleset, and the same
+# module with one unused import. Neither path is in the baseline, so any finding
+# in it is a rise.
+NO_FINDINGS_SOURCE = '"""Sample."""\n\nVALUE = 1\n'
+ONE_FINDING_SOURCE = '"""Sample."""\n\nimport os\n\nVALUE = 1\n'
 UNFORMATTED_SOURCE = "x = ( 1,2 )\n"
 FORMATTED_SOURCE = "x = (1, 2)\n"
 # One sample per rule family the correctness gate selects, each formatted and
@@ -137,3 +150,37 @@ def test_ruff_correctness_gate_judges_each_selected_rule_family(
     assert result.returncode == expected_rc, result.stdout + result.stderr
     assert _summary_lines(result.stdout) == [expected_line]
     assert target.read_text() == source, "the gate must check, never rewrite"
+
+
+@pytest.mark.skipif(not _ruff_available(), reason="ruff is not installed in this environment")
+@pytest.mark.parametrize(
+    ("source", "expected_rc", "expected_line"),
+    [
+        pytest.param(
+            ONE_FINDING_SOURCE, 1, "FAIL    ruff-ratchet (exit 1)", id="new-finding-fails"
+        ),
+        pytest.param(NO_FINDINGS_SOURCE, 0, "PASS    ruff-ratchet", id="no-finding-passes"),
+    ],
+)
+def test_ruff_ratchet_gate_judges_the_scanned_file(tmp_path, source, expected_rc, expected_line):
+    """The ratchet gate fails a file with a finding the baseline does not record.
+
+    Why this test exists: the runner must hand the ratchet the scanned files and
+    count its verdict as blocking; the ratchet's own rules are tested in
+    test_ruff_ratchet.py. Neither case moves a recorded count down, so the
+    repository's baseline must come out unchanged.
+
+    How a regression manifests: the new finding passes (files not passed on, or
+    the result not recorded as blocking), the clean file fails, or the
+    repository's baseline file changes.
+    """
+    (tmp_path / "__init__.py").touch()
+    target = tmp_path / "sample.py"
+    target.write_text(source)
+    baseline_before = RUFF_BASELINE.read_text()
+
+    result = _run(["ruff-ratchet"], analyze_files=str(target))
+
+    assert result.returncode == expected_rc, result.stdout + result.stderr
+    assert _summary_lines(result.stdout) == [expected_line]
+    assert RUFF_BASELINE.read_text() == baseline_before

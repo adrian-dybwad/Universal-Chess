@@ -16,11 +16,17 @@
 #   4. semgrep          - taint-aware analysis: path-injection ("Uncontrolled
 #                         data used in a path expression") + security rule packs
 #   5. ruff format      - the tree is ruff-formatted; this keeps it that way
+#   6. ruff ratchet     - no file gains findings under the full ruleset: each
+#                         file's count per rule may not rise above
+#                         ruff-baseline.json (scripts/ruff_ratchet.py). Locally
+#                         a fall rewrites the baseline, which pre-commit then
+#                         reports as modified so it is staged with the fix; in
+#                         CI (CI=true) a fall the baseline does not record fails.
 #
 # REPORT-ONLY (printed for awareness, never fails the build):
-#   6. ruff (ALL rules) - full lint incl. style; the legacy tree has tens of
-#                         thousands of mostly-stylistic findings, so this is
-#                         informational until a baseline is cleaned up.
+#   7. ruff (ALL rules) - full lint incl. style; the legacy tree has thousands
+#                         of mostly-stylistic findings. The ratchet keeps the
+#                         count from growing; this prints where it stands.
 #
 # All sections run even if an earlier one reports findings.
 #
@@ -30,10 +36,16 @@
 #   ./scripts/analyze.sh ruff-sec        # only the blocking ruff security subset
 #   ./scripts/analyze.sh ruff-correctness  # only the blocking ruff correctness subset
 #   ./scripts/analyze.sh ruff-format     # only the formatting check
+#   ./scripts/analyze.sh ruff-ratchet    # only the ratchet (whole tree: also
+#                                        # drops entries of deleted files)
 #   ./scripts/analyze.sh bandit semgrep  # a subset of the blocking tools
 #   ./scripts/analyze.sh ruff-all        # only the report-only full ruff
 #
+# After a ruff upgrade, or to accept a finding on purpose, record the counts:
+#   .venv/bin/python scripts/ruff_ratchet.py --update src/universalchess scripts tools
+#
 # Environment:
+#   CI=true             The ratchet checks the baseline instead of lowering it.
 #   SEMGREP_OFFLINE=1   Skip the registry rule packs (network); run only the
 #                       local rules in .semgrep/. Useful with no internet.
 #   ANALYZE_FILES=...   Whitespace-separated list of files. When set, the
@@ -55,6 +67,7 @@ VENV_BIN="${REPO_ROOT}/.venv/bin"
 RUFF="${VENV_BIN}/ruff";       [[ -x "${RUFF}" ]]    || RUFF="ruff"
 BANDIT="${VENV_BIN}/bandit";   [[ -x "${BANDIT}" ]]  || BANDIT="bandit"
 SEMGREP="${VENV_BIN}/semgrep"; [[ -x "${SEMGREP}" ]] || SEMGREP="semgrep"
+PYTHON="${VENV_BIN}/python";   [[ -x "${PYTHON}" ]]  || PYTHON="python3"
 
 SRC="src/universalchess"
 # Python lives in two trees: the application source and the standalone helper
@@ -99,7 +112,7 @@ SEMGREP_PACKS=(
     --config "p/command-injection"
 )
 
-BLOCKING_TOOLS=(ruff-sec ruff-correctness bandit semgrep ruff-format)
+BLOCKING_TOOLS=(ruff-sec ruff-correctness bandit semgrep ruff-format ruff-ratchet)
 TOOLS=()
 for arg in "$@"; do
     if [[ "${arg}" == "blocking" ]]; then
@@ -208,6 +221,22 @@ for tool in "${TOOLS[@]}"; do
                 _record_block "ruff-format" "$(( format_rc || import_rc ))"
             fi
             ;;
+        ruff-ratchet)
+            echo "============================================================"
+            echo ">>> ruff ratchet (no file gains findings, BLOCKING)"
+            echo "============================================================"
+            if [[ ${#PY_TARGETS[@]} -eq 0 ]]; then
+                echo "(no Python files to check; skipped)"
+                _record_block "ruff-ratchet" 0
+            else
+                # CI cannot commit a lowered baseline, so it fails on one instead.
+                ratchet_mode="--tighten"
+                [[ "${CI:-}" == "true" ]] && ratchet_mode="--check"
+                "${PYTHON}" scripts/ruff_ratchet.py "${ratchet_mode}" --ruff "${RUFF}" \
+                    "${PY_TARGETS[@]}"
+                _record_block "ruff-ratchet" "$?"
+            fi
+            ;;
         ruff-all)
             echo "============================================================"
             echo ">>> ruff (ALL rules, REPORT-ONLY)"
@@ -218,7 +247,7 @@ for tool in "${TOOLS[@]}"; do
             ;;
         *)
             echo "Unknown tool: ${tool}" >&2
-            echo "Expected one of: blocking ruff-sec ruff-correctness bandit semgrep ruff-format ruff-all" >&2
+            echo "Expected one of: blocking ruff-sec ruff-correctness bandit semgrep ruff-format ruff-ratchet ruff-all" >&2
             exit 2
             ;;
     esac

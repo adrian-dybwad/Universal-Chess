@@ -9,8 +9,12 @@
 #
 # The Python gate blocks a commit on security findings -- ruff --select S,
 # bandit, and semgrep (local path-injection rules plus the registry packs) --
-# on correctness findings (ruff --select F,B,PLE,PLW1510), and on files that
-# are not ruff-formatted.
+# on correctness findings (ruff --select F,B,PLE,PLW1510), on files that are
+# not ruff-formatted, and on a file gaining findings under the full ruleset
+# (the ruff ratchet against ruff-baseline.json). When a committed file has
+# fewer findings than recorded, the ratchet lowers ruff-baseline.json and
+# pre-commit fails with "files were modified by this hook": stage the baseline
+# and commit again, so the lower count is locked in with the fix.
 #
 # It runs `scripts/analyze.sh blocking`, the same blocking tools the Static
 # Analysis workflow runs, scoped the same way, with tool versions pinned in
@@ -27,8 +31,8 @@
 #
 # The report-only tool in the runner (`ruff-all`, the full mostly-stylistic
 # ruleset over the whole tree) is left out here. It cannot change the outcome --
-# CI never fails on it -- and it prints tens of thousands of findings. Run it on
-# demand with `./scripts/analyze.sh ruff-all`.
+# CI never fails on it -- and it prints thousands of findings. Run it on demand
+# with `./scripts/analyze.sh ruff-all`.
 
 repos:
   - repo: local

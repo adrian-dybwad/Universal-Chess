@@ -61,7 +61,9 @@ jobs:
       # security or correctness finding or unformatted file fails the build, while the
       # pre-existing whole-tree backlog does not. (Editing a legacy file surfaces
       # that file's existing findings too - "clean up what you touch" - matching
-      # the pre-commit hooks.)
+      # the pre-commit hooks.) The ruff ratchet fails a changed file whose
+      # findings under the full ruleset differ from ruff-baseline.json; CI=true,
+      # which Actions sets, makes it check the baseline rather than rewrite it.
       - name: Static analysis - changed files (blocking)
         env:
           ANALYZE_FILES: ${{ steps.changed.outputs.files }}
