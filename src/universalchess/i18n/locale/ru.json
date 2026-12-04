@@ -100,8 +100,6 @@
   "lichess.error.network": "Нет соединения\nс Lichess",
   "lichess.error.games_failed": "Ошибка партий:\n{error}",
   "lichess.error.challenges_failed": "Ошибка вызовов:\n{error}",
-  "lichess.error.ongoing_api": "API текущих партий\nнедоступно.\nОбнови berserk:\npip install -U berserk",
-  "lichess.error.challenges_api": "Вызовы требуют\nberserk >= 0.13\nОбнови:\npip install -U berserk",
   "lichess.error.no_token": "Настрой в\nСистема > Аккаунты",
   "lichess.error.invalid_token": "Токен истёк или\nотозван",
   "lichess.error.no_berserk": "Пакет berserk\nне установлен",

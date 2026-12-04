@@ -100,8 +100,6 @@
   "lichess.error.network": "Connessione a\nLichess fallita",
   "lichess.error.games_failed": "Partite fallite:\n{error}",
   "lichess.error.challenges_failed": "Sfide fallite:\n{error}",
-  "lichess.error.ongoing_api": "API partite in corso\nnon disponibile.\nAggiorna berserk:\npip install -U berserk",
-  "lichess.error.challenges_api": "Le sfide richiedono\nberserk >= 0.13\nAggiorna con:\npip install -U berserk",
   "lichess.error.no_token": "Configura in\nSistema > Account",
   "lichess.error.invalid_token": "Token scaduto o\nrevocato",
   "lichess.error.no_berserk": "Pacchetto berserk\nnon installato",

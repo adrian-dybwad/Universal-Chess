@@ -3294,6 +3294,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect while signing in was reported as one of these failures. It now
     raises, after closing the connection the sign-in opened.
 
+- **The Lichess lobby's Ongoing and Challenges lists chose their error panel
+  from words in the error's text**: a "401" or "403" anywhere in it showed the
+  token-permission panel, so a Cloudflare challenge's 403 asked for token
+  permissions. The panel now follows the error itself: a scope Lichess names
+  as missing, a 401, no answer (the network panel, a Cloudflare challenge
+  included), or any other answer, shown shortened.
+  - An ``AttributeError`` anywhere in either list, its menu included, said the
+    berserk library was too old and should be updated. The fallbacks it
+    stood for cover berserk before 0.13, which the pinned 0.14.0 rules out,
+    so they and their two messages are removed.
+  - Any other defect in either list was shown as the list failing. Both kinds
+    of defect now raise.
+  - A defect drawing an ongoing game's position before Join was dropped with
+    no record. It is logged with its traceback, and Join is still offered
+    without the diagram.
+  - A list Lichess could not give was logged at error. It is a warning now.
+
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:
   - A NUL byte (``%00``) in Basic-auth credentials raised ``ValueError`` from the

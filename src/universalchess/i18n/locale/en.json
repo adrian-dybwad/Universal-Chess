@@ -100,8 +100,6 @@
   "lichess.error.network": "Could not connect\nto Lichess",
   "lichess.error.games_failed": "Games failed:\n{error}",
   "lichess.error.challenges_failed": "Challenges failed:\n{error}",
-  "lichess.error.ongoing_api": "Ongoing games API\nnot available.\nUpdate berserk:\npip install -U berserk",
-  "lichess.error.challenges_api": "Challenges require\nberserk >= 0.13\nUpdate with:\npip install -U berserk",
   "lichess.error.no_token": "Configure in\nSystem > Accounts",
   "lichess.error.invalid_token": "Token expired or\nrevoked",
   "lichess.error.no_berserk": "berserk package\nnot installed",

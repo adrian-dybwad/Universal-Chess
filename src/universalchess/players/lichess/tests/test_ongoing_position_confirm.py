@@ -18,9 +18,11 @@ diagram still returns the game id; Seek New Game lists nowPlaying; leftover
 gameStart attaches during a NEW seek.
 """
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from universalchess.epaper.chess_board import ChessBoardWidget
 from universalchess.managers.menu import MenuSelection
 from universalchess.players.lichess import LichessGameMode, LichessPlayer, LichessPlayerConfig
 from universalchess.players.lichess.lobby import (
@@ -29,8 +31,14 @@ from universalchess.players.lichess.lobby import (
     ongoing_position_confirm_entries,
     show_lichess_ongoing_games,
 )
+from universalchess.tests.log_records import records_carrying
 
 AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+LOG = logging.getLogger(__name__)
+
+
+class PreviewDefectError(RuntimeError):
+    """Stands in for a programming error drawing the position."""
 
 
 def _row(**overrides):
@@ -159,9 +167,50 @@ def test_position_confirm_accept_returns_true_and_back_returns_false():
     Accept returns False so Join never attaches.
     """
     accept = _ScriptedMenu(["Join"])
-    assert confirm_ongoing_game(accept, _row()) is True
+    assert confirm_ongoing_game(accept, _row(), LOG) is True
     back = _ScriptedMenu(["BACK"])
-    assert confirm_ongoing_game(back, _row()) is False
+    assert confirm_ongoing_game(back, _row(), LOG) is False
+
+
+def test_a_position_that_cannot_be_read_is_offered_without_a_diagram(caplog):
+    """A FEN python-chess cannot read leaves out the diagram, and nothing is logged as an error.
+
+    Why: guards the expected case of the preview's failure handling, which
+    now catches only what an unreadable FEN raises. "not a fen" is padded to
+    six fields and still rejected by ``set_fen``. How the regression
+    manifests: the confirm screen raises, Join is missing, or an error record
+    is logged for Lichess's data.
+    """
+    menu = _ScriptedMenu(["Join"])
+
+    with caplog.at_level(logging.WARNING):
+        assert confirm_ongoing_game(menu, _row(fen="not a fen"), LOG) is True
+
+    [entries] = menu.shown
+    assert [(e.key, e.icon_image) for e in entries] == [("position", None), ("Join", None)]
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def test_a_defect_drawing_the_position_is_logged_and_join_is_still_offered(monkeypatch, caplog):
+    """The diagram is a preview: a defect drawing it is logged with its traceback.
+
+    Why: every exception drawing it was dropped with no record. How the
+    regression manifests: no record carries the defect's exc_info, or the
+    confirm screen raises instead of offering Join without the diagram.
+    """
+    defect = PreviewDefectError("render bug")
+
+    def render(*_args, **_kwargs):
+        raise defect
+
+    monkeypatch.setattr(ChessBoardWidget, "render", render)
+    menu = _ScriptedMenu(["Join"])
+
+    assert confirm_ongoing_game(menu, _row(), LOG) is True
+
+    [entries] = menu.shown
+    assert [(e.key, e.icon_image) for e in entries] == [("position", None), ("Join", None)]
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_lobby_new_game_seeks_even_when_now_playing_exists():

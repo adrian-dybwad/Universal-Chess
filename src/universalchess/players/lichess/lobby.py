@@ -1,6 +1,7 @@
 """Lichess service wrappers to orchestrate client, menus, and game start."""
 
 import copy
+import logging
 import re
 from collections.abc import Callable
 from contextlib import ExitStack
@@ -8,7 +9,7 @@ from contextlib import ExitStack
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
-from universalchess.managers.menu import is_break_result, is_play_start
+from universalchess.managers.menu import MenuManager, is_break_result, is_play_start
 
 from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 from .match import has_lichess_slot, lichess_account_id
@@ -45,25 +46,32 @@ def _row(node_id: str, key: str) -> str:
     return get_catalog().get_node(node_id)[key]
 
 
-def _lichess_permission_panel_message(error_msg: str, fallback: str) -> str | None:
-    """E-paper copy for a missing OAuth scope or HTTP 401/403, else None.
+def _show_lichess_list_failure(
+    menu_manager: MenuManager, error: Exception, permission_message: str, failed_key: str
+) -> None:
+    """Show why the Ongoing or Challenges list could not be fetched from Lichess.
 
     Listing challenges with ``board:play`` but without ``challenge:read`` is
-    HTTP 403 ``Missing scope: challenge:read``, not 401. Mapping only 401
-    showed a truncated HTTP dump instead of naming the scope to add.
+    HTTP 403 ``Missing scope: challenge:read``; Lichess names the scope in the
+    body, so it is shown. Otherwise the panel follows the kind of failure: a
+    401 is the token's permissions, no answer is the network, and any other
+    answer is shown shortened. Choosing by words in the error's text made a
+    Cloudflare challenge's 403 read as a missing permission.
     """
-    match = _MISSING_SCOPE.search(error_msg)
-    if match:
-        return t("lichess.error.token_scope", scope=match.group(1))
-    lowered = error_msg.lower()
-    if (
-        "401" in error_msg
-        or "403" in error_msg
-        or "unauthorized" in lowered
-        or "forbidden" in lowered
-    ):
-        return fallback
-    return None
+    missing_scope = _MISSING_SCOPE.search(str(error))
+    if missing_scope:
+        message = t("lichess.error.token_scope", scope=missing_scope.group(1))
+        show_lichess_error(menu_manager, "Auth Error", message)
+        return
+    detail = str(error)
+    short_detail = detail[:40] + "..." if len(detail) > 40 else detail
+    title, message = {
+        LichessFailure.TOKEN_REJECTED: ("Auth Error", permission_message),
+        LichessFailure.HOST_BLOCKED: ("Network Error", t("lichess.error.network")),
+        LichessFailure.UNREACHABLE: ("Network Error", t("lichess.error.network")),
+        LichessFailure.REFUSED: ("Error", t(failed_key, error=short_detail)),
+    }[classify_lichess_failure(error)]
+    show_lichess_error(menu_manager, title, message)
 
 
 def get_lichess_connection(token, log, host_id: str):
@@ -94,7 +102,7 @@ def get_lichess_connection(token, log, host_id: str):
             username = connection.client.account.get().get("username", "")
             close_on_failure.pop_all()
     except ImportError:
-        log.error("[Lichess] berserk library not installed")
+        log.error("[Lichess] berserk library not installed")  # noqa: TRY400 - an install problem, not a defect
         return None, None, "no_berserk"
     except lichess_api_errors() as e:
         log.error(f"[Lichess] Failed to connect to Lichess: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
@@ -139,7 +147,7 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
         return ResolvedIdentity(identity=username)
     except ImportError:
         if log:
-            log.error("[Lichess] berserk library not installed")
+            log.error("[Lichess] berserk library not installed")  # noqa: TRY400 - an install problem, not a defect
         return ResolvedIdentity(error="no_berserk", message=t("lichess.identity.no_berserk"))
     except lichess_api_errors() as e:
         failure = classify_lichess_failure(e)
@@ -815,8 +823,11 @@ def _ongoing_row_label(row: dict) -> str:
     return f"{row['opponent']}\n({row['rating']}) {color}"
 
 
-def _ongoing_board_preview(row: dict, player1_color: str = "white"):
+def _ongoing_board_preview(row: dict, log: logging.Logger, player1_color: str = "white"):
     """128x128 1-bit diagram of ``row['fen']``, or ``(None, None)``.
+
+    ``(None, None)`` when python-chess cannot read the FEN, or when drawing it
+    fails, which is logged with its traceback.
 
     A throwaway ``ChessGameState`` is used so the live game's FEN is not
     rewritten while the lobby is on screen. The diagram is drawn from the
@@ -829,15 +840,18 @@ def _ongoing_board_preview(row: dict, player1_color: str = "white"):
         return None, None
     if len(fen.split()) < 4:
         fen = f"{placement} w - - 0 1"
+    from PIL import Image
+
+    from universalchess.epaper.chess_board import ChessBoardWidget
+    from universalchess.epaper.orientation import epaper_orientation
+    from universalchess.state.chess_game import ChessGameState
+
+    state = ChessGameState()
     try:
-        from PIL import Image
-
-        from universalchess.epaper.chess_board import ChessBoardWidget
-        from universalchess.epaper.orientation import epaper_orientation
-        from universalchess.state.chess_game import ChessGameState
-
-        state = ChessGameState()
         state.set_position(fen)
+    except ValueError:
+        return None, None
+    try:
         flip = epaper_orientation(player1_color).board_from_black
         widget = ChessBoardWidget(0, 0, lambda *_a, **_k: None, state, flip)
         try:
@@ -848,6 +862,8 @@ def _ongoing_board_preview(row: dict, player1_color: str = "white"):
         finally:
             widget.cleanup()
     except Exception:
+        # Cosmetic boundary: Join is offered without the diagram.
+        log.exception("[Lichess] Could not draw the ongoing game's position")
         return None, None
 
 
@@ -874,9 +890,11 @@ def ongoing_position_confirm_entries(row: dict, board_image=None, board_mask=Non
     ]
 
 
-def confirm_ongoing_game(menu_manager, row: dict, player1_color: str = "white") -> bool:
+def confirm_ongoing_game(
+    menu_manager, row: dict, log: logging.Logger, player1_color: str = "white"
+) -> bool:
     """Show the position and return True only if Join is chosen."""
-    board_image, board_mask = _ongoing_board_preview(row, player1_color)
+    board_image, board_mask = _ongoing_board_preview(row, log, player1_color)
     entries = ongoing_position_confirm_entries(row, board_image=board_image, board_mask=board_mask)
     result = menu_manager.show_menu(entries, initial_index=1)
     key = result.key if hasattr(result, "key") else result
@@ -938,52 +956,39 @@ def show_lichess_ongoing_games(
     """
     try:
         ongoing = client.games.get_ongoing(count=10)
-        summaries = ongoing_game_summaries(ongoing)
+    except lichess_api_errors() as e:
+        log.warning(f"[Lichess] Could not fetch ongoing games: {e}")
+        _show_lichess_list_failure(
+            menu_manager, e, t("lichess.error.board_scope"), "lichess.error.games_failed"
+        )
+        return None
+    summaries = ongoing_game_summaries(ongoing)
 
-        if not summaries:
+    if not summaries:
+        return None
+
+    entries = [
+        IconMenuEntry(
+            key=row["id"],
+            label=_ongoing_row_label(row),
+            icon_name="lichess",
+            enabled=True,
+            font_size=12,
+        )
+        for row in summaries
+    ]
+
+    while True:
+        result = menu_manager.show_menu(entries)
+
+        if result.is_break or result.key == "BACK":
             return None
 
-        entries = [
-            IconMenuEntry(
-                key=row["id"],
-                label=_ongoing_row_label(row),
-                icon_name="lichess",
-                enabled=True,
-                font_size=12,
-            )
-            for row in summaries
-        ]
-
-        while True:
-            result = menu_manager.show_menu(entries)
-
-            if result.is_break or result.key == "BACK":
-                return None
-
-            row = next((item for item in summaries if item["id"] == result.key), None)
-            if row is None:
-                return None
-            if confirm_ongoing_game(menu_manager, row, player1_color):
-                return row["id"]
-
-    except AttributeError as e:
-        log.error(f"[Lichess] berserk API method not found: {e}")
-        show_lichess_error(menu_manager, "API Not Supported", t("lichess.error.ongoing_api"))
-        return None
-    except Exception as e:
-        error_msg = str(e)
-        log.error(f"[Lichess] Error fetching ongoing games: {e}")
-        permission = _lichess_permission_panel_message(error_msg, t("lichess.error.board_scope"))
-        if permission:
-            show_lichess_error(menu_manager, "Auth Error", permission)
-        elif "network" in error_msg.lower() or "connection" in error_msg.lower():
-            show_lichess_error(menu_manager, "Network Error", t("lichess.error.network"))
-        else:
-            short_error = error_msg[:40] + "..." if len(error_msg) > 40 else error_msg
-            show_lichess_error(
-                menu_manager, "Error", t("lichess.error.games_failed", error=short_error)
-            )
-        return None
+        row = next((item for item in summaries if item["id"] == result.key), None)
+        if row is None:
+            return None
+        if confirm_ongoing_game(menu_manager, row, log, player1_color):
+            return row["id"]
 
 
 def show_lichess_challenges(client, menu_manager, log) -> dict | None:
@@ -1002,73 +1007,46 @@ def show_lichess_challenges(client, menu_manager, log) -> dict | None:
 
     """
     try:
-        challenges_data = None
-        try:
-            challenges_data = client.challenges.get_mine()
-        except AttributeError:
-            try:
-                challenges_data = client.challenges.list()
-            except AttributeError:  # noqa: S110  # berserk API-name fallback; None is handled just below
-                pass
-
-        if challenges_data is None:
-            log.error("[Lichess] berserk library does not support challenges API")
-            show_lichess_error(menu_manager, "API Not Supported", t("lichess.error.challenges_api"))
-            return None
-
-        incoming = list(challenges_data.get("in", []))
-        outgoing = list(challenges_data.get("out", []))
-        summaries = challenge_summaries({"in": incoming, "out": outgoing})
-
-        if not summaries:
-            return None
-
-        entries = []
-        for row in summaries:
-            prefix = (
-                t("lichess.challenge.incoming")
-                if row["direction"] == "in"
-                else t("lichess.challenge.outgoing")
-            )
-            label = f"{prefix}: {row['name']}\n({row['rating']})"
-            entries.append(
-                IconMenuEntry(
-                    key=f"{row['direction']}:{row['id']}",
-                    label=label,
-                    icon_name="lichess",
-                    enabled=True,
-                    font_size=12,
-                )
-            )
-
-        result = menu_manager.show_menu(entries)
-
-        if result.is_break or result.key == "BACK":
-            return None
-
-        direction, c_id = result.key.split(":", 1)
-        return {"id": c_id, "direction": direction}
-
-    except AttributeError as e:
-        log.error(f"[Lichess] berserk API method not found: {e}")
-        show_lichess_error(menu_manager, "API Not Supported", t("lichess.error.challenges_api"))
-        return None
-    except Exception as e:
-        error_msg = str(e)
-        log.error(f"[Lichess] Error fetching challenges: {e}")
-        permission = _lichess_permission_panel_message(
-            error_msg, t("lichess.error.challenge_scope")
+        challenges_data = client.challenges.get_mine()
+    except lichess_api_errors() as e:
+        log.warning(f"[Lichess] Could not fetch challenges: {e}")
+        _show_lichess_list_failure(
+            menu_manager, e, t("lichess.error.challenge_scope"), "lichess.error.challenges_failed"
         )
-        if permission:
-            show_lichess_error(menu_manager, "Auth Error", permission)
-        elif "network" in error_msg.lower() or "connection" in error_msg.lower():
-            show_lichess_error(menu_manager, "Network Error", t("lichess.error.network"))
-        else:
-            short_error = error_msg[:40] + "..." if len(error_msg) > 40 else error_msg
-            show_lichess_error(
-                menu_manager, "Error", t("lichess.error.challenges_failed", error=short_error)
-            )
         return None
+
+    incoming = list(challenges_data.get("in", []))
+    outgoing = list(challenges_data.get("out", []))
+    summaries = challenge_summaries({"in": incoming, "out": outgoing})
+
+    if not summaries:
+        return None
+
+    entries = []
+    for row in summaries:
+        prefix = (
+            t("lichess.challenge.incoming")
+            if row["direction"] == "in"
+            else t("lichess.challenge.outgoing")
+        )
+        label = f"{prefix}: {row['name']}\n({row['rating']})"
+        entries.append(
+            IconMenuEntry(
+                key=f"{row['direction']}:{row['id']}",
+                label=label,
+                icon_name="lichess",
+                enabled=True,
+                font_size=12,
+            )
+        )
+
+    result = menu_manager.show_menu(entries)
+
+    if result.is_break or result.key == "BACK":
+        return None
+
+    direction, c_id = result.key.split(":", 1)
+    return {"id": c_id, "direction": direction}
 
 
 def handle_lichess_menu(

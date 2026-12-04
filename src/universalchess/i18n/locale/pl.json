@@ -100,8 +100,6 @@
   "lichess.error.network": "Brak połączenia\nz Lichess",
   "lichess.error.games_failed": "Błąd partii:\n{error}",
   "lichess.error.challenges_failed": "Błąd wyzwań:\n{error}",
-  "lichess.error.ongoing_api": "Brak API partii\nw toku.\nZaktualizuj berserk:\npip install -U berserk",
-  "lichess.error.challenges_api": "Wyzwania wymagają\nberserk >= 0.13\nZaktualizuj:\npip install -U berserk",
   "lichess.error.no_token": "Ustaw w\nSystem > Konta",
   "lichess.error.invalid_token": "Token wygasł lub\nunieważniony",
   "lichess.error.no_berserk": "Pakiet berserk\nnie zainstalowany",

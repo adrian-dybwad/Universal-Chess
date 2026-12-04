@@ -100,8 +100,6 @@
   "lichess.error.network": "Lichess'e\nbağlanılamadı",
   "lichess.error.games_failed": "Oyunlar hata:\n{error}",
   "lichess.error.challenges_failed": "Meydan okumalar:\n{error}",
-  "lichess.error.ongoing_api": "Devam eden oyun\nAPI yok.\nberserk güncelle:\npip install -U berserk",
-  "lichess.error.challenges_api": "Meydan okuma için\nberserk >= 0.13\nGüncelle:\npip install -U berserk",
   "lichess.error.no_token": "Sistem > Hesaplar\nile ayarla",
   "lichess.error.invalid_token": "Token süresi doldu\nveya iptal",
   "lichess.error.no_berserk": "berserk paketi\nkurulu değil",

@@ -100,8 +100,6 @@
   "lichess.error.network": "Keine Verbindung\nzu Lichess",
   "lichess.error.games_failed": "Partien-Fehler:\n{error}",
   "lichess.error.challenges_failed": "Fehler bei den\nHerausforderungen:\n{error}",
-  "lichess.error.ongoing_api": "API für laufende\nPartien fehlt.\nberserk aktualisieren:\npip install -U berserk",
-  "lichess.error.challenges_api": "Herausforderungen\nbrauchen berserk >= 0.13\nAktualisieren mit:\npip install -U berserk",
   "lichess.error.no_token": "In System > Konten\neinrichten",
   "lichess.error.invalid_token": "Token abgelaufen\noder widerrufen",
   "lichess.error.no_berserk": "Paket berserk\nnicht installiert",

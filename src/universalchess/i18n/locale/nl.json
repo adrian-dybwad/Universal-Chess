@@ -100,8 +100,6 @@
   "lichess.error.network": "Geen verbinding\nmet Lichess",
   "lichess.error.games_failed": "Partijen mislukt:\n{error}",
   "lichess.error.challenges_failed": "Uitdagingen mislukt:\n{error}",
-  "lichess.error.ongoing_api": "API voor lopende\npartijen ontbreekt.\nWerk berserk bij:\npip install -U berserk",
-  "lichess.error.challenges_api": "Uitdagingen vereisen\nberserk >= 0.13\nBijwerken met:\npip install -U berserk",
   "lichess.error.no_token": "Stel in via\nSysteem > Accounts",
   "lichess.error.invalid_token": "Token verlopen of\ningetrokken",
   "lichess.error.no_berserk": "berserk-pakket\nniet geïnstalleerd",
