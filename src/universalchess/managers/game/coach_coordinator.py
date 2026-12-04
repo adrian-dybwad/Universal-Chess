@@ -218,10 +218,10 @@ class CoachCoordinator:
         if self._enrich_request is not None:
             try:
                 request = self._enrich_request(request, game_db_id, ply)
-            except Exception as exc:  # eval context is best-effort, never fatal
+            except Exception:
                 # A failure to gather extra context (e.g. a DB read error) must
                 # not abort coaching; fall back to the un-enriched request.
-                log.info(f"[Coach] Eval enrichment failed for ply {ply}: {exc}")
+                log.exception(f"[Coach] Eval enrichment failed for ply {ply}")
 
         try:
             statement = self._fetch(config, request)
@@ -232,8 +232,10 @@ class CoachCoordinator:
                 if self._current_key == key:
                     self._set_text(coach_error_text(exc))
             return
-        except Exception as exc:  # defensive: never let a worker thread crash
-            log.warning(f"[Coach] Unexpected error fetching ply {ply}: {exc}")
+        except Exception:
+            # Worker-thread boundary: the panel must leave "Coaching..." whatever
+            # went wrong.
+            log.exception(f"[Coach] Unexpected error fetching ply {ply}")
             if self._inflight.get(key) == token:
                 del self._inflight[key]
                 if self._current_key == key:

@@ -25,6 +25,9 @@ from universalchess.board import board
 # decides whether to leave the game.
 KEY_TO_CONTROLLER = board.Key.DOWN
 
+# Keys only arrive through a board controller, so one is always present.
+pytestmark = pytest.mark.usefixtures("mock_controller")
+
 
 class _Widget:
     """A menu widget that either takes keys or refuses them all."""

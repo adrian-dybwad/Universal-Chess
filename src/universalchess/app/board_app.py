@@ -1216,8 +1216,10 @@ def _get_incomplete_game() -> dict | None:
         finally:
             session.close()
 
-    except Exception as e:
-        log.error(f"[Resume] Error checking for incomplete game: {e}")
+    except Exception:
+        # Runs at startup outside the main loop's handler: anything escaping
+        # here would stop the app, and systemd's restart would hit it again.
+        log.exception("[Resume] Error checking for incomplete game")
         return None
 
 
@@ -1260,8 +1262,9 @@ def _get_game_by_id(game_id: int) -> dict | None:
         finally:
             session.close()
 
-    except Exception as e:
-        log.error(f"[Resume] Error loading game id={game_id}: {e}")
+    except Exception:
+        # Startup boundary, as in _get_incomplete_game.
+        log.exception(f"[Resume] Error loading game id={game_id}")
         return None
 
 
@@ -1365,9 +1368,8 @@ def _resume_game(game_data: dict) -> bool:
             try:
                 game_state.push_uci(move_uci)
             except ValueError as e:
+                # python-chess's illegal and malformed move errors.
                 log.warning(f"[Resume] Illegal move in history: {move_uci} - {e}")
-            except Exception as move_error:
-                log.warning(f"[Resume] Error replaying move {move_uci}: {move_error}")
 
         # Suppression covers the replay only. Lifting it here, before the
         # finished / matching / correction branches, keeps a resume that starts
@@ -1486,8 +1488,11 @@ def _resume_game(game_data: dict) -> bool:
 
         return True
 
-    except Exception as e:
-        log.error(f"[Resume] Error resuming game: {e}")
+    except Exception:
+        # Callers fall back to the menu on False. At startup an exception would
+        # stop the app instead, and systemd's restart would resume the same game
+        # into the same failure.
+        log.exception("[Resume] Error resuming game")
         return False
 
 
@@ -1545,8 +1550,10 @@ def _resume_game_by_id(game_id: int) -> bool:
             game_data = _build_resume_data(models, session, game)
         finally:
             session.close()
-    except Exception as e:
-        log.error(f"[Resume] Error loading game id={game_id}: {e}")
+    except Exception:
+        # A web command runs on the main loop; the board stays on its current
+        # screen instead of the loop ending.
+        log.exception(f"[Resume] Error loading game id={game_id}")
         return False
 
     if game_data is None:
@@ -1767,8 +1774,10 @@ def _start_from_position(
 
         return True
 
-    except Exception as e:
-        log.error(f"[Positions] Error loading position: {e}")
+    except Exception:
+        # Callers (the Positions menu and a web command) report False and keep
+        # the board on the menu instead of ending the main loop.
+        log.exception("[Positions] Error loading position")
         return False
 
 
@@ -2708,8 +2717,10 @@ def _cleanup_game():
         evicted = get_engine_registry().evict_unused()
         if evicted:
             log.info(f"[App] Unloaded {evicted} unused engine(s) after game teardown")
-    except Exception as e:
-        log.debug(f"Error evicting unused engines: {e}")
+    except Exception:
+        # Engine quit failures are absorbed inside evict_unused, so this is a
+        # defect; reclaiming memory is optional and the teardown must finish.
+        log.exception("Error evicting unused engines")
 
 
 def _return_to_menu(reason: str):
@@ -4004,7 +4015,8 @@ def _coach_multipv_lines(fen: str, chess960: bool = False):
             chess.engine.Limit(time=_COACH_MULTIPV_ANALYSIS_SECONDS),
             multipv=multipv,
         )
-    except Exception as e:
+    except (chess.engine.EngineError, TimeoutError, ValueError) as e:
+        # A dead or stalled engine, or a FEN the board rejects.
         log.info(f"[Coach] MultiPV analysis failed: {e}")
         return ()
     finally:
@@ -4351,7 +4363,7 @@ def _get_installed_version() -> str:
                     parts = line.split()
                     if len(parts) >= 3:
                         return parts[2].strip()
-    except Exception as e:
+    except (OSError, subprocess.TimeoutExpired) as e:
         log.debug(f"[About] Failed to get version: {e}")
     return ""
 
@@ -5721,8 +5733,9 @@ def _build_bluetooth_context():
         def run_scan():
             try:
                 mgr.discover_keyboards_stream(on_found, stop_scan)
-            except Exception as e:
-                log.error(f"[BTKeyboard] keyboard discovery failed: {e}")
+            except Exception:
+                # Thread boundary: the menu waits on scan_ended either way.
+                log.exception("[BTKeyboard] keyboard discovery failed")
             finally:
                 scan_ended.set()
                 if not stop_scan.is_set() and _menu_manager is not None:
@@ -6196,7 +6209,7 @@ def _run_centaur():
         # the helper also ensures the bit as root if this is denied.
         try:
             os.chmod(software_path, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
-        except Exception as e:
+        except OSError as e:
             log.warning(f"Could not set execute permissions on centaur: {e}")
         # The helper cds to the binary's directory and execs it as root. Output
         # is captured to centaur.log and the exit is classified/logged by
@@ -6411,14 +6424,16 @@ def _run_centaur_translate():
         # is logged; centaur still runs on the real port.
         try:
             serial_tap.start()
-        except Exception as e:
-            log.warning(f"[centaur-serial] tap failed to start; continuing without it: {e}")
+        except Exception:
+            log.exception("[centaur-serial] tap failed to start; continuing without it")
 
     def _stop_serial() -> None:
         try:
             serial_tap.stop()
-        except Exception as e:
-            log.warning(f"[centaur-serial] tap stop error: {e}")
+        except Exception:
+            # Runs in the handoff's finally, where an exception would replace the
+            # handoff's own result or error.
+            log.exception("[centaur-serial] tap stop error")
 
     def _start_gateway() -> None:
         # Clear UC's widgets so only centaur's frames render, then start serving.
@@ -6428,7 +6443,7 @@ def _run_centaur_translate():
     def _launch_centaur(software_path: str) -> None:
         try:
             os.chmod(software_path, 0o755)  # noqa: S103  # nosec B103  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
-        except Exception as e:
+        except OSError as e:
             log.warning(f"Could not set execute permissions on centaur: {e}")
         # Launch as the current (pi) user -- NOT via sudo -- so RPi.GPIO uses
         # /dev/gpiomem (intercepted by the shim). LD_PRELOAD injects the shim;
@@ -6758,12 +6773,16 @@ def sendMessage(data):
 
     # Send via BLE if connected (BleManager handles protocol routing)
     if ble_manager is not None and ble_manager.connected:
+        # Imported here: a BLE manager exists only where dbus is installed.
+        from dbus.exceptions import DBusException
+
         try:
             log.debug(
                 f"[sendMessage] Sending {len(tosend)} bytes via BLE ({ble_manager.client_type})"
             )
             ble_manager.send_notification(bytes(tosend))
-        except Exception as e:
+        except DBusException as e:
+            # Emitting the notification fails when the client dropped mid-send.
             log.error(f"[sendMessage] Error sending via BLE: {e}")
 
     # Send via RFCOMM if connected
@@ -6994,17 +7013,15 @@ def _handle_unhandled_key(key_id, reason: str):
         # Force cleanup and return to menu
         try:
             _cleanup_game()
-        except Exception as e:
-            log.error(f"[App] Error during recovery cleanup: {e}")
+        except Exception:
+            # Recovery from a broken state: the menu must come back even when
+            # the teardown of that state fails.
+            log.exception("[App] Error during recovery cleanup")
 
         # Force app_state to MENU so main loop will show the menu
         _session.show_menu()
 
-        # Beep to indicate recovery
-        try:
-            board.beep(board.SOUND_GENERAL, event_type="system")
-        except Exception as e:
-            log.debug("Recovery beep failed (non-critical): %s", e)
+        board.beep(board.SOUND_GENERAL, event_type="system")
 
 
 def key_callback(key_id):
@@ -7444,8 +7461,10 @@ def main():
         from universalchess.services.account_store import ensure_lichess_migrated
 
         ensure_lichess_migrated(resolver=None)
-    except Exception as e:
-        log.warning(f"[Main] Lichess credential migration skipped: {e}")
+    except Exception:
+        # Startup steps below this point are optional; an exception here would
+        # stop the app, and systemd's restart would hit it again.
+        log.exception("[Main] Lichess credential migration skipped")
 
     # Vendor USB gadget ``on`` leaves Shared autoconnecting; re-apply the stored
     # preference when live disagrees so Client survives reboot without a UI click.
@@ -7454,8 +7473,9 @@ def main():
 
         if usb_gadget_service.reconcile_desired_mode():
             log.info("[Main] USB gadget: reconciled desired mode to live state")
-    except Exception as e:
-        log.debug(f"[Main] USB gadget reconcile skipped: {e}")
+    except Exception:
+        # Optional startup step, as above.
+        log.exception("[Main] USB gadget reconcile skipped")
 
     # Auto-update runs at startup only, and only ever *stages* an update -- it
     # checks the channel and downloads the newest build in the background, never
@@ -7468,8 +7488,9 @@ def main():
 
         outcome = get_update_service().run_startup_update_check()
         log.info(f"[Main] Auto-update startup check: {outcome}")
-    except Exception as e:
-        log.debug(f"[Main] Auto-update startup check failed: {e}")
+    except Exception:
+        # Optional startup step, as above.
+        log.exception("[Main] Auto-update startup check failed")
 
     try:
         log.info("[Main] Initializing MenuManager...")
@@ -7538,12 +7559,9 @@ def main():
     def _on_game_state_requested():
         """A web client connected and asked for the current game state."""
         log.debug("[Main] Web requested current game state, re-broadcasting")
-        try:
-            from universalchess.services.chess_game import get_chess_game_service
+        from universalchess.services.chess_game import get_chess_game_service
 
-            get_chess_game_service().broadcast_state()
-        except Exception as e:
-            log.debug(f"[Main] Game-state request error: {e}")
+        get_chess_game_service().broadcast_state()
 
     # Re-broadcast the current Bluetooth status on demand. The web Connectivity
     # page sends this when it mounts (or after a web-service restart) without a
@@ -7552,14 +7570,9 @@ def main():
     def _on_bt_status_requested():
         """A web client asked for the current Bluetooth status."""
         log.debug("[Main] Web requested current Bluetooth status, re-broadcasting")
-        try:
-            from universalchess.managers.bluetooth_status_state import (
-                get_bluetooth_status_state,
-            )
+        from universalchess.managers.bluetooth_status_state import get_bluetooth_status_state
 
-            get_bluetooth_status_state().republish()
-        except Exception as e:
-            log.debug(f"[Main] BT-status request error: {e}")
+        get_bluetooth_status_state().republish()
 
     # Re-broadcast the current battery status on demand. The web battery
     # indicator sends this when it mounts (or after a web-service restart)
@@ -7591,9 +7604,9 @@ def main():
         settings_subscriber.add_command_callback(_on_board_command)
         settings_subscriber.start()
         log.info("[Main] Settings subscriber started (hot reload enabled)")
-    except Exception as e:
-        log.warning(f"[Main] Failed to start settings subscriber: {e}")
+    except Exception:
         # Continue anyway - hot reload is optional
+        log.exception("[Main] Failed to start settings subscriber")
 
     # Mirror Chromecast state changes to the web Connectivity page. Observe the
     # always-present state singleton (not the lazily-created service) so the web
@@ -8224,11 +8237,8 @@ def main():
 
     except KeyboardInterrupt:
         log.info("[App] Interrupted by Ctrl+C")
-    except Exception as e:
-        log.error(f"[App] Error in main loop: {e}")
-        import traceback
-
-        traceback.print_exc()
+    except Exception:
+        log.exception("[App] Error in main loop")
         _uncaught_main_loop_error = True
     finally:
         # A non-zero SystemExit propagating into this finally means the

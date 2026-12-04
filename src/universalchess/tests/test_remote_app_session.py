@@ -738,6 +738,58 @@ def _saved_board():
     return saved
 
 
+ILLEGAL_STORED_MOVE = "e2e5"
+
+
+class ReplayDefectError(RuntimeError):
+    """Stands in for a programming error raised while a stored move is applied."""
+
+
+def _resume_saved_game(board_app, moves):
+    return board_app._resume_game(
+        {"id": 21, "moves": moves, "fen": _saved_board().fen(), "result": None}
+    )
+
+
+@pytest.mark.usefixtures("gm")
+def test_an_illegal_stored_move_is_skipped_and_the_resume_goes_on(resumable_board_app):
+    """A stored move that is not legal is skipped with a warning.
+
+    Why: guards the narrowed replay handler -- ValueError is what python-chess
+    raises for an illegal or malformed move, and a damaged history must still
+    resume. How the regression manifests: the resume returns False, or the
+    legal move after the illegal one is not applied.
+    """
+    board_app, _controllers, _players = resumable_board_app
+
+    assert _resume_saved_game(board_app, [ILLEGAL_STORED_MOVE, MOVE_BEFORE_SESSION]) is True
+    assert get_chess_game().fen == _saved_board().fen()
+
+
+@pytest.mark.usefixtures("gm")
+def test_a_defect_during_replay_fails_the_resume_with_its_traceback(
+    resumable_board_app, monkeypatch, caplog
+):
+    """A defect while applying a stored move aborts the resume, logged with its traceback.
+
+    Why: the replay caught every exception as a warning per move, so a bug in
+    the code a move notifies dropped each move and resumed a wrong position.
+    The resume's own handler now logs the defect with its traceback and
+    returns False, and the board shows the menu. How the regression
+    manifests: True, a position without the move, and only a warning.
+    """
+    board_app, _controllers, _players = resumable_board_app
+
+    def defective_push(_uci):
+        raise ReplayDefectError
+
+    monkeypatch.setattr(get_chess_game(), "push_uci", defective_push)
+
+    assert _resume_saved_game(board_app, [MOVE_BEFORE_SESSION]) is False
+    defects = [r for r in caplog.records if r.exc_info and r.exc_info[0] is ReplayDefectError]
+    assert len(defects) == 1
+
+
 @pytest.mark.usefixtures("gm")
 def test_disconnect_after_resuming_a_resigned_game_asks_for_no_move(resumable_board_app):
     """A finished game must not be played on when an app leaves.

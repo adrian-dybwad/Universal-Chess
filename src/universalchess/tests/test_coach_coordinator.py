@@ -284,6 +284,48 @@ def test_enrichment_failure_falls_back_to_unenriched_request():
     assert h.texts[-1] == "Coached: play in the center."
 
 
+class CoachDefectError(RuntimeError):
+    """Stands in for a programming error inside a coordinator collaborator."""
+
+
+def _records_carrying(caplog, error):
+    return [r for r in caplog.records if r.exc_info and r.exc_info[1] is error]
+
+
+def test_enrichment_failure_is_logged_with_its_traceback(caplog):
+    # Why: the enrichment boundary catches everything, including a defect in the
+    # MultiPV analysis it calls, so the log record is the only trace of it.
+    # How the regression manifests: the record carries only str(exc) -- no
+    # exc_info -- and the defect cannot be located.
+    defect = CoachDefectError("enrichment bug")
+
+    def broken(_req, _gid, _ply):
+        raise defect
+
+    _Harness(stored=None, enrich=broken).coordinator.on_selection(1)
+
+    assert len(_records_carrying(caplog, defect)) == 1
+
+
+def test_unexpected_fetch_error_shows_error_text_and_logs_its_traceback(caplog):
+    # Why: anything other than a CoachError from the fetch is a defect; the worker
+    # boundary must still clear the loading text and record where it came from.
+    # How the regression manifests: the panel stays on "Coaching..." (handler
+    # removed) or the record carries no exc_info (logged as a one-line warning).
+    defect = CoachDefectError("fetch bug")
+    h = _Harness(stored=None)
+
+    def broken_fetch(_config, _request):
+        raise defect
+
+    h.coordinator._fetch = broken_fetch
+    h.coordinator.on_selection(1)
+
+    assert h.texts[-1] == ERROR_TEXT
+    assert h.saved == []
+    assert len(_records_carrying(caplog, defect)) == 1
+
+
 def test_invalidate_ply_drops_cache_so_a_reused_ply_refetches():
     # Regression (takeback): after a move is undone and a different move is played
     # into the same ply, the coordinator must NOT serve the undone move's cached

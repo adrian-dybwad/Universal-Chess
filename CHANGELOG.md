@@ -3162,6 +3162,31 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     other callbacks still run.
   - A parameter that cannot be encoded raises.
 
+- **A defect in the board app was handled like the failure it was guarding
+  against**: handlers written for an expected failure caught every exception.
+  - Resuming a saved game skipped any move whose replay raised. A defect in the
+    replay therefore resumed the game at a position its stored moves never
+    reach. An illegal or malformed stored move is still skipped with a warning.
+    Any other error now fails the resume and is logged with its traceback. At
+    startup the board then shows the menu; a resume from the web leaves the
+    board where it was.
+  - A BLE notification that raised for any reason was logged as "Error sending
+    via BLE". Only a D-Bus error, the client dropping mid-send, is now reported
+    that way; anything else raises.
+  - The coach's candidate-move analysis returned no lines on any error. Only a
+    dead or stalled engine, or a position the board rejects, does so now. A
+    defect reaches the coach's context step, which logs it with its traceback
+    and coaches the move without the extra context.
+  - Reading the installed version and making the Centaur binary executable
+    now absorb only operating-system errors.
+
+  The places that must survive any error still do, and now log it with its
+  traceback instead of one line, some of which were at debug level. These are
+  the startup steps (the saved-game lookup, Lichess credential migration, the
+  USB gadget mode, the update check, and settings hot reload), the main loop,
+  the Bluetooth keyboard scan, the Centaur serial tap, the stuck-key recovery,
+  and the coach worker.
+
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:
   - A NUL byte (``%00``) in Basic-auth credentials raised ``ValueError`` from the
