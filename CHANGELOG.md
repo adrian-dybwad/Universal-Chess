@@ -3105,6 +3105,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ask the side to move for a move, so an engine whose reply was taken back
   still waits while the human takes back their own move.
 
+- **Taking a move back by hand played the wrong-move sound**: A physical
+  takeback starts by lifting the piece the last move landed with, which
+  belongs to the side not to move. That lift was read as a mistake: it
+  played the wrong-move sound and flashed the square. When the side to move
+  could capture that piece, the lift passed as the start of a capture, and
+  the mistake was read one step later, when the piece reached its origin and
+  formed an illegal move. Every takeback (a quiet move, a capture, castling,
+  en passant, or one made while the engine's reply was lit) played the sound
+  once, although each completed. The lift of the last move's piece now waits
+  for the next placement when a takeback is allowed. On the move's origin it
+  continues the takeback, and a captured piece or the castling rook is
+  guided back without a sound. Put back where it stood it changes nothing,
+  and anywhere else it is signalled as a misplaced piece, as before. Lifting
+  another piece first is still read as capturing the last-moved piece. In a
+  Lichess game, where the board takes no move back, the lift is signalled at
+  once.
+
 - **A Lichess seek is posted only from PLAY or New Game**: Starting the board
   with pieces on it, lifting a piece on the menu, connecting a BLE client, and
   resuming after a reboot all entered game mode with a Lichess slot and called

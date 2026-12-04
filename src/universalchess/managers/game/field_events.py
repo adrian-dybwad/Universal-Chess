@@ -138,6 +138,10 @@ class FieldEventContext:
     # setup (relocations), so this module must NOT interpret them as chess moves.
     setup_mode_active_fn: Callable[[], bool] = lambda: False
 
+    # Whether putting the pieces back may undo the last move
+    # (GameManager._physical_takeback_allowed).
+    physical_takeback_allowed_fn: Callable[[], bool] = lambda: False
+
 
 def _enter_physical_correction(ctx: FieldEventContext) -> None:
     """Beep and enter correction mode with guidance toward the game position."""
@@ -147,6 +151,88 @@ def _enter_physical_correction(ctx: FieldEventContext) -> None:
     expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
     if current_state is not None and expected_state is not None:
         ctx.provide_correction_guidance_fn(current_state, expected_state)
+
+
+def _last_move_origins(board: chess.Board) -> dict[int, int]:
+    """Map each square the last move landed a piece on to the square it came from.
+
+    One entry per moved piece: the king and the rook for a castle, the moving
+    piece otherwise. Empty when no move has been played.
+    """
+    if not board.move_stack:
+        return {}
+    move = board.peek()
+    before = board.copy(stack=1)
+    before.pop()
+    origins = {move.to_square: move.from_square}
+    if before.is_castling(move):
+        rank = chess.square_rank(move.from_square)
+        rook_from, rook_to = (7, 5) if before.is_kingside_castling(move) else (0, 3)
+        origins[chess.square(rook_to, rank)] = chess.square(rook_from, rank)
+    return origins
+
+
+def _lift_may_begin_takeback(
+    ctx: FieldEventContext,
+    field: int,
+    piece_color: chess.Color | None,
+    pending_move: chess.Move | None,
+) -> bool:
+    """Whether this lift is the last move's piece, lifted as the first step of a takeback.
+
+    Not when a move is under way (the side to move lifted its piece, so this is
+    the piece it captures), not for a square the pending engine or Lichess move
+    uses, and not when no physical takeback is allowed.
+    """
+    if piece_color is None or piece_color == ctx.chess_board.turn:
+        return False
+    if field not in _last_move_origins(ctx.chess_board):
+        return False
+    if getattr(ctx.move_state, "source_square", INVALID_SQUARE) != INVALID_SQUARE:
+        return False
+    if pending_move is not None and (
+        ctx.move_state.pending_move_source_lifted != INVALID_SQUARE
+        or field in (pending_move.from_square, pending_move.to_square)
+    ):
+        return False
+    return ctx.physical_takeback_allowed_fn()
+
+
+def _continue_physical_takeback(ctx: FieldEventContext, field: int) -> None:
+    """Read the placement after a takeback's first lift; the completed takeback was already popped.
+
+    Back where it was lifted from, the piece changes nothing. On its origin with
+    a captured piece or the castling rook still to return, correction guides
+    that piece without a sound. Anywhere else the lift was not a takeback, and
+    the misplaced piece is signalled as any other.
+    """
+    lifted_square = ctx.move_state.takeback_lift_square
+    ctx.move_state.takeback_lift_square = INVALID_SQUARE
+    current_state = ctx.board_module.getChessState()
+    expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
+    if current_state is not None and ChessGameState.states_match(current_state, expected_state):
+        log.info(
+            "[GameManager.receive_field] Last-moved piece put back on %s - no takeback",
+            chess.square_name(lifted_square),
+        )
+        return
+    if field == _last_move_origins(ctx.chess_board).get(lifted_square):
+        log.info(
+            "[GameManager.receive_field] Takeback under way from %s - "
+            "guiding the pieces still to return",
+            chess.square_name(lifted_square),
+        )
+        ctx.enter_correction_mode_fn()
+        if current_state is not None:
+            ctx.provide_correction_guidance_fn(current_state, expected_state)
+        return
+    log.warning(
+        "[GameManager.receive_field] Last-moved piece from %s placed on %s, "
+        "not its origin - entering correction mode",
+        chess.square_name(lifted_square),
+        chess.square_name(field),
+    )
+    _enter_physical_correction(ctx)
 
 
 def _place_is_noise_on_matching_board(ctx: FieldEventContext) -> bool:
@@ -581,6 +667,23 @@ def process_field_event(
                     f"[GameManager.receive_field] Pending capture {pending_move.uci()} - "
                     "waiting for event on capture square"
                 )
+
+    # PHYSICAL TAKEBACK: the last move's piece lifted while a takeback is allowed
+    # is held as a possible takeback, without a sound or light; the placement
+    # that follows decides (_continue_physical_takeback). Any other lift means a
+    # capture of that piece, so the possible takeback is dropped.
+    if is_lift:
+        if _lift_may_begin_takeback(ctx, field, piece_color, pending_move):
+            ctx.move_state.takeback_lift_square = field
+            log.info(
+                "[GameManager.receive_field] Last-moved piece lifted from %s - possible takeback",
+                field_name,
+            )
+            return
+        ctx.move_state.takeback_lift_square = INVALID_SQUARE
+    elif ctx.move_state.takeback_lift_square != INVALID_SQUARE:
+        _continue_physical_takeback(ctx, field)
+        return
 
     # Track normal move source square on LIFT so bumps can be tolerated and the final board state can be used.
     if (

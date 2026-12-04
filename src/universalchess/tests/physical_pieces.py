@@ -4,7 +4,9 @@
 board's sensors report. ``game_manager_on`` builds a GameManager whose board
 module reads those pieces. ``slide`` moves one piece and delivers the LIFT and
 PLACE a hand makes, with occupancy updated between them as the sensors would
-see it. ``silent_leds`` light nothing; ``recording_leds`` log each call.
+see it; ``lift``, ``place`` and ``drop`` are its single steps. ``play`` and
+``take_back_by_hand`` make or undo a whole move the way a hand does.
+``silent_leds`` light nothing; ``recording_leds`` log each call.
 """
 
 from collections.abc import Callable
@@ -55,17 +57,22 @@ def game_manager_on(
     *,
     takebacks: list[int],
     leds: LedCallbacks | None = None,
+    beeps: list[int] | None = None,
 ) -> GameManager:
     """A GameManager whose board reads ``pieces``; events and tasks run at once.
 
     Each takeback appends the remaining move count to ``takebacks``. That
     callback stands in for the one ``subscribe_game`` installs, without which
     takeback detection is off, and ``_is_ready`` for the running game thread.
-    The caller sets the players and unsubscribes.
+    Each beep's sound is appended to ``beeps`` when one is given. The caller
+    sets the players and unsubscribes.
     """
     reset_chess_game()
     monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.ledsOff", lambda: None)
-    monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.beep", lambda *_a, **_k: None)
+    beep_log = beeps if beeps is not None else []
+    monkeypatch.setattr(
+        f"{GAME_MANAGER_BOARD}.beep", lambda sound, *_a, **_k: beep_log.append(sound)
+    )
     monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.getChessState", pieces.occupancy)
     monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.getChessStateLowPriority", pieces.occupancy)
     manager = GameManager(save_to_database=False, task_worker=ImmediateTaskWorker())
@@ -89,8 +96,54 @@ def lift(gm, pieces, square):
 
 def place(gm, pieces, square):
     """Put the held piece on ``square``."""
-    pieces.board.set_piece_at(square, pieces.held)
+    drop(gm, pieces, square, pieces.held)
+
+
+def drop(gm, pieces, square, piece):
+    """Put ``piece`` from off the board on ``square``, such as a captured piece returned."""
+    pieces.board.set_piece_at(square, piece)
     gm.receive_field(PIECE_PLACE, square, None)
+
+
+def play(gm, pieces, move):
+    """Make ``move`` by hand: a captured piece is lifted first, a castle's rook follows the king."""
+    board = gm.chess_board
+    captured_square = _captured_square(board, move)
+    rook_move = _castling_rook_move(board, move)
+    if captured_square is not None:
+        lift(gm, pieces, captured_square)
+    slide(gm, pieces, move)
+    if rook_move is not None:
+        slide(gm, pieces, rook_move)
+
+
+def take_back_by_hand(gm, pieces):
+    """Undo the last move by hand: each piece slides back, then a captured piece is returned."""
+    before = gm.chess_board.copy()
+    move = before.pop()
+    captured_square = _captured_square(before, move)
+    captured_piece = before.piece_at(captured_square) if captured_square is not None else None
+    rook_move = _castling_rook_move(before, move)
+    slide(gm, pieces, chess.Move(move.to_square, move.from_square))
+    if rook_move is not None:
+        slide(gm, pieces, chess.Move(rook_move.to_square, rook_move.from_square))
+    if captured_piece is not None:
+        drop(gm, pieces, captured_square, captured_piece)
+
+
+def _captured_square(board, move):
+    if board.is_en_passant(move):
+        return chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))
+    return move.to_square if board.is_capture(move) else None
+
+
+def _castling_rook_move(board, move):
+    if not board.is_castling(move):
+        return None
+    rank = chess.square_rank(move.from_square)
+    if board.is_kingside_castling(move):
+        return chess.Move(chess.square(7, rank), chess.square(5, rank))
+    return chess.Move(chess.square(0, rank), chess.square(3, rank))
 
 
 def _led_callbacks(light: Callable[[str], Callable[..., None]]) -> LedCallbacks:

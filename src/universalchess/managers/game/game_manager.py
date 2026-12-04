@@ -1130,6 +1130,7 @@ class GameManager:
             on_king_lift_resign_cancel_fn=self.on_king_lift_resign_cancel,
             chess_board_to_state_fn=self._chess_board_to_state,
             setup_mode_active_fn=lambda: self._setup_mode_active,
+            physical_takeback_allowed_fn=self._physical_takeback_allowed,
         )
         process_field_event(ctx, piece_event, field, time_in_seconds)
 

@@ -59,6 +59,10 @@ class MoveState:
         # This allows subsequent bumps/adjustments without triggering "wrong piece" errors.
         self.pending_move_source_lifted: int = INVALID_SQUARE
 
+        # Square the last move's piece was lifted from when that lift may begin
+        # a physical takeback; the next placement decides whether it does.
+        self.takeback_lift_square: int = INVALID_SQUARE
+
     def reset(self):
         """Reset all move state variables.
 
@@ -76,6 +80,7 @@ class MoveState:
         self.king_lifted_color = None
         self._capture_square_events = set()
         self.pending_move_source_lifted = INVALID_SQUARE
+        self.takeback_lift_square = INVALID_SQUARE
 
         # Clear pending move from web broadcast
         from universalchess.services.game_broadcast import set_pending_move
