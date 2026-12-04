@@ -24,13 +24,15 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from universalchess.epaper import Manager
+    from concurrent.futures import Future
+
+    from universalchess.epaper import Manager, SplashScreen
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Optional
+from typing import Optional, TypeVar
 
-from universalchess.board import centaur
 from universalchess.board.logging import log, logging
 from universalchess.board.settings import Settings
 from universalchess.board.sync_centaur import (
@@ -58,6 +60,12 @@ CHARGER_CONNECTED_TIMEOUT = 86400  # 24 hours
 # Effectively-infinite deadline used when the battery timeout is disabled (0).
 # Far enough out that the events loop never elapses it in a single session.
 DISABLED_TIMEOUT_SENTINEL = 100000000
+# How long to wait for the inactivity splash's first frame, and for the panel
+# to repaint once it is taken down.
+INACTIVITY_SPLASH_SHOW_WAIT_SECONDS = 2.0
+INACTIVITY_SPLASH_REMOVE_WAIT_SECONDS = 5.0
+
+T = TypeVar("T")
 
 # Thread-safe flag set by the web process (via IPC) to signal user activity.
 # The events thread checks and clears this each iteration to reset the
@@ -72,10 +80,10 @@ def get_inactivity_timeout() -> int:
         Timeout in seconds (default 900 = 15 minutes, 0 = disabled)
 
     """
+    timeout_str = Settings.read("system", "inactivity_timeout", str(INACTIVITY_TIMEOUT_DEFAULT))
     try:
-        timeout_str = Settings.read("system", "inactivity_timeout", str(INACTIVITY_TIMEOUT_DEFAULT))
         return int(timeout_str)
-    except (ValueError, Exception):
+    except ValueError:
         return INACTIVITY_TIMEOUT_DEFAULT
 
 
@@ -242,10 +250,7 @@ def init_board():
 
         if attempt < MAX_INIT_RETRIES:
             log.info("[board] Cleaning up and retrying...")
-            try:
-                controller.cleanup(leds_off=False)
-            except Exception as e:
-                log.debug(f"[board] Error during cleanup: {e}")
+            controller.cleanup(leds_off=False)
             controller = None
             time.sleep(0.5)  # Brief pause before retry
 
@@ -289,12 +294,7 @@ def _extract_and_store_board_meta():
         f"[board._extract_and_store_board_meta] Board metadata: {' '.join(f'{b:02x}' for b in _board_meta)}"
     )
 
-    # Decode bytes to string
-    try:
-        meta_text = _board_meta.decode("utf-8", errors="ignore")
-    except (AttributeError, UnicodeDecodeError):
-        log.error("[board._extract_and_store_board_meta] Failed to decode board metadata")
-        return
+    meta_text = _board_meta.decode("utf-8", errors="ignore")
     log.info(f"[board._extract_and_store_board_meta] Board metadata: {meta_text}")
     # Split into lines
     lines = [line.strip() for line in meta_text.strip().split("\n") if line.strip()]
@@ -403,29 +403,22 @@ def beep(beeptype, event_type: str | None = None):
                    If not provided, only the master enable is checked.
 
     """
-    try:
-        from universalchess.epaper.sound_settings import is_sound_enabled, should_beep_for
+    from universalchess.epaper.sound_settings import is_sound_enabled, should_beep_for
 
-        if event_type:
-            # Check both master enable and specific event setting
-            should_play = should_beep_for(event_type)
-            if not should_play:
-                log.info(f"Beep BLOCKED for event_type={event_type}")
-                return
-            log.debug(f"Beep ALLOWED for event_type={event_type}")
-        else:
-            # No event type specified - just check master enable
-            master_on = is_sound_enabled()
-            if not master_on:
-                log.info("Beep BLOCKED (master disabled, no event_type)")
-                return
-            log.debug("Beep ALLOWED (master enabled, no event_type)")
-    except Exception as e:
-        # On any error, fall back to old behavior
-        log.warning(f"Beep: sound_settings error: {e}, using centaur.get_sound()")
-        if centaur.get_sound() == "off":
-            log.info("Beep BLOCKED (centaur fallback)")
+    if event_type:
+        # Check both master enable and specific event setting
+        should_play = should_beep_for(event_type)
+        if not should_play:
+            log.info(f"Beep BLOCKED for event_type={event_type}")
             return
+        log.debug(f"Beep ALLOWED for event_type={event_type}")
+    else:
+        # No event type specified - just check master enable
+        master_on = is_sound_enabled()
+        if not master_on:
+            log.info("Beep BLOCKED (master disabled, no event_type)")
+            return
+        log.debug("Beep ALLOWED (master enabled, no event_type)")
 
     # Ask the centaur to make a beep sound
     log.debug(f"Beep: sending to controller, type={beeptype}")
@@ -517,13 +510,56 @@ def _play_key_up_queued() -> bool:
             released = True
 
 
+def _paint_feedback(description: str, paint: Callable[[], T]) -> T | None:
+    """Run one panel step of a power-off countdown; a failure is logged and None returned.
+
+    The countdowns keep their own deadlines and the panel only reports them,
+    so a panel that fails must not stop a power-off or the cancel of one.
+    """
+    try:
+        return paint()
+    except Exception:
+        # Cosmetic boundary: the panel reports a countdown, it does not run it.
+        log.exception(f"[board] Failed to {description}")
+        return None
+
+
+def _wait_for_paint(future: "Future | None", timeout_seconds: float) -> None:
+    """Wait for a panel refresh; one still painting after ``timeout_seconds`` is left to finish."""
+    if future is None:
+        return
+    try:
+        future.result(timeout=timeout_seconds)
+    except TimeoutError:
+        log.debug(f"[board] Panel still painting after {timeout_seconds}s")
+
+
+def _add_splash(message: str) -> tuple["SplashScreen | None", "Future | None"]:
+    """Put a full-screen splash showing ``message`` on the panel.
+
+    Returns ``(splash, paint_future)``, or ``(None, None)`` without a panel.
+    """
+    if display_manager is None:
+        return None, None
+    from universalchess.epaper import SplashScreen
+
+    splash = SplashScreen(display_manager.update, message=message, leave_room_for_status_bar=False)
+    return splash, display_manager.add_widget(splash)
+
+
+def _remove_splash(splash: "SplashScreen", wait_seconds: float | None = None) -> None:
+    """Take ``splash`` off the panel, restoring what it covered; optionally wait for the paint."""
+    if display_manager is None:
+        return
+    future = display_manager.remove_widget(splash)
+    if wait_seconds is not None:
+        _wait_for_paint(future, wait_seconds)
+
+
 def _remove_countdown_splash(countdown_splash) -> None:
     """Take the countdown splash off the panel; restore whatever it covered."""
-    try:
-        if display_manager is not None and countdown_splash is not None:
-            display_manager.remove_widget(countdown_splash)
-    except Exception as e:
-        log.debug(f"[board.shutdown_countdown] Failed to remove countdown splash: {e}")
+    if countdown_splash is not None:
+        _paint_feedback("remove the shutdown countdown", lambda: _remove_splash(countdown_splash))
 
 
 def _cancel_shutdown_countdown(countdown_splash) -> bool:
@@ -549,26 +585,15 @@ def shutdown_countdown(countdown_seconds: int = 3) -> bool:
         False if the user released PLAY
 
     """
-    global display_manager
-
     log.info(f"[board.shutdown_countdown] Starting {countdown_seconds}s countdown")
     beep(SOUND_POWER_OFF)
 
-    # Create countdown splash (SplashScreen is modal - only it will be rendered)
-    countdown_splash = None
-    splash_future = None
-    try:
-        if display_manager is not None:
-            from universalchess.epaper import SplashScreen
-
-            countdown_splash = SplashScreen(
-                display_manager.update,
-                message=t("power.shutdown_in", seconds=countdown_seconds),
-                leave_room_for_status_bar=False,
-            )
-            splash_future = display_manager.add_widget(countdown_splash)
-    except Exception as e:
-        log.debug(f"Failed to show countdown splash: {e}")
+    # SplashScreen is modal: only it is rendered while it is up.
+    added = _paint_feedback(
+        "show the shutdown countdown",
+        lambda: _add_splash(t("power.shutdown_in", seconds=countdown_seconds)),
+    )
+    countdown_splash, splash_future = added or (None, None)
 
     # Watch for PLAY release during the splash paint. Blocking on
     # future.result(timeout=2) without polling is how the cancel was lost:
@@ -585,20 +610,22 @@ def shutdown_countdown(countdown_seconds: int = 3) -> bool:
             break
         except TimeoutError:
             log.debug("[board.shutdown_countdown] Splash render still in progress")
-        except Exception as e:
-            log.debug(f"[board.shutdown_countdown] Splash render wait failed: {e}")
+        except Exception:
+            # Cosmetic boundary: the countdown goes on without its first frame.
+            log.exception("[board.shutdown_countdown] Countdown splash failed to paint")
             break
     if _play_key_up_queued():
         return _cancel_shutdown_countdown(countdown_splash)
 
     # Countdown loop - releasing PLAY button (PLAY key-up) cancels
     for remaining in range(countdown_seconds, 0, -1):
-        # Update display
-        try:
-            if countdown_splash is not None:
-                countdown_splash.set_message(t("power.shutdown_in", seconds=remaining))
-        except Exception as e:
-            log.debug(f"Failed to update countdown: {e}")
+        if countdown_splash is not None:
+            _paint_feedback(
+                "update the shutdown countdown",
+                lambda remaining=remaining: countdown_splash.set_message(
+                    t("power.shutdown_in", seconds=remaining)
+                ),
+            )
 
         # Wait 1 second, checking for PLAY release every 100ms
         for _ in range(10):
@@ -654,23 +681,23 @@ def sleep_controller() -> bool:
     # Visual feedback - single LED at h8
     try:
         ledFromTo(7, 7, repeat=0)
-    except Exception as e:
+    except OSError as e:
         log.debug(f"LED failed during controller sleep: {e}")
 
     # Send sleep command with retries and wait for confirmation
     try:
         success = controller.sleep(retries=3, retry_delay=0.5)
-        if success:
-            log.info("Controller sleep command acknowledged")
-            _mark_controller_slept()
-        else:
-            log.error(
-                "Controller sleep command failed - battery may drain if board remains powered"
-            )
-        return success
-    except Exception as e:
-        log.error(f"Failed to send sleep command: {e}")
+    except Exception:
+        # Teardown boundary: a closed port is answered with a bare Exception, and
+        # shutdown goes on either way with the board reported as not slept.
+        log.exception("Failed to send sleep command")
         return False
+    if success:
+        log.info("Controller sleep command acknowledged")
+        _mark_controller_slept()
+    else:
+        log.error("Controller sleep command failed - battery may drain if board remains powered")
+    return success
 
 
 def controller_slept_this_boot() -> bool:
@@ -724,13 +751,7 @@ def _raw_to_chess_state(board_data_raw, caller_name: str):
     if board_data_raw is None:
         return None
 
-    try:
-        board_data = list[int](board_data_raw)
-    except (TypeError, ValueError) as e:
-        log.error(
-            f"[board.{caller_name}] Failed to convert board data to list: {e}, data type: {type(board_data_raw)}"
-        )
-        return None
+    board_data = list(board_data_raw)
 
     if len(board_data) != 64:
         log.error(
@@ -950,6 +971,62 @@ eventsthreadpointer = ""
 eventsrunning = 1
 
 
+class _InactivityCountdown:
+    """The splash counting down to the inactivity power-off, owned by the events thread.
+
+    The events loop keeps the deadline; this only shows it, so a panel that
+    fails is logged with its traceback and never stops the power-off or a
+    cancel. A splash that could not be shown is not retried until the
+    countdown is cancelled: retrying logged the failure on every loop, twenty
+    times a second.
+    """
+
+    def __init__(self) -> None:
+        self._started = False
+        self._splash = None
+        self._shown_seconds: int | None = None
+
+    def show(self, remaining_seconds: int) -> None:
+        """Show the seconds left, adding the splash on the first call."""
+        if not self._started:
+            self._started = True
+            log.info(
+                f"[board.events] Showing inactivity countdown ({remaining_seconds}s remaining)"
+            )
+            _paint_feedback(
+                "show the inactivity countdown", lambda: self._add_splash(remaining_seconds)
+            )
+        elif self._splash is not None and remaining_seconds != self._shown_seconds:
+            _paint_feedback(
+                "update the inactivity countdown", lambda: self._set_seconds(remaining_seconds)
+            )
+
+    def cancel(self, reason: str) -> bool:
+        """Take the splash down, reporting whether one was on screen."""
+        splash = self._splash
+        self._started = False
+        self._splash = None
+        self._shown_seconds = None
+        if splash is None:
+            return False
+        log.info(f"[board.events] Inactivity countdown cancelled by {reason}")
+        _paint_feedback(
+            "remove the inactivity countdown",
+            lambda: _remove_splash(splash, INACTIVITY_SPLASH_REMOVE_WAIT_SECONDS),
+        )
+        return True
+
+    def _add_splash(self, remaining_seconds: int) -> None:
+        splash, future = _add_splash(t("power.inactivity_shutdown_in", seconds=remaining_seconds))
+        self._splash = splash
+        self._shown_seconds = remaining_seconds
+        _wait_for_paint(future, INACTIVITY_SPLASH_SHOW_WAIT_SECONDS)
+
+    def _set_seconds(self, remaining_seconds: int) -> None:
+        self._splash.set_message(t("power.inactivity_shutdown_in", seconds=remaining_seconds))
+        self._shown_seconds = remaining_seconds
+
+
 def eventsThread(keycallback, fieldcallback, tout):
     """Monitor the board for keypresses and piece lift/place events.
 
@@ -983,11 +1060,10 @@ def eventsThread(keycallback, fieldcallback, tout):
     # first deadline is computed.
     deadline_power_source = system_state.power_source
     events_paused = False
-    inactivity_countdown_shown = False  # Track if we're showing the countdown
-    inactivity_countdown_splash = None
-    inactivity_last_displayed_seconds = (
-        None  # Track last displayed value to avoid redundant updates
-    )
+    countdown = _InactivityCountdown()
+    # Set by the piece listener, which runs on the controller's callback thread;
+    # the countdown and the deadline are only touched here, on the events thread.
+    piece_activity = threading.Event()
 
     def get_current_timeout():
         """Get the effective power-off timeout for the current power source.
@@ -1008,6 +1084,27 @@ def eventsThread(keycallback, fieldcallback, tout):
 
     to = time.monotonic() + tout
 
+    def restart_deadline() -> None:
+        """Count down afresh, re-reading the timeout in case the setting changed."""
+        nonlocal to, tout, timeout_disabled
+        tout, timeout_disabled = get_current_timeout()
+        to = time.monotonic() + tout
+
+    def on_piece(piece_event, field_hex, time_in_seconds):
+        """Deliver a piece event; it is activity even when the callback raises.
+
+        The callback's exception is left to the controller's callback worker,
+        which logs it with its traceback.
+        """
+        field = rotateFieldHex(field_hex)
+        log.info(
+            f"[board.events.push] piece_event={(piece_event == 0 and 'LIFT') or 'PLACE'} ({piece_event}) field={field} field_hex={field_hex} time_in_seconds={time_in_seconds}"
+        )
+        try:
+            fieldcallback(piece_event, field, time_in_seconds)
+        finally:
+            piece_activity.set()
+
     while time.monotonic() < to:
         loopstart = time.monotonic()
         if eventsrunning == 1:
@@ -1021,110 +1118,31 @@ def eventsThread(keycallback, fieldcallback, tout):
             # still reset the deadline via get_current_timeout().
             if system_state.power_source != deadline_power_source:
                 deadline_power_source = system_state.power_source
-                tout, timeout_disabled = get_current_timeout()
-                to = time.monotonic() + tout
+                restart_deadline()
                 # A power-source change moves the deadline well past the warning
                 # window, so any visible countdown is now stale - remove it.
-                if inactivity_countdown_shown and inactivity_countdown_splash is not None:
-                    log.info(
-                        "[board.events] Inactivity countdown cancelled by power-source change "
-                        f"(power_source={system_state.power_source})"
-                    )
-                    try:
-                        future = display_manager.remove_widget(inactivity_countdown_splash)
-                        if future:
-                            future.result(timeout=5.0)
-                    except Exception as e:
-                        log.error(f"[board.events] Error removing inactivity countdown: {e}")
-                    inactivity_countdown_shown = False
-                    inactivity_countdown_splash = None
-                    inactivity_last_displayed_seconds = None
+                countdown.cancel(f"power-source change (power_source={system_state.power_source})")
 
             # Reset timeout on unPauseEvents
             if events_paused:
-                # Re-read timeout from settings in case it changed
-                tout, timeout_disabled = get_current_timeout()
-                to = time.monotonic() + tout
+                restart_deadline()
                 events_paused = False
 
-            # Reset timeout on web UI activity (flag set by signal_web_activity)
-            if _web_activity_event.is_set():
-                _web_activity_event.clear()
-                tout, timeout_disabled = get_current_timeout()
-                to = time.monotonic() + tout
-                if inactivity_countdown_shown and inactivity_countdown_splash is not None:
-                    log.info("[board.events] Inactivity countdown cancelled by web activity")
-                    try:
-                        future = display_manager.remove_widget(inactivity_countdown_splash)
-                        if future:
-                            future.result(timeout=5.0)
-                    except Exception as e:
-                        log.error(f"[board.events] Error removing inactivity countdown: {e}")
-                    inactivity_countdown_shown = False
-                    inactivity_countdown_splash = None
-                    inactivity_last_displayed_seconds = None
+            # Web activity is flagged by signal_web_activity, piece activity by on_piece.
+            for reason, activity in (
+                ("web activity", _web_activity_event),
+                ("piece activity", piece_activity),
+            ):
+                if activity.is_set():
+                    activity.clear()
+                    restart_deadline()
+                    countdown.cancel(reason)
 
             key_pressed = None
             completed_down_wait = False
 
-            # Register piece listener if not already registered
-            if fieldcallback is not None:
-                try:
-                    if controller.piece_listener is None:
-
-                        def _listener(piece_event, field_hex, time_in_seconds):
-                            nonlocal \
-                                to, \
-                                tout, \
-                                timeout_disabled, \
-                                inactivity_countdown_shown, \
-                                inactivity_countdown_splash, \
-                                inactivity_last_displayed_seconds
-                            try:
-                                field = rotateFieldHex(field_hex)
-                                log.info(
-                                    f"[board.events.push] piece_event={(piece_event == 0 and 'LIFT') or 'PLACE'} ({piece_event}) field={field} field_hex={field_hex} time_in_seconds={time_in_seconds}"
-                                )
-                                fieldcallback(piece_event, field, time_in_seconds)
-                                # Re-read timeout from settings in case it changed
-                                tout, timeout_disabled = get_current_timeout()
-                                to = time.monotonic() + tout
-                                # Cancel inactivity countdown if shown
-                                if (
-                                    inactivity_countdown_shown
-                                    and inactivity_countdown_splash is not None
-                                ):
-                                    log.info(
-                                        "[board.events] Inactivity countdown cancelled by piece activity"
-                                    )
-                                    try:
-                                        future = display_manager.remove_widget(
-                                            inactivity_countdown_splash
-                                        )
-                                        if future:
-                                            future.result(timeout=5.0)
-                                            log.info(
-                                                "[board.events] Inactivity countdown removed and display updated"
-                                            )
-                                    except Exception as e:
-                                        log.error(
-                                            f"[board.events] Error removing inactivity countdown: {e}"
-                                        )
-                                    inactivity_countdown_shown = False
-                                    inactivity_countdown_splash = None
-                                    inactivity_last_displayed_seconds = None
-                            except Exception as e:
-                                log.error(f"[board.events.push] error: {e}")
-                                import traceback
-
-                                traceback.print_exc()
-
-                        controller.piece_listener = _listener
-                except Exception as e:
-                    log.error(f"Error in piece detection thread: {e}")
-                    import traceback
-
-                    traceback.print_exc()
+            if fieldcallback is not None and controller.piece_listener is None:
+                controller.piece_listener = on_piece
 
             try:
                 key_pressed = controller.get_next_key(timeout=0.0)
@@ -1159,11 +1177,11 @@ def eventsThread(keycallback, fieldcallback, tout):
                             log.info(f"[board.events] Long press detected, sending {derived.name}")
                             try:
                                 keycallback(derived)
-                            except Exception as e:
-                                log.error(f"[board.events] LONG_TICK keycallback error: {e}")
-                                import traceback
-
-                                traceback.print_exc()
+                            except Exception:
+                                # Callback boundary: application code; the next key must still arrive.
+                                log.exception(
+                                    f"[board.events] Key callback failed for {derived.name}"
+                                )
                         else:
                             log.info(
                                 "[board.events] Long press detected, key-press cancelled (release to no-op)"
@@ -1185,11 +1203,10 @@ def eventsThread(keycallback, fieldcallback, tout):
                         # beeped at the 1s boundary.
                         beep(SOUND_GENERAL, event_type="key_press")
 
-            except Exception as e:
-                log.error(f"[board.events] error: {e}")
-                import traceback
-
-                traceback.print_exc()
+            except Exception:
+                # Thread boundary: one failed loop must not stop key and piece events.
+                log.exception("[board.events] Failed to read a key")
+                key_pressed = None
                 completed_down_wait = False
 
             time.sleep(0.05)
@@ -1198,36 +1215,15 @@ def eventsThread(keycallback, fieldcallback, tout):
                 key_pressed, completed_down_wait=completed_down_wait
             )
             if key_pressed is not None:
-                # Re-read timeout from settings in case it changed
-                tout, timeout_disabled = get_current_timeout()
-                to = time.monotonic() + tout
-                # Cancel inactivity countdown if shown - consume the key (don't pass to callback)
-                if inactivity_countdown_shown and inactivity_countdown_splash is not None:
-                    log.info(
-                        "[board.events] Inactivity countdown cancelled by key press (key consumed)"
-                    )
-                    try:
-                        future = display_manager.remove_widget(inactivity_countdown_splash)
-                        if future:
-                            future.result(timeout=5.0)
-                            log.info(
-                                "[board.events] Inactivity countdown removed and display updated"
-                            )
-                    except Exception as e:
-                        log.error(f"[board.events] Error removing inactivity countdown: {e}")
-                    inactivity_countdown_shown = False
-                    inactivity_countdown_splash = None
-                    inactivity_last_displayed_seconds = None
-                else:
-                    # Only forward key to callback if it wasn't used to cancel countdown
+                restart_deadline()
+                # A key that cancels the countdown is consumed, not passed on.
+                if not countdown.cancel("key press (key consumed)"):
                     log.info(f"[board.events] btn{key_pressed} pressed, sending to keycallback")
                     try:
                         keycallback(key_pressed)
-                    except Exception as e:
-                        log.error(f"[board.events] keycallback error: {e}")
-                        import traceback
-
-                        traceback.print_exc()
+                    except Exception:
+                        # Callback boundary: application code; the next key must still arrive.
+                        log.exception(f"[board.events] Key callback failed for {key_pressed}")
 
             # Check if we should show/update inactivity countdown (skip if timeout disabled)
             time_remaining = to - time.monotonic()
@@ -1239,44 +1235,7 @@ def eventsThread(keycallback, fieldcallback, tout):
                     )
                     keycallback(Key.LONG_PLAY)
                     return
-
-                remaining_int = int(time_remaining)
-                if not inactivity_countdown_shown:
-                    # Start showing the countdown
-                    log.info(
-                        f"[board.events] Showing inactivity countdown ({remaining_int}s remaining)"
-                    )
-                    try:
-                        from universalchess.epaper import SplashScreen
-
-                        inactivity_countdown_splash = SplashScreen(
-                            display_manager.update,
-                            message=t("power.inactivity_shutdown_in", seconds=remaining_int),
-                            leave_room_for_status_bar=False,
-                        )
-                        future = display_manager.add_widget(inactivity_countdown_splash)
-                        # Wait for initial render so splash is visible immediately
-                        if future:
-                            try:
-                                future.result(timeout=2.0)
-                            except Exception as e:
-                                log.debug(
-                                    f"[board.events] Inactivity splash render wait failed: {e}"
-                                )
-                        inactivity_countdown_shown = True
-                        inactivity_last_displayed_seconds = remaining_int
-                    except Exception as e:
-                        log.error(f"[board.events] Failed to show inactivity countdown: {e}")
-                elif remaining_int != inactivity_last_displayed_seconds:
-                    # Update only when displayed seconds value changes
-                    try:
-                        if inactivity_countdown_splash is not None:
-                            inactivity_countdown_splash.set_message(
-                                t("power.inactivity_shutdown_in", seconds=remaining_int)
-                            )
-                            inactivity_last_displayed_seconds = remaining_int
-                    except Exception as e:
-                        log.debug(f"[board.events] Failed to update inactivity countdown: {e}")
+                countdown.show(int(time_remaining))
         else:
             # If pauseEvents() hold timeout in the thread
             to = time.monotonic() + 100000
@@ -1296,14 +1255,11 @@ def subscribeEvents(keycallback, fieldcallback, timeout=None):
     # If timeout is None, read from settings
     if timeout is None:
         timeout = get_inactivity_timeout()
-    try:
-        eventsthreadpointer = threading.Thread(
-            target=eventsThread, args=(keycallback, fieldcallback, timeout)
-        )
-        eventsthreadpointer.daemon = True
-        eventsthreadpointer.start()
-    except Exception as e:
-        print(f"[board.subscribeEvents] error: {e}")
+    eventsthreadpointer = threading.Thread(
+        target=eventsThread, args=(keycallback, fieldcallback, timeout)
+    )
+    eventsthreadpointer.daemon = True
+    eventsthreadpointer.start()
 
 
 def pauseEvents():

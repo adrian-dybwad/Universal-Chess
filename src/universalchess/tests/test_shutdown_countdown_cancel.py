@@ -26,6 +26,13 @@ import pytest
 
 from universalchess.board import board
 from universalchess.board.sync_centaur import Key
+from universalchess.tests.log_records import records_carrying
+
+COUNTDOWN_SECONDS = 2
+
+
+class PanelDefectError(RuntimeError):
+    """Stands in for a programming error drawing the countdown."""
 
 
 @pytest.fixture
@@ -119,3 +126,45 @@ def test_countdown_completes_when_play_stays_held(countdown_env):
 
     assert board.shutdown_countdown(countdown_seconds=1) is True
     countdown_env["display_manager"].remove_widget.assert_not_called()
+
+
+def _fail_adding_the_splash(env, monkeypatch, defect):
+    del monkeypatch
+    env["display_manager"].add_widget.side_effect = defect
+
+
+def _fail_painting_the_splash(env, monkeypatch, defect):
+    del monkeypatch
+    env["splash_future"].set_exception(defect)
+
+
+def _fail_updating_the_splash(env, monkeypatch, defect):
+    env["splash_future"].set_result("ok")
+    splash = MagicMock()
+    splash.set_message.side_effect = defect
+    monkeypatch.setattr("universalchess.epaper.SplashScreen", MagicMock(return_value=splash))
+
+
+@pytest.mark.parametrize(
+    ("break_panel", "failures"),
+    [
+        pytest.param(_fail_adding_the_splash, 1, id="add"),
+        pytest.param(_fail_painting_the_splash, 1, id="paint"),
+        pytest.param(_fail_updating_the_splash, COUNTDOWN_SECONDS, id="update"),
+    ],
+)
+def test_a_panel_failure_is_logged_and_the_countdown_still_completes(
+    countdown_env, monkeypatch, caplog, break_panel, failures
+):
+    """The splash is feedback: a panel failure is logged with its traceback, and shutdown goes on.
+
+    Why: each failure was a debug line without its traceback. How the
+    regression manifests: the countdown raises or returns False, or the
+    records carrying the defect are not one per failed panel step (adding and
+    painting happen once; updating happens once a second).
+    """
+    defect = PanelDefectError("panel bug")
+    break_panel(countdown_env, monkeypatch, defect)
+
+    assert board.shutdown_countdown(countdown_seconds=COUNTDOWN_SECONDS) is True
+    assert len(records_carrying(caplog, defect)) == failures

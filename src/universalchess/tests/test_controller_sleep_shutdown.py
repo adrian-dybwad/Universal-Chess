@@ -20,6 +20,7 @@ import pytest
 from universalchess.board import board
 from universalchess.board import shutdown as shutdown_hook
 from universalchess.services import event_log
+from universalchess.tests.log_records import records_carrying
 
 # The category the viewer already knows how to label; see EVENT_CATEGORY_LABEL_KEYS
 # in Settings.tsx, where an unmapped category renders as its raw token.
@@ -34,9 +35,18 @@ class _FakeController:
     ``sleep_controller`` / hook entry points.
     """
 
-    def __init__(self, *, ready: bool = True, sleep_result: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        ready: bool = True,
+        sleep_result: bool = True,
+        led_error: Exception | None = None,
+        sleep_error: Exception | None = None,
+    ) -> None:
         self._ready = ready
         self._sleep_result = sleep_result
+        self._led_error = led_error
+        self._sleep_error = sleep_error
         self.wait_ready_timeouts: list[float] = []
         self.sleep_calls = 0
         self.sleep_retries: list[tuple[int, float]] = []
@@ -45,9 +55,15 @@ class _FakeController:
         self.wait_ready_timeouts.append(timeout)
         return self._ready
 
+    def ledFromTo(self, *_args, **_kwargs) -> None:  # noqa: N802 - SyncCentaur's name
+        if self._led_error is not None:
+            raise self._led_error
+
     def sleep(self, retries: int = 3, retry_delay: float = 0.5) -> bool:
         self.sleep_calls += 1
         self.sleep_retries.append((retries, retry_delay))
+        if self._sleep_error is not None:
+            raise self._sleep_error
         return self._sleep_result
 
 
@@ -180,6 +196,39 @@ def test_sleep_controller_records_nothing_when_the_controller_refuses(monkeypatc
     assert board.sleep_controller() is False
     assert fake.sleep_calls == 1
     assert not stamp.exists()
+
+
+def test_a_port_that_cannot_light_the_sleep_led_still_sleeps(monkeypatch, stamp):
+    """The LED before sleeping is feedback: a port that fails it still gets the sleep.
+
+    Why: guards the expected failure of the LED write, now the only one the
+    sleep path catches there. How the regression manifests: the OSError
+    escapes, or sleep is never sent.
+    """
+    fake = _FakeController(led_error=OSError(5, "Input/output error"))
+    monkeypatch.setattr(board, "controller", fake)
+
+    assert board.sleep_controller() is True
+    assert fake.sleep_calls == 1
+    assert stamp.exists()
+
+
+def test_a_failing_sleep_is_logged_with_its_traceback_and_reported_as_not_slept(
+    monkeypatch, stamp, caplog
+):
+    """A sleep that raises is reported as not slept, and its cause is kept.
+
+    Why: shutdown has to go on either way, but the failure was one error line
+    without its traceback. How the regression manifests: the exception
+    escapes, sleep_controller returns True or writes the stamp, or no record
+    carries the exception.
+    """
+    error = RuntimeError("Serial port closed")
+    monkeypatch.setattr(board, "controller", _FakeController(sleep_error=error))
+
+    assert board.sleep_controller() is False
+    assert not stamp.exists()
+    assert len(records_carrying(caplog, error)) == 1
 
 
 def test_sleep_still_succeeds_when_the_stamp_cannot_be_written(monkeypatch, tmp_path):

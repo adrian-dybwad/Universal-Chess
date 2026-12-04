@@ -3226,6 +3226,27 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     removed; the mismatch itself is still logged, and a request waiting for
     that packet still returns no answer.
 
+- **A piece moved during the inactivity countdown did not cancel it when the
+  game's piece handling failed**: the board's events thread reset the
+  power-off deadline and took the countdown down only after the piece callback
+  returned, inside a handler that swallowed its error. The board could then
+  power off mid-game. A piece event now always counts as activity, and the
+  callback's error reaches the controller's piece worker, which logs it with
+  its traceback.
+  - The countdown splash was taken down from the controller's thread while
+    the events thread updated it. The piece listener now only flags the
+    activity, as web activity already did, and the events thread handles it.
+  - A countdown splash the panel failed to show was retried, and logged at
+    error, on every loop: twenty times a second for the last two minutes. It
+    is logged once with its traceback, and the board still powers off.
+  - A failing key callback, or a defect while reading a key, was logged as one
+    line and a traceback on stderr, which the board's log does not keep. It is
+    logged with its traceback, and the next key is still delivered.
+  - Panel failures in the shutdown countdown were debug lines. They are
+    logged with their traceback, and the countdown still completes.
+  - A sleep command that raised at shutdown was one error line. It is logged
+    with its traceback, and the board is still reported as not slept.
+
 - **A game's failed database write was logged without its cause, and some left
   the session unusable**: the game manager caught every exception around each
   write and logged one line with no traceback.
