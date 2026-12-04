@@ -18,6 +18,7 @@ Responsibilities:
 import threading
 import time
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import chess
 import chess.engine
@@ -37,6 +38,9 @@ from universalchess.state import get_chess_clock as get_clock_state
 from universalchess.state import get_chess_game
 from universalchess.state.time_control import TimeControl
 from universalchess.utils.chess_notation import format_move
+
+if TYPE_CHECKING:
+    from universalchess.epaper import IconMenuWidget
 
 # Lazy imports for widgets to avoid loading all epaper modules at startup
 _widgets_loaded = False
@@ -93,6 +97,27 @@ def _load_widgets():
 
 # Starting position FEN
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+
+def _teardown_step(description: str, step: Callable[[], object]) -> None:
+    """Run one step of the game display's teardown.
+
+    Teardown boundary: a step that fails is logged with its traceback, and the
+    steps after it still run, so one widget's defect does not leave the clock
+    running or the engine held. Each step is logged before it runs, so the
+    last line before a hang at shutdown names the step that hung.
+    """
+    log.info("[DisplayManager] Teardown: %s", description)
+    try:
+        step()
+    except Exception:
+        log.exception("[DisplayManager] Error %s", description)
+
+
+def _stop_analysis_service() -> None:
+    from universalchess.services.analysis import get_analysis_service
+
+    get_analysis_service().stop()
 
 
 class DisplayManager:
@@ -792,8 +817,6 @@ class DisplayManager:
             return None
 
         try:
-            import chess.engine
-
             # Clear any strength limit first: the analysis handle is pooled per
             # binary, so a reduced-ELO opponent on the same engine would
             # otherwise make the hint suggest a deliberately weakened move.
@@ -805,8 +828,9 @@ class DisplayManager:
             if result.move:
                 log.info(f"[DisplayManager] Hint move: {result.move.uci()}")
                 return result.move
-        except Exception as e:
-            log.warning(f"[DisplayManager] Error getting hint move: {e}")
+        except (chess.engine.EngineError, TimeoutError) as e:
+            # The engine died, refused the search, or did not answer in time.
+            log.warning("[DisplayManager] No hint move from the engine: %r", e)
 
         return None
 
@@ -1290,8 +1314,9 @@ class DisplayManager:
         if self._on_resume_callback:
             try:
                 self._on_resume_callback()
-            except Exception as e:
-                log.warning(f"[DisplayManager] Error in resume callback: {e}")
+            except Exception:
+                # Callback boundary: the game is resumed whether or not its LEDs are restored.
+                log.exception("[DisplayManager] Resume callback failed")
         log.info("[DisplayManager] Game resumed")
 
     def on_setup_display(self, active: bool, fen: str | None = None) -> None:
@@ -1524,10 +1549,10 @@ class DisplayManager:
             accepted = True
             try:
                 accepted = bool(self._draw_offer_resolver())
-            except Exception as e:
-                # A resolver failure must not strand the game mid-menu; fall back
-                # to accepting (the pre-resolver behaviour).
-                log.warning(f"[DisplayManager] Draw offer resolver failed, accepting: {e}")
+            except Exception:
+                # Callback boundary: a resolver failure must not strand the game
+                # mid-menu; fall back to accepting (the pre-resolver behaviour).
+                log.exception("[DisplayManager] Draw offer resolver failed, accepting")
             if not accepted:
                 log.info("[DisplayManager] Draw offer declined by opponent - resuming game")
                 self.show_splash(t("game.draw_declined"))
@@ -1550,6 +1575,35 @@ class DisplayManager:
 
         if self._menu_result_callback:
             self._menu_result_callback(result)
+
+    def _finish_menu_when_selected(
+        self, menu: "IconMenuWidget", *, shutdown_result: str, description: str
+    ) -> None:
+        """Finish ``menu`` on a worker thread once the user selects an entry.
+
+        A defect while finishing cancels the menu, so the game is not left
+        behind an overlay that no longer answers keys.
+
+        Args:
+            menu: The activated, non-blocking menu widget.
+            shutdown_result: Passed to :meth:`_finalize_menu_selection`.
+            description: Names the menu in the log.
+
+        """
+
+        def wait_for_selection() -> None:
+            try:
+                menu._selection_event.wait()
+                self._finalize_menu_selection(menu, shutdown_result=shutdown_result)
+            except Exception:
+                # Thread boundary: the menu is cancelled and the game goes on.
+                log.exception("[DisplayManager] Error finishing the %s", description)
+                self._menu_active = False
+                self._current_menu = None
+                if self._menu_result_callback:
+                    self._menu_result_callback("cancel")
+
+        threading.Thread(target=wait_for_selection, daemon=True).start()
 
     def set_draw_offer_resolver(self, resolver) -> None:
         """Set the resolver consulted when the human offers a draw.
@@ -1645,24 +1699,8 @@ class DisplayManager:
         # Activate menu
         back_menu.activate()
 
-        # Start thread to wait for result
-        def wait_for_result():
-            try:
-                back_menu._selection_event.wait()
-                # SHUTDOWN powers the device off from the BACK menu.
-                self._finalize_menu_selection(back_menu, shutdown_result="exit")
-            except Exception as e:
-                log.error(f"[DisplayManager] Error in back menu: {e}")
-                import traceback
-
-                traceback.print_exc()
-                self._menu_active = False
-                self._current_menu = None
-                if self._menu_result_callback:
-                    self._menu_result_callback("cancel")
-
-        wait_thread = threading.Thread(target=wait_for_result, daemon=True)
-        wait_thread.start()
+        # SHUTDOWN powers the device off from the BACK menu.
+        self._finish_menu_when_selected(back_menu, shutdown_result="exit", description="back menu")
 
     def cancel_menu(self):
         """Cancel the active menu by simulating a BACK key press.
@@ -1733,25 +1771,11 @@ class DisplayManager:
         # Activate menu
         resign_menu.activate()
 
-        # Start thread to wait for result
-        def wait_for_result():
-            try:
-                resign_menu._selection_event.wait()
-                # This menu must never power the device off, so SHUTDOWN is
-                # treated as cancel rather than exit.
-                self._finalize_menu_selection(resign_menu, shutdown_result="cancel")
-            except Exception as e:
-                log.error(f"[DisplayManager] Error in king-lift resign menu: {e}")
-                import traceback
-
-                traceback.print_exc()
-                self._menu_active = False
-                self._current_menu = None
-                if self._menu_result_callback:
-                    self._menu_result_callback("cancel")
-
-        wait_thread = threading.Thread(target=wait_for_result, daemon=True)
-        wait_thread.start()
+        # This menu must never power the device off, so SHUTDOWN is treated as
+        # cancel rather than exit.
+        self._finish_menu_when_selected(
+            resign_menu, shutdown_result="cancel", description="king-lift resign menu"
+        )
 
     def show_move_list_action_menu(
         self, on_result: Callable[[str], None], *, takeback_enabled: bool
@@ -1810,24 +1834,11 @@ class DisplayManager:
 
         action_menu.activate()
 
-        def wait_for_result():
-            try:
-                action_menu._selection_event.wait()
-                # LONG_PLAY is handled globally as shutdown; if it reached this
-                # overlay it must dismiss, not power off.
-                self._finalize_menu_selection(action_menu, shutdown_result="cancel")
-            except Exception as e:
-                log.error(f"[DisplayManager] Error in move-list action menu: {e}")
-                import traceback
-
-                traceback.print_exc()
-                self._menu_active = False
-                self._current_menu = None
-                if self._menu_result_callback:
-                    self._menu_result_callback("cancel")
-
-        wait_thread = threading.Thread(target=wait_for_result, daemon=True)
-        wait_thread.start()
+        # LONG_PLAY is handled globally as shutdown; if it reached this overlay
+        # it must dismiss, not power off.
+        self._finish_menu_when_selected(
+            action_menu, shutdown_result="cancel", description="move-list action menu"
+        )
 
     def handle_key(self, key):
         """Route key events to active menu or external callback.
@@ -1888,99 +1899,41 @@ class DisplayManager:
         self._sync_panel_content_rotation()
 
         # Wait for engine init thread if still running (brief wait)
-        log.info("[DisplayManager] Checking engine init thread...")
         if self._engine_init_thread is not None and self._engine_init_thread.is_alive():
-            try:
-                log.info("[DisplayManager] Engine init thread is alive, joining with 1s timeout...")
-                self._engine_init_thread.join(timeout=1.0)
-                if self._engine_init_thread.is_alive():
-                    log.warning("[DisplayManager] Engine init thread did not exit within timeout")
-                else:
-                    log.info("[DisplayManager] Engine init thread joined")
-            except Exception as e:
-                log.error(f"[DisplayManager] Error joining engine init thread: {e}")
-        else:
-            log.info("[DisplayManager] Engine init thread not running")
+            self._engine_init_thread.join(timeout=1.0)
+            if self._engine_init_thread.is_alive():
+                log.warning("[DisplayManager] Engine init thread did not exit within timeout")
 
-        # Cleanup chess board widget (unsubscribes from game state)
-        log.info("[DisplayManager] Cleaning up chess board widget...")
-        if self.chess_board_widget:
-            try:
-                self.chess_board_widget.cleanup()
-                log.info("[DisplayManager] Chess board widget cleaned up")
-            except Exception as e:
-                log.debug(f"[DisplayManager] Error cleaning up chess board widget: {e}")
+        # The widgets unsubscribe from the game state.
+        for widget in (
+            self.chess_board_widget,
+            self.analysis_widget,
+            self.move_list_widget,
+            self.game_over_widget,
+        ):
+            if widget is not None:
+                _teardown_step(f"cleaning up {type(widget).__name__}", widget.cleanup)
 
-        # Stop clock service
-        log.info("[DisplayManager] Stopping clock service...")
-        try:
-            self._clock.stop()
-            log.info("[DisplayManager] Clock service stopped")
-        except Exception as e:
-            log.error(f"[DisplayManager] Error stopping clock service: {e}", exc_info=True)
-
-        # Stop analysis service
-        log.info("[DisplayManager] Stopping analysis service...")
-        try:
-            from universalchess.services.analysis import get_analysis_service
-
-            analysis_service = get_analysis_service()
-            analysis_service.stop()
-            log.info("[DisplayManager] Analysis service stopped")
-        except Exception as e:
-            log.error(f"[DisplayManager] Error stopping analysis service: {e}", exc_info=True)
-
-        # Cleanup analysis widget (unsubscribe from state)
-        if self.analysis_widget:
-            try:
-                self.analysis_widget.cleanup()
-                log.info("[DisplayManager] Analysis widget cleaned up")
-            except Exception as e:
-                log.debug(f"[DisplayManager] Error cleaning up analysis widget: {e}")
-
-        if self.move_list_widget:
-            try:
-                self.move_list_widget.cleanup()
-                log.info("[DisplayManager] Move-list widget cleaned up")
-            except Exception as e:
-                log.debug(f"[DisplayManager] Error cleaning up move-list widget: {e}")
+        _teardown_step("stopping the clock service", self._clock.stop)
+        _teardown_step("stopping the analysis service", _stop_analysis_service)
 
         # Unsubscribe the hint-coach alert-clear observer so a rebuilt manager
         # does not accumulate stale observers on the game-state singleton.
-        try:
-            self._game_state.remove_observer(self._on_hint_alert_cleared)
-        except Exception as e:
-            log.debug(f"[DisplayManager] Error removing hint-coach observer: {e}")
-
-        # Cleanup game over widget (unsubscribe from game state)
-        if self.game_over_widget:
-            try:
-                self.game_over_widget.cleanup()
-                log.info("[DisplayManager] Game over widget cleaned up")
-            except Exception as e:
-                log.debug(f"[DisplayManager] Error cleaning up game over widget: {e}")
+        self._game_state.remove_observer(self._on_hint_alert_cleared)
 
         # Release analysis engine handle back to registry
-        log.info("[DisplayManager] Releasing analysis engine...")
         if self._analysis_engine_handle:
-            try:
-                get_engine_registry().release(self._analysis_engine_handle)
-                log.info("[DisplayManager] Analysis engine released")
-            except Exception as e:
-                log.debug(f"[DisplayManager] Error releasing analysis engine: {e}")
+            handle = self._analysis_engine_handle
             self._analysis_engine_handle = None
-        else:
-            log.info("[DisplayManager] No analysis engine to release")
+            _teardown_step(
+                "releasing the analysis engine", lambda: get_engine_registry().release(handle)
+            )
 
         # Clear widgets - skip creating status bar during shutdown
-        log.info("[DisplayManager] Clearing widgets...")
         if board.display_manager:
-            try:
-                board.display_manager.clear_widgets(addStatusBar=not for_shutdown)
-                log.info("[DisplayManager] Widgets cleared from display")
-            except Exception as e:
-                log.error(f"[DisplayManager] Error clearing widgets: {e}", exc_info=True)
-        else:
-            log.info("[DisplayManager] No display manager to clear widgets from")
+            _teardown_step(
+                "clearing the display",
+                lambda: board.display_manager.clear_widgets(addStatusBar=not for_shutdown),
+            )
 
         log.info("[DisplayManager] Cleanup complete")

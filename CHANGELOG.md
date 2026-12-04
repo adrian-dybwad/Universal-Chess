@@ -3260,6 +3260,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A sleep command that raised at shutdown was one error line. It is logged
     with its traceback, and the board is still reported as not slept.
 
+- **A defect in the game screen's menus, callbacks, and teardown was logged
+  without its cause**: the game display caught every exception around them and
+  logged one line, some at debug level.
+  - The resign/draw menu, the king-lift resign menu, and the move-list action
+    menu printed a failure's traceback on stderr, which the board's log does
+    not keep. They log it with its traceback, and the menu is still cancelled
+    so the game goes on.
+  - A failing resume callback or draw-offer resolver was one warning line. It
+    is logged with its traceback; the game still resumes, and a draw is still
+    accepted when the resolver fails.
+  - A widget, the clock, the analysis service, or the engine release failing
+    at the end of a game was a debug or error line. Each is logged with its
+    traceback, and the rest of the teardown still runs.
+  - The `?` hint search reported any error as "no hint". Only an engine that
+    died, refused the search, or timed out reads that way now; a defect
+    raises.
+
 - **A game's failed database write was logged without its cause, and some left
   the session unusable**: the game manager caught every exception around each
   write and logged one line with no traceback.
