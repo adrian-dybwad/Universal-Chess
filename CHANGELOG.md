@@ -4215,6 +4215,24 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - ``su`` is asked only when neither can decide, and never as root.
 
   A wrong password for the service account no longer starts ``su`` at all.
+- **A signed-in web page no longer starts a password check on every
+  request**: the web app sends the password with each request, and each one
+  was checked from scratch. For an account other than the one the service runs
+  as, that started ``su``. For the service's own account, PAM started its
+  ``unix_chkpwd`` helper. A successful check is now remembered for 60 seconds
+  per account, so the requests of a signed-in page are checked once per 60
+  seconds instead of once each. Requests that arrive together before the first
+  check finishes are each still checked. The window has these limits:
+  - Only successes are remembered. Every wrong password still reaches the full
+    check.
+  - The remembered value is an HMAC-SHA256 of the password under a key
+    generated each time the service starts, not the password itself.
+  - The account is still looked up on every request, so a deleted account is
+    refused at once.
+  - Changing the password through the web app forgets the old one at once,
+    including a check of it that was still running.
+  - A password changed or an account locked by other means, such as ``passwd``
+    over SSH, keeps signing in to the web app until its 60 seconds end.
 - **Changing the web password requires the current one**: the change-password
   form's current password was required but never compared, so a browser
   holding stored credentials could set a new password without knowing the old

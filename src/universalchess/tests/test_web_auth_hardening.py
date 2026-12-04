@@ -46,6 +46,32 @@ def authed(monkeypatch):
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
 
 
+class _Clock:
+    """A monotonic clock the test moves by hand."""
+
+    def __init__(self):
+        self.now_seconds = 1000.0
+
+    def __call__(self):
+        return self.now_seconds
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """Give each test an empty credential cache on a hand-moved clock.
+
+    The cache is module state, and these tests share one account and password,
+    so an acceptance remembered by one test would answer the next.
+    """
+    fake = _Clock()
+    monkeypatch.setattr(
+        webapp,
+        "_verified_credentials",
+        webapp.VerifiedCredentialCache(webapp._VERIFIED_CREDENTIAL_TTL_SECONDS, clock=fake),
+    )
+    return fake
+
+
 class TestWebdavChmodFeatureRemoved:
     """Uploading 777.txt must never change file permissions."""
 
@@ -509,6 +535,7 @@ class _FakeSu:
 
     def __init__(self, outcome):
         self.outcome = outcome
+        self.launches = 0
         self.returncode = None
         self.input = None
         self.stopped = False
@@ -516,6 +543,8 @@ class _FakeSu:
         self.stdin = self.stdout = self.stderr = None
 
     def __call__(self, argv, **_kwargs):
+        self.launches += 1
+        self.returncode = None
         if self.outcome == "missing":
             raise FileNotFoundError(2, "No such file or directory", "su")
         self.argv = argv
@@ -593,3 +622,143 @@ class TestSuFallback:
         assert su.input == PASSWORD + "\n"
         assert su.reaped is True
         assert su.stopped is (su.outcome == "timeout")
+
+
+OTHER_ACCOUNT = "visitor"
+WRONG_PASSWORD = "wrong horse"
+NEW_PASSWORD = "battery staple"
+
+
+def _credentials(username, password) -> dict:
+    return _basic(f"{username}:{password}".encode())
+
+
+@pytest.fixture
+def su_decides(backends):
+    """An account only ``su`` can judge: PAM cannot run and shadow is unreadable."""
+    backends.pam_verdict = None
+    backends.account_uid = OTHER_UID
+    return backends
+
+
+class TestVerifiedCredentialsAreRemembered:
+    """A signed-in browser's repeated requests do not each start a password check.
+
+    Basic auth sends the password with every request, and checking it can start
+    a process (``su``, or PAM's ``unix_chkpwd``). Every one of the web app's
+    polling requests from an account other than the service's own ran ``su``.
+    """
+
+    def test_a_repeated_request_asks_no_backend(self, su_decides):
+        """The second request inside the window is answered without PAM or ``su``.
+
+        Why: this is the cost the cache removes. How the regression manifests:
+        ``su`` launches, or PAM is asked, once per request instead of once.
+        """
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (True, ACCOUNT)
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (True, ACCOUNT)
+
+        assert su_decides.su.launches == 1
+        assert su_decides.pam_checked == [(ACCOUNT, PASSWORD)]
+
+    @pytest.mark.parametrize(
+        ("elapsed_seconds", "launches"),
+        [
+            pytest.param(webapp._VERIFIED_CREDENTIAL_TTL_SECONDS - 0.001, 1, id="inside-window"),
+            pytest.param(webapp._VERIFIED_CREDENTIAL_TTL_SECONDS, 2, id="window-ended"),
+        ],
+    )
+    def test_a_remembered_password_expires(self, su_decides, clock, elapsed_seconds, launches):
+        """After the window the password is checked again.
+
+        Why: the window bounds how long a password changed outside the web app,
+        or an account locked, keeps signing in. How the regression manifests:
+        one launch at the window's end (never expires), or two inside it.
+        """
+        _verify(_credentials(ACCOUNT, PASSWORD))
+        clock.now_seconds += elapsed_seconds
+
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (True, ACCOUNT)
+        assert su_decides.su.launches == launches
+
+    def test_a_refusal_is_not_remembered(self, su_decides):
+        """Every wrong guess reaches the real check.
+
+        Why: remembering refusals would make guessing cheaper than signing in,
+        and would keep refusing a password just set. How the regression
+        manifests: one launch for two attempts.
+        """
+        su_decides.su.outcome = "rejected"
+
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (False, None)
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (False, None)
+        assert su_decides.su.launches == 2
+
+    def test_a_wrong_password_neither_matches_nor_evicts_the_remembered_one(self, su_decides):
+        """A different password for a remembered account is checked, and refused.
+
+        Why: the cache answers only for the exact password that was verified;
+        and a stranger's wrong guesses must not cost the signed-in user a fresh
+        ``su`` on their next request. How the regression manifests: the wrong
+        password signs in, or a third launch for the correct password.
+        """
+        _verify(_credentials(ACCOUNT, PASSWORD))
+        su_decides.su.outcome = "rejected"
+
+        assert _verify(_credentials(ACCOUNT, WRONG_PASSWORD)) == (False, None)
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (True, ACCOUNT)
+        assert su_decides.su.launches == 2
+
+    def test_a_remembered_password_belongs_to_its_account(self, su_decides):
+        """The same password for another account is checked against that account.
+
+        Why: two accounts can share a password text but not a verification.
+        How the regression manifests: one launch for the two accounts.
+        """
+        _verify(_credentials(ACCOUNT, PASSWORD))
+        su_decides.su.outcome = "rejected"
+
+        assert _verify(_credentials(OTHER_ACCOUNT, PASSWORD)) == (False, None)
+        assert su_decides.su.launches == 2
+
+    @pytest.mark.usefixtures("su_decides")
+    def test_a_removed_account_is_refused_while_remembered(self, monkeypatch):
+        """Deleting the account ends its sign-in at once.
+
+        Why: the account lookup runs before the cache, so the window does not
+        outlive the account. How the regression manifests: the removed account
+        still signs in.
+        """
+        _verify(_credentials(ACCOUNT, PASSWORD))
+
+        def no_such_account(name):
+            raise KeyError(name)
+
+        monkeypatch.setattr(webapp.pwd, "getpwnam", no_such_account)
+
+        assert _verify(_credentials(ACCOUNT, PASSWORD)) == (False, None)
+
+    def test_changing_the_password_forgets_the_old_one(self, su_decides, client, monkeypatch):
+        """After a web password change the old password is checked again.
+
+        Why: without forgetting, the old password would keep signing in for the
+        rest of the window after the user replaced it. How the regression
+        manifests: the request after the change launches no ``su``.
+        """
+        monkeypatch.setattr(
+            webapp.subprocess,
+            "run",
+            lambda argv, **_kwargs: subprocess.CompletedProcess(argv, 0, "", ""),
+        )
+        _verify(_credentials(ACCOUNT, PASSWORD))
+
+        response = client.post(
+            "/api/system/change-password",
+            json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+            headers={**_credentials(ACCOUNT, PASSWORD), "X-Forwarded-Proto": "https"},
+        )
+
+        assert response.status_code == 200
+        assert su_decides.su.launches == 1  # the route's own sign-in was remembered
+        _verify(_credentials(ACCOUNT, PASSWORD))
+        assert su_decides.su.launches == 2

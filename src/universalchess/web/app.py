@@ -83,6 +83,7 @@ from universalchess.services.game_broadcast import GameState, get_subscriber
 from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
 from universalchess.utils.safe_path import safe_under_base
 from universalchess.utils.timeutils import to_utc_iso
+from universalchess.web.credential_cache import VerifiedCredentialCache
 from universalchess.web.piece_svg import (
     get_piece_images,
 )
@@ -534,6 +535,12 @@ def api_internal_server_error(error: InternalServerError):
 # How long the su fallback may take to accept or refuse a password.
 _SU_TIMEOUT_SECONDS = 2
 
+# How long a verified password is accepted without asking PAM, crypt or su
+# again. It is also how long a password changed outside the web app, or an
+# account locked, keeps signing in to it.
+_VERIFIED_CREDENTIAL_TTL_SECONDS = 60
+_verified_credentials = VerifiedCredentialCache(_VERIFIED_CREDENTIAL_TTL_SECONDS)
+
 
 def _decode_basic_credentials(auth_header):
     """Return ``(username, password)`` from a Basic ``Authorization`` header, or None.
@@ -680,12 +687,16 @@ def verify_webdav_authentication():
         return (False, None)
     username, password = credentials
 
+    # Looked up on every request, before the cache, so a deleted account stops
+    # signing in at once instead of when its remembered password expires.
     try:
         pwd_entry = pwd.getpwnam(username)
     except KeyError:
         return (False, None)
 
-    if _password_accepted(username, pwd_entry, password):
+    if _verified_credentials.is_accepted(
+        username, password, lambda: _password_accepted(username, pwd_entry, password)
+    ):
         return (True, username)
     return (False, None)
 
@@ -8134,6 +8145,7 @@ def api_change_password():
         app.logger.error("chpasswd failed for user %s: %s", username, proc.stderr.strip())
         return jsonify({"error": "Failed to change password"}), 500
 
+    _verified_credentials.forget(username)
     return jsonify({"success": True})
 
 
