@@ -3185,6 +3185,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   logged at warning level. A failed PUT, MKCOL, or GET is also logged; these
   were already answered with 500.
 
+- **A WebDAV listing with ``Depth: infinity`` was a server error**: PROPFIND
+  read the header with ``int()``, so the ``infinity`` value RFC 4918 defines
+  raised ``ValueError`` and answered 500. The share lists one level at a time.
+  So it now refuses ``infinity`` with 403 and the RFC's
+  ``propfind-finite-depth`` error, as RFC 4918 section 9.1 describes. Any value
+  other than ``0``, ``1``, or ``infinity`` is now 400; ``2`` and ``-1`` were
+  previously answered as depth 0. A request without the header is still
+  answered as depth 0.
+
+- **A web password with spaces at either end could never sign in**: the login
+  stripped surrounding whitespace from the password before checking it. The
+  change-password form stores the password exactly as typed. So a password
+  set through the web with a leading or trailing space was checked without it
+  and refused. The password is now checked exactly as sent.
+
 - **A database failure looked like missing games**: when the games database
   could not be read, the WebDAV ``/PGNs`` folder listed as empty, and a game's
   PGN and ``/getgif/`` animation answered 404, as though the games had been
@@ -4155,6 +4170,31 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   until they are installed again.
 - **Password handling hardened**: WebDAV password hashes are compared in constant
   time, and the minimum password length is raised from 4 to 6.
+- **The web login no longer accepts any password when the web service runs as
+  root**: the login tried PAM, then the stored hash, then ``su``. Each one ran
+  when the one before it refused, so ``su`` ran on every failed login for up
+  to two seconds. ``su`` started by root asks for no password. So with the web
+  service's user changed to root and no ``crypt`` module, which Python 3.13
+  removed, a wrong password fell through to ``su`` and signed in to any
+  account with a password set. Now the first backend able to judge the account
+  decides:
+  - PAM decides as root, and for the service's own account, the only one
+    ``pam_unix`` can check for a caller that is not root.
+  - A readable stored hash decides when ``crypt`` is available.
+  - ``su`` is asked only when neither can decide, and never as root.
+
+  A wrong password for the service account no longer starts ``su`` at all.
+- **Changing the web password requires the current one**: the change-password
+  form's current password was required but never compared, so a browser
+  holding stored credentials could set a new password without knowing the old
+  one. It must now equal the password the request signed in with, compared in
+  constant time; a mismatch is 400 "Current password is incorrect". A password
+  field that is not a JSON string is now refused with 400. A list used to pass
+  the checks and set its printed form, ``['...']``, as the password.
+- **A WebDAV refusal no longer invites cross-origin requests**: the 401 sent
+  ``Access-Control-Allow-Origin: *`` with the allowed methods and headers,
+  although no successful response carries CORS headers and the web app is
+  served from the same origin. The 401 now carries only ``WWW-Authenticate``.
 - **Supply chain**: all GitHub Actions are pinned to immutable commit SHAs rather
   than mutable tags, and advisories in the web-app development lockfile are
   resolved (`js-yaml` 4.3.2, `sharp` 0.35.5, `browserslist` 4.28.9, `undici`

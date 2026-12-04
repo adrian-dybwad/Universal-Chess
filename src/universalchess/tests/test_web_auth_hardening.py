@@ -297,7 +297,6 @@ class TestBasicCredentialDecoding:
             pytest.param(_basic(ACCOUNT.encode()), id="no-separator"),
             pytest.param(_basic(b":" + PASSWORD.encode()), id="empty-username"),
             pytest.param(_basic(ACCOUNT.encode() + b":"), id="empty-password"),
-            pytest.param(_basic(ACCOUNT.encode() + b":   "), id="blank-password"),
             pytest.param(_basic(b"No User:" + PASSWORD.encode()), id="finder-placeholder"),
             pytest.param(_basic(b"test\x00er:" + PASSWORD.encode()), id="nul-in-username"),
             pytest.param(_basic(ACCOUNT.encode() + b":pass\x00word"), id="nul-in-password"),
@@ -315,6 +314,190 @@ class TestBasicCredentialDecoding:
         """
         assert _verify(headers) == (False, None)
         assert account_lookups == []
+
+    @pytest.mark.parametrize(
+        "password",
+        [
+            pytest.param(" " + PASSWORD, id="leading-space"),
+            pytest.param(PASSWORD + " ", id="trailing-space"),
+            pytest.param("   ", id="only-spaces"),
+        ],
+    )
+    def test_the_password_is_checked_exactly_as_sent(self, backends, password):
+        """Whitespace around the password is part of it.
+
+        Why: the password was stripped before checking, while the change-password
+        route stores it as typed, so a password set through the web with a
+        trailing space could never sign in again. How the regression manifests:
+        PAM is asked about the stripped password, or about none at all.
+        """
+        backends.pam_verdict = True
+
+        assert _verify(_basic(f"{ACCOUNT}:{password}".encode())) == (True, ACCOUNT)
+        assert backends.pam_checked == [(ACCOUNT, password)]
+
+
+def test_webdav_refusal_grants_no_cross_origin_access(client):
+    """A WebDAV 401 carries no CORS headers.
+
+    Why: the refusal sent ``Access-Control-Allow-Origin: *`` with the allowed
+    methods and headers, inviting any site's script to drive the share from a
+    visitor's browser. No response that succeeds carries CORS headers, and the
+    web app is served from the same origin, so they granted nothing that was
+    needed. How the regression manifests: an ``Access-Control-Allow-*`` header
+    on the 401.
+    """
+    resp = client.open("/", method="PROPFIND")
+
+    assert resp.status_code == 401
+    assert resp.headers["WWW-Authenticate"] == 'Basic realm="WebDAV"'
+    assert [name for name in resp.headers.keys() if name.startswith("Access-Control-")] == []
+
+
+SERVICE_UID = 1000
+OTHER_UID = 1001
+ROOT_UID = 0
+READABLE_HASH = "$6$salt$readable"
+
+
+class _Backends:
+    """Scripted login backends for one process and one account.
+
+    ``pam_verdict`` is what PAM answers (None: libpam could not run).
+    ``shadow_hash`` is the readable /etc/shadow hash (None: shadow unreadable).
+    ``crypt_matches`` is whether that hash matches (None: no crypt module).
+    """
+
+    def __init__(self):
+        self.process_uid = SERVICE_UID
+        self.account_uid = SERVICE_UID
+        self.pam_verdict = False
+        self.shadow_hash = None
+        self.crypt_matches = None
+        self.pam_checked = []
+        self.su = _FakeSu("accepted")
+
+    def authenticate(self, username, password):
+        self.pam_checked.append((username, password))
+        if self.pam_verdict is None:
+            raise OSError("libpam.so.0: cannot open shared object file")
+        return self.pam_verdict
+
+    def getspnam(self, _username):
+        if self.shadow_hash is None:
+            raise PermissionError(13, "Permission denied", "/etc/shadow")
+        return SimpleNamespace(sp_pwd=self.shadow_hash)
+
+    def crypt(self, password, salt):
+        return salt if self.crypt_matches else "$6$salt$other"
+
+
+@pytest.fixture
+def backends(monkeypatch):
+    """Install ``_Backends`` in place of pwd, PAM, shadow, crypt, su and the euid."""
+    fake = _Backends()
+    monkeypatch.setattr(webapp.os, "geteuid", lambda: fake.process_uid)
+    monkeypatch.setattr(
+        webapp.pwd,
+        "getpwnam",
+        lambda _name: SimpleNamespace(pw_passwd="x", pw_uid=fake.account_uid),
+    )
+    monkeypatch.setattr(webapp, "HAS_PAM", True)
+    monkeypatch.setattr(webapp, "pam", SimpleNamespace(pam=lambda: fake), raising=False)
+    monkeypatch.setattr(webapp, "HAS_SPWD", True)
+    monkeypatch.setattr(webapp, "spwd", fake, raising=False)
+    monkeypatch.setattr(webapp, "HAS_CRYPT", True)
+    monkeypatch.setattr(webapp, "crypt", fake, raising=False)
+    monkeypatch.setattr(webapp.subprocess, "Popen", fake.su)
+    return fake
+
+
+class TestBackendOrder:
+    """The first backend able to judge the account decides; ``su`` is the last resort."""
+
+    @pytest.mark.parametrize(
+        ("state", "expected", "su_runs"),
+        [
+            pytest.param({"pam_verdict": True}, (True, ACCOUNT), False, id="pam-accepts"),
+            pytest.param(
+                {"pam_verdict": False},
+                (False, None),
+                False,
+                id="pam-refuses-the-service-account",
+            ),
+            pytest.param(
+                {"pam_verdict": False, "account_uid": OTHER_UID},
+                (True, ACCOUNT),
+                True,
+                id="pam-cannot-judge-another-account-so-su-does",
+            ),
+            pytest.param(
+                {"pam_verdict": None},
+                (True, ACCOUNT),
+                True,
+                id="pam-unavailable-so-su-decides",
+            ),
+            pytest.param(
+                {"pam_verdict": False, "process_uid": ROOT_UID, "account_uid": OTHER_UID},
+                (False, None),
+                False,
+                id="pam-refuses-as-root",
+            ),
+            pytest.param(
+                {
+                    "pam_verdict": None,
+                    "account_uid": OTHER_UID,
+                    "shadow_hash": READABLE_HASH,
+                    "crypt_matches": False,
+                },
+                (False, None),
+                False,
+                id="crypt-mismatch",
+            ),
+            pytest.param(
+                {
+                    "pam_verdict": None,
+                    "account_uid": OTHER_UID,
+                    "shadow_hash": READABLE_HASH,
+                    "crypt_matches": True,
+                },
+                (True, ACCOUNT),
+                False,
+                id="crypt-match",
+            ),
+            pytest.param(
+                {"pam_verdict": None, "process_uid": ROOT_UID, "shadow_hash": READABLE_HASH},
+                (False, None),
+                False,
+                id="root-without-pam-or-crypt",
+            ),
+            pytest.param(
+                {"pam_verdict": None, "process_uid": ROOT_UID},
+                (False, None),
+                False,
+                id="root-without-any-backend",
+            ),
+        ],
+    )
+    def test_backend_that_decides(self, backends, monkeypatch, state, expected, su_runs):
+        """Each scripted environment has exactly one deciding backend.
+
+        Why: a PAM refusal fell through to crypt and then to ``su``, so every
+        failed login spawned an ``su`` for up to two seconds even when PAM had
+        judged the account. ``pam_unix`` checks a password through
+        ``unix_chkpwd``, which for a non-root caller only judges the caller's own
+        account, so only then is a refusal final; as root it judges every
+        account. ``su`` started by root asks for no password, so the fake ``su``
+        here accepts, and running it as root signs in with any password. How the
+        regression manifests: ``su`` runs where it must not (the root cases
+        then authenticate), or the result is wrong.
+        """
+        for name, value in state.items():
+            setattr(backends, name, value)
+        monkeypatch.setattr(webapp, "HAS_CRYPT", backends.crypt_matches is not None)
+
+        assert _verify(_basic(f"{ACCOUNT}:{PASSWORD}".encode())) == expected
+        assert backends.su.reaped is su_runs
 
 
 class _FakeSu:

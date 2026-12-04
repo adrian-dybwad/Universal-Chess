@@ -152,6 +152,67 @@ def test_encoded_nul_in_the_path_is_forbidden(client, root, method):
     assert list(root.iterdir()) == []
 
 
+BAD_REQUEST = 400
+MULTI_STATUS = 207
+LISTED_FILE = "listed.txt"
+
+
+def _propfind(client, headers):
+    return client.open("/", method="PROPFIND", headers=headers)
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("depth", ["infinity", "Infinity", " infinity "])
+def test_infinite_depth_is_refused_as_rfc_4918_describes(client, depth):
+    """``Depth: infinity`` is refused with 403 and the propfind-finite-depth error.
+
+    Why: ``int("infinity")`` raised ValueError, a 500 for a value RFC 4918
+    defines; the share lists one level at a time, and RFC 4918 section 9.1 names
+    this precondition for a server that does not walk the whole tree. How the
+    regression manifests: an exception or 500, or a 207 the client takes as the
+    complete tree.
+    """
+    resp = _propfind(client, {"Depth": depth})
+
+    assert resp.status_code == FORBIDDEN
+    assert b"<D:propfind-finite-depth/>" in resp.data
+
+
+@pytest.mark.usefixtures("root")
+@pytest.mark.parametrize("depth", ["2", "-1", "one", ""])
+def test_a_depth_that_is_not_defined_is_a_bad_request(client, depth):
+    """A Depth outside ``0``, ``1`` and ``infinity`` is 400.
+
+    How the regression manifests: an exception or 500 for the non-numeric
+    values, and a 207 treating ``2`` or ``-1`` as depth 0.
+    """
+    assert _propfind(client, {"Depth": depth}).status_code == BAD_REQUEST
+
+
+@pytest.mark.parametrize(
+    ("headers", "listed"),
+    [
+        pytest.param({"Depth": "1"}, True, id="depth-1"),
+        pytest.param({"Depth": "0"}, False, id="depth-0"),
+        pytest.param({}, False, id="absent"),
+    ],
+)
+def test_defined_depths_still_answer(client, root, headers, listed):
+    """Depth 1 lists the folder; 0 and an absent header describe only the folder.
+
+    Why: guards the depth parsing -- the absent header keeps answering as depth
+    0, as it always has, so a client that omits it is not refused. How the
+    regression manifests: a status other than 207, or the listing missing from
+    depth 1 or present at depth 0.
+    """
+    (root / LISTED_FILE).write_text("x")
+
+    resp = _propfind(client, headers)
+
+    assert resp.status_code == MULTI_STATUS
+    assert (LISTED_FILE.encode() in resp.data) is listed
+
+
 class _FailingSession:
     """A database session whose queries fail, as a locked or corrupt database does."""
 

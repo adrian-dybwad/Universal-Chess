@@ -544,6 +544,10 @@ def _decode_basic_credentials(auth_header):
     The header is attacker-controlled and ``pwd.getpwnam`` and PAM both raise
     ValueError on a NUL, so letting one through answered a login with a server
     error instead of a refusal.
+
+    The password is returned exactly as sent. The change-password route stores
+    it as typed, so stripping it here locked out a password with surrounding
+    spaces. The username is stripped: no account name contains whitespace.
     """
     if not auth_header.startswith("Basic "):
         return None
@@ -560,7 +564,6 @@ def _decode_basic_credentials(auth_header):
 
     username, password = decoded.split(":", 1)
     username = username.strip()
-    password = password.strip()
     if not username or not password:
         return None
     if username.lower().startswith("no user"):
@@ -568,17 +571,29 @@ def _decode_basic_credentials(auth_header):
     return (username, password)
 
 
-def _pam_accepts(username, password):
-    """Return whether PAM accepts ``password`` for ``username``.
+def _pam_verdict(username, password):
+    """Return whether PAM accepts ``password`` for ``username``, or None if PAM did not run.
 
     libpam failing to load, or the controlling TTY failing to be read, raises
-    OSError; that is logged and answered False so the other backends still run.
+    OSError; that is logged and answered None so the other backends decide.
     """
     try:
         return bool(pam.pam().authenticate(username, password))
     except OSError as e:
         app.logger.warning(f"WebDAV auth: PAM unavailable: {e}")
-        return False
+        return None
+
+
+def _pam_judges_account(pwd_entry):
+    """Return whether a PAM refusal for this account is final.
+
+    ``pam_unix`` checks passwords through ``unix_chkpwd``, which for a caller
+    that is not root only checks the caller's own account and refuses every
+    other one whatever the password. So a refusal is final as root, or for the
+    service's own account; for another account it means PAM could not tell.
+    """
+    process_uid = os.geteuid()
+    return process_uid == 0 or pwd_entry.pw_uid == process_uid
 
 
 def _stored_password_hash(username, pwd_entry):
@@ -626,12 +641,33 @@ def _su_accepts_password(username, password):
     return proc.returncode == 0 and "SUCCESS" in stdout
 
 
+def _password_accepted(username, pwd_entry, password):
+    """Return whether ``password`` signs in to the account, asking the first backend able to judge.
+
+    PAM decides when it ran and either accepted or can judge the account. The
+    crypt(3) hash decides when this process can read it: an empty or locked
+    hash, or a mismatch, is a refusal. ``su`` is asked only when neither could
+    decide, and never as root, because ``su`` started by root asks for no
+    password and would accept any.
+    """
+    pam_verdict = _pam_verdict(username, password) if HAS_PAM else None
+    if pam_verdict or (pam_verdict is False and _pam_judges_account(pwd_entry)):
+        return pam_verdict
+
+    stored_hash = _stored_password_hash(username, pwd_entry)
+    if stored_hash is not None and (not stored_hash or stored_hash in _UNUSABLE_PASSWORD_HASHES):
+        return False
+    if HAS_CRYPT and stored_hash is not None:
+        return _crypt_hash_matches(password, stored_hash)
+
+    if os.geteuid() == 0:
+        return False
+    return _su_accepts_password(username, password)
+
+
 def verify_webdav_authentication():
     """Verifies HTTP Basic Authentication for WebDAV requests.
     Checks that the user is a valid local system user and password is correct.
-
-    Backends are tried in order -- PAM, then the crypt(3) hash, then ``su`` -- and
-    an account whose stored hash is empty or ``*`` is refused without trying ``su``.
 
     Returns:
         Tuple (is_authenticated, username) where is_authenticated is True if
@@ -649,16 +685,7 @@ def verify_webdav_authentication():
     except KeyError:
         return (False, None)
 
-    if HAS_PAM and _pam_accepts(username, password):
-        return (True, username)
-
-    stored_hash = _stored_password_hash(username, pwd_entry)
-    if stored_hash is not None and (not stored_hash or stored_hash == "*"):  # noqa: S105  # nosec B105 - shadow-file sentinel '*' (account disabled), not a credential
-        return (False, None)
-    if HAS_CRYPT and stored_hash is not None and _crypt_hash_matches(password, stored_hash):
-        return (True, username)
-
-    if _su_accepts_password(username, password):
+    if _password_accepted(username, pwd_entry, password):
         return (True, username)
     return (False, None)
 
@@ -674,12 +701,6 @@ def require_webdav_authentication():
     if not is_authenticated:
         response = Response("Authentication required", mimetype="text/plain", status=401)
         response.headers["WWW-Authenticate"] = 'Basic realm="WebDAV"'
-        # Add CORS headers if needed for browser-based clients
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Allow-Methods"] = (
-            "GET, POST, PUT, DELETE, OPTIONS, PROPFIND, MOVE, MKCOL, LOCK, UNLOCK, PROPPATCH"
-        )
-        response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, Depth"
         return response
     return None
 
@@ -1357,6 +1378,17 @@ def generate_pgn_string(game_id):
         session.close()
 
 
+# RFC 4918 section 9.1: a server that does not answer Depth: infinity on PROPFIND
+# refuses it with 403 and this precondition. The share answers one level at a
+# time, so a 207 to infinity would read to the client as the complete tree.
+# PROPFIND without a Depth header is answered as depth 0, as it always has been,
+# though the RFC reads an absent header as infinity.
+_PROPFIND_FINITE_DEPTH_XML = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<D:error xmlns:D="DAV:"><D:propfind-finite-depth/></D:error>'
+)
+
+
 @app.before_request
 def handle_preflight():
     # WebDAV methods that require authentication
@@ -1388,6 +1420,13 @@ def handle_preflight():
 
     # Override PROPFIND
     if request.method == "PROPFIND":
+        depth_header = request.headers.get("Depth", "0").strip().lower()
+        if depth_header == "infinity":
+            return Response(_PROPFIND_FINITE_DEPTH_XML, mimetype="application/xml", status=403)
+        if depth_header not in ("0", "1"):
+            return Response("", mimetype="application/xml", status=400)
+        depth = int(depth_header)
+
         # Sanitize and validate the path
         is_valid, thispath = sanitize_path(request.path)
         if not is_valid:
@@ -1410,7 +1449,7 @@ def handle_preflight():
             responses.append(root_props)
 
             # Depth 1: list contents
-            if int(request.headers.get("Depth", 0)) == 1:
+            if depth == 1:
                 full_base_dir = safe_under_base(WEBDAV_BASE_PATH, thispath)
                 if full_base_dir is not None and os.path.isdir(full_base_dir):
                     for fn in os.listdir(full_base_dir):
@@ -1429,7 +1468,7 @@ def handle_preflight():
             responses.append(build_collection_properties_xml("/PGNs"))
 
             # Depth 1: list PGN files
-            if int(request.headers.get("Depth", 0)) == 1:
+            if depth == 1:
                 session = get_db_session()
                 try:
                     gamedata = session.execute(
@@ -1482,7 +1521,7 @@ def handle_preflight():
             responses.append(build_file_properties_xml(full_path, thispath))
 
             # Depth 1: list directory contents
-            if int(request.headers.get("Depth", 0)) == 1 and os.path.isdir(full_path):
+            if depth == 1 and os.path.isdir(full_path):
                 for fn in os.listdir(full_path):
                     full_file_path = join_path(full_path, fn)
                     href_path = join_path(thispath, fn)
@@ -8028,7 +8067,8 @@ def api_change_password():
 
         {"current_password": "...", "new_password": "..."}
 
-    Uses chpasswd(8) to update the Linux user password.
+    ``current_password`` must equal the password the request authenticated
+    with. Uses chpasswd(8) to update the Linux user password.
     """
     forwarded_proto = request.headers.get("X-Forwarded-Proto", "http")
     if forwarded_proto != "https":
@@ -8041,6 +8081,10 @@ def api_change_password():
     current_password = data.get("current_password", "")
     new_password = data.get("new_password", "")
 
+    # A list passes the length and character checks below and would be written
+    # to chpasswd as its repr, a password the user never typed.
+    if not isinstance(current_password, str) or not isinstance(new_password, str):
+        return jsonify({"error": "Passwords must be strings"}), 400
     if not current_password:
         return jsonify({"error": "Current password is required"}), 400
     if not new_password:
@@ -8065,11 +8109,17 @@ def api_change_password():
     credentials = _decode_basic_credentials(auth_header)
     if credentials is None:
         return jsonify({"error": "Invalid credentials"}), 401
-    username = credentials[0]
+    username, signed_in_password = credentials
     # The username is interpolated into the same chpasswd record, so a newline in
     # it is the same record-injection vector as the password above.
     if any(c in username for c in _CHPASSWD_FORBIDDEN_CHARS):
         return jsonify({"error": "Invalid credentials"}), 401
+    # requires_auth has just verified the header password against the system, so
+    # matching it proves the typed current password. Without this the field was
+    # never checked, and stored browser credentials alone could set a new one.
+    # 400, not 403: the Settings page shows a 403 as "HTTPS required".
+    if not hmac.compare_digest(current_password.encode(), signed_in_password.encode()):
+        return jsonify({"error": "Current password is incorrect"}), 400
 
     proc = subprocess.run(  # nosec B603 B607 - argv list (no shell); 'sudo'/'chpasswd' are standard system binaries
         ["sudo", "-n", "chpasswd"],  # noqa: S607 - argv list (no shell); 'sudo'/'chpasswd' are standard system binaries

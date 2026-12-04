@@ -245,6 +245,61 @@ class TestChpasswdRecordInjection:
             mock_run.assert_not_called()
 
 
+class TestCurrentPasswordIsChecked:
+    """The current password typed into the form must be the signed-in password."""
+
+    @pytest.mark.usefixtures("authed")
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            pytest.param("wrong-password", id="different"),
+            pytest.param(CURRENT_PASSWORD + " ", id="trailing-space"),
+            pytest.param(CURRENT_PASSWORD[:-1], id="prefix"),
+        ],
+    )
+    def test_wrong_current_password_is_refused(self, client, typed):
+        """A current password that is not the account's leaves the password alone.
+
+        Why: the field was required but never compared, so anyone at a browser
+        holding stored credentials could set a new password without knowing the
+        old one. The answer is 400, not 403, because the Settings page shows a
+        403 as "HTTPS required". How the regression manifests: chpasswd runs and
+        the response is 200.
+        """
+        with patch("universalchess.web.app.subprocess.run") as mock_run:
+            resp = _change_password_request(client, current_password=typed)
+        assert resp.status_code == 400
+        assert resp.get_json() == {"error": "Current password is incorrect"}
+        mock_run.assert_not_called()
+
+    @pytest.mark.usefixtures("authed")
+    @pytest.mark.parametrize(
+        ("current_password", "new_password"),
+        [
+            pytest.param(CURRENT_PASSWORD, [NEW_PASSWORD], id="new-is-a-list"),
+            pytest.param(CURRENT_PASSWORD, 12345678, id="new-is-a-number"),
+            pytest.param([CURRENT_PASSWORD], NEW_PASSWORD, id="current-is-a-list"),
+        ],
+    )
+    def test_a_password_that_is_not_a_string_is_refused(
+        self, client, current_password, new_password
+    ):
+        """Each password field must be a JSON string.
+
+        Why: a list passed the length and character checks and was formatted
+        into the chpasswd record as its repr, setting a password the user never
+        typed (``['newpassword']``); a number raised TypeError. How the
+        regression manifests: chpasswd runs, or the response is a 500.
+        """
+        with patch("universalchess.web.app.subprocess.run") as mock_run:
+            resp = _change_password_request(
+                client, current_password=current_password, new_password=new_password
+            )
+        assert resp.status_code == 400
+        assert resp.get_json() == {"error": "Passwords must be strings"}
+        mock_run.assert_not_called()
+
+
 class TestPasswordChange:
     """Successful password change calls chpasswd correctly."""
 
