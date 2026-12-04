@@ -34,6 +34,7 @@ import os
 import subprocess  # nosec B404  # runs the engine's real build command; that is the point of this validation
 import sys
 import time
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -106,9 +107,7 @@ def run_validation(build_command: str, cwd: Path, stall_seconds: int) -> dict:
         "stall_window_seconds": stall_seconds,
         "would_have_stalled": worst_quiet >= stall_seconds,
         "fraction_samples": len(fractions),
-        "fraction_monotonic": all(
-            later >= earlier for earlier, later in zip(fractions, fractions[1:])
-        ),
+        "fraction_monotonic": all(later >= earlier for earlier, later in pairwise(fractions)),
         "max_fraction_before_exit": round(max(fractions), 4) if fractions else None,
         "output_lines": len([line for line in output.splitlines() if line.strip()]),
         # Kept because a validation that reports only "exit 2" cannot be acted on --

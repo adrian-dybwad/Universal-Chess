@@ -719,7 +719,7 @@ class ChessClockWidget(Widget):
             lines.append((elo_widget, t("clock.elo", rating=display_rating)))
 
         ys = evenly_spaced_line_ys(section_y, section_height, len(lines))
-        for (widget, text), y in zip(lines, ys):
+        for (widget, text), y in zip(lines, ys, strict=True):
             if text is not None:
                 widget.set_text(text)
             widget.draw_on(sprite, 20, y)

@@ -156,7 +156,7 @@ def test_steps_are_described_in_the_given_language_with_the_same_commands(record
         assert german[platform].label == english[platform].label
         english_steps, german_steps = _steps(english[platform]), _steps(german[platform])
         assert [step.command for step in german_steps] == [step.command for step in english_steps]
-        for english_step, german_step in zip(english_steps, german_steps):
+        for english_step, german_step in zip(english_steps, german_steps, strict=True):
             assert german_step.description != english_step.description, german_step.description
             assert "cert_cleanup." not in german_step.description, german_step.description
 

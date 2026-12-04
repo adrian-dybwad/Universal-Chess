@@ -1799,6 +1799,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `setup.ps1` downloaded the DGTCentaurMods 1.x `.deb` from the
   `EdNekebno/DGTCentaurMods` releases with no checksum, so they installed the
   pre-rename project, not Universal Chess.
+- **Raspberry Pi OS Bullseye and Python 3.9 on the board**: Debian ended
+  Bullseye's long-term security support on 2026-08-31, and the vendored wheel
+  lock was already resolved for Bookworm's Python 3.11. Code was still written
+  for 3.9, which twice let a change that only runs on 3.10 or later break
+  features on 3.9 boards. Bookworm (Python 3.11) is now the oldest supported
+  release, and the package depends on `python3 (>= 3.11)`, so apt refuses to
+  install an update on a Bullseye board instead of installing one that fails at
+  runtime. A Bullseye board keeps its installed version; reflashing it with
+  Trixie, as the install guide describes, brings it back onto updates. The
+  SD-card setup tool, which runs on the user's computer, still needs only Python
+  3.9, the version macOS ships.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
@@ -4106,7 +4117,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Notes
 
-- Minimum Python version: 3.9 (Debian Bullseye)
+- Minimum Python version: 3.11 (Debian Bookworm); the SD-card setup tool needs 3.9
 - Maximum tested Python version: 3.13 (Debian Trixie)
 - Requires Raspberry Pi with DGT Centaur board
 

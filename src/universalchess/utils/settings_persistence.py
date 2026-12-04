@@ -421,7 +421,7 @@ class MenuContext:
             List of (menu_name, index) tuples from root to current position
 
         """
-        return list(zip(self.path_stack, self.index_stack))
+        return list(zip(self.path_stack, self.index_stack, strict=False))
 
     def restore_from_path(self, path: List[tuple]) -> None:
         """Reset navigation to a previously captured (menu_name, index) path.

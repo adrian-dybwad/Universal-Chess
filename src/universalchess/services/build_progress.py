@@ -746,7 +746,7 @@ class BuildProgressTracker:
         # rather than as tuples, since a lexicographic comparison would miss a rise
         # in a later component when an earlier one is unchanged.
         if self._previous_signals is None or any(
-            new > old for new, old in zip(signals, self._previous_signals)
+            new > old for new, old in zip(signals, self._previous_signals, strict=True)
         ):
             self._last_activity_at = now
         self._previous_signals = signals

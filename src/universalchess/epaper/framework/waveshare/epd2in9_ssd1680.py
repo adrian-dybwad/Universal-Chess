@@ -851,7 +851,7 @@ class EPD(PanelDriver):
         self._z95_set_full_window()
         self.send_command(0x26)
         self.send_data2(scanned_bw)
-        anded = [(bw & red) & 0xFF for bw, red in zip(bw_buf, red_buf)]
+        anded = [(bw & red) & 0xFF for bw, red in zip(bw_buf, red_buf, strict=True)]
         scanned_and = self._z95_scanned(anded)
         self._z95_set_full_window()
         self.send_command(0x24)

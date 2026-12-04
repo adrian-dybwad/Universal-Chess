@@ -19,10 +19,12 @@ jobs:
     # running a test, while code that only runs on 3.10+ reached main.
     container: python:${{ matrix.python-version }}-slim
     
+    # Bookworm's and Trixie's interpreters. The lowest must equal the package's
+    # python3 Depends; test_python_version_floor.py holds them together.
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.9', '3.11', '3.13']
+        python-version: ['3.11', '3.13']
     
     steps:
       # git first, so checkout clones a repository instead of downloading a
@@ -77,3 +79,27 @@ jobs:
           useradd --create-home tester
           chown -R tester "$GITHUB_WORKSPACE"
           runuser -u tester -- env PYTHONPATH="$GITHUB_WORKSPACE/src" PYTEST_CURRENT_TEST=true pytest -v --tb=short
+
+  card-setup:
+    # The SD-card setup tool runs on the user's computer with its own python3,
+    # which on macOS is 3.9 -- older than any board, so the matrix above never
+    # runs it there.
+    name: SD-card setup tool on Python 3.9
+    runs-on: ubuntu-latest
+    container: python:3.9-slim
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      # PyYAML is optional for the tool; installed so its YAML path is tested.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pyyaml
+
+      - name: Run tests
+        run: |
+          useradd --create-home tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          runuser -u tester -- pytest -v --tb=short tools/sd-card-setup/tests

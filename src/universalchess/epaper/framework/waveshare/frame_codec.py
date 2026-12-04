@@ -106,7 +106,9 @@ def bw_partial_keeps_gray(
     """
     if not (len(old_mono) == len(new_mono) == len(old_gray) == len(new_gray)):
         return False
-    for old_bits, new_bits, old_mask, new_mask in zip(old_mono, new_mono, old_gray, new_gray):
+    for old_bits, new_bits, old_mask, new_mask in zip(
+        old_mono, new_mono, old_gray, new_gray, strict=True
+    ):
         changed = (old_bits ^ new_bits) | (old_mask ^ new_mask)
         if changed & (old_mask | new_mask) & 0xFF:
             return False

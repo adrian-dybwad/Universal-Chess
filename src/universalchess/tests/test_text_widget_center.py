@@ -39,7 +39,7 @@ FONT_SIZE = 18
 LINE_HEIGHT = FONT_SIZE + 2
 
 # 1-bit raster of an 18px TrueType line can sit 2.5px off the geometric
-# midline depending on freetype (CI Python 3.11/3.13 vs 3.9). Block-aligned
+# midline depending on the freetype build Pillow bundles. Block-aligned
 # newlines are tens of pixels off; 3px still distinguishes those.
 CENTER_INK_SLACK_PX = 3
 

@@ -270,7 +270,9 @@ class CertManager:
             targets = (LEGACY_PROBE_CERT_FILENAME, LEGACY_PROBE_KEY_FILENAME)
         else:
             targets = (SERVER_CERT_FILENAME, SERVER_KEY_FILENAME)
-        for link_name, target in zip((SERVED_CERT_FILENAME, SERVED_KEY_FILENAME), targets):
+        for link_name, target in zip(
+            (SERVED_CERT_FILENAME, SERVED_KEY_FILENAME), targets, strict=True
+        ):
             link = ssl_dir / link_name
             if link.is_symlink() and os.readlink(link) == target:
                 continue

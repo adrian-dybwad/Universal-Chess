@@ -106,7 +106,7 @@ def table_names() -> Tuple[str, ...]:
         for combo in combinations_with_replacement(extras, extra_count):
             for assignment in product((0, 1), repeat=extra_count):
                 white, black = ["K"], ["K"]
-                for piece, side in zip(combo, assignment):
+                for piece, side in zip(combo, assignment, strict=True):
                     (white if side == 0 else black).append(piece)
                 white_name = _sorted_side(white)
                 black_name = _sorted_side(black)

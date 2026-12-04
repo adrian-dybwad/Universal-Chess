@@ -241,9 +241,7 @@ def test_the_write_replaces_the_file_rather_than_truncating_it(tmp_path, monkeyp
     back to writing the live path directly. Asserted by failing the rename and
     requiring the original bytes to survive it.
 
-    Path.replace is the call the tool makes. Patching os.replace instead misses
-    Python 3.9, where pathlib binds os.replace onto its accessor at import time
-    and never looks it up again.
+    Path.replace is the call the tool makes, so that is the one patched.
     """
     module = _load_tool()
     path = _cmdline_file(tmp_path)

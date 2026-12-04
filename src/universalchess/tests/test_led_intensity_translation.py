@@ -15,6 +15,8 @@ Hardware facts verified on the board (per-square anchor-vs-test LED sweep):
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import pytest
 
 from universalchess.board.sync_centaur import SyncCentaur, brightness_to_intensity
@@ -69,7 +71,7 @@ def test_strictly_decreasing_across_levels() -> None:
     the strict check across every adjacent pair catches any such inversion.
     """
     bytes_by_level = [brightness_to_intensity(level) for level in range(1, 11)]
-    for lower, higher in zip(bytes_by_level, bytes_by_level[1:]):
+    for lower, higher in pairwise(bytes_by_level):
         assert higher < lower, f"expected strictly decreasing, got {bytes_by_level}"
 
 
