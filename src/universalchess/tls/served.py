@@ -7,8 +7,6 @@ can still get the old one. The certificate a fresh connection is given is
 the only evidence that the switch finished.
 """
 
-from __future__ import annotations
-
 import enum
 import socket
 import ssl

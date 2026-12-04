@@ -16,8 +16,6 @@ update) are injected so the policy is unit-tested without network, database, or
 threads.
 """
 
-from __future__ import annotations
-
 import threading
 from typing import Callable, Dict, Optional, Tuple
 

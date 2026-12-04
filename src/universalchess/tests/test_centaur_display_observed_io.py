@@ -10,8 +10,6 @@ How a regression manifests: round-trip pins/SPI paths differ; a missing or
 corrupt file invents BCM 12/16/7/18; a ``/etc/passwd`` path survives sanitization.
 """
 
-from __future__ import annotations
-
 import json
 
 from universalchess.services.centaur_display.observed_io import (

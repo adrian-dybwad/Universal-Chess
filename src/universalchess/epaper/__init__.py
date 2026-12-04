@@ -6,8 +6,6 @@ modules (e.g., `spidev`). This module now uses lazy imports to avoid hardware in
 at import time.
 """
 
-from __future__ import annotations
-
 import importlib
 from typing import Any
 

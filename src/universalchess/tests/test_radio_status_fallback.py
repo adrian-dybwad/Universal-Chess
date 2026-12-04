@@ -23,8 +23,6 @@ How a regression manifests
   disconnected-but-enabled and every connect attempt fails.
 """
 
-from __future__ import annotations
-
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 

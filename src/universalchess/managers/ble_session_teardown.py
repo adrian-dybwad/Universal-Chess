@@ -10,8 +10,6 @@ These helpers are pure: ``BleManager`` applies them on the BlueZ signals and
 calls the same ``_notify_disconnected`` path ``StopNotify`` uses.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Optional
 

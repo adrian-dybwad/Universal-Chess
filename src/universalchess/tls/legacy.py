@@ -11,8 +11,6 @@ guidance) and a trust-check probe leaf signed by the old root just before its
 key is deleted.
 """
 
-from __future__ import annotations
-
 import datetime
 import json
 import os

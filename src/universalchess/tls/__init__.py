@@ -13,8 +13,6 @@ signed, and clients that still trust the old root are warned via the install
 and cleanup pages.
 """
 
-from __future__ import annotations
-
 import logging
 from pathlib import Path
 

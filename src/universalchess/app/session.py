@@ -7,8 +7,6 @@ being a disjunction that reads a state it has never heard of as "in game" and
 routes board keys and piece lifts into a game that is not on screen.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Any, Optional

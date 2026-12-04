@@ -20,8 +20,6 @@ sooner: unloading it while a host is attached leaves the dwc2 core wedged in
 ``txfifo_flush``, and this is a cosmetic string.
 """
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 

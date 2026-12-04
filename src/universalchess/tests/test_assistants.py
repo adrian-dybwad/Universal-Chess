@@ -14,8 +14,6 @@ Test Approach:
 - Verify suggestion types are correctly identified
 """
 
-from __future__ import annotations
-
 import unittest
 from unittest.mock import MagicMock
 

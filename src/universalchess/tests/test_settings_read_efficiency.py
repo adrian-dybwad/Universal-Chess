@@ -24,8 +24,6 @@ Why these tests exist:
   optimization cannot silently change what a setting resolves to.
 """
 
-from __future__ import annotations
-
 import configparser
 from typing import Dict, List
 

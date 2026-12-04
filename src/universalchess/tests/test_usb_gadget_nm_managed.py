@@ -18,8 +18,6 @@ holds across reboots.
 Each test states the regression it guards and how it would surface.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]

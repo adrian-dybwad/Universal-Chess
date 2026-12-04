@@ -11,8 +11,6 @@ bounded number of bytes, and accepts only the actions in :class:`TlsChange`.
 Anything else is discarded without effect.
 """
 
-from __future__ import annotations
-
 import enum
 import json
 import logging

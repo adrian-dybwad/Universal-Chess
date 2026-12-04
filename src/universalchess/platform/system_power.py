@@ -4,8 +4,6 @@ This module isolates platform/OS calls so they can be mocked in unit tests and
 kept out of hardware/UI modules.
 """
 
-from __future__ import annotations
-
 import os
 from typing import Callable
 

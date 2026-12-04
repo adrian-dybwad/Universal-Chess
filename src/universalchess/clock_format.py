@@ -6,8 +6,6 @@ and the string switches to ``N h M m`` so ten hours cannot be read as ten
 minutes (``10:00``). A day or more uses ``N day(s) H h``.
 """
 
-from __future__ import annotations
-
 _SECONDS_PER_HOUR = 3600
 _SECONDS_PER_DAY = 86400
 # Hours at or above this drop seconds: ``9:59:59`` still shows them, ``10 h 0 m``

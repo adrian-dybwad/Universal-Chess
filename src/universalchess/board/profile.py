@@ -17,8 +17,6 @@ OS access is only :func:`read_device_tree_model` (same blob as
 pure.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 

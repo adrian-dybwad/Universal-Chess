@@ -8,8 +8,6 @@ plays the configured UC engine (UC always ships Stockfish), with no fallback to
 the SD's original engine.
 """
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 

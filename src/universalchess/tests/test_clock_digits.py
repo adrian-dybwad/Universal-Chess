@@ -17,8 +17,6 @@ did not. Accepting ``FLAG`` as drawable: blank or garbage where the word
 should appear.
 """
 
-from __future__ import annotations
-
 import pathlib
 
 import pytest

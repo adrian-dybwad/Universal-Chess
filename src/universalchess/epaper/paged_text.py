@@ -19,8 +19,6 @@ renders them, so any other spacing would leave a page a line short or a line
 half-drawn.
 """
 
-from __future__ import annotations
-
 from enum import Enum
 from typing import Callable
 

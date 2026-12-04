@@ -10,8 +10,6 @@ On a 512 MiB board it fights NNUE and the hash table. The UI states that
 constraint; the setting still honours an explicit choice.
 """
 
-from __future__ import annotations
-
 import logging
 import os
 import shutil

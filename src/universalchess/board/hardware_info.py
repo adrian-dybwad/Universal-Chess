@@ -43,8 +43,6 @@ Design mirrors ``system_info``: all OS access is isolated behind an injectable
 parsers, and the health assessment are pure and unit-testable without a Pi.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 import os

@@ -22,8 +22,6 @@ injected-session path lets tests exercise the mapping against an in-memory DB
 without touching the on-disk database.
 """
 
-from __future__ import annotations
-
 from typing import Optional
 
 from universalchess.db.uri import get_database_uri

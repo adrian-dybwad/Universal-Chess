@@ -26,8 +26,6 @@ separately as the eval swing. Emitting only verifiable facts is the whole point 
 a fabricated fact would defeat the purpose of grounding the model.
 """
 
-from __future__ import annotations
-
 from typing import List
 
 import chess

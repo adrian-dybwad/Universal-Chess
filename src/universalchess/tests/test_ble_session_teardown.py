@@ -18,8 +18,6 @@ signals. How the regression manifests: should_end_* returns False for the
 cases that left the emulator stuck, so the link stays connected.
 """
 
-from __future__ import annotations
-
 import pytest
 
 from universalchess.managers.ble_session_teardown import (

@@ -16,8 +16,6 @@ Privileged work goes through ``uc-usb-gadget-admin`` via ``sudo -n``; the
 command runner is injected so argv is asserted without root.
 """
 
-from __future__ import annotations
-
 import pytest
 
 # Module under test -- red phase until implemented.

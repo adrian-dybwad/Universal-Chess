@@ -47,8 +47,6 @@ raising (these run on the board's startup path). The classification
 (:func:`derive_capability`) are pure and directly testable.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from pathlib import Path

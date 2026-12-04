@@ -27,8 +27,6 @@ signature ``00 14 0a 05`` followed by the button code (key-down) or ``00 <code>`
 (key-up).
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import List, Optional
 

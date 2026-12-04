@@ -18,8 +18,6 @@ Unlike played-move statements (persisted per ply in the database), tips are for 
 transient recommendation not tied to a stored ply, so they live only in memory.
 """
 
-from __future__ import annotations
-
 import threading
 from typing import Callable, Dict, Optional, Tuple
 

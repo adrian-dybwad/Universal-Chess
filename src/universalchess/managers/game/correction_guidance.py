@@ -9,8 +9,6 @@ This module is responsible for:
 It is intentionally independent from GameManager so it can be tested in isolation.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Callable, List, Optional, Tuple
 

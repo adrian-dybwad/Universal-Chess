@@ -13,8 +13,6 @@ How a regression manifests:
     - Pi opening ttyS0: every shipping Centaur loses the chess MCU link.
 """
 
-from __future__ import annotations
-
 import pytest
 
 pytest.importorskip("serial")

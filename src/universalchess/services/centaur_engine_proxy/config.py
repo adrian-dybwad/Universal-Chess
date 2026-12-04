@@ -6,8 +6,6 @@ This keeps engine choice and options out of the engine binary and lets Centaur
 use any installed UC engine.
 """
 
-from __future__ import annotations
-
 import json
 from dataclasses import dataclass, field
 from typing import Callable, Dict

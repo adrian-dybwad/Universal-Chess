@@ -7,8 +7,6 @@ probe, and the probe banner timed out. It also answered HTTP/1.0 and closed
 each connection, so every probe paid for a new connection and handshake.
 """
 
-from __future__ import annotations
-
 import datetime
 import http.client
 import socket

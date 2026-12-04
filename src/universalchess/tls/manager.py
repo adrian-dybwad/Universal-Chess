@@ -11,8 +11,6 @@ expires, or when a rename leaves the probe's names behind; the probe itself is
 kept until it expires, so the trust check keeps warning.
 """
 
-from __future__ import annotations
-
 import dataclasses
 import datetime
 import logging

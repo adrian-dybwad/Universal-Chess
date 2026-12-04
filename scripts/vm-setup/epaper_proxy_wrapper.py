@@ -5,8 +5,6 @@ Usage:
   ./epaper_proxy_wrapper.py --server-ip 192.168.0.10 -- <command> [args...]
 """
 
-from __future__ import annotations
-
 import argparse
 import os
 import subprocess  # nosec B404 - launches the operator's command, see main()

@@ -1,7 +1,5 @@
 """Custom agent -- any OpenAI-compatible Chat Completions endpoint."""
 
-from __future__ import annotations
-
 from universalchess.agents.base import FIELD_MODEL_TEXT, AgentConfig
 from universalchess.agents.openai_compatible import OpenAICompatibleAgent
 

@@ -9,8 +9,6 @@ charger is connected and back on when it is not, and leaves the driver's
 setting alone while the power source is still unknown.
 """
 
-from __future__ import annotations
-
 import threading
 from unittest.mock import MagicMock, patch
 

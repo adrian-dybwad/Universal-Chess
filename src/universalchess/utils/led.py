@@ -17,8 +17,6 @@ Intensity (a logical 1-10 brightness level; higher = brighter):
   exclusively in the 1-10 level.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Callable, List
 

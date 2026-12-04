@@ -32,8 +32,6 @@ prepared, desired is seeded from the switcher: ``auto`` on a card prepared with
 does not read Off (or the wrong mode) on a card that script prepared.
 """
 
-from __future__ import annotations
-
 import configparser
 import logging
 import subprocess  # nosec B404 - only ever runs fixed argv lists, never shell=True

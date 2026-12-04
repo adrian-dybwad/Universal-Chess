@@ -6,8 +6,6 @@ the Scharnagl numbering (0-959); ``chess.Board.from_chess960_pos`` builds a boar
 for a given number with ``chess960`` already set to True.
 """
 
-from __future__ import annotations
-
 import random
 from typing import Optional, Tuple
 

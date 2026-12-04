@@ -10,8 +10,6 @@ Rationale:
   while avoiding side-effects at import time.
 """
 
-from __future__ import annotations
-
 import importlib
 from typing import Any
 

@@ -21,8 +21,6 @@ the cache is guarded by a lock. Reads return a copy so callers cannot mutate the
 cached list.
 """
 
-from __future__ import annotations
-
 import threading
 from typing import Callable, Dict, List, Optional
 

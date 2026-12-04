@@ -14,8 +14,6 @@ and place transition the overlay, key events are ignored, and an event whose
 square could not be decoded is skipped rather than publishing a bogus highlight.
 """
 
-from __future__ import annotations
-
 from typing import Callable, Optional
 
 from universalchess.services.centaur_serial.decoder import PieceEvent

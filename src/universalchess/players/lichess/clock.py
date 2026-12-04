@@ -6,8 +6,6 @@ often deliver those remaining values as ``datetime.timedelta`` (berserk)
 instead of ints. Correspondence unlimited uses ``2147483647`` ms.
 """
 
-from __future__ import annotations
-
 from datetime import timedelta
 from typing import Optional, Tuple
 

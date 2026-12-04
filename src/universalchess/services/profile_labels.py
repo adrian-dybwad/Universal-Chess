@@ -33,8 +33,6 @@ returns the empty string, leaving what to show in its place to the caller (the
 picker says ``Default (Unlimited)``, the game card says ``Unlimited``).
 """
 
-from __future__ import annotations
-
 import os
 import re
 from collections.abc import Iterable, Mapping, Sequence

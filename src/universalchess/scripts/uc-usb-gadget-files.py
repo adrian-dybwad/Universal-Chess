@@ -29,8 +29,6 @@ Exit codes: 0 done or nothing to do, 2 usage, 3 refused (the file on disk is not
 one this tool will edit), 4 the operation failed and was rolled back.
 """
 
-from __future__ import annotations
-
 import os
 import stat
 import sys

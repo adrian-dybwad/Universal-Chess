@@ -37,8 +37,6 @@ Design notes:
     avoid importing the heavy board module at import time.
 """
 
-from __future__ import annotations
-
 import threading
 from typing import Callable, Optional, Protocol
 

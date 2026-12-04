@@ -19,8 +19,6 @@ How a regression manifests:
       the wrong header pins for the Centaur e-paper.
 """
 
-from __future__ import annotations
-
 import re
 import subprocess
 from pathlib import Path

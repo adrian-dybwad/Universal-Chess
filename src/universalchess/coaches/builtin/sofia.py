@@ -1,7 +1,5 @@
 """Sofia -- advanced coach (~1750 Elo)."""
 
-from __future__ import annotations
-
 from universalchess.coaches.base import Coach
 
 

@@ -8,8 +8,6 @@ into the inspector so a new Centaur version is reflected when its strings change
 and so UC files sitting in the same directory cannot leak into the report.
 """
 
-from __future__ import annotations
-
 import struct
 from pathlib import Path
 

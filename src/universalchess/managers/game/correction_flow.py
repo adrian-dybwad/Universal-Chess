@@ -5,8 +5,6 @@ This module contains the correction-mode event processing rules. It is extracted
 make the correction subsystem more testable.
 """
 
-from __future__ import annotations
-
 import time
 from collections.abc import Sequence
 from typing import Callable, Optional

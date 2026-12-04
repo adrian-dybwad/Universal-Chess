@@ -14,8 +14,6 @@ fallback is free on a board that lacks the tool -- :func:`find_tool` returns
 None and nothing is spawned.
 """
 
-from __future__ import annotations
-
 import logging
 import os
 import re

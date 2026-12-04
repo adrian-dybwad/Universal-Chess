@@ -11,8 +11,6 @@ unaware of games and databases: it evaluates positions and publishes results by
 FEN. The mapping from a result back to a particular stored game belongs here.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Callable, Dict, List, Tuple
 

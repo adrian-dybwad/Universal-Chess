@@ -8,8 +8,6 @@ These guard:
    and deletes the CA key so it can no longer mint arbitrary certificates.
 """
 
-from __future__ import annotations
-
 import datetime
 import json
 import os

@@ -7,8 +7,6 @@ own database via the shared SQLAlchemy models, so Centaur games appear alongside
 UC games with no modified engine.
 """
 
-from __future__ import annotations
-
 from typing import Optional
 
 from universalchess.services.centaur_engine_proxy.tracker import GameUpdate

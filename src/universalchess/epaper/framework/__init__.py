@@ -5,8 +5,6 @@ previously pulled in Waveshare drivers (via `manager.py`) which require Raspberr
 modules like `spidev`. Use lazy imports to avoid hardware initialization at import time.
 """
 
-from __future__ import annotations
-
 import importlib
 from typing import Any
 

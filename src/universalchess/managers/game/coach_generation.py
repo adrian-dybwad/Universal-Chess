@@ -16,8 +16,6 @@ a safe generic remark instead of nonsense. Provider/network failures raise
 :class:`CoachError` unchanged so the caller's existing failure handling applies.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import replace
 from typing import Callable, Optional

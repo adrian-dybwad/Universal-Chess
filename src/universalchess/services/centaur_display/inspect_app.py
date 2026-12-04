@@ -23,8 +23,6 @@ Skipped on purpose:
     panel driver; UCI binaries especially would leak false controller names.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import struct

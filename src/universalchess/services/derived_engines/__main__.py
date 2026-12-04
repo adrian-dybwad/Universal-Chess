@@ -11,8 +11,6 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from __future__ import annotations
-
 import logging
 import sys
 from collections.abc import Sequence

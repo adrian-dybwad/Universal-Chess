@@ -1,7 +1,5 @@
 """Anthropic agent -- Anthropic Claude Messages API."""
 
-from __future__ import annotations
-
 from typing import Tuple
 
 from universalchess.agents.base import Agent, AgentConfig, AgentError

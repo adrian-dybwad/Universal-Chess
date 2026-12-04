@@ -1,7 +1,5 @@
 """Shared builders for TLS tests: an mkcert-era root as upgraded boards hold it."""
 
-from __future__ import annotations
-
 import datetime
 from pathlib import Path
 

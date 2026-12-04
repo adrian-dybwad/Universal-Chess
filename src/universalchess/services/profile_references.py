@@ -24,8 +24,6 @@ and writes are injected (defaulting to
 without a config file on disk.
 """
 
-from __future__ import annotations
-
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass

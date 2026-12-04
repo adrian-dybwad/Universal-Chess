@@ -17,8 +17,6 @@ start is never catch-up: home-rank setup must run the new-game reset so
 database row has no result yet, so a finished forfeit/resign stays recorded.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Callable, Optional
 

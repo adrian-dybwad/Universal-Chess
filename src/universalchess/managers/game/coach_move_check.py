@@ -27,8 +27,6 @@ Pure and deterministic: no engine, network, or file I/O, so it runs identically 
 the board and web processes and is fully unit-testable.
 """
 
-from __future__ import annotations
-
 import re
 from typing import List, Optional
 

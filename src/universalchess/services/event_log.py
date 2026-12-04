@@ -31,8 +31,6 @@ code. A failed write degrades to a warning on the standard logger and is
 dropped -- losing an audit line is preferable to breaking an install.
 """
 
-from __future__ import annotations
-
 import datetime
 import json
 import logging

@@ -9,8 +9,6 @@ changes. The browsers already keep that connection open for game, battery,
 and clock updates.
 """
 
-from __future__ import annotations
-
 import threading
 import time
 from typing import Callable, Optional

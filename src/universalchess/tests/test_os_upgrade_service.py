@@ -7,8 +7,6 @@ builds is the security-relevant output, so the runner is injected.
 Each test states the regression it guards and how it would surface.
 """
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

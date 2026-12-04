@@ -12,8 +12,6 @@ How a regression manifests:
     ``/var/log/modmenuoutput.log`` fills with that ModuleNotFoundError.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 

@@ -10,8 +10,6 @@ refuses everything else.
 Each test states the regression it guards and how it would surface.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

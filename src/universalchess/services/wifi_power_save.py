@@ -22,8 +22,6 @@ by the poll to confirm), a fully charged board on mains turns power saving
 back on.
 """
 
-from __future__ import annotations
-
 import subprocess  # nosec B404 - fixed argv to the pinned root helper, never shell=True
 import threading
 from typing import Callable, Optional

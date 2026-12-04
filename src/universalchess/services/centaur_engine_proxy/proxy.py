@@ -11,8 +11,6 @@ so it can be unit-tested with in-memory streams and a fake engine; ``main`` wire
 it to real stdio and a real engine subprocess on the board.
 """
 
-from __future__ import annotations
-
 import sys
 import threading
 from collections.abc import Iterable

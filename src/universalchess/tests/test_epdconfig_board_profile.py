@@ -15,8 +15,6 @@ How a regression manifests:
     - Pi backend losing BCM 12/16/7/18 or SPI 1.0: every shipping panel dies.
 """
 
-from __future__ import annotations
-
 import sys
 from unittest.mock import MagicMock
 

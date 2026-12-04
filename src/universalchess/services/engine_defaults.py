@@ -8,8 +8,6 @@ Those flags, like ``Name`` / ``ProfileLabel``, are this app's metadata and must
 never be sent as ``setoption``.
 """
 
-from __future__ import annotations
-
 import configparser
 import os
 from collections.abc import Iterable, Mapping

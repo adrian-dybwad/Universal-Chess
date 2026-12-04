@@ -24,8 +24,6 @@ so vendors that speak the protocol subclass it and only provide the base URL via
 :meth:`OpenAICompatibleAgent.chat_base_url`.
 """
 
-from __future__ import annotations
-
 from typing import List, Tuple
 
 from universalchess.agents.base import Agent, AgentConfig, AgentError

@@ -15,8 +15,6 @@ opposite, restoring that vendor arrangement so the watcher chooses.
 Each test states the regression it guards and how it would surface.
 """
 
-from __future__ import annotations
-
 import os
 import shutil
 import subprocess

@@ -30,8 +30,6 @@ other command types stalling the decoder, and the checksum gate makes it
 overwhelmingly unlikely that unrelated traffic is mistaken for an LED command.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import List, Optional
 

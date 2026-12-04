@@ -11,8 +11,6 @@ These tests pin the restore reconciliation (the udev race that can recreate the
 UART name between PTY-link removal and the move-back) and the grant wiring.
 """
 
-from __future__ import annotations
-
 import os
 import stat
 import types

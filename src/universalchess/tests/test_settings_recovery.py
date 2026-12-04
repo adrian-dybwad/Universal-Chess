@@ -15,8 +15,6 @@ Why these tests exist:
        the root cause of the corruption.
 """
 
-from __future__ import annotations
-
 import configparser
 import os
 

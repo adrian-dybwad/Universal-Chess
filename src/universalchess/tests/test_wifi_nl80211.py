@@ -18,8 +18,6 @@ How a regression manifests
 - Status still calling only ``iwgetid``: Orange Pi menus stay "not connected".
 """
 
-from __future__ import annotations
-
 from unittest.mock import MagicMock, patch
 
 from universalchess.connectivity import radio as wifi_radio

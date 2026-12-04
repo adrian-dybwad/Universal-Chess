@@ -8,8 +8,6 @@ seek colour. The bound credential's host (``org:alice`` / ``dev:bob``)
 selects the API server; lichess.dev is never chosen by a game-level toggle.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 from universalchess.epaper.orientation import color_is_black

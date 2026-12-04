@@ -1,7 +1,5 @@
 """Dave -- beginner coach (~800 Elo)."""
 
-from __future__ import annotations
-
 from universalchess.coaches.base import Coach
 
 

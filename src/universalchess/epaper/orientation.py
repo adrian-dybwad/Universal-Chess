@@ -9,8 +9,6 @@ These are independent. Black on player 1 does not turn the panel around;
 a human playing the far-side colour does.
 """
 
-from __future__ import annotations
-
 from typing import NamedTuple, Optional
 
 _SEATED_SLOT_TYPES = frozenset({"human", "hand_brain"})

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import universalchess.paths as paths_module
 
 

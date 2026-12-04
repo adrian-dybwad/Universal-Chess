@@ -26,8 +26,6 @@ progress bar from 0 to 100 percent nine times, so completed files are accumulate
 and the running count is reported alongside.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 

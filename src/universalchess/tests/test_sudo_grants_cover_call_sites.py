@@ -29,8 +29,6 @@ The bug this guards against has only ever come from invoking a system binary
 directly.
 """
 
-from __future__ import annotations
-
 import ast
 import re
 import shlex

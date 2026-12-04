@@ -23,8 +23,6 @@ Two enhancements sit on top of the raw probe:
   regenerates them uniformly per engine, so there is no drift.
 """
 
-from __future__ import annotations
-
 import configparser
 import glob
 import os

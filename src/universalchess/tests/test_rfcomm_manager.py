@@ -1,7 +1,5 @@
 """Tests for rfcomm_manager.py"""
 
-from __future__ import annotations
-
 import subprocess
 import unittest
 from unittest.mock import MagicMock, patch

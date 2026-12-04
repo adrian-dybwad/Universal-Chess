@@ -11,8 +11,6 @@ How a regression manifests:
     - H616 overlay listing H6 / Zero 3 / Rockchip: wrong phandles apply.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import universalchess.board.profile as profile_module

@@ -7,8 +7,6 @@ cross-thread connection pool issues. This module isolates:
 - small helper operations for move/result persistence
 """
 
-from __future__ import annotations
-
 import threading
 from dataclasses import dataclass
 from typing import Optional

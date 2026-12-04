@@ -36,8 +36,6 @@ returned dict, so payloads and parsing are unit-tested without any network. The
 HTTP call is owned by the caller (injectable), matching the coach service design.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 

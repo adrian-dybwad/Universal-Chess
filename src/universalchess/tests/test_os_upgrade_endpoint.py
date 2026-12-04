@@ -5,8 +5,6 @@ check/apply require auth, return 409 when busy/blocked, and never put helper
 or exception text in the body (CWE-209).
 """
 
-from __future__ import annotations
-
 import importlib
 import json
 import sys

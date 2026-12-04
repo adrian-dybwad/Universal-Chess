@@ -19,8 +19,6 @@ independent 0-100% sequences (index refresh, download, unpack) that must add up
 to one bar that only moves forwards.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from enum import Enum

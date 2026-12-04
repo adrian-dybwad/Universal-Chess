@@ -14,8 +14,6 @@ publish is best-effort: a web/IO failure must never disturb engine play, so the
 whole computation is guarded and a failure is logged, not raised.
 """
 
-from __future__ import annotations
-
 from typing import Callable, Optional
 
 import chess

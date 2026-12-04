@@ -8,8 +8,6 @@ They are designed to be called from GameManager's serial task worker to preserve
 ordering with other side effects.
 """
 
-from __future__ import annotations
-
 from typing import Callable
 
 from universalchess.board.logging import log

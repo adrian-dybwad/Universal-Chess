@@ -15,8 +15,6 @@ Kept separate from :mod:`universalchess.services.coach` because it depends on
 pure, network-only module with no chess dependency.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterable
 from typing import Optional, Tuple
 

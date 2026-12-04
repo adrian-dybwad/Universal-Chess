@@ -22,8 +22,6 @@ Assumptions / pitfalls guarded here:
     real reading (see :data:`_CPU_SAMPLE_INTERVAL_SECONDS`).
 """
 
-from __future__ import annotations
-
 import os
 import socket
 import time

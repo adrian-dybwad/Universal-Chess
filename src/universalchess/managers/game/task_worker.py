@@ -9,8 +9,6 @@ This worker provides:
 - a stop event shared with the owning manager for coordinated shutdown
 """
 
-from __future__ import annotations
-
 import queue
 import threading
 from typing import Callable, Optional

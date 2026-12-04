@@ -8,8 +8,6 @@ UC's database, replacing the patched engine's built-in SQLite logging.
 Pure logic (parsing + board replay via python-chess); no I/O.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 

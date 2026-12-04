@@ -6,8 +6,6 @@ completes a fetch to it is in a browser that already trusts the new leaf and
 will keep working after the switch.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterable
 
 from .hosts import covered_https_url

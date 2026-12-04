@@ -15,8 +15,6 @@ this boot (recorded by a stamp under ``/run/universalchess``, which systemd
 empties on every boot so a stale stamp cannot silently disable the hook).
 """
 
-from __future__ import annotations
-
 import pytest
 
 from universalchess.board import board

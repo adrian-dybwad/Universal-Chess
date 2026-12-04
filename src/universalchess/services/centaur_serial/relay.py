@@ -26,8 +26,6 @@ The pure pump functions and the port-lifecycle steps take injected dependencies
 so the whole flow is unit-testable without real serial hardware or root.
 """
 
-from __future__ import annotations
-
 import logging
 import os
 import threading

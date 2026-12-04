@@ -35,8 +35,6 @@ The Manager owns the mutable dirty/scheduled flags and performs the actual
 rendering; this function only decides which of the three actions to take.
 """
 
-from __future__ import annotations
-
 from enum import Enum, auto
 
 

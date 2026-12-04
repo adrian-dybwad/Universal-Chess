@@ -6,8 +6,6 @@ This mirrors why the web "Resume" DB policy lives in
 :mod:`universalchess.managers.game.database` rather than in ``main.py``.
 """
 
-from __future__ import annotations
-
 from typing import Optional
 
 # Non-NULL, non-"*" result tokens: a game carrying one of these has genuinely

@@ -10,8 +10,6 @@ Test Scenarios:
 2. Re-selection during WAITING_EXECUTION phase (move already computed)
 """
 
-from __future__ import annotations
-
 import time
 import unittest
 from unittest.mock import MagicMock

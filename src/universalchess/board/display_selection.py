@@ -41,8 +41,6 @@ the likeliest explanation for a failure is that the hint no longer matches the
 hardware. Without it a panel swap would leave the board permanently blank.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Optional
 

@@ -7,8 +7,6 @@ to read the crash text (PING failures, Invalid epaper, segfaults) from Settings
 bytes, auth-gate them, and stay usable when the file is missing or huge.
 """
 
-from __future__ import annotations
-
 import importlib
 import json
 import sys

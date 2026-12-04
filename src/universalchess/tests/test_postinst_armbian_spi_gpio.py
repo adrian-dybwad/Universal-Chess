@@ -14,8 +14,6 @@ How a regression manifests:
     - Helper running for a Raspberry Pi model: Armbian overlay applied on Pi.
 """
 
-from __future__ import annotations
-
 import re
 import subprocess
 from pathlib import Path

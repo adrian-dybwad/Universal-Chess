@@ -6,8 +6,6 @@ Raspberry Pi OS still uses nmcli in the helper and never reaches this file.
 The passphrase arrives on stdin, never as an argument.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import shutil

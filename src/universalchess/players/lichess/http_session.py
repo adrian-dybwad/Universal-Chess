@@ -21,8 +21,6 @@ Lichess drops the seek. This module records every streamed response a session
 hands out so those sockets can be shut down when the player stops.
 """
 
-from __future__ import annotations
-
 import socket
 import threading
 import weakref

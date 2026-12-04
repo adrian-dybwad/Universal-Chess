@@ -31,8 +31,6 @@ write a handler or reload systemd-binfmt: registering qemu-arm there would
 route native AArch32 through qemu.
 """
 
-from __future__ import annotations
-
 import os
 import subprocess
 from pathlib import Path

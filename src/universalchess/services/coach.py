@@ -22,8 +22,6 @@ Design
   a transient failure is retried on the next review.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 

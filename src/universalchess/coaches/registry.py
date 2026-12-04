@@ -27,8 +27,6 @@ special value ``"auto"`` (and any unknown id) picks the coach whose Elo is close
 to the opponent's, so the coaching style matches the opposition strength.
 """
 
-from __future__ import annotations
-
 import importlib
 import importlib.util
 import os

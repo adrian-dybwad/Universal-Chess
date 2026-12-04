@@ -13,8 +13,6 @@ Hardware facts verified on the board (per-square anchor-vs-test LED sweep):
     the dimmest still-lit. Level 1 -> 127 (dimmest), level 10 -> 1 (brightest).
 """
 
-from __future__ import annotations
-
 from itertools import pairwise
 
 import pytest

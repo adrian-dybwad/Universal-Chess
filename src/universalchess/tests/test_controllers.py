@@ -12,8 +12,6 @@ Test Approach:
 - Verify controller switching behavior
 """
 
-from __future__ import annotations
-
 import unittest
 from unittest.mock import MagicMock, call, patch
 

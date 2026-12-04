@@ -13,8 +13,6 @@ embedded in a shell script.
 Each test states the regression it guards and how the failure would show up.
 """
 
-from __future__ import annotations
-
 import importlib.util
 import stat
 import subprocess

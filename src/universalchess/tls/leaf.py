@@ -8,8 +8,6 @@ CA, whose key could sign a certificate for any domain every trusting client
 would accept.
 """
 
-from __future__ import annotations
-
 import datetime
 import ipaddress
 import re

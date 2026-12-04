@@ -12,8 +12,6 @@ How a regression manifests:
     not exist`` and ``dpkg --configure`` never finishes.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import subprocess

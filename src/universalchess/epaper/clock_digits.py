@@ -10,8 +10,6 @@ remainders from :func:`universalchess.clock_format.format_clock_time` stay on
 TrueType via the clock widget's TextWidget fallback.
 """
 
-from __future__ import annotations
-
 from typing import Optional
 
 from PIL import Image

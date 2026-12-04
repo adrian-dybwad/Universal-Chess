@@ -1,7 +1,5 @@
 """OpenAI agent -- OpenAI Chat Completions at the default v1 endpoint."""
 
-from __future__ import annotations
-
 from typing import Tuple
 
 from universalchess.agents.base import AgentConfig

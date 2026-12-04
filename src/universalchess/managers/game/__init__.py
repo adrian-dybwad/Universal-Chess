@@ -4,8 +4,6 @@ This package uses lazy imports for the same reason as `universalchess.managers`:
 importing the package should not require hardware-specific dependencies.
 """
 
-from __future__ import annotations
-
 import importlib
 from typing import Any
 

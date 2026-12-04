@@ -23,8 +23,6 @@ a later change to ``spishim.c`` (a shim fix shipped with a code update) triggers
 a rebuild on already-deployed boards instead of silently keeping the old binary.
 """
 
-from __future__ import annotations
-
 import hashlib
 import os
 import platform

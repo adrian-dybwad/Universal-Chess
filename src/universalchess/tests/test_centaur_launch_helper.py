@@ -21,8 +21,6 @@ binary) to pin:
 3. That anything else is refused before a privileged command runs.
 """
 
-from __future__ import annotations
-
 import os
 import stat
 import subprocess

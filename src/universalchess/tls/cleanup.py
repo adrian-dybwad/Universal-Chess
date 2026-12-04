@@ -33,8 +33,6 @@ never carry a command, since no fingerprint identifies them. Commands never
 pass through ``translate``.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Callable
 from dataclasses import dataclass

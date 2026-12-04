@@ -14,8 +14,6 @@ package -- which restarts universal-chess-web with KillMode=control-group --
 cannot kill apt mid-transaction. The same unit name is mutual exclusion.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 import re

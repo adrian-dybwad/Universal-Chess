@@ -12,8 +12,6 @@ How a regression manifests:
     or ``/dev/spidev0.0`` as the service user.
 """
 
-from __future__ import annotations
-
 import re
 import subprocess
 from pathlib import Path

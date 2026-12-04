@@ -14,8 +14,6 @@ clang toolchain over a slow link on one ARMv6 core, so healthy work was killed.
 These tests pin both fixes.
 """
 
-from __future__ import annotations
-
 import subprocess
 
 import pytest

@@ -11,8 +11,6 @@ unchanged. The numbers are what that Centaur build actually opened, not
 Universal Chess's epdconfig map.
 """
 
-from __future__ import annotations
-
 import json
 import os
 from collections.abc import Iterable, Mapping

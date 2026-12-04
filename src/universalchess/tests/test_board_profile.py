@@ -18,8 +18,6 @@ How a regression manifests:
       support while wiggling unrelated SoC lines.
 """
 
-from __future__ import annotations
-
 import pytest
 
 from universalchess.board.profile import (

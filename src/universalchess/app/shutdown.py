@@ -7,8 +7,6 @@ controller left awake keeps drawing from the battery while the Pi is off, so a
 failure early in the sequence used to be paid for as a flat battery.
 """
 
-from __future__ import annotations
-
 import functools
 import logging
 import time

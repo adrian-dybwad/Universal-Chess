@@ -10,8 +10,6 @@ The choice is made here, as a pure function of the pending state, so both halves
 are testable -- the ranking, and the rule that exactly one request is claimed.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional

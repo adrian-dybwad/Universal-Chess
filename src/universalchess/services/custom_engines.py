@@ -24,8 +24,6 @@ rebinding window. This is acceptable for a LAN tool and is documented so a futur
 hardening (pinning the resolved IP for the fetch) is a deliberate follow-up.
 """
 
-from __future__ import annotations
-
 import ipaddress
 import logging
 import os

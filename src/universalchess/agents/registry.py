@@ -24,8 +24,6 @@ import is skipped with a logged warning so one bad file never disables the AI
 features.
 """
 
-from __future__ import annotations
-
 import importlib
 import importlib.util
 import os

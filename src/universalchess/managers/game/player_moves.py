@@ -7,8 +7,6 @@ This module extracts the player-submitted move handling pipeline from `GameManag
 - correction mode entry for illegal moves
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Callable, Optional
 

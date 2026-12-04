@@ -8,8 +8,6 @@ drawing on a display that game does not own or routing board events into a game
 that has already ended.
 """
 
-from __future__ import annotations
-
 import dataclasses
 import logging
 from dataclasses import dataclass

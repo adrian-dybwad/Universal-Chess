@@ -8,8 +8,6 @@ starting a second process, and that an unreadable player type still yields a
 player rather than a side that can never move.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import Any, Optional
 

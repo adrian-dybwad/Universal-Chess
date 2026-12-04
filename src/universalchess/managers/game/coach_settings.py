@@ -26,8 +26,6 @@ board settings model and the web layer so both resolve identically:
 No I/O lives here; callers own persistence.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import Dict, Tuple
 

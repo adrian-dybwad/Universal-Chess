@@ -19,8 +19,6 @@ restored if a future DGT app ever varies the transmitted value. These tests pin:
   - the setting's default (on) and persistence shape.
 """
 
-from __future__ import annotations
-
 import pytest
 
 from universalchess.emulators import pegasus as pegasus_module

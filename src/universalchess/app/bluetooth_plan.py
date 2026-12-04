@@ -12,8 +12,6 @@ term reintroduces the problem, so it is stated once here, where every combinatio
 of the command-line flags and the hardware can be asserted.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Optional
 

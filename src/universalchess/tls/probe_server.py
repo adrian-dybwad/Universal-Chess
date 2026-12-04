@@ -14,8 +14,6 @@ handshake held up every other browser's probe. Responses are HTTP/1.1 so a
 browser reuses one connection for repeated probes.
 """
 
-from __future__ import annotations
-
 import logging
 import ssl
 import threading

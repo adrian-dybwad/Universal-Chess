@@ -10,8 +10,6 @@ The sample lines are real ``APT::Status-Fd`` output, which is the interface apt
 provides for exactly this purpose (it is what graphical apt frontends consume).
 """
 
-from __future__ import annotations
-
 import pytest
 
 from universalchess.services.apt_progress import AptPhase, AptProgressReader

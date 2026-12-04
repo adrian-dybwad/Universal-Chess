@@ -14,8 +14,6 @@ Usage:
     python scripts/make-clock-digits.py --output /tmp/clock_digits.bmp
 """
 
-from __future__ import annotations
-
 import argparse
 from pathlib import Path
 
