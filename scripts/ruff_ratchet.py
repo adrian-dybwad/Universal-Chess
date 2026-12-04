@@ -16,11 +16,13 @@ findings of each rule it has, in ``ruff-baseline.json`` at the repository root:
 Only the given paths are judged; every other entry is left as it is. A directory
 also judges the baseline entries of files that no longer exist under it.
 
-Run from the repository root (``scripts/analyze.sh ruff-ratchet`` does):
+Run from the repository root (``scripts/analyze.sh ruff-ratchet`` does). Pass
+the ruff the gate uses; the default is whatever ``ruff`` is on PATH, and a
+different version counts differently:
 
-    scripts/ruff_ratchet.py --tighten FILE_OR_DIR...
-    scripts/ruff_ratchet.py --check FILE_OR_DIR...
-    scripts/ruff_ratchet.py --update src/universalchess scripts tools
+    scripts/ruff_ratchet.py --ruff .venv/bin/ruff --tighten FILE_OR_DIR...
+    scripts/ruff_ratchet.py --ruff .venv/bin/ruff --check FILE_OR_DIR...
+    scripts/ruff_ratchet.py --ruff .venv/bin/ruff --update src/universalchess scripts tools
 
 Exit status: 0 the counts are within the baseline, 1 a count rose (or, with
 ``--check``, fell), 2 ruff could not run or the baseline could not be read.

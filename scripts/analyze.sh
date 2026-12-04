@@ -42,7 +42,8 @@
 #   ./scripts/analyze.sh ruff-all        # only the report-only full ruff
 #
 # After a ruff upgrade, or to accept a finding on purpose, record the counts:
-#   .venv/bin/python scripts/ruff_ratchet.py --update src/universalchess scripts tools
+#   .venv/bin/python scripts/ruff_ratchet.py --ruff .venv/bin/ruff --update \
+#       src/universalchess scripts tools
 #
 # Environment:
 #   CI=true             The ratchet checks the baseline instead of lowering it.
