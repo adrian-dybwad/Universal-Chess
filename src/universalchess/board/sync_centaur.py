@@ -9,12 +9,15 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
+import contextlib
 import logging
 import os
 import queue
+import termios
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -381,11 +384,9 @@ class SyncCentaur:
         # polling thread
         self._polling_thread = None
 
-        # Piece event listener (marker 0x40/0x41 0..63, time_in_seconds)
-        self._piece_listener = None
-
-        # Failure callback for checksum mismatch reconciliation
-        self._failure_callback = None
+        # Piece event listener, called as (piece_event, field_hex,
+        # time_in_seconds) with piece_event 0 for a lift and 1 for a place.
+        self.piece_listener = None
 
         # Sleep state - when True, no more commands are accepted
         self._sleeping = False
@@ -404,15 +405,16 @@ class SyncCentaur:
         self.serial_debug = self._read_serial_debug_setting()
         self._rx_debug_buffer = bytearray()
 
-        # Dedicated worker for piece event callbacks
+        # Dedicated worker for piece event callbacks. Without it, callbacks run
+        # inline on the listener thread (see handle_board_payload).
+        self._callback_queue = queue.Queue(maxsize=256)
+        self._callback_thread = threading.Thread(
+            target=self._callback_worker, name="piece-callback", daemon=True
+        )
         try:
-            self._callback_queue = queue.Queue(maxsize=256)
-            self._callback_thread = threading.Thread(
-                target=self._callback_worker, name="piece-callback", daemon=True
-            )
             self._callback_thread.start()
-        except Exception as e:
-            log.error(f"[SyncCentaur] Failed to start callback worker: {e}")
+        except RuntimeError:
+            log.exception("[SyncCentaur] Failed to start callback worker")
             self._callback_queue = None
 
         if auto_init:
@@ -473,12 +475,18 @@ class SyncCentaur:
             self.addr2 = 0x00
             try:
                 self._discover_board_address()
-            except Exception as e:
+            except OSError as e:
                 # A port that has gone away raises here. Stop rather than spin:
                 # recovery needs a fresh controller (see board.init_board), which
                 # reopens the port and starts a new worker.
                 log.warning(f"Discovery: retry probe failed, stopping retries: {e}")
                 return
+            except AttributeError:
+                # cleanup() signals the stop, then sets self.ser to None; a probe
+                # that passed the stop check in between finds no port.
+                if self._discovery_stop.is_set():
+                    return
+                raise
 
     def wait_ready(self, timeout=60):
         """Wait for initialization to complete.
@@ -555,9 +563,10 @@ class SyncCentaur:
             except (OSError, TypeError, AttributeError):
                 # Expected during shutdown when serial port is closed
                 break
-            except Exception as e:
+            except Exception:
+                # Thread boundary: a defect must not stop the board's input.
                 if self.listener_running:
-                    log.error(f"Listener error: {e}")
+                    log.exception("Listener error")
 
     # Bytes accumulated per logged "[SERIAL RX]" hex row. A row is flushed when
     # full or on an idle read timeout, whichever comes first.
@@ -567,18 +576,20 @@ class SyncCentaur:
     def _read_serial_debug_setting() -> bool:
         """Read the [system] debug_serial flag from settings (default off).
 
-        Imported lazily and fully guarded: a missing or corrupt config must
-        never prevent the controller from initializing, because this is a
-        diagnostic aid and breaking boot to read it would be worse than the
-        problem it diagnoses.
+        A config that cannot be read must never prevent the controller from
+        initializing: this is a diagnostic aid, and breaking boot to read it
+        would be worse than the problem it diagnoses. ``Settings.read``
+        recovers from a missing or corrupt file itself, but raises OSError when
+        a corrupt file's restore cannot be written, and UnicodeDecodeError (a
+        ValueError) for a file that is not text.
         """
-        try:
-            from universalchess.board.settings import Settings
+        from universalchess.board.settings import Settings
 
+        try:
             value = Settings.read("system", "debug_serial", "False")
-            return str(value).strip().lower() in ("1", "true", "on", "yes")
-        except Exception:
+        except (OSError, ValueError):
             return False
+        return str(value).strip().lower() in ("1", "true", "on", "yes")
 
     def _serial_debug_rx(self, byte: int):
         """Buffer one received byte, flushing a hex row once it is full.
@@ -661,34 +672,12 @@ class SyncCentaur:
                         self.response_buffer = bytearray()
                         self.packet_count += 1
                         return True
-                    # During interpreter shutdown, log handlers may already be closed.
-                    # Avoid raising from the listener thread in that case.
-                    try:
-                        log.error(
-                            f"[SyncCentaur] checksum mismatch: {' '.join(f'{b:02x}' for b in self.response_buffer)}"
-                        )
-                    except Exception:  # noqa: S110 - log handlers may be closed during shutdown  # nosec B110
-                        pass
-                    # Check if there's a waiting request for this packet type
-                    # Deliver failure response to unblock waiting request
-                    packet_type = self.response_buffer[0]
-                    self._deliver_failure_to_waiter(packet_type)
-
-                    # If this is a board state response (0x83), notify failure callback
-                    # This allows the piece listener/game manager to reconcile state
-                    if packet_type == DGT_BUS_SEND_STATE_RESP:
-                        if self._failure_callback is not None:
-                            try:
-                                self._failure_callback()
-                            except Exception as e:
-                                log.error(f"[SyncCentaur] Error in failure callback: {e}")
-                                import traceback
-
-                                traceback.print_exc()
-                        else:
-                            log.warning(
-                                f"[SyncCentaur] No failure callback set, checksum mismatch for packet type 0x{packet_type:02x}"
-                            )
+                    log.error(
+                        f"[SyncCentaur] checksum mismatch: {' '.join(f'{b:02x}' for b in self.response_buffer)}"
+                    )
+                    # Deliver failure response to unblock a request waiting for
+                    # this packet type; it returns None, which its caller handles.
+                    self._deliver_failure_to_waiter(self.response_buffer[0])
                     self.response_buffer = bytearray()
                     return False
                 # Short packet
@@ -697,7 +686,12 @@ class SyncCentaur:
         return False
 
     def on_packet_complete(self, packet):
-        """Called when complete packet received"""
+        """Called when complete packet received.
+
+        Each packet is a failure boundary: a defect handling one is logged with
+        its traceback and the parser goes on, so the bytes that follow it in the
+        same serial burst are still parsed.
+        """
         self.response_buffer = bytearray()
         self.packet_count += 1
 
@@ -717,6 +711,8 @@ class SyncCentaur:
                 return
 
             self._route_packet_to_handler(packet)
+        except Exception:
+            log.exception(f"Failed to handle packet type 0x{packet[0]:02x}")
         finally:
             if DGT_NOTIFY_EVENTS is not None:
                 if packet[0] == DGT_PIECE_EVENT_RESP:
@@ -730,33 +726,24 @@ class SyncCentaur:
         Critical: Only clear the waiter AFTER successfully putting the payload in the queue.
         If put_nowait fails, the waiter must remain set so the request can timeout properly.
         """
-        try:
-            with self._waiter_lock:
-                if self._response_waiter is not None:
-                    expected_type = self._response_waiter.get("expected_type")
-                    if expected_type == packet[0]:
-                        payload = self._extract_payload(packet)
-                        q = self._response_waiter.get("queue")
-                        if q is not None:
-                            try:
-                                q.put_nowait(payload)
-                                # Only clear waiter after successful delivery
-                                self._response_waiter = None
-                                return True
-                            except queue.Full:
-                                log.error(
-                                    f"[SyncCentaur._try_deliver_to_waiter] Queue full, cannot deliver response for packet type 0x{packet[0]:02x}. Waiter remains set."
-                                )
-                                # Don't clear waiter - let request timeout properly
-                                return False
-                            except Exception as e:
-                                log.error(
-                                    f"[SyncCentaur._try_deliver_to_waiter] Error delivering response: {e}"
-                                )
-                                # Don't clear waiter - let request timeout properly
-                                return False
-        except Exception as e:
-            log.error(f"[SyncCentaur._try_deliver_to_waiter] Error in waiter delivery: {e}")
+        with self._waiter_lock:
+            if self._response_waiter is not None:
+                expected_type = self._response_waiter.get("expected_type")
+                if expected_type == packet[0]:
+                    payload = self._extract_payload(packet)
+                    q = self._response_waiter.get("queue")
+                    if q is not None:
+                        try:
+                            q.put_nowait(payload)
+                            # Only clear waiter after successful delivery
+                            self._response_waiter = None
+                            return True
+                        except queue.Full:
+                            log.error(  # noqa: TRY400 - an answered waiter, not a defect
+                                f"[SyncCentaur._try_deliver_to_waiter] Queue full, cannot deliver response for packet type 0x{packet[0]:02x}. Waiter remains set."
+                            )
+                            # Don't clear waiter - let request timeout properly
+                            return False
         return False
 
     def _deliver_failure_to_waiter(self, packet_type):
@@ -766,103 +753,89 @@ class SyncCentaur:
             packet_type: The expected packet type that failed (e.g., 0x83 for DGT_BUS_SEND_STATE_RESP)
 
         """
-        try:
-            with self._waiter_lock:
-                if self._response_waiter is not None:
-                    expected_type = self._response_waiter.get("expected_type")
-                    if expected_type == packet_type:
-                        # Deliver a special failure marker to indicate checksum mismatch
-                        # Use a sentinel value that can be detected by request_response
-                        q = self._response_waiter.get("queue")
-                        self._response_waiter = None
-                        if q is not None:
-                            try:
-                                # Use a special sentinel to indicate failure
-                                # request_response will detect this and handle accordingly
-                                q.put_nowait(b"__CHECKSUM_FAILURE__")
-                                log.warning(
-                                    f"[SyncCentaur._deliver_failure_to_waiter] Delivered failure response for packet type 0x{packet_type:02x}"
-                                )
-                            except Exception as e:
-                                log.error(
-                                    f"[SyncCentaur._deliver_failure_to_waiter] Failed to deliver failure response: {e}"
-                                )
-        except Exception as e:
-            log.error(f"[SyncCentaur._deliver_failure_to_waiter] Error delivering failure: {e}")
+        with self._waiter_lock:
+            if self._response_waiter is not None:
+                expected_type = self._response_waiter.get("expected_type")
+                if expected_type == packet_type:
+                    # Deliver a special failure marker to indicate checksum mismatch
+                    # Use a sentinel value that can be detected by request_response
+                    q = self._response_waiter.get("queue")
+                    self._response_waiter = None
+                    if q is not None:
+                        try:
+                            # Use a special sentinel to indicate failure
+                            # request_response will detect this and handle accordingly
+                            q.put_nowait(b"__CHECKSUM_FAILURE__")
+                            log.warning(
+                                f"[SyncCentaur._deliver_failure_to_waiter] Delivered failure response for packet type 0x{packet_type:02x}"
+                            )
+                        except queue.Full:
+                            log.warning(
+                                f"[SyncCentaur._deliver_failure_to_waiter] Waiter for packet type 0x{packet_type:02x} already has a response"
+                            )
 
     def _route_packet_to_handler(self, packet):
         """Route packet to appropriate handler based on type"""
-        try:
-            payload = self._extract_payload(packet)
-            # Handle key poll responses even when empty (to clear _discard_stale_keys)
-            if packet[0] == DGT_BUS_POLL_KEYS_RESP:
+        payload = self._extract_payload(packet)
+        # Handle key poll responses even when empty (to clear _discard_stale_keys)
+        if packet[0] == DGT_BUS_POLL_KEYS_RESP:
+            if DGT_NOTIFY_EVENTS is None:
+                self.handle_key_payload(payload)
+        elif len(payload) > 0:
+            if packet[0] == DGT_BUS_SEND_CHANGES_RESP:
+                self.handle_board_payload(payload)
+            elif packet[0] == DGT_PIECE_EVENT_RESP:
                 if DGT_NOTIFY_EVENTS is None:
-                    self.handle_key_payload(payload)
-            elif len(payload) > 0:
-                if packet[0] == DGT_BUS_SEND_CHANGES_RESP:
                     self.handle_board_payload(payload)
-                elif packet[0] == DGT_PIECE_EVENT_RESP:
-                    if DGT_NOTIFY_EVENTS is None:
-                        self.handle_board_payload(payload)
-                elif packet[0] == DGT_BUS_SEND_STATE_RESP:
-                    log.debug("Unsolicited board state packet (0x83) - no active waiter")
-                else:
-                    log.warning(f"Unknown packet type: {' '.join(f'{b:02x}' for b in packet)}")
-        except Exception as e:
-            log.error(f"Error: {e}")
+            elif packet[0] == DGT_BUS_SEND_STATE_RESP:
+                log.debug("Unsolicited board state packet (0x83) - no active waiter")
+            else:
+                log.warning(f"Unknown packet type: {' '.join(f'{b:02x}' for b in packet)}")
 
     def handle_board_payload(self, payload: bytes):
         """Handle piece movement events from board payload"""
+        if len(payload) == 0:
+            return
+        time_in_seconds = time_utils.decode_time(payload)
+        time_str = f"  [TIME: {time_utils.format_time_display(time_in_seconds)}]"
+        hex_row = " ".join(f"{b:02x}" for b in payload)
+        log.debug(f"[P{self.packet_count:03d}] {hex_row}{time_str}")
+        self._draw_piece_events_from_payload(payload)
+        # Dispatch to registered listeners with parsed events
+        i = 0
+        while i < len(payload) - 1:
+            piece_event = payload[i]
+            if piece_event not in (0x40, 0x41):
+                i += 1
+                continue
+            piece_event = 0 if piece_event == 0x40 else 1
+            field_hex = payload[i + 1]
+            i += 2
+            log.debug(
+                f"[P{self.packet_count:03d}] piece_event={(piece_event == 0 and 'LIFT') or 'PLACE'} field_hex={field_hex} time_in_seconds={time_in_seconds} {time_str}"
+            )
+            if self.piece_listener is None:
+                log.debug(
+                    f"No piece listener registered to handle event {piece_event} {field_hex} {time_in_seconds} {time_str}"
+                )
+                continue
+            args = (piece_event, field_hex, time_in_seconds)
+            if self._callback_queue is None:
+                self._run_piece_listener(self.piece_listener, args)
+                continue
+            try:
+                self._callback_queue.put_nowait((self.piece_listener, args))
+            except queue.Full:
+                log.error("[SyncCentaur] callback queue full, dropping piece event")  # noqa: TRY400 - a full queue, not a defect
+
+    @staticmethod
+    def _run_piece_listener(listener: Callable[[int, int, float], None], args: tuple) -> None:
+        """Run one piece callback; its failure is logged and must not stop the caller."""
         try:
-            if len(payload) > 0:
-                time_in_seconds = time_utils.decode_time(payload)
-                time_str = f"  [TIME: {time_utils.format_time_display(time_in_seconds)}]"
-                hex_row = " ".join(f"{b:02x}" for b in payload)
-                log.debug(f"[P{self.packet_count:03d}] {hex_row}{time_str}")
-                self._draw_piece_events_from_payload(payload)
-                # Dispatch to registered listeners with parsed events
-                try:
-                    i = 0
-                    while i < len(payload) - 1:
-                        piece_event = payload[i]
-                        if piece_event in (0x40, 0x41):
-                            piece_event = 0 if piece_event == 0x40 else 1
-                            field_hex = payload[i + 1]
-                            try:
-                                log.debug(
-                                    f"[P{self.packet_count:03d}] piece_event={(piece_event == 0 and 'LIFT') or 'PLACE'} field_hex={field_hex} time_in_seconds={time_in_seconds} {time_str}"
-                                )
-                                if self._piece_listener is not None:
-                                    args = (piece_event, field_hex, time_in_seconds)
-                                    cq = getattr(self, "_callback_queue", None)
-                                    if cq is not None:
-                                        try:
-                                            cq.put_nowait((self._piece_listener, args))
-                                        except queue.Full:
-                                            log.error(
-                                                "[SyncCentaur] callback queue full, dropping piece event"
-                                            )
-                                    else:
-                                        self._piece_listener(*args)
-                                else:
-                                    log.debug(
-                                        f"No piece listener registered to handle event {piece_event} {field_hex} {time_in_seconds} {time_str}"
-                                    )
-                            except Exception as e:
-                                log.error(f"Error processing piece event: {e}")
-                                import traceback
-
-                                traceback.print_exc()
-                            i += 2
-                        else:
-                            i += 1
-                except Exception as e:
-                    log.error(f"Error in handle_board_payload: {e}")
-                    import traceback
-
-                    traceback.print_exc()
-        except Exception as e:
-            log.error(f"Error: {e}")
+            listener(*args)
+        except Exception:
+            # Application code: one failing event must not lose the others.
+            log.exception("[SyncCentaur] piece callback error")
 
     def handle_key_payload(self, payload: bytes):
         """Handle key press events (both key-down and key-up).
@@ -877,64 +850,61 @@ class SyncCentaur:
         When draining stale events, immediately sends another poll command to speed up
         the drain process instead of waiting for the next polling cycle.
         """
-        try:
-            # Empty payload means no key events - clear the stale flag
-            if len(payload) == 0:
-                if self._discard_stale_keys:
-                    log.debug("Key buffer drained (empty payload), enabling key event processing")
-                    self._discard_stale_keys = False
-                return
+        # Empty payload means no key events - clear the stale flag
+        if len(payload) == 0:
+            if self._discard_stale_keys:
+                log.debug("Key buffer drained (empty payload), enabling key event processing")
+                self._discard_stale_keys = False
+            return
 
-            log.debug(
-                f"[P{self.packet_count:03d}] handle_key_payload: {' '.join(f'{b:02x}' for b in payload)}"
-            )
-            hex_row = " ".join(f"{b:02x}" for b in payload)
-            log.debug(f"[P{self.packet_count:03d}] {hex_row}")
-            idx, code_val, is_down = self._find_key_event_in_payload(payload)
-            if idx is not None:
-                self._draw_key_event_from_payload(payload, idx, code_val, is_down)
-
-                # Discard ALL stale key events (both key-down and key-up) until flag is cleared
-                if self._discard_stale_keys:
-                    log.debug(
-                        f"Discarding stale key event: code=0x{code_val:02x} {'DOWN' if is_down else 'UP'}"
-                    )
-                    # Only poll again on key-up to drain faster (key-down will be followed by key-up)
-                    if not is_down:
-                        self._send_command(command.DGT_BUS_POLL_KEYS)
-                    return
-
-                # Queue both key-down and key-up events
-                # Key-down uses code + KEY_DOWN_OFFSET, key-up uses base code
-                key_code = code_val + KEY_DOWN_OFFSET if is_down else code_val
-                key = Key(key_code)
-                log.debug(f"key name: {key.name} value: {key.value}")
-
-                try:
-                    self.key_up_queue.put_nowait(key)
-                except queue.Full:
-                    log.error(f"[SyncCentaur] key queue full, dropping key event: {key.name}")
+        log.debug(
+            f"[P{self.packet_count:03d}] handle_key_payload: {' '.join(f'{b:02x}' for b in payload)}"
+        )
+        hex_row = " ".join(f"{b:02x}" for b in payload)
+        log.debug(f"[P{self.packet_count:03d}] {hex_row}")
+        idx, code_val, is_down = self._find_key_event_in_payload(payload)
+        if idx is None:
             # No key event found in non-empty payload - this means the key buffer is empty
-            elif self._discard_stale_keys:
+            if self._discard_stale_keys:
                 log.debug("Key buffer drained, enabling key event processing")
                 self._discard_stale_keys = False
-        except Exception as e:
-            log.error(f"Error: {e}")
+            return
+
+        self._draw_key_event_from_payload(payload, idx, code_val, is_down)
+
+        # Discard ALL stale key events (both key-down and key-up) until flag is cleared
+        if self._discard_stale_keys:
+            log.debug(
+                f"Discarding stale key event: code=0x{code_val:02x} {'DOWN' if is_down else 'UP'}"
+            )
+            # Only poll again on key-up to drain faster (key-down will be followed by key-up)
+            if not is_down:
+                self._send_command(command.DGT_BUS_POLL_KEYS)
+            return
+
+        # Queue both key-down and key-up events
+        # Key-down uses code + KEY_DOWN_OFFSET, key-up uses base code
+        key_code = code_val + KEY_DOWN_OFFSET if is_down else code_val
+        try:
+            key = Key(key_code)
+        except ValueError:
+            log.warning(f"Ignoring unknown key code 0x{key_code:02x}")
+            return
+        log.debug(f"key name: {key.name} value: {key.value}")
+
+        try:
+            self.key_up_queue.put_nowait(key)
+        except queue.Full:
+            log.error(f"[SyncCentaur] key queue full, dropping key event: {key.name}")  # noqa: TRY400 - a full queue, not a defect
 
     def _callback_worker(self):
         """Run piece-event callbacks off the serial thread"""
         while True:
-            try:
-                item = self._callback_queue.get()
-                if not item:
-                    continue
-                fn, args = item
-                try:
-                    fn(*args)
-                except Exception as e:
-                    log.error(f"[SyncCentaur] piece callback error: {e}")
-            except Exception as e:
-                log.error(f"[SyncCentaur] callback worker loop error: {e}")
+            item = self._callback_queue.get()
+            if not item:
+                continue
+            fn, args = item
+            self._run_piece_listener(fn, args)
 
     def _polling_worker(self):
         """Poll for events in a loop"""
@@ -956,11 +926,13 @@ class SyncCentaur:
 
                 # Small delay to avoid hammering the board
                 time.sleep(0.05)
-            except Exception as e:
+            except Exception:
+                # Thread boundary. sendCommand handles a full queue itself, so
+                # what lands here is a defect.
                 consecutive_failures += 1
-                log.error(f"[SyncCentaur] polling worker error: {e}")
+                log.exception("[SyncCentaur] polling worker error")
 
-                # If queue is consistently full, increase delay to allow queue to drain
+                # Back off so a defect that repeats every cycle does not log at the poll rate.
                 if consecutive_failures > 10:
                     log.warning(
                         f"[SyncCentaur] Polling worker has {consecutive_failures} consecutive failures, increasing delay"
@@ -1002,10 +974,8 @@ class SyncCentaur:
                 # (This ensures tracking reflects what's actually in the queue)
                 if command_name in self._special_commands and command_name in self._last_n_commands:
                     # Remove the oldest occurrence if it exists
-                    try:
+                    with contextlib.suppress(ValueError):
                         self._last_n_commands.remove(command_name)
-                    except ValueError:  # noqa: S110 - not in deque (shouldn't happen, but safe)
-                        pass
 
                 try:
                     # Check if serial port is still valid before executing
@@ -1028,12 +998,14 @@ class SyncCentaur:
                     # Expected during shutdown when serial port is closed
                     break
                 except Exception as e:
+                    # A blocking caller gets the error back: request_response re-raises it.
                     if result_queue is not None:
                         result_queue.put(("error", e))
                     elif self.listener_running:
-                        log.error(f"Error executing queued command {command_name}: {e}")
-            except Exception as e:
-                log.error(f"Request processor error: {e}")
+                        log.exception(f"Error executing queued command {command_name}")
+            except Exception:
+                # Thread boundary: a defect must not stop the board's output.
+                log.exception("Request processor error")
 
     def _execute_request(
         self,
@@ -1103,7 +1075,7 @@ class SyncCentaur:
                     and self._response_waiter.get("queue") is result_queue
                 ):
                     self._response_waiter = None
-            log.error(f"Request timeout for {command_name}")
+            log.error(f"Request timeout for {command_name}")  # noqa: TRY400 - a silent board, not a defect
             return None
 
     def request_response(
@@ -1172,7 +1144,7 @@ class SyncCentaur:
                     )
                     time.sleep(retry_delay)
                 else:
-                    log.error(
+                    log.error(  # noqa: TRY400 - a silent board, not a defect
                         f"[SyncCentaur.request_response] Timeout for {command_name} after {retries + 1} attempts"
                     )
 
@@ -1404,7 +1376,7 @@ class SyncCentaur:
             # Update tracking of last n commands for deduplication
             self._last_n_commands.append(command_name)
         except queue.Full:
-            log.error(f"Request queue full, cannot queue command {command_name}")
+            log.error(f"Request queue full, cannot queue command {command_name}")  # noqa: TRY400 - a full queue, not a defect
 
     def _send_immediate(self, command_name: str, data: bytes | None = None):
         """Send a fire-and-forget command immediately via serial, bypassing the queue.
@@ -1566,68 +1538,54 @@ class SyncCentaur:
 
     def _cleanup_listener(self):
         """Join listener thread (should exit quickly since serial is closed)."""
+        t = getattr(self, "listener_thread", None)
+        if not (t and t.is_alive()):
+            log.info("[SyncCentaur] Listener thread was not running")
+            return
+        log.info("[SyncCentaur] Listener thread is alive, joining with 1s timeout...")
         try:
-            t = getattr(self, "listener_thread", None)
-            if t and t.is_alive():
-                log.info("[SyncCentaur] Listener thread is alive, joining with 1s timeout...")
-                t.join(timeout=1.0)  # Short timeout since serial is already closed
-                if t.is_alive():
-                    log.warning("[SyncCentaur] Listener thread did not exit within timeout")
-                else:
-                    log.info("[SyncCentaur] Listener thread joined successfully")
-            else:
-                log.info("[SyncCentaur] Listener thread was not running")
-        except Exception as e:
-            log.error(f"[SyncCentaur] Error joining listener thread: {e}")
+            t.join(timeout=1.0)  # Short timeout since serial is already closed
+        except RuntimeError:
+            # cleanup() called from the listener thread itself.
+            log.exception("[SyncCentaur] Error joining listener thread")
+            return
+        if t.is_alive():
+            log.warning("[SyncCentaur] Listener thread did not exit within timeout")
+        else:
+            log.info("[SyncCentaur] Listener thread joined successfully")
 
     def _cleanup_leds(self):
-        """Turn off LEDs"""
-        try:
+        """Turn off LEDs; a port that has already gone away is no reason to stop teardown."""
+        with contextlib.suppress(OSError):
             self.ledsOff()
-        except Exception:  # noqa: S110 - best-effort teardown  # nosec B110
-            pass
 
     def _cleanup_waiters(self):
         """Clear outstanding waiters"""
-        try:
-            with self._waiter_lock:
-                self._response_waiter = None
-        except Exception:  # noqa: S110 - best-effort teardown  # nosec B110
-            pass
+        with self._waiter_lock:
+            self._response_waiter = None
 
     def _cleanup_serial(self):
-        """Clear buffers and close serial port"""
-        try:
-            log.info("Clearing response buffer in _cleanup_serial")
-            self.response_buffer = bytearray()
-        except Exception:  # noqa: S110 - best-effort teardown  # nosec B110
-            pass
-        try:
-            if self.ser:
-                try:
-                    self.ser.reset_input_buffer()
-                    self.ser.reset_output_buffer()
-                except Exception:
-                    try:
-                        n = getattr(self.ser, "in_waiting", 0) or 0
-                        if n:
-                            self.ser.read(n)
-                    except Exception:
-                        try:
-                            self.ser.read(10000)
-                        except Exception:  # noqa: S110 - best-effort drain  # nosec B110
-                            pass
-        except Exception:  # noqa: S110 - best-effort drain  # nosec B110
-            pass
+        """Clear buffers and close serial port.
 
+        Flushing calls ``termios.tcflush``, which raises ``termios.error`` (not
+        an OSError) on a port that is going away; neither may stop the close.
+        """
+        log.info("Clearing response buffer in _cleanup_serial")
+        self.response_buffer = bytearray()
         self.ready = False
+        if not self.ser:
+            return
         try:
-            if self.ser:
-                self.ser.close()
-                self.ser = None
-                log.info("Serial port closed")
-        except Exception:  # noqa: S110 - best-effort close  # nosec B110
-            pass
+            self.ser.reset_input_buffer()
+            self.ser.reset_output_buffer()
+        except (OSError, termios.error) as e:
+            log.debug(f"Could not flush serial buffers before close: {e}")
+        try:
+            self.ser.close()
+        except OSError as e:
+            log.debug(f"Error closing serial port: {e}")
+        self.ser = None
+        log.info("Serial port closed")
 
     def beep(self, sound_name: str):
         self.sendCommand(sound_name)
@@ -1736,23 +1694,20 @@ class SyncCentaur:
 
     def _draw_piece_events_from_payload(self, payload: bytes):
         """Print a compact list of piece events extracted from the payload"""
-        try:
-            events = []
-            i = 0
-            while i < len(payload) - 1:
-                marker = payload[i]
-                if marker in (0x40, 0x41):
-                    field_hex = payload[i + 1]
-                    arrow = "↑" if marker == 0x40 else "↓"
-                    events.append(f"{arrow} {field_hex:02x}")
-                    i += 2
-                else:
-                    i += 1
-            if events:
-                prefix = f"[P{self.packet_count:03d}] "
-                log.debug(prefix + " ".join(events))
-        except Exception as e:
-            log.error(f"Error in _draw_piece_events_from_payload: {e}")
+        events = []
+        i = 0
+        while i < len(payload) - 1:
+            marker = payload[i]
+            if marker in (0x40, 0x41):
+                field_hex = payload[i + 1]
+                arrow = "↑" if marker == 0x40 else "↓"
+                events.append(f"{arrow} {field_hex:02x}")
+                i += 2
+            else:
+                i += 1
+        if events:
+            prefix = f"[P{self.packet_count:03d}] "
+            log.debug(prefix + " ".join(events))
 
     def _find_key_event_in_payload(self, payload: bytes):
         """Detect a key event within a key payload"""

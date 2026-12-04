@@ -1070,7 +1070,7 @@ def eventsThread(keycallback, fieldcallback, tout):
             # Register piece listener if not already registered
             if fieldcallback is not None:
                 try:
-                    if controller._piece_listener is None:
+                    if controller.piece_listener is None:
 
                         def _listener(piece_event, field_hex, time_in_seconds):
                             nonlocal \
@@ -1119,7 +1119,7 @@ def eventsThread(keycallback, fieldcallback, tout):
 
                                 traceback.print_exc()
 
-                        controller._piece_listener = _listener
+                        controller.piece_listener = _listener
                 except Exception as e:
                     log.error(f"Error in piece detection thread: {e}")
                     import traceback

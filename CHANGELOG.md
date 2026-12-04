@@ -3187,6 +3187,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the Bluetooth keyboard scan, the Centaur serial tap, the stuck-key recovery,
   and the coach worker.
 
+- **A defect reading the board's serial line was logged like line noise**: the
+  board controller wrapped packet routing, the piece and key handlers, waiter
+  delivery, and teardown in handlers that caught every exception and logged one
+  line such as "Error: ..." with no traceback.
+  - A button code the controller does not know was reported as "Error: 160 is
+    not a valid Key". It is now a warning naming the code, and the key is
+    dropped.
+  - A defect handling one packet is logged with its traceback, and parsing goes
+    on with the bytes after it. The piece-listener worker, the listener loop,
+    the poll loop, and the request worker likewise log a defect with its
+    traceback and keep running.
+  - The discovery retry stopped on any error as "retry probe failed". Only a
+    port that has gone away stops it that way now; a defect raises.
+  - Closing the port absorbs only the errors a dying port raises. A port whose
+    close fails is no longer kept referenced as if it were still usable.
+  - A checksum mismatch on a board-state packet also logged "No failure
+    callback set". The callback it referred to was never connected, and is
+    removed; the mismatch itself is still logged, and a request waiting for
+    that packet still returns no answer.
+
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:
   - A NUL byte (``%00``) in Basic-auth credentials raised ``ValueError`` from the

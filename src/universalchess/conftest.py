@@ -148,7 +148,7 @@ def mock_controller():
     # Create mock controller with all expected methods
     mock = MagicMock()
     mock.ready = True
-    mock._piece_listener = None
+    mock.piece_listener = None
 
     # Mock request_response to return valid-ish data
     mock.request_response.return_value = bytes([0] * 64)
