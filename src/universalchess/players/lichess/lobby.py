@@ -4,6 +4,7 @@ import copy
 import re
 from collections.abc import Callable
 
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import is_break_result, is_play_start
@@ -459,7 +460,6 @@ def show_lichess_cancelling_splash(panel_manager, timeout: float = 5.0) -> bool:
     for the paint Future: ``stop_players`` after BACK takes seconds, and
     clearing widgets first would drop this message before it reached e-paper.
     """
-    from universalchess.board.logging import log
     from universalchess.epaper.splash_screen import SplashScreen, show_fullscreen_splash
 
     from .match import lichess_cancelling_message
@@ -470,11 +470,7 @@ def show_lichess_cancelling_splash(panel_manager, timeout: float = 5.0) -> bool:
         if isinstance(widget, SplashScreen):
             widget.set_message(message)
             promise = panel_manager.update() if hasattr(panel_manager, "update") else None
-            if promise:
-                try:
-                    promise.result(timeout=timeout)
-                except Exception as e:
-                    log.debug(f"[Lichess] Cancelling splash wait failed: {e}")
+            wait_for_render(promise, timeout, "[Lichess] Cancelling splash")
             return True
     return show_fullscreen_splash(panel_manager, message, timeout=timeout)
 

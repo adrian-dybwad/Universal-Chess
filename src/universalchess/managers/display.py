@@ -24,6 +24,7 @@ import chess.engine
 
 from universalchess.board import board
 from universalchess.board.logging import log
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.text_scale import DEFAULT_TEXT_SIZE, read_text_size
 from universalchess.i18n import t
 from universalchess.managers.game_layout import (
@@ -1443,15 +1444,11 @@ class DisplayManager:
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
-            future = board.display_manager.add_widget(promotion_menu)
-            if future:
-                try:
-                    future.result(timeout=2.0)
-                except Exception as e:
-                    # Rendering the promotion menu is best-effort; a timeout or
-                    # render failure must not block the move flow. Log for
-                    # diagnostics rather than surfacing to the player.
-                    log.debug(f"[DisplayManager] Promotion menu render wait failed: {e}")
+            wait_for_render(
+                board.display_manager.add_widget(promotion_menu),
+                2.0,
+                "[DisplayManager] Promotion menu",
+            )
 
         # Route keys to menu
         self._original_key_callback = self._key_callback
@@ -1641,12 +1638,9 @@ class DisplayManager:
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
-            future = board.display_manager.add_widget(back_menu)
-            if future:
-                try:
-                    future.result(timeout=2.0)
-                except Exception as e:
-                    log.debug(f"[DisplayManager] Error displaying menu: {e}")
+            wait_for_render(
+                board.display_manager.add_widget(back_menu), 2.0, "[DisplayManager] Back menu"
+            )
 
         # Activate menu
         back_menu.activate()
@@ -1729,12 +1723,9 @@ class DisplayManager:
         # Clear display and show menu
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
-            future = board.display_manager.add_widget(resign_menu)
-            if future:
-                try:
-                    future.result(timeout=2.0)
-                except Exception as e:
-                    log.debug(f"[DisplayManager] Error displaying menu: {e}")
+            wait_for_render(
+                board.display_manager.add_widget(resign_menu), 2.0, "[DisplayManager] Resign menu"
+            )
 
         # Play a beep to indicate the gesture was recognized
         board.beep(board.SOUND_GENERAL)
@@ -1811,12 +1802,11 @@ class DisplayManager:
 
         if board.display_manager:
             board.display_manager.clear_widgets(addStatusBar=False)
-            future = board.display_manager.add_widget(action_menu)
-            if future:
-                try:
-                    future.result(timeout=2.0)
-                except Exception as e:
-                    log.debug(f"[DisplayManager] Error displaying move-list menu: {e}")
+            wait_for_render(
+                board.display_manager.add_widget(action_menu),
+                2.0,
+                "[DisplayManager] Move-list menu",
+            )
 
         action_menu.activate()
 
@@ -1877,16 +1867,13 @@ class DisplayManager:
                     message=message,
                     leave_room_for_status_bar=False,
                 )
-                future = board.display_manager.add_widget(splash)
-                if future:
-                    try:
-                        future.result(timeout=2.0)
-                    except Exception as e:
-                        # Splash render is best-effort; a timeout or render
-                        # failure must not block startup/shutdown flow.
-                        log.debug(f"[DisplayManager] Splash render wait failed: {e}")
-        except Exception as e:
-            log.debug(f"[DisplayManager] Error showing splash: {e}")
+                wait_for_render(
+                    board.display_manager.add_widget(splash), 2.0, "[DisplayManager] Splash"
+                )
+        except Exception:
+            # The splash is shown on the way into and out of the app; a failure
+            # to draw it must not stop startup or shutdown.
+            log.exception("[DisplayManager] Error showing splash")
 
     def cleanup(self, for_shutdown: bool = False):
         """Clean up resources (analysis engine, widgets) and clear display.

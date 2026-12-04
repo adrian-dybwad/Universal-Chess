@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Any, Optional
 
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 from universalchess.epaper.text_scale import read_text_size
 
@@ -442,12 +443,9 @@ class MenuManager:
             self._active_widget = menu_widget
 
             # Add widget to display
-            promise = self._board.display_manager.add_widget(menu_widget)
-            if promise:
-                try:
-                    promise.result(timeout=5.0)
-                except Exception as e:
-                    log.warning(f"[MenuManager] Error waiting for menu render: {e}")
+            wait_for_render(
+                self._board.display_manager.add_widget(menu_widget), 5.0, "[MenuManager] Menu"
+            )
 
             try:
                 # Activate the widget for key handling

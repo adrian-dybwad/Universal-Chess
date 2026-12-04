@@ -16,14 +16,15 @@ import os
 from universalchess.board.display_settings import read_flag, read_waveform_profile_key
 from universalchess.board.logging import log
 from universalchess.epaper import Manager, SplashScreen
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.i18n import t
 
 
 def wait_for_display_promise(promise, operation_name: str, timeout: float = 10.0):
-    """Wait for a display promise in the background and log any errors.
+    """Wait for a display promise in the background and log how it ended.
 
     This allows the main thread to continue while display operations complete.
-    Errors are logged but don't block startup.
+    A render that misses ``timeout`` is logged at debug by ``wait_for_render``.
 
     Args:
         promise: The Future to wait on
@@ -34,12 +35,8 @@ def wait_for_display_promise(promise, operation_name: str, timeout: float = 10.0
     import threading
 
     def _wait():
-        try:
-            if promise:
-                result = promise.result(timeout=timeout)
-                log.debug(f"[Display] {operation_name} completed: {result}")
-        except Exception as e:
-            log.warning(f"[Display] {operation_name} failed: {e}")
+        if wait_for_render(promise, timeout, f"[Display] {operation_name}"):
+            log.debug(f"[Display] {operation_name} completed: {promise.result()}")
 
     thread = threading.Thread(target=_wait, daemon=True)
     thread.start()

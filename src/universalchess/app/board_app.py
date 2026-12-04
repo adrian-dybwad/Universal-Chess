@@ -73,6 +73,7 @@ from universalchess.epaper import (
     SplashScreen,
     show_fullscreen_splash,
 )
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
 from universalchess.i18n import t
 from universalchess.managers.bluetooth_status_state import (
@@ -3703,12 +3704,7 @@ def _prompt_player_name(player_num: int) -> None:
     keyboard.text = current_name or ""
     _set_active_keyboard_widget(keyboard)
 
-    promise = board.display_manager.add_widget(keyboard)
-    if promise:
-        try:
-            promise.result(timeout=2.0)
-        except Exception as e:
-            log.debug("Keyboard widget render wait failed (continuing): %s", e)
+    wait_for_render(board.display_manager.add_widget(keyboard), 2.0, "Keyboard widget")
 
     try:
         result = keyboard.wait_for_input(timeout=300.0)
@@ -3745,12 +3741,7 @@ def _prompt_game_text(field: str, title: str, max_length: int = 200) -> None:
     keyboard.text = current_value or ""
     _set_active_keyboard_widget(keyboard)
 
-    promise = board.display_manager.add_widget(keyboard)
-    if promise:
-        try:
-            promise.result(timeout=2.0)
-        except Exception as e:
-            log.debug("Keyboard widget render wait failed (continuing): %s", e)
+    wait_for_render(board.display_manager.add_widget(keyboard), 2.0, "Keyboard widget")
 
     try:
         result = keyboard.wait_for_input(timeout=300.0)
@@ -5328,11 +5319,7 @@ def _wifi_no_networks_splash():
             leave_room_for_status_bar=False,
         )
     )
-    if promise:
-        try:
-            promise.result(timeout=2.0)
-        except Exception as e:
-            log.debug("'No networks found' splash render wait failed (continuing): %s", e)
+    wait_for_render(promise, 2.0, "'No networks found' splash")
     time.sleep(2)
 
 
@@ -5984,12 +5971,7 @@ def _capture_account_field(field: dict):
     board.display_manager.clear_widgets(addStatusBar=False)
     keyboard = KeyboardWidget(board.display_manager.update, title=title, max_length=64)
     _set_active_keyboard_widget(keyboard)
-    promise = board.display_manager.add_widget(keyboard)
-    if promise:
-        try:
-            promise.result(timeout=5.0)
-        except Exception:  # noqa: S110 # nosec B110 - best-effort render wait; input still accepted below
-            pass
+    wait_for_render(board.display_manager.add_widget(keyboard), 5.0, "Keyboard widget")
     try:
         return keyboard.wait_for_input(timeout=300.0)
     finally:
@@ -6190,11 +6172,7 @@ def _run_centaur():
             leave_room_for_status_bar=False,
         )
     )
-    if promise:
-        try:
-            promise.result(timeout=10.0)
-        except Exception as e:
-            log.debug("Loading splash render wait failed (continuing): %s", e)
+    wait_for_render(promise, 10.0, "Loading splash")
 
     # Pause events and cleanup
     board.pauseEvents()
@@ -6313,11 +6291,7 @@ def _run_centaur_translate():
                 leave_room_for_status_bar=False,
             )
         )
-        if err:
-            try:
-                err.result(timeout=10.0)
-            except Exception as ex:
-                log.debug("Error splash render wait failed (continuing): %s", ex)
+        wait_for_render(err, 10.0, "Shim build failure splash")
         time.sleep(3)
         return False
 
@@ -6334,11 +6308,7 @@ def _run_centaur_translate():
             leave_room_for_status_bar=False,
         )
     )
-    if promise:
-        try:
-            promise.result(timeout=10.0)
-        except Exception as e:
-            log.debug("Loading splash render wait failed (continuing): %s", e)
+    wait_for_render(promise, 10.0, "Loading splash")
 
     # Release the serial board (centaur takes it) but keep the e-paper alive.
     board.pauseEvents()
