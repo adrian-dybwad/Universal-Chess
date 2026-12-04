@@ -62,6 +62,9 @@ ignore = [
     "COM812",  # missing-trailing-comma
     "ISC001",  # single-line-implicit-string-concatenation
 ]
+# The package's shared logger is the root logging.Logger returned by setup_logging();
+# naming it lets the logging rules (and BLE001's logged-traceback exemption) see it.
+logger-objects = ["universalchess.board.logging.log"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests legitimately use assert, fixtures, and looser typing/docstrings. The
