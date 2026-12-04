@@ -4,12 +4,28 @@ Manages Bluetooth RFCOMM server socket, client connections, and data routing.
 Encapsulates socket lifecycle with clean start/stop semantics.
 """
 
+import contextlib
 import threading
 import time
 from collections.abc import Callable
+from typing import Protocol
 
 from universalchess.board.logging import log
 from universalchess.i18n import t
+
+
+class _Closable(Protocol):
+    def close(self) -> None: ...
+
+
+def _close_socket(sock: _Closable, role: str) -> None:
+    """Close a Bluetooth socket; a link that already failed may fail to close."""
+    try:
+        sock.close()
+    except OSError as e:
+        log.warning("[RfcommServer] Closing the %s socket failed: %s", role, e)
+    else:
+        log.info("[RfcommServer] %s socket closed", role.capitalize())
 
 
 class RfcommServer:
@@ -124,7 +140,7 @@ class RfcommServer:
         try:
             import bluetooth
         except ImportError:
-            log.error("[RfcommServer] bluetooth module not available")
+            log.error("[RfcommServer] bluetooth module not available")  # noqa: TRY400 - an image without PyBluez, not a defect
             return
 
         try:
@@ -146,10 +162,9 @@ class RfcommServer:
         if psutil:
             for p in psutil.process_iter(attrs=["pid", "name"]):
                 if str(p.info["name"]) == "rfcomm":
-                    try:
+                    # The process may have exited, or belong to another user.
+                    with contextlib.suppress(psutil.Error):
                         p.kill()
-                    except Exception:  # noqa: BLE001, S110 # nosec B110 - best-effort cleanup of a stale process; failure is non-fatal
-                        pass
 
         time.sleep(0.3)
 
@@ -172,8 +187,9 @@ class RfcommServer:
             self._server_sock.settimeout(0.5)
             self._server_sock.listen(1)
             actual_port = self._server_sock.getsockname()[1]
-        except Exception as e:
-            log.error(f"[RfcommServer] Failed to create server socket: {e}")
+        except OSError as e:
+            # BluetoothError is an OSError: no adapter, or the channel is taken.
+            log.error("[RfcommServer] Failed to create server socket: %s", e)  # noqa: TRY400 - Bluetooth unavailable, not a defect
             return
 
         # Advertise service
@@ -188,8 +204,8 @@ class RfcommServer:
             log.info(
                 f"[RfcommServer] Service '{self._device_name}' advertised on channel {actual_port}"
             )
-        except Exception as e:
-            log.error(f"[RfcommServer] Failed to advertise service: {e}")
+        except OSError as e:
+            log.error("[RfcommServer] Failed to advertise service: %s", e)  # noqa: TRY400 - SDP unavailable, not a defect
 
         log.info("[RfcommServer] Initialization complete, accepting connections...")
 
@@ -208,8 +224,9 @@ class RfcommServer:
                 # Notify connection
                 try:
                     self._on_connected()
-                except Exception as e:
-                    log.error(f"[RfcommServer] Error in on_connected callback: {e}")
+                except Exception:
+                    # Callback boundary: the client is still served.
+                    log.exception("[RfcommServer] Error in on_connected callback")
 
                 # Start reader thread
                 self._reader_thread = threading.Thread(target=self._client_reader, daemon=True)
@@ -220,10 +237,13 @@ class RfcommServer:
                     time.sleep(0.5)
 
             except bluetooth.BluetoothError:
+                # The accept timeout, or the socket closed by stop().
                 time.sleep(0.1)
-            except Exception as e:
+            except Exception:
+                # Thread boundary: a defect serving one client must not stop the
+                # server accepting the next.
                 if self._running:
-                    log.error(f"[RfcommServer] Error accepting connection: {e}")
+                    log.exception("[RfcommServer] Error accepting connection")
                 time.sleep(0.1)
 
     def _client_reader(self):
@@ -253,17 +273,19 @@ class RfcommServer:
                     # Forward to callback
                     try:
                         self._on_data_received(bytes(data))
-                    except Exception as e:
-                        log.error(f"[RfcommServer] Error in on_data_received callback: {e}")
+                    except Exception:
+                        # Callback boundary: the client's next data is still read.
+                        log.exception("[RfcommServer] Error in on_data_received callback")
 
                 except bluetooth.BluetoothError as e:
+                    # The client went out of range or dropped the link.
                     if self._running:
-                        log.error(f"[RfcommServer] Bluetooth error: {e}")
-                    self._client_connected = False
+                        log.warning("[RfcommServer] Client link failed: %s", e)
                     break
-                except Exception as e:
+                except Exception:
+                    # Thread boundary: a defect reading ends this client's session.
                     if self._running:
-                        log.error(f"[RfcommServer] Error reading: {e}")
+                        log.exception("[RfcommServer] Error reading")
                     break
         finally:
             log.info("[RfcommServer] Client reader thread stopped")
@@ -274,8 +296,9 @@ class RfcommServer:
             if self._running:
                 try:
                     self._on_disconnected()
-                except Exception as e:
-                    log.error(f"[RfcommServer] Error in on_disconnected callback: {e}")
+                except Exception:
+                    # Callback boundary: the reader thread still ends cleanly.
+                    log.exception("[RfcommServer] Error in on_disconnected callback")
 
     def send(self, data: bytes) -> bool:
         """Send data to connected client.
@@ -287,15 +310,18 @@ class RfcommServer:
             True if sent successfully, False otherwise
 
         """
-        if not self._client_connected or self._client_sock is None:
+        # Read once: stop() drops the socket to None.
+        sock = self._client_sock
+        if not self._client_connected or sock is None:
             return False
 
         try:
-            self._client_sock.send(data)
-            return True
-        except Exception as e:
-            log.error(f"[RfcommServer] Error sending: {e}")
+            sock.send(data)
+        except OSError as e:
+            # BluetoothError is an OSError: the link dropped mid-send.
+            log.warning("[RfcommServer] Send failed: %s", e)
             return False
+        return True
 
     def stop(self):
         """Stop the RFCOMM server and close all sockets."""
@@ -303,22 +329,12 @@ class RfcommServer:
         self._running = False
         self._client_connected = False
 
-        # Close client socket
         if self._client_sock is not None:
-            try:
-                self._client_sock.close()
-                log.info("[RfcommServer] Client socket closed")
-            except Exception as e:
-                log.error(f"[RfcommServer] Error closing client socket: {e}")
+            _close_socket(self._client_sock, "client")
             self._client_sock = None
 
-        # Close server socket
         if self._server_sock is not None:
-            try:
-                self._server_sock.close()
-                log.info("[RfcommServer] Server socket closed")
-            except Exception as e:
-                log.error(f"[RfcommServer] Error closing server socket: {e}")
+            _close_socket(self._server_sock, "server")
             self._server_sock = None
 
         # Stop pairing manager
@@ -326,7 +342,8 @@ class RfcommServer:
             try:
                 self._rfcomm_manager.stop_pairing_thread()
                 log.info("[RfcommServer] Pairing manager stopped")
-            except Exception as e:
-                log.error(f"[RfcommServer] Error stopping pairing manager: {e}")
+            except Exception:
+                # Teardown boundary: the server is stopped either way.
+                log.exception("[RfcommServer] Error stopping pairing manager")
 
         log.info("[RfcommServer] Stopped")

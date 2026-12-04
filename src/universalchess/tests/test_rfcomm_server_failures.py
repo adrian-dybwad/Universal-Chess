@@ -19,6 +19,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from universalchess.managers.rfcomm_server import RfcommServer
+from universalchess.tests.log_records import records_carrying
 
 EVENT_WAIT_SECONDS = 5.0
 # How long a disconnection that should not be reported is given to appear.
@@ -176,6 +177,16 @@ def serve(monkeypatch):
 _real_sleep = time.sleep
 
 
+def _eventually(predicate) -> bool:
+    """Poll ``predicate``: a callback's failure is logged just after it signals the test."""
+    deadline = time.monotonic() + EVENT_WAIT_SECONDS
+    while not predicate():
+        if time.monotonic() > deadline:
+            return False
+        _real_sleep(ACCEPT_TIMEOUT_SECONDS)
+    return True
+
+
 def _short_sleep(seconds):
     """Keep the server's settle and poll waits short; the fake sockets need none."""
     _real_sleep(min(seconds, ACCEPT_TIMEOUT_SECONDS))
@@ -215,3 +226,106 @@ def test_stopping_the_server_does_not_report_a_disconnection(serve):
     server.stop()
 
     assert not session.disconnected.wait(DISCONNECT_SETTLE_SECONDS)
+
+
+def test_a_failing_data_callback_is_logged_and_the_next_data_still_delivered(serve, caplog):
+    """A data callback that raises is logged with its traceback for each block, and reading goes on.
+
+    Why: the reader logged one error line without the traceback. How the
+    regression manifests: the second block is not delivered, or a record
+    does not carry the exception.
+    """
+    error = CallbackDefectError("defect parsing app data")
+    _server, _client, session = serve([FIRST_DATA, SECOND_DATA, b""], data_error=error)
+
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    assert session.disconnected.wait(EVENT_WAIT_SECONDS)
+    assert session.data == [FIRST_DATA, SECOND_DATA]
+    assert len(records_carrying(caplog, error)) == len(session.data)
+
+
+@pytest.mark.parametrize("callback", ["connect_error", "disconnect_error"])
+def test_a_failing_connection_callback_is_logged_with_its_traceback(serve, caplog, callback):
+    """A connect or disconnect callback that raises is logged once with its traceback.
+
+    Why: both were one error line without the traceback. How the regression
+    manifests: the data is not delivered, the session does not end, or no
+    record carries the exception.
+    """
+    error = CallbackDefectError(f"defect in {callback}")
+    _server, _client, session = serve([FIRST_DATA, b""], **{callback: error})
+
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    assert session.disconnected.wait(EVENT_WAIT_SECONDS)
+    assert _eventually(lambda: records_carrying(caplog, error))
+    assert len(records_carrying(caplog, error)) == 1
+
+
+def test_a_client_link_that_fails_ends_the_session_with_a_warning(serve, caplog):
+    """A link that fails mid-read ends the session, logged as a warning.
+
+    Why: a phone that walks out of range is not a fault of the board, but it
+    was logged as an error. How the regression manifests: the session does
+    not end, or an error is logged.
+    """
+    _server, _client, session = serve([FIRST_DATA, BluetoothError("Connection reset by peer")])
+
+    assert session.disconnected.wait(EVENT_WAIT_SECONDS)
+    assert session.data == [FIRST_DATA]
+    assert any(
+        r.levelname == "WARNING" and "Connection reset by peer" in r.getMessage()
+        for r in caplog.records
+    )
+    assert [r for r in caplog.records if r.levelname == "ERROR"] == []
+
+
+def test_a_send_on_a_failed_link_reports_failure_with_a_warning(serve, caplog):
+    """A send the link refuses returns False and logs a warning.
+
+    Why: the caller already reports the failed send as an error, so the
+    server's own line is a warning. How the regression manifests: the OSError
+    escapes, send returns True, or an error is logged.
+    """
+    server, client, session = serve([FIRST_DATA])
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    client.send_error = BluetoothError("Transport endpoint is not connected")
+
+    assert server.send(SECOND_DATA) is False
+    assert any(r.levelname == "WARNING" for r in caplog.records)
+    assert [r for r in caplog.records if r.levelname == "ERROR"] == []
+
+
+def test_a_defect_sending_is_raised(serve):
+    """A send that fails with anything but a link failure raises.
+
+    Why: the handler caught every exception and reported a failed send, so a
+    defect (such as data of the wrong type) read like a dropped link. How the
+    regression manifests: send returns False instead of raising.
+    """
+    server, client, session = serve([FIRST_DATA])
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    client.send_error = TypeError("a bytes-like object is required")
+
+    with pytest.raises(TypeError):
+        server.send(SECOND_DATA)
+
+
+def test_a_client_socket_that_fails_to_close_still_stops_the_server(serve, caplog):
+    """A client socket whose close fails is a warning, and the server still stops.
+
+    Why: the close was logged as an error, though a link that already failed
+    routinely fails to close. How the regression manifests: stop raises, the
+    server is still running, or an error is logged.
+    """
+    server, client, session = serve([FIRST_DATA])
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    client.close_error = BluetoothError("Bad file descriptor")
+
+    server.stop()
+
+    assert server.connected is False
+    assert server.client_socket is None
+    assert any(
+        r.levelname == "WARNING" and "Bad file descriptor" in r.getMessage() for r in caplog.records
+    )
+    assert [r for r in caplog.records if r.levelname == "ERROR"] == []

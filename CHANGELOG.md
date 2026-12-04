@@ -3298,6 +3298,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     stderr, which the board's log does not keep. It is logged with its
     traceback.
 
+- **A classic Bluetooth app's dropped link was logged as an error, and a
+  defect handling its data as one line**: the RFCOMM server caught every
+  exception around its sockets and callbacks and logged one error line.
+  - A link that fails while reading, sending, or closing is a warning: a phone
+    out of range is not a fault of the board. `send` still reports the failure
+    to its caller, which logs it.
+  - A failing connect, data, or disconnect callback is logged with its
+    traceback, and the server goes on reading the client.
+  - A send that fails with anything but a link failure raises, where it was
+    reported as a dropped link.
+
 - **A game's failed database write was logged without its cause, and some left
   the session unusable**: the game manager caught every exception around each
   write and logged one line with no traceback.
