@@ -136,12 +136,12 @@ def configure_adapter_security():
                 stderr = result.stderr.strip() if result.stderr else "unknown error"
                 logger.error(f"btmgmt: {cmd_str} - {stderr or 'failed'}")
         except FileNotFoundError:
-            logger.error("btmgmt not found - skipping security configuration")
+            logger.warning("btmgmt not found - skipping security configuration")
             break
         except subprocess.TimeoutExpired:
-            logger.error(f"btmgmt command timed out: {' '.join(cmd)}")
-        except Exception as e:
-            logger.error(f"btmgmt error: {e}")
+            logger.warning("btmgmt command timed out: %s", " ".join(cmd))
+        except OSError as e:
+            logger.warning("btmgmt error: %s", e)
 
 
 class NoInputNoOutputAgent(dbus.service.Object):
@@ -417,11 +417,9 @@ class NordicRXCharacteristic(Characteristic):
             for byte_val in bytes_data:
                 self._handle_command(byte_val, bytes_data)
 
-        except Exception as e:
-            logger.error(f"Error in WriteValue: {e}")
-            import traceback
-
-            logger.info(traceback.format_exc())
+        except Exception:
+            # Callback boundary: BlueZ gets its reply and the simulator keeps serving.
+            logger.exception("Error in WriteValue")
 
     def _send_response(self, msg_type, payload):
         """Send a Pegasus protocol response.
@@ -725,7 +723,7 @@ def main():
         adapter_props.Set("org.bluez.Adapter1", "Alias", dbus.String(device_name))
         logger.info(f"Adapter Alias set to '{device_name}'")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Alias: {e}")
+        logger.warning("Could not set Alias: %s", e)
 
     # Ensure adapter is powered on
     try:
@@ -736,33 +734,33 @@ def main():
         else:
             logger.info("Adapter already powered on")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not check/set Powered: {e}")
+        logger.warning("Could not check/set Powered: %s", e)
 
     # Make adapter discoverable
     try:
         adapter_props.Set("org.bluez.Adapter1", "Discoverable", dbus.Boolean(True))
         logger.info("Adapter Discoverable set to True")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Discoverable: {e}")
+        logger.warning("Could not set Discoverable: %s", e)
 
     try:
         adapter_props.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
-        logger.error("Adapter DiscoverableTimeout set to 0 (infinite)")
+        logger.info("Adapter DiscoverableTimeout set to 0 (infinite)")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set DiscoverableTimeout: {e}")
+        logger.warning("Could not set DiscoverableTimeout: %s", e)
 
     # Disable pairing requirement - real Pegasus doesn't require pairing
     try:
         adapter_props.Set("org.bluez.Adapter1", "Pairable", dbus.Boolean(False))
         logger.info("Adapter Pairable set to False (no pairing required, like real board)")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Pairable: {e}")
+        logger.warning("Could not set Pairable: %s", e)
 
     try:
         adapter_props.Get("org.bluez.Adapter1", "Address")
         logger.info("Adapter MAC address acquired")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not get MAC address: {e}")
+        logger.warning("Could not get MAC address: %s", e)
 
     # Register a NoInputNoOutput agent
     agent = NoInputNoOutputAgent(bus)
@@ -779,13 +777,13 @@ def main():
         agent_manager.RegisterAgent(agent.AGENT_PATH, agent.CAPABILITY)
         logger.info(f"Agent registered with capability: {agent.CAPABILITY}")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not register agent: {e}")
+        logger.warning("Could not register agent: %s", e)
 
     try:
         agent_manager.RequestDefaultAgent(agent.AGENT_PATH)
         logger.info("Agent set as default")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set default agent: {e}")
+        logger.warning("Could not set default agent: %s", e)
 
     # Create and register GATT application
     app = Application(bus)
@@ -852,14 +850,7 @@ def main():
     logger.info(f"Service UUID: {NORDIC_SERVICE_UUID}")
     logger.info("")
 
-    try:
-        mainloop.run()
-    except Exception as e:
-        logger.error(f"Error: {e}")
-        import traceback
-
-        logger.info(traceback.format_exc())
-
+    mainloop.run()
     logger.info("Exiting")
 
 

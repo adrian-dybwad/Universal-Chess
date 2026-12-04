@@ -3319,6 +3319,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   with no traceback; it is logged with its traceback, and a defect in the main
   loop ends the simulator with that error instead of exiting as if stopped. A
   channel that cannot be bound no longer prints a traceback on stderr.
+  - The Pegasus simulator did the same with a missing or slow `btmgmt`, a
+    setting BlueZ refused and the discoverable-timeout success, which are
+    warnings and info now. A defect handling a BLE write is logged with its
+    traceback instead of one line and the traceback at info, and a defect in
+    the main loop ends the simulator with that error.
 
 - **An engine whose files could not be removed was reported uninstalled**: the
   uninstall logged the failed removal of the engine's binary or directory,

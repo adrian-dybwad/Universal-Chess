@@ -10,7 +10,6 @@ simulator imports them at load; the simulator itself is loaded from its file
 under a private name so the fakes never leak into another test.
 """
 
-import importlib.util
 import subprocess
 import sys
 import threading
@@ -20,10 +19,18 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
+from universalchess.tests.bluez_fakes import (
+    BlueZ,
+    DBusError,
+    MainLoop,
+    SimulatorDefectError,
+    dbus_modules,
+    load_simulator,
+    records_at,
+)
 from universalchess.tests.log_records import records_carrying
 
 SIMULATOR_PATH = Path(__file__).resolve().parents[1] / "simulators" / "millennium.py"
-ADAPTER_PATH = "/org/bluez/hci0"
 RFCOMM_CHANNEL = 1
 EVENT_WAIT_SECONDS = 5.0
 ACCEPT_TIMEOUT_SECONDS = 0.05
@@ -35,10 +42,6 @@ VERSION_REQUEST = b"V\x00"
 VERSION_TEXT = "v3130"
 
 
-class DBusError(Exception):
-    """dbus-python's ``DBusException``, for a refused D-Bus call."""
-
-
 class BluetoothError(OSError):
     """PyBluez's error for a failed Bluetooth socket call."""
 
@@ -48,51 +51,6 @@ class AcceptTimeoutError(BluetoothError):
 
     def __init__(self):
         super().__init__("timed out")
-
-
-class SimulatorDefectError(Exception):
-    """A defect in code the simulator runs."""
-
-
-def _passthrough_decorator(*_args, **_kwargs):
-    return lambda function: function
-
-
-class _DBusObject:
-    def __init__(self, *_args, **_kwargs):
-        pass
-
-
-class _BlueZ:
-    """The adapter, agent manager and object manager, refusing calls while ``refusal`` is set."""
-
-    def __init__(self):
-        self.refusal: DBusError | None = None
-        self.GetManagedObjects = lambda: {ADAPTER_PATH: {"org.bluez.GattManager1": {}}}
-        self.Set = self._call
-        self.Get = self._call
-        self.RegisterAgent = self._call
-        self.RequestDefaultAgent = self._call
-        self.UnregisterAgent = self._call
-
-    def _call(self, *_args):
-        if self.refusal is not None:
-            raise self.refusal
-        return True
-
-
-class _MainLoop:
-    """GLib main loop whose ``run`` returns at once, or raises ``error`` when set."""
-
-    def __init__(self):
-        self.error: BaseException | None = None
-
-    def run(self):
-        if self.error is not None:
-            raise self.error
-
-    def quit(self):
-        pass
 
 
 class _ClientSocket:
@@ -165,8 +123,8 @@ class _Fakes:
     """Stand-ins for the libraries the simulator talks to, and the loaded simulator."""
 
     def __init__(self):
-        self.bluez = _BlueZ()
-        self.mainloop = _MainLoop()
+        self.bluez = BlueZ()
+        self.mainloop = MainLoop()
         self.server_socket = _ServerSocket()
         self.advertise_error: BaseException | None = None
         self.simulator: ModuleType | None = None
@@ -176,29 +134,6 @@ class _Fakes:
             raise self.advertise_error
 
     def modules(self) -> dict[str, ModuleType]:
-        dbus = ModuleType("dbus")
-        dbus.SystemBus = lambda: SimpleNamespace(get_object=lambda *_args: self.bluez)
-        dbus.Interface = lambda obj, _interface: obj
-        for name in ("String", "Boolean", "UInt32", "Int16", "Byte", "ObjectPath"):
-            setattr(dbus, name, lambda value: value)
-        dbus.Array = lambda values, **_kwargs: list(values)
-        dbus.exceptions = SimpleNamespace(DBusException=DBusError)
-        service = ModuleType("dbus.service")
-        service.Object = _DBusObject
-        service.method = _passthrough_decorator
-        service.signal = _passthrough_decorator
-        dbus.service = service
-        mainloop = ModuleType("dbus.mainloop")
-        glib = ModuleType("dbus.mainloop.glib")
-        glib.DBusGMainLoop = lambda **_kwargs: None
-        mainloop.glib = glib
-        dbus.mainloop = mainloop
-
-        repository = ModuleType("gi.repository")
-        repository.GLib = SimpleNamespace(MainLoop=lambda: self.mainloop)
-        gi = ModuleType("gi")
-        gi.repository = repository
-
         bluetooth = ModuleType("bluetooth")
         bluetooth.BluetoothSocket = lambda _protocol: self.server_socket
         bluetooth.BluetoothError = BluetoothError
@@ -211,13 +146,7 @@ class _Fakes:
         psutil.process_iter = lambda **_kwargs: []
         psutil.Error = Exception
 
-        return {
-            "dbus": dbus,
-            "dbus.service": service,
-            "dbus.mainloop": mainloop,
-            "dbus.mainloop.glib": glib,
-            "gi": gi,
-            "gi.repository": repository,
+        return dbus_modules(self.bluez, self.mainloop) | {
             "bluetooth": bluetooth,
             "psutil": psutil,
         }
@@ -226,17 +155,7 @@ class _Fakes:
 @pytest.fixture
 def fakes(monkeypatch):
     built = _Fakes()
-    for name, module in built.modules().items():
-        monkeypatch.setitem(sys.modules, name, module)
-    spec = importlib.util.spec_from_file_location("millennium_simulator", SIMULATOR_PATH)
-    simulator = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(simulator)
-    monkeypatch.setattr(
-        simulator,
-        "signal",
-        SimpleNamespace(signal=lambda *_args: None, SIGINT=2, SIGTERM=15),
-    )
-    built.simulator = simulator
+    built.simulator = load_simulator(monkeypatch, SIMULATOR_PATH, built.modules())
     return built
 
 
@@ -252,10 +171,6 @@ def _eventually(condition):
     while not condition():
         assert time.monotonic() < deadline, "condition not met in time"
         time.sleep(0.01)
-
-
-def _records_at(caplog, level):
-    return [r for r in caplog.records if r.levelname == level]
 
 
 def _with_checksum(text):
@@ -303,8 +218,8 @@ def test_a_btmgmt_that_cannot_run_is_a_warning(fakes, monkeypatch, caplog, error
 
     fakes.simulator.configure_adapter_security()
 
-    assert len(_records_at(caplog, "WARNING")) == warning_count
-    assert _records_at(caplog, "ERROR") == []
+    assert len(records_at(caplog, "WARNING")) == warning_count
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_an_rfcomm_server_that_cannot_bind_reports_failure_without_a_traceback(
@@ -321,7 +236,7 @@ def test_an_rfcomm_server_that_cannot_bind_reports_failure_without_a_traceback(
 
     assert server.start() is False
 
-    errors = _records_at(caplog, "ERROR")
+    errors = records_at(caplog, "ERROR")
     assert len(errors) == 1
     assert str(error) in errors[0].getMessage()
     assert "Traceback" not in capsys.readouterr().err
@@ -338,10 +253,10 @@ def test_an_rfcomm_service_that_cannot_be_advertised_is_a_warning(fakes, server,
 
     assert server.start() is True
 
-    warnings = _records_at(caplog, "WARNING")
+    warnings = records_at(caplog, "WARNING")
     assert len(warnings) == 1
     assert str(error) in warnings[0].getMessage()
-    assert _records_at(caplog, "ERROR") == []
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_a_client_answered_successfully_logs_no_error(fakes, server, caplog):
@@ -355,7 +270,7 @@ def test_a_client_answered_successfully_logs_no_error(fakes, server, caplog):
     _serve(fakes, server, client)
 
     assert client.sent == [_with_checksum(VERSION_TEXT)]
-    assert _records_at(caplog, "ERROR") == []
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_a_client_whose_link_fails_is_a_warning(fakes, server, caplog):
@@ -369,10 +284,10 @@ def test_a_client_whose_link_fails_is_a_warning(fakes, server, caplog):
 
     _serve(fakes, server, client)
 
-    warnings = _records_at(caplog, "WARNING")
+    warnings = records_at(caplog, "WARNING")
     assert len(warnings) == 1
     assert str(error) in warnings[0].getMessage()
-    assert _records_at(caplog, "ERROR") == []
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_a_defect_serving_a_client_is_logged_with_its_traceback(fakes, server, caplog):
@@ -403,10 +318,10 @@ def test_a_failed_accept_is_a_warning_and_the_server_goes_on(fakes, server, capl
     _serve(fakes, server, client)
 
     assert client.sent == [_with_checksum(VERSION_TEXT)]
-    warnings = _records_at(caplog, "WARNING")
+    warnings = records_at(caplog, "WARNING")
     assert len(warnings) == 1
     assert str(error) in warnings[0].getMessage()
-    assert _records_at(caplog, "ERROR") == []
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_a_defect_accepting_is_logged_with_its_traceback_and_the_server_goes_on(
@@ -482,8 +397,8 @@ def test_adapter_settings_bluez_refuses_are_warnings(
 
     _run_main(fakes, monkeypatch)
 
-    assert len(_records_at(caplog, "WARNING")) == warning_count
-    assert _records_at(caplog, "ERROR") == []
+    assert len(records_at(caplog, "WARNING")) == warning_count
+    assert records_at(caplog, "ERROR") == []
 
 
 def test_a_defect_in_the_main_loop_is_raised(fakes, monkeypatch):
