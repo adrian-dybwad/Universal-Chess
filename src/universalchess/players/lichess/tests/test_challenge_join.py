@@ -28,6 +28,7 @@ from universalchess.players.lichess import (
     LichessPlayer,
     LichessPlayerConfig,
 )
+from universalchess.tests.lichess_errors import lichess_refusal
 
 CHALLENGE_ID = "ch-1"
 OTHER_GAME_ID = "another-game"
@@ -148,7 +149,7 @@ def test_a_refused_accept_reports_an_error_instead_of_starting_a_stream():
     game for, and the board silently becomes a local game.
     """
     player = _player("in")
-    player._client.challenges.accept.side_effect = RuntimeError("HTTP 404")
+    player._client.challenges.accept.side_effect = lichess_refusal(404, "Not Found")
 
     assert player._start_challenge() is False
 

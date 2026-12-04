@@ -20,6 +20,7 @@ from universalchess.players.lichess.lobby import (
     show_lichess_waiting_splash,
 )
 from universalchess.players.lichess.match import LichessSeek
+from universalchess.tests.lichess_errors import lichess_refusal
 
 
 def _seek(**overrides):
@@ -284,7 +285,7 @@ def test_on_new_game_resigns_when_abort_is_not_allowed():
     player = LichessPlayer()
     player._game_id = "game-1"
     player._client = MagicMock()
-    player._client.board.abort_game.side_effect = Exception("too late to abort")
+    player._client.board.abort_game.side_effect = lichess_refusal(400, "Bad Request")
 
     player.on_new_game()
 

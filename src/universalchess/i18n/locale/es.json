@@ -272,7 +272,6 @@
   "lichess.status.accepting_challenge": "Aceptando el desafío...",
   "lichess.error.no_token_configured": "Sin token de API configurado",
   "lichess.error.berserk_missing": "berserk no instalado",
-  "lichess.error.api_client": "Error del cliente API",
   "lichess.error.token_invalid": "Token de API no válido",
   "lichess.error.seek_failed": "Búsqueda fallida",
   "lichess.error.challenge_failed": "Desafío fallido",

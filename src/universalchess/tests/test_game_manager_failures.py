@@ -26,6 +26,7 @@ from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import get_chess_game, reset_chess_game
 from universalchess.state.time_control import TimeControl
+from universalchess.tests.log_records import records_carrying
 from universalchess.utils.led import LedCallbacks
 
 START_OCCUPANCY = bytearray([1] * 16 + [0] * 32 + [1] * 16)
@@ -127,10 +128,6 @@ def gm(board_stubbed, clock_service):  # noqa: ARG001 - board_stubbed patches th
     manager.unsubscribe_game()
 
 
-def _records_carrying(caplog, error):
-    return [r for r in caplog.records if r.exc_info and r.exc_info[1] is error]
-
-
 def _play(manager, *moves):
     for uci in moves:
         assert manager.submit_web_move(uci), uci
@@ -154,7 +151,7 @@ def test_a_failing_move_save_is_logged_rolled_back_and_the_move_still_reported(
 
     _play(gm, "e2e4")
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert session.rollbacks == 1
     assert reported == ["e2e4"]
     assert gm.game_db_id == -1
@@ -178,8 +175,8 @@ def test_a_failing_rollback_is_logged_beside_the_save_failure(gm, monkeypatch, c
 
     _play(gm, "e2e4")
 
-    assert len(_records_carrying(caplog, save_error)) == 1
-    assert len(_records_carrying(caplog, rollback_error)) == 1
+    assert len(records_carrying(caplog, save_error)) == 1
+    assert len(records_carrying(caplog, rollback_error)) == 1
     assert reported == ["e2e4"]
 
 
@@ -202,7 +199,7 @@ def test_a_failing_move_callback_is_logged_and_the_game_still_ends(gm, caplog):
 
     _play(gm, *FOOLS_MATE)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert get_chess_game().is_game_over
     assert gm.cached_result == "0-1"
 
@@ -222,7 +219,7 @@ def test_a_failing_result_save_is_logged_and_the_game_still_ends(gm, monkeypatch
 
     gm.handle_resign(chess.WHITE)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert session.rollbacks == 1
     assert gm.cached_result == "0-1"
     assert get_chess_game().is_game_over
@@ -243,7 +240,7 @@ def test_a_failing_takeback_save_is_logged_and_the_move_still_taken_back(gm, mon
 
     assert gm.takeback_to_ply(1) == 1
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert session.rollbacks == 1
     assert [m.uci() for m in gm.chess_board.move_stack] == ["e2e4"]
 
@@ -265,7 +262,7 @@ def test_a_failing_abandon_is_logged_rolled_back_and_keeps_the_game(gm, monkeypa
 
     assert gm.abandon_current_game() is False
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert session.rollbacks == 1
     assert gm.game_db_id == SAVED_GAME_ID
 
@@ -297,7 +294,7 @@ def test_a_failing_live_clock_save_is_logged_and_retried_on_the_next_tick(
     gm.persist_live_clocks()
 
     assert len(attempts) == 2
-    assert len(_records_carrying(caplog, defect)) == 2
+    assert len(records_carrying(caplog, defect)) == 2
     assert session.rollbacks == 2
 
 
@@ -316,7 +313,7 @@ def test_a_failing_session_callback_is_logged_and_the_session_still_changes(gm, 
 
     gm.set_remote_app_session(active)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert gm.is_remote_app_session is active
 
 
@@ -358,7 +355,7 @@ def test_a_failing_web_piece_event_listener_is_logged_and_gets_the_next_event(gm
     _play(gm, "e2e4")
 
     assert len(received) == 2
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_a_failing_setup_display_handler_is_logged(gm, caplog):
@@ -372,7 +369,7 @@ def test_a_failing_setup_display_handler_is_logged(gm, caplog):
 
     gm.update_setup_display(active=True, fen=chess.STARTING_BOARD_FEN)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 class _BrokenClockService(ChessClockService):

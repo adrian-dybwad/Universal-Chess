@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
+from typing import TYPE_CHECKING, Any
 
 import chess
 
@@ -22,6 +23,13 @@ from universalchess.board.logging import log
 from universalchess.i18n import t
 
 from ..base import Player, PlayerConfig, PlayerState, PlayerType
+from .api_errors import lichess_api_errors
+
+if TYPE_CHECKING:
+    from .http_session import LichessConnection
+
+# Pause between attempts to post a move, so a brief network drop can recover.
+MOVE_RETRY_DELAY_SECONDS = 0.5
 
 
 class LichessGameMode(Enum):
@@ -247,15 +255,24 @@ class LichessPlayer(Player):
     - Piece events validate execution and submit
     """
 
-    def __init__(self, config: LichessPlayerConfig | None = None):
+    def __init__(
+        self,
+        config: LichessPlayerConfig | None = None,
+        *,
+        connect: Callable[[str, str], "LichessConnection"] | None = None,
+    ):
         """Initialize the Lichess player.
 
         Args:
             config: Lichess configuration. If None, uses defaults.
+            connect: Builds the connection ``start()`` uses from the account's
+                token and host id. None uses ``create_lichess_connection``,
+                imported at ``start()`` because berserk is optional.
 
         """
         super().__init__(config or LichessPlayerConfig())
         self._lichess_config: LichessPlayerConfig = self._config
+        self._connect = connect
 
         # Lichess API client (berserk) and the connection that owns its session,
         # kept so stop() can abort streams berserk holds out of reach.
@@ -322,7 +339,7 @@ class LichessPlayer(Player):
 
         # Callbacks for game events
         self._on_game_connected: Callable | None = None
-        self._clock_callback: Callable[..., None] | None = None
+        self._clock_callback: Callable[[int, int, str], None] | None = None
         self._game_info_callback: Callable[[str, str, str, str], None] | None = None
         self._game_over_callback: Callable[[str, str, str | None], None] | None = None
         self._takeback_offer_callback: Callable[[Callable, Callable], None] | None = None
@@ -379,8 +396,8 @@ class LichessPlayer(Player):
         """Set callback for when game is connected and ready."""
         self._on_game_connected = callback
 
-    def set_clock_callback(self, callback: Callable[..., None]) -> None:
-        """Set callback for remaining (and optional ticking side) in seconds."""
+    def set_clock_callback(self, callback: Callable[[int, int, str], None]) -> None:
+        """Set callback for remaining seconds (white, black) and the ticking side."""
         self._clock_callback = callback
 
     def set_game_info_callback(self, callback: Callable[[str, str, str, str], None]) -> None:
@@ -390,7 +407,7 @@ class LichessPlayer(Player):
     def bind_remote_session(
         self,
         *,
-        clock_callback: Callable[..., None] | None = None,
+        clock_callback: Callable[[int, int, str], None] | None = None,
         game_info_callback: Callable[[str, str, str, str], None] | None = None,
         time_control_callback=None,
     ) -> None:
@@ -548,44 +565,42 @@ class LichessPlayer(Player):
 
         # Initialize berserk client
         try:
-            from .match import create_lichess_connection
+            connect = self._connect
+            if connect is None:
+                from .match import create_lichess_connection as connect
 
             # Published from a local: stop() runs on the key thread and clears
             # both attributes, so reading self._connection back here could find
             # the None it just wrote and fail the start as an API error rather
             # than the cancel it is.
-            connection = create_lichess_connection(self._token, host_id=self._host_id)
-            self._connection = connection
-            self._client = connection.client
+            connection = connect(self._token, self._host_id)
         except ImportError:
-            log.error("[LichessPlayer] berserk library not installed")
+            log.error("[LichessPlayer] berserk library not installed")  # noqa: TRY400 - an optional package is missing, not a defect
             self._set_state(PlayerState.ERROR, t("lichess.error.berserk_missing"))
             return False
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to create berserk client: {e}")
-            self._set_state(PlayerState.ERROR, t("lichess.error.api_client"))
-            return False
+        self._connection = connection
+        self._client = client = connection.client
 
         # BACK can run on the key thread while this start() is still on the
         # main thread. If stop() already ran, do not authenticate or post a seek.
-        if self._abandon_start() or self._client is None:
+        if self._abandon_start():
             return False
 
         # Authenticate and get user info
         self._report_status("Authenticating...")
         try:
-            user_info = self._client.account.get()
-            self._username = user_info.get("username", "")
-            # Update config name to use Lichess username
-            self._config.name = self._username or "Lichess"
-            log.info(f"[LichessPlayer] Authenticated as: {self._username}")
-        except Exception as e:
+            user_info = client.account.get()
+        except lichess_api_errors() as e:
             if self._should_stop.is_set():
                 self._close_http_session()
                 return False
-            log.error(f"[LichessPlayer] Authentication failed: {e}")
+            log.error(f"[LichessPlayer] Authentication failed: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
             self._set_state(PlayerState.ERROR, t("lichess.error.token_invalid"))
             return False
+        self._username = user_info.get("username", "")
+        # Update config name to use Lichess username
+        self._config.name = self._username or "Lichess"
+        log.info(f"[LichessPlayer] Authenticated as: {self._username}")
 
         if self._abandon_start():
             return False
@@ -753,13 +768,16 @@ class LichessPlayer(Player):
             log.debug("[LichessPlayer] Takeback - no pending move to clear")
 
     def _send_move_to_server(self, move: chess.Move) -> None:
-        """Send a move to the Lichess server.
+        """Send a move to the Lichess server, retrying while Lichess cannot take it.
+
+        Only a Lichess or network failure is retried; a defect raises at once.
 
         Args:
             move: The move to send.
 
         """
-        if self._state != PlayerState.READY:
+        client = self._client
+        if self._state != PlayerState.READY or client is None:
             log.warning(f"[LichessPlayer] Cannot send move - state is {self._state}")
             return
 
@@ -768,13 +786,14 @@ class LichessPlayer(Player):
         retries = 3
         for attempt in range(retries):
             try:
-                self._client.board.make_move(self._game_id, move_uci)
-                log.debug("[LichessPlayer] Move sent successfully")
-                return
-            except Exception as e:
+                client.board.make_move(self._game_id, move_uci)
+            except lichess_api_errors() as e:
                 log.warning(f"[LichessPlayer] Move attempt {attempt + 1} failed: {e}")
                 if attempt < retries - 1:
-                    time.sleep(0.5)
+                    time.sleep(MOVE_RETRY_DELAY_SECONDS)
+            else:
+                log.debug("[LichessPlayer] Move sent successfully")
+                return
 
         log.error(f"[LichessPlayer] Failed to send move after {retries} attempts")
 
@@ -797,117 +816,106 @@ class LichessPlayer(Player):
         Correspondence is untimed; abort or resign would end a game the
         Human expects to resume from Ongoing Games.
         """
-        if not self._game_id or not self._client:
+        client = self._client
+        game_id = self._game_id
+        if not game_id or client is None:
             return
         if self.is_correspondence:
             log.info(
-                f"[LichessPlayer] Leaving correspondence game {self._game_id} "
-                "without abort or resign"
+                f"[LichessPlayer] Leaving correspondence game {game_id} without abort or resign"
             )
             return
         try:
-            self._client.board.abort_game(self._game_id)
+            client.board.abort_game(game_id)
+        except lichess_api_errors() as abort_error:
+            log.info(f"[LichessPlayer] Abort not available ({abort_error}); resigning")
+        else:
             log.info("[LichessPlayer] Aborted remote game")
             return
-        except Exception as abort_error:
-            log.info(f"[LichessPlayer] Abort not available ({abort_error}); resigning")
         try:
-            self._client.board.resign_game(self._game_id)
-            log.info("[LichessPlayer] Resigned remote game")
-        except Exception as e:
+            client.board.resign_game(game_id)
+        except lichess_api_errors() as e:
             log.warning(f"[LichessPlayer] Could not leave remote game: {e}")
+        else:
+            log.info("[LichessPlayer] Resigned remote game")
 
     @property
     def is_correspondence(self) -> bool:
         """True after the Board API named this game correspondence."""
         return self._speed == "correspondence"
 
+    def _request_game_action(self, action: str, request: Callable[[Any, str], object]) -> bool:
+        """Send one Board API request about the current game; False when it was not sent.
+
+        Lichess or the network failing is a warning: the request is the
+        Human's, and the game goes on whether or not Lichess takes it. A defect
+        raises. The client and game id are read once, because stop() on the
+        key thread can clear them between a check and the call.
+
+        Args:
+            action: What is asked, for the log (e.g. "resign").
+            request: Called with berserk's ``board`` API and the game id.
+
+        """
+        client = self._client
+        game_id = self._game_id
+        if not game_id or client is None:
+            log.warning(f"[LichessPlayer] Cannot {action} - no active game")
+            return False
+        log.info(f"[LichessPlayer] Sending {action}")
+        try:
+            request(client.board, game_id)
+        except lichess_api_errors() as e:
+            log.warning(f"[LichessPlayer] Failed to {action}: {e}")
+            return False
+        return True
+
     def on_resign(self, color: chess.Color) -> None:
         """Resign the current game."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot resign - no active game")
-            return
-
         if self._state != PlayerState.READY:
             log.info(f"[LichessPlayer] Cannot resign - state is {self._state}")
             return
-
-        log.info("[LichessPlayer] Resigning game")
-        try:
-            self._client.board.resign_game(self._game_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to resign: {e}")
+        self._request_game_action("resign", lambda board, game_id: board.resign_game(game_id))
 
     def on_draw_offer(self) -> None:
         """Offer a draw to the opponent."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot offer draw - no active game")
-            return
-
-        log.info("[LichessPlayer] Offering draw")
-        try:
-            self._client.board.offer_draw(self._game_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to offer draw: {e}")
+        self._request_game_action("draw offer", lambda board, game_id: board.offer_draw(game_id))
 
     def accept_draw(self) -> None:
-        """Accept a draw offer from opponent."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot accept draw - no active game")
-            return
+        """Accept a draw offer from opponent.
 
-        log.info("[LichessPlayer] Accepting draw")
-        try:
-            # In Lichess API, offering draw while opponent has offered = accept
-            self._client.board.offer_draw(self._game_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to accept draw: {e}")
+        In the Lichess API, offering a draw while the opponent has offered one accepts it.
+        """
+        self._request_game_action("draw accept", lambda board, game_id: board.offer_draw(game_id))
 
     def decline_draw(self) -> None:
         """Decline a draw offer from opponent."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot decline draw - no active game")
-            return
-
-        log.info("[LichessPlayer] Declining draw")
-        try:
-            self._client.board.decline_draw(self._game_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to decline draw: {e}")
+        self._request_game_action(
+            "draw decline", lambda board, game_id: board.decline_draw(game_id)
+        )
 
     def accept_takeback(self) -> None:
         """Accept a takeback offer from opponent."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot accept takeback - no active game")
-            return
-
-        log.info("[LichessPlayer] Accepting takeback")
-        try:
-            # Accept takeback via Lichess API
-            self._client.board.handle_takeback_offer(self._game_id, accept=True)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to accept takeback: {e}")
+        self._request_game_action(
+            "takeback accept",
+            lambda board, game_id: board.handle_takeback_offer(game_id, accept=True),
+        )
 
     def decline_takeback(self) -> None:
-        """Decline a takeback offer from opponent."""
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot decline takeback - no active game")
-            return
-
-        log.info("[LichessPlayer] Declining takeback")
-        try:
-            self._client.board.handle_takeback_offer(self._game_id, accept=False)
-            # Send a polite message
-            try:
-                self._client.board.post_message(
-                    self._game_id,
+        """Decline a takeback offer from opponent, with a chat line saying why."""
+        declined = self._request_game_action(
+            "takeback decline",
+            lambda board, game_id: board.handle_takeback_offer(game_id, accept=False),
+        )
+        if declined:
+            self._request_game_action(
+                "takeback apology",
+                lambda board, game_id: board.post_message(
+                    game_id,
                     "Sorry, this external board doesn't handle takebacks well",
                     spectator=False,
-                )
-            except Exception:  # noqa: S110 # nosec B110 - the courtesy chat message is best-effort; failing to send it must not abort declining the takeback
-                pass  # Message is optional
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to decline takeback: {e}")
+                ),
+            )
 
     @property
     def player_is_white(self) -> bool | None:
@@ -924,15 +932,7 @@ class LichessPlayer(Player):
         Does not require READY: the stream can accept while the started splash
         is still up, and READY is set only after ``on_game_connected`` returns.
         """
-        if not self._game_id or not self._client:
-            log.warning("[LichessPlayer] Cannot abort - no active game")
-            return
-
-        log.info("[LichessPlayer] Aborting game")
-        try:
-            self._client.board.abort_game(self._game_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Failed to abort: {e}")
+        self._request_game_action("abort", lambda board, game_id: board.abort_game(game_id))
 
     def abort_remote_game(self) -> None:
         """In-game abort menu: abort only, no resign fallback."""
@@ -1032,11 +1032,12 @@ class LichessPlayer(Player):
         onto the board before the seek POST had even returned.
         """
         self._preexisting_game_ids = set()
-        if not self._client:
+        client = self._client
+        if client is None:
             return
         try:
-            ongoing = self._client.games.get_ongoing(30)
-        except Exception as e:
+            ongoing = client.games.get_ongoing(30)
+        except lichess_api_errors() as e:
             log.warning(f"[LichessPlayer] Could not snapshot ongoing games: {e}")
             return
         ids = {ongoing_game_id(game) for game in (ongoing or [])}
@@ -1072,11 +1073,12 @@ class LichessPlayer(Player):
 
     def _try_attach_ongoing_game(self) -> bool:
         """Attach the first nowPlaying game, if any."""
-        if self._game_id or not self._client:
+        client = self._client
+        if self._game_id or client is None:
             return bool(self._game_id)
         try:
-            ongoing = self._client.games.get_ongoing(30)
-        except Exception as e:
+            ongoing = client.games.get_ongoing(30)
+        except lichess_api_errors() as e:
             log.warning(f"[LichessPlayer] Error checking ongoing games: {e}")
             return False
         for game in ongoing or []:
@@ -1088,10 +1090,14 @@ class LichessPlayer(Player):
 
     def _match_poll_thread(self):
         """Poll ongoing games until attached. Does not wait for seek()."""
-        while not self._should_stop.is_set() and not self._game_id:
-            if self._try_attach_ongoing_game():
-                return
-            time.sleep(0.5)
+        try:
+            while not self._should_stop.is_set() and not self._game_id:
+                if self._try_attach_ongoing_game():
+                    return
+                time.sleep(0.5)
+        except Exception:
+            # Thread entry point: a defect would otherwise reach only stderr.
+            log.exception("[LichessPlayer] Ongoing-game poll failed")
 
     def _event_stream_thread(self):
         """Board incoming-event stream: gameStart and challenges.
@@ -1100,24 +1106,36 @@ class LichessPlayer(Player):
         this loop can still attach a seek-take (``gameStart``) while the dialog
         is up.
         """
-        if not self._client:
+        client = self._client
+        if client is None:
             return
         try:
-            for event in self._client.board.stream_incoming_events():
+            for event in client.board.stream_incoming_events():
                 if self._should_stop.is_set() or self._game_id:
                     break
                 if (event or {}).get("type") == "challenge":
                     threading.Thread(
-                        target=self._handle_incoming_event,
+                        target=self._offer_challenge_event,
                         args=(event,),
                         name="lichess-challenge-offer",
                         daemon=True,
                     ).start()
                     continue
                 self._handle_incoming_event(event)
-        except Exception as e:
+        except lichess_api_errors() as e:
             if not self._should_stop.is_set() and not self._game_id:
                 log.warning(f"[LichessPlayer] Event stream ended: {e}")
+        except Exception:
+            # Thread entry point: a defect would otherwise reach only stderr.
+            log.exception("[LichessPlayer] Event stream failed")
+
+    def _offer_challenge_event(self, event: dict) -> None:
+        """Entry point of the worker that holds one challenge prompt open."""
+        try:
+            self._handle_incoming_event(event)
+        except Exception:
+            # Thread entry point: a defect would otherwise reach only stderr.
+            log.exception("[LichessPlayer] Challenge prompt failed")
 
     def _handle_incoming_event(self, event: dict) -> None:
         """React to one Board API event. Safe to call from tests."""
@@ -1171,25 +1189,27 @@ class LichessPlayer(Player):
 
     def _accept_incoming_challenge(self, challenge_id: str) -> None:
         """POST accept, or decline if a seek-take already attached a game."""
-        if not challenge_id or not self._client:
+        client = self._client
+        if not challenge_id or client is None:
             return
         if self._game_id or self._should_stop.is_set():
             self._decline_incoming_challenge(challenge_id)
             return
         log.info(f"[LichessPlayer] Accepting incoming challenge: {challenge_id}")
         try:
-            self._client.challenges.accept(challenge_id)
-        except Exception as e:
+            client.challenges.accept(challenge_id)
+        except lichess_api_errors() as e:
             log.warning(f"[LichessPlayer] Could not accept challenge: {e}")
 
     def _decline_incoming_challenge(self, challenge_id: str) -> None:
         """POST decline so the web opponent is not left waiting."""
-        if not challenge_id or not self._client:
+        client = self._client
+        if not challenge_id or client is None:
             return
         log.info(f"[LichessPlayer] Declining incoming challenge: {challenge_id}")
         try:
-            self._client.challenges.decline(challenge_id)
-        except Exception as e:
+            client.challenges.decline(challenge_id)
+        except lichess_api_errors() as e:
             log.warning(f"[LichessPlayer] Could not decline challenge: {e}")
 
     def _challenge_is_incoming(self, challenge: dict) -> bool:
@@ -1207,54 +1227,71 @@ class LichessPlayer(Player):
         stream missed gameStart. The match poller is already looking while
         this call blocks.
         """
-        if self._should_stop.is_set() or self._client is None:
+        connection = self._connection
+        if self._should_stop.is_set() or connection is None:
             return
         try:
-            rated = self._lichess_config.rated
-            # 'random' is a colour Lichess accepts in its own right. Passing None
-            # for it instead dropped the field from the form entirely (requests
-            # omits None values), so the seek said nothing about colour and relied
-            # on the server's default for an absent parameter.
-            color = self._lichess_config.color_preference.lower() or "random"
-            rating_range = self._lichess_config.rating_range or self._account_range
-            days = int(self._lichess_config.days or 0)
-            if days:
-                from .match import LichessSeek, board_seek_form, lichess_base_url
-
-                session = self._connection.session if self._connection is not None else None
-                if session is None:
-                    raise RuntimeError("No Lichess session for correspondence seek")
-                session.post(
-                    f"{lichess_base_url(self._host_id)}/api/board/seek",
-                    data=board_seek_form(
-                        LichessSeek(
-                            time_minutes=0,
-                            increment_seconds=0,
-                            color=color,
-                            rated=rated,
-                            rating_range=rating_range or "",
-                            account_id=self._lichess_config.account_id or "",
-                            host_id=self._host_id or "",
-                            days=days,
-                        )
-                    ),
-                )
-            else:
-                self._client.board.seek(
-                    int(self._lichess_config.time_minutes),
-                    int(self._lichess_config.increment_seconds),
-                    rated,
-                    color=color,
-                    rating_range=rating_range,
-                )
-
+            self._post_seek(connection)
             if not self._should_stop.is_set() and not self._game_id:
                 self._try_attach_ongoing_game()
-
-        except Exception as e:
-            if not self._should_stop.is_set() and not self._game_id:
-                log.error(f"[LichessPlayer] Seek failed: {e}")
+        except lichess_api_errors() as e:
+            if self._seek_still_wanted():
+                log.error(f"[LichessPlayer] Seek failed: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
                 self._set_state(PlayerState.ERROR, t("lichess.error.seek_failed"))
+        except Exception:
+            # Thread entry point: a defect would otherwise reach only stderr,
+            # and the board would wait on "Finding opponent..." for nothing.
+            log.exception("[LichessPlayer] Seek failed")
+            if self._seek_still_wanted():
+                self._set_state(PlayerState.ERROR, t("lichess.error.seek_failed"))
+
+    def _seek_still_wanted(self) -> bool:
+        """Report whether no game is attached and the player has not been stopped."""
+        return not self._should_stop.is_set() and not self._game_id
+
+    def _post_seek(self, connection: "LichessConnection") -> None:
+        """Post the lobby seek; a real-time seek blocks until Lichess closes it.
+
+        A correspondence seek is answered at once, so its status is checked
+        here: berserk is not in that path to turn an error status into an
+        exception, and a rejected seek otherwise looked like one still waiting.
+        """
+        rated = self._lichess_config.rated
+        # 'random' is a colour Lichess accepts in its own right. Passing None
+        # for it instead dropped the field from the form entirely (requests
+        # omits None values), so the seek said nothing about colour and relied
+        # on the server's default for an absent parameter.
+        color = self._lichess_config.color_preference.lower() or "random"
+        rating_range = self._lichess_config.rating_range or self._account_range
+        days = int(self._lichess_config.days or 0)
+        if not days:
+            connection.client.board.seek(
+                int(self._lichess_config.time_minutes),
+                int(self._lichess_config.increment_seconds),
+                rated,
+                color=color,
+                rating_range=rating_range,
+            )
+            return
+
+        from .match import LichessSeek, board_seek_form, lichess_base_url
+
+        response = connection.session.post(
+            f"{lichess_base_url(self._host_id)}/api/board/seek",
+            data=board_seek_form(
+                LichessSeek(
+                    time_minutes=0,
+                    increment_seconds=0,
+                    color=color,
+                    rated=rated,
+                    rating_range=rating_range or "",
+                    account_id=self._lichess_config.account_id or "",
+                    host_id=self._host_id or "",
+                    days=days,
+                )
+            ),
+        )
+        response.raise_for_status()
 
     def _start_ongoing_game(self) -> bool:
         """Resume an ongoing game."""
@@ -1288,12 +1325,15 @@ class LichessPlayer(Player):
             self._listen_for_match()
             return True
 
+        client = self._client
+        if client is None:
+            return False
         log.info(f"[LichessPlayer] Accepting challenge: {challenge_id}")
         self._report_status(t("lichess.status.accepting_challenge"))
         try:
-            self._client.challenges.accept(challenge_id)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Challenge handling failed: {e}")
+            client.challenges.accept(challenge_id)
+        except lichess_api_errors() as e:
+            log.error(f"[LichessPlayer] Challenge handling failed: {e}")  # noqa: TRY400 - Lichess refused or was unreachable, not a defect
             self._set_state(PlayerState.ERROR, t("lichess.error.challenge_failed"))
             return False
         return self._begin_game(challenge_id)
@@ -1308,21 +1348,33 @@ class LichessPlayer(Player):
         self._stream_thread.start()
 
     def _game_stream_thread(self):
-        """Background thread for streaming game state from Lichess."""
+        """Background thread for streaming game state from Lichess.
+
+        Each event is handled inside its own boundary: a defect handling one
+        (in this player or in a callback it calls) is logged with its traceback
+        and the next event is still handled, so it does not end the game.
+        """
         log.info(f"[LichessPlayer] Stream thread started for {self._game_id}")
+        client = self._client
+        if client is None:
+            return
 
         try:
-            game_stream = self._client.board.stream_game_state(self._game_id)
-
-            for state in game_stream:
+            for state in client.board.stream_game_state(self._game_id):
                 if self._should_stop.is_set():
                     break
-
-                self._process_game_state(state)
-
-        except Exception as e:
+                try:
+                    self._process_game_state(state)
+                except Exception:
+                    log.exception("[LichessPlayer] Failed to handle a game-stream event")
+        except lichess_api_errors() as e:
             if not self._should_stop.is_set():
-                log.error(f"[LichessPlayer] Stream error: {e}")
+                log.error(f"[LichessPlayer] Stream error: {e}")  # noqa: TRY400 - Lichess or the network ended the stream, not a defect
+                self._set_state(PlayerState.ERROR, t("lichess.error.stream_disconnected"))
+        except Exception:
+            # Thread entry point: a defect would otherwise reach only stderr.
+            log.exception("[LichessPlayer] Game stream failed")
+            if not self._should_stop.is_set():
                 self._set_state(PlayerState.ERROR, t("lichess.error.stream_disconnected"))
 
         log.info("[LichessPlayer] Stream thread ended")
@@ -1502,8 +1554,9 @@ class LichessPlayer(Player):
         if self._on_game_connected:
             try:
                 self._on_game_connected()
-            except Exception as e:
-                log.warning(f"[LichessPlayer] Error in on_game_connected: {e}")
+            except Exception:
+                # Application code: the game is connected whatever the splash does.
+                log.exception("[LichessPlayer] Error in on_game_connected")
 
         self._set_state(PlayerState.READY)
 
@@ -1534,22 +1587,20 @@ class LichessPlayer(Player):
         Remaining and whose clock is running come from the same packet: the
         move list names the side Lichess started, even while that ply is
         still pending on the physical board.
-        """
-        try:
-            from .clock import remaining_from_lichess_state, ticking_color_from_lichess_moves
 
-            remaining = remaining_from_lichess_state(state)
-            if remaining is None:
-                return
-            self._white_time, self._black_time = remaining
-            if self._clock_callback:
-                ticking = ticking_color_from_lichess_moves(str(state.get("moves") or ""))
-                try:
-                    self._clock_callback(self._white_time, self._black_time, ticking)
-                except TypeError:
-                    self._clock_callback(self._white_time, self._black_time)
-        except Exception as e:
-            log.warning(f"[LichessPlayer] Error processing time: {e}")
+        The callback always gets the ticking side. Retrying a TypeError without
+        it, for a two-argument callback, also re-ran a callback whose own body
+        raised TypeError, applying one clock update twice.
+        """
+        from .clock import remaining_from_lichess_state, ticking_color_from_lichess_moves
+
+        remaining = remaining_from_lichess_state(state)
+        if remaining is None:
+            return
+        self._white_time, self._black_time = remaining
+        if self._clock_callback:
+            ticking = ticking_color_from_lichess_moves(str(state.get("moves") or ""))
+            self._clock_callback(self._white_time, self._black_time, ticking)
 
     def _sync_server_moves(self, moves: str) -> None:
         """Apply a Lichess ``moves`` string: rewind takebacks, then new plies.
@@ -1634,16 +1685,22 @@ class LichessPlayer(Player):
             return
 
         log.info(f"[LichessPlayer] Remote move from server: {last_move}")
+        self._hold_remote_move(last_move)
 
-        # Store as pending move - will be submitted after piece events confirm
+    def _hold_remote_move(self, uci: str) -> None:
+        """Hold the opponent's move until piece events confirm it, and light it.
+
+        Only parsing is guarded: a defect in the LED callback was once reported
+        as an invalid move from Lichess.
+        """
         try:
-            self._pending_move = chess.Move.from_uci(last_move)
-
-            # Notify for LED display
-            if self._pending_move_callback:
-                self._pending_move_callback(self._pending_move)
-        except Exception as e:
-            log.error(f"[LichessPlayer] Invalid move from Lichess: {last_move}: {e}")
+            move = chess.Move.from_uci(uci)
+        except ValueError as e:
+            log.error(f"[LichessPlayer] Invalid move from Lichess: {uci}: {e}")  # noqa: TRY400 - malformed server data, not a defect
+            return
+        self._pending_move = move
+        if self._pending_move_callback:
+            self._pending_move_callback(move)
 
     def _check_game_status(self, status, winner=None):
         """Check game status and handle game end conditions.
@@ -1668,14 +1725,16 @@ class LichessPlayer(Player):
             from universalchess.board import board
 
             board.beep(board.SOUND_WRONG_MOVE)
-        except Exception:  # noqa: S110 # nosec B110 - the game-over sound is cosmetic; a beep failure must not block the game-over callback
-            pass
+        except Exception:
+            # The sound is cosmetic; a failure must not skip ending the game below.
+            log.exception("[LichessPlayer] Game-over sound failed")
 
         if self._game_over_callback:
             try:
                 self._game_over_callback(result, termination, side)
-            except Exception as e:
-                log.error(f"[LichessPlayer] Error in game_over_callback: {e}")
+            except Exception:
+                # Application code: the player stops whatever the callback does.
+                log.exception("[LichessPlayer] Error in game_over_callback")
 
         self._set_state(PlayerState.STOPPED)
 

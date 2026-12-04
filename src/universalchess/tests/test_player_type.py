@@ -19,6 +19,7 @@ from universalchess.players.base import PlayerType
 from universalchess.players.human import HumanPlayer
 from universalchess.players.lichess import LichessPlayer
 from universalchess.players.manager import PlayerManager
+from universalchess.tests.lichess_errors import lichess_refusal
 
 
 def test_player_type_does_not_name_providers():
@@ -142,7 +143,7 @@ def test_player_manager_abort_and_leave_reach_only_remote_slot():
     remote._client.board.resign_game.assert_not_called()
 
     remote._client.reset_mock()
-    remote._client.board.abort_game.side_effect = Exception("too late")
+    remote._client.board.abort_game.side_effect = lichess_refusal(400, "Bad Request")
     manager.leave_remote_games()
     remote._client.board.abort_game.assert_called_once_with("game-1")
     remote._client.board.resign_game.assert_called_once_with("game-1")

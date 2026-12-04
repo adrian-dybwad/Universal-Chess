@@ -217,7 +217,7 @@ class Player(ABC):
     def bind_remote_session(  # noqa: B027 - optional hook, a no-op unless overridden
         self,
         *,
-        clock_callback: Callable[[int, int], None] | None = None,
+        clock_callback: Callable[[int, int, str], None] | None = None,
         game_info_callback: Callable[[str, str, str, str], None] | None = None,
         time_control_callback=None,
     ) -> None:
@@ -225,8 +225,10 @@ class Player(ABC):
 
         No-op on local players. Remote players (Lichess, later Chess.com)
         forward server time control, remaining clock, and names through these
-        callbacks. ProtocolManager calls this on both slots so it does not
-        need to name a provider.
+        callbacks. The clock callback gets white's and black's remaining
+        seconds and the side whose clock is running ("white" or "black").
+        ProtocolManager calls this on both slots so it does not need to name a
+        provider.
         """
 
     def abort_remote_game(self) -> None:  # noqa: B027 - optional hook, a no-op unless overridden

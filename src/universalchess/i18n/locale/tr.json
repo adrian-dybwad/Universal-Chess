@@ -272,7 +272,6 @@
   "lichess.status.accepting_challenge": "Meydan okuma kabul...",
   "lichess.error.no_token_configured": "API token ayarlı değil",
   "lichess.error.berserk_missing": "berserk kurulu değil",
-  "lichess.error.api_client": "API istemci hatası",
   "lichess.error.token_invalid": "API token geçersiz",
   "lichess.error.seek_failed": "Arama başarısız",
   "lichess.error.challenge_failed": "Meydan okuma başarısız",

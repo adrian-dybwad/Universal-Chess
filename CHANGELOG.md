@@ -2985,6 +2985,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   own right, and is now what the board sends, so the seek states what was
   chosen rather than relying on an omission meaning the same thing.
 
+- **A correspondence seek that Lichess rejected kept the board finding an
+  opponent**: the correspondence seek is posted on the HTTP session directly,
+  not through berserk, so nothing turned an error status into an exception.
+  A rejected seek left "Finding opponent..." on the board with nothing listed
+  on Lichess. The status is now checked, and a rejected seek shows the seek
+  failure as any other failed seek does.
+
 - **Game widgets could paint over the menu after leaving a Lichess game**:
   The started splash hands over to the board five seconds after a game
   connects, on a timer nothing cancelled. A game that ended inside those five
@@ -3238,6 +3245,35 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect while setting the clock from a remote snapshot, reading the time
     control, lighting a pending move, or resetting to the start position was
     caught and logged at debug or as one line. It now raises to the caller.
+
+- **A defect in a Lichess game read like Lichess being unreachable, and could
+  end the game**: the Lichess player caught every exception around each
+  Lichess call and callback, and logged one line with no traceback.
+  - A defect handling one event of the game stream ended the stream and put
+    the player in error ("stream disconnected"), leaving the game on Lichess
+    without the board. Each event is now handled on its own: a defect is
+    logged with its traceback, and the next event is still handled.
+  - Only failures of Lichess or the network are handled as such: berserk's
+    errors, ``requests`` errors from a stream, and a body that is not JSON.
+    Anything else from a Lichess call is a defect. In a call the game makes
+    (starting the player, posting a move, resigning), it raises to the caller.
+    On the seek, game-stream, event-stream, poll, and challenge-prompt threads,
+    it is logged with its traceback.
+  - A failed resign, draw, takeback, or abort request was logged at error. It
+    is a warning now, and the takeback apology sent after a decline is logged
+    the same way instead of being dropped silently.
+  - A defect while posting a move was retried twice as a network drop before
+    being reported. It now raises at once.
+  - A defect while connecting or authenticating showed "API client error" or
+    an invalid token on the board. It now raises to the caller, and the unused
+    "API client error" message is removed.
+  - The clock callback was retried without the ticking side whenever it raised
+    ``TypeError``, so a ``TypeError`` from inside the callback applied one clock
+    update twice. It now always receives the ticking side.
+  - A defect in lighting the opponent's move was logged as "Invalid move from
+    Lichess".
+  - The game-connected and game-over callbacks and the game-over sound log a
+    failure with its traceback. The game still becomes ready, and still ends.
 
 - **Malformed input to the web app was answered as a server error**: three
   kinds of bad input reached code that raised on them:

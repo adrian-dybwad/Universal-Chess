@@ -11,22 +11,11 @@ import configparser
 
 import pytest
 
-from universalchess.board.settings import Settings
 from universalchess.menus.catalog import load_catalog
 from universalchess.players.lichess import LichessPlayer, LichessPlayerConfig
 from universalchess.services.account_store import ResolvedIdentity, add_account
 
 LICHESS_TYPE = load_catalog().account_type("lichess")
-
-
-@pytest.fixture
-def config_files(tmp_path, monkeypatch):
-    cfg = tmp_path / "centaur.ini"
-    defcfg = tmp_path / "defaults.ini"
-    defcfg.write_text("")
-    monkeypatch.setattr(Settings, "configfile", str(cfg))
-    monkeypatch.setattr(Settings, "defconfigfile", str(defcfg))
-    return cfg, defcfg
 
 
 def _resolver(username):

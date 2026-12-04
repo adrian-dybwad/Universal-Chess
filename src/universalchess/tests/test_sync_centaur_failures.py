@@ -21,6 +21,7 @@ pytest.importorskip("serial")
 
 from universalchess.board import sync_centaur
 from universalchess.board.sync_centaur import SyncCentaur
+from universalchess.tests.log_records import records_carrying
 
 # The header that introduces a key event in a key payload, followed by the code
 # byte; a non-zero first code byte is a key-down.
@@ -54,10 +55,6 @@ def _packet(packet_type: int, payload: bytes) -> bytes:
     length = 5 + len(payload) + 1
     body = bytes([packet_type, (length >> 7) & 0x7F, length & 0x7F, 0x00, 0x00]) + payload
     return body + bytes([sum(body) % 128])
-
-
-def _records_carrying(caplog, error):
-    return [r for r in caplog.records if r.exc_info and r.exc_info[1] is error]
 
 
 def test_an_unknown_button_code_is_a_warning_and_queues_no_key(caplog):
@@ -104,7 +101,7 @@ def test_a_failing_piece_callback_is_logged_and_the_next_event_is_delivered(capl
 
     assert place_delivered.wait(CALLBACK_WAIT_SECONDS)
     assert delivered == [(1, SQUARE)]
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_a_defect_handling_a_packet_is_logged_and_the_rest_of_the_burst_is_parsed(caplog):
@@ -131,7 +128,7 @@ def test_a_defect_handling_a_packet_is_logged_and_the_rest_of_the_burst_is_parse
     for byte in move_packet + bytes([FOLLOWING_BYTE]):
         controller.processResponse(byte)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert controller.response_buffer == bytearray([FOLLOWING_BYTE])
 
 
@@ -173,7 +170,7 @@ def test_a_defect_parsing_input_is_logged_and_the_listener_goes_on(caplog):
 
     controller._listener_thread()
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
     assert parsed == [0x01, 0x02]
 
 

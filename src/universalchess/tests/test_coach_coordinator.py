@@ -24,6 +24,7 @@ from universalchess.managers.game.coach_coordinator import (
     CoachCoordinator,
 )
 from universalchess.services.coach import CoachConfig, CoachError, CoachRequest
+from universalchess.tests.log_records import records_carrying
 
 GAME_ID = 7
 CONFIGURED = CoachConfig(provider="openai", api_key="k")
@@ -288,10 +289,6 @@ class CoachDefectError(RuntimeError):
     """Stands in for a programming error inside a coordinator collaborator."""
 
 
-def _records_carrying(caplog, error):
-    return [r for r in caplog.records if r.exc_info and r.exc_info[1] is error]
-
-
 def test_enrichment_failure_is_logged_with_its_traceback(caplog):
     # Why: the enrichment boundary catches everything, including a defect in the
     # MultiPV analysis it calls, so the log record is the only trace of it.
@@ -304,7 +301,7 @@ def test_enrichment_failure_is_logged_with_its_traceback(caplog):
 
     _Harness(stored=None, enrich=broken).coordinator.on_selection(1)
 
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_unexpected_fetch_error_shows_error_text_and_logs_its_traceback(caplog):
@@ -323,7 +320,7 @@ def test_unexpected_fetch_error_shows_error_text_and_logs_its_traceback(caplog):
 
     assert h.texts[-1] == ERROR_TEXT
     assert h.saved == []
-    assert len(_records_carrying(caplog, defect)) == 1
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_invalidate_ply_drops_cache_so_a_reused_ply_refetches():

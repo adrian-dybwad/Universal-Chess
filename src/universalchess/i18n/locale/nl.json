@@ -272,7 +272,6 @@
   "lichess.status.accepting_challenge": "Uitdaging aannemen...",
   "lichess.error.no_token_configured": "Geen API-token ingesteld",
   "lichess.error.berserk_missing": "berserk niet geïnstalleerd",
-  "lichess.error.api_client": "Fout in API-client",
   "lichess.error.token_invalid": "API-token ongeldig",
   "lichess.error.seek_failed": "Zoeken mislukt",
   "lichess.error.challenge_failed": "Uitdaging mislukt",
