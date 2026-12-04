@@ -831,7 +831,7 @@
       "success": "Passwort erfolgreich geändert",
       "currentRequired": "Das aktuelle Passwort ist erforderlich",
       "newRequired": "Das neue Passwort ist erforderlich",
-      "tooShort": "Das neue Passwort muss mindestens 4 Zeichen lang sein",
+      "tooShort": "Das neue Passwort muss mindestens 6 Zeichen lang sein",
       "mismatch": "Die Passwörter stimmen nicht überein",
       "httpsRequired": "Das Ändern des Passworts erfordert eine sichere Verbindung (HTTPS)",
       "changeFailed": "Das Passwort konnte nicht geändert werden",

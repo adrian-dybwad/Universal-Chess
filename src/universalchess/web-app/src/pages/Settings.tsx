@@ -32,6 +32,7 @@ import { apiFetch, buildApiUrl, getStoredCredentials, encodeBasicAuth, storeCred
 import { formatDateTime } from '../utils/datetime';
 import { externalLinkHref } from '../utils/externalLink';
 import { parseConfigBool } from '../utils/configBool';
+import { passwordChangeProblem } from '../utils/passwordChange';
 import { parseSpriteSheets, spritePreviewPath, type SpriteSheetRef } from '../sprites';
 import type { AccountRecord } from '../types/accounts';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -3805,20 +3806,9 @@ function PasswordChange() {
     setError(null);
     setSuccess(null);
 
-    if (!currentPassword) {
-      setError(t('settingsPage.password.currentRequired'));
-      return;
-    }
-    if (!newPassword) {
-      setError(t('settingsPage.password.newRequired'));
-      return;
-    }
-    if (newPassword.length < 4) {
-      setError(t('settingsPage.password.tooShort'));
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError(t('settingsPage.password.mismatch'));
+    const problem = passwordChangeProblem(currentPassword, newPassword, confirmPassword);
+    if (problem) {
+      setError(t(`settingsPage.password.${problem}`));
       return;
     }
 

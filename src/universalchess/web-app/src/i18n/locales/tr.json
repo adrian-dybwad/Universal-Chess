@@ -831,7 +831,7 @@
       "success": "Şifre değiştirildi",
       "currentRequired": "Geçerli şifre gerekli",
       "newRequired": "Yeni şifre gerekli",
-      "tooShort": "Yeni şifre en az 4 karakter olmalı",
+      "tooShort": "Yeni şifre en az 6 karakter olmalı",
       "mismatch": "Şifreler uyuşmuyor",
       "httpsRequired": "Şifre değiştirmek güvenli (HTTPS) bir bağlantı ister",
       "changeFailed": "Şifre değiştirilemedi",

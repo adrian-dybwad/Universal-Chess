@@ -3200,6 +3200,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   set through the web with a leading or trailing space was checked without it
   and refused. The password is now checked exactly as sent.
 
+- **The Settings password form promised a 4-character minimum the board
+  refuses**: the board requires at least 6 characters. The form checked for 4
+  and said so in every language, so a 4- or 5-character password was sent
+  anyway, and the board's English-only error came back. The form now checks
+  for 6, and every language's message says 6.
+
 - **A database failure looked like missing games**: when the games database
   could not be read, the WebDAV ``/PGNs`` folder listed as empty, and a game's
   PGN and ``/getgif/`` animation answered 404, as though the games had been

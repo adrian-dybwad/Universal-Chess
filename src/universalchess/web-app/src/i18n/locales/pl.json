@@ -845,7 +845,7 @@
       "success": "Hasło zostało zmienione",
       "currentRequired": "Obecne hasło jest wymagane",
       "newRequired": "Nowe hasło jest wymagane",
-      "tooShort": "Nowe hasło musi mieć co najmniej 4 znaki",
+      "tooShort": "Nowe hasło musi mieć co najmniej 6 znaków",
       "mismatch": "Hasła nie są zgodne",
       "httpsRequired": "Zmiana hasła wymaga bezpiecznego połączenia (HTTPS)",
       "changeFailed": "Nie udało się zmienić hasła",

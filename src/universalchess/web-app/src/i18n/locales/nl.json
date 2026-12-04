@@ -831,7 +831,7 @@
       "success": "Wachtwoord gewijzigd",
       "currentRequired": "Het huidige wachtwoord is vereist",
       "newRequired": "Het nieuwe wachtwoord is vereist",
-      "tooShort": "Het nieuwe wachtwoord moet minstens 4 tekens lang zijn",
+      "tooShort": "Het nieuwe wachtwoord moet minstens 6 tekens lang zijn",
       "mismatch": "De wachtwoorden komen niet overeen",
       "httpsRequired": "Het wachtwoord wijzigen vereist een beveiligde verbinding (HTTPS)",
       "changeFailed": "Het wachtwoord kon niet worden gewijzigd",

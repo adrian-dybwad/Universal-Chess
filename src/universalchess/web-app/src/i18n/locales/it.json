@@ -838,7 +838,7 @@
       "success": "Password cambiata",
       "currentRequired": "La password attuale è obbligatoria",
       "newRequired": "La nuova password è obbligatoria",
-      "tooShort": "La nuova password deve avere almeno 4 caratteri",
+      "tooShort": "La nuova password deve avere almeno 6 caratteri",
       "mismatch": "Le password non coincidono",
       "httpsRequired": "Il cambio password richiede una connessione sicura (HTTPS)",
       "changeFailed": "Impossibile cambiare la password",

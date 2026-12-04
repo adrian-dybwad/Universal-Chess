@@ -831,7 +831,7 @@
       "success": "Password changed successfully",
       "currentRequired": "Current password is required",
       "newRequired": "New password is required",
-      "tooShort": "New password must be at least 4 characters",
+      "tooShort": "New password must be at least 6 characters",
       "mismatch": "Passwords do not match",
       "httpsRequired": "Password change requires a secure (HTTPS) connection",
       "changeFailed": "Failed to change password",

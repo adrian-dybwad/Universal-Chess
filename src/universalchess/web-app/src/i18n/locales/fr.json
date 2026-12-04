@@ -838,7 +838,7 @@
       "success": "Mot de passe changé avec succès",
       "currentRequired": "Le mot de passe actuel est obligatoire",
       "newRequired": "Le nouveau mot de passe est obligatoire",
-      "tooShort": "Le nouveau mot de passe doit contenir au moins 4 caractères",
+      "tooShort": "Le nouveau mot de passe doit contenir au moins 6 caractères",
       "mismatch": "Les mots de passe ne correspondent pas",
       "httpsRequired": "Le changement de mot de passe nécessite une connexion sécurisée (HTTPS)",
       "changeFailed": "Impossible de changer le mot de passe",
