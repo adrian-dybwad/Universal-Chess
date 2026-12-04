@@ -267,11 +267,11 @@ class RfcommServer:
                     break
         finally:
             log.info("[RfcommServer] Client reader thread stopped")
-            was_connected = self._client_connected
             self._client_connected = False
 
-            # Notify disconnection
-            if was_connected:
+            # The session is over however the loop ended. stop() ends it at
+            # shutdown, when the application is tearing down on its own.
+            if self._running:
                 try:
                     self._on_disconnected()
                 except Exception as e:

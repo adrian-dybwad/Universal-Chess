@@ -2792,6 +2792,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   one pair of handlers, and every routing test runs against both, so a difference
   between them fails instead of waiting to be noticed.
 
+- **A classic Bluetooth app that disconnected left the board in remote mode**:
+  the RFCOMM server's reader cleared its connected flag when the client closed
+  the link or the link failed, and then read that same flag to decide whether
+  to report the disconnection, so it never reported it. The shared disconnect
+  handler never ran: the board went on routing moves to the gone app, pieces
+  moved on the board did nothing, and the Bluetooth status still showed the app
+  connected. The reader now reports the end of every session while the server
+  runs; stopping the server at shutdown still does not.
+
 - **Turning off classic Bluetooth said nothing about it**: starting the board with
   `--no-rfcomm` skipped the RFCOMM server through a branch with no log at all, so
   its absence was indistinguishable from a server that had failed to start. BLE
