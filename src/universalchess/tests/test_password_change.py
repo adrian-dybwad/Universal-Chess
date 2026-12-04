@@ -162,6 +162,34 @@ class TestInputValidation:
         assert resp.status_code == 400
         assert b"at least" in resp.data
 
+    @pytest.mark.usefixtures("authed")
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param("{", id="malformed"),
+            pytest.param("[]", id="array"),
+            pytest.param('"newpassword"', id="string"),
+            pytest.param("null", id="null"),
+        ],
+    )
+    def test_rejects_a_body_that_is_not_a_json_object(self, client, body):
+        """A body that is not a JSON object is a 400 and never reaches chpasswd.
+
+        Why: valid JSON that is not an object (an array, a string, null) made
+        ``data.get`` raise AttributeError, answered as a server error. How the
+        regression manifests: a 500 or an exception instead of 400.
+        """
+        headers = {
+            **_default_auth_header(),
+            "X-Forwarded-Proto": "https",
+            "Content-Type": "application/json",
+        }
+        with patch("universalchess.web.app.subprocess.run") as mock_run:
+            resp = client.post("/api/system/change-password", data=body, headers=headers)
+        assert resp.status_code == 400
+        assert resp.get_json() == {"error": "Invalid JSON body"}
+        mock_run.assert_not_called()
+
 
 class TestChpasswdRecordInjection:
     """Reject inputs that could break out of the single chpasswd stdin record."""

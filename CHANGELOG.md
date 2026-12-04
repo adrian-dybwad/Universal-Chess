@@ -3162,6 +3162,46 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     other callbacks still run.
   - A parameter that cannot be encoded raises.
 
+- **Malformed input to the web app was answered as a server error**: three
+  kinds of bad input reached code that raised on them:
+  - A NUL byte (``%00``) in Basic-auth credentials raised ``ValueError`` from the
+    account lookup and PAM, and in a WebDAV path from ``os.path.realpath``. That
+    login is now refused with 401, and that path with 403.
+  - A ``/getgames/`` page that was not a whole number raised ``ValueError``. It
+    is now 404, as ``/getgif/`` already answered.
+  - A change-password body that was valid JSON but not an object (an array, a
+    string, ``null``) failed on ``data.get``. It is now 400 "Invalid JSON body".
+
+  The change-password route also decodes the signed-in username with the same
+  function that authenticates the request. It previously parsed the header
+  with rules of its own.
+
+- **WebDAV DELETE and MOVE reported success when nothing happened**: both
+  methods ignored every error and answered 2xx, so a file manager showed a
+  non-empty folder as deleted, or a file as renamed into a folder that did not
+  exist, while the file stayed where it was. A missing source is now 404. A
+  refusal from the filesystem, such as a folder that is not empty, a missing
+  destination parent, or no permission, is now 409 Conflict, and the reason is
+  logged at warning level. A failed PUT, MKCOL, or GET is also logged; these
+  were already answered with 500.
+
+- **A database failure looked like missing games**: when the games database
+  could not be read, the WebDAV ``/PGNs`` folder listed as empty, and a game's
+  PGN and ``/getgif/`` animation answered 404, as though the games had been
+  deleted. These requests now raise, so the failure is logged with its
+  traceback and answered as a server error.
+
+- **A defect in the Lichess lobby or sprite routes was reported as an outside
+  failure**: the lobby's ongoing-games and challenges routes answered any
+  exception with 502 "fetch_failed", which the web card shows as Lichess being
+  unreachable. The sprite list and preview routes answered any exception with
+  the default-only list or 404, as though the sheet file were bad. The lobby
+  routes now answer 502 only for berserk's ``BerserkError`` (a network failure
+  or an error status) or a response that is not JSON; those are logged at
+  warning level, not error. The sprite routes fall back only on ``OSError``, an
+  unreadable or undecodable sheet file. Any other exception raises and is
+  logged with its traceback.
+
 - **Rated could not be reached without a Lichess player slot**: Rated has always
   been stored once for the board (``game.lichess_rated``) but was drawn as a row
   on the player card, shown only while that slot was set to Lichess. Seek New

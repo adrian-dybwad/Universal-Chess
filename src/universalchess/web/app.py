@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import datetime
 import functools
 import hashlib
@@ -530,9 +531,107 @@ def api_internal_server_error(error: InternalServerError):
     return error
 
 
+# How long the su fallback may take to accept or refuse a password.
+_SU_TIMEOUT_SECONDS = 2
+
+
+def _decode_basic_credentials(auth_header):
+    """Return ``(username, password)`` from a Basic ``Authorization`` header, or None.
+
+    None for anything that cannot be a local account login: not Basic, not
+    base64, not UTF-8, no ``:`` separator, an empty username or password, the
+    placeholder name macOS Finder sends before the user signs in, or a NUL byte.
+    The header is attacker-controlled and ``pwd.getpwnam`` and PAM both raise
+    ValueError on a NUL, so letting one through answered a login with a server
+    error instead of a refusal.
+    """
+    if not auth_header.startswith("Basic "):
+        return None
+
+    try:
+        decoded = base64.b64decode(auth_header[6:], validate=True).decode("utf-8")
+    except ValueError as e:  # binascii.Error and UnicodeDecodeError
+        app.logger.warning(f"WebDAV auth: credentials are not base64-encoded UTF-8: {e}")
+        return None
+
+    if ":" not in decoded or "\x00" in decoded:
+        app.logger.warning("WebDAV auth: Invalid credential format")
+        return None
+
+    username, password = decoded.split(":", 1)
+    username = username.strip()
+    password = password.strip()
+    if not username or not password:
+        return None
+    if username.lower().startswith("no user"):
+        return None
+    return (username, password)
+
+
+def _pam_accepts(username, password):
+    """Return whether PAM accepts ``password`` for ``username``.
+
+    libpam failing to load, or the controlling TTY failing to be read, raises
+    OSError; that is logged and answered False so the other backends still run.
+    """
+    try:
+        return bool(pam.pam().authenticate(username, password))
+    except OSError as e:
+        app.logger.warning(f"WebDAV auth: PAM unavailable: {e}")
+        return False
+
+
+def _stored_password_hash(username, pwd_entry):
+    """Return the account's crypt(3) hash, or None when this process cannot read it.
+
+    Prefers ``/etc/shadow``, which needs privilege; otherwise the passwd field,
+    unless that is the ``x`` sentinel meaning the hash lives in shadow.
+    """
+    # KeyError: the account has no shadow entry. OSError: this process may not
+    # read /etc/shadow. Either way the passwd field is what remains.
+    if HAS_SPWD:
+        with contextlib.suppress(KeyError, OSError):
+            return spwd.getspnam(username).sp_pwd
+    stored_hash = pwd_entry.pw_passwd
+    if stored_hash == "x":  # noqa: S105  # nosec B105 - shadow-file sentinel 'x' (password lives in /etc/shadow), not a credential
+        return None
+    return stored_hash
+
+
+def _su_accepts_password(username, password):
+    """Return whether ``su`` accepts ``password`` for ``username``.
+
+    The last resort when neither PAM nor crypt can decide. A missing ``su`` or one
+    that does not answer within the timeout is a refusal; the process is always
+    reaped, and killed first when it timed out.
+    """
+    try:
+        with subprocess.Popen(  # noqa: S603  # nosec B603 B607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
+            ["su", username, "-c", "echo SUCCESS"],  # noqa: S607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        ) as proc:
+            try:
+                stdout, _stderr = proc.communicate(
+                    input=password + "\n", timeout=_SU_TIMEOUT_SECONDS
+                )
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                return False
+    except OSError:
+        return False
+    return proc.returncode == 0 and "SUCCESS" in stdout
+
+
 def verify_webdav_authentication():
     """Verifies HTTP Basic Authentication for WebDAV requests.
     Checks that the user is a valid local system user and password is correct.
+
+    Backends are tried in order -- PAM, then the crypt(3) hash, then ``su`` -- and
+    an account whose stored hash is empty or ``*`` is refused without trying ``su``.
 
     Returns:
         Tuple (is_authenticated, username) where is_authenticated is True if
@@ -540,152 +639,27 @@ def verify_webdav_authentication():
         the authenticated username or None.
 
     """
-    auth_header = request.headers.get("Authorization", "")
-
-    if not auth_header.startswith("Basic "):
+    credentials = _decode_basic_credentials(request.headers.get("Authorization", ""))
+    if credentials is None:
         return (False, None)
+    username, password = credentials
 
-    try:
-        # Decode Basic Auth credentials
-        encoded_credentials = auth_header[6:]  # Remove "Basic "
-
-        # Decode base64
-        try:
-            decoded_bytes = base64.b64decode(encoded_credentials, validate=True)
-            decoded_credentials = decoded_bytes.decode("utf-8")
-        except Exception as e:
-            app.logger.warning(f"WebDAV auth: Base64 decode failed: {e}")
-            return (False, None)
-
-        # Split username and password
-        if ":" not in decoded_credentials:
-            app.logger.warning("WebDAV auth: Invalid credential format")
-            return (False, None)
-
-        username, password = decoded_credentials.split(":", 1)
-        username = username.strip()
-        password = password.strip()
-
-        if not username:
-            return (False, None)
-
-        # Detect macOS Finder placeholder credentials and reject early
-        if username.lower().startswith("no user") or (
-            len(username) > 0
-            and len(password) == 0
-            and username.lower() in ["", "guest", "anonymous"]
-        ):
-            return (False, None)
-
-        # Reject empty passwords for security
-        if len(password) == 0:
-            return (False, None)
-    except Exception as e:
-        app.logger.warning(f"WebDAV auth: Failed to decode credentials: {e}")
-        return (False, None)
-
-    # Verify user exists in system
     try:
         pwd_entry = pwd.getpwnam(username)
     except KeyError:
         return (False, None)
 
-    # Verify password using available authentication method
-    password_valid = False
-
-    # Try PAM authentication first (most reliable on Linux systems)
-    if HAS_PAM:
-        try:
-            p = pam.pam()
-            if p.authenticate(username, password):
-                password_valid = True
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
-
-    # If PAM not available, try crypt-based verification
-    if not password_valid:
-        try:
-            hashed_password = None
-
-            # Try shadow password first if available
-            if HAS_SPWD:
-                try:
-                    spwd_entry = spwd.getspnam(username)
-                    hashed_password = spwd_entry.sp_pwd
-                except (KeyError, PermissionError, OSError):  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
-                    pass
-
-            # Fall back to regular password database if shadow not available or accessible
-            if hashed_password is None:
-                hashed_password = pwd_entry.pw_passwd
-                # If password hash is 'x', it means password is in shadow file
-                # If spwd is not available, we'll need to use subprocess fallback
-                if hashed_password == "x":  # noqa: S105  # nosec B105 - shadow-file sentinel 'x' (password lives in /etc/shadow), not a credential
-                    hashed_password = (
-                        None  # Set to None to skip crypt verification and use subprocess
-                    )
-
-            # Only check for empty/disabled passwords if hashed_password is not None
-            # (None means we're skipping crypt verification to use subprocess fallback)
-            if hashed_password is not None:
-                # Empty password hash means no password set - deny for security
-                if not hashed_password or hashed_password == "*":  # noqa: S105  # nosec B105 - shadow-file sentinel '*' (account disabled), not a credential
-                    return (False, None)
-
-            # Use crypt module if available (and hashed_password is not None).
-            # Salt handling and the constant-time comparison live in
-            # _crypt_hash_matches, which denies rather than raising.
-            if HAS_CRYPT and hashed_password is not None:
-                if _crypt_hash_matches(password, hashed_password):
-                    password_valid = True
-
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
-
-    # Final fallback: use subprocess to verify via system authentication
-    # This is less reliable as su may require TTY
-    if not password_valid:
-        proc = None
-        try:
-            # Use expect-like approach via subprocess
-            proc = subprocess.Popen(  # noqa: S603  # nosec B603 B607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
-                ["su", username, "-c", "echo SUCCESS"],  # noqa: S607 - argv list (no shell); 'su' is a standard system binary; deliberate credential probe
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            stdout, stderr = proc.communicate(input=password + "\n", timeout=2)
-            # If authentication succeeded, we should see "SUCCESS" in output
-            if proc.returncode == 0 and "SUCCESS" in stdout:
-                password_valid = True
-        except (subprocess.TimeoutExpired, subprocess.SubprocessError, FileNotFoundError, OSError):  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
-        finally:
-            # Ensure subprocess resources are cleaned up
-            if proc is not None:
-                try:
-                    # Close pipes if they're still open
-                    if proc.stdin and not proc.stdin.closed:
-                        proc.stdin.close()
-                    if proc.stdout and not proc.stdout.closed:
-                        proc.stdout.close()
-                    if proc.stderr and not proc.stderr.closed:
-                        proc.stderr.close()
-                    # Terminate process if still running
-                    if proc.poll() is None:
-                        proc.terminate()
-                        try:
-                            proc.wait(timeout=1)
-                        except subprocess.TimeoutExpired:
-                            proc.kill()
-                            proc.wait()
-                except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-                    pass
-
-    if password_valid:
+    if HAS_PAM and _pam_accepts(username, password):
         return (True, username)
 
+    stored_hash = _stored_password_hash(username, pwd_entry)
+    if stored_hash is not None and (not stored_hash or stored_hash == "*"):  # noqa: S105  # nosec B105 - shadow-file sentinel '*' (account disabled), not a credential
+        return (False, None)
+    if HAS_CRYPT and stored_hash is not None and _crypt_hash_matches(password, stored_hash):
+        return (True, username)
+
+    if _su_accepts_password(username, password):
+        return (True, username)
     return (False, None)
 
 
@@ -756,11 +730,9 @@ def sanitize_path(request_path):
     # Remove newlines and other control characters
     sanitized = request_path.replace("\n", "").replace("\r", "").replace("\t", "")
 
-    # Decode URL encoding to detect encoded path traversal attempts
-    try:
-        sanitized = urllib.parse.unquote(sanitized)
-    except Exception:
-        return (False, None)
+    # Decode URL encoding to detect encoded path traversal attempts. On a str,
+    # unquote replaces an invalid escape rather than raising.
+    sanitized = urllib.parse.unquote(sanitized)
 
     # Check for path traversal attempts before normalization
     if ".." in request_path or ".." in sanitized:
@@ -769,16 +741,14 @@ def sanitize_path(request_path):
     # Normalize and contain under the WebDAV base using the shared guard. This
     # avoids pathlib.Path.resolve()/relative_to (not recognized as a path
     # sanitizer by static analysis) in favour of os.path.realpath + startswith.
-    try:
-        base_real = os.path.realpath(WEBDAV_BASE_PATH)
-        contained = safe_under_base(WEBDAV_BASE_PATH, sanitized.lstrip("/") or ".")
-        if contained is None:
-            return (False, None)
-        relative_str = os.path.relpath(contained, base_real)
-        # Return as absolute path starting with /
-        return (True, "/" + relative_str if relative_str != "." else "/")
-    except Exception:
+    # The guard returns None for a decoded NUL as well as for an escape.
+    base_real = os.path.realpath(WEBDAV_BASE_PATH)
+    contained = safe_under_base(WEBDAV_BASE_PATH, sanitized.lstrip("/") or ".")
+    if contained is None:
         return (False, None)
+    relative_str = os.path.relpath(contained, base_real)
+    # Return as absolute path starting with /
+    return (True, "/" + relative_str if relative_str != "." else "/")
 
 
 def escape_xml(text):
@@ -1371,7 +1341,8 @@ def generate_pgn_string(game_id):
         game_id: Game ID to export
 
     Returns:
-        PGN string or None if game not found
+        PGN string or None if game not found. A database failure raises: it is
+        not evidence that the game is missing.
 
     """
     session = get_db_session()
@@ -1382,8 +1353,6 @@ def generate_pgn_string(game_id):
 
         exporter = chess.pgn.StringExporter(headers=True, variations=True, comments=True)
         return g.accept(exporter)
-    except Exception:
-        return None
     finally:
         session.close()
 
@@ -1480,8 +1449,6 @@ def handle_preflight():
                     for x in range(min(100, len(gamedata))):
                         gameitem = build_gameitem_from_gamedata(gamedata[x])
                         responses.append(build_pgn_properties_xml(gameitem))
-                except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-                    pass
                 finally:
                     session.close()
 
@@ -1503,8 +1470,6 @@ def handle_preflight():
                 responses = [build_pgn_properties_xml(gameitem)]
                 xml_response = build_multistatus_xml(responses)
                 return Response(xml_response, mimetype="application/xml", status=207)
-            except Exception:
-                return Response("", mimetype="text/plain", status=404)
             finally:
                 session.close()
         else:
@@ -1534,13 +1499,18 @@ def handle_preflight():
         full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
         if full_path is None:
             return Response("", mimetype="application/xml", status=403)
+        if not os.path.lexists(full_path):
+            return Response("", mimetype="application/xml", status=404)
         try:
-            if os.path.isfile(full_path):
-                os.remove(full_path)
-            elif os.path.isdir(full_path):
+            if os.path.isdir(full_path):
                 os.rmdir(full_path)
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
+            else:
+                os.remove(full_path)
+        except OSError as e:
+            # A client shows the item as gone on a 2xx, so a refusal (a folder
+            # that is not empty, no permission) must not be reported as success.
+            app.logger.warning(f"WebDAV DELETE {sanitized_path} refused: {e}")
+            return Response("", mimetype="application/xml", status=409)
         res = Response()
         return res
 
@@ -1569,10 +1539,15 @@ def handle_preflight():
         full_dst = safe_under_base(WEBDAV_BASE_PATH, sanitized_dst)
         if full_src is None or full_dst is None:
             return Response("", mimetype="application/xml", status=403)
+        if not os.path.lexists(full_src):
+            return Response("", mimetype="application/xml", status=404)
         try:
             os.rename(full_src, full_dst)
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
+        except OSError as e:
+            # RFC 4918 answers a MOVE the target cannot take (a missing parent
+            # collection, no permission) with 409; a 2xx would show it renamed.
+            app.logger.warning(f"WebDAV MOVE {sanitized_src} -> {sanitized_dst} refused: {e}")
+            return Response("", mimetype="application/xml", status=409)
         res = Response(status=200)
         return res
 
@@ -1601,7 +1576,8 @@ def handle_preflight():
             # in Universal-Chess needs it, and its only effect was to make files
             # world-writable, which hands anyone with brief write access a
             # persistence foothold. A PUT now just stores the file like any other.
-        except Exception:
+        except OSError as e:
+            app.logger.warning(f"WebDAV PUT {sanitized_path} failed: {e}")
             return Response("", mimetype="application/xml", status=500)
 
         res = Response(status=201)
@@ -1617,7 +1593,8 @@ def handle_preflight():
             return Response("", mimetype="application/xml", status=403)
         try:
             os.makedirs(full_path, exist_ok=True)
-        except Exception:
+        except OSError as e:
+            app.logger.warning(f"WebDAV MKCOL {sanitized_path} failed: {e}")
             return Response("", mimetype="application/xml", status=500)
         res = Response()
         return res
@@ -1730,7 +1707,8 @@ def handle_preflight():
                     resp = Response(contents, mimetype="application/binary", status=200)
                     return resp
                 return Response("", mimetype="text/plain", status=404)
-            except Exception:
+            except OSError as e:
+                app.logger.warning(f"WebDAV GET {sanitized_path} failed: {e}")
                 return Response("", mimetype="text/plain", status=500)
 
 
@@ -1846,9 +1824,27 @@ def api_games_bulk_delete():
     return jsonify({"success": True, "deleted": deleted})
 
 
+def _whole_number_or_404(segment):
+    """``segment`` as an int, or abort 404 when it is not a whole number.
+
+    Converted here rather than by Flask's ``<int:...>`` converter, because a
+    converter miss falls through to the React catch-all and answers 200 with
+    ``index.html``.
+    """
+    try:
+        return int(segment)
+    except ValueError:
+        abort(404)
+
+
 @app.route("/getgames/<page>")
 def getGames(page):
-    # Return batches of 10 games by listing games in reverse order
+    """Return page ``page`` of the stored games, 10 per page, newest first.
+
+    A page that is not a whole number is 404; a database failure raises and is
+    answered as a server error.
+    """
+    page = _whole_number_or_404(page)
     session = get_db_session()
     try:
         gamedata = session.execute(
@@ -1864,15 +1860,11 @@ def getGames(page):
                 models.Game.id,
             ).order_by(models.Game.id.desc())
         ).all()
-        t = (int(page) * 10) - 10
+        t = (page * 10) - 10
         games = {}
-        try:
-            for x in range(10):
-                if x + t < len(gamedata):
-                    gameitem = build_gameitem_from_gamedata(gamedata[x + t])
-                    games[x] = gameitem
-        except Exception:  # noqa: S110  # nosec B110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
+        for x in range(10):
+            if x + t < len(gamedata):
+                games[x] = build_gameitem_from_gamedata(gamedata[x + t])
         return jsonify(games)
     finally:
         session.close()
@@ -2571,10 +2563,15 @@ def fenToImage(fen):
 
 @app.route("/getgif/<gameid>")
 def getgif(gameid):
-    # Export a GIF animation of the specified game
+    """Export a GIF animation of game ``gameid``.
+
+    An id that is not a whole number, or no such game, is 404; a database or
+    rendering failure raises and is answered as a server error.
+    """
+    gameid = _whole_number_or_404(gameid)
     session = get_db_session()
     try:
-        g = build_chess_game_from_id(session, int(gameid))
+        g = build_chess_game_from_id(session, gameid)
         if not g:
             return "", 404
 
@@ -2597,8 +2594,6 @@ def getgif(gameid):
         )
         membuf.seek(0)
         return send_file(membuf, mimetype="image/gif")
-    except Exception:
-        return "", 404
     finally:
         session.close()
 
@@ -3327,12 +3322,16 @@ def api_lichess_ongoing():
         return jsonify({"error": error or "unavailable", "games": []}), _lichess_client_http_status(
             error
         )
+    from berserk.exceptions import BerserkError
+
     # The connection serves this request only: a poll every few seconds would
     # otherwise leave one idle Lichess socket per request until it is collected.
     try:
         raw = connection.client.games.get_ongoing(count=10)
-    except Exception as e:
-        log.error("[Lichess] Error fetching ongoing games: %s", e)
+    except (BerserkError, ValueError) as e:
+        # berserk wraps every network failure and error status in BerserkError; a
+        # body that is not JSON fails to decode with ValueError.
+        log.warning("[Lichess] Error fetching ongoing games: %s", e)
         return jsonify({"error": "fetch_failed", "games": []}), 502
     finally:
         connection.close()
@@ -3358,6 +3357,8 @@ def api_lichess_challenges():
         return jsonify(
             {"error": error or "unavailable", "challenges": []}
         ), _lichess_client_http_status(error)
+    from berserk.exceptions import BerserkError
+
     # As with ongoing: this connection answers one request and is then done.
     try:
         payload = None
@@ -3365,8 +3366,9 @@ def api_lichess_challenges():
             payload = connection.client.challenges.get_mine()
         except AttributeError:
             payload = connection.client.challenges.list()
-    except Exception as e:
-        log.error("[Lichess] Error fetching challenges: %s", e)
+    except (BerserkError, ValueError) as e:
+        # Same failure set as api_lichess_ongoing.
+        log.warning("[Lichess] Error fetching challenges: %s", e)
         return jsonify({"error": "fetch_failed", "challenges": []}), 502
     finally:
         connection.close()
@@ -3589,7 +3591,8 @@ def api_get_sprites():
 
         loader = ResourceLoader(RESOURCES_DIR, USER_RESOURCES_DIR)
         return jsonify(sprite_catalog(loader))
-    except Exception as e:
+    except OSError as e:
+        # A sheet file that cannot be read for its version hash.
         app.logger.warning(f"Failed to list sprite sheets: {e}")
         return jsonify([{"id": "default", "version": ""}])
 
@@ -5375,7 +5378,9 @@ def api_get_sprite_image(sheet):
         scaled.save(buf, format="PNG")
         buf.seek(0)
         return send_file(buf, mimetype="image/png")
-    except Exception as e:
+    except OSError as e:
+        # The sheet file is unreadable or not a decodable image (PIL's
+        # UnidentifiedImageError is an OSError); it has no preview to show.
         app.logger.warning(f"Failed to render sprite sheet '{sheet}': {e}")
         abort(404)
 
@@ -8029,9 +8034,8 @@ def api_change_password():
     if forwarded_proto != "https":
         return jsonify({"error": "Password change requires HTTPS"}), 403
 
-    try:
-        data = request.get_json(force=True)
-    except Exception:
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
         return jsonify({"error": "Invalid JSON body"}), 400
 
     current_password = data.get("current_password", "")
@@ -8056,14 +8060,12 @@ def api_change_password():
     if not auth_header.startswith("Basic "):
         return jsonify({"error": "Authentication required"}), 401
 
-    try:
-        decoded = base64.b64decode(auth_header[6:], validate=True).decode("utf-8")
-        username = decoded.split(":", 1)[0].strip()
-    except Exception:
+    # Decoded by the same rules requires_auth authenticated, so the account
+    # whose password changes is the one that signed in.
+    credentials = _decode_basic_credentials(auth_header)
+    if credentials is None:
         return jsonify({"error": "Invalid credentials"}), 401
-
-    if not username:
-        return jsonify({"error": "Invalid credentials"}), 401
+    username = credentials[0]
     # The username is interpolated into the same chpasswd record, so a newline in
     # it is the same record-injection vector as the password above.
     if any(c in username for c in _CHPASSWD_FORBIDDEN_CHARS):

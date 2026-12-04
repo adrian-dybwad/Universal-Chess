@@ -19,8 +19,11 @@ Three separate weaknesses in the request path, all inherited or accreted:
    costs no board-side convenience.
 """
 
+import base64
 import os
 import stat
+import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -253,3 +256,157 @@ class TestPasswordPolicy:
 
         assert resp.status_code == 400
         assert "at least" in resp.get_json()["error"]
+
+
+ACCOUNT = "tester"
+PASSWORD = "correct horse"
+
+
+def _basic(raw: bytes) -> dict:
+    return {"Authorization": "Basic " + base64.b64encode(raw).decode("ascii")}
+
+
+def _verify(headers: dict):
+    with webapp.app.test_request_context("/api/settings", method="POST", headers=headers):
+        return webapp.verify_webdav_authentication()
+
+
+@pytest.fixture
+def account_lookups(monkeypatch):
+    """Record account lookups; every name is an account whose hash is in shadow."""
+    looked_up = []
+
+    def getpwnam(name):
+        looked_up.append(name)
+        return SimpleNamespace(pw_passwd="x")
+
+    monkeypatch.setattr(webapp.pwd, "getpwnam", getpwnam)
+    return looked_up
+
+
+class TestBasicCredentialDecoding:
+    """Credentials that cannot be a local login are refused before any account lookup."""
+
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            pytest.param({}, id="no-header"),
+            pytest.param({"Authorization": "Bearer abc"}, id="not-basic"),
+            pytest.param({"Authorization": "Basic !!!not-base64"}, id="not-base64"),
+            pytest.param(_basic(b"\xff\xfe:" + PASSWORD.encode()), id="not-utf8"),
+            pytest.param(_basic(ACCOUNT.encode()), id="no-separator"),
+            pytest.param(_basic(b":" + PASSWORD.encode()), id="empty-username"),
+            pytest.param(_basic(ACCOUNT.encode() + b":"), id="empty-password"),
+            pytest.param(_basic(ACCOUNT.encode() + b":   "), id="blank-password"),
+            pytest.param(_basic(b"No User:" + PASSWORD.encode()), id="finder-placeholder"),
+            pytest.param(_basic(b"test\x00er:" + PASSWORD.encode()), id="nul-in-username"),
+            pytest.param(_basic(ACCOUNT.encode() + b":pass\x00word"), id="nul-in-password"),
+        ],
+    )
+    def test_unusable_credentials_are_refused_without_an_account_lookup(
+        self, account_lookups, headers
+    ):
+        """Each malformed header is a plain refusal, never a lookup or an error.
+
+        Why: the header is attacker-controlled. A NUL byte made ``pwd.getpwnam``
+        raise ValueError, so the request failed as a server error instead of a
+        401, and a NUL in the password reached PAM, which raises on it too. How
+        the regression manifests: the call raises, or the account lookup runs.
+        """
+        assert _verify(headers) == (False, None)
+        assert account_lookups == []
+
+
+class _FakeSu:
+    """Stands in for ``subprocess.Popen`` running ``su``, with a scripted outcome.
+
+    Models the parts of Popen a caller can use to finish with a process, so the
+    test checks that it was stopped and reaped, not which calls did it.
+    """
+
+    def __init__(self, outcome):
+        self.outcome = outcome
+        self.returncode = None
+        self.input = None
+        self.stopped = False
+        self.reaped = False
+        self.stdin = self.stdout = self.stderr = None
+
+    def __call__(self, argv, **_kwargs):
+        if self.outcome == "missing":
+            raise FileNotFoundError(2, "No such file or directory", "su")
+        self.argv = argv
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.wait()
+
+    def communicate(self, input=None, timeout=None):  # noqa: A002 - mirrors Popen.communicate
+        if input is not None:
+            self.input = input
+        if self.outcome == "timeout" and not self.stopped:
+            raise subprocess.TimeoutExpired("su", timeout)
+        self.returncode = 0 if self.outcome == "accepted" else 1
+        self.reaped = True
+        if self.outcome == "accepted":
+            return "SUCCESS\n", ""
+        return "", "su: Authentication failure\n"
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.stopped = True
+
+    def kill(self):
+        self.stopped = True
+
+    def wait(self, timeout=None):  # noqa: ARG002 - mirrors Popen.wait
+        if self.returncode is None:
+            self.returncode = -9
+        self.reaped = True
+        return self.returncode
+
+
+@pytest.mark.usefixtures("account_lookups")
+class TestSuFallback:
+    """Without PAM or crypt, ``su`` decides, and its failures are refusals."""
+
+    @pytest.fixture
+    def su(self, monkeypatch, request):
+        monkeypatch.setattr(webapp, "HAS_PAM", False)
+        monkeypatch.setattr(webapp, "HAS_SPWD", False)
+        monkeypatch.setattr(webapp, "HAS_CRYPT", False)
+        fake = _FakeSu(request.param)
+        monkeypatch.setattr(webapp.subprocess, "Popen", fake)
+        return fake
+
+    @pytest.mark.parametrize(
+        ("su", "expected"),
+        [
+            pytest.param("accepted", (True, ACCOUNT), id="accepted"),
+            pytest.param("rejected", (False, None), id="rejected"),
+            pytest.param("timeout", (False, None), id="timeout"),
+            pytest.param("missing", (False, None), id="su-missing"),
+        ],
+        indirect=["su"],
+    )
+    def test_su_outcome_decides_and_the_process_is_reaped(self, su, expected):
+        """Only a zero exit printing SUCCESS authenticates; nothing is left running.
+
+        Why: this probe spawns a process per login attempt, so a timed-out ``su``
+        must be killed and reaped, and a missing ``su`` must refuse rather than
+        error. How the regression manifests: the wrong result, a raised
+        exception, or a timed-out process that was never stopped or reaped.
+        """
+        assert _verify(_basic(f"{ACCOUNT}:{PASSWORD}".encode())) == expected
+
+        if su.outcome == "missing":
+            return
+        assert su.argv == ["su", ACCOUNT, "-c", "echo SUCCESS"]
+        assert su.input == PASSWORD + "\n"
+        assert su.reaped is True
+        assert su.stopped is (su.outcome == "timeout")

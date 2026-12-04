@@ -12,6 +12,8 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+import requests
+from berserk import exceptions as berserk_exceptions
 
 from universalchess.players.lichess.hosts import HOST_DEV, HOST_ORG
 from universalchess.tests.webapp_fixture import configure_for_testing
@@ -231,23 +233,70 @@ def test_lobby_endpoints_close_the_connection_they_opened(client, lichess_connec
     assert [connection.closes for connection in lichess_connections] == [1]
 
 
-def test_a_lichess_failure_still_closes_the_connection(client, lichess_connections, monkeypatch):
-    """A 502 must not keep the connection the failed request opened.
+# Each lobby endpoint and the fake-client method it calls.
+LOBBY_CALLS = [
+    pytest.param("/api/lichess/ongoing", _FakeGames, "get_ongoing", id="ongoing"),
+    pytest.param("/api/lichess/challenges", _FakeChallenges, "get_mine", id="challenges"),
+]
+
+# What berserk raises when Lichess cannot answer: every requests failure is wrapped
+# in ApiError, and a body that is not JSON fails to decode with a ValueError.
+LICHESS_UNREACHABLE = [
+    pytest.param(
+        lambda: berserk_exceptions.ApiError(requests.ConnectionError("lichess is down")),
+        id="network",
+    ),
+    pytest.param(lambda: ValueError("Expecting value: line 1 column 1 (char 0)"), id="bad-body"),
+]
+
+
+@pytest.mark.parametrize("make_error", LICHESS_UNREACHABLE)
+@pytest.mark.parametrize(("endpoint", "fake_cls", "method"), LOBBY_CALLS)
+def test_a_lichess_failure_is_502_and_still_closes_the_connection(
+    client, lichess_connections, monkeypatch, endpoint, fake_cls, method, make_error
+):
+    """Lichess being unreachable is 502 fetch_failed, and the connection is released.
 
     Lichess being unreachable is exactly when polling retries most, so the
     error path is where leaked connections would accumulate fastest. A
-    regression manifests as closes staying at 0 on the failure path.
+    regression manifests as a status other than 502, or closes staying at 0.
     """
 
     def _unreachable(_self, **_kwargs):
-        raise RuntimeError("lichess is down")
+        raise make_error()
 
-    monkeypatch.setattr(_FakeGames, "get_ongoing", _unreachable)
+    monkeypatch.setattr(fake_cls, method, _unreachable)
 
-    resp = client.get("/api/lichess/ongoing")
+    resp = client.get(endpoint)
 
     assert resp.status_code == 502
     assert json.loads(resp.data)["error"] == "fetch_failed"
+    assert [connection.closes for connection in lichess_connections] == [1]
+
+
+class LobbyDefectError(TypeError):
+    """Stands in for a programming error in the lobby request, not an outage."""
+
+
+@pytest.mark.parametrize(("endpoint", "fake_cls", "method"), LOBBY_CALLS)
+def test_a_defect_is_not_reported_as_lichess_unreachable(
+    client, lichess_connections, monkeypatch, endpoint, fake_cls, method
+):
+    """A bug in the request raises instead of answering 502 fetch_failed.
+
+    Why: a blanket handler told the web card Lichess was down -- offering Retry
+    -- for any error, logging one line with no traceback. How the regression
+    manifests: a 502 response instead of the exception. The connection is
+    still released.
+    """
+
+    def _defect(_self, **_kwargs):
+        raise LobbyDefectError
+
+    monkeypatch.setattr(fake_cls, method, _defect)
+
+    with pytest.raises(LobbyDefectError):
+        client.get(endpoint)
     assert [connection.closes for connection in lichess_connections] == [1]
 
 

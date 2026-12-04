@@ -218,16 +218,16 @@ SETTINGS_MESSAGE_TYPES = [
 ]
 
 
-class CallbackDefect(RuntimeError):
+class CallbackDefectError(RuntimeError):
     """Stands in for a bug inside a registered callback."""
 
 
 def _failing_callback(*_args):
-    raise CallbackDefect
+    raise CallbackDefectError
 
 
 def _defect_records(caplog):
-    return [r for r in caplog.records if r.exc_info and r.exc_info[0] is CallbackDefect]
+    return [r for r in caplog.records if r.exc_info and r.exc_info[0] is CallbackDefectError]
 
 
 @pytest.mark.parametrize("message_type", SETTINGS_MESSAGE_TYPES)

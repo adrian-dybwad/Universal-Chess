@@ -129,3 +129,22 @@ def test_sibling_prefix_is_not_treated_as_contained(tmp_path):
     base.mkdir()
     (tmp_path / "pi-evil").mkdir()
     assert safe_under_base(base, "../pi-evil") is None
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param(("ok\x00.txt",), id="nul-in-name"),
+        pytest.param(("sub", "deep\x00.txt"), id="nul-in-later-part"),
+        pytest.param(("\x00",), id="nul-only"),
+    ],
+)
+def test_rejects_nul_byte(base, parts):
+    """A part containing NUL returns None rather than raising.
+
+    A URL-decoded ``%00`` reaches this guard from route parameters and WebDAV
+    paths, and os.path.realpath raises ValueError ("embedded null byte") on it.
+    The routes rely on None to answer 400/404, so a raise turned the request
+    into a server error. Manifestation if broken: ValueError instead of None.
+    """
+    assert safe_under_base(base, *parts) is None

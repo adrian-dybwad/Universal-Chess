@@ -38,10 +38,16 @@ def safe_under_base(base, *user_parts):
 
     Returns:
         The normalized absolute path string inside ``base``, or ``None`` if the
-        input is empty or would escape ``base``.
+        input is empty, contains a NUL byte, or would escape ``base``.
+
+    A URL-decoded ``%00`` arrives here from route parameters, and
+    ``os.path.realpath`` raises ValueError on it; refusing it keeps every caller's
+    None branch the only outcome for unusable input.
 
     """
     if not user_parts or any(part is None or str(part) == "" for part in user_parts):
+        return None
+    if any("\x00" in str(part) for part in user_parts):
         return None
 
     base_real = os.path.realpath(base)
