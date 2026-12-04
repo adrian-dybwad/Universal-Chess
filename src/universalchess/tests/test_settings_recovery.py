@@ -29,6 +29,15 @@ _VALID_DEFAULTS = (
 # 151 null bytes - the exact corruption shape observed on hardware after an
 # unclean shutdown (the live centaur.ini was 151 bytes of 0x00).
 _NULL_CORRUPTION = b"\x00" * 151
+# Bytes that are not UTF-8 (0xff never starts a UTF-8 sequence): a block of
+# garbage rather than zeros. configparser raises UnicodeDecodeError, not one of
+# its own errors, while decoding such a file.
+_NON_TEXT_CORRUPTION = b"[sound]\nsound = \xff\xfe\n"
+
+CORRUPTIONS = [
+    pytest.param(_NULL_CORRUPTION, id="null-filled"),
+    pytest.param(_NON_TEXT_CORRUPTION, id="not-utf8"),
+]
 
 
 @pytest.fixture
@@ -44,16 +53,17 @@ def cfg_paths(tmp_path, monkeypatch):
 
 
 class TestCorruptConfigRecovery:
-    def test_get_config_recovers_from_null_filled_file(self, cfg_paths):
-        """A zero-filled live config is restored from defaults instead of
-        raising.
+    @pytest.mark.parametrize("corruption", CORRUPTIONS)
+    def test_get_config_recovers_from_corrupt_file(self, cfg_paths, corruption):
+        """A corrupt live config is restored from defaults instead of raising.
 
         Regression manifestation: without recovery, get_config() propagates
-        configparser.MissingSectionHeaderError at import time and the service
+        configparser.MissingSectionHeaderError (zero-filled) or
+        UnicodeDecodeError (not UTF-8) at import time and the service
         crash-loops (the blank-screen boot loop seen on hardware).
         """
         live, _ = cfg_paths
-        live.write_bytes(_NULL_CORRUPTION)
+        live.write_bytes(corruption)
 
         config = Settings.get_config()  # must not raise
 
@@ -65,17 +75,69 @@ class TestCorruptConfigRecovery:
         reparsed.read(str(live))
         assert reparsed.has_section("sound")
 
-    def test_read_recovers_and_returns_value(self, cfg_paths):
+    @pytest.mark.parametrize("corruption", CORRUPTIONS)
+    def test_read_recovers_and_returns_value(self, cfg_paths, corruption):
         """Settings.read on a corrupt config recovers and returns the value
         from the restored defaults rather than raising.
 
-        Regression manifestation: a raised ParsingError here aborts whatever
-        feature called read() (e.g. board startup reading a system setting).
+        Regression manifestation: a raised ParsingError or UnicodeDecodeError
+        here aborts whatever feature called read() (e.g. board startup reading
+        a system setting).
         """
         live, _ = cfg_paths
-        live.write_bytes(_NULL_CORRUPTION)
+        live.write_bytes(corruption)
 
         assert Settings.read("sound", "sound") == "on"
+
+    @pytest.mark.parametrize("corruption", CORRUPTIONS)
+    def test_corrupt_defaults_fall_through_to_the_callers_default(self, cfg_paths, corruption):
+        """A key missing from the live config, with corrupt defaults, reads as the caller's default.
+
+        Regression manifestation: the defaults parse raises out of read()
+        (UnicodeDecodeError for the not-UTF-8 case), so a setting with no live
+        value aborts its caller instead of using the fallback it supplied.
+        """
+        live, defaults = cfg_paths
+        live.write_text("[sound]\nsound = on\n", encoding="utf-8")
+        defaults.write_bytes(corruption)
+
+        assert Settings.read("system", "inactivity_timeout", "900") == "900"
+
+    @pytest.mark.parametrize("corruption", CORRUPTIONS)
+    def test_ensure_key_exists_with_corrupt_defaults_writes_the_callers_default(
+        self, cfg_paths, corruption
+    ):
+        """Materializing a key whose defaults are corrupt stores the caller's default.
+
+        Regression manifestation: ensure_key_exists parsed the defaults with no
+        handler at all, so both corruptions raised out of it and the key was
+        never written.
+        """
+        live, defaults = cfg_paths
+        live.write_text("[sound]\nsound = on\n", encoding="utf-8")
+        defaults.write_bytes(corruption)
+
+        Settings.ensure_key_exists("system", "inactivity_timeout", "900")
+
+        reparsed = configparser.ConfigParser()
+        reparsed.read(str(live))
+        assert reparsed["system"]["inactivity_timeout"] == "900"
+
+    def test_recovery_with_defaults_that_are_not_text_starts_empty(self, cfg_paths):
+        """A corrupt live config whose defaults are not UTF-8 is reset to empty.
+
+        Regression manifestation: copying the defaults over the corrupt file
+        raises UnicodeDecodeError while reading them, so the live file stays
+        corrupt and every read raises.
+        """
+        live, defaults = cfg_paths
+        live.write_bytes(_NULL_CORRUPTION)
+        defaults.write_bytes(_NON_TEXT_CORRUPTION)
+
+        config = Settings.get_config()
+
+        assert config.sections() == []
+        assert live.read_text(encoding="utf-8") == ""
 
     def test_recovery_without_defaults_starts_empty(self, tmp_path, monkeypatch):
         """If the defaults file is also unavailable, a corrupt live config is

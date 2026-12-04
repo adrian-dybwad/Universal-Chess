@@ -580,14 +580,13 @@ class SyncCentaur:
         initializing: this is a diagnostic aid, and breaking boot to read it
         would be worse than the problem it diagnoses. ``Settings.read``
         recovers from a missing or corrupt file itself, but raises OSError when
-        a corrupt file's restore cannot be written, and UnicodeDecodeError (a
-        ValueError) for a file that is not text.
+        a corrupt file's restore cannot be written.
         """
         from universalchess.board.settings import Settings
 
         try:
             value = Settings.read("system", "debug_serial", "False")
-        except (OSError, ValueError):
+        except OSError:
             return False
         return str(value).strip().lower() in ("1", "true", "on", "yes")
 

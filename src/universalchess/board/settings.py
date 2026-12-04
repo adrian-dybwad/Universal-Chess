@@ -27,6 +27,11 @@ import logging
 import os
 import tempfile
 
+# What parsing a config file raises when its contents are corrupt: configparser's
+# own errors for text it cannot parse (e.g. zero-filled), and UnicodeDecodeError
+# for bytes that are not text at all, which configparser does not wrap.
+CORRUPT_CONFIG_ERRORS = (configparser.Error, UnicodeDecodeError)
+
 
 class Settings:
     """Class handling config.ini"""
@@ -114,7 +119,8 @@ class Settings:
             cached = configparser.ConfigParser()
             try:
                 cached.read(path)
-            except configparser.Error as exc:
+            except CORRUPT_CONFIG_ERRORS as exc:
+                cached = configparser.ConfigParser()
                 # Unparseable defaults are not recoverable from anywhere, so
                 # keep the empty parser: every lookup then falls through to the
                 # caller's default rather than raising out of a read.
@@ -160,8 +166,7 @@ class Settings:
         # Then check if it has the key
         if not config.has_option(section, key):
             # If not then we want to get the value from defaults if we can
-            defconfig = configparser.ConfigParser()
-            defconfig.read(Settings.defconfigfile)
+            defconfig = Settings._read_defaults()
             value = ""
             if defconfig.has_section(section):
                 if defconfig.has_option(section, key):
@@ -182,7 +187,8 @@ class Settings:
 
         configparser.read() raises ParsingError when the file is unparseable -
         e.g. zero-filled by an unclean shutdown (the SD-card null-byte
-        corruption observed on hardware). Because the config is read at import
+        corruption observed on hardware) - and UnicodeDecodeError when its
+        bytes are not text at all. Because the config is read at import
         time, letting that error propagate crash-loops the whole app on boot
         (blank screen). Instead the corrupt file is replaced from the bundled
         defaults (best effort) and re-read; if defaults are also unavailable an
@@ -196,13 +202,13 @@ class Settings:
         try:
             config.read(Settings.configfile)
             return config
-        except configparser.Error as exc:
+        except CORRUPT_CONFIG_ERRORS as exc:
             logging.error(f"Corrupt config {Settings.configfile} ({exc}); restoring from defaults")
         Settings._restore_from_defaults()
         config = configparser.ConfigParser()
         try:
             config.read(Settings.configfile)
-        except configparser.Error as exc:
+        except CORRUPT_CONFIG_ERRORS as exc:
             # The restore wrote unparseable content (defaults themselves
             # corrupt). Fall back to an empty config so the app still boots.
             logging.error(f"Config still unreadable after restore ({exc}); starting empty")
@@ -229,7 +235,7 @@ class Settings:
             try:
                 with open(Settings.defconfigfile, encoding="utf-8") as src:
                     contents = src.read()
-            except OSError as exc:
+            except (OSError, UnicodeDecodeError) as exc:
                 logging.error(f"Cannot read defaults {Settings.defconfigfile}: {exc}")
         Settings._atomic_write_text(contents)
 

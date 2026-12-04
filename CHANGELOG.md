@@ -2549,6 +2549,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   waveform change) does not, because POWER ON on an already-powered panel
   may not pulse BUSY.
 
+- **A settings file that was not text stopped every setting from being
+  read**: a corrupt `centaur.ini` is restored from the bundled defaults, but
+  only corruption that `configparser` itself reports (such as a zero-filled
+  file) was recognized. A file holding bytes that are not UTF-8 raised
+  `UnicodeDecodeError` out of every settings read, including those at startup.
+  It is now restored like any other corrupt file. Defaults that are not text
+  are ignored instead of raising: a corrupt live file is then reset to empty,
+  and a missing key reads as the caller's fallback. Adding a missing key to
+  the live file also parsed the defaults with no handler at all, so a corrupt
+  defaults file of either kind raised there; it now reads them the same way
+  every other lookup does.
+
 - **A board with no working e-paper panel restarted in a loop instead of
   running headless**: when neither controller initialized, display boot
   recorded "Not responding" and returned no display Manager, as intended.
