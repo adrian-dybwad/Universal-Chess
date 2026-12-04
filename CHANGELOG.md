@@ -3277,6 +3277,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     died, refused the search, or timed out reads that way now; a defect
     raises.
 
+- **A Chessnut app was told the board was at the starting position when the
+  game's position could not be read**: the Chessnut emulator caught every
+  exception around its position readers and returned the starting position, so
+  the app received a position the board was not in, and an app LED command was
+  checked against it. Such a failure now raises to the Bluetooth connection
+  that delivered the command, and nothing is sent.
+  - A board whose serial port failed while lighting the app's LEDs was logged
+    as an error. It is a warning now; any other failure lighting them raises.
+  - A failure handling the game's piece event or move printed its traceback on
+    stderr, which the board's log does not keep. It is logged with its
+    traceback.
+
 - **A game's failed database write was logged without its cause, and some left
   the session unusable**: the game manager caught every exception around each
   write and logged one line with no traceback.

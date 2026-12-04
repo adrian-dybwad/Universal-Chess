@@ -20,6 +20,7 @@ https://github.com/chessnutech/Chessnut_eBoards
 
 import logging as _log_temp
 import time as _t
+from collections.abc import Callable, Iterable
 
 import chess
 
@@ -115,6 +116,23 @@ FEN_TO_PIECE = {
     "Q": 11,
     "K": 12,
 }
+
+
+def _drive_leds(description: str, drive: Callable[[], None]) -> None:
+    """Send an LED command to the board, warning when its serial port has failed."""
+    try:
+        drive()
+    except OSError as e:
+        log.warning("[Chessnut] %s failed: %s", description, e)
+
+
+def _light_squares(squares: Iterable[int], speed: int) -> None:
+    """Light ``squares`` until the next LED command, at the configured intensity."""
+    intensity = get_led_intensity_from_settings()
+    _drive_leds(
+        "Lighting LEDs",
+        lambda: board.ledArray(squares, speed=speed, intensity=intensity, repeat=0),
+    )
 
 
 class Chessnut:
@@ -241,11 +259,9 @@ class Chessnut:
 
                 log.info("[Chessnut] Piece event detected, sending FEN notification")
                 self._send_fen_notification()
-        except Exception as e:
-            log.error(f"[Chessnut] Error in handle_manager_event: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            # Callback boundary: the game manager's event goes on to the game.
+            log.exception("[Chessnut] Error handling a game event")
 
     def handle_manager_move(self, move):
         """Handle moves from the manager.
@@ -258,11 +274,9 @@ class Chessnut:
             log.info(f"[Chessnut] handle_manager_move: {move}")
             if self.reporting_enabled:
                 self._send_fen_notification()
-        except Exception as e:
-            log.error(f"[Chessnut] Error in handle_manager_move: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            # Callback boundary: the game manager's move goes on to the game.
+            log.exception("[Chessnut] Error handling a game move")
 
     def handle_manager_key(self, key):
         """Handle key presses from the manager.
@@ -541,20 +555,11 @@ class Chessnut:
     def _paint_move_indicator(squares_to_light) -> None:
         """Light the app's move indicator squares; none turns all LEDs off."""
         if squares_to_light:
-            try:
-                # Use ledArray with repeat=0 so LEDs stay on until next command
-                intensity = get_led_intensity_from_settings()
-                board.ledArray(
-                    squares_to_light, speed=LED_SPEED_NORMAL, intensity=intensity, repeat=0
-                )
-            except Exception as e:
-                log.error(f"[Chessnut] Error setting LEDs: {e}")
+            # repeat=0 so LEDs stay on until next command
+            _light_squares(squares_to_light, LED_SPEED_NORMAL)
         else:
             log.debug("[Chessnut] LED command: turning off all LEDs")
-            try:
-                board.ledsOff()
-            except Exception as e:
-                log.error(f"[Chessnut] Error turning off LEDs: {e}")
+            _drive_leds("Turning off LEDs", board.ledsOff)
 
     def _get_full_game_fen(self):
         """Return the current game position as a full FEN (with side-to-move etc.).
@@ -562,11 +567,8 @@ class Chessnut:
         Used to classify LED matrices (needs legal moves) and to seed the setup
         tracker. Falls back to the standard start position.
         """
-        try:
-            if self.manager and hasattr(self.manager, "get_fen"):
-                return self.manager.get_fen()
-        except Exception as e:
-            log.error(f"[Chessnut] Error getting full game FEN: {e}")
+        if self.manager and hasattr(self.manager, "get_fen"):
+            return self.manager.get_fen()
         return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
     def _is_at_start_position(self):
@@ -751,11 +753,7 @@ class Chessnut:
         read; setup entry is only permitted at the start position, so this is the
         correct anchor when hardware reads transiently fail.
         """
-        try:
-            state = board.getChessState()
-        except Exception as e:
-            log.error(f"[Chessnut] Error reading board state for setup: {e}")
-            state = None
+        state = board.getChessState()
         if not state:
             return set(START_OCCUPIED_SQUARES)
         return {square for square, occupied in enumerate(state) if occupied}
@@ -793,18 +791,11 @@ class Chessnut:
         if not squares:
             self._leds_off()
             return
-        try:
-            intensity = get_led_intensity_from_settings()
-            board.ledArray(squares, speed=LED_SPEED_NORMAL, intensity=intensity, repeat=0)
-        except Exception as e:
-            log.error(f"[Chessnut] Error setting setup LEDs: {e}")
+        _light_squares(squares, LED_SPEED_NORMAL)
 
     def _leds_off(self):
-        """Turn all board LEDs off (guarded)."""
-        try:
-            board.ledsOff()
-        except Exception as e:
-            log.error(f"[Chessnut] Error turning off LEDs: {e}")
+        """Turn all board LEDs off."""
+        _drive_leds("Turning off LEDs", board.ledsOff)
 
     def _notify_setup_display(self, active):
         """Drive the e-paper setup status / board preview via the manager."""
@@ -825,15 +816,11 @@ class Chessnut:
         unknown = sorted(self._setup_tracker.unknown_squares)
         if not unknown:
             return False
-        try:
-            intensity = get_led_intensity_from_settings()
-            board.ledArray(unknown, speed=LED_SPEED_FAST, intensity=intensity, repeat=0)
-            log.info(
-                f"[Chessnut] Flagging unidentified pieces for removal: "
-                f"{[chess.square_name(s) for s in unknown]}"
-            )
-        except Exception as e:
-            log.error(f"[Chessnut] Error flashing unknown squares: {e}")
+        log.info(
+            f"[Chessnut] Flagging unidentified pieces for removal: "
+            f"{[chess.square_name(s) for s in unknown]}"
+        )
+        _light_squares(unknown, LED_SPEED_FAST)
         return True
 
     def _finish_setup_mode(self):
@@ -888,19 +875,15 @@ class Chessnut:
             FEN position string (piece placement part only)
 
         """
-        try:
-            if self.manager and hasattr(self.manager, "get_fen"):
-                return self.manager.get_fen()
+        if self.manager and hasattr(self.manager, "get_fen"):
+            return self.manager.get_fen()
 
-            # Fallback: get from board directly
-            if hasattr(board, "get_fen"):
-                return board.get_fen()
+        # Fallback: get from board directly
+        if hasattr(board, "get_fen"):
+            return board.get_fen()
 
-            # Default starting position
-            return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
-        except Exception as e:
-            log.error(f"[Chessnut] Error getting board FEN: {e}")
-            return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+        # Default starting position
+        return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
 
     def _fen_to_chessnut_bytes(self, fen):
         """Convert FEN position string to Chessnut 32-byte format.
@@ -1054,22 +1037,17 @@ class Chessnut:
         if not self.sendMessage:
             return
 
-        try:
-            position_bytes = self._fen_to_chessnut_bytes(fen)
+        position_bytes = self._fen_to_chessnut_bytes(fen)
 
-            import time
+        uptime = int(_t.time() - self._start_time) & 0xFFFF
+        uptime_lo = uptime & 0xFF
+        uptime_hi = (uptime >> 8) & 0xFF
 
-            uptime = int(time.time() - self._start_time) & 0xFFFF
-            uptime_lo = uptime & 0xFF
-            uptime_hi = (uptime >> 8) & 0xFF
+        notification = bytearray([RESP_FEN_DATA, 0x24])
+        notification.extend(position_bytes)
+        notification.extend([uptime_lo, uptime_hi, 0x00, 0x00])
 
-            notification = bytearray([RESP_FEN_DATA, 0x24])
-            notification.extend(position_bytes)
-            notification.extend([uptime_lo, uptime_hi, 0x00, 0x00])
-
-            self.sendMessage(bytes(notification))
-        except Exception as e:
-            log.error(f"[Chessnut] Error in _send_fen_direct: {e}")
+        self.sendMessage(bytes(notification))
 
     def _send_fen_notification(self):
         """Send FEN position notification to connected client.
@@ -1084,69 +1062,55 @@ class Chessnut:
             log.warning("[Chessnut] _send_fen_notification: no sendMessage callback")
             return
 
-        try:
-            fen = self._get_board_fen()
-            log.debug(f"[Chessnut] _send_fen_notification: got FEN: {fen}")
+        fen = self._get_board_fen()
+        log.debug(f"[Chessnut] _send_fen_notification: got FEN: {fen}")
 
-            # Only send if FEN changed
-            if fen == self.last_fen:
-                log.debug("[Chessnut] FEN unchanged, skipping notification")
-                return
-            self.last_fen = fen
+        # Only send if FEN changed
+        if fen == self.last_fen:
+            log.debug("[Chessnut] FEN unchanged, skipping notification")
+            return
+        self.last_fen = fen
 
-            # Build 38-byte FEN notification (matches real Chessnut Air)
-            # Bytes 0-1: Header (0x01, 0x24)
-            # Bytes 2-33: Position data (32 bytes)
-            # Bytes 34-35: Uptime counter (little-endian uint16)
-            # Bytes 36-37: Reserved (0x00, 0x00)
-            position_bytes = self._fen_to_chessnut_bytes(fen)
+        # Build 38-byte FEN notification (matches real Chessnut Air)
+        # Bytes 0-1: Header (0x01, 0x24)
+        # Bytes 2-33: Position data (32 bytes)
+        # Bytes 34-35: Uptime counter (little-endian uint16)
+        # Bytes 36-37: Reserved (0x00, 0x00)
+        position_bytes = self._fen_to_chessnut_bytes(fen)
 
-            # Calculate uptime in seconds
-            import time
+        # Calculate uptime in seconds
+        uptime = int(_t.time() - self._start_time) & 0xFFFF  # Wrap at 65535
+        uptime_lo = uptime & 0xFF
+        uptime_hi = (uptime >> 8) & 0xFF
 
-            uptime = int(time.time() - self._start_time) & 0xFFFF  # Wrap at 65535
-            uptime_lo = uptime & 0xFF
-            uptime_hi = (uptime >> 8) & 0xFF
+        notification = bytearray([RESP_FEN_DATA, 0x24])  # Header
+        notification.extend(position_bytes)  # 32 bytes position
+        notification.extend([uptime_lo, uptime_hi, 0x00, 0x00])  # Uptime + reserved
 
-            notification = bytearray([RESP_FEN_DATA, 0x24])  # Header
-            notification.extend(position_bytes)  # 32 bytes position
-            notification.extend([uptime_lo, uptime_hi, 0x00, 0x00])  # Uptime + reserved
+        log.info(f"[Chessnut] Sending FEN notification: {fen}")
+        log.debug(f"[Chessnut] FEN bytes ({len(notification)}): {notification.hex()}")
 
-            log.info(f"[Chessnut] Sending FEN notification: {fen}")
-            log.debug(f"[Chessnut] FEN bytes ({len(notification)}): {notification.hex()}")
-
-            self.sendMessage(bytes(notification))
-        except Exception as e:
-            log.error(f"[Chessnut] Error sending FEN notification: {e}")
-            import traceback
-
-            traceback.print_exc()
+        self.sendMessage(bytes(notification))
 
     def _send_battery_response(self):
         """Send battery level response to connected client."""
         if not self.sendMessage:
             return
 
-        try:
-            # Battery response format: [0x2a, 0x02, battery_level, 0x00]
-            # battery_level bit 7 = charging flag, bits 0-6 = percentage
-            battery_byte = self._battery_level & 0x7F
-            if self._is_charging:
-                battery_byte |= 0x80
+        # Battery response format: [0x2a, 0x02, battery_level, 0x00]
+        # battery_level bit 7 = charging flag, bits 0-6 = percentage
+        battery_byte = self._battery_level & 0x7F
+        if self._is_charging:
+            battery_byte |= 0x80
 
-            response = bytes([RESP_BATTERY, 0x02, battery_byte, 0x00])
+        response = bytes([RESP_BATTERY, 0x02, battery_byte, 0x00])
 
-            log.info(
-                f"[Chessnut] Sending battery response: {self._battery_level}% (charging: {self._is_charging})"
-            )
-            log.debug(f"[Chessnut] Battery bytes: {response.hex()}")
+        log.info(
+            f"[Chessnut] Sending battery response: {self._battery_level}% (charging: {self._is_charging})"
+        )
+        log.debug(f"[Chessnut] Battery bytes: {response.hex()}")
 
-            self.sendMessage(response)
-        except Exception as e:
-            log.error(f"[Chessnut] Error sending battery response: {e}")
-            import traceback
-
-            traceback.print_exc()
+        self.sendMessage(response)
 
     def reset(self):
         """Reset the parser state.
