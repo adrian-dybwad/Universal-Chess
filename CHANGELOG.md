@@ -3310,6 +3310,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     It is logged with its traceback and nothing is sent; a board that cannot be
     read still reports the game's position, as before.
 
+- **The Millennium simulator logged ordinary Bluetooth conditions as errors and
+  hid its defects**: the developer simulator logged a missing or slow
+  `btmgmt`, a setting BlueZ refused, a service it could not advertise and a
+  client link that dropped as errors, and logged every response it sent at
+  error level too. Those are warnings now, and responses are logged at info.
+  A defect serving a client, accepting one or handling a BLE write was one line
+  with no traceback; it is logged with its traceback, and a defect in the main
+  loop ends the simulator with that error instead of exiting as if stopped. A
+  channel that cannot be bound no longer prints a traceback on stderr.
+
 - **A classic Bluetooth app's dropped link was logged as an error, and a
   defect handling its data as one line**: the RFCOMM server caught every
   exception around its sockets and callbacks and logged one error line.

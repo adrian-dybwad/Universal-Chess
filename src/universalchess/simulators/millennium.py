@@ -27,7 +27,7 @@ import argparse
 import contextlib
 import logging
 import signal
-import subprocess  # nosec B404 - fixed sudo btmgmt/sdptool/service argv lists only
+import subprocess  # nosec B404 - fixed sudo btmgmt/service/killall argv lists only
 import sys
 import threading
 import time
@@ -144,12 +144,12 @@ def configure_adapter_security():
                 stdout = result.stdout.strip() if result.stdout else ""
                 logger.error(f"btmgmt: {cmd_str} - {stderr or stdout or 'failed'}")
         except FileNotFoundError:
-            logger.error("btmgmt not found - skipping security configuration")
+            logger.warning("btmgmt not found - skipping security configuration")
             break
         except subprocess.TimeoutExpired:
-            logger.error(f"btmgmt command timed out: {' '.join(cmd)}")
-        except Exception as e:
-            logger.error(f"btmgmt error: {e}")
+            logger.warning("btmgmt command timed out: %s", " ".join(cmd))
+        except OSError as e:
+            logger.warning("btmgmt error: %s", e)
 
 
 # =============================================================================
@@ -187,38 +187,35 @@ class RFCOMMServer:
             self.server_socket.bind(("", self.channel))
             self.server_socket.listen(1)
             self.server_socket.settimeout(1.0)  # Allow periodic checks for shutdown
-            self.running = True
 
             # Get the actual port we bound to
             self.actual_channel = self.server_socket.getsockname()[1]
-
-            # Advertise the SPP service via SDP so clients can discover it
-            # This is critical for macOS to create the serial port
-            try:
-                uuid = "94f39d29-7d6d-437d-973b-fba39e49d4ee"
-                bluetooth.advertise_service(
-                    self.server_socket,
-                    self.service_name,
-                    service_id=uuid,
-                    service_classes=[uuid, bluetooth.SERIAL_PORT_CLASS],
-                    profiles=[bluetooth.SERIAL_PORT_PROFILE],
-                )
-                logger.info(f"RFCOMM service '{self.service_name}' advertised via SDP")
-            except Exception as e:
-                logger.error(f"Warning: Could not advertise SDP service: {e}")
-                logger.info("RFCOMM may still work but service discovery won't find it")
-
-            self.thread = threading.Thread(target=self._accept_loop, daemon=True)
-            self.thread.start()
-
-            logger.info(f"RFCOMM server started on channel {self.actual_channel}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to start RFCOMM server: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except OSError as e:
+            logger.error("Failed to start RFCOMM server: %s", e)  # noqa: TRY400 - an adapter that is off or a channel in use; the traceback adds nothing
             return False
+        self.running = True
+
+        # Advertise the SPP service via SDP so clients can discover it
+        # This is critical for macOS to create the serial port
+        try:
+            uuid = "94f39d29-7d6d-437d-973b-fba39e49d4ee"
+            bluetooth.advertise_service(
+                self.server_socket,
+                self.service_name,
+                service_id=uuid,
+                service_classes=[uuid, bluetooth.SERIAL_PORT_CLASS],
+                profiles=[bluetooth.SERIAL_PORT_PROFILE],
+            )
+            logger.info(f"RFCOMM service '{self.service_name}' advertised via SDP")
+        except OSError as e:
+            logger.warning("Could not advertise SDP service: %s", e)
+            logger.info("RFCOMM may still work but service discovery won't find it")
+
+        self.thread = threading.Thread(target=self._accept_loop, daemon=True)
+        self.thread.start()
+
+        logger.info(f"RFCOMM server started on channel {self.actual_channel}")
+        return True
 
     def stop(self):
         """Stop the RFCOMM server."""
@@ -247,15 +244,16 @@ class RFCOMMServer:
                     target=self._handle_client, args=(client_socket, client_info), daemon=True
                 )
                 client_thread.start()
-            except (TimeoutError, bluetooth.BluetoothError) as e:
-                # Timeout is normal - just continue waiting for connections
+            except OSError as e:
+                # Timeout is normal - just continue waiting for connections.
+                # PyBluez reports it as a BluetoothError, an OSError.
                 if "timed out" in str(e):
                     continue
                 if self.running:
-                    logger.error(f"RFCOMM accept error: {e}")
-            except Exception as e:
-                if self.running:
-                    logger.error(f"RFCOMM accept error: {e}")
+                    logger.warning("RFCOMM accept error: %s", e)
+            except Exception:
+                # Loop boundary: the server goes on accepting connections.
+                logger.exception("RFCOMM accept loop error")
 
     def _handle_client(self, client_socket, client_info):
         """Handle a connected RFCOMM client."""
@@ -286,7 +284,7 @@ class RFCOMMServer:
                         response = self._handle_command(cmd, buffer)
                         if response:
                             client_socket.send(response)
-                            logger.error(
+                            logger.info(
                                 f"RFCOMM TX: {response.hex()} ({response.decode('ascii', errors='replace')})"
                             )
 
@@ -303,16 +301,16 @@ class RFCOMMServer:
                             buffer = b""
                         break
 
-                except (TimeoutError, bluetooth.BluetoothError) as e:
-                    # Timeout is normal - keep waiting for more commands
+                except OSError as e:
+                    # Timeout is normal - keep waiting for more commands.
+                    # PyBluez reports it as a BluetoothError, an OSError.
                     if "timed out" in str(e).lower():
                         continue
-                    # Other Bluetooth errors - log and disconnect
-                    logger.error(f"RFCOMM client error: {e}")
+                    logger.warning("RFCOMM client link failed: %s", e)
                     break
-                except Exception as e:
-                    logger.error(f"RFCOMM client read error: {e}")
-                    break
+        except Exception:
+            # Thread boundary: the client's socket is still closed below.
+            logger.exception("RFCOMM client handler failed for %s", client_info)
         finally:
             logger.info(f"RFCOMM client disconnected: {client_info}")
             with contextlib.suppress(OSError):
@@ -374,35 +372,6 @@ class RFCOMMServer:
                 cs ^= ord(ch)
             return (response_txt + f"{cs:02x}").encode("ascii")
         return None
-
-
-def register_sdp_service(bus, adapter_path):
-    """Register SPP service with SDP for Classic Bluetooth discovery.
-
-    This makes the RFCOMM service discoverable by clients searching for
-    Serial Port Profile devices.
-    """
-    try:
-        # Use bluetoothctl or sdptool to register the service
-        # This is done via subprocess since D-Bus SDP registration is complex
-        result = subprocess.run(  # noqa: S603  # nosec B603 B607 - fixed sdptool argv, no shell
-            ["sudo", "sdptool", "add", "--channel", str(RFCOMM_CHANNEL), "SP"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if result.returncode == 0:
-            logger.info(f"SDP Serial Port service registered on channel {RFCOMM_CHANNEL}")
-            return True
-        logger.error(f"SDP registration failed: {result.stderr or result.stdout}")
-        return False
-    except FileNotFoundError:
-        logger.error("sdptool not found - SDP registration skipped")
-        return False
-    except Exception as e:
-        logger.error(f"SDP registration error: {e}")
-        return False
 
 
 class NoInputNoOutputAgent(dbus.service.Object):
@@ -810,11 +779,9 @@ class RXCharacteristic(Characteristic):
                 cmd = chr(bytes_data[0] & 127)
                 logger.info(f"  Command: '{cmd}' (0x{bytes_data[0]:02x})")
                 self._handle_command(cmd, bytes_data)
-        except Exception as e:
-            logger.error(f"Error in WriteValue: {e}")
-            import traceback
-
-            logger.info(traceback.format_exc())
+        except Exception:
+            # Callback boundary: BlueZ gets its reply and the simulator keeps serving.
+            logger.exception("Error in WriteValue")
 
     def _handle_command(self, cmd, data):
         """Handle Millennium protocol commands.
@@ -1073,7 +1040,7 @@ def main():
         adapter_props.Set("org.bluez.Adapter1", "Alias", dbus.String(device_name))
         logger.info(f"Adapter Alias set to '{device_name}'")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Alias: {e}")
+        logger.warning("Could not set Alias: %s", e)
 
     # Ensure adapter is powered on
     try:
@@ -1084,20 +1051,20 @@ def main():
         else:
             logger.info("Adapter already powered on")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not check/set Powered: {e}")
+        logger.warning("Could not check/set Powered: %s", e)
 
     # Make adapter discoverable
     try:
         adapter_props.Set("org.bluez.Adapter1", "Discoverable", dbus.Boolean(True))
         logger.info("Adapter Discoverable set to True")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Discoverable: {e}")
+        logger.warning("Could not set Discoverable: %s", e)
 
     try:
         adapter_props.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
-        logger.error("Adapter DiscoverableTimeout set to 0 (infinite)")
+        logger.info("Adapter DiscoverableTimeout set to 0 (infinite)")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set DiscoverableTimeout: {e}")
+        logger.warning("Could not set DiscoverableTimeout: %s", e)
 
     # Disable pairing requirement - real Millennium board doesn't require pairing
     # This prevents the "pair request" prompt on client devices
@@ -1105,13 +1072,13 @@ def main():
         adapter_props.Set("org.bluez.Adapter1", "Pairable", dbus.Boolean(False))
         logger.info("Adapter Pairable set to False (no pairing required, like real board)")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set Pairable: {e}")
+        logger.warning("Could not set Pairable: %s", e)
 
     try:
         adapter_props.Get("org.bluez.Adapter1", "Address")
         logger.info("Adapter MAC address acquired")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not get MAC address: {e}")
+        logger.warning("Could not get MAC address: %s", e)
 
     # Register a NoInputNoOutput agent to auto-accept connections without pairing
     # This matches the real Millennium board behavior (no pairing prompt)
@@ -1130,13 +1097,13 @@ def main():
         agent_manager.RegisterAgent(agent.AGENT_PATH, agent.CAPABILITY)
         logger.info(f"Agent registered with capability: {agent.CAPABILITY}")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not register agent: {e}")
+        logger.warning("Could not register agent: %s", e)
 
     try:
         agent_manager.RequestDefaultAgent(agent.AGENT_PATH)
         logger.info("Agent set as default")
     except dbus.exceptions.DBusException as e:
-        logger.error(f"Could not set default agent: {e}")
+        logger.warning("Could not set default agent: %s", e)
 
     # Note: We do NOT remove paired devices here.
     # RFCOMM/SPP requires pairing to persist across restarts.
@@ -1220,11 +1187,6 @@ def main():
 
     try:
         mainloop.run()
-    except Exception as e:
-        logger.error(f"Error: {e}")
-        import traceback
-
-        logger.info(traceback.format_exc())
     finally:
         # Cleanup
         if rfcomm_server:
