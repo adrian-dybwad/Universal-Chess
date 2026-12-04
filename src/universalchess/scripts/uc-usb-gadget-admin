@@ -62,7 +62,6 @@ SHARED_CONN="USB Gadget (shared)"
 NETPLAN_ETH0_CONN="netplan-eth0"
 ICS_UNIT="rpi-usb-gadget-ics.service"
 CMDLINE_FW="${FS_ROOT}/boot/firmware/cmdline.txt"
-CMDLINE_LEGACY="${FS_ROOT}/boot/cmdline.txt"
 NETPLAN_DIR="${FS_ROOT}/etc/netplan"
 NM_STATE_DIR="${FS_ROOT}/var/lib/NetworkManager"
 SHARED_LEASE_FILE="${NM_STATE_DIR}/dnsmasq-usb0.leases"
@@ -96,8 +95,6 @@ files_enabled() {
 cmdline_path() {
     if [ -f "$CMDLINE_FW" ]; then
         echo "$CMDLINE_FW"
-    elif [ -f "$CMDLINE_LEGACY" ]; then
-        echo "$CMDLINE_LEGACY"
     fi
 }
 
@@ -117,7 +114,7 @@ edit_cmdline() {
     files_enabled || return 0
     cmdline="$(cmdline_path)"
     if [ -z "$cmdline" ]; then
-        log "no cmdline.txt at ${CMDLINE_FW} or ${CMDLINE_LEGACY}; skipping $action"
+        log "no cmdline.txt at ${CMDLINE_FW}; skipping $action"
         return 0
     fi
     if ! python3 "$FILES_TOOL" "$action" "$cmdline"; then

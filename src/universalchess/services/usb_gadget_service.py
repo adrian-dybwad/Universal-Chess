@@ -64,10 +64,7 @@ DWC2_OVERLAY = "dtoverlay=dwc2,dr_mode=peripheral"
 DEFAULT_SETTINGS_PATH = Path("/opt/universalchess/config/centaur.ini")
 DEFAULT_MODULES_LOAD_PATH = Path("/etc/modules-load.d/usb-gadget.conf")
 
-_CONFIG_CANDIDATES = (
-    Path("/boot/firmware/config.txt"),
-    Path("/boot/config.txt"),
-)
+_CONFIG_TXT = Path("/boot/firmware/config.txt")
 _CMDLINE_PROC = Path("/proc/cmdline")
 _USB0_SYSFS = Path("/sys/class/net/usb0")
 
@@ -390,9 +387,8 @@ def _read_text(path: Path) -> str:
 
 
 def _default_config_txt() -> str:
-    for path in _CONFIG_CANDIDATES:
-        if path.is_file():
-            return _read_text(path)
+    if _CONFIG_TXT.is_file():
+        return _read_text(_CONFIG_TXT)
     return ""
 
 
