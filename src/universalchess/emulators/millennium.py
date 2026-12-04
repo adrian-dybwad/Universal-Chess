@@ -11,6 +11,7 @@
 
 import logging as _log_temp
 import time as _t
+from functools import partial
 
 _logger = _log_temp.getLogger(__name__)
 _s = _t.time()
@@ -34,6 +35,7 @@ import chess
 from universalchess.board.move_indication import find_moves_lighting
 from universalchess.emulators.app_leds import (
     AppLedPainter,
+    drive_leds,
     manager_guidance_count,
     manager_guides_board,
 )
@@ -41,6 +43,8 @@ from universalchess.utils.led import (
     LED_SPEED_NORMAL,
     get_led_intensity_from_settings,
 )
+
+_EMULATOR = "Millennium"
 
 # LED commands -> Patterns seen from Android chess with an original millennium:
 # AA = slow flash - used to indicate the start of a game on two bottom corner LEDS.
@@ -159,83 +163,74 @@ class PacketParser:
             - is_complete: True if packet is complete and valid, False otherwise
 
         """
-        try:
-            # Strip parity bit to get ASCII character
-            ascii_char = self._strip_parity(byte_value)
+        # Strip parity bit to get ASCII character
+        ascii_char = self._strip_parity(byte_value)
 
-            # Verify parity is correct
-            if not self._verify_parity(byte_value):
-                log.warning(f"[Millennium.PacketParser] Invalid parity for byte 0x{byte_value:02X}")
+        # Verify parity is correct
+        if not self._verify_parity(byte_value):
+            log.warning(f"[Millennium.PacketParser] Invalid parity for byte 0x{byte_value:02X}")
 
-            # Add to buffer
-            self.buffer.append(ascii_char)
+        # Add to buffer
+        self.buffer.append(ascii_char)
 
-            # Need at least 3 bytes: type + CRC_hi + CRC_lo
-            if len(self.buffer) < 3:
-                return (None, None, False)
+        # Need at least 3 bytes: type + CRC_hi + CRC_lo
+        if len(self.buffer) < 3:
+            return (None, None, False)
 
-            # Check if buffer is too large (likely lost/invalid packet)
-            # Reset if buffer exceeds reasonable maximum (e.g., 1000 bytes)
-            if len(self.buffer) > 1000:
-                log.warning(
-                    f"[Millennium.PacketParser] Buffer too large ({len(self.buffer)} bytes), resetting"
-                )
-                self.buffer = []
-                return (None, None, False)
-
-            # Last two bytes should be CRC hex digits
-            crc_hi_char = self.buffer[-2]
-            crc_lo_char = self.buffer[-1]
-
-            # Convert CRC hex chars to values
-            crc_hi = self._hex_char_to_value(crc_hi_char)
-            crc_lo = self._hex_char_to_value(crc_lo_char)
-
-            if crc_hi is None or crc_lo is None:
-                # Not valid hex, keep accumulating (don't reset)
-                return (None, None, False)
-
-            # Calculate received CRC from the hex digits
-            received_crc = (crc_hi << 4) | crc_lo
-
-            # Extract payload (everything except last 2 CRC bytes)
-            payload = self.buffer[:-2]
-
-            # Need at least 1 byte in payload (the packet type)
-            if len(payload) < 1:
-                return (None, None, False)
-
-            # Calculate expected CRC by XORing all payload bytes
-            expected_crc = self._calculate_crc(payload)
-
-            # Verify CRC
-            if received_crc != expected_crc:
-                # CRC doesn't match, but don't reset - keep accumulating
-                # The next byte might be part of the actual CRC
-                # Only log if buffer is getting large (to avoid spam)
-                # if len(self.buffer) > 10:
-                #    log.debug(f"[Millennium.PacketParser] CRC check failed: received=0x{received_crc:02X}, expected=0x{expected_crc:02X}, buffer_len={len(self.buffer)}")
-                return (None, None, False)
-
-            # CRC matches! Packet is valid
-            packet_type = payload[0] if payload else None
-            # log.info(f"[Millennium.PacketParser] Valid packet: type=0x{packet_type:02X} ({chr(packet_type) if packet_type and 32 <= packet_type < 127 else '?'}), payload_len={len(payload)}, crc=0x{received_crc:02X}")
-
-            # Create a copy of payload excluding the packet_type byte
-            result_payload = payload[1:].copy() if len(payload) > 1 else []
-
-            # Reset buffer for next packet
-            self.buffer = []
-
-            return (packet_type, result_payload, True)
-
-        except Exception as e:
-            log.error(f"[Millennium.PacketParser] Error parsing byte 0x{byte_value:02X}: {e}")
-            import traceback
-
-            traceback.print_exc()
+        # Check if buffer is too large (likely lost/invalid packet)
+        # Reset if buffer exceeds reasonable maximum (e.g., 1000 bytes)
+        if len(self.buffer) > 1000:
+            log.warning(
+                f"[Millennium.PacketParser] Buffer too large ({len(self.buffer)} bytes), resetting"
+            )
             self.buffer = []
             return (None, None, False)
+
+        # Last two bytes should be CRC hex digits
+        crc_hi_char = self.buffer[-2]
+        crc_lo_char = self.buffer[-1]
+
+        # Convert CRC hex chars to values
+        crc_hi = self._hex_char_to_value(crc_hi_char)
+        crc_lo = self._hex_char_to_value(crc_lo_char)
+
+        if crc_hi is None or crc_lo is None:
+            # Not valid hex, keep accumulating (don't reset)
+            return (None, None, False)
+
+        # Calculate received CRC from the hex digits
+        received_crc = (crc_hi << 4) | crc_lo
+
+        # Extract payload (everything except last 2 CRC bytes)
+        payload = self.buffer[:-2]
+
+        # Need at least 1 byte in payload (the packet type)
+        if len(payload) < 1:
+            return (None, None, False)
+
+        # Calculate expected CRC by XORing all payload bytes
+        expected_crc = self._calculate_crc(payload)
+
+        # Verify CRC
+        if received_crc != expected_crc:
+            # CRC doesn't match, but don't reset - keep accumulating
+            # The next byte might be part of the actual CRC
+            # Only log if buffer is getting large (to avoid spam)
+            # if len(self.buffer) > 10:
+            #    log.debug(f"[Millennium.PacketParser] CRC check failed: received=0x{received_crc:02X}, expected=0x{expected_crc:02X}, buffer_len={len(self.buffer)}")
+            return (None, None, False)
+
+        # CRC matches! Packet is valid
+        packet_type = payload[0] if payload else None
+        # log.info(f"[Millennium.PacketParser] Valid packet: type=0x{packet_type:02X} ({chr(packet_type) if packet_type and 32 <= packet_type < 127 else '?'}), payload_len={len(payload)}, crc=0x{received_crc:02X}")
+
+        # Create a copy of payload excluding the packet_type byte
+        result_payload = payload[1:].copy() if len(payload) > 1 else []
+
+        # Reset buffer for next packet
+        self.buffer = []
+
+        return (packet_type, result_payload, True)
 
     def reset(self):
         """Reset parser state."""
@@ -316,36 +311,40 @@ class Millennium:
             f"[Millennium] handle_manager_event called: event={event}, piece_event={piece_event}, field={field}, time_in_seconds={time_in_seconds}"
         )
         if event == EVENT_LIFT_PIECE or event == EVENT_PLACE_PIECE:
-            self._app_leds.resume()
-            if self.manager is not None:
-                eone_fen = self.fen_to_eone(self.manager.get_fen())
-                # Occupancy of the board that leads: the game's while the web
-                # board is in charge, the physical pieces otherwise.
-                try:
-                    chess_state = self.manager.reported_occupancy()
-                    if chess_state is not None and len(chess_state) == 64:
-                        # Convert chess_state (a-h order) to eone_fen order (h-a order)
-                        # chess_state: a1, b1, c1, ..., h1, a2, b2, ..., h8
-                        # eone_fen: h1, g1, f1, ..., a1, h2, g2, ..., a8
-                        # For each rank, reverse the file order
-                        state = []
-                        for rank in range(8):
-                            for file_eone in range(8):  # eone_fen file order: 0=h, 1=g, ..., 7=a
-                                file_chess = (
-                                    7 - file_eone
-                                )  # Convert to chess file order: 7=a, 6=b, ..., 0=h
-                                chess_index = rank * 8 + file_chess
-                                state.append(int(chess_state[chess_index]))
-                        modified_eone_fen = self.getOccupancy(eone_fen, state)
-                        self.encode_millennium_command("s" + modified_eone_fen)
-                    else:
-                        log.warning("[Millennium] Invalid chess state, using unmodified eone_fen")
-                        self.encode_millennium_command("s" + eone_fen)
-                except Exception as e:
-                    log.error(f"[Millennium] Error getting board state: {e}")
-                    self.encode_millennium_command("s" + eone_fen)
-            else:
-                log.error("[Millennium] No manager available for EVENT_LIFT_PIECE")
+            try:
+                self._app_leds.resume()
+                if self.manager is not None:
+                    self._send_board_status()
+                else:
+                    log.error("[Millennium] No manager available for EVENT_LIFT_PIECE")
+            except Exception:
+                # Callback boundary: the game manager's event goes on to the game.
+                log.exception("[Millennium] Error handling a game event")
+
+    def _send_board_status(self) -> None:
+        """Send the game position with the leading board's empty squares blanked.
+
+        The occupancy is the game's while the web board is in charge, the
+        physical pieces otherwise. A board that cannot be read reports the game
+        position unblanked.
+        """
+        eone_fen = self.fen_to_eone(self.manager.get_fen())
+        chess_state = self.manager.reported_occupancy()
+        if chess_state is None or len(chess_state) != 64:
+            log.warning("[Millennium] Invalid chess state, using unmodified eone_fen")
+            self.encode_millennium_command("s" + eone_fen)
+            return
+        # Convert chess_state (a-h order) to eone_fen order (h-a order)
+        # chess_state: a1, b1, c1, ..., h1, a2, b2, ..., h8
+        # eone_fen: h1, g1, f1, ..., a1, h2, g2, ..., a8
+        # For each rank, reverse the file order
+        state = []
+        for rank in range(8):
+            for file_eone in range(8):  # eone_fen file order: 0=h, 1=g, ..., 7=a
+                file_chess = 7 - file_eone  # Convert to chess file order: 7=a, 6=b, ..., 0=h
+                chess_index = rank * 8 + file_chess
+                state.append(int(chess_state[chess_index]))
+        self.encode_millennium_command("s" + self.getOccupancy(eone_fen, state))
 
     def handle_manager_move(self, move):
         """Handle moves from the manager.
@@ -695,7 +694,8 @@ class Millennium:
         """Light the fully lit squares of an L packet (none: all off)."""
         intensity = get_led_intensity_from_settings()
         if len(chess_indexes) == 2:
-            board.ledFromTo(
+            drive = partial(
+                board.ledFromTo,
                 chess_indexes[0],
                 chess_indexes[1],
                 intensity=intensity,
@@ -703,9 +703,21 @@ class Millennium:
                 repeat=0,
             )
         elif len(chess_indexes) > 2:
-            board.ledArray(chess_indexes, intensity=intensity, speed=LED_SPEED_NORMAL, repeat=0)
+            drive = partial(
+                board.ledArray,
+                chess_indexes,
+                intensity=intensity,
+                speed=LED_SPEED_NORMAL,
+                repeat=0,
+            )
         else:
-            board.ledsOff()
+            drive = board.ledsOff
+        drive_leds(_EMULATOR, "Lighting LEDs", drive)
+
+    @staticmethod
+    def _leds_off() -> None:
+        """Turn all board LEDs off."""
+        drive_leds(_EMULATOR, "Turning off LEDs", board.ledsOff)
 
     def _indicate_app_move(self, lit_leds: set) -> None:
         """Hand the from/to of the move the app lit to the game manager.
@@ -736,7 +748,7 @@ class Millennium:
 
         """
         # log.info(f"[Millennium] Handling X packet: payload={payload}")
-        self._app_leds.paint(board.ledsOff)
+        self._app_leds.paint(self._leds_off)
         self.encode_millennium_command("x")
 
     def handle_t(self, payload):
@@ -1006,6 +1018,8 @@ class Millennium:
 
         M / m – Millennium
 
+        A failure in a handler raises to the transport that delivered the packet.
+
         Args:
             packet_type: Packet type byte as integer
             payload: List of ASCII character values in the payload
@@ -1022,32 +1036,26 @@ class Millennium:
         log.info(
             f"[Millennium.receive_data] Complete packet: type={packet_type_str} (0x{packet_type:02X}), payload_len={len(payload) if payload else 0}, payload={payload_str}"
         )
-        try:
-            # Convert packet_type to character for comparison
-            packet_char = chr(packet_type) if packet_type is not None else None
+        # Convert packet_type to character for comparison
+        packet_char = chr(packet_type) if packet_type is not None else None
 
-            if packet_char == "X":
-                return self.handle_x(payload)
-            if packet_char == "L":
-                return self.handle_l(payload)
-            if packet_char == "R":
-                return self.handle_r(payload)
-            if packet_char == "W":
-                return self.handle_w(payload)
-            if packet_char == "T":
-                return self.handle_t(payload)
-            if packet_char == "V":
-                return self.handle_v(payload)
-            if packet_char == "I":
-                return self.handle_i(payload)
-            if packet_char == "S":
-                return self.handle_s(payload)
-            log.debug(f"[Millennium] Unhandled packet type: {packet_char} (0x{packet_type:02X})")
-        except Exception as e:
-            log.error(f"[Millennium] Error in packet handler: {e}")
-            import traceback
-
-            traceback.print_exc()
+        if packet_char == "X":
+            return self.handle_x(payload)
+        if packet_char == "L":
+            return self.handle_l(payload)
+        if packet_char == "R":
+            return self.handle_r(payload)
+        if packet_char == "W":
+            return self.handle_w(payload)
+        if packet_char == "T":
+            return self.handle_t(payload)
+        if packet_char == "V":
+            return self.handle_v(payload)
+        if packet_char == "I":
+            return self.handle_i(payload)
+        if packet_char == "S":
+            return self.handle_s(payload)
+        log.debug(f"[Millennium] Unhandled packet type: {packet_char} (0x{packet_type:02X})")
 
         return False
 

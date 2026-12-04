@@ -3298,6 +3298,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     stderr, which the board's log does not keep. It is logged with its
     traceback.
 
+- **A Millennium app got no acknowledgement of an LED command when the board's
+  serial port had failed**: the Millennium emulator caught every exception
+  around each app command, logged one error line, and printed the traceback on
+  stderr, which the board's log does not keep. A failed port while lighting the
+  app's LEDs is now a warning and the command is still acknowledged; any other
+  failure handling an app command raises to the Bluetooth connection that
+  delivered it.
+  - A failure reporting a piece event to the app was logged without its
+    traceback, and the game's position was then sent as the board's occupancy.
+    It is logged with its traceback and nothing is sent; a board that cannot be
+    read still reports the game's position, as before.
+
 - **A classic Bluetooth app's dropped link was logged as an error, and a
   defect handling its data as one line**: the RFCOMM server caught every
   exception around its sockets and callbacks and logged one error line.

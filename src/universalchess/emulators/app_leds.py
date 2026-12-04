@@ -11,6 +11,20 @@
 
 from collections.abc import Callable
 
+from universalchess.board.logging import log
+
+
+def drive_leds(emulator: str, description: str, drive: Callable[[], None]) -> None:
+    """Send an LED command to the board, warning when its serial port has failed.
+
+    A failed port is expected on real hardware, and the app's command is still
+    acknowledged; any other failure is a defect and raises.
+    """
+    try:
+        drive()
+    except OSError as e:
+        log.warning("[%s] %s failed: %s", emulator, description, e)
+
 
 def manager_guides_board(manager) -> bool:
     """Whether ``manager`` (a GameManager, or None) is showing correction guidance."""

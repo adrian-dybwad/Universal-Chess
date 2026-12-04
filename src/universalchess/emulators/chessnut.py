@@ -20,7 +20,7 @@ https://github.com/chessnutech/Chessnut_eBoards
 
 import logging as _log_temp
 import time as _t
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 
 import chess
 
@@ -50,6 +50,7 @@ from universalchess.board.setup_mode import (
 from universalchess.board.setup_tracker import STANDARD_START_PLACEMENT, SetupTracker
 from universalchess.emulators.app_leds import (
     AppLedPainter,
+    drive_leds,
     manager_guidance_count,
     manager_guides_board,
 )
@@ -58,6 +59,8 @@ from universalchess.utils.led import (
     LED_SPEED_NORMAL,
     get_led_intensity_from_settings,
 )
+
+_EMULATOR = "Chessnut"
 
 # Chessnut Air command bytes
 CMD_INIT = 0x0B  # Init/config (no response)
@@ -118,18 +121,11 @@ FEN_TO_PIECE = {
 }
 
 
-def _drive_leds(description: str, drive: Callable[[], None]) -> None:
-    """Send an LED command to the board, warning when its serial port has failed."""
-    try:
-        drive()
-    except OSError as e:
-        log.warning("[Chessnut] %s failed: %s", description, e)
-
-
 def _light_squares(squares: Iterable[int], speed: int) -> None:
     """Light ``squares`` until the next LED command, at the configured intensity."""
     intensity = get_led_intensity_from_settings()
-    _drive_leds(
+    drive_leds(
+        _EMULATOR,
         "Lighting LEDs",
         lambda: board.ledArray(squares, speed=speed, intensity=intensity, repeat=0),
     )
@@ -559,7 +555,7 @@ class Chessnut:
             _light_squares(squares_to_light, LED_SPEED_NORMAL)
         else:
             log.debug("[Chessnut] LED command: turning off all LEDs")
-            _drive_leds("Turning off LEDs", board.ledsOff)
+            drive_leds(_EMULATOR, "Turning off LEDs", board.ledsOff)
 
     def _get_full_game_fen(self):
         """Return the current game position as a full FEN (with side-to-move etc.).
@@ -795,7 +791,7 @@ class Chessnut:
 
     def _leds_off(self):
         """Turn all board LEDs off."""
-        _drive_leds("Turning off LEDs", board.ledsOff)
+        drive_leds(_EMULATOR, "Turning off LEDs", board.ledsOff)
 
     def _notify_setup_display(self, active):
         """Drive the e-paper setup status / board preview via the manager."""
