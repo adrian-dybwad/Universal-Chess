@@ -121,10 +121,10 @@ class LichessPlaySession:
     ) -> None:
         """Wire stream callbacks onto the remote player.
 
-        ``player1_color`` is the side the Players color control names: which
+        ``player1_color`` is the side Players → Swap Sides names: which
         colour is set up at the e-paper end. Lichess assigning a colour remaps
         who plays which pieces; the diagram follows the seated colour and the
-        panel turns when that colour is not Player 1 Color.
+        panel turns when that colour is not ``player1_color``.
         ``on_unfinished_game`` is called with the termination when the remote
         game ends (abort, resign, mate, timeout, draw), so the main loop can
         offer Lobby / Seek with that reason in the header (BACK refuses).
@@ -209,7 +209,7 @@ class LichessPlaySession:
         if self.game_connected:
             return
         self.game_connected = True
-        # Player 1 Color is the physical setup at the e-paper end. The stream
+        # player1.color is the physical setup at the e-paper end. The stream
         # remaps which of those slots the Human occupies. The diagram follows
         # the seated colour; the panel turns 180 when that colour is the far
         # side so menus face the human.

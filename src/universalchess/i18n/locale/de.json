@@ -18,6 +18,8 @@
   "chess.color.black": "Schwarz",
   "chess.color.white_initial": "W",
   "chess.color.black_initial": "S",
+  "players.near_side": "{color} · nahe Seite",
+  "players.far_side": "{color} · ferne Seite",
   "clock.turn_white": "Weiß am Zug",
   "clock.turn_black": "Schwarz am Zug",
   "clock.on_app": "Uhr in der App",

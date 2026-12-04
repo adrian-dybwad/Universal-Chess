@@ -1,6 +1,7 @@
 """Which way the e-paper chess diagram and panel face.
 
-Player 1 Color is the physical setup: which colour sits at the e-paper end.
+``player1.color`` (Players → Swap Sides) is the physical setup: which colour
+sits at the near end, the e-paper end.
 The diagram matches the pieces at that end unless a solo seated player is
 on the far side, in which case the diagram is from their view and the panel
 turns 180 so they can read it.
@@ -43,7 +44,7 @@ def slot_is_seated(player_type: str) -> bool:
 def seated_human_color(player1_type: str, player1_color: str, player2_type: str) -> str | None:
     """Colour the solo seated player plays, or None if both or neither sit.
 
-    Player 1 Color is which colour is at the e-paper. The far slot plays the
+    ``player1.color`` is which colour is at the e-paper. The far slot plays the
     other colour. Two humans or two engines leave the panel facing player 1.
     """
     p1_sits = slot_is_seated(player1_type)
@@ -57,11 +58,11 @@ def seated_human_color(player1_type: str, player1_color: str, player2_type: str)
 
 
 def epaper_orientation(player1_color: str, seated_color: str | None = None) -> EpaperOrientation:
-    """Diagram and panel turn from Player 1 Color and who is sitting.
+    """Diagram and panel turn from ``player1.color`` and who is sitting.
 
     ``seated_color`` is the solo human's playing colour (assigned colour on
-    Lichess, slot colour locally). None means the diagram follows Player 1
-    Color and the panel stays facing the e-paper end: waiting splash, two
+    Lichess, slot colour locally). None means the diagram follows
+    ``player1.color`` and the panel stays facing the e-paper end: waiting splash, two
     humans, or engine vs engine.
     """
     p1_black = color_is_black(player1_color)

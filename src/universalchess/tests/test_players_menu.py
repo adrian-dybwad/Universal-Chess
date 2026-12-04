@@ -5,19 +5,29 @@ Background / why these tests exist
 The Players top-level menu (settings.players) and the per-player detail menu
 (settings.player_detail) were migrated off bespoke builders onto the data-driven
 engine. Player 1 and Player 2 share one ``field.player.*`` node set; each detail
-menu binds the engine's generic "player" store to that player and flags
-``has_color`` so the Color row shows only for Player 1. Type-conditional rows
-(name/engine/elo/hand-brain/lichess), the color/type radio lists with per-option
+menu binds the engine's generic "player" store to that player. Type-conditional
+rows (name/engine/elo/hand-brain/lichess), the type radio list with per-option
 icons, the Hand+Brain cycle, the computed player summaries, and the Start Game
 token all come from the catalog through the engine. These tests build from the
 *real* catalog with dict-backed stores and recorded actions, pinning the same
 guarantees the deleted ``players_menu``/``hand_brain_menu`` modules enforced.
+
+Player 1 sits at the near end (the end with the e-paper) and Player 2 at the
+far end. Which colour stands at the near end is one setting, ``player1.color``,
+changed by Swap Sides on the Players menu itself; each player row is titled by
+its colour and side so the result of a swap is visible on the rows it changes.
 """
+
+import pytest
 
 from universalchess.managers.menu import MenuResult, MenuSelection
 from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch
+from universalchess.menus.settings_menu import seat_title
+
+PLAYER_ONE = 1
+PLAYER_TWO = 2
 
 _EXIT_RESULTS = {MenuResult.BACK, MenuResult.SHUTDOWN, MenuResult.HELP}
 
@@ -68,13 +78,13 @@ def _player_state(**overrides):
     return base
 
 
-def _detail_ctx(state, *, has_color=True, calls=None):
+def _detail_ctx(state, *, player_num=PLAYER_ONE, calls=None):
     """Board context for one player's detail menu (store "player").
 
-    Mirrors main._build_player_detail_context: a dict-backed player store plus
-    the virtual ``has_color`` key, the installed-engine and per-engine ELO list
-    providers backing the Engine/ELO selects, and the keyboard-name/Lichess
-    actions recorded so their invocation can be asserted without a real display.
+    Mirrors main._build_player_detail_context: a dict-backed player store, the
+    installed-engine and per-engine ELO list providers backing the Engine/ELO
+    selects, and the keyboard-name/Lichess actions recorded so their invocation
+    can be asserted without a real display.
 
     The store setter mirrors main's ELO-reset cascade: ELO levels are
     engine-specific, so changing the engine resets ELO to Default (a prior
@@ -83,8 +93,6 @@ def _detail_ctx(state, *, has_color=True, calls=None):
     calls = calls if calls is not None else []
 
     def player_get(key):
-        if key == "has_color":
-            return has_color
         return state[key]
 
     def player_set(key, value):
@@ -113,9 +121,7 @@ def _detail_ctx(state, *, has_color=True, calls=None):
         ],
     )
     # Mirror main._build_player_detail_context: the Name row shows the stored
-    # name, or the per-slot default ("Player N") when unset. has_color marks
-    # Player 1 (the only slot that picks a color), so it derives the slot number.
-    player_num = 1 if has_color else 2
+    # name, or the per-slot default ("Player N") when unset.
     ctx.register_value(
         "player_name",
         lambda _node: state.get("name") or f"Player {player_num}",
@@ -125,10 +131,10 @@ def _detail_ctx(state, *, has_color=True, calls=None):
     return ctx
 
 
-def _detail_rows(state, *, has_color=True):
+def _detail_rows(state, *, player_num=PLAYER_ONE):
     return build_rows(
         "settings.player_detail",
-        _detail_ctx(state, has_color=has_color),
+        _detail_ctx(state, player_num=player_num),
         platform="board",
         catalog=load_catalog(),
     )
@@ -137,8 +143,8 @@ def _detail_rows(state, *, has_color=True):
 # -- detail menu: type-conditional row sets ------------------------------------
 
 
-def test_human_shows_color_type_name_only():
-    """A human player exposes Color, Type, and Name (no Engine/ELO/H+B/Lichess).
+def test_human_shows_type_and_name_only():
+    """A human player exposes Type and Name (no Engine/ELO/H+B/Lichess).
 
     Why this test exists: row visibility is gated by ``visibleWhen`` on the player
     type. Engine/ELO must NOT show for a human -- those fields drive engine and
@@ -150,7 +156,6 @@ def test_human_shows_color_type_name_only():
     """
     ids = [r.node["id"] for r in _detail_rows(_player_state(type="human"))]
     assert ids == [
-        "field.player.color",
         "field.player.type",
         "field.player.name",
     ]
@@ -165,7 +170,6 @@ def test_engine_hides_name_and_hand_brain_rows():
     """
     ids = [r.node["id"] for r in _detail_rows(_player_state(type="engine"))]
     assert ids == [
-        "field.player.color",
         "field.player.type",
         "field.player.engine",
         "field.player.elo",
@@ -271,17 +275,21 @@ def test_no_player_row_binds_an_account():
     assert any((node.get("bind") or {}).get("store") == "player" for node in nodes)
 
 
-def test_player2_detail_hides_color_row():
-    """Player 2's detail omits the Color row (has_color is False).
+@pytest.mark.parametrize("player_num", [PLAYER_ONE, PLAYER_TWO])
+def test_no_player_detail_binds_the_colour(player_num):
+    """Neither player's detail menu offers a colour; Swap Sides on Players does.
 
-    Why this test exists: Player 1 picks a color and Player 2 always takes the
-    opposite, so only Player 1 shows the Color row -- driven by the virtual
-    ``has_color`` flag the per-player context sets. How a regression manifests:
-    the Color row appears for Player 2, implying both could pick the same color.
+    Why this test exists: the colour lived in Player 1's detail, on the board
+    only, where it read as a property of Player 1 and was not found. It names
+    which colour stands at the near end, which changes both seats, so it is one
+    row on the Players menu beside both players. How a regression manifests: a
+    detail row binds ``player.color`` again, so the board has two controls for
+    one setting and the web cards render a colour picker inside a card.
     """
-    ids = [r.node["id"] for r in _detail_rows(_player_state(type="human"), has_color=False)]
-    assert "field.player.color" not in ids
-    assert ids[0] == "field.player.type"
+    rows = _detail_rows(_player_state(type="human"), player_num=player_num)
+    bound_keys = [(r.node.get("bind") or {}).get("key") for r in rows]
+    assert "color" not in bound_keys
+    assert rows[0].node["id"] == "field.player.type"
 
 
 # -- detail menu: board labels -------------------------------------------------
@@ -291,19 +299,15 @@ def test_detail_rows_use_board_abbreviations_and_bound_values():
     """Detail rows render e-paper labels with the bound value substituted.
 
     Why: the board uses the optional boardLabel templates ("Type\\n{value}",
-    "Color\\n{value}", "Engine\\n{value}", "Profile\\n{value}"), where {value}
-    resolves through the option set (Type/Color) or the raw value (Engine/Profile).
-    How a regression manifests: a row shows the long web label or loses its
-    current value.
+    "Engine\\n{value}", "Profile\\n{value}"), where {value} resolves through the
+    option set (Type) or the raw value (Engine/Profile). How a regression
+    manifests: a row shows the long web label or loses its current value.
     """
     by_id = {
         r.node["id"]: r
-        for r in _detail_rows(
-            _player_state(type="engine", color="black", engine="maia", elo="1900")
-        )
+        for r in _detail_rows(_player_state(type="engine", engine="maia", elo="1900"))
     }
     assert by_id["field.player.type"].label == "Type\nEngine"
-    assert by_id["field.player.color"].label == "Color\nBlack"
     assert by_id["field.player.engine"].label == "Engine\nmaia"
     assert by_id["field.player.elo"].label == "Profile\n1900"
 
@@ -357,8 +361,7 @@ def test_unset_name_shows_per_slot_default_without_fabricating_in_store():
     show it), or the default is dropped and the row shows a blank "Name\\n".
     """
     state = _player_state(type="human", name="")
-    # has_color=True marks Player 1, so the computed default is "Player 1".
-    by_id = {r.node["id"]: r for r in _detail_rows(state, has_color=True)}
+    by_id = {r.node["id"]: r for r in _detail_rows(state, player_num=PLAYER_ONE)}
     assert by_id["field.player.name"].label == "Name\nPlayer 1"
     # The store itself stays truthful: the underlying value is still empty.
     assert state["name"] == ""
@@ -368,50 +371,16 @@ def test_unset_name_default_is_player_two_for_second_slot():
     """Player 2's empty Name row renders "Name\\nPlayer 2" (per-slot default).
 
     Why this test exists: the default is derived from the slot, so the two slots
-    must differ. has_color=False marks Player 2. How a regression manifests: both
-    slots fall back to the same literal (e.g. a shared "Player 1"), proving the
-    default is not slot-aware.
+    must differ. How a regression manifests: both slots fall back to the same
+    literal (e.g. a shared "Player 1"), proving the default is not slot-aware.
     """
     state = _player_state(type="human", name="")
-    by_id = {r.node["id"]: r for r in _detail_rows(state, has_color=False)}
+    by_id = {r.node["id"]: r for r in _detail_rows(state, player_num=PLAYER_TWO)}
     assert by_id["field.player.name"].label == "Name\nPlayer 2"
     assert state["name"] == ""
 
 
 # -- detail menu: dispatch / persistence ---------------------------------------
-
-
-def test_color_list_marks_active_with_star_and_keeps_piece_icons():
-    """The Color list keeps per-option piece icons and stars the active color.
-
-    Why this test exists: option sets that carry their own icon (color -> white/
-    black piece) are rendered with that icon and the active row is marked with a
-    leading "* " (not a radio glyph). How a regression manifests: the radio glyph
-    overrides the piece icon, or the active color is unmarked/mismarked.
-    """
-    state = _player_state(color="white")
-    # Open Color, then exit the inner list via BACK, then exit the detail menu.
-    mm = _FakeMenuManager(["field.player.color", "BACK", "BACK"])
-    run_engine_menu("settings.player_detail", _detail_ctx(state), mm, catalog=load_catalog())
-
-    # shown[0] is the detail rows; shown[1] is the opened color option list.
-    color_list = {e.key: e for e in mm.shown[1]}
-    assert color_list["white"].label == "* White"
-    assert color_list["white"].icon_name == "white_piece"
-    assert color_list["black"].label == "Black"
-    assert color_list["black"].icon_name == "black_piece"
-
-
-def test_selecting_color_persists_choice():
-    """Picking a color in the list writes it to the player store.
-
-    How a regression manifests: the select does not persist (color unchanged) so
-    the board cannot change a player's color.
-    """
-    state = _player_state(color="white")
-    mm = _FakeMenuManager(["field.player.color", "black", "BACK"])
-    run_engine_menu("settings.player_detail", _detail_ctx(state), mm, catalog=load_catalog())
-    assert state["color"] == "black"
 
 
 def test_selecting_type_persists_choice():
@@ -512,11 +481,17 @@ def test_elo_row_opens_provider_select_and_persists_choice():
 
 
 def _players_ctx(p1, p2, *, calls=None, p1_summary="P1", p2_summary="P2"):
-    """Top-level Players context (stores player1/player2 + summaries + actions)."""
+    """Top-level Players context (stores player1/player2 + titles + summaries + actions).
+
+    The seat titles use the real ``seat_title`` over the live player1 store, as
+    main._build_players_context does, so a swap is reflected on the next build.
+    """
     calls = calls if calls is not None else []
     ctx = BoardMenuContext()
     ctx.register_store("player1", lambda k: p1[k], lambda k, v: p1.__setitem__(k, v))
     ctx.register_store("player2", lambda k: p2[k], lambda k, v: p2.__setitem__(k, v))
+    ctx.register_value("player1_seat", lambda _node: seat_title(PLAYER_ONE, p1["color"]))
+    ctx.register_value("player2_seat", lambda _node: seat_title(PLAYER_TWO, p1["color"]))
     ctx.register_value("player1_summary", lambda _node: p1_summary)
     ctx.register_value("player2_summary", lambda _node: p2_summary)
     ctx.register_action("open_player1", lambda: calls.append("open_player1") or None)
@@ -536,17 +511,19 @@ def _players_rows(p1, p2, **kwargs):
     )
 
 
-def test_top_level_lists_two_players_then_start():
-    """Players lists Player 1, Player 2, then Start -- not the Lichess lobby.
+def test_top_level_lists_two_players_swap_sides_then_start():
+    """Players lists Player 1, Player 2, Swap Sides, then Start -- not the Lichess lobby.
 
-    Why: the lobby is a main-menu entry. How a regression manifests: the lobby
-    row returns under Players, Accounts becomes a sibling of Start, or Start
-    Game is no longer last.
+    Why: the lobby is a main-menu entry, and Swap Sides sits directly under the
+    two rows it changes. How a regression manifests: the lobby row returns
+    under Players, Swap Sides moves away from the player rows (or disappears),
+    or Start Game is no longer last.
     """
     ids = [r.node["id"] for r in _players_rows(_player_state(), _player_state())]
     assert ids == [
         "players.player1",
         "players.player2",
+        "players.swap_sides",
         "players.start",
     ]
 
@@ -565,35 +542,107 @@ def test_accounts_row_dispatches_open_accounts():
     assert calls == ["open_accounts"]
 
 
-def test_player_rows_render_computed_summaries():
-    """Player rows embed their computed summary via the {fn:...} label token.
+@pytest.mark.parametrize(
+    ("player1_color", "expected_player1_title", "expected_player2_title"),
+    [
+        ("white", "White · near side", "Black · far side"),
+        ("black", "Black · near side", "White · far side"),
+    ],
+)
+def test_player_rows_are_titled_by_colour_and_side(
+    player1_color, expected_player1_title, expected_player2_title
+):
+    """Each player row reads its colour and side, then its computed summary.
 
-    Why this test exists: the summary (engine name, "H+B N (White)", etc.) is
-    composed per platform and injected through ``ctx.compute``; the catalog label
-    supplies only the surrounding "Player N\\n{fn:...}" template. How a regression
-    manifests: the {fn:...} token is left literal or not substituted.
+    Why this test exists: the rows were titled "Player 1"/"Player 2", so which
+    colour a player had, and at which end they sat, had to be worked out from
+    a Color row inside Player 1's detail. Player 1 is the near end (the end
+    with the display) and plays the colour standing there; Player 2 plays the
+    other colour at the far end. How a regression manifests: a row keeps the
+    old "Player N" title, both rows name the same colour, a swap changes the
+    side words instead of the colours, or the {fn:...} tokens are left literal.
     """
     rows = {
         r.node["id"]: r
         for r in _players_rows(
-            _player_state(), _player_state(), p1_summary="Stockfish (White)", p2_summary="Human"
+            _player_state(color=player1_color),
+            _player_state(),
+            p1_summary="Stockfish",
+            p2_summary="Human",
         )
     }
-    assert rows["players.player1"].label == "Player 1\nStockfish (White)"
-    assert rows["players.player2"].label == "Player 2\nHuman"
+    assert rows["players.player1"].label == f"{expected_player1_title}\nStockfish"
+    assert rows["players.player2"].label == f"{expected_player2_title}\nHuman"
 
 
-def test_player1_icon_tracks_its_color():
-    """Player 1's row icon is the white/black piece matching its color.
+@pytest.mark.parametrize(
+    ("player1_color", "expected_player1_icon", "expected_player2_icon"),
+    [("white", "white_piece", "black_piece"), ("black", "black_piece", "white_piece")],
+)
+def test_player_icons_show_the_colour_each_player_has(
+    player1_color, expected_player1_icon, expected_player2_icon
+):
+    """Both player rows show the piece of the colour that player has.
 
-    Why: the icon is a state map bound to player1.color. How a regression
-    manifests: the icon stops tracking color (always one piece), so the row no
-    longer signals which color Player 1 has.
+    Why: Player 2 showed the logo whatever its colour, so only one of the two
+    rows changed when the sides were swapped. Both icons are state maps bound
+    to player1.color, Player 2's inverted. How a regression manifests: Player 2
+    shows the logo or the same piece as Player 1.
     """
-    white = {r.node["id"]: r for r in _players_rows(_player_state(color="white"), _player_state())}
-    black = {r.node["id"]: r for r in _players_rows(_player_state(color="black"), _player_state())}
-    assert white["players.player1"].icon == "white_piece"
-    assert black["players.player1"].icon == "black_piece"
+    rows = {
+        r.node["id"]: r for r in _players_rows(_player_state(color=player1_color), _player_state())
+    }
+    assert rows["players.player1"].icon == expected_player1_icon
+    assert rows["players.player2"].icon == expected_player2_icon
+
+
+def test_swap_sides_toggles_the_near_colour_and_retitles_both_rows():
+    """One press of Swap Sides puts the other colour at the near end; a second restores it.
+
+    Why this test exists: the swap is a single press with the player rows as
+    its feedback, not a list to open and back out of. How a regression
+    manifests: the press opens a sub-list, writes something other than
+    player1.color, does not toggle back, or the player rows keep their old
+    titles after the press.
+    """
+    p1 = _player_state(color="white")
+    ctx = _players_ctx(p1, _player_state())
+    mm = _FakeMenuManager(["players.swap_sides", "players.swap_sides", "BACK"])
+
+    run_engine_menu("settings.players", ctx, mm, catalog=load_catalog())
+
+    assert p1["color"] == "white"
+    titles_per_build = [
+        [entry.label.split("\n")[0] for entry in entries if entry.key.startswith("players.player")]
+        for entries in mm.shown
+    ]
+    assert titles_per_build == [
+        ["White · near side", "Black · far side"],
+        ["Black · near side", "White · far side"],
+        ["White · near side", "Black · far side"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("player_num", "player1_color", "expected"),
+    [
+        (PLAYER_ONE, "white", "White · near side"),
+        (PLAYER_TWO, "white", "Black · far side"),
+        (PLAYER_ONE, "black", "Black · near side"),
+        (PLAYER_TWO, "black", "White · far side"),
+        # An unset colour is White at the near end, as the game builds it.
+        (PLAYER_ONE, "", "White · near side"),
+        (PLAYER_TWO, "", "Black · far side"),
+    ],
+)
+def test_seat_title_names_the_colour_and_side(player_num, player1_color, expected):
+    """The seat title pairs the slot's colour with the side it sits on.
+
+    How a regression manifests: an empty colour titles the near seat Black
+    (the game would still build White there), or Player 2 is given Player 1's
+    colour.
+    """
+    assert seat_title(player_num, player1_color) == expected
 
 
 def test_selecting_player_opens_its_detail_action():
@@ -635,6 +684,8 @@ def test_break_from_open_action_unwinds_players_menu():
     ctx = BoardMenuContext()
     ctx.register_store("player1", lambda k: _player_state()[k], lambda _k, _v: None)
     ctx.register_store("player2", lambda k: _player_state()[k], lambda _k, _v: None)
+    ctx.register_value("player1_seat", lambda _node: "P1 seat")
+    ctx.register_value("player2_seat", lambda _node: "P2 seat")
     ctx.register_value("player1_summary", lambda _node: "P1")
     ctx.register_value("player2_summary", lambda _node: "P2")
     ctx.register_action("open_player1", lambda: "PLAY")  # a break token

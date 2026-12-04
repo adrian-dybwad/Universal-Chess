@@ -605,8 +605,8 @@
         "unknown": "Unbekannt"
       }
     },
-    "player1Title": "Spieler 1 (standardmäßig Weiß)",
-    "player2Title": "Spieler 2 (standardmäßig Schwarz)",
+    "nearSideTitle": "{{color}} · nahe Seite",
+    "farSideTitle": "{{color}} · ferne Seite",
     "handBrain": {
       "title": "Was ist Hand+Gehirn?",
       "intro": "Hand+Gehirn ist eine kooperative Schachvariante, bei der ein Mensch und eine Engine als Team zusammenarbeiten. Ein Partner ist das „Gehirn“ (wählt, WELCHE Figurenart gezogen wird), der andere die „Hand“ (wählt, WOHIN sie gezogen wird).",

@@ -18,6 +18,8 @@
   "chess.color.black": "Siyah",
   "chess.color.white_initial": "B",
   "chess.color.black_initial": "S",
+  "players.near_side": "{color} · yakın taraf",
+  "players.far_side": "{color} · uzak taraf",
   "clock.turn_white": "Beyazın sırası",
   "clock.turn_black": "Siyahın sırası",
   "clock.on_app": "Saat uygulamada",

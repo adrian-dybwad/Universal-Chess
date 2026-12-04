@@ -198,12 +198,17 @@
       "help": "Skonfiguruj nazwy graczy, typy graczy i silniki."
     },
     "players.player1": {
-      "label": "Gracz 1\n{fn:player1_summary}",
-      "help": "Skonfiguruj gracza 1 (gracza, który prowadzi wybrany kolor)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Skonfiguruj gracza po bliższej stronie, od strony wyświetlacza. Gra kolorem, który tam stoi."
     },
     "players.player2": {
-      "label": "Gracz 2\n{fn:player2_summary}",
-      "help": "Skonfiguruj gracza 2."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Skonfiguruj gracza po dalszej stronie, naprzeciw wyświetlacza. Gra drugim kolorem."
+    },
+    "players.swap_sides": {
+      "label": "Bliższa strona",
+      "boardLabel": "Zamień strony",
+      "help": "Którego koloru bierki stoją po bliższej stronie, od strony wyświetlacza. Szachownica odczytuje bierki i podświetla pola w ten sposób, więc ustaw je tak samo. Każdy gracz zachowuje swoją stronę i gra kolorem, który tam stoi. Obowiązuje od następnej partii."
     },
     "players.accounts": {
       "label": "Konta",
@@ -661,11 +666,6 @@
       "label": "Anuluj",
       "help": "Wróć bez instalowania."
     },
-    "field.player.color": {
-      "label": "Kolor",
-      "boardLabel": "Kolor\n{value}",
-      "help": "Który kolor stoi po tej stronie szachownicy"
-    },
     "field.player.type": {
       "label": "Typ gracza",
       "boardLabel": "Typ\n{value}",
@@ -765,7 +765,7 @@
     "field.lichess.color": {
       "label": "Kolor",
       "boardLabel": "Kolor",
-        "help": "Kolor, którym to konto gra w każdym ogłoszeniu wystawionym przez tę szachownicę, także z lobby, gdy żaden gracz nie jest ustawiony na Lichess.\n\nBiałe, Czarne albo Losowy. Wysyłany tylko do Lichess. Który kolor stoi od strony e-papieru i czy wyświetlacz jest obrócony, to Gracze → Kolor gracza 1."
+        "help": "Kolor, którym to konto gra w każdym ogłoszeniu wystawionym przez tę szachownicę, także z lobby, gdy żaden gracz nie jest ustawiony na Lichess.\n\nBiałe, Czarne albo Losowy. Wysyłany tylko do Lichess. Gracze → Zamień strony ustala, który kolor stoi po bliższej stronie, od strony wyświetlacza. Gdy strumień poda stronę tego konta, wyświetlacz obraca się, jeśli ta strona nie jest kolorem bliższej strony."
     },
     "field.lichess.api_token": {
       "label": "Token API",

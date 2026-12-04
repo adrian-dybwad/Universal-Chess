@@ -32,7 +32,7 @@ def build_player(
     Args:
         slot: The slot's settings: type, name, engine, strength, mode, think time.
         color: ``chess.WHITE`` or ``chess.BLACK``. Which slot gets which is the
-            caller's decision, from Player 1 Color for both local and Lichess
+            caller's decision, from ``player1.color`` for both local and Lichess
             games. Lichess then remaps who occupies those colours after the
             stream names the account's side.
         ponder: Whether an engine may think on the opponent's clock. A game setting

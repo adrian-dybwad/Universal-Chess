@@ -85,7 +85,7 @@ def test_connect_remaps_slots_when_account_sits_black(monkeypatch):
     """After the stream names Black, Human is player 2 and the panel turns.
 
     Why: pieces stay on their physical sides; the stream only remaps who
-    plays them. Default Player 1 Color is White, so Black is the far side
+    plays them. Default ``player1.color`` is White, so Black is the far side
     and the panel must face that seat.
 
     Failure: reassign_slots is not called with (remote, human), or the panel
@@ -162,7 +162,7 @@ def test_connect_moves_human_to_white_when_started_as_black(monkeypatch):
 
     Why: Lichess in slot 1 / Human in slot 2 starts Human as Black. A random
     seek can still assign White. Without remap the Human would stay Black on
-    the clock while playing White. Default Player 1 Color is White, so the
+    the clock while playing White. Default ``player1.color`` is White, so the
     human now sits at the e-paper and the panel stays put.
 
     How a regression manifests: white_player stays the remote, or the panel
@@ -212,9 +212,9 @@ def test_the_epaper_honors_player1_color_and_turns_for_the_far_side(
 ):
     """Diagram follows the seated colour; the panel turns only for the far side.
 
-    Player 1 Color is the physical setup. Lichess assigning a colour remaps
+    ``player1.color`` is the physical setup. Lichess assigning a colour remaps
     who occupies those pieces. The panel turns when that colour is not
-    Player 1 Color.
+    ``player1.color``.
 
     How a regression manifests: Black on player 1 rotates the panel while
     the human sits there, or White on player 1 leaves it facing the e-paper

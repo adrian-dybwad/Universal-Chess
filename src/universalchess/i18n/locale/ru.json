@@ -18,6 +18,8 @@
   "chess.color.black": "Чёрные",
   "chess.color.white_initial": "Б",
   "chess.color.black_initial": "Ч",
+  "players.near_side": "{color} · ближняя сторона",
+  "players.far_side": "{color} · дальняя сторона",
   "clock.turn_white": "Ход белых",
   "clock.turn_black": "Ход чёрных",
   "clock.on_app": "Часы в приложении",

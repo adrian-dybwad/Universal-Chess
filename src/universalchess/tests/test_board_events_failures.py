@@ -5,23 +5,17 @@ power-off countdown. Each step was wrapped in ``except Exception`` that logged
 one line and printed the traceback to stderr, which the board's log does not
 keep, and a failed countdown splash was retried and logged on every loop.
 
-The thread is run here in the test's own thread on a fake clock, with a
-scripted controller and a fake panel installed in the module's ``controller``
-and ``display_manager``. The inactivity timeout is inside the warning window,
-so the countdown shows from the first loop and the thread returns once the
-board powers off.
+The thread is run in the test's own thread on a fake clock, through the shared
+events harness, with a fake panel installed as the module's ``display_manager``.
 """
-
-from types import SimpleNamespace
 
 import pytest
 
 from universalchess.board import board
 from universalchess.board.sync_centaur import Key
-from universalchess.state.system import POWER_BATTERY
+from universalchess.tests.board_events_harness import TIMEOUT_SECONDS, prepare_events_thread
 from universalchess.tests.log_records import records_carrying
 
-TIMEOUT_SECONDS = 5
 PIECE_AT_SECONDS = 2.0
 FIRST_KEY_AT_SECONDS = 1.0
 SECOND_KEY_AT_SECONDS = 2.0
@@ -31,45 +25,6 @@ SQUARE_HEX = 0x10
 
 class EventsDefectError(RuntimeError):
     """Stands in for a programming error in a callback or on the panel."""
-
-
-class _Clock:
-    def __init__(self):
-        self.now = 0.0
-
-    def monotonic(self):
-        return self.now
-
-    def sleep(self, seconds):
-        self.now += seconds
-
-
-class _Controller:
-    """The controller as the events thread uses it: a key queue and a piece listener.
-
-    ``script`` is ``(at_seconds, action)`` pairs; each action runs once, on the
-    first key poll at or after its time.
-    """
-
-    def __init__(self, clock, script):
-        self.piece_listener = None
-        self.keys = []
-        self._clock = clock
-        self._script = sorted(script, key=lambda step: step[0])
-
-    def get_next_key(self, **_kwargs):
-        while self._script and self._script[0][0] <= self._clock.now:
-            _at, action = self._script.pop(0)
-            action(self)
-        return self.keys.pop(0) if self.keys else None
-
-
-class _Splash:
-    def __init__(self, _update, message, **_kwargs):
-        self.messages = [message]
-
-    def set_message(self, message):
-        self.messages.append(message)
 
 
 class _Display:
@@ -111,29 +66,7 @@ def _raise(error):
 @pytest.fixture
 def run_events(monkeypatch):
     """Run the events thread to its power-off; return the keys delivered and when."""
-    clock = _Clock()
-    monkeypatch.setattr(board.time, "monotonic", clock.monotonic)
-    monkeypatch.setattr(board.time, "sleep", clock.sleep)
-    monkeypatch.setattr(board, "eventsrunning", 1)
-    monkeypatch.setattr(
-        board, "_get_system_state", lambda: SimpleNamespace(power_source=POWER_BATTERY)
-    )
-    monkeypatch.setattr(board, "get_inactivity_timeout", lambda: TIMEOUT_SECONDS)
-    monkeypatch.setattr(board, "beep", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr("universalchess.epaper.SplashScreen", _Splash)
-
-    def run(*, script=(), display=None, keycallback=None, fieldcallback=None):
-        delivered = []
-
-        def record(key):
-            delivered.append((key, clock.now))
-
-        monkeypatch.setattr(board, "controller", _Controller(clock, script))
-        monkeypatch.setattr(board, "display_manager", display)
-        board.eventsThread(keycallback or record, fieldcallback or record, TIMEOUT_SECONDS)
-        return delivered
-
-    return run
+    return prepare_events_thread(monkeypatch)
 
 
 def test_a_panel_failure_showing_the_countdown_is_logged_once_and_the_board_powers_off(

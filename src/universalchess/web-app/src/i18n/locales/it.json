@@ -608,8 +608,8 @@
         "unknown": "Sconosciuto"
       }
     },
-    "player1Title": "Giocatore 1 (Bianco per impostazione predefinita)",
-    "player2Title": "Giocatore 2 (Nero per impostazione predefinita)",
+    "nearSideTitle": "{{color}} · lato vicino",
+    "farSideTitle": "{{color}} · lato lontano",
     "handBrain": {
       "title": "Che cos'è Mano+Cervello?",
       "intro": "Mano+Cervello è una variante collaborativa in cui un umano e un motore giocano in squadra. Un partner è il \"Cervello\" (sceglie QUALE tipo di pezzo muovere) e l'altro è la \"Mano\" (sceglie DOVE muoverlo).",

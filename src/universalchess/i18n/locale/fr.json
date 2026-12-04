@@ -18,6 +18,8 @@
   "chess.color.black": "Noirs",
   "chess.color.white_initial": "B",
   "chess.color.black_initial": "N",
+  "players.near_side": "{color} · côté proche",
+  "players.far_side": "{color} · côté éloigné",
   "clock.turn_white": "Trait aux blancs",
   "clock.turn_black": "Trait aux noirs",
   "clock.on_app": "Pendule dans l'app",

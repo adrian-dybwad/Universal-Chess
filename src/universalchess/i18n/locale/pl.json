@@ -18,6 +18,8 @@
   "chess.color.black": "Czarne",
   "chess.color.white_initial": "B",
   "chess.color.black_initial": "C",
+  "players.near_side": "{color} · bliższa strona",
+  "players.far_side": "{color} · dalsza strona",
   "clock.turn_white": "Ruch białych",
   "clock.turn_black": "Ruch czarnych",
   "clock.on_app": "Zegar w aplikacji",

@@ -1,6 +1,6 @@
 """Color belongs to the lobby, beside Clock, and is White, Black, or Random.
 
-The Players color control still swaps sides for engine games. A lobby Seek
+Players → Swap Sides still swaps sides for engine games. A lobby Seek
 New Game posts whatever the slots say, so a player-slot color could not
 govern that seek -- the same defect Rated and Clock had. These tests pin the
 row, the picker, and the write.

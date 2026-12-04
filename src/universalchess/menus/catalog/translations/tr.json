@@ -198,12 +198,17 @@
       "help": "Oyuncu adlarını, türlerini ve motorları yapılandırır."
     },
     "players.player1": {
-      "label": "Oyuncu 1\n{fn:player1_summary}",
-      "help": "Oyuncu 1'i yapılandırır (seçilen rengi oynayan)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Yakın taraftaki, ekranın olduğu uçtaki oyuncuyu yapılandırır. Orada duran rengi oynar."
     },
     "players.player2": {
-      "label": "Oyuncu 2\n{fn:player2_summary}",
-      "help": "Oyuncu 2'yi yapılandırır."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Uzak taraftaki, ekranın karşısındaki oyuncuyu yapılandırır. Diğer rengi oynar."
+    },
+    "players.swap_sides": {
+      "label": "Yakın taraf",
+      "boardLabel": "Tarafları değiştir",
+      "help": "Yakın tarafta, ekranın olduğu uçta hangi rengin taşlarının durduğu. Tahta taşları bu şekilde okur ve kareleri bu şekilde aydınlatır, bu yüzden taşları buna göre dizin. Her oyuncu kendi tarafında kalır ve orada duran rengi oynar. Bir sonraki oyundan itibaren geçerlidir."
     },
     "players.accounts": {
       "label": "Hesaplar",
@@ -661,11 +666,6 @@
       "label": "İptal",
       "help": "Kurmadan geri döner."
     },
-    "field.player.color": {
-      "label": "Renk",
-      "boardLabel": "Renk\n{value}",
-      "help": "Bu tarafta kurulan renk"
-    },
     "field.player.type": {
       "label": "Oyuncu türü",
       "boardLabel": "Tür\n{value}",
@@ -765,7 +765,7 @@
     "field.lichess.color": {
       "label": "Renk",
       "boardLabel": "Renk",
-        "help": "Bu tahtanın yayınladığı her aramada bu hesabın oynadığı renk, lobiden ve hiç oyuncu Lichess olarak ayarlı değilken bile.\n\nBeyaz, Siyah veya Rastgele. Yalnızca Lichess'e gönderilir. E-kâğıt ucunda hangi rengin kurulduğu ve ekranın dönüp dönmediği Oyuncular → 1. oyuncu rengi."
+        "help": "Bu tahtanın yayınladığı her aramada bu hesabın oynadığı renk, lobiden ve hiç oyuncu Lichess olarak ayarlı değilken bile.\n\nBeyaz, Siyah veya Rastgele. Yalnızca Lichess'e gönderilir. Oyuncular → Tarafları değiştir, yakın tarafta, ekranın olduğu uçta hangi rengin durduğunu belirler. Akış bu hesabın tarafını bildirdiğinde, o taraf yakın tarafın rengi değilse ekran döner."
     },
     "field.lichess.api_token": {
       "label": "API token",

@@ -605,8 +605,8 @@
         "unknown": "Onbekend"
       }
     },
-    "player1Title": "Speler 1 (standaard wit)",
-    "player2Title": "Speler 2 (standaard zwart)",
+    "nearSideTitle": "{{color}} · nabije kant",
+    "farSideTitle": "{{color}} · verre kant",
     "handBrain": {
       "title": "Wat is Hand+Brein?",
       "intro": "Hand+Brein is een schaakvariant waarin een mens en een motor als team samenwerken. De ene partner is het “Brein” (kiest WELK soort stuk er wordt gezet) en de andere de “Hand” (kiest WAARHEEN het gaat).",

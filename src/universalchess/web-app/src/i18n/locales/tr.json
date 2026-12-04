@@ -605,8 +605,8 @@
         "unknown": "Bilinmiyor"
       }
     },
-    "player1Title": "Oyuncu 1 (varsayılan Beyaz)",
-    "player2Title": "Oyuncu 2 (varsayılan Siyah)",
+    "nearSideTitle": "{{color}} · yakın taraf",
+    "farSideTitle": "{{color}} · uzak taraf",
     "handBrain": {
       "title": "El+Beyin nedir?",
       "intro": "El+Beyin, bir insan ve motorun takım olarak çalıştığı işbirlikçi bir satranç varyantıdır. Bir ortak \"Beyin\"dir (HANGİ taş türünün oynanacağını seçer), diğeri \"El\"dir (NEREVE oynanacağını seçer).",

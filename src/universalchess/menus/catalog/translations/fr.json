@@ -199,12 +199,17 @@
       "help": "Configure les noms des joueurs, les types et les moteurs."
     },
     "players.player1": {
-      "label": "Joueur 1\n{fn:player1_summary}",
-      "help": "Configure le Joueur 1 (celui qui contrôle la couleur choisie)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Configure le joueur du côté proche, l'extrémité avec l'écran. Il joue la couleur placée là."
     },
     "players.player2": {
-      "label": "Joueur 2\n{fn:player2_summary}",
-      "help": "Configure le Joueur 2."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Configure le joueur du côté éloigné, face à l'écran. Il joue l'autre couleur."
+    },
+    "players.swap_sides": {
+      "label": "Côté proche",
+      "boardLabel": "Changer de côté",
+      "help": "La couleur dont les pièces se trouvent du côté proche, l'extrémité avec l'écran. Le plateau lit les pièces et éclaire les cases ainsi, donc installez-les de la même façon. Chaque joueur garde son côté et joue la couleur placée là. S'applique à partir de la prochaine partie."
     },
     "players.accounts": {
       "label": "Comptes",
@@ -647,11 +652,6 @@
       "help": "Revient sans installer."
     },
 
-    "field.player.color": {
-      "label": "Couleur",
-      "boardLabel": "Couleur\n{value}",
-      "help": "La couleur installée de ce côté du plateau"
-    },
     "field.player.type": {
       "label": "Type de joueur",
       "boardLabel": "Type\n{value}",
@@ -751,7 +751,7 @@
     "field.lichess.color": {
       "label": "Couleur",
       "boardLabel": "Couleur",
-        "help": "Couleur que ce compte joue dans toutes les recherches publiées par ce plateau, y compris celles du lobby sans aucun joueur réglé sur Lichess.\n\nBlancs, Noirs ou Aléatoire. Envoyée à Lichess seulement. La couleur installée du côté de l'écran, et si l'affichage est tourné, est Joueurs → Couleur du joueur 1."
+        "help": "Couleur que ce compte joue dans toutes les recherches publiées par ce plateau, y compris celles du lobby sans aucun joueur réglé sur Lichess.\n\nBlancs, Noirs ou Aléatoire. Envoyée à Lichess seulement. Joueurs → Changer de côté fixe la couleur placée du côté proche, l'extrémité avec l'écran. Quand le flux indique le côté de ce compte, l'affichage se tourne si ce côté n'est pas la couleur du côté proche."
     },
     "field.lichess.api_token": {
       "label": "Jeton d'API",

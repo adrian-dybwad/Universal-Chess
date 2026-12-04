@@ -831,7 +831,7 @@ def _ongoing_board_preview(row: dict, log: logging.Logger, player1_color: str = 
 
     A throwaway ``ChessGameState`` is used so the live game's FEN is not
     rewritten while the lobby is on screen. The diagram is drawn from the
-    e-paper end named by Player 1 Color: the lobby faces player 1, and the
+    e-paper end named by ``player1.color``: the lobby faces player 1, and the
     stream has not yet seated the human.
     """
     fen = str((row or {}).get("fen") or "").strip()
@@ -1088,7 +1088,7 @@ def handle_lichess_menu(
         set_clock_fn: ``(str) -> None``, persists a Clock pick.
         color_fn: ``() -> str``, the stored lobby color key. Read on every redraw.
         set_color_fn: ``(str) -> None``, persists a Color pick.
-        player1_color_fn: ``() -> str``, Players → Player 1 Color. The ongoing
+        player1_color_fn: ``() -> str``, Players → Swap Sides. The ongoing
             diagram is drawn from that end of the board.
 
     Returns:

@@ -36,7 +36,7 @@ def test_an_engine_player_is_named_by_its_display_name():
     manifests: the board shows an id or a mis-capitalised one where the engine
     manager, the web and the PGN all show the real name.
     """
-    summary = settings_menu.player_summary(_player(type="engine"), with_color=False)
+    summary = settings_menu.player_summary(_player(type="engine"))
 
     assert summary == "Stockfish"
 
@@ -51,7 +51,7 @@ def test_the_players_row_and_the_player_row_agree_about_the_engine():
     engine = _player(type="engine")
     human = _player(type="human", color="black")
 
-    row = settings_menu.player_summary(engine, with_color=False)
+    row = settings_menu.player_summary(engine)
     combined = settings_menu._get_players_summary(engine, human)
 
     assert combined.startswith(f"{row}\nvs ")
@@ -67,22 +67,20 @@ def test_hand_brain_shows_its_mode(mode, expected):
     """
     player = _player(type="hand_brain", hand_brain_mode=mode)
 
-    assert settings_menu.player_summary(player, with_color=False) == expected
+    assert settings_menu.player_summary(player) == expected
 
 
-def test_only_the_first_player_carries_a_colour():
-    """Player 1's summary names its colour; Player 2's does not.
+def test_no_summary_repeats_the_colour():
+    """A summary names the player, never its colour.
 
-    Why: Player 2 always plays the opposite colour, so stating it twice is
-    noise, and the Players row summarises both players in one line where
-    colours do not fit at all. How a regression manifests: the Players row
-    grows "(White)" fragments, or Player 1 loses the only place its colour is
-    shown.
+    Why: the colour and side are the player row's title ("Black · near side"),
+    so a summary that also said "(Black)" would state it twice, and the Players
+    row summarises both players in one line where colours do not fit at all.
+    How a regression manifests: a summary grows a "(White)" or "(Black)" fragment.
     """
     player = _player(color="black")
 
-    assert settings_menu.player_summary(player, with_color=True) == "Human (Black)"
-    assert settings_menu.player_summary(player, with_color=False) == "Human"
+    assert settings_menu.player_summary(player) == "Human"
     assert "(" not in settings_menu._get_players_summary(player, _player())
 
 
@@ -96,4 +94,4 @@ def test_an_unknown_engine_id_is_shown_as_itself():
     """
     player = _player(type="engine", engine="not_an_engine")
 
-    assert settings_menu.player_summary(player, with_color=False) == "not_an_engine"
+    assert settings_menu.player_summary(player) == "not_an_engine"

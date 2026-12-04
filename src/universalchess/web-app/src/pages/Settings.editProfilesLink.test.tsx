@@ -129,12 +129,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The payload stores no Player 1 colour, so White is at the near end: Player 1
+// (human) heads the near card and Player 2 (engine) the far one.
+const NEAR_CARD_TITLE = 'White · near side';
+const FAR_CARD_TITLE = 'Black · far side';
+
 describe('Players Profile picker links to the engine profile editor', () => {
   it('puts Edit profiles on the engine slot, naming that engine and profile', async () => {
     mockFetch(PROFILE_ID);
     renderAt('/settings/players');
 
-    const heading = await screen.findByText('Player 2 (Black by default)');
+    const heading = await screen.findByText(FAR_CARD_TITLE);
     const card = heading.closest('.card');
     if (!card) throw new Error('Player 2 card not found');
     const link = await within(card as HTMLElement).findByRole('link', { name: 'Edit profiles' });
@@ -148,7 +153,7 @@ describe('Players Profile picker links to the engine profile editor', () => {
     mockFetch();
     renderAt('/settings/players');
 
-    const heading = await screen.findByText('Player 1 (White by default)');
+    const heading = await screen.findByText(NEAR_CARD_TITLE);
     const card = heading.closest('.card');
     if (!card) throw new Error('Player 1 card not found');
     await waitFor(() => expect(screen.getByText('Player Settings')).toBeInTheDocument());
@@ -159,7 +164,7 @@ describe('Players Profile picker links to the engine profile editor', () => {
     mockFetch(PROFILE_ID);
     renderAt('/settings/players');
 
-    const heading = await screen.findByText('Player 2 (Black by default)');
+    const heading = await screen.findByText(FAR_CARD_TITLE);
     const card = heading.closest('.card');
     if (!card) throw new Error('Player 2 card not found');
     fireEvent.click(await within(card as HTMLElement).findByRole('link', { name: 'Edit profiles' }));

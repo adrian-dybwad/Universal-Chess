@@ -124,7 +124,7 @@ class Pegasus:
         """
         if event == EVENT_LIFT_PIECE or event == EVENT_PLACE_PIECE:
             self._app_leds.resume()
-            field_hex = board.rotateFieldHex(field)
+            field_hex = _flip_rank_order(field)
             log.info(
                 f"[Pegasus] handle_manager_event called: event={event} piece_event={piece_event}, field={field}, field_hex={field_hex}, time_in_seconds={time_in_seconds}"
             )
@@ -249,21 +249,18 @@ class Pegasus:
         The DGT app only cares about occupancy, not piece types.
 
         With a game manager the occupancy is the board that leads (the game's
-        while the web board is in charge), sent in hardware order.
+        while the web board is in charge). Without one it is the physical
+        board in chess squares, so Black at the near end is reported the way
+        the game reads it. Either way it is sent in Pegasus order (0=a8).
 
         An unreadable occupancy sends no dump and returns False. An all-empty
         dump in its place would tell the app every piece was lifted.
         """
         log.info("[Pegasus Board dump] getting board state")
-        if self.manager is not None:
-            chess_state = self.manager.reported_occupancy()
-            bs = (
-                None
-                if chess_state is None
-                else [chess_state[_flip_rank_order(i)] for i in range(64)]
-            )
-        else:
-            bs = board.getBoardState()
+        chess_state = (
+            self.manager.reported_occupancy() if self.manager is not None else board.getChessState()
+        )
+        bs = None if chess_state is None else [chess_state[_flip_rank_order(i)] for i in range(64)]
 
         if bs is None:
             log.error("[Pegasus Board dump] Occupancy unreadable - sending no board dump")

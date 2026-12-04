@@ -198,12 +198,17 @@
       "help": "Stelt spelersnamen, spelertypen en motoren in."
     },
     "players.player1": {
-      "label": "Speler 1\n{fn:player1_summary}",
-      "help": "Stelt speler 1 in (de speler die de gekozen kleur heeft)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Stelt de speler aan de nabije kant in, het uiteinde met het scherm. Die speelt de kleur die daar staat."
     },
     "players.player2": {
-      "label": "Speler 2\n{fn:player2_summary}",
-      "help": "Stelt speler 2 in."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Stelt de speler aan de verre kant in, tegenover het scherm. Die speelt de andere kleur."
+    },
+    "players.swap_sides": {
+      "label": "Nabije kant",
+      "boardLabel": "Kanten wisselen",
+      "help": "Welke kleur zijn stukken aan de nabije kant heeft staan, het uiteinde met het scherm. Het bord leest de stukken en verlicht de velden zo, dus zet ze op dezelfde manier op. Elke speler houdt zijn kant en speelt de kleur die daar staat. Geldt vanaf de volgende partij."
     },
     "players.accounts": {
       "label": "Accounts",
@@ -661,11 +666,6 @@
       "label": "Annuleren",
       "help": "Gaat terug zonder te installeren."
     },
-    "field.player.color": {
-      "label": "Kleur",
-      "boardLabel": "Kleur\n{value}",
-      "help": "Welke kleur aan deze kant van het bord staat"
-    },
     "field.player.type": {
       "label": "Spelertype",
       "boardLabel": "Type\n{value}",
@@ -765,7 +765,7 @@
     "field.lichess.color": {
       "label": "Kleur",
       "boardLabel": "Kleur",
-        "help": "Kleur die dit account speelt in elke zoekopdracht die dit bord plaatst, ook voor een uit de lobby zonder speler op Lichess.\n\nWit, Zwart of Willekeurig. Alleen naar Lichess gestuurd. Welke kleur aan de e-paper-kant staat, en of het scherm draait, is Spelers → Kleur van speler 1."
+        "help": "Kleur die dit account speelt in elke zoekopdracht die dit bord plaatst, ook voor een uit de lobby zonder speler op Lichess.\n\nWit, Zwart of Willekeurig. Alleen naar Lichess gestuurd. Spelers → Kanten wisselen bepaalt welke kleur aan de nabije kant staat, het uiteinde met het scherm. Zodra de stream de kant van dit account noemt, draait het scherm als die kant niet de kleur van de nabije kant is."
     },
     "field.lichess.api_token": {
       "label": "API-token",

@@ -198,12 +198,17 @@
       "help": "Konfiguriert Spielernamen, Spielertypen und Engines."
     },
     "players.player1": {
-      "label": "Spieler 1\n{fn:player1_summary}",
-      "help": "Konfiguriert Spieler 1 (den Spieler, der die gewählte Farbe führt)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Konfiguriert den Spieler auf der nahen Seite, dem Ende mit der Anzeige. Er spielt die Farbe, die dort steht."
     },
     "players.player2": {
-      "label": "Spieler 2\n{fn:player2_summary}",
-      "help": "Konfiguriert Spieler 2."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Konfiguriert den Spieler auf der fernen Seite, gegenüber der Anzeige. Er spielt die andere Farbe."
+    },
+    "players.swap_sides": {
+      "label": "Nahe Seite",
+      "boardLabel": "Seiten tauschen",
+      "help": "Welche Farbe auf der nahen Seite steht, dem Ende mit der Anzeige. Das Brett liest die Figuren und beleuchtet die Felder entsprechend, also stelle sie passend auf. Jeder Spieler behält seine Seite und spielt die Farbe, die dort steht. Gilt ab der nächsten Partie."
     },
     "players.accounts": {
       "label": "Konten",
@@ -661,11 +666,6 @@
       "label": "Abbrechen",
       "help": "Kehrt zurück, ohne zu installieren."
     },
-    "field.player.color": {
-      "label": "Farbe",
-      "boardLabel": "Farbe\n{value}",
-      "help": "Welche Farbe auf dieser Brettseite aufgestellt ist"
-    },
     "field.player.type": {
       "label": "Spielertyp",
       "boardLabel": "Typ\n{value}",
@@ -765,7 +765,7 @@
     "field.lichess.color": {
       "label": "Farbe",
       "boardLabel": "Farbe",
-        "help": "Farbe, die dieses Konto in jeder Partiesuche spielt, die dieses Brett veröffentlicht, auch für eine aus der Lobby ohne einen auf Lichess gesetzten Spieler.\n\nWeiß, Schwarz oder Zufall. Nur an Lichess gesendet. Welche Farbe am E-Paper-Ende steht und ob die Anzeige gedreht wird, ist Spieler → Farbe von Spieler 1."
+        "help": "Farbe, die dieses Konto in jeder Partiesuche spielt, die dieses Brett veröffentlicht, auch für eine aus der Lobby ohne einen auf Lichess gesetzten Spieler.\n\nWeiß, Schwarz oder Zufall. Nur an Lichess gesendet. Spieler → Seiten tauschen legt fest, welche Farbe auf der nahen Seite steht, dem Ende mit der Anzeige. Sobald der Stream die Seite dieses Kontos nennt, dreht sich die Anzeige, wenn diese Seite nicht die Farbe der nahen Seite ist."
     },
     "field.lichess.api_token": {
       "label": "API-Token",

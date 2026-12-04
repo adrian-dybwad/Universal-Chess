@@ -605,8 +605,8 @@
         "unknown": "Unknown"
       }
     },
-    "player1Title": "Player 1 (White by default)",
-    "player2Title": "Player 2 (Black by default)",
+    "nearSideTitle": "{{color}} · near side",
+    "farSideTitle": "{{color}} · far side",
     "handBrain": {
       "title": "What is Hand+Brain?",
       "intro": "Hand+Brain is a collaborative chess variant where a human and engine work together as a team. One partner is the \"Brain\" (chooses WHICH piece type to move) and the other is the \"Hand\" (chooses WHERE to move it).",

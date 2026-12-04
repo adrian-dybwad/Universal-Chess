@@ -18,6 +18,8 @@
   "chess.color.black": "Negras",
   "chess.color.white_initial": "B",
   "chess.color.black_initial": "N",
+  "players.near_side": "{color} · lado cercano",
+  "players.far_side": "{color} · lado lejano",
   "clock.turn_white": "Turno blancas",
   "clock.turn_black": "Turno negras",
   "clock.on_app": "Reloj en la app",

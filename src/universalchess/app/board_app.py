@@ -94,6 +94,7 @@ from universalchess.menus import (
     player_summary,
     reset_all_settings,
     run_add_account_flow,
+    seat_title,
     show_engine_install_progress,
     wifi_network_rows,
     wifi_status_icon,
@@ -2031,10 +2032,13 @@ def _start_game_mode(
     # already satisfied here.
     _pending.layout_rebuild.clear()
 
-    # Player 1 Color is which colour is set up at the e-paper end. Local and
-    # Lichess games both honour it: a Lichess pairing used to force White here
-    # so the pieces and the panel disagreed with a board set up as Black.
+    # player1.color (Players → Swap Sides) is which colour stands at the near
+    # end, where Player 1 sits. Local and Lichess games both honour it: a
+    # Lichess pairing used to force White here so the pieces and the panel
+    # disagreed with a board set up as Black. The sensors and LEDs follow it
+    # for this game's lifetime.
     player1_holds_white = player1_is_white(p1.color)
+    board.set_white_near(white_near=player1_holds_white)
 
     # Create White and Black players. Ponder is a game setting rather than a slot
     # setting, and the Lichess seek/join belong to this start, so all three are
@@ -3691,7 +3695,7 @@ def _handle_settings(initial_selection: str | None = None):
 # the actions for the genuinely board-specific interactions (keyboard name
 # entry, dynamic engine/ELO lists, Lichess). Player 1 and Player 2 share the one
 # field.player.* node set; each detail menu binds the engine's "player" store to
-# that player and flags has_color so the Color row shows only for Player 1.
+# that player. The colour at the near end is Swap Sides on the Players menu.
 # ============================================================================
 
 
@@ -4173,8 +4177,9 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
 def _build_players_context():
     """Build the context for the top-level Players menu (settings.players).
 
-    Exposes both players' settings (for the per-player summary labels and the
-    Player 1 color icon) and the row actions: opening each player's detail
+    Exposes both players' settings (for the seat titles, the summary labels,
+    the colour icons, and Swap Sides, which writes ``player1.color``) and the
+    row actions: opening each player's detail
     menu, managing online accounts from Accounts on the Account picker (opened
     from the main-menu Lichess Lobby), and starting the game.
     ``open_player*`` forwards only a break result up (so a game started from a
@@ -4188,11 +4193,13 @@ def _build_players_context():
     ctx.register_store("player1", lambda key: _player1_settings_dict()[key], _save_player1_setting)
     ctx.register_store("player2", lambda key: _player2_settings_dict()[key], _save_player2_setting)
     ctx.register_value(
-        "player1_summary", lambda node: player_summary(_player1_settings_dict(), with_color=True)
+        "player1_seat", lambda _node: seat_title(1, _player1_settings_dict()["color"])
     )
     ctx.register_value(
-        "player2_summary", lambda node: player_summary(_player2_settings_dict(), with_color=False)
+        "player2_seat", lambda _node: seat_title(2, _player1_settings_dict()["color"])
     )
+    ctx.register_value("player1_summary", lambda _node: player_summary(_player1_settings_dict()))
+    ctx.register_value("player2_summary", lambda _node: player_summary(_player2_settings_dict()))
     ctx.register_action("open_player1", lambda: _open_player_detail(1))
     ctx.register_action("open_player2", lambda: _open_player_detail(2))
     ctx.register_action("open_accounts", lambda: signal_from(_handle_accounts_menu()))
@@ -4211,8 +4218,7 @@ def _build_player_detail_context(player_num: int):
     Binds the engine's generic "player" store to the chosen player's settings,
     registers the Engine/ELO list providers (installed engines, per-engine
     levels) backing those provider-backed selects, and the board interactions the
-    detail rows invoke (name keyboard). The virtual ``has_color`` key
-    drives the Color row's visibility (Player 1 only). The store returns the real
+    detail rows invoke (name keyboard). The store returns the real
     stored values (an unset name reads as ""); the per-slot "Player N" default for
     the Name row is supplied by the ``player_name`` compute ({fn:player_name}) so the
     store, the keyboard prefill, and the game's PGN name all see the same truthful
@@ -4224,15 +4230,11 @@ def _build_player_detail_context(player_num: int):
     if player_num == 1:
         settings_dict = _player1_settings_dict
         save_setting = _save_player1_setting
-        has_color = True
     else:
         settings_dict = _player2_settings_dict
         save_setting = _save_player2_setting
-        has_color = False
 
     def player_get(key):
-        if key == "has_color":
-            return has_color
         return settings_dict()[key]
 
     def player_set(key, value):

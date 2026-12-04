@@ -269,8 +269,14 @@ interface PlayerSettings {
   think_time: number;
 }
 
+// Player 1 sits at the near end (the end with the display), so its colour is
+// the colour standing there; Player 2 plays the other one and stores none.
+interface PlayerOneSettings extends PlayerSettings {
+  color: string;
+}
+
 interface FormSettings {
-  player1: PlayerSettings;
+  player1: PlayerOneSettings;
   player2: PlayerSettings;
   game: {
     time_control: string;
@@ -311,7 +317,7 @@ interface FormSettings {
     // Independent of the Game clock, which still offers Blitz.
     lichess_clock: string;
     // Color the seeking account plays (white/black/random). Independent of
-    // Players → Player 1 Color, which is the physical setup at the e-paper end.
+    // Players → Swap Sides, which is the colour standing at the near end.
     lichess_color: string;
     // Show the YOUR QUEEN warning when the side to move's own queen is attacked.
     // On by default; the CHECK warning has no equivalent flag because it cannot be
@@ -358,7 +364,7 @@ interface FormSettings {
 }
 
 const defaultFormSettings: FormSettings = {
-  player1: { type: 'human', name: '', engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal', think_time: 5 },
+  player1: { type: 'human', name: '', color: 'white', engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal', think_time: 5 },
   player2: { type: 'engine', name: '', engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal', think_time: 5 },
   game: {
     time_control: '0',
@@ -446,6 +452,8 @@ function parseRawSettings(data: SettingsData): FormSettings {
     player1: {
       type: data.PlayerOne?.type || 'human',
       name: data.PlayerOne?.name || '',
+      // The board reads anything but "black" as White (color_is_black).
+      color: (data.PlayerOne?.color || '').trim().toLowerCase() === 'black' ? 'black' : 'white',
       engine: data.PlayerOne?.engine || 'stockfish',
       elo: data.PlayerOne?.elo || 'Default',
       hand_brain_mode: data.PlayerOne?.hand_brain_mode || 'normal',
@@ -2160,6 +2168,23 @@ export function Settings() {
     return ctx;
   };
 
+  // Swap Sides (players.swap_sides) writes Player 1's colour, which is the
+  // colour standing at the near end; it is rendered between the two cards
+  // because it changes both seats. The card titles follow it, as the board's
+  // {fn:player1_seat}/{fn:player2_seat} rows do.
+  const swapSidesNode = fieldById(catalog, 'players.swap_sides');
+  const swapSidesCtx = new WebMenuContext(optionSet);
+  swapSidesCtx.registerStore(
+    'player1',
+    (key) => (formSettings.player1 as unknown as Record<string, FieldValue>)[key],
+    (key, value) =>
+      updateFormSettings('player1', { [key]: value } as unknown as Partial<PlayerOneSettings>),
+  );
+  const nearIsBlack = formSettings.player1.color === 'black';
+  const colourName = (isBlack: boolean) => t(isBlack ? 'color.black' : 'color.white');
+  const nearSideTitle = t('settingsPage.nearSideTitle', { color: colourName(nearIsBlack) });
+  const farSideTitle = t('settingsPage.farSideTitle', { color: colourName(!nearIsBlack) });
+
   // One player card: the catalog-driven fields (from settings.player_detail, in
   // the board's order) inside the slot's Card, plus the human-only analysis-engine
   // hint (the Hand+Brain explainer is a separate card rendered once, below).
@@ -2229,8 +2254,11 @@ export function Settings() {
             {/* Both cards are rendered from the shared catalog container
                 settings.player_detail via renderPlayerCard, so the web and board
                 show the same fields, order, and gating. */}
-            {renderPlayerCard('player1', t('settingsPage.player1Title'))}
-            {renderPlayerCard('player2', t('settingsPage.player2Title'))}
+            {renderPlayerCard('player1', nearSideTitle)}
+            {swapSidesNode && (
+              <Card className="mb-6">{renderCatalogRow(swapSidesNode, swapSidesCtx)}</Card>
+            )}
+            {renderPlayerCard('player2', farSideTitle)}
 
             {/* Hand+Brain Explanation */}
             {showHandBrainExplanation && (

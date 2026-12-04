@@ -3,8 +3,8 @@
 Seek parameters are derived from Players settings and the lobby's Rated,
 Clock, and Color so PLAY, lobby New Game, and a board-reset to the start
 position cannot drift. The Game clock is for local games and is not posted.
-Player 1 Color is the physical setup at the e-paper end; it is not the
-seek colour. The bound credential's host (``org:alice`` / ``dev:bob``)
+Players → Swap Sides (``player1.color``) is the physical setup at the
+e-paper end; it is not the seek colour. The bound credential's host (``org:alice`` / ``dev:bob``)
 selects the API server; lichess.dev is never chosen by a game-level toggle.
 """
 
@@ -323,8 +323,8 @@ def _lobby_seek_color(game) -> str:
     """Map the lobby Color setting to the Board API ``color`` field.
 
     The seeking account is the human after remap, so White on the row posts
-    white. Player 1 Color is the physical setup at the e-paper end and is not
-    posted. Empty (a config that predates the setting) is random. Unknown keys
+    white. ``player1.color`` is the physical setup at the e-paper end and is
+    not posted. Empty (a config that predates the setting) is random. Unknown keys
     fall through to random rather than posting a value Lichess will reject.
     """
     key = str(getattr(game, "lichess_color", "") or "").strip().lower()
@@ -336,10 +336,10 @@ def _lobby_seek_color(game) -> str:
 def player1_is_white(player1_color: str) -> bool:
     """Whether player 1's physical side of the board is White.
 
-    The Players color control names which colour is set up at the e-paper
-    end. Local and Lichess games both honour it: a Lichess pairing used to
-    force White here and only rotate the panel later, which left the pieces
-    on the wrong side of the board.
+    Players → Swap Sides names which colour is set up at the e-paper end.
+    Local and Lichess games, and the board's sensors and LEDs, all honour
+    it: a Lichess pairing used to force White here and only rotate the panel
+    later, which left the pieces on the wrong side of the board.
     """
     return not color_is_black(player1_color)
 

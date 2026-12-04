@@ -608,8 +608,8 @@
         "unknown": "Inconnu"
       }
     },
-    "player1Title": "Joueur 1 (Blancs par défaut)",
-    "player2Title": "Joueur 2 (Noirs par défaut)",
+    "nearSideTitle": "{{color}} · côté proche",
+    "farSideTitle": "{{color}} · côté éloigné",
     "handBrain": {
       "title": "Qu'est-ce que Main+Cerveau ?",
       "intro": "Main+Cerveau est une variante collaborative des échecs où un humain et un moteur jouent ensemble en équipe. Un partenaire est le « Cerveau » (choisit QUEL type de pièce déplacer) et l'autre est la « Main » (choisit OÙ la déplacer).",

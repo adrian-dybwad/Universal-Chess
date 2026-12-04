@@ -608,8 +608,8 @@
         "unknown": "Desconocido"
       }
     },
-    "player1Title": "Jugador 1 (Blancas por defecto)",
-    "player2Title": "Jugador 2 (Negras por defecto)",
+    "nearSideTitle": "{{color}} · lado cercano",
+    "farSideTitle": "{{color}} · lado lejano",
     "handBrain": {
       "title": "¿Qué es Mano+Cerebro?",
       "intro": "Mano+Cerebro es una variante colaborativa del ajedrez en la que un humano y un motor trabajan juntos como equipo. Un compañero es el «Cerebro» (elige QUÉ tipo de pieza mover) y el otro es la «Mano» (elige ADÓNDE moverla).",

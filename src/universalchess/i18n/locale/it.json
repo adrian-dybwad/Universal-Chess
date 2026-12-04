@@ -18,6 +18,8 @@
   "chess.color.black": "Neri",
   "chess.color.white_initial": "B",
   "chess.color.black_initial": "N",
+  "players.near_side": "{color} · lato vicino",
+  "players.far_side": "{color} · lato lontano",
   "clock.turn_white": "Tocco ai bianchi",
   "clock.turn_black": "Tocco ai neri",
   "clock.on_app": "Orologio nell'app",

@@ -379,6 +379,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   returns to Players or Original Centaur when that is where the visit
   started. Bookmarked editor URLs still work without `from`.
 
+- **Swap Sides on Players, with each player titled by colour and side**:
+  The colour at the near end was a Color row inside Player 1's detail on
+  the board only, so the web could not set it, and the rows read Player 1
+  and Player 2 (the web cards "White by default" / "Black by default")
+  whatever was configured. The board's Players menu now lists the two
+  players, Swap Sides, then Start NEW Game, and the web Players tab has the
+  same control, labelled Near side, between the two cards. It sets which
+  colour stands at the near end (the end with the display) and takes
+  effect from the next game; each player keeps their side and plays the
+  colour standing there. The rows and cards are titled "White · near side"
+  and "Black · far side", the board rows' icons show each player's piece
+  colour, and both follow a swap at once. The Color row is gone from
+  Player 1's detail, and the Settings → Players summary no longer repeats
+  the colour.
+
 - **Lichess Lobby is a main-menu row, not a Players setting**: The lobby
   sat under Settings → Players, so starting an online game was behind
   the same list as local slot types, and Type still offered Lichess as
@@ -2203,6 +2218,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   names which colour sits at the e-paper end for Lichess as well as local
   games, and that is what turns the display. Lobby Color is still the side
   posted in a seek. Ongoing-game diagrams follow the same orientation.
+
+- **Black at the near end was not playable on the physical board**: Player 1
+  Color named which colour stood at the near end, the end with the e-paper,
+  and the players and the diagram followed it, but the sensors and LEDs did
+  not. With Black set up there the board read every square as if White
+  stood there, so lifting the piece on h8 arrived as a1 and every LED lit
+  the square mirrored through the centre of the board (e7 lit d2). Piece reads, occupancy, and LEDs now turn 180° at the
+  hardware boundary when Black is at the near end, set from that same
+  colour when a game is built and kept for the game. A saved Black
+  therefore means Black pieces at the near end, and a suspended game is not
+  resumed after the colour changes because the colour is part of the
+  player fingerprint PLAY compares. The Pegasus emulator reports the same
+  orientation, including a board dump sent when no game is running, which
+  used to be the raw hardware order.
 
 - **Default Lichess play named lichess.org when the only saved token was on lichess.dev**:
   Empty lobby account (Default) was parsed as host org, so the wait splash

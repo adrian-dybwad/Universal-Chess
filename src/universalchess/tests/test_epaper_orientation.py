@@ -2,7 +2,7 @@
 
 Why these tests exist
 ---------------------
-Player 1 Color is which colour is set up at the e-paper. The panel turns 180
+``player1.color`` is which colour is set up at the e-paper. The panel turns 180
 only when a solo human plays the far-side colour. One flag used to do both,
 so Black on player 1 rotated the display away from a human sitting there,
 and a human on player 2 with White on player 1 never got the panel turned.
@@ -28,11 +28,11 @@ from universalchess.epaper.orientation import (
 @pytest.mark.parametrize(
     "player1_color,seated_color,expect",
     [
-        # No seated player: diagram follows Player 1 Color, panel stays put.
+        # No seated player: diagram follows ``player1.color``, panel stays put.
         ("white", None, EpaperOrientation(False, False)),
         ("black", None, EpaperOrientation(True, False)),
         ("", None, EpaperOrientation(False, False)),
-        # Solo human at player 1 (their colour is Player 1 Color): no panel turn.
+        # Solo human at player 1 (their colour is ``player1.color``): no panel turn.
         ("white", "white", EpaperOrientation(False, False)),
         ("black", "black", EpaperOrientation(True, False)),
         # Solo human on the far side: diagram from their view, panel turns.
@@ -44,7 +44,7 @@ from universalchess.epaper.orientation import (
 def test_epaper_orientation_splits_diagram_and_panel_turn(player1_color, seated_color, expect):
     """Black at the e-paper is not a panel turn; a far-side human is.
 
-    Failure: face_far_end tracks Player 1 Color, or board_from_black ignores
+    Failure: face_far_end tracks ``player1.color``, or board_from_black ignores
     the seated colour, so a Black setup rotates the menu or a Black-at-P2
     human keeps seeing an unrotated panel.
     """
@@ -91,7 +91,7 @@ def test_slot_is_seated_is_human_or_hand_brain():
 
 
 def test_color_is_black_treats_empty_as_white():
-    """Player 1 Color defaults to White when unset.
+    """``player1.color`` defaults to White when unset.
 
     Failure: empty string is Black, so a missing setting rotates the diagram.
     """

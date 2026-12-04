@@ -3,10 +3,13 @@
 The top-level Settings list is rendered through the shared menu engine from the
 ``settings`` catalog container (see ``main._build_settings_entries``), so the
 board and web draw the same rows from one source. This module keeps only the
-pure label helpers that container's computed tokens reuse: the player-type label
-and the Players summary shown under the Players row.
+pure label helpers that container's computed tokens reuse: the player-type label,
+the Players summary shown under the Players row, and the seat titles
+("White · near side") that head each player's row.
 """
 
+from universalchess.epaper.orientation import color_is_black
+from universalchess.i18n import t
 from universalchess.menus.catalog.loader import get_catalog
 
 
@@ -51,13 +54,31 @@ def engine_picker_label(engine_name: str, is_selected: bool, show_compat: bool =
     return label
 
 
-def player_summary(player_settings: dict[str, str], with_color: bool) -> str:
+def seat_title(player_num: int, player1_color: str) -> str:
+    """Title a player slot by the colour it plays and the side it sits on.
+
+    Player 1 sits at the near end (the end with the e-paper) and plays the
+    colour standing there, ``player1_color``; Player 2 plays the other colour at
+    the far end. An empty or unknown colour is White at the near end, the same
+    reading the game is built from.
+    """
+    near_is_black = color_is_black(player1_color)
+    if player_num == 1:
+        return t("players.near_side", color=_colour_name(near_is_black))
+    return t("players.far_side", color=_colour_name(not near_is_black))
+
+
+def _colour_name(is_black: bool) -> str:
+    return t("chess.color.black") if is_black else t("chess.color.white")
+
+
+def player_summary(player_settings: dict[str, str]) -> str:
     """Compose the one-line summary of a configured player.
 
     An engine player is named by the engine's display name, Hand+Brain by its
     mode (``H+B N``/``H+B R``), and everything else by the catalog's player-type
-    label. ``with_color`` appends the colour, which only Player 1 carries:
-    Player 2 always plays the opposite one.
+    label. The colour is not part of it: the player row's title names the colour
+    and side (see ``seat_title``).
 
     Used by both places that summarise a player -- the per-player row on the
     Players menu and the combined Settings > Players row -- which previously
@@ -73,17 +94,12 @@ def player_summary(player_settings: dict[str, str], with_color: bool) -> str:
     elif player_type == "hand_brain":
         mode = "N" if player_settings.get("hand_brain_mode") == "normal" else "R"
         summary = f"H+B {mode}"
-    if with_color:
-        return f"{summary} ({player_settings['color'].capitalize()})"
     return summary
 
 
 def _get_players_summary(player1_settings: dict[str, str], player2_settings: dict[str, str]) -> str:
     """Return the two-line "P1 vs P2" summary for the Settings > Players row."""
-    return (
-        f"{player_summary(player1_settings, with_color=False)}\n"
-        f"vs {player_summary(player2_settings, with_color=False)}"
-    )
+    return f"{player_summary(player1_settings)}\nvs {player_summary(player2_settings)}"
 
 
 __all__ = [
@@ -91,4 +107,5 @@ __all__ = [
     "_get_players_summary",
     "engine_picker_label",
     "player_summary",
+    "seat_title",
 ]

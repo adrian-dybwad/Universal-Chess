@@ -308,16 +308,16 @@
       "help": "Configure player names, types, and engines.",
       "section": "players",
       "epaper": { "font_size": 12, "height_ratio": 0.8 },
-      "children": ["players.player1", "players.player2", "players.start"]
+      "children": ["players.player1", "players.player2", "players.swap_sides", "players.start"]
     },
     {
       "id": "players.player1",
       "type": "action",
       "action": "open_player1",
-      "label": "Player 1\n{fn:player1_summary}",
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
       "icon": { "white": "white_piece", "black": "black_piece" },
       "bind": { "store": "player1", "key": "color" },
-      "help": "Configure Player 1 (the player who controls the chosen color).",
+      "help": "Configure the player on the near side, the end with the display. They play the colour standing there.",
       "platforms": ["board"],
       "epaper": { "font_size": 12, "height_ratio": 0.8 }
     },
@@ -325,10 +325,24 @@
       "id": "players.player2",
       "type": "action",
       "action": "open_player2",
-      "label": "Player 2\n{fn:player2_summary}",
-      "icon": "universal_logo",
-      "help": "Configure Player 2.",
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "icon": { "white": "black_piece", "black": "white_piece" },
+      "bind": { "store": "player1", "key": "color" },
+      "help": "Configure the player on the far side, opposite the display. They play the other colour.",
       "platforms": ["board"],
+      "epaper": { "font_size": 12, "height_ratio": 0.8 }
+    },
+    {
+      "id": "players.swap_sides",
+      "type": "cycle",
+      "label": "Near side",
+      "boardLabel": "Swap Sides",
+      "help": "Which colour's pieces stand on the near side, the end with the display. The board reads the pieces and lights the squares that way, so set them up to match. Each player keeps their side and plays the colour standing there. Takes effect from the next game.",
+      "optionSet": "color",
+      "bind": { "store": "player1", "key": "color" },
+      "icon": "color",
+      "section": "players",
+      "platforms": ["board", "web"],
       "epaper": { "font_size": 12, "height_ratio": 0.8 }
     },
     {
@@ -421,7 +435,6 @@
       "restorable": false,
       "platforms": ["board"],
       "children": [
-        "field.player.color",
         "field.player.type",
         "field.player.name",
         "field.player.hand_brain_mode",
@@ -1559,18 +1572,6 @@
     },
 
     {
-      "id": "field.player.color",
-      "type": "select",
-      "label": "Color",
-      "boardLabel": "Color\n{value}",
-      "help": "Which colour is set up at the e-paper end. The diagram matches those pieces. The panel turns around only when a solo human plays the other colour.",
-      "optionSet": "color",
-      "bind": { "store": "player", "key": "color" },
-      "icon": { "white": "white_piece", "black": "black_piece" },
-      "visibleWhen": { "store": "player", "key": "has_color", "equals": true },
-      "platforms": ["board"]
-    },
-    {
       "id": "field.player.type",
       "type": "select",
       "label": "Player Type",
@@ -1675,7 +1676,7 @@
       "type": "select",
       "label": "Color",
       "boardLabel": "Color",
-      "help": "Color this account plays in every seek this board posts, including one from the lobby with no player set to Lichess.\n\nWhite, Black, or Random. Posted to Lichess only. Players → Player 1 Color is which colour is set up at the e-paper. After the stream names this account's side, the panel turns if that side is not Player 1 Color.",
+      "help": "Color this account plays in every seek this board posts, including one from the lobby with no player set to Lichess.\n\nWhite, Black, or Random. Posted to Lichess only. Players → Swap Sides sets which colour stands on the near side, the end with the display. After the stream names this account's side, the panel turns if that side is not the near-side colour.",
       "bind": { "store": "game", "key": "lichess_color" },
       "optionSet": "lichess_color",
       "icon": { "white": "white_piece", "black": "black_piece", "random": "random" },

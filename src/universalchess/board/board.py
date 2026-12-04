@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Optional, TypeVar
 
 from universalchess.board.logging import log, logging
+from universalchess.board.physical_orientation import NearEnd, orient_occupancy, orient_square
 from universalchess.board.settings import Settings
 from universalchess.board.sync_centaur import (
     DISCOVERY_RETRY_SECONDS,
@@ -156,6 +157,19 @@ board_meta_properties: dict | None = None
 # did not initialize it is that Manager (``initialized`` False), which paints
 # nothing. None only where bootstrap has not run (tests, tooling).
 display_manager: Optional["Manager"] = None
+
+_near_end = NearEnd()
+
+
+def set_white_near(*, white_near: bool) -> None:
+    """Set which colour stands at the near end for every sensor read and LED."""
+    _near_end.white_near = bool(white_near)
+    log.info("[board] %s at the near end", "White" if _near_end.white_near else "Black")
+
+
+def is_white_near() -> bool:
+    """Whether White's pieces stand at the near (e-paper) end."""
+    return _near_end.white_near
 
 
 # Sound command constants
@@ -430,12 +444,17 @@ def ledsOff():
     controller.ledsOff()
 
 
+def _square_to_led(square: int) -> int:
+    """Map chess ``square`` to the controller's LED number for where its piece stands."""
+    return rotateField(orient_square(square, white_near=_near_end.white_near))
+
+
 def ledArray(inarray, speed=3, intensity=5, repeat=1):
     # Lights all the leds in the given inarray with the given speed and intensity
     inarray = list[int](inarray.copy())
     inarray.reverse()
     for i in range(len(inarray)):
-        inarray[i] = rotateField(inarray[i])
+        inarray[i] = _square_to_led(inarray[i])
     controller.ledArray(inarray, speed, intensity, repeat)
 
 
@@ -456,14 +475,14 @@ def ledFromTo(lfrom, lto, intensity=5, speed=3, repeat=1):
     log.debug(
         f"[board.ledFromTo] from={lfrom} to={lto} intensity={intensity} speed={speed} repeat={repeat}"
     )
-    controller.ledFromTo(rotateField(lfrom), rotateField(lto), intensity, speed, repeat)
+    controller.ledFromTo(_square_to_led(lfrom), _square_to_led(lto), intensity, speed, repeat)
 
 
 def led(num, intensity=5, speed=3, repeat=1):
     # Flashes a specific led
     # Note the call to this function is 0 for a1 and runs to 63 for h8
     # but the electronics runs 0x00 from a8 right and down to 0x3F for h1
-    controller.led(rotateField(num), intensity, speed, repeat)
+    controller.led(_square_to_led(num), intensity, speed, repeat)
 
 
 def ledFlash(speed=3, repeat=1, intensity=5):
@@ -738,7 +757,8 @@ def _raw_to_chess_state(board_data_raw, caller_name: str):
     """Transform raw hardware board data to chess library index order.
 
     Internal helper that converts hardware order (0=a8, 1=b8, ..., 63=h1)
-    to chess order (0=a1, 1=b1, ..., 63=h8).
+    to chess order (0=a1, 1=b1, ..., 63=h8), then turns it 180 degrees when
+    Black stands at the near end (see ``set_white_near``).
 
     Args:
         board_data_raw: Raw bytes from getBoardState (64 bytes)
@@ -764,15 +784,15 @@ def _raw_to_chess_state(board_data_raw, caller_name: str):
     # Chess order: 0=a1, 1=b1, ..., 63=h8
     # Raw index i: row = i//8, col = i%8
     # Chess index: row = 7 - (i//8), col = i%8
-    chess_state = [0] * 64
+    place_state = [0] * 64
     for i in range(64):
         raw_row = i // 8
         col = i % 8
         chess_row = 7 - raw_row
         chess_idx = chess_row * 8 + col
-        chess_state[chess_idx] = 1 if board_data[i] != 0 else 0
+        place_state[chess_idx] = 1 if board_data[i] != 0 else 0
 
-    return chess_state
+    return orient_occupancy(place_state, white_near=_near_end.white_near)
 
 
 def getBoardState(max_retries=2, retry_delay=0.1):
@@ -1096,7 +1116,7 @@ def eventsThread(keycallback, fieldcallback, tout):
         The callback's exception is left to the controller's callback worker,
         which logs it with its traceback.
         """
-        field = rotateFieldHex(field_hex)
+        field = orient_square(rotateFieldHex(field_hex), white_near=_near_end.white_near)
         log.info(
             f"[board.events.push] piece_event={(piece_event == 0 and 'LIFT') or 'PLACE'} ({piece_event}) field={field} field_hex={field_hex} time_in_seconds={time_in_seconds}"
         )

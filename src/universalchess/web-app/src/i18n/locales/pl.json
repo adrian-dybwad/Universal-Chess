@@ -611,8 +611,8 @@
         "unknown": "Nieznany"
       }
     },
-    "player1Title": "Gracz 1 (domyślnie białe)",
-    "player2Title": "Gracz 2 (domyślnie czarne)",
+    "nearSideTitle": "{{color}} · bliższa strona",
+    "farSideTitle": "{{color}} · dalsza strona",
     "handBrain": {
       "title": "Czym jest Ręka+Mózg?",
       "intro": "Ręka+Mózg to kooperacyjny wariant szachów, w którym człowiek i silnik działają jako zespół. Jeden partner jest „Mózgiem” (wybiera, KTÓRY rodzaj bierki ruszyć), a drugi „Ręką” (wybiera, GDZIE ją postawić).",

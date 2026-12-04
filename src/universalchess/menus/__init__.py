@@ -35,6 +35,7 @@ from .settings_menu import (
     _get_players_summary,
     engine_picker_label,
     player_summary,
+    seat_title,
 )
 from .update_menu import (
     check_for_updates_interactive,
@@ -73,6 +74,7 @@ __all__ = [
     "player_summary",
     "reset_all_settings",
     "run_add_account_flow",
+    "seat_title",
     "show_engine_install_progress",
     "show_lichess_error",
     "show_lichess_waiting_splash",

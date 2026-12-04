@@ -199,12 +199,17 @@
       "help": "Configura nomi dei giocatori, tipi e motori."
     },
     "players.player1": {
-      "label": "Giocatore 1\n{fn:player1_summary}",
-      "help": "Configura il Giocatore 1 (chi conduce il colore scelto)."
+      "label": "{fn:player1_seat}\n{fn:player1_summary}",
+      "help": "Configura il giocatore sul lato vicino, l'estremità con lo schermo. Gioca il colore che si trova lì."
     },
     "players.player2": {
-      "label": "Giocatore 2\n{fn:player2_summary}",
-      "help": "Configura il Giocatore 2."
+      "label": "{fn:player2_seat}\n{fn:player2_summary}",
+      "help": "Configura il giocatore sul lato lontano, di fronte allo schermo. Gioca l'altro colore."
+    },
+    "players.swap_sides": {
+      "label": "Lato vicino",
+      "boardLabel": "Scambia lati",
+      "help": "Il colore i cui pezzi stanno sul lato vicino, l'estremità con lo schermo. La scacchiera legge i pezzi e illumina le case in questo modo, quindi disponili allo stesso modo. Ogni giocatore mantiene il suo lato e gioca il colore che si trova lì. Vale dalla prossima partita."
     },
     "players.accounts": {
       "label": "Account",
@@ -662,11 +667,6 @@
       "label": "Annulla",
       "help": "Torna indietro senza installare."
     },
-    "field.player.color": {
-      "label": "Colore",
-      "boardLabel": "Colore\n{value}",
-      "help": "Il colore sistemato da questo lato della scacchiera"
-    },
     "field.player.type": {
       "label": "Tipo di giocatore",
       "boardLabel": "Tipo\n{value}",
@@ -766,7 +766,7 @@
     "field.lichess.color": {
       "label": "Colore",
       "boardLabel": "Colore",
-        "help": "Colore che questo account gioca in ogni ricerca che questa scacchiera pubblica, anche una dalla lobby senza nessun giocatore impostato su Lichess.\n\nBianchi, Neri o Casuale. Inviato solo a Lichess. Il colore sistemato dal lato dell'e-paper, e se lo schermo ruota, è Giocatori → Colore del giocatore 1."
+        "help": "Colore che questo account gioca in ogni ricerca che questa scacchiera pubblica, anche una dalla lobby senza nessun giocatore impostato su Lichess.\n\nBianchi, Neri o Casuale. Inviato solo a Lichess. Giocatori → Scambia lati stabilisce quale colore sta sul lato vicino, l'estremità con lo schermo. Quando lo stream indica il lato di questo account, lo schermo ruota se quel lato non è il colore del lato vicino."
     },
     "field.lichess.api_token": {
       "label": "Token API",

@@ -70,9 +70,6 @@ class _RecordingBoard:
     def ledsOff(self):
         self.calls.append(("ledsOff",))
 
-    def rotateFieldHex(self, field):
-        return field
-
 
 @pytest.fixture(autouse=True)
 def board_stub(monkeypatch):

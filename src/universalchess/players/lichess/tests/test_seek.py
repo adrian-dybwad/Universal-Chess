@@ -162,7 +162,7 @@ def test_empty_lichess_color_defaults_to_random():
     ],
 )
 def test_player1_color_is_physical_setup(color, expect_white):
-    """Players → Player 1 Color names which side is set up at the e-paper.
+    """Players → Swap Sides names which side is set up at the e-paper.
 
     Why: Lichess forced White onto player 1, so a board set up as Black still
     treated the near edge as White. Diagram and panel turn are tested in
@@ -177,7 +177,7 @@ def test_player1_color_is_physical_setup(color, expect_white):
 def test_a_lobby_seek_posts_the_lobby_color_when_no_slot_is_lichess():
     """Seek New Game honours Color even over two engines.
 
-    Why: the Players color control does not describe that pairing. How a
+    Why: Players → Swap Sides does not describe that pairing. How a
     regression manifests: color is random (the old no-slot fallback) while
     the lobby row says White.
     """

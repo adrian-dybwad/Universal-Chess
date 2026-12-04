@@ -18,6 +18,8 @@
   "chess.color.black": "Zwart",
   "chess.color.white_initial": "W",
   "chess.color.black_initial": "Z",
+  "players.near_side": "{color} · nabije kant",
+  "players.far_side": "{color} · verre kant",
   "clock.turn_white": "Wit aan zet",
   "clock.turn_black": "Zwart aan zet",
   "clock.on_app": "Klok in de app",

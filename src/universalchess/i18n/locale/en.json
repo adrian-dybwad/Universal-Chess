@@ -18,6 +18,8 @@
   "chess.color.black": "Black",
   "chess.color.white_initial": "W",
   "chess.color.black_initial": "B",
+  "players.near_side": "{color} · near side",
+  "players.far_side": "{color} · far side",
   "clock.turn_white": "White's Turn",
   "clock.turn_black": "Black's Turn",
   "clock.on_app": "Clock on app",

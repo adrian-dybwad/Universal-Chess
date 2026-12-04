@@ -69,12 +69,6 @@ class _LedBoard:
     def getChessState(self):
         return list(START_OCCUPANCY)
 
-    def getBoardState(self):
-        return bytes(START_OCCUPANCY)
-
-    def rotateFieldHex(self, field):
-        return field
-
 
 @pytest.fixture
 def game_manager():
@@ -176,7 +170,7 @@ def _unreadable_through_manager(game_manager, _board_stub, _monkeypatch):
 
 
 def _unreadable_hardware_without_manager(_game_manager, board_stub, monkeypatch):
-    monkeypatch.setattr(board_stub, "getBoardState", lambda: None)
+    monkeypatch.setattr(board_stub, "getChessState", lambda: None)
 
 
 @pytest.mark.parametrize(
