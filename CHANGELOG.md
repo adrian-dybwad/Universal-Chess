@@ -3373,6 +3373,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A send that fails with anything but a link failure raises, where it was
     reported as a dropped link.
 
+- **A defect handling a BLE app's write, or showing a pairing code, was logged
+  as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
+  characteristics and its pairing agent caught every exception and logged one
+  error line with no traceback, although the emulators raise a handler's
+  failure to the transport that delivered it. Each is logged with its
+  traceback, and BlueZ still gets its reply.
+  - An advertisement BlueZ will not unregister while the manager stops was an
+    error; it is a warning, since the adapter may already be going away.
+
 - **A game's failed database write was logged without its cause, and some left
   the session unusable**: the game manager caught every exception around each
   write and logged one line with no traceback.

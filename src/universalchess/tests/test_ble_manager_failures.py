@@ -1,0 +1,214 @@
+"""How the board's BLE manager handles failing BlueZ calls and defects in its callbacks.
+
+A chess app's write reaches the emulator through the manager's GATT
+characteristics, and a pairing passkey reaches the display through its agent.
+A defect in either callback is logged with its traceback, so it can be found.
+BlueZ refusing to drop an advertisement while the manager stops is expected
+(the adapter may be going away) and is a warning.
+
+The manager is loaded over the fakes in ``bluez_fakes`` and started there, and
+the tests reach its characteristics and agent the way BlueZ does: by the
+object paths exported on the bus and registered with BlueZ.
+"""
+
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from universalchess.managers.ble import CHESSNUT_UUIDS, MILLENNIUM_UUIDS, NORDIC_UUIDS
+from universalchess.managers.bluetooth_status_state import BluetoothStatusState
+from universalchess.tests.bluez_fakes import (
+    BlueZ,
+    DBusError,
+    MainLoop,
+    SimulatorDefectError,
+    dbus_modules,
+    load_from_file,
+    records_at,
+)
+from universalchess.tests.log_records import records_carrying
+
+BLE_PATH = Path(__file__).resolve().parents[1] / "managers" / "ble.py"
+DEVICE_PATH = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"
+PASSKEY = 123456
+
+
+class _AdapterHelper:
+    """The ``bt-admin configure`` process, which succeeds at once."""
+
+    pid = 1
+    returncode = 0
+
+    @staticmethod
+    def communicate(timeout=None):
+        del timeout
+        return "", ""
+
+
+@pytest.fixture
+def bluez():
+    return BlueZ()
+
+
+@pytest.fixture
+def bus_modules(bluez):
+    return dbus_modules(bluez, MainLoop())
+
+
+@pytest.fixture
+def ble(monkeypatch, bus_modules):
+    """The BLE manager module over the fakes, with the adapter helper succeeding."""
+    loaded = load_from_file(monkeypatch, BLE_PATH, bus_modules)
+    _run_adapter_helper_as(monkeypatch, loaded, lambda *_args, **_kwargs: _AdapterHelper())
+    return loaded
+
+
+def _run_adapter_helper_as(monkeypatch, ble, popen):
+    monkeypatch.setattr(
+        ble,
+        "subprocess",
+        SimpleNamespace(
+            Popen=popen,
+            PIPE=subprocess.PIPE,
+            TimeoutExpired=subprocess.TimeoutExpired,
+            CompletedProcess=subprocess.CompletedProcess,
+        ),
+    )
+
+
+@pytest.fixture
+def start_manager(ble):
+    """Start a BleManager with the given callbacks; each is stopped afterwards."""
+    started = []
+
+    def start(**callbacks):
+        manager = ble.BleManager(
+            device_name="TEST BOARD",
+            status_state=BluetoothStatusState(broadcast=lambda *_args: None),
+            **callbacks,
+        )
+        started.append(manager)
+        assert manager.start(MainLoop()) is True
+        return manager
+
+    yield start
+    for manager in started:
+        manager.stop()
+
+
+def _exported(bus_modules, path):
+    return bus_modules["dbus"].SystemBus().exported[path]
+
+
+def _characteristic(bus_modules, uuid):
+    """The GATT characteristic a client finds by ``uuid``."""
+    (characteristic,) = [
+        exported
+        for exported in bus_modules["dbus"].SystemBus().exported.values()
+        if getattr(exported, "uuid", None) == uuid
+    ]
+    return characteristic
+
+
+def _raising(error):
+    def callback(*_args, **_kwargs):
+        raise error
+
+    return callback
+
+
+@pytest.mark.parametrize(
+    "uuid",
+    [
+        pytest.param(MILLENNIUM_UUIDS["rx"], id="millennium"),
+        pytest.param(NORDIC_UUIDS["rx"], id="pegasus"),
+        pytest.param(CHESSNUT_UUIDS["op_tx"], id="chessnut"),
+    ],
+)
+def test_a_defect_handling_an_app_write_is_logged_with_its_traceback(
+    bus_modules, start_manager, caplog, uuid
+):
+    """A defect in the emulator handling an app's write is logged with its traceback.
+
+    Why: the write characteristics caught every exception and logged one line,
+    and the emulators raise a handler's failure to the transport that delivered
+    it, so the defect could not be found from the log.
+
+    How a regression manifests: no record carries the error, or the error
+    escapes to BlueZ.
+    """
+    error = SimulatorDefectError("emulator defect")
+    start_manager(on_data_received=_raising(error))
+    characteristic = _characteristic(bus_modules, uuid)
+
+    characteristic.WriteValue([0x56], {})
+
+    assert len(records_carrying(caplog, error)) == 1
+
+
+@pytest.mark.parametrize(
+    "pairing_event",
+    [
+        pytest.param(lambda agent: agent.DisplayPasskey(DEVICE_PATH, PASSKEY, 0), id="passkey"),
+        pytest.param(lambda agent: agent.DisplayPinCode(DEVICE_PATH, "0000"), id="pin-code"),
+        pytest.param(lambda agent: agent.Release(), id="clear"),
+    ],
+)
+def test_a_defect_displaying_a_pairing_code_is_logged_with_its_traceback(
+    bluez, bus_modules, start_manager, caplog, pairing_event
+):
+    """A defect in the display callback is logged with its traceback, and pairing goes on.
+
+    Why: the agent caught every exception from the display and logged one
+    line, so the defect could not be found from the log.
+
+    How a regression manifests: no record carries the error, or the error
+    escapes to BlueZ and fails the pairing.
+    """
+    error = SimulatorDefectError("display defect")
+    start_manager(on_display_passkey=_raising(error))
+    (agent_path,) = bluez.agent_paths
+
+    pairing_event(_exported(bus_modules, agent_path))
+
+    assert len(records_carrying(caplog, error)) == 1
+
+
+def test_advertisements_bluez_will_not_drop_on_stop_are_warnings(bluez, start_manager, caplog):
+    """An advertisement BlueZ refuses to unregister while stopping is a warning.
+
+    Why: each was logged as an error, though the adapter going away first is
+    an ordinary way to stop.
+
+    How a regression manifests: an error record, or a warning count that
+    differs from the advertisements registered.
+    """
+    manager = start_manager()
+    bluez.refusal = DBusError("org.bluez.Error.DoesNotExist")
+    caplog.clear()
+
+    manager.stop()
+
+    assert len(records_at(caplog, "WARNING")) == len(bluez.advertisement_paths)
+    assert records_at(caplog, "ERROR") == []
+
+
+def test_an_adapter_helper_that_cannot_run_is_a_warning(ble, monkeypatch, caplog):
+    """A ``bt-admin`` helper that cannot be started is a warning.
+
+    Why: the handler that caught every exception was narrowed to the errors
+    starting a process raises; this guards that narrowing.
+
+    How a regression manifests: configuring the adapter raises, or no warning
+    names the error.
+    """
+    error = PermissionError(13, "Permission denied")
+    _run_adapter_helper_as(monkeypatch, ble, _raising(error))
+
+    ble.BleManager(device_name="TEST BOARD").configure_adapter_security()
+
+    warnings = records_at(caplog, "WARNING")
+    assert len(warnings) == 1
+    assert str(error) in warnings[0].getMessage()

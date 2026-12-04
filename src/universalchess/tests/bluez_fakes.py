@@ -1,9 +1,11 @@
-"""Fakes for the D-Bus and GLib libraries the BLE simulators import at load.
+"""Fakes for the D-Bus and GLib libraries the BLE code imports at load.
 
-The simulators in ``universalchess/simulators`` are standalone scripts that talk
-to BlueZ over D-Bus. ``load_simulator`` loads one from its file under a private
+The simulators in ``universalchess/simulators`` and the board's BLE manager talk
+to BlueZ over D-Bus. ``load_from_file`` loads one from its file under a private
 module name with these fakes in ``sys.modules``, so the fakes never leak into
-another test.
+another test. The session-wide stubs in ``conftest.py`` cannot serve here:
+classes derived from a ``MagicMock`` are mocks themselves, and an ``except``
+naming one raises ``TypeError``.
 """
 
 import importlib.util
@@ -27,36 +29,52 @@ def _passthrough_decorator(*_args, **_kwargs):
 
 
 class _DBusObject:
-    def __init__(self, *_args, **_kwargs):
-        pass
+    """``dbus.service.Object``, exporting itself on ``conn`` at ``object_path`` as D-Bus does."""
+
+    def __init__(self, conn=None, object_path=None, *_args, **_kwargs):
+        if conn is not None and object_path is not None:
+            conn.exported[str(object_path)] = self
 
 
 class BlueZ:
     """The adapter, agent manager and object manager, refusing calls while ``refusal`` is set.
 
     GATT application and advertisement registrations always succeed: BlueZ
-    reports their outcome through the reply handler, not by raising.
+    reports their outcome through the reply handler, not by raising. The paths
+    of the agents and advertisements registered are kept, as BlueZ knows them.
     """
 
     def __init__(self):
         self.refusal: DBusError | None = None
+        self.agent_paths: list[str] = []
+        self.advertisement_paths: list[str] = []
         self.GetManagedObjects = lambda: {ADAPTER_PATH: {"org.bluez.GattManager1": {}}}
         self.Set = self._call
         self.Get = self._call
-        self.RegisterAgent = self._call
+        self.RegisterAgent = self._register_agent
         self.RequestDefaultAgent = self._call
         self.UnregisterAgent = self._call
-        self.RegisterApplication = self._register
-        self.RegisterAdvertisement = self._register
+        self.RegisterApplication = self._register_application
+        self.RegisterAdvertisement = self._register_advertisement
+        self.UnregisterAdvertisement = self._call
 
-    def _call(self, *_args):
+    def _call(self, *_args, **_kwargs):
         if self.refusal is not None:
             raise self.refusal
         return True
 
+    def _register_agent(self, path, capability):
+        self._call(path, capability)
+        self.agent_paths.append(str(path))
+
     @staticmethod
-    def _register(_path, _options, reply_handler, error_handler):
+    def _register_application(_path, _options, reply_handler, error_handler):
         del error_handler
+        reply_handler()
+
+    def _register_advertisement(self, path, _options, reply_handler, error_handler):
+        del error_handler
+        self.advertisement_paths.append(str(path))
         reply_handler()
 
 
@@ -79,13 +97,24 @@ class MainLoop:
 
 
 def dbus_modules(bluez: BlueZ, mainloop: MainLoop) -> dict[str, ModuleType]:
-    """Stand-ins for ``dbus`` and ``gi``, serving ``bluez`` and running ``mainloop``."""
+    """Stand-ins for ``dbus`` and ``gi``, serving ``bluez`` and running ``mainloop``.
+
+    ``SystemBus()`` returns one bus, whose ``exported`` maps each object path to
+    the object exported there.
+    """
     dbus = ModuleType("dbus")
-    dbus.SystemBus = lambda: SimpleNamespace(get_object=lambda *_args: bluez)
+    bus = SimpleNamespace(
+        get_object=lambda *_args: bluez,
+        add_signal_receiver=lambda *_args, **_kwargs: None,
+        exported={},
+    )
+    dbus.SystemBus = lambda: bus
     dbus.Interface = lambda obj, _interface: obj
     for name in ("String", "Boolean", "UInt32", "Int16", "Byte", "ObjectPath"):
         setattr(dbus, name, lambda value: value)
     dbus.Array = lambda values, **_kwargs: list(values)
+    dbus.Dictionary = lambda values, **_kwargs: dict(values)
+    dbus.DBusException = DBusError
     dbus.exceptions = SimpleNamespace(DBusException=DBusError)
     service = ModuleType("dbus.service")
     service.Object = _DBusObject
@@ -113,13 +142,19 @@ def dbus_modules(bluez: BlueZ, mainloop: MainLoop) -> dict[str, ModuleType]:
     }
 
 
-def load_simulator(monkeypatch, path: Path, modules: dict[str, ModuleType]) -> ModuleType:
-    """Load the simulator at ``path`` with ``modules`` faked, and signal handlers inert."""
+def load_from_file(monkeypatch, path: Path, modules: dict[str, ModuleType]) -> ModuleType:
+    """Load the module at ``path`` under a private name, with ``modules`` faked."""
     for name, module in modules.items():
         monkeypatch.setitem(sys.modules, name, module)
-    spec = importlib.util.spec_from_file_location(f"{path.stem}_simulator", path)
-    simulator = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(simulator)
+    spec = importlib.util.spec_from_file_location(f"{path.stem}_over_fakes", path)
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+def load_simulator(monkeypatch, path: Path, modules: dict[str, ModuleType]) -> ModuleType:
+    """Load the simulator at ``path`` with ``modules`` faked, and signal handlers inert."""
+    simulator = load_from_file(monkeypatch, path, modules)
     monkeypatch.setattr(
         simulator,
         "signal",

@@ -458,8 +458,8 @@ class BleManager:
             log.warning("[BleManager] bt-admin helper not found - skipping adapter configuration")
         except subprocess.TimeoutExpired:
             log.warning("[BleManager] bt-admin configure timed out")
-        except Exception as e:
-            log.warning(f"[BleManager] bt-admin configure error: {e}")
+        except OSError as e:
+            log.warning("[BleManager] bt-admin configure error: %s", e)
 
     def start(self, mainloop: GLib.MainLoop = None):
         """Start the BLE manager.
@@ -773,37 +773,43 @@ class BleManager:
         # Quit mainloop FIRST to stop processing events
         log.info("[BleManager] Quitting mainloop...")
         if self._mainloop:
-            try:
-                self._mainloop.quit()
-                log.info("[BleManager] Mainloop quit requested")
-            except Exception as e:
-                log.error(f"[BleManager] Error quitting mainloop: {e}")
+            self._mainloop.quit()
+            log.info("[BleManager] Mainloop quit requested")
         else:
             log.info("[BleManager] No mainloop to quit")
 
         # Unregister advertisements (with timeout to avoid blocking)
         log.info("[BleManager] Unregistering advertisements...")
-        try:
-            if self._adapter:
-                le_adv_manager = dbus.Interface(
-                    self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
-                    LE_ADVERTISING_MANAGER_IFACE,
-                )
-                for i, adv in enumerate(self._advertisements):
-                    try:
-                        log.info(
-                            f"[BleManager] Unregistering advertisement {i + 1}/{len(self._advertisements)}..."
-                        )
-                        le_adv_manager.UnregisterAdvertisement(adv.get_path(), timeout=1.0)
-                        log.info(f"[BleManager] Advertisement {i + 1} unregistered")
-                    except Exception as e:
-                        log.error(f"[BleManager] Error unregistering advertisement {i + 1}: {e}")
-            else:
-                log.info("[BleManager] No adapter, skipping advertisement unregister")
-        except Exception as e:
-            log.error(f"[BleManager] Error unregistering advertisements: {e}", exc_info=True)
+        if self._adapter:
+            self._unregister_advertisements()
+        else:
+            log.info("[BleManager] No adapter, skipping advertisement unregister")
 
         log.info("[BleManager] Stopped")
+
+    def _unregister_advertisements(self):
+        """Ask BlueZ to drop each advertisement, warning for any it will not.
+
+        A refusal is expected while stopping: the adapter, or BlueZ itself, may
+        already be going away, and BlueZ drops the advertisements with it.
+        """
+        try:
+            le_adv_manager = dbus.Interface(
+                self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter),
+                LE_ADVERTISING_MANAGER_IFACE,
+            )
+        except dbus.exceptions.DBusException as e:
+            log.warning("[BleManager] Could not reach BlueZ to unregister advertisements: %s", e)
+            return
+        count = len(self._advertisements)
+        for i, adv in enumerate(self._advertisements, start=1):
+            log.info("[BleManager] Unregistering advertisement %d/%d...", i, count)
+            try:
+                le_adv_manager.UnregisterAdvertisement(adv.get_path(), timeout=1.0)
+            except dbus.exceptions.DBusException as e:
+                log.warning("[BleManager] Could not unregister advertisement %d: %s", i, e)
+            else:
+                log.info("[BleManager] Advertisement %d unregistered", i)
 
     def begin_keyboard_pairing(self):
         """Mark a user-initiated keyboard pairing as active.
@@ -1047,8 +1053,9 @@ class _PairingAgent(dbus.service.Object):
 
         try:
             self._on_display_passkey(format_passkey(int(passkey)))
-        except Exception as e:  # noqa: BLE001 - display must not break pairing
-            log.error(f"[BleManager] Failed to display passkey: {e}")
+        except Exception:
+            # Callback boundary: the display must not break pairing.
+            log.exception("[BleManager] Failed to display passkey")
 
     def _clear_passkey(self) -> None:
         """Clear any displayed passkey."""
@@ -1056,8 +1063,9 @@ class _PairingAgent(dbus.service.Object):
             return
         try:
             self._on_display_passkey(None)
-        except Exception as e:  # noqa: BLE001
-            log.error(f"[BleManager] Failed to clear passkey display: {e}")
+        except Exception:
+            # Callback boundary: the display must not break pairing.
+            log.exception("[BleManager] Failed to clear passkey display")
 
     @dbus.service.method(AGENT_IFACE, in_signature="", out_signature="")
     def Release(self):
@@ -1092,8 +1100,9 @@ class _PairingAgent(dbus.service.Object):
         if self._on_display_passkey is not None:
             try:
                 self._on_display_passkey(str(pincode))
-            except Exception as e:  # noqa: BLE001
-                log.error(f"[BleManager] Failed to display PIN: {e}")
+            except Exception:
+                # Callback boundary: the display must not break pairing.
+                log.exception("[BleManager] Failed to display PIN")
 
     @dbus.service.method(
         AGENT_IFACE, in_signature="ou", out_signature="", async_callbacks=("reply", "error")
@@ -1362,6 +1371,58 @@ class _DeviceInfoService(_Service):
 # ============================================================================
 
 
+class _AppWriteCharacteristic(_Characteristic):
+    """A characteristic a chess app writes its commands to, for one emulated board.
+
+    The first write marks the app connected, as some apps never subscribe
+    before writing; every write is passed to the emulator. A subclass names the
+    characteristic's ``UUID`` and the ``CLIENT_TYPE`` it serves.
+    """
+
+    UUID: str
+    CLIENT_TYPE: str
+
+    def __init__(self, bus, index, service, manager: BleManager):
+        _Characteristic.__init__(
+            self, bus, index, self.UUID, ["write", "write-without-response"], service
+        )
+        self._manager = manager
+
+    def WriteValue(self, value, options):
+        try:
+            bytes_data = bytes([int(b) for b in value])
+
+            if not self._manager.connected:
+                self._manager._notify_connected(self.CLIENT_TYPE)
+
+            self._manager._notify_data_received(bytes_data, self.CLIENT_TYPE)
+        except Exception:
+            # Callback boundary: the emulator raises a handler's failure to the
+            # transport, and BlueZ still gets its reply.
+            log.exception("[BleManager] Error handling a %s write", self.CLIENT_TYPE)
+
+
+class _MillenniumRXCharacteristic(_AppWriteCharacteristic):
+    """Millennium RX characteristic - receives data from client."""
+
+    UUID = MILLENNIUM_UUIDS["rx"]
+    CLIENT_TYPE = BleManager.CLIENT_MILLENNIUM
+
+
+class _NordicRXCharacteristic(_AppWriteCharacteristic):
+    """Nordic RX characteristic - receives data from Pegasus client."""
+
+    UUID = NORDIC_UUIDS["rx"]
+    CLIENT_TYPE = BleManager.CLIENT_PEGASUS
+
+
+class _ChessnutOperationTXCharacteristic(_AppWriteCharacteristic):
+    """Chessnut Operation TX Characteristic - receives commands."""
+
+    UUID = CHESSNUT_UUIDS["op_tx"]
+    CLIENT_TYPE = BleManager.CLIENT_CHESSNUT
+
+
 class _MillenniumTXCharacteristic(_Characteristic):
     """Millennium TX characteristic - sends data to client."""
 
@@ -1403,27 +1464,6 @@ class _MillenniumTXCharacteristic(_Characteristic):
         self._cached_value = bytearray(data)
         value = dbus.Array([dbus.Byte(b) for b in data], signature="y")
         self.PropertiesChanged(GATT_CHRC_IFACE, {"Value": value}, [])
-
-
-class _MillenniumRXCharacteristic(_Characteristic):
-    """Millennium RX characteristic - receives data from client."""
-
-    def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(
-            self, bus, index, MILLENNIUM_UUIDS["rx"], ["write", "write-without-response"], service
-        )
-        self._manager = manager
-
-    def WriteValue(self, value, options):
-        try:
-            bytes_data = bytes([int(b) for b in value])
-
-            if not self._manager.connected:
-                self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
-
-            self._manager._notify_data_received(bytes_data, BleManager.CLIENT_MILLENNIUM)
-        except Exception as e:
-            log.error(f"[BleManager] Error in Millennium RX: {e}")
 
 
 class _MillenniumService(_Service):
@@ -1482,27 +1522,6 @@ class _NordicTXCharacteristic(_Characteristic):
         self._manager._notify_disconnected()
 
 
-class _NordicRXCharacteristic(_Characteristic):
-    """Nordic RX characteristic - receives data from Pegasus client."""
-
-    def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(
-            self, bus, index, NORDIC_UUIDS["rx"], ["write", "write-without-response"], service
-        )
-        self._manager = manager
-
-    def WriteValue(self, value, options):
-        try:
-            bytes_data = bytes([int(b) for b in value])
-
-            if not self._manager.connected:
-                self._manager._notify_connected(BleManager.CLIENT_PEGASUS)
-
-            self._manager._notify_data_received(bytes_data, BleManager.CLIENT_PEGASUS)
-        except Exception as e:
-            log.error(f"[BleManager] Error in Nordic RX: {e}")
-
-
 class _NordicUARTService(_Service):
     """Nordic UART Service for Pegasus."""
 
@@ -1525,27 +1544,6 @@ class _ChessnutFENCharacteristic(_Characteristic):
     def __init__(self, bus, index, service, manager: BleManager):
         _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["fen_rx"], ["notify"], service)
         self._manager = manager
-
-
-class _ChessnutOperationTXCharacteristic(_Characteristic):
-    """Chessnut Operation TX Characteristic - receives commands."""
-
-    def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(
-            self, bus, index, CHESSNUT_UUIDS["op_tx"], ["write", "write-without-response"], service
-        )
-        self._manager = manager
-
-    def WriteValue(self, value, options):
-        try:
-            bytes_data = bytes([int(b) for b in value])
-
-            if not self._manager.connected:
-                self._manager._notify_connected(BleManager.CLIENT_CHESSNUT)
-
-            self._manager._notify_data_received(bytes_data, BleManager.CLIENT_CHESSNUT)
-        except Exception as e:
-            log.error(f"[BleManager] Error in Chessnut OP TX: {e}")
 
 
 class _ChessnutOperationRXCharacteristic(_Characteristic):
