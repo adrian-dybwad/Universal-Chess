@@ -64,7 +64,7 @@ def _unverified_client_context() -> ssl.SSLContext:
 @pytest.fixture
 def probe_cert(tmp_path) -> tuple[Path, Path]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     cert = issue_self_signed_leaf(key, "dgtcentaur", ("localhost", LOOPBACK), now=now)
     cert_path = tmp_path / "legacy-ca-probe.pem"
     key_path = tmp_path / "legacy-ca-probe-key.pem"

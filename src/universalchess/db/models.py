@@ -90,11 +90,7 @@ class Game(Base):
     time_control = Column(String(64), nullable=True)
 
     def __repr__(self):
-        return "<Game(id='%s', created_at='%s', source='%s')>" % (
-            str(self.id),
-            str(self.created_at),
-            self.source,
-        )
+        return f"<Game(id='{self.id}', created_at='{self.created_at}', source='{self.source}')>"
 
 
 class GameMove(Base):
@@ -144,11 +140,9 @@ class GameMove(Base):
     game = relationship("Game")
 
     def __repr__(self):
-        return "<GameMove(id='%s', move_at='%s', move='%s', fen='%s')>" % (
-            str(self.id),
-            str(self.move_at),
-            self.move,
-            self.fen,
+        return (
+            f"<GameMove(id='{self.id}', move_at='{self.move_at}', "
+            f"move='{self.move}', fen='{self.fen}')>"
         )
 
 

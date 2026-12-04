@@ -180,7 +180,7 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
             analysis.version_response = response
             ascii_resp = response.decode("ascii", errors="replace")
             logger.info(f"  Response: {response.hex()} ({ascii_resp[:60]}...)")
-        except socket.timeout:
+        except TimeoutError:
             logger.error("  M command: timeout")
             analysis.protocol_errors.append("M command timeout")
         except Exception as e:
@@ -196,7 +196,7 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
             analysis.board_response = response
             ascii_resp = response.decode("ascii", errors="replace")
             logger.info(f"  Response: {response.hex()} ({ascii_resp[:60]}...)")
-        except socket.timeout:
+        except TimeoutError:
             logger.error("  s command: timeout")
             analysis.protocol_errors.append("s command timeout")
         except Exception as e:
@@ -212,7 +212,7 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
             analysis.version_v_response = response
             ascii_resp = response.decode("ascii", errors="replace")
             logger.info(f"  Response: {response.hex()} ({ascii_resp})")
-        except socket.timeout:
+        except TimeoutError:
             logger.error("  V command: timeout")
             analysis.protocol_errors.append("V command timeout")
         except Exception as e:
@@ -228,7 +228,7 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
             analysis.identity_response = response
             ascii_resp = response.decode("ascii", errors="replace")
             logger.info(f"  Response: {response.hex()} ({ascii_resp})")
-        except socket.timeout:
+        except TimeoutError:
             logger.error("  I command: timeout")
             analysis.protocol_errors.append("I command timeout")
         except Exception as e:
@@ -237,7 +237,7 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
 
         sock.close()
 
-    except socket.timeout:
+    except TimeoutError:
         analysis.connection_error = "Connection timeout"
         logger.error("  Connection timed out")
     except ConnectionRefusedError:

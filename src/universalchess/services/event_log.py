@@ -172,9 +172,7 @@ def log_event(
     """
     target = path if path is not None else event_log_path()
     record = {
-        "ts": datetime.datetime.now(datetime.timezone.utc)
-        .replace(microsecond=0, tzinfo=None)
-        .isoformat()
+        "ts": datetime.datetime.now(datetime.UTC).replace(microsecond=0, tzinfo=None).isoformat()
         + "Z",
         "level": _normalize_level(level),
         "category": category,

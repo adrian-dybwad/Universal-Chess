@@ -8,7 +8,6 @@ settings/request callbacks), which is what lets the board apply web commands.
 """
 
 import json
-import socket
 
 from universalchess.services.game_broadcast import SettingsPublisher, SettingsSubscriber
 
@@ -59,7 +58,7 @@ class _FakeRecvSocket:
     def recvfrom(self, _bufsize):
         if self._msgs:
             return self._msgs.pop(0), None
-        raise socket.timeout()
+        raise TimeoutError()
 
     def close(self):
         pass

@@ -128,7 +128,7 @@ class MillenniumAnalyzer:
         scan_time: float = 10.0,
         connect_timeout: float = 15.0,
         device_name_filter: str = MILLENNIUM_DEVICE_NAME,
-        target_addresses: list[str] = None,
+        target_addresses: list[str] | None = None,
     ):
         """Initialize the analyzer.
 
@@ -397,7 +397,7 @@ class MillenniumAnalyzer:
                 else:
                     print("    Skipping protocol test - missing required characteristics")
 
-        except asyncio.TimeoutError:
+        except TimeoutError:
             analysis.connection_error = "Connection timeout"
             print(f"    Connection timed out after {self.connect_timeout}s")
         except Exception as e:
@@ -434,7 +434,7 @@ class MillenniumAnalyzer:
                 response = await asyncio.wait_for(response_queue.get(), timeout=3.0)
                 analysis.version_response = response
                 print(f"      Version response: {response.hex()} ({response!r})")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Version command timeout")
                 print("      Version command timed out")
 
@@ -451,7 +451,7 @@ class MillenniumAnalyzer:
                 print(f"      Board response: {response.hex()}")
                 if len(response) >= 8:
                     print(f"      Board response (first 8 bytes): {response[:8].hex()}")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Board state command timeout")
                 print("      Board state command timed out")
 

@@ -486,7 +486,7 @@ def _confirm_pairing_on_board(passkey) -> bool:
         _pairing_confirm_lock.release()
 
 
-def _broadcast_bt_event(event_type: str, data: dict = None) -> None:
+def _broadcast_bt_event(event_type: str, data: dict | None = None) -> None:
     """Publish a Bluetooth pairing event to the web UI (board -> web).
 
     Reuses the game broadcaster's generic event channel (game.sock), which the
@@ -1575,7 +1575,7 @@ def _lichess_is_a_player() -> bool:
     return position_unavailable_with_lichess(settings.player1.type, settings.player2.type)
 
 
-def _alert_position_unavailable_with_lichess(_message: str = None) -> None:
+def _alert_position_unavailable_with_lichess(_message: str | None = None) -> None:
     """Show the Positions-unavailable splash on the e-paper."""
     from universalchess.menus.positions_menu import POSITION_UNAVAILABLE_WITH_LICHESS
     from universalchess.players.lichess.lobby import show_lichess_error
@@ -1596,7 +1596,7 @@ def _refuse_position_start_if_lichess() -> bool:
 def _start_from_position(
     fen: str,
     position_name: str,
-    hint_move: str = None,
+    hint_move: str | None = None,
     record: bool = False,
     chess960: bool = False,
 ) -> bool:
@@ -1909,7 +1909,7 @@ def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
 
 
 def _start_game_mode(
-    starting_fen: str = None,
+    starting_fen: str | None = None,
     is_position_game: bool = False,
     suppress_initial_move_request: bool = False,
 ):
@@ -3528,7 +3528,7 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
         ctx.clear()
 
 
-def _handle_settings(initial_selection: str = None):
+def _handle_settings(initial_selection: str | None = None):
     """Handle the Settings submenu.
 
     Displays settings options and handles their selection.
@@ -6145,7 +6145,7 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
     log.info("[centaur] launching %s (cwd=%s); output -> %s", cmd, cwd, centaur_log)
     try:
         centaur_log.parent.mkdir(parents=True, exist_ok=True)
-        started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        started = datetime.datetime.now(datetime.UTC).isoformat()
         with open(centaur_log, "ab") as out:
             out.write(f"\n===== centaur launch {started} cmd={cmd} =====\n".encode())
             out.flush()

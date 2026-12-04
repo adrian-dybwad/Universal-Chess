@@ -11,7 +11,6 @@ browser's cache-busting token, and that the game subscriber forwards it to raw
 """
 
 import json
-import socket
 
 from universalchess.services import game_broadcast
 from universalchess.services.game_broadcast import (
@@ -40,7 +39,7 @@ class _FakeRecvSocket:
     def recvfrom(self, _bufsize):
         if self._msgs:
             return self._msgs.pop(0), None
-        raise socket.timeout()
+        raise TimeoutError()
 
     def close(self):
         pass

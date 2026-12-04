@@ -17,7 +17,6 @@ process never receives battery updates (indicator stuck) or corrupts game state.
 """
 
 import json
-import socket
 
 from universalchess.services.game_broadcast import (
     GameSubscriber,
@@ -45,7 +44,7 @@ class _FakeRecvSocket:
     def recvfrom(self, _bufsize):
         if self._msgs:
             return self._msgs.pop(0), None
-        raise socket.timeout()
+        raise TimeoutError()
 
     def close(self):
         pass

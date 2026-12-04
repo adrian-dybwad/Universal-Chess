@@ -775,7 +775,7 @@ class _DataPartitionFailingMounter(_BundleMounter):
         return super().__call__(cmd, *args, **kwargs)
 
 
-def _write_settings_bundle(path: Path, *, data_member: bytes = None) -> None:
+def _write_settings_bundle(path: Path, *, data_member: bytes | None = None) -> None:
     """Gzip-of-tar capture: centaur-root.img.gz + centaur-data.img.gz.
 
     ``data_member`` replaces the gzip of the data ext4 with raw bytes, for a

@@ -17,7 +17,7 @@ from universalchess.menus.catalog import CatalogError, MenuCatalog, load_catalog
 _MIN_ICONS = {"version": 1, "icons": {"settings": {"description": "gear"}}}
 
 
-def _write(tmp_path, menu: dict, icons: dict = None):
+def _write(tmp_path, menu: dict, icons: dict | None = None):
     """Write menu/icons JSON to tmp files and return their paths."""
     menu_path = tmp_path / "menu.json"
     icons_path = tmp_path / "icons.json"

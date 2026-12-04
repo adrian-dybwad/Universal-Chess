@@ -57,7 +57,7 @@ def leaf_cert_dir(tmp_path):
     ssl_dir = tmp_path / "ssl"
     ssl_dir.mkdir()
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     leaf = issue_self_signed_leaf(key, "dgtcentaur", ("localhost", "127.0.0.1"), now=now)
     (ssl_dir / "server.pem").write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
     (ssl_dir / "server-key.pem").write_bytes(

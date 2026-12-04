@@ -16,6 +16,7 @@ guard:
 """
 
 import json
+from datetime import UTC
 
 import pytest
 
@@ -345,9 +346,9 @@ def test_read_progress_reads_running_record(tmp_path):
 
 
 def _epoch(iso_z: str) -> float:
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    return datetime.fromisoformat(iso_z.rstrip("Z")).replace(tzinfo=timezone.utc).timestamp()
+    return datetime.fromisoformat(iso_z.rstrip("Z")).replace(tzinfo=UTC).timestamp()
 
 
 def test_read_progress_stale_running_is_idle(tmp_path):

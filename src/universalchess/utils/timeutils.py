@@ -12,7 +12,7 @@ Single source of truth for the app's timestamp convention:
   the viewer's own browser timezone, so the wire value must be unambiguously UTC.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def utcnow_naive() -> datetime:
@@ -22,7 +22,7 @@ def utcnow_naive() -> datetime:
     database engine, not just SQLite's UTC ``CURRENT_TIMESTAMP`` -- and so they
     stay UTC regardless of the device's configured OS timezone.
     """
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def to_utc_iso(value: datetime | None) -> str | None:
@@ -35,9 +35,9 @@ def to_utc_iso(value: datetime | None) -> str | None:
     if value is None:
         return None
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=UTC)
     else:
-        value = value.astimezone(timezone.utc)
+        value = value.astimezone(UTC)
     return value.isoformat()
 
 
@@ -50,4 +50,4 @@ def utcnow_iso() -> str:
     as UTC and render it in the viewer's local timezone; a naive string is read as
     browser-local, so the displayed digits stay UTC (the bug this guards against).
     """
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()

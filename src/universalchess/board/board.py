@@ -388,7 +388,7 @@ def run_background(start_key_polling=False):
 #
 
 
-def beep(beeptype, event_type: str = None):
+def beep(beeptype, event_type: str | None = None):
     """Play a beep sound if sound settings allow it.
 
     Checks both the master sound enable and the specific event type setting.

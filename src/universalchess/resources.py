@@ -35,7 +35,7 @@ class ResourceLoader:
     Checks user directory first (for overrides), then system directory.
     """
 
-    def __init__(self, system_dir: str, user_dir: str = None):
+    def __init__(self, system_dir: str, user_dir: str | None = None):
         """Initialize resource loader with resource directories.
 
         Args:
@@ -88,7 +88,7 @@ class ResourceLoader:
 
         return None
 
-    def get_font(self, size: int, path: str = None) -> ImageFont.FreeTypeFont:
+    def get_font(self, size: int, path: str | None = None) -> ImageFont.FreeTypeFont:
         """Get a font at the specified size.
 
         Uses caching to avoid loading the same font multiple times.
@@ -493,7 +493,7 @@ def get_resource_loader() -> ResourceLoader | None:
     return _resource_loader
 
 
-def get_font(size: int, path: str = None) -> ImageFont.FreeTypeFont:
+def get_font(size: int, path: str | None = None) -> ImageFont.FreeTypeFont:
     """Resolve a font via the app-wide ResourceLoader, or PIL's default font.
 
     Single acquisition point for widgets. When a loader has been registered

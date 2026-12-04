@@ -27,7 +27,7 @@ import os
 import threading
 import time
 from dataclasses import asdict, dataclass
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from universalchess.paths import TMP_DIR
@@ -37,10 +37,10 @@ from universalchess.paths import TMP_DIR
 DEFAULT_STATE_PATH = f"{TMP_DIR}/engine_install_state.json"
 
 
-class InstallStage(str, Enum):
+class InstallStage(StrEnum):
     """Ordered stages an engine install passes through.
 
-    Inherits ``str`` so values serialize directly to JSON and compare to the raw
+    A ``StrEnum`` so values serialize directly to JSON and compare to the raw
     strings the frontend receives.
     """
 

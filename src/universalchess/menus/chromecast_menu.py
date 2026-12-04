@@ -41,8 +41,8 @@ def handle_chromecast_menu(
     board,
     log,
     get_chromecast_service,
-    get_use_live_board: Callable[[], bool] = None,
-    set_use_live_board: Callable[[bool], None] = None,
+    get_use_live_board: Callable[[], bool] | None = None,
+    set_use_live_board: Callable[[bool], None] | None = None,
 ) -> MenuSelection | None:
     """Handle the Chromecast menu - manage streams to one or more devices."""
     cc_service = get_chromecast_service()

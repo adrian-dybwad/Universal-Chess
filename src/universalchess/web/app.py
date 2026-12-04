@@ -6369,7 +6369,7 @@ _MAX_ENGINE_PAYLOAD_BYTES = 256 * 1024 * 1024
 
 def _now_iso() -> str:
     """UTC ISO-8601 timestamp for recording when a custom engine was added."""
-    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return datetime.datetime.now(datetime.UTC).isoformat()
 
 
 def _looks_like_gzip(path: str) -> bool:
@@ -8376,7 +8376,7 @@ _sse_clients: list[queue.Queue] = []
 _sse_clients_lock = threading.Lock()
 
 
-def broadcast_sse_event(event_type: str, data: dict = None) -> None:
+def broadcast_sse_event(event_type: str, data: dict | None = None) -> None:
     """Broadcast a custom SSE event to all connected clients.
 
     Args:

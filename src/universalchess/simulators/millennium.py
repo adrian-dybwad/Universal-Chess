@@ -27,7 +27,6 @@ import argparse
 import contextlib
 import logging
 import signal
-import socket
 import subprocess  # nosec B404 - fixed sudo btmgmt/sdptool/service argv lists only
 import sys
 import threading
@@ -248,7 +247,7 @@ class RFCOMMServer:
                     target=self._handle_client, args=(client_socket, client_info), daemon=True
                 )
                 client_thread.start()
-            except (socket.timeout, bluetooth.BluetoothError) as e:
+            except (TimeoutError, bluetooth.BluetoothError) as e:
                 # Timeout is normal - just continue waiting for connections
                 if "timed out" in str(e):
                     continue
@@ -304,7 +303,7 @@ class RFCOMMServer:
                             buffer = b""
                         break
 
-                except (socket.timeout, bluetooth.BluetoothError) as e:
+                except (TimeoutError, bluetooth.BluetoothError) as e:
                     # Timeout is normal - keep waiting for more commands
                     if "timed out" in str(e).lower():
                         continue

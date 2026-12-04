@@ -2377,7 +2377,7 @@ class GameManager:
         """
         self._setup_display_handler = handler
 
-    def update_setup_display(self, active: bool, fen: str = None) -> None:
+    def update_setup_display(self, active: bool, fen: str | None = None) -> None:
         """Notify the injected UI handler of setup-mode display state.
 
         Args:

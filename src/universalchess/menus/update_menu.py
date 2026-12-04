@@ -150,7 +150,7 @@ def perform_local_deb_install(board, log, source_path: str) -> None:
         time.sleep(2)
 
 
-def find_local_deb_files(search_dir: str = None) -> list[str]:
+def find_local_deb_files(search_dir: str | None = None) -> list[str]:
     """Find .deb files in a directory.
 
     Args:

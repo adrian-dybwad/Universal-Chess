@@ -184,7 +184,7 @@ class ChessnutAnalyzer:
         scan_time: float = 10.0,
         connect_timeout: float = 15.0,
         device_name_filter: str = CHESSNUT_DEVICE_NAME,
-        target_addresses: list[str] = None,
+        target_addresses: list[str] | None = None,
     ):
         """Initialize the analyzer.
 
@@ -309,7 +309,7 @@ class ChessnutAnalyzer:
                 if analysis.has_fen_service and analysis.has_op_service:
                     await self._test_protocol(client, analysis)
 
-        except asyncio.TimeoutError:
+        except TimeoutError:
             analysis.connection_error = "Connection timeout"
             self._log(f"ERROR: {analysis.connection_error}")
         except Exception as e:
@@ -414,7 +414,7 @@ class ChessnutAnalyzer:
                     hex_str = " ".join(f"{b:02x}" for b in fen_data)
                     self._log(f"  RX FEN ({len(fen_data)} bytes): {hex_str}")
                     self._parse_fen_response(fen_data)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("No FEN response to enable reporting")
                 self._log("  No FEN response received")
         except Exception as e:
@@ -451,7 +451,7 @@ class ChessnutAnalyzer:
                     hex_str = " ".join(f"{b:02x}" for b in battery_data)
                     self._log(f"  RX Battery ({len(battery_data)} bytes): {hex_str}")
                     self._parse_battery_response(battery_data)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("No battery response")
                 self._log("  No battery response received")
         except Exception as e:
@@ -512,7 +512,7 @@ class ChessnutAnalyzer:
                         ascii_str = "".join(chr(b) if 32 <= b < 127 else "." for b in response_data)
                         self._log(f"  RX ({len(response_data)} bytes): {hex_str}")
                         self._log(f"  ASCII: {ascii_str}")
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     self._log("  No response (timeout)")
             except Exception as e:
                 self._log(f"  ERROR: {e}")

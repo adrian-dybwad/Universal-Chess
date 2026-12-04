@@ -7,7 +7,7 @@ viewer's local timezone. These helpers are the single place that convention
 lives, so they are tested directly.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from universalchess.utils.timeutils import to_utc_iso, utcnow_iso, utcnow_naive
 
@@ -21,9 +21,9 @@ def test_utcnow_naive_is_naive_and_utc():
     manifests: the value carries tzinfo (offset leaks into stored strings) or
     reflects local time (stored timestamps drift by the machine's offset).
     """
-    before = datetime.now(timezone.utc).replace(tzinfo=None)
+    before = datetime.now(UTC).replace(tzinfo=None)
     value = utcnow_naive()
-    after = datetime.now(timezone.utc).replace(tzinfo=None)
+    after = datetime.now(UTC).replace(tzinfo=None)
 
     assert value.tzinfo is None
     # The wall-clock fields must sit within the UTC "now" window measured around

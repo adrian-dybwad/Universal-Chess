@@ -466,7 +466,7 @@ class TextWidget(Widget):
             x_pos = self._get_x_position(line, draw)
             self._draw_text(draw, x_pos, y_pos - 1, line, fill)
 
-    def wrap_lines(self, text: str = None) -> list:
+    def wrap_lines(self, text: str | None = None) -> list:
         """Return `text` wrapped to this widget's width using its font.
 
         Public entry point for callers (e.g. a paginating parent widget) that
@@ -585,7 +585,7 @@ class TextWidget(Widget):
 
         return self._sprite_cache[text_color]
 
-    def draw_on(self, target: Image.Image, x: int, y: int, text_color: int = None) -> None:
+    def draw_on(self, target: Image.Image, x: int, y: int, text_color: int | None = None) -> None:
         """Draw text onto a target image using cached sprites.
 
         Uses pre-rendered text sprites for efficiency. The sprite is rendered

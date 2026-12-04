@@ -485,7 +485,7 @@ class GameSubscriber:
                         except Exception as e:
                             log.error(f"[GameSubscriber] Callback error: {e}")
 
-            except socket.timeout:  # noqa: S112 - normal poll timeout; the loop simply continues
+            except TimeoutError:  # noqa: S112 - normal poll timeout; the loop simply continues
                 # Normal timeout, check if we should continue
                 continue
             except Exception as e:
@@ -1131,7 +1131,7 @@ class SettingsSubscriber:
                         except Exception as e:
                             log.error(f"[SettingsSubscriber] Command callback error: {e}")
 
-            except socket.timeout:  # noqa: S112 - normal poll timeout; the loop simply continues
+            except TimeoutError:  # noqa: S112 - normal poll timeout; the loop simply continues
                 continue
             except Exception as e:
                 if self._running:

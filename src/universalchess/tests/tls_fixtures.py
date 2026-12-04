@@ -14,7 +14,7 @@ LEGACY_TEST_CA_CN = "Universal Chess Test CA"
 
 
 def utc_now() -> datetime.datetime:
-    return datetime.datetime.now(datetime.timezone.utc)
+    return datetime.datetime.now(datetime.UTC)
 
 
 def write_legacy_ca(ssl_dir: Path, *, cn: str = LEGACY_TEST_CA_CN):

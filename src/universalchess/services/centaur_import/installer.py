@@ -571,9 +571,9 @@ def install_from_image(
     runner: Callable = subprocess.run,
     decompress: Callable = _gunzip_to,
     copytree: Callable = shutil.copytree,
-    install_hook: Callable = None,
+    install_hook: Callable | None = None,
     ensure_runtime: Callable = ensure_armhf_support,
-    stage_callback: Callable = None,
+    stage_callback: Callable | None = None,
 ) -> InstallResult:
     """Install the Centaur app from a gzip ext4 image into ``dest``.
 

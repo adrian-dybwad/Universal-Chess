@@ -35,7 +35,7 @@ raise.
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 # Active-stack values (closed set). ``unknown`` is the honest default when no
 # marker exists (e.g. the self-heal installer never ran on this image); it is
@@ -295,7 +295,7 @@ def _parse_iso_utc(value: str | None) -> float | None:
     if not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value.rstrip("Z")).replace(tzinfo=timezone.utc).timestamp()
+        return datetime.fromisoformat(value.rstrip("Z")).replace(tzinfo=UTC).timestamp()
     except ValueError:
         return None
 

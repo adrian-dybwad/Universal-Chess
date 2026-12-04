@@ -79,7 +79,7 @@ class Suggestion:
         )
 
     @classmethod
-    def hint_move(cls, move: chess.Move, confidence: float = None) -> "Suggestion":
+    def hint_move(cls, move: chess.Move, confidence: float | None = None) -> "Suggestion":
         """Create a move suggestion (e.g., for hint button).
 
         Args:

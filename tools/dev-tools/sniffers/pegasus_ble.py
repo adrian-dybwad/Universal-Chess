@@ -150,7 +150,7 @@ class PegasusAnalyzer:
         scan_time: float = 10.0,
         connect_timeout: float = 15.0,
         device_name_filter: str = PEGASUS_DEVICE_NAME,
-        target_addresses: list[str] = None,
+        target_addresses: list[str] | None = None,
     ):
         """Initialize the analyzer.
 
@@ -419,7 +419,7 @@ class PegasusAnalyzer:
                 else:
                     print("    Skipping protocol test - missing required characteristics")
 
-        except asyncio.TimeoutError:
+        except TimeoutError:
             analysis.connection_error = "Connection timeout"
             print(f"    Connection timed out after {self.connect_timeout}s")
         except Exception as e:
@@ -457,7 +457,7 @@ class PegasusAnalyzer:
                 analysis.battery_response = response
                 print(f"      Reset/Battery response: {response.hex()}")
                 self._parse_response(response, "Battery")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Reset command timeout")
                 print("      Reset command timed out")
 
@@ -472,7 +472,7 @@ class PegasusAnalyzer:
                 analysis.board_response = response
                 print(f"      Board response: {response.hex()}")
                 self._parse_board_response(response)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Board dump command timeout")
                 print("      Board dump command timed out")
 
@@ -487,7 +487,7 @@ class PegasusAnalyzer:
                 analysis.version_response = response
                 print(f"      Version response: {response.hex()}")
                 self._parse_response(response, "Version")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Version command timeout")
                 print("      Version command timed out")
 
@@ -502,7 +502,7 @@ class PegasusAnalyzer:
                 analysis.trademark_response = response
                 print(f"      Trademark response: {response.hex()}")
                 self._parse_response(response, "Trademark")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Trademark command timeout")
                 print("      Trademark command timed out")
 
@@ -517,7 +517,7 @@ class PegasusAnalyzer:
                 analysis.serial_response = response
                 print(f"      Serial response: {response.hex()}")
                 self._parse_response(response, "Serial")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 analysis.protocol_errors.append("Serial command timeout")
                 print("      Serial command timed out")
 

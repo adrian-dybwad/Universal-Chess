@@ -158,7 +158,7 @@ class CentaurDisplayGateway:
             while stop_check is None or not stop_check():
                 try:
                     conn, _ = server.accept()
-                except socket.timeout:  # noqa: S112 - timeout is the normal idle poll; nothing to log
+                except TimeoutError:  # noqa: S112 - timeout is the normal idle poll; nothing to log
                     continue
                 with conn:
                     self.run_stream(conn.recv)

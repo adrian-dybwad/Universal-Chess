@@ -248,7 +248,7 @@ class BluetoothKeyboardManager:
         on_button: Callable[[object], None],
         get_text_sink: Callable[[], TextSink | None] = lambda: None,
         resolve_button: Callable[[str], object] = _resolve_board_key,
-        on_keyboard_connected: Callable[[], None] = None,
+        on_keyboard_connected: Callable[[], None] | None = None,
         poll_interval_seconds: float = 3.0,
     ):
         self._on_button = on_button

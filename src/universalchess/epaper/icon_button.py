@@ -97,11 +97,11 @@ class IconButtonWidget(Widget):
         layout: str = "horizontal",
         font_size: int = 16,
         bold: bool = False,
-        description: str = None,
+        description: str | None = None,
         description_font_size: int = 11,
         icon_image: Image.Image = None,
         icon_mask: Image.Image = None,
-        trailing_icon_name: str = None,
+        trailing_icon_name: str | None = None,
     ):
         """Initialize icon button widget.
 
@@ -186,9 +186,9 @@ class IconButtonWidget(Widget):
         self,
         width: int,
         centered: bool,
-        font_size: int = None,
-        bold: bool = None,
-        height: int = None,
+        font_size: int | None = None,
+        bold: bool | None = None,
+        height: int | None = None,
         overflow: Overflow = Overflow.CLIP,
     ) -> TextWidget:
         """Get or create a cached TextWidget for the given parameters.
@@ -241,8 +241,8 @@ class IconButtonWidget(Widget):
         width: int,
         text_color: int,
         centered: bool = False,
-        font_size: int = None,
-        bold: bool = None,
+        font_size: int | None = None,
+        bold: bool | None = None,
     ):
         """Render a line of text directly onto the target image.
 

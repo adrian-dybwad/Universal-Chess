@@ -131,9 +131,9 @@ class DisplayManager:
         self,
         flip_board: bool = False,
         show_analysis: bool = True,
-        analysis_engine_path: str = None,
+        analysis_engine_path: str | None = None,
         on_exit: Callable[[], None] | None = None,
-        initial_fen: str = None,
+        initial_fen: str | None = None,
         time_control: int = 0,
         show_board: bool = True,
         show_clock: bool = True,
@@ -1296,7 +1296,7 @@ class DisplayManager:
                 log.warning(f"[DisplayManager] Error in resume callback: {e}")
         log.info("[DisplayManager] Game resumed")
 
-    def on_setup_display(self, active: bool, fen: str = None) -> None:
+    def on_setup_display(self, active: bool, fen: str | None = None) -> None:
         """Drive the display while Chessnut puzzle setup mode is active.
 
         Replaces the turn indicator with a "SETUP MODE" status panel and redraws

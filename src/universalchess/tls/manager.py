@@ -59,7 +59,7 @@ DEFAULT_EXTRA_NAMES: tuple[str, ...] = ("localhost", "127.0.0.1")
 
 
 def _utc_now() -> datetime.datetime:
-    return datetime.datetime.now(datetime.timezone.utc)
+    return datetime.datetime.now(datetime.UTC)
 
 
 def short_hostname() -> str:

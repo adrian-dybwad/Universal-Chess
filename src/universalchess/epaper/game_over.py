@@ -258,7 +258,7 @@ class GameOverWidget(Widget):
     def set_result(
         self,
         result: str,
-        termination: str = None,
+        termination: str | None = None,
         move_count: int = 0,
         final_times: tuple[int, int] | None = None,
     ) -> None:

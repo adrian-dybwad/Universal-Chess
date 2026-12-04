@@ -31,7 +31,7 @@ import os
 import threading
 import time
 from dataclasses import asdict, dataclass
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from universalchess.paths import TMP_DIR
@@ -44,10 +44,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_STATE_PATH = f"{TMP_DIR}/centaur_import_state.json"
 
 
-class ImportStage(str, Enum):
+class ImportStage(StrEnum):
     """Ordered stages a Centaur SD import passes through.
 
-    Inherits ``str`` so values serialize directly to JSON and compare to the raw
+    A ``StrEnum`` so values serialize directly to JSON and compare to the raw
     strings the frontend receives. The order matches
     :data:`_STAGE_BANDS` and the sequence in
     :func:`universalchess.services.centaur_import.installer.install_from_image`.

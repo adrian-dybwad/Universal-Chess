@@ -27,8 +27,8 @@ class ClockWidget(Widget):
         width: int,
         height: int,
         update_callback,
-        font_size: int = None,
-        font_path: str = None,
+        font_size: int | None = None,
+        font_path: str | None = None,
         show_seconds: bool = True,
     ):
         super().__init__(x, y, width, height, update_callback)

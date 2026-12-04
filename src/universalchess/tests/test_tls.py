@@ -29,7 +29,7 @@ from universalchess.tls.manager import SIGNER_VERSION, CertManager
 
 
 def _utc_now():
-    return datetime.datetime.now(datetime.timezone.utc)
+    return datetime.datetime.now(datetime.UTC)
 
 
 def _write_self_signed_leaf(cert_path: Path, key_path: Path, hostname: str, extras=()):
