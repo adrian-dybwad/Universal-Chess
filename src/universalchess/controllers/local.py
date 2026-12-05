@@ -367,34 +367,29 @@ class LocalController(GameController):
             # Forward to RemoteController for Bluetooth sync
             if self._event_forward_callback:
                 self._event_forward_callback("game_event", event, piece_event, field, time_seconds)
-        except Exception as e:
-            log.error(f"[LocalController] Error in _on_game_event: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            # Subscriber boundary: GameManager calls this from its game-end,
+            # new-game and time-forfeit steps with no handler of its own.
+            log.exception("[LocalController] Error in _on_game_event")
 
     def _on_move_made(self, move) -> None:
         """Handle move events from GameManager subscription.
 
-        Notifies players of moves made on the board.
+        Notifies players of moves made on the board. A failure raises to
+        GameManager's move-callback handler, which logs it with its traceback
+        and still runs the steps after the callback.
         """
-        try:
-            log.debug(f"[LocalController] _on_move_made: {move}")
+        log.debug(f"[LocalController] _on_move_made: {move}")
 
-            if self._player_manager:
-                chess_move = (
-                    chess.Move.from_uci(str(move)) if not isinstance(move, chess.Move) else move
-                )
-                self._player_manager.on_move_made(chess_move, self._game_manager.chess_board)
+        if self._player_manager:
+            chess_move = (
+                chess.Move.from_uci(str(move)) if not isinstance(move, chess.Move) else move
+            )
+            self._player_manager.on_move_made(chess_move, self._game_manager.chess_board)
 
-            # Forward to RemoteController for Bluetooth sync
-            if self._event_forward_callback:
-                self._event_forward_callback("move_made", move)
-        except Exception as e:
-            log.error(f"[LocalController] Error in _on_move_made: {e}")
-            import traceback
-
-            traceback.print_exc()
+        # Forward to RemoteController for Bluetooth sync
+        if self._event_forward_callback:
+            self._event_forward_callback("move_made", move)
 
     def _on_key_press(self, key) -> None:
         """Handle key events from GameManager subscription."""
@@ -423,11 +418,10 @@ class LocalController(GameController):
             # Forward to RemoteController for Bluetooth sync
             if self._event_forward_callback:
                 self._event_forward_callback("takeback")
-        except Exception as e:
-            log.error(f"[LocalController] Error in _on_takeback: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            # Subscriber boundary: GameManager calls this after committing the
+            # takeback, with no handler of its own.
+            log.exception("[LocalController] Error in _on_takeback")
 
     # =========================================================================
     # Assistant Handling

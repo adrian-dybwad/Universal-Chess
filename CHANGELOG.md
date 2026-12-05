@@ -3738,6 +3738,10 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A failing move callback, remote-app session callback, web-board piece
     listener, setup display handler, or background game task is logged with
     its traceback. The game continues as before.
+  - A failure in the local game's handling of a turn, new game, game end or
+    takeback printed its traceback on stderr, which the board's log does not
+    keep. It is logged with its traceback. A failure handling a move, which
+    the local game also caught, now reaches the move callback's handler above.
   - A defect while setting the clock from a remote snapshot, reading the time
     control, lighting a pending move, or resetting to the start position was
     caught and logged at debug or as one line. It now raises to the caller.
