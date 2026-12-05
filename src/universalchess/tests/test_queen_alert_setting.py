@@ -334,9 +334,9 @@ class RedHighlightGatingTests(unittest.TestCase):
 
 
 @pytest.fixture
-def service_env(monkeypatch):
+def service_env():
     """A ChessGameService bound to a fresh, isolated ChessGameState."""
-    return make_broadcast_service(monkeypatch)
+    return make_broadcast_service()
 
 
 def test_broadcast_reports_queen_alert_by_default(service_env):

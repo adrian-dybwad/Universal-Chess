@@ -3402,6 +3402,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     died, refused the search, or timed out reads that way now; a defect
     raises.
 
+- **The web could be sent an empty PGN in place of the game on the board**:
+  the chess game service caught every exception while building the PGN and
+  returned an empty one, and caught every exception around the web broadcast
+  and the per-move clock read, logging each as one debug line. A defect in any
+  of them now raises to the game state's observer dispatch or the analysis
+  service's listener loop, which log it with its traceback and go on; the
+  move stays on the board.
+  - A FEN log the filesystem refused to write was a debug line, so a
+    Chromecast showing a stale position left nothing in the board's log. It
+    is a warning, and the web is still updated.
+
 - **A three-color panel left its red undrawn after a refresh failed**: the
   e-paper scheduler recorded the red plane of a failed tri-color refresh as
   shown, so the next frame with the same red took the black-and-white path and

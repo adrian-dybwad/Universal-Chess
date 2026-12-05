@@ -9,10 +9,11 @@ failed with an empty capture list instead of naming the missing attribute.
 
 Using the real ``PlayersState`` keeps the payload's inputs in step with
 production, and keeping the setup here means a new dependency of the broadcast
-is stubbed once instead of in each module.
+is supplied once instead of in each module.
 """
 
-import universalchess.services.chess_game as svc
+from universalchess.services.chess_clock import ChessClockService
+from universalchess.services.chess_game import ChessGameCollaborators, ChessGameService
 from universalchess.state.chess_game import ChessGameState
 from universalchess.state.players import PlayersState
 
@@ -20,26 +21,47 @@ WHITE_NAME = "White"
 BLACK_NAME = "Black"
 
 
-def make_broadcast_service(monkeypatch):
+def make_broadcast_service(**collaborators):
     """Return ``(service, state, calls)`` for a ChessGameService on a fresh state.
 
-    ``broadcast_game_state`` is the web boundary, so each call's keyword
-    arguments are appended to ``calls``. The pending-move side channel and FEN
-    log are stubbed so ``broadcast_state()`` runs to completion without touching
-    global state or the filesystem, and a fresh ``ChessGameState`` is injected
-    so the process-wide singleton from other tests cannot leak in.
+    ``broadcast`` is the web boundary, so each call's keyword arguments are
+    appended to ``calls``. The service gets a fresh game state, players, and
+    clock service, an empty pending-move side channel, and a FEN log that
+    writes nothing, so no process-wide singleton or file is read or changed.
+    ``collaborators`` replaces any of these by its ``ChessGameCollaborators``
+    field name.
     """
     calls = []
     players = PlayersState()
     players.set_player_names(WHITE_NAME, BLACK_NAME)
-
-    monkeypatch.setattr(svc, "broadcast_game_state", lambda **kw: calls.append(kw) or True)
-    monkeypatch.setattr(svc, "get_players_state", lambda: players)
-    monkeypatch.setattr(svc, "write_fen_log", lambda _fen: None)
-    monkeypatch.setattr("universalchess.services.game_broadcast.get_pending_move", lambda: None)
-    monkeypatch.setattr("universalchess.services.game_broadcast.set_pending_move", lambda _v: None)
-
+    clock_service = ChessClockService()
     state = ChessGameState()
-    monkeypatch.setattr(svc, "get_game_state", lambda: state)
-    service = svc.ChessGameService()
-    return service, state, calls
+
+    def record(**kwargs):
+        calls.append(kwargs)
+        return True
+
+    isolated = ChessGameCollaborators(
+        **{
+            "players": lambda: players,
+            "clock_service": lambda: clock_service,
+            "broadcast": record,
+            "write_fen": _write_no_fen,
+            "read_pending_move": _no_pending_move,
+            "write_pending_move": _drop_pending_move,
+            **collaborators,
+        }
+    )
+    return ChessGameService(state=state, collaborators=isolated), state, calls
+
+
+def _write_no_fen(_fen):
+    return None
+
+
+def _no_pending_move():
+    return None
+
+
+def _drop_pending_move(_pending_move):
+    return None

@@ -8,6 +8,9 @@ game tree on every move. Takebacks are handled by navigating back in the
 game tree.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 import chess
 import chess.pgn
 
@@ -19,8 +22,12 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.paths import write_fen_log
-from universalchess.services.chess_clock import get_chess_clock_service
-from universalchess.services.game_broadcast import broadcast_game_state
+from universalchess.services.chess_clock import ChessClockService, get_chess_clock_service
+from universalchess.services.game_broadcast import (
+    broadcast_game_state,
+    get_pending_move,
+    set_pending_move,
+)
 from universalchess.services.pgn_time import (
     annotate_node_times,
     pgn_time_control_headers,
@@ -28,7 +35,34 @@ from universalchess.services.pgn_time import (
 )
 from universalchess.state import get_chess_game as get_game_state
 from universalchess.state import get_players_state
-from universalchess.state.players import format_player_label
+from universalchess.state.chess_game import ChessGameState
+from universalchess.state.players import PlayersState, format_player_label
+
+
+@dataclass(frozen=True)
+class ChessGameCollaborators:
+    """What ChessGameService reads and writes besides the game state.
+
+    Each defaults to the process-wide one. The players state and clock service
+    are providers called at each use, so the service reads whichever instance is
+    current rather than one captured at construction.
+
+    Attributes:
+        players: Returns the players whose names and ratings are exported.
+        clock_service: Returns the clock whose control and times annotate the PGN.
+        broadcast: Sends the game state to web clients.
+        write_fen: Writes the FEN log read by the Chromecast and others.
+        read_pending_move: Reads the announced move awaiting play.
+        write_pending_move: Replaces the announced move awaiting play.
+
+    """
+
+    players: Callable[[], PlayersState] = get_players_state
+    clock_service: Callable[[], ChessClockService] = get_chess_clock_service
+    broadcast: Callable[..., object] = broadcast_game_state
+    write_fen: Callable[[str], object] = write_fen_log
+    read_pending_move: Callable[[], str | None] = get_pending_move
+    write_pending_move: Callable[[str | None], object] = set_pending_move
 
 
 class ChessGameService:
@@ -39,9 +73,22 @@ class ChessGameService:
     than rebuilding on every position change.
     """
 
-    def __init__(self):
-        """Initialize the chess game service."""
-        self._state = get_game_state()
+    def __init__(
+        self,
+        *,
+        state: ChessGameState | None = None,
+        collaborators: ChessGameCollaborators | None = None,
+    ):
+        """Initialize the chess game service.
+
+        Args:
+            state: Game state to follow; the process-wide game when None.
+            collaborators: What the service reads and writes besides the game
+                state; the process-wide ones when None.
+
+        """
+        self._state = get_game_state() if state is None else state
+        self._collaborators = ChessGameCollaborators() if collaborators is None else collaborators
 
         # PGN game tree - updated incrementally
         self._pgn_game: chess.pgn.Game = chess.pgn.Game()
@@ -193,40 +240,33 @@ class ChessGameService:
             PGN formatted string of the current game.
 
         """
-        try:
-            # Update headers before export (they may have changed)
-            players = get_players_state()
-            self._pgn_game.headers["White"] = players.white_name
-            self._pgn_game.headers["Black"] = players.black_name
+        # Update headers before export (they may have changed)
+        players = self._collaborators.players()
+        self._pgn_game.headers["White"] = players.white_name
+        self._pgn_game.headers["Black"] = players.black_name
 
-            # Set result if game is over
-            if self._state.is_game_over:
-                result = self._state.result
-                if result:
-                    self._pgn_game.headers["Result"] = result
-            else:
-                self._pgn_game.headers["Result"] = "*"
+        # Set result if game is over
+        if self._state.is_game_over:
+            result = self._state.result
+            if result:
+                self._pgn_game.headers["Result"] = result
+        else:
+            self._pgn_game.headers["Result"] = "*"
 
-            # The per-move [%clk] values are meaningless without the control they
-            # count down from. Read at export time because the control can be
-            # configured after the game tree already exists.
-            try:
-                self._pgn_game.headers.update(
-                    pgn_time_control_headers(
-                        pgn_time_control_tag(get_chess_clock_service().time_control)
-                    )
-                )
-            except Exception as e:
-                log.debug(f"[ChessGameService] Error reading time control for PGN: {e}")
+        # The per-move [%clk] values are meaningless without the control they
+        # count down from. Read at export time because the control can be
+        # configured after the game tree already exists.
+        self._pgn_game.headers.update(
+            pgn_time_control_headers(
+                pgn_time_control_tag(self._collaborators.clock_service().time_control)
+            )
+        )
 
-            # comments=True: the move times are embedded as PGN comments, so
-            # excluding comments here would silently drop every annotation the
-            # tree carries and make the live PGN disagree with the exported one.
-            exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
-            return self._pgn_game.accept(exporter)
-        except Exception as e:
-            log.debug(f"[ChessGameService] Error generating PGN: {e}")
-            return ""
+        # comments=True: the move times are embedded as PGN comments, so
+        # excluding comments here would silently drop every annotation the
+        # tree carries and make the live PGN disagree with the exported one.
+        exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=True)
+        return self._pgn_game.accept(exporter)
 
     # -------------------------------------------------------------------------
     # Internal
@@ -239,7 +279,7 @@ class ChessGameService:
         move that was just played -- which is why it is not applied to moves
         replayed during a tree rebuild.
         """
-        clock = get_chess_clock_service()
+        clock = self._collaborators.clock_service()
         if not clock.time_control.is_timed:
             return None
         white_seconds, black_seconds = clock.get_times()
@@ -264,10 +304,7 @@ class ChessGameService:
 
         clock_seconds = None
         if move_index == len(self._state.move_stack) - 1:
-            try:
-                clock_seconds = self._clock_seconds_for_latest_move()
-            except Exception as e:
-                log.debug(f"[ChessGameService] Error reading clock for PGN: {e}")
+            clock_seconds = self._clock_seconds_for_latest_move()
 
         annotate_node_times(node, clock_seconds=clock_seconds, duration_ms=duration_ms)
 
@@ -349,9 +386,9 @@ class ChessGameService:
 
         # Write FEN log for backwards compatibility (Chromecast, etc)
         try:
-            write_fen_log(fen)
-        except Exception as e:
-            log.debug(f"[ChessGameService] Error writing FEN log: {e}")
+            self._collaborators.write_fen(fen)
+        except OSError as e:
+            log.warning("[ChessGameService] Could not write the FEN log: %s", e)
 
         # Broadcast to web clients
         self.broadcast_state()
@@ -373,90 +410,85 @@ class ChessGameService:
 
         Called after position changes and also after game end events
         (resignation, draw, flag) that don't change the position but
-        do change the game_over/result status.
+        do change the game_over/result status. A subscriber that is not
+        listening is not an error; a defect raises to the caller, and the
+        observer and listener dispatchers that call this log it with its
+        traceback.
         """
-        try:
-            from universalchess.services.game_broadcast import (
-                get_pending_move,
-                set_pending_move,
-            )
+        players = self._collaborators.players()
+        move_stack = self._state.move_stack
+        last_move = move_stack[-1].uci() if move_stack else None
 
-            players = get_players_state()
-            move_stack = self._state.move_stack
-            last_move = move_stack[-1].uci() if move_stack else None
-
-            # Reconcile the pending move against the actual position. The pending
-            # move is a side channel: GameManager sets it when an engine/Lichess
-            # move is announced (blue "play this" arrow) and clears it via
-            # MoveState.reset() once the move is played. If that clear is ever
-            # missed, a stale pending (the move already on the board) lingers -
-            # the web then draws a lone blue arrow and suppresses the green
-            # best-move arrow. A genuine pending move is always legal in the
-            # current position; a played or otherwise invalidated one is not
-            # (its from-square is empty). Drop anything not currently legal so
-            # this single broadcast point stays authoritative for all clients.
-            # A from/to with no piece letter is a promotion still to be chosen
-            # (a connected app's reply; the web picker supplies the piece), and
-            # is kept while some legal move uses those squares.
-            pending = get_pending_move()
-            if pending is not None:
-                try:
-                    if not self._is_current_pending(chess.Move.from_uci(pending)):
-                        set_pending_move(None)
-                        pending = None
-                except ValueError:
-                    set_pending_move(None)
+        # Reconcile the pending move against the actual position. The pending
+        # move is a side channel: GameManager sets it when an engine/Lichess
+        # move is announced (blue "play this" arrow) and clears it via
+        # MoveState.reset() once the move is played. If that clear is ever
+        # missed, a stale pending (the move already on the board) lingers -
+        # the web then draws a lone blue arrow and suppresses the green
+        # best-move arrow. A genuine pending move is always legal in the
+        # current position; a played or otherwise invalidated one is not
+        # (its from-square is empty). Drop anything not currently legal so
+        # this single broadcast point stays authoritative for all clients.
+        # A from/to with no piece letter is a promotion still to be chosen
+        # (a connected app's reply; the web picker supplies the piece), and
+        # is kept while some legal move uses those squares.
+        pending = self._collaborators.read_pending_move()
+        if pending is not None:
+            try:
+                if not self._is_current_pending(chess.Move.from_uci(pending)):
+                    self._collaborators.write_pending_move(None)
                     pending = None
+            except ValueError:
+                self._collaborators.write_pending_move(None)
+                pending = None
 
-            # Always include the authoritative per-ply positions so the web
-            # navigates and lists history by these server-computed FENs/SANs
-            # instead of replaying the PGN in the browser. This is the single
-            # source of truth for both variants: chess.js is no longer used on
-            # the web, and it mis-computes Chess960 castling in any case.
-            chess960 = bool(self._state.chess960)
-            # Each entry also carries the board's evaluation and best move for
-            # that ply. The web has no engine of its own by default, so this is
-            # the only source for the eval chart and the best-move arrow.
-            from universalchess.services.analysis import (
-                annotate_positions_with_analysis,
-                get_analysis_service,
-            )
+        # Always include the authoritative per-ply positions so the web
+        # navigates and lists history by these server-computed FENs/SANs
+        # instead of replaying the PGN in the browser. This is the single
+        # source of truth for both variants: chess.js is no longer used on
+        # the web, and it mis-computes Chess960 castling in any case.
+        chess960 = bool(self._state.chess960)
+        # Each entry also carries the board's evaluation and best move for
+        # that ply. The web has no engine of its own by default, so this is
+        # the only source for the eval chart and the best-move arrow.
+        from universalchess.services.analysis import (
+            annotate_positions_with_analysis,
+            get_analysis_service,
+        )
 
-            positions = annotate_positions_with_analysis(
-                self._state.history_positions(),
-                get_analysis_service().get_position_analysis,
-            )
+        positions = annotate_positions_with_analysis(
+            self._state.history_positions(),
+            get_analysis_service().get_position_analysis,
+        )
 
-            # In-play warning for the web, mirroring the e-paper AlertWidget:
-            # check takes priority over a queen threat (see
-            # ChessGameState._notify_check_and_threats). Suppressed once the game
-            # is over so a checkmate (which leaves the board in check) is shown as
-            # game over, not as a transient "Check!" warning that would conflict
-            # with the game-over panel.
-            alert, alert_square = self._compute_alert()
+        # In-play warning for the web, mirroring the e-paper AlertWidget:
+        # check takes priority over a queen threat (see
+        # ChessGameState._notify_check_and_threats). Suppressed once the game
+        # is over so a checkmate (which leaves the board in check) is shown as
+        # game over, not as a transient "Check!" warning that would conflict
+        # with the game-over panel.
+        alert, alert_square = self._compute_alert()
 
-            broadcast_game_state(
-                fen=self._state.fen,
-                pgn=self.get_pgn(),
-                turn="w" if self._state.turn == chess.WHITE else "b",
-                move_number=(len(move_stack) // 2) + 1,
-                last_move=last_move,
-                game_over=self._state.is_game_over,
-                result=self._state.result,
-                termination=self._state.termination,
-                # Join only at this display edge; PlayersState keeps name and
-                # rating apart for the e-paper clock.
-                white=format_player_label(players.white_name, players.white_rating),
-                black=format_player_label(players.black_name, players.black_rating),
-                pending_move=pending,
-                chess960=chess960,
-                start_fen=self._state.start_fen,
-                positions=positions,
-                alert=alert,
-                alert_square=alert_square,
-            )
-        except Exception as e:
-            log.debug(f"[ChessGameService] Error broadcasting game state: {e}")
+        self._collaborators.broadcast(
+            fen=self._state.fen,
+            pgn=self.get_pgn(),
+            turn="w" if self._state.turn == chess.WHITE else "b",
+            move_number=(len(move_stack) // 2) + 1,
+            last_move=last_move,
+            game_over=self._state.is_game_over,
+            result=self._state.result,
+            termination=self._state.termination,
+            # Join only at this display edge; PlayersState keeps name and
+            # rating apart for the e-paper clock.
+            white=format_player_label(players.white_name, players.white_rating),
+            black=format_player_label(players.black_name, players.black_rating),
+            pending_move=pending,
+            chess960=chess960,
+            start_fen=self._state.start_fen,
+            positions=positions,
+            alert=alert,
+            alert_square=alert_square,
+        )
 
     def _is_current_pending(self, pending: chess.Move) -> bool:
         """Whether a pending move still applies to the current position.

@@ -26,9 +26,9 @@ from universalchess.tests.chess_game_service_fixture import make_broadcast_servi
 
 
 @pytest.fixture
-def service_env(monkeypatch):
+def service_env():
     """A ChessGameService bound to a fresh, isolated ChessGameState."""
-    return make_broadcast_service(monkeypatch)
+    return make_broadcast_service()
 
 
 def test_move_broadcasts_game_not_over(service_env):
@@ -178,9 +178,7 @@ BLACK_PROMOTES_FEN = "4k3/8/8/8/8/8/1p6/R1N1K3 b - - 0 1"
         pytest.param("e2e4", None, id="move-not-legal-here"),
     ],
 )
-def test_pending_promotion_squares_survive_the_legality_reconcile(
-    service_env, monkeypatch, pending, expected
-):
+def test_pending_promotion_squares_survive_the_legality_reconcile(pending, expected):
     """A promotion arrow without its piece is kept; an illegal pending is dropped.
 
     An app's promotion reply is posted as its from/to only (the user picks the
@@ -188,14 +186,10 @@ def test_pending_promotion_squares_survive_the_legality_reconcile(
     that drops stale pendings removed the arrow before the web ever drew it.
     Regression: pending_move is None for "b2b1", or a stale "e2e4" is kept.
     """
-    service, state, calls = service_env
     side_channel = {"pending": pending}
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.get_pending_move", lambda: side_channel["pending"]
-    )
-    monkeypatch.setattr(
-        "universalchess.services.game_broadcast.set_pending_move",
-        lambda value: side_channel.update(pending=value),
+    service, state, calls = make_broadcast_service(
+        read_pending_move=lambda: side_channel["pending"],
+        write_pending_move=lambda value: side_channel.update(pending=value),
     )
     state.set_position(BLACK_PROMOTES_FEN)
 

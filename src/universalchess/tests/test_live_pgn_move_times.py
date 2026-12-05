@@ -19,9 +19,8 @@ pytest.importorskip("chess")
 import chess
 import chess.pgn
 
-from universalchess.services import chess_clock as clock_service_module
 from universalchess.services.chess_clock import ChessClockService
-from universalchess.services.chess_game import ChessGameService
+from universalchess.services.chess_game import ChessGameCollaborators, ChessGameService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import reset_chess_game
 from universalchess.state.time_control import TimeControl
@@ -29,32 +28,48 @@ from universalchess.tests.fake_clock import FakeMonotonic
 
 
 @pytest.fixture
-def live(monkeypatch):
-    """A ChessGameService over a fresh game state with a hand-advanced clock.
+def clock_service():
+    """A clock service of the test's own, given to the ChessGameService under test.
 
-    The clock-service singleton is replaced for the test, not just the clock
-    state: the service, not the state, holds the time control the PGN reads to
-    decide whether to write [%clk]. A service left configured as timed by an
-    earlier test made the untimed case here export clock comments, and the
-    timed case here leaked 5+0 to whatever ran next.
-
-    Broadcasting is stubbed out: these tests are about the PGN text, and the
-    real broadcast opens a unix socket.
+    Not the process-wide one: the service, not the clock state, holds the time
+    control the PGN reads to decide whether to write [%clk]. A shared service
+    left configured as timed by an earlier test made the untimed case here
+    export clock comments, and the timed case here leaked 5+0 to whatever ran
+    next.
     """
     reset_chess_clock()
-    monkeypatch.setattr(clock_service_module, "_instance", ChessClockService())
+    return ChessClockService()
+
+
+@pytest.fixture
+def live(clock_service):
+    """A ChessGameService over a fresh game state with a hand-advanced clock.
+
+    Broadcasting and the FEN log are no-ops: these tests are about the PGN
+    text, the real broadcast opens a unix socket, and the FEN log is a file.
+    """
     state = reset_chess_game()
     clock = FakeMonotonic()
     state._now_monotonic = clock
     state.start_move_timing()
 
-    monkeypatch.setattr(
-        "universalchess.services.chess_game.broadcast_game_state",
-        lambda **_kwargs: None,
+    service = ChessGameService(
+        state=state,
+        collaborators=ChessGameCollaborators(
+            clock_service=lambda: clock_service,
+            broadcast=_ignore_broadcast,
+            write_fen=_ignore_fen,
+        ),
     )
-    monkeypatch.setattr("universalchess.services.chess_game.write_fen_log", lambda *_a, **_k: None)
+    return service, state, clock
 
-    return ChessGameService(), state, clock
+
+def _ignore_broadcast(**_payload):
+    return None
+
+
+def _ignore_fen(_fen):
+    return None
 
 
 def _play(state, clock, moves):
@@ -124,7 +139,7 @@ def test_untimed_game_gets_durations_but_no_clock(live):
     assert "TimeControl" not in text or '[TimeControl "-"]' in text
 
 
-def test_timed_game_annotates_the_moving_side_clock(live):
+def test_timed_game_annotates_the_moving_side_clock(live, clock_service):
     """In a timed game the latest move carries that mover's remaining clock.
 
     Why: [%clk] is defined as the clock of the player who made the commented
@@ -134,11 +149,8 @@ def test_timed_game_annotates_the_moving_side_clock(live):
     """
     service, state, clock = live
 
-    from universalchess.services.chess_clock import get_chess_clock_service
-
-    service_clock = get_chess_clock_service()
-    service_clock.configure(TimeControl.fischer_minutes(5, 0))
-    service_clock.set_times(296, 300)
+    clock_service.configure(TimeControl.fischer_minutes(5, 0))
+    clock_service.set_times(296, 300)
 
     _play(state, clock, [("e2e4", 4.0)])
 
