@@ -3664,8 +3664,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     tick, logging the failure ten times a second. It is tried again after
     another idle period.
   - A partial refresh failing on a GPIO line during shutdown was logged as an
-    error, where the full and three-color refreshes logged nothing. All three
-    log a shutdown race at debug with its traceback.
+    error, where the full and three-color refreshes logged nothing. Every
+    panel call that fails after shutdown was requested is logged at debug with
+    its traceback.
+  - A shutdown race was also recognised by the words "gpio", "closed" or
+    "uninitialized" in the driver's message, so a GPIO line or bus that failed
+    while the board was running was hidden at debug, or not logged at all.
+    Only a failure after shutdown was requested counts as a race now; any
+    other is logged as an error with its traceback.
   - A defect in the web mirror's refresh callback was a debug line. It is
     logged with its traceback.
   - A widget that failed to stop when it was removed, when the screen

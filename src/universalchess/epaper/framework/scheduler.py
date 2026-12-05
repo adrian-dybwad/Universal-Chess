@@ -19,9 +19,19 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
-# Words in a driver error raised when the SPI bus or a GPIO line has closed
-# under a panel call, which happens when shutdown races a refresh.
-_SHUTDOWN_ERROR_MARKERS = ("closed", "uninitialized", "gpio")
+# Panel boundaries: each panel call (refresh or idle sleep) catches everything,
+# since drivers raise their own types (spidev OSError, lgpio.error, RuntimeError
+# from RPi.GPIO) and the refresh path also runs PIL and the mirror callback; a
+# failure must not end the scheduler thread. It is logged with its traceback,
+# at error -- or at debug once stop() has been requested, because stop() waits
+# a bounded time for this thread before the bus is closed, so a call still in
+# flight then fails on the closed device as the expected end of a shutdown.
+
+
+def _resolve(future: Future, result: str) -> None:
+    """Resolve ``future`` with ``result`` unless it already holds one."""
+    if not future.done():
+        future.set_result(result)
 
 
 class Scheduler:
@@ -177,8 +187,7 @@ class Scheduler:
                 try:
                     item = self._queue.get_nowait()
                     future = item[1]
-                    if not future.done():
-                        future.set_result("cleared")
+                    _resolve(future, "cleared")
                 except queue.Empty:
                     break
         log.debug("Scheduler.clear_pending(): Cleared pending refresh requests")
@@ -240,8 +249,7 @@ class Scheduler:
                 with contextlib.suppress(queue.Empty):
                     old_item = self._queue.get_nowait()
                     old_future = old_item[1]
-                    if not old_future.done():
-                        old_future.set_result("evicted")
+                    _resolve(old_future, "evicted")
                     log.warning(
                         "Scheduler.submit(): Queue full, evicted oldest item to make room for new update"
                     )
@@ -310,8 +318,11 @@ class Scheduler:
             with self._panel_lock:
                 self._epd.idle_sleep()
         except Exception as e:
-            # Panel boundary, as for a refresh (see _log_panel_failure).
-            self._log_panel_failure("entering idle sleep", e)
+            # Panel boundary (see the module comment).
+            if self._stop_event.is_set():
+                log.debug("Scheduler: entering idle sleep failed during shutdown", exc_info=e)
+            else:
+                log.exception("Scheduler: entering idle sleep failed")
             self._mark_activity()
             return
         self._deep_asleep = True
@@ -368,23 +379,7 @@ class Scheduler:
                 # the display, and its requests are resolved so no caller waits on them.
                 log.exception("ERROR in refresh scheduler")
                 for _full, future, *_frame in batch:
-                    if not future.done():
-                        future.set_result("failed")
-
-    def _log_panel_failure(self, action: str, error: Exception) -> None:
-        """Log the panel failure being handled, with its traceback.
-
-        Panel drivers raise their own types (spidev OSError, lgpio.error,
-        RuntimeError from RPi.GPIO), so a shutdown race is told apart by state
-        and message: stop requested, or a bus or GPIO line closed under the
-        call. Those are logged at debug, still with the traceback, since a GPIO
-        failure outside shutdown carries the same words.
-        """
-        message = str(error).lower()
-        if self._stop_event.is_set() or any(m in message for m in _SHUTDOWN_ERROR_MARKERS):
-            log.debug("Scheduler: %s failed during shutdown: %s", action, error, exc_info=error)
-        else:
-            log.error("Scheduler: %s failed", action, exc_info=error)
+                    _resolve(future, "failed")
 
     def _process_batch(self, batch: list) -> None:
         """Process a batch of refresh requests, holding the panel lock throughout."""
@@ -405,13 +400,11 @@ class Scheduler:
         if not self._epd.supports_partial:
             if self._stop_event.is_set():
                 for item in batch:
-                    if not item[1].done():
-                        item[1].set_result("shutdown")
+                    _resolve(item[1], "shutdown")
                 return
             *superseded, last = batch
             for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
-                if not s_future.done():
-                    s_future.set_result("coalesced")
+                _resolve(s_future, "coalesced")
             full, future, image, red_image, _clock = last
             if getattr(self._epd, "three_color", False):
                 self._process_three_color(True, future, image, red_image)
@@ -431,13 +424,11 @@ class Scheduler:
         if getattr(self._epd, "three_color", False):
             if self._stop_event.is_set():
                 for item in batch:
-                    if not item[1].done():
-                        item[1].set_result("shutdown")
+                    _resolve(item[1], "shutdown")
                 return
             *superseded, last = batch
             for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
-                if not s_future.done():
-                    s_future.set_result("coalesced")
+                _resolve(s_future, "coalesced")
             any_full = any(item[0] for item in batch)
             full, future, image, red_image, _clock = last
             self._process_three_color(any_full, future, image, red_image)
@@ -456,8 +447,7 @@ class Scheduler:
         if self._batch_updates and len(batch) > 1:
             *superseded, last = batch
             for _s_full, s_future, _s_img, _s_red, _s_clock in superseded:
-                if not s_future.done():
-                    s_future.set_result("coalesced")
+                _resolve(s_future, "coalesced")
             any_full = any(item[0] for item in batch)
             batch = [(any_full, last[1], last[2], last[3], last[4])]
 
@@ -466,8 +456,7 @@ class Scheduler:
             full, future, image, red_image, _clock = item
 
             if self._stop_event.is_set():
-                if not future.done():
-                    future.set_result("shutdown")
+                _resolve(future, "shutdown")
                 continue
 
             # Full refresh when explicitly requested, or when the periodic
@@ -609,8 +598,7 @@ class Scheduler:
         the caller must then forget the red baseline so the next frame redraws it.
         """
         if self._stop_event.is_set():
-            if not future.done():
-                future.set_result("shutdown")
+            _resolve(future, "shutdown")
             return False
 
         try:
@@ -644,18 +632,18 @@ class Scheduler:
             )
             self._force_reinit = True
             self._pending_full_after_interrupt = True
-            if not future.done():
-                future.set_result("interrupted")
+            _resolve(future, "interrupted")
             return False
         except Exception as e:
-            # Refresh boundary: a failed refresh must not end the scheduler thread.
-            self._log_panel_failure("three-color refresh", e)
-            if not future.done():
-                future.set_result("failed")
+            # Panel boundary (see the module comment).
+            if self._stop_event.is_set():
+                log.debug("Scheduler: three-color refresh failed during shutdown", exc_info=e)
+            else:
+                log.exception("Scheduler: three-color refresh failed")
+            _resolve(future, "failed")
             return False
 
-        if not future.done():
-            future.set_result("color")
+        _resolve(future, "color")
         return True
 
     def _execute_full_refresh_single(
@@ -664,8 +652,7 @@ class Scheduler:
         """Execute a full screen refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():
-            if not future.done():
-                future.set_result("shutdown")
+            _resolve(future, "shutdown")
             return
 
         try:
@@ -708,18 +695,18 @@ class Scheduler:
             )
             self._force_reinit = True
             self._pending_full_after_interrupt = True
-            if not future.done():
-                future.set_result("interrupted")
+            _resolve(future, "interrupted")
             return
         except Exception as e:
-            # Refresh boundary: a failed refresh must not end the scheduler thread.
-            self._log_panel_failure("full refresh", e)
-            if not future.done():
-                future.set_result("failed")
+            # Panel boundary (see the module comment).
+            if self._stop_event.is_set():
+                log.debug("Scheduler: full refresh failed during shutdown", exc_info=e)
+            else:
+                log.exception("Scheduler: full refresh failed")
+            _resolve(future, "failed")
             return
 
-        if not future.done():
-            future.set_result("full")
+        _resolve(future, "full")
 
     def _execute_partial_refresh_single(
         self, full: bool, future: Future, image: Image.Image | None
@@ -727,8 +714,7 @@ class Scheduler:
         """Execute partial refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():
-            if not future.done():
-                future.set_result("shutdown")
+            _resolve(future, "shutdown")
             return
 
         try:
@@ -752,8 +738,7 @@ class Scheduler:
                 self._force_reinit = False
                 # Check again before using hardware (might have been shut down while processing)
                 if self._stop_event.is_set():
-                    if not future.done():
-                        future.set_result("shutdown")
+                    _resolve(future, "shutdown")
                     return
 
                 self._epd.init()
@@ -778,8 +763,7 @@ class Scheduler:
 
             # Final check before continuing (SPI might be closed during shutdown)
             if self._stop_event.is_set():
-                if not future.done():
-                    future.set_result("shutdown")
+                _resolve(future, "shutdown")
                 return
 
             # Get buffer from image and display
@@ -795,11 +779,12 @@ class Scheduler:
             # Invoke callback after successful display update (fast B/W: no red plane)
             self.emit_display_updated(display_image)
         except Exception as e:
-            # Refresh boundary: a failed refresh must not end the scheduler thread.
-            self._log_panel_failure("partial refresh", e)
-            if not future.done():
-                future.set_result("failed")
+            # Panel boundary (see the module comment).
+            if self._stop_event.is_set():
+                log.debug("Scheduler: partial refresh failed during shutdown", exc_info=e)
+            else:
+                log.exception("Scheduler: partial refresh failed")
+            _resolve(future, "failed")
             return
 
-        if not future.done():
-            future.set_result("partial")
+        _resolve(future, "partial")

@@ -2,8 +2,9 @@
 
 The scheduler thread drives the panel driver for every refresh. A refresh the
 panel fails is logged with its traceback and its request resolves as
-``"failed"``; the thread goes on to the next refresh. An error from a bus or
-GPIO line closing under a refresh during shutdown is logged at debug. A defect
+``"failed"``; the thread goes on to the next refresh. A panel call that fails
+after shutdown was requested -- the bus closing under it -- is logged at
+debug. A defect
 in the mirror callback is logged with its traceback and the refresh still
 counts as shown.
 
@@ -11,6 +12,7 @@ Requests go through ``submit`` to a running scheduler, and each test waits on
 the futures it returns.
 """
 
+import threading
 import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -170,13 +172,13 @@ def test_a_refresh_the_panel_fails_is_logged_and_the_next_still_runs(run_schedul
     assert epd.calls.count(path.method) == 2
 
 
-def test_a_gpio_error_while_shutting_down_a_partial_is_logged_at_debug(run_scheduler, caplog):
-    """A partial refresh failing on a GPIO line closing under it logs at debug, not error.
+def test_a_gpio_error_outside_shutdown_is_logged_as_an_error(run_scheduler, caplog):
+    """A GPIO failure mid-game is a real panel failure, logged as an error.
 
-    Why: the full and three-color paths treated a GPIO error as a shutdown
-    race and the partial path, whose comment said the same, logged it as an
-    error. How a regression manifests: an error is logged, or the request
-    resolves as shown.
+    Why: the scheduler judged a shutdown race partly by the words "gpio",
+    "closed" and "uninitialized" in the driver's message, so a GPIO line that
+    failed while the board was running was logged at debug and hidden. How a
+    regression manifests: the record carrying the error is DEBUG.
     """
     error = RuntimeError("lgpio: GPIO not allocated")
     epd = _Epd()
@@ -184,6 +186,50 @@ def test_a_gpio_error_while_shutting_down_a_partial_is_logged_at_debug(run_sched
     scheduler = run_scheduler(epd)
 
     assert _shown(scheduler) == "failed"
+    assert [r.levelname for r in records_carrying(caplog, error)] == ["ERROR"]
+
+
+class _PartialHeldUntilReleased(_Epd):
+    """A panel whose first partial waits for the test, then raises ``error``."""
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.DisplayPartial = self._held_partial
+
+    def _held_partial(self, _buf):
+        self.entered.set()
+        assert self.release.wait(RESULT_WAIT_SECONDS)
+        raise self.error
+
+
+def test_a_refresh_failing_after_stop_was_requested_is_logged_at_debug(run_scheduler, caplog):
+    """A panel call failing once shutdown has begun is logged at debug, with its traceback.
+
+    Why: stop() waits a bounded time for the thread before the bus is closed,
+    so a refresh still in flight then fails on the closed device; that is the
+    expected end of a shutdown, not a panel fault. How a regression manifests:
+    the record carrying the error is ERROR, or carries no traceback (no record
+    found at all).
+    """
+    error = OSError("[Errno 9] Bad file descriptor")
+    epd = _PartialHeldUntilReleased(error)
+    scheduler = run_scheduler(epd)
+    in_flight = scheduler.submit(immediate=True, image=_frame())
+    assert epd.entered.wait(RESULT_WAIT_SECONDS)
+    queued = scheduler.submit(immediate=True, image=_frame())
+    stopping = threading.Thread(target=scheduler.stop)
+    stopping.start()
+
+    # stop() sets its flag before draining the queue, so a cleared request
+    # proves the in-flight refresh fails after shutdown was requested.
+    assert queued.result(RESULT_WAIT_SECONDS) == "cleared"
+    epd.release.set()
+    stopping.join(RESULT_WAIT_SECONDS)
+
+    assert in_flight.result(RESULT_WAIT_SECONDS) == "failed"
     assert [r.levelname for r in records_carrying(caplog, error)] == ["DEBUG"]
 
 
