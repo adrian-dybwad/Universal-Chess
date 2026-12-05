@@ -2661,6 +2661,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   panel shows "Waiting for the board's screen" in its place rather than the
   browser's broken-image icon, and loads the screen when that frame arrives.
 
+- **A remote view that stopped updating left nothing in the board's log**:
+  every failure writing `epaper.jpg` for the board-control panel's screen was a
+  debug line, and the error line `write_epaper_jpg` logged for a folder it
+  could not create also reported a failure the caller already handled. A write
+  the filesystem refuses is now a warning the first time it happens, a debug
+  line for each frame while it keeps failing, and an info line when a write
+  succeeds again; the web is told about a new frame only when one was written.
+  A defect writing the frame is logged with its traceback by the display
+  scheduler, which goes on drawing the panel.
+
 - **A BUSY-timeout on the System card guessed a cause**: the UC8151D wait
   reported "panel unresponsive or incompatible (e.g. inverted BUSY
   polarity)" and the SSD1680 wait named "not an SSD1680/IL3820-family

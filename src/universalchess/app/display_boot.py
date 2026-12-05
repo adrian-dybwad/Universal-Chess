@@ -12,12 +12,17 @@ handshake that follow.
 """
 
 import os
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from universalchess.board.display_settings import read_flag, read_waveform_profile_key
 from universalchess.board.logging import log
 from universalchess.epaper import Manager, SplashScreen
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.i18n import t
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 
 def wait_for_display_promise(promise, operation_name: str, timeout: float = 10.0):
@@ -42,47 +47,96 @@ def wait_for_display_promise(promise, operation_name: str, timeout: float = 10.0
     thread.start()
 
 
-def on_display_refresh(image, red_image=None):
-    """Callback for display refreshes - writes image to web static folder.
+def _write_epaper_jpg(image: "Image.Image", red_image: "Image.Image | None") -> str:
+    # Imported at call time, as the other services here are: this module runs
+    # before the application's imports, and the splash is what covers them.
+    from universalchess.services.chromecast import write_epaper_jpg
 
-    Used by the web dashboard to mirror the e-paper display. In three-color mode
-    the RED-plane snapshot is forwarded so the mirror is composed in RGB
-    (white/black/red); ``red_image`` is None for mono/fast-B/W refreshes.
+    return write_epaper_jpg(image, red_image=red_image)
 
-    After the snapshot is written an ``epaper_changed`` event is pushed to the
-    web so the board-control page reloads ``/screen.jpg`` (a single JPEG) instead
-    of streaming MJPEG, which iPad Safari will not render inside an ``<img>``.
-    The file mtime is sent as the browser's cache-busting token.
+
+def _announce_epaper_changed(mtime: float) -> None:
+    from universalchess.services.game_broadcast import broadcast_epaper_changed
+
+    broadcast_epaper_changed(mtime)
+
+
+class EpaperSnapshotPublisher:
+    """Writes each frame the panel shows for the web mirror, and tells the web.
+
+    In three-color mode the RED-plane snapshot is forwarded so the mirror is
+    composed in RGB (white/black/red); ``red_image`` is None for mono/fast-B/W
+    refreshes. After the snapshot is written an ``epaper_changed`` event is
+    pushed so the board-control page reloads ``/screen.jpg`` (a single JPEG)
+    instead of streaming MJPEG, which iPad Safari will not render inside an
+    ``<img>``. The file mtime is the browser's cache-busting token.
+
+    A write the filesystem refuses usually keeps failing (a read-only or full
+    disk) and frames arrive with every refresh, so the first failure of a run
+    is a warning and the rest are debug lines until a write succeeds again. A
+    defect raises to the scheduler, which logs a failing callback with its
+    traceback.
     """
-    try:
-        from universalchess.services.chromecast import write_epaper_jpg
-        from universalchess.services.game_broadcast import broadcast_epaper_changed
 
-        path = write_epaper_jpg(image, red_image=red_image)
-        broadcast_epaper_changed(os.stat(path).st_mtime)
-    except Exception as e:
-        log.debug(f"Failed to write epaper.jpg: {e}")
+    def __init__(
+        self,
+        write_jpg: Callable = _write_epaper_jpg,
+        announce_change: Callable[[float], object] = _announce_epaper_changed,
+    ) -> None:
+        """Initialize the publisher.
+
+        Args:
+            write_jpg: Writes ``(image, red_image)`` as the snapshot and returns its path.
+            announce_change: Tells the web the snapshot changed, given its mtime.
+
+        """
+        self._write_jpg = write_jpg
+        self._announce_change = announce_change
+        self._failing = False
+
+    def publish(self, image: "Image.Image", red_image: "Image.Image | None" = None) -> None:
+        """Write ``image`` as the mirror's snapshot and announce it."""
+        try:
+            path = self._write_jpg(image, red_image=red_image)
+            mtime = os.stat(path).st_mtime
+        except OSError as e:
+            if self._failing:
+                log.debug("[Display] Could not write the e-paper snapshot: %s", e)
+            else:
+                log.warning(
+                    "[Display] Could not write the e-paper snapshot; the web view "
+                    "shows the last frame written: %s",
+                    e,
+                )
+            self._failing = True
+            return
+        if self._failing:
+            log.info("[Display] The e-paper snapshot is being written again")
+            self._failing = False
+        self._announce_change(mtime)
+
+
+_snapshot_publisher = EpaperSnapshotPublisher()
 
 
 def attempt_display_init(epd, batch_updates: bool = True):
-    """Build a Manager around ``epd`` and run initialize(); never raises.
+    """Build a Manager around ``epd`` and run initialize(), reporting a failed init.
 
-    Returns ``(manager, DisplayAttempt)``. A failed init is reported as an
-    attempt rather than an exception so the selector can decide whether to fall
-    back. ``busy_timeout`` is read from the driver's flag so a BUSY-timeout
-    failure (the inverted-polarity V1 signature) is distinguished from any other
-    initialization error. ``batch_updates`` is injected into the Manager so the
-    scheduler ships with the configured update-batching behavior.
+    Returns ``(manager, DisplayAttempt)``. ``Manager.initialize`` reports every
+    failure as a RuntimeError, and that is returned as an attempt rather than
+    raised so the selector can decide whether to fall back. ``busy_timeout`` is
+    read from the driver's flag so a BUSY-timeout failure (the inverted-polarity
+    V1 signature) is distinguished from any other initialization error.
+    ``batch_updates`` is injected into the Manager so the scheduler ships with
+    the configured update-batching behavior.
     """
     from universalchess.board.display_selection import DisplayAttempt
 
-    manager = Manager(on_refresh=on_display_refresh, epd=epd, batch_updates=batch_updates)
+    manager = Manager(on_refresh=_snapshot_publisher.publish, epd=epd, batch_updates=batch_updates)
     try:
-        promise = manager.initialize()
-        # Don't block - monitor in background thread
-        wait_for_display_promise(promise, "initialize", timeout=10.0)
+        manager.initialize()
         return manager, DisplayAttempt(ok=True)
-    except Exception as e:
+    except RuntimeError as e:
         return manager, DisplayAttempt(
             ok=False,
             busy_timeout=getattr(epd, "busy_timeout_occurred", False),
