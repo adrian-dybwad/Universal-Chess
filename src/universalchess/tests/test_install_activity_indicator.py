@@ -156,16 +156,14 @@ class TestTheIndicatorWidget:
     """The status-bar widget's own visibility rules."""
 
     @pytest.fixture
-    def widget_for(self, monkeypatch):
+    def widget_for(self):
         """Build an ``InstallStatusWidget`` bound to a stand-in engine manager."""
         from universalchess.epaper.install_status import InstallStatusWidget
 
         def build(engine_manager):
-            monkeypatch.setattr(
-                "universalchess.managers.engine_manager.get_engine_manager",
-                lambda: engine_manager,
+            return InstallStatusWidget(
+                0, 0, 16, lambda *_args, **_kwargs: None, engine_manager=engine_manager
             )
-            return InstallStatusWidget(0, 0, 16, lambda *_args, **_kwargs: None)
 
         return build
 

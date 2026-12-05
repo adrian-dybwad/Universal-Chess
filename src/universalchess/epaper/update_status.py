@@ -6,9 +6,14 @@ Displays update availability in the status bar:
 - Animated when downloading
 """
 
+from typing import TYPE_CHECKING
+
 from PIL import Image, ImageDraw
 
 from .framework.widget import Widget
+
+if TYPE_CHECKING:
+    from universalchess.services.update_service import UpdateService
 
 try:
     from universalchess.board.logging import log
@@ -33,10 +38,20 @@ class UpdateStatusWidget(Widget):
         y: Y position in status bar
         size: Icon size in pixels (default 16)
         update_callback: Callback to trigger display updates. Must not be None.
+        update_service: The update service whose events drive the icon; defaults
+            to the process singleton.
 
     """
 
-    def __init__(self, x: int, y: int, size: int, update_callback):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        size: int,
+        update_callback,
+        *,
+        update_service: "UpdateService | None" = None,
+    ):
         super().__init__(x, y, size, size, update_callback)
         self._size = size
         self._has_update = False
@@ -44,6 +59,7 @@ class UpdateStatusWidget(Widget):
         self._is_downloading = False
         self._animation_frame = 0
         self.visible = False
+        self._update_service = update_service
 
         # Register with update service
         self._register_listener()
@@ -51,9 +67,11 @@ class UpdateStatusWidget(Widget):
     def _register_listener(self) -> None:
         """Register as a listener with the update service."""
         try:
-            from universalchess.services.update_service import get_update_service
+            if self._update_service is None:
+                from universalchess.services.update_service import get_update_service
 
-            service = get_update_service()
+                self._update_service = get_update_service()
+            service = self._update_service
             service.add_listener(self._on_update_event)
 
             # Check initial state
@@ -101,10 +119,7 @@ class UpdateStatusWidget(Widget):
     def stop(self) -> None:
         """Unregister from update service."""
         try:
-            from universalchess.services.update_service import get_update_service
-
-            service = get_update_service()
-            service.remove_listener(self._on_update_event)
+            self._update_service.remove_listener(self._on_update_event)
         except Exception as e:
             log.debug("Update-status widget failed to unregister listener: %s", e)
 

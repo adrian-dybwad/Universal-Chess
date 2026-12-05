@@ -7,10 +7,14 @@ Displays engine installation progress in the status bar:
 """
 
 import contextlib
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw
 
 from .framework.widget import Widget
+
+if TYPE_CHECKING:
+    from universalchess.managers.engine_manager import EngineManager
 
 try:
     from universalchess.board.logging import log
@@ -31,13 +35,23 @@ class InstallStatusWidget(Widget):
         y: Y position in status bar
         size: Icon size in pixels (default 16)
         update_callback: Callback to trigger display updates. Must not be None.
+        engine_manager: The engine manager whose progress events drive the icon;
+            defaults to the process singleton.
 
     """
 
-    def __init__(self, x: int, y: int, size: int, update_callback):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        size: int,
+        update_callback,
+        *,
+        engine_manager: "EngineManager | None" = None,
+    ):
         super().__init__(x, y, size, size, update_callback)
         self._size = size
-        self._engine_manager = None
+        self._engine_manager = engine_manager
         self._installing = False
         self._queue_count = 0
         self._current_engine = ""
@@ -50,9 +64,10 @@ class InstallStatusWidget(Widget):
     def _register_listener(self) -> None:
         """Subscribe to progress events and adopt whatever is already running."""
         try:
-            from universalchess.managers.engine_manager import get_engine_manager
+            if self._engine_manager is None:
+                from universalchess.managers.engine_manager import get_engine_manager
 
-            self._engine_manager = get_engine_manager()
+                self._engine_manager = get_engine_manager()
             self._engine_manager.add_progress_listener(self._on_progress)
             self._adopt_running_install()
             log.debug("[InstallStatusWidget] Registered with engine manager")
