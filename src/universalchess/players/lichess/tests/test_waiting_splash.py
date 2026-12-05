@@ -11,6 +11,7 @@ must run before READY so the started splash can replace waiting before play.
 
 from unittest.mock import MagicMock
 
+from universalchess.i18n import t
 from universalchess.players.base import PlayerState
 from universalchess.players.lichess import LichessGameMode, LichessPlayer
 from universalchess.players.lichess.lobby import (
@@ -397,7 +398,7 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
     from universalchess.managers.menu import MenuSelection
     from universalchess.players.lichess.lobby import handle_lichess_menu
 
-    shown = []
+    errors = []
 
     class Menu:
         def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
@@ -406,8 +407,9 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
                 return handle_selection(MenuSelection.from_key("Seek"))
             return handle_selection(MenuSelection.from_key("NewGame"))
 
-        def show_menu(self, entries, **_kwargs):
-            shown.append(entries)
+        def show_error(self, message):
+            errors.append(message)
+            return True
 
     def boom(_config):
         raise ModuleNotFoundError("universalchess.protocol")
@@ -424,7 +426,7 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
 
     assert result is None
     log.error.assert_called()
-    assert shown, "start failure must show an error menu"
+    assert errors == [t("lichess.error.start_failed")]
 
 
 def test_lichess_menu_successful_start_returns_start_game_token():
@@ -625,7 +627,7 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
     The menu carries on with the account it already had, so closing that
     connection would break Ongoing and Challenges for the rest of the visit. A
     regression manifests as the surviving connection being closed twice: once
-    by the failed switch and once on exit.
+    by the failed switch and once on exit, or as the failure going unreported.
     """
     from universalchess.managers.menu import MenuSelection
     from universalchess.players.lichess.lobby import handle_lichess_menu
@@ -633,6 +635,7 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
     connection = _FakeConnection()
     results = [(connection, "alice", None), (None, None, "network")]
     bound = []
+    errors = []
 
     class Menu:
         def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
@@ -640,6 +643,10 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
 
         def show_menu(self, _entries, **_kwargs):
             return MenuSelection.from_key("org:bob")
+
+        def show_error(self, message):
+            errors.append(message)
+            return True
 
     handle_lichess_menu(
         get_lichess_connection_fn=lambda: results.pop(0),
@@ -653,6 +660,7 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
 
     assert results == [], "the failed switch must have been attempted"
     assert connection.closes == 1
+    assert errors == [t("lichess.error.account_switch")]
 
 
 def test_lichess_menu_account_picker_back_does_not_bind():
@@ -758,8 +766,8 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
             ]
 
     class Menu:
-        def __init__(self):
-            self._help_presenter = lambda title, body: helps.append((title, body))
+        def show_help(self, title, body):
+            helps.append((title, body))
 
         def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
@@ -785,36 +793,33 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
     assert lists == [["g1"]]
 
 
-def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(monkeypatch):
+def test_selecting_empty_ongoing_shows_help_not_a_no_games_error():
     """With no unfinished games, Ongoing still shows help and must not error.
 
     Why: an empty account used to hide the row or flash 'No ongoing games'.
-    How a regression manifests: show_lichess_error is called, or help is skipped.
+    How a regression manifests: an error is shown, or help is skipped.
     """
     from types import SimpleNamespace
 
     from universalchess.managers.menu import MenuSelection
     from universalchess.menus.catalog.loader import load_catalog
-    from universalchess.players.lichess import lobby as lobby_mod
     from universalchess.players.lichess.lobby import handle_lichess_menu
 
     helps = []
     errors = []
     lists = []
 
-    monkeypatch.setattr(
-        lobby_mod,
-        "show_lichess_error",
-        lambda *args, **_kwargs: errors.append(args) or None,
-    )
-
     class Games:
         def get_ongoing(self, **_kwargs):
             return []
 
     class Menu:
-        def __init__(self):
-            self._help_presenter = lambda title, body: helps.append((title, body))
+        def show_help(self, title, body):
+            helps.append((title, body))
+
+        def show_error(self, message):
+            errors.append(message)
+            return True
 
         def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Ongoing"))
@@ -869,8 +874,8 @@ def test_selecting_challenges_shows_help_then_the_challenge_list():
             }
 
     class Menu:
-        def __init__(self):
-            self._help_presenter = lambda title, body: helps.append((title, body))
+        def show_help(self, title, body):
+            helps.append((title, body))
 
         def run_menu_loop(self, _build_entries, handle_selection, **_kwargs):
             handle_selection(MenuSelection.from_key("Challenges"))

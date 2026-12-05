@@ -230,6 +230,18 @@ class MenuManager:
         panel = self._board.display_manager if self._board is not None else None
         return show_dismissible_splash(panel, message, bind_keys=self._error_splash_binder)
 
+    def show_help(self, title: str, body: str) -> None:
+        """Show ``body`` explaining ``title``, then return to the caller.
+
+        Uses the presenter from :meth:`set_help_presenter`, the same dialog as
+        the HELP key; without one, ``body`` is shown as :meth:`show_error` shows
+        an error, so it can still be read and dismissed.
+        """
+        if self._help_presenter is not None:
+            self._help_presenter(title, body)
+            return
+        self.show_error(body)
+
     def set_dimensions(self, width: int, height: int, status_bar_height: int = 16):
         """Set display dimensions.
 

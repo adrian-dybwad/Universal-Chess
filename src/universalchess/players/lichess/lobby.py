@@ -501,12 +501,7 @@ def show_lichess_error(menu_manager, title: str, message: str, show_accounts_but
     ``selectable=False``, so the copy was truncated and no key could dismiss it.
     """
     text = message or title
-    board_mod = getattr(menu_manager, "_board", None)
-    panel = getattr(board_mod, "display_manager", None) if board_mod is not None else None
-    bind_keys = getattr(menu_manager, "_error_splash_binder", None)
-    from universalchess.epaper.splash_screen import show_dismissible_splash
-
-    if show_dismissible_splash(panel, text, bind_keys=bind_keys):
+    if menu_manager.show_error(text):
         return None
     entries = [
         IconMenuEntry(key="BACK", label=text, icon_name="cancel", enabled=True, selectable=True)
@@ -645,24 +640,6 @@ def back_cancels_unready_game_start(*, has_game_managers: bool) -> bool:
     unhandled, then start() still posted the seek.
     """
     return not has_game_managers
-
-
-def show_lichess_help(menu_manager, title: str, body: str) -> None:
-    """Show how a Lichess Settings row works, then return to the caller.
-
-    Uses the same help dialog as the HELP key when MenuManager has a presenter.
-    Tests and a missing presenter fall back to the dismissible splash.
-    """
-    presenter = getattr(menu_manager, "_help_presenter", None)
-    if presenter is not None:
-        presenter(title, body)
-        return
-    board_mod = getattr(menu_manager, "_board", None)
-    panel = getattr(board_mod, "display_manager", None) if board_mod is not None else None
-    bind_keys = getattr(menu_manager, "_error_splash_binder", None)
-    from universalchess.epaper.splash_screen import show_dismissible_splash
-
-    show_dismissible_splash(panel, body, bind_keys=bind_keys)
 
 
 def effective_lichess_players(player1, player2, *, lobby_start: bool):
@@ -1245,10 +1222,8 @@ def handle_lichess_menu(
                 return result
             return None
         if result.key == "Ongoing":
-            show_lichess_help(
-                menu_manager,
-                _row("lichess.ongoing", "label"),
-                _row("lichess.ongoing", "help"),
+            menu_manager.show_help(
+                _row("lichess.ongoing", "label"), _row("lichess.ongoing", "help")
             )
             game_id = show_lichess_ongoing_games(
                 connection.client, menu_manager, log, player1_color=_player1_color()
@@ -1259,10 +1234,8 @@ def handle_lichess_menu(
                     return result
             return None
         if result.key == "Challenges":
-            show_lichess_help(
-                menu_manager,
-                _row("lichess.challenges", "label"),
-                _row("lichess.challenges", "help"),
+            menu_manager.show_help(
+                _row("lichess.challenges", "label"), _row("lichess.challenges", "help")
             )
             challenge = show_lichess_challenges(connection.client, menu_manager, log)
             if challenge:
