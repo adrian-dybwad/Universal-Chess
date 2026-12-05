@@ -71,7 +71,7 @@
   "src/universalchess/epaper/battery.py": {"ANN001": 1, "ANN204": 1, "D107": 1, "D401": 1, "FBT001": 1, "PLR0913": 1, "RUF046": 2},
   "src/universalchess/epaper/bluetooth_status.py": {"ANN001": 2, "ANN204": 1, "BLE001": 3, "C901": 1, "D107": 1, "D401": 1, "FBT001": 2, "FBT002": 2, "G004": 5, "PLC0415": 1, "TRY300": 1, "TRY400": 1},
   "src/universalchess/epaper/checkerboard.py": {"ANN001": 1, "ANN204": 1, "D107": 1, "E501": 1, "G004": 2, "PLR0913": 1},
-  "src/universalchess/epaper/chess_board.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "BLE001": 3, "C901": 1, "D102": 2, "D401": 2, "E501": 3, "EM102": 1, "FBT001": 4, "G004": 15, "PLC0415": 1, "PLR0913": 6, "PLR0915": 1, "PLR2004": 8, "PLW0603": 1, "TRY003": 1, "TRY400": 5},
+  "src/universalchess/epaper/chess_board.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "D102": 2, "D401": 2, "E501": 3, "EM102": 1, "FBT001": 4, "G004": 8, "PLC0415": 1, "PLR0913": 6, "PLR2004": 8, "PLW0603": 1, "TRY003": 1},
   "src/universalchess/epaper/chess_clock.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "ARG002": 4, "D401": 6, "FBT001": 7, "FBT002": 5, "G004": 1, "PLR0913": 2, "PLR0915": 1, "PLR2004": 2, "SIM102": 1, "SIM108": 1},
   "src/universalchess/epaper/chromecast_status.py": {"ANN001": 1, "ANN204": 1, "BLE001": 1, "D107": 1, "D401": 1, "FBT001": 1, "FBT002": 1, "G004": 1},
   "src/universalchess/epaper/clock.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "BLE001": 1, "D107": 1, "DTZ005": 2, "FBT001": 1, "FBT002": 1, "G004": 1, "PLR0913": 1, "TRY400": 1},

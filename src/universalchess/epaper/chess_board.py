@@ -623,37 +623,13 @@ class ChessBoardWidget(Widget):
             self.draw_background_on_sprite(sprite)
             return
 
-        # Parse FEN
-        try:
-            fen_board = self.fen.split()[0]
-            log.debug(f"Rendering chess board from FEN: {fen_board}")
-        except (AttributeError, IndexError) as e:
-            log.error(f"Error parsing FEN string '{self.fen}': {type(e).__name__}: {e}")
-            self.draw_background_on_sprite(sprite)
-            return
-
-        # Expand FEN to 64 characters
-        try:
-            ordered = self._expand_fen(fen_board)
-            log.debug(f"FEN expanded to {len(ordered)} squares")
-        except ValueError as e:
-            log.error(f"Invalid FEN board string '{fen_board}': {e}")
-            self.draw_background_on_sprite(sprite)
-            return
-        except Exception as e:
-            log.error(f"Unexpected error expanding FEN '{fen_board}': {type(e).__name__}: {e}")
-            self.draw_background_on_sprite(sprite)
-            return
+        fen_board = self.fen.split()[0]
+        log.debug("Rendering chess board from FEN: %s", fen_board)
+        ordered = self._expand_fen(fen_board)
 
         draw = ImageDraw.Draw(sprite)
         sheet_width, sheet_height = self._chess_font.size
-
-        # Draw board outline first
-        try:
-            draw.rectangle([(0, 0), (127, 127)], fill=None, outline=0)
-            log.debug("Drew board outline")
-        except Exception as e:
-            log.error(f"Error drawing board outline: {type(e).__name__}: {e}")
+        draw.rectangle([(0, 0), (127, 127)], fill=None, outline=0)
 
         # Render each square in the specified range
         squares_rendered = 0
@@ -675,28 +651,21 @@ class ChessBoardWidget(Widget):
 
             squares_rendered += 1
 
-            try:
-                dest_rank = rank if not self.flip else 7 - rank
-                dest_file = file if not self.flip else 7 - file
+            dest_rank = rank if not self.flip else 7 - rank
+            dest_file = file if not self.flip else 7 - file
 
-                square_index = dest_rank * 8 + dest_file
-                is_dark = self._is_dark_square(square_index)
+            square_index = dest_rank * 8 + dest_file
+            is_dark = self._is_dark_square(square_index)
 
-                x = dest_file * TILE
-                y = dest_rank * TILE
+            x = dest_file * TILE
+            y = dest_rank * TILE
 
-                if self._layout is not None and self._layout.draws_squares:
-                    self._render_square_composited(sprite, draw, x, y, is_dark, symbol)
-                else:
-                    self._render_square_legacy(
-                        sprite, x, y, is_dark, symbol, idx, rank, file, sheet_width, sheet_height
-                    )
-            except Exception as e:
-                log.error(
-                    f"Unexpected error rendering square {idx} (symbol='{symbol}'): "
-                    f"{type(e).__name__}: {e}"
+            if self._layout is not None and self._layout.draws_squares:
+                self._render_square_composited(sprite, draw, x, y, is_dark, symbol)
+            else:
+                self._render_square_legacy(
+                    sprite, x, y, is_dark, symbol, idx, rank, file, sheet_width, sheet_height
                 )
-                continue
 
         log.debug(
             f"ChessBoardWidget.render(): Rendered {squares_rendered} squares (rank_filter={self._render_only_rank}, file_filter={self._render_only_file}, range=[{self._min_square_index}, {self._max_square_index}))"
@@ -743,11 +712,7 @@ class ChessBoardWidget(Widget):
         and its attackers. Returns an empty set for a quiet position, and for one
         whose only applicable warning is disabled.
         """
-        try:
-            board = chess.Board(self.fen)
-        except (ValueError, AttributeError):
-            return set()
-
+        board = chess.Board(self.fen)
         alert = resolve_alert(board, self._game_state.alert_preferences)
         if alert is None:
             return set()
@@ -770,10 +735,7 @@ class ChessBoardWidget(Widget):
         if not squares:
             return
 
-        try:
-            ordered = self._expand_fen(self.fen.split()[0])
-        except (ValueError, AttributeError, IndexError):
-            ordered = None
+        ordered = self._expand_fen(self.fen.split()[0])
 
         draw = ImageDraw.Draw(sprite)
         for square in squares:
@@ -781,7 +743,7 @@ class ChessBoardWidget(Widget):
             # Square highlight: red cell outline.
             draw.rectangle([(x, y), (x + 15, y + 15)], outline=0)
 
-            if ordered is None or self._layout is None:
+            if self._layout is None:
                 continue
             symbol = ordered[self._square_to_fen_index(square)]
             # Silhouette source is layout-aware (COLORWAY alpha, SPLIT mask row,

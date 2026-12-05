@@ -2671,6 +2671,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   A defect writing the frame is logged with its traceback by the display
   scheduler, which goes on drawing the panel.
 
+- **A defect drawing the chess board showed an empty or partial board**: a
+  position that failed to parse drew the empty background, a square that failed
+  to draw was left out, and each logged one error line with no traceback, so
+  the panel showed a wrong board while the game went on. The red check and
+  queen-threat highlight dropped silently for the same position. Every position
+  the board draws comes from python-chess and the piece sheet is loaded before
+  it is used, so these failures can only be defects; they now raise, and a
+  redraw requested by a move is logged with its traceback by the game state's
+  observer dispatch.
+
 - **A BUSY-timeout on the System card guessed a cause**: the UC8151D wait
   reported "panel unresponsive or incompatible (e.g. inverted BUSY
   polarity)" and the SSD1680 wait named "not an SSD1680/IL3820-family
