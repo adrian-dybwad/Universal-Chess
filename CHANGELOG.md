@@ -497,6 +497,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   help tips share: a tip page holds 16 lines instead of 13 at the medium text
   size (19 instead of 16 small, 13 instead of 11 large).
 
+- **The board's Wi-Fi screen names the web address to open**: the status
+  readout showed the IP address but not what to type into a browser, and an
+  IP changes with DHCP. A line under the IP now reads
+  `http://<hostname>.local` for this board's own hostname, lowercased and
+  spelled by the same function as the `{mdns_url}` in the catalog's help
+  copy, so the two cannot disagree. It appears only while the board has an
+  IP address, since the URL cannot answer before then.
+
 - **System Information shows the OS edition**: the card listed the kernel
   release but not whether the image was Raspberry Pi OS Lite or Desktop,
   or Armbian Server vs Desktop, so two boards with the same kernel looked

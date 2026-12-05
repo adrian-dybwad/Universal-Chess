@@ -16,13 +16,14 @@ and cleanup pages.
 import logging
 from pathlib import Path
 
+from universalchess.connectivity.mdns import MDNS_SUFFIX, current_mdns_name, short_hostname
+
 from .change_request import TLS_REQUEST_FILENAME, TlsChange, request_tls_change
 from .cleanup import CleanupStep, Platform, PlatformGuide, build_cleanup_guides
 from .legacy import LegacyCaRecord
 from .manager import (
     DEFAULT_EXTRA_NAMES,
     MARKER_FILENAME,
-    MDNS_SUFFIX,
     SERVED_CERT_FILENAME,
     SERVED_KEY_FILENAME,
     SERVER_CERT_FILENAME,
@@ -31,8 +32,6 @@ from .manager import (
     SSL_DIR_NAME,
     CertManager,
     CertState,
-    current_mdns_name,
-    short_hostname,
 )
 from .mobileconfig import generate_mobileconfig
 from .probe_server import (

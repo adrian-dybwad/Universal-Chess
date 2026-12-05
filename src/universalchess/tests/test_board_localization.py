@@ -177,8 +177,9 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
     manifests: a Spanish board shows English status under a Spanish heading, or
     the signal percentage stops being substituted.
     """
-    off = format_status_label({"connected": False, "enabled": False})
-    idle = format_status_label({"connected": False, "enabled": True})
+    url = "http://casa-board.local"
+    off = format_status_label({"connected": False, "enabled": False}, web_url=url)
+    idle = format_status_label({"connected": False, "enabled": True}, web_url=url)
     connected = format_status_label(
         {
             "connected": True,
@@ -186,7 +187,8 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
             "ip_address": "10.0.0.2",
             "signal": 72,
             "frequency": "5 GHz",
-        }
+        },
+        web_url=url,
     )
 
     assert off == spanish_board.t("wifi.disabled")
@@ -197,6 +199,7 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
     assert connected.split("\n") == [
         "casa",
         "10.0.0.2",
+        url,
         spanish_board.t("wifi.signal", percent=72),
         "5 GHz",
     ]

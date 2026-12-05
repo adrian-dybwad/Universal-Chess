@@ -18,6 +18,8 @@ import logging
 import re
 from pathlib import Path
 
+from universalchess.connectivity.mdns import current_mdns_name, mdns_web_url
+
 log = logging.getLogger(__name__)
 
 _CATALOG_DIR = Path(__file__).parent
@@ -53,16 +55,14 @@ def fill_runtime_placeholders(
       without a dongle must not promise Wi-Fi reachability.
 
     ``mdns_name`` / ``has_wifi`` are injectable for tests; production reads
-    :func:`tls.current_mdns_name` and :func:`get_wireless_capability`.
+    :func:`connectivity.mdns.current_mdns_name` and :func:`get_wireless_capability`.
     """
     if not text:
         return text
     if MDNS_URL_TOKEN in text:
         if mdns_name is None:
-            from universalchess.tls import current_mdns_name
-
             mdns_name = current_mdns_name()
-        text = text.replace(MDNS_URL_TOKEN, f"http://{mdns_name.lower()}/")
+        text = text.replace(MDNS_URL_TOKEN, f"{mdns_web_url(mdns_name)}/")
     if _WIFI_REACH_TOKEN_RE.search(text):
         # None (unread) fails open: keep the Wi-Fi clause rather than hide
         # reachability advice from a board that has Wi-Fi.

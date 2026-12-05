@@ -15,13 +15,14 @@ import dataclasses
 import datetime
 import logging
 import os
-import socket
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+
+from universalchess.connectivity.mdns import short_hostname
 
 from . import legacy
 from .change_request import TlsChange, take_tls_change
@@ -52,7 +53,6 @@ _CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
 }
 SIGNER_VERSION = "self-signed-leaf-v3"
 MARKER_FILENAME = ".signer-version"
-MDNS_SUFFIX = ".local"
 
 # Extra names every board leaf covers besides the short hostname / .local pair.
 DEFAULT_EXTRA_NAMES: tuple[str, ...] = ("localhost", "127.0.0.1")
@@ -62,21 +62,9 @@ def _utc_now() -> datetime.datetime:
     return datetime.datetime.now(datetime.UTC)
 
 
-def short_hostname() -> str:
-    """Return the device's short hostname (first label of ``gethostname``)."""
-    raw = (socket.gethostname() or "").strip()
-    short = raw.split(".")[0] if raw else ""
-    return short or "localhost"
-
-
 def _common_name(cert: x509.Certificate) -> str | None:
     names = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
     return str(names[0].value) if names else None
-
-
-def current_mdns_name() -> str:
-    """Return the device's primary mDNS name (``<short-hostname>.local``)."""
-    return f"{short_hostname()}{MDNS_SUFFIX}"
 
 
 @dataclass(frozen=True)

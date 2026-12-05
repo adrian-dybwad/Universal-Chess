@@ -66,6 +66,7 @@ from universalchess.board import board, display_settings
 # This allows showing a splash screen while the board initializes
 from universalchess.board.logging import log
 from universalchess.board.wireless_capability import get_wireless_capability
+from universalchess.connectivity.mdns import current_mdns_name, mdns_web_url
 from universalchess.epaper import (
     IconMenuEntry,
     IconMenuWidget,
@@ -5319,7 +5320,7 @@ def _wifi_status_rows():
     return [
         MenuRow(
             key="Info",
-            label=wifi_info.format_status_label(status),
+            label=wifi_info.format_status_label(status, web_url=mdns_web_url(current_mdns_name())),
             icon=wifi_status_icon(status),
             node=get_catalog().get_node("wifi.enabled"),
             selectable=True,

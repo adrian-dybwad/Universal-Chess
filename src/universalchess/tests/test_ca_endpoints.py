@@ -438,7 +438,7 @@ def bridged_board(tmp_path, monkeypatch):
     from universalchess import tls
     from universalchess.tests.tls_fixtures import write_legacy_ca
 
-    monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur")
     write_legacy_ca(tmp_path / tls.SSL_DIR_NAME)
     tls.ensure_certificates(tmp_path)
     monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(tmp_path))
@@ -551,7 +551,9 @@ class TestLegacyChangeRequests:
         """
         from universalchess import tls
 
-        monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur"
+        )
         tls.ensure_certificates(tmp_path)
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(tmp_path))
 

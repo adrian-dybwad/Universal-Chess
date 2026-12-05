@@ -132,7 +132,7 @@ def test_menu_schema_fills_mdns_url_in_usb_gadget_client_description(client, mon
     Client description still contains ``dgt.local`` or the raw ``{mdns_url}``
     token.
     """
-    monkeypatch.setattr("universalchess.tls.current_mdns_name", lambda: "dgt-cm5-64.local")
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-cm5-64")
     monkeypatch.setattr(
         "universalchess.board.wireless_capability.get_wireless_capability",
         lambda: type("C", (), {"has_wifi": True})(),

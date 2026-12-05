@@ -60,6 +60,55 @@ def test_the_wifi_menu_builds_its_status_row():
     assert row.trailing_icon == "checkbox_checked"
 
 
+def test_the_wifi_row_names_the_web_url_under_the_ip_address(monkeypatch, wifi_status):
+    """A connected board shows ``http://<hostname>.local`` right under its IP address.
+
+    Why this test exists: the IP alone does not tell a user what to type into a
+    browser, and the mDNS name is the address that survives a DHCP change (and
+    the one the TLS certificate is issued for). The hostname is mixed-case here
+    because ``gethostname`` can return it that way; the URL is lowercased like
+    every other place this board names itself.
+
+    Failure: the URL line is missing, not directly under the IP, carries the
+    raw case or a domain suffix, or a hardcoded name appears instead of this
+    board's hostname.
+    """
+    monkeypatch.setattr(
+        "universalchess.connectivity.mdns.socket.gethostname", lambda: "DGT-Test.lan"
+    )
+
+    lines = board_app._wifi_status_rows()[0].label.split("\n")  # noqa: SLF001 - the Wi-Fi menu's row provider
+
+    ip_index = lines.index(wifi_status["ip_address"])
+    assert lines[ip_index + 1] == "http://dgt-test.local"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"enabled": False, "connected": False, "ssid": "", "ip_address": ""},
+        {"connected": False, "ssid": "", "ip_address": ""},
+        {"ip_address": ""},
+    ],
+    ids=["radio-off", "not-connected", "connected-awaiting-dhcp"],
+)
+def test_the_wifi_row_names_the_web_url_only_beside_an_address(monkeypatch, wifi_status, overrides):
+    """The URL appears only when the board has an IP address to be reached at.
+
+    Why: without an address the URL cannot answer, so showing it would send the
+    user to a page that does not load. The last case is associated with a
+    network but still waiting for DHCP to assign an address.
+
+    Failure: a ``.local`` URL line appears in one of these states.
+    """
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test")
+    wifi_status.update(overrides)
+
+    label = board_app._wifi_status_rows()[0].label  # noqa: SLF001 - the Wi-Fi menu's row provider
+
+    assert "http://dgt-test.local" not in label
+
+
 def test_the_wifi_row_reports_a_disabled_radio(wifi_status):
     """A disabled radio is drawn as an unchecked control, not a missing row.
 

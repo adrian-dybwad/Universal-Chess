@@ -51,7 +51,7 @@ def _write_self_signed_leaf(cert_path: Path, key_path: Path, hostname: str, extr
 @pytest.fixture
 def fixed_hostname(monkeypatch):
     """Pin the reported hostname so SAN/coverage assertions are deterministic."""
-    monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur")
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur")
     return "dgtcentaur"
 
 
@@ -70,7 +70,9 @@ class TestLocalHostnames:
 
     def test_strips_existing_dot_local_suffix(self, monkeypatch):
         """A hostname already ending in .local must not yield ``host.local.local``."""
-        monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "dgtcentaur.local")
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur.local"
+        )
         names = tls.local_hostnames()
         assert "dgtcentaur.local" in names
         assert "dgtcentaur.local.local" not in names
@@ -452,7 +454,9 @@ class TestLegacyBridge:
         it must not be offered. Regression: the links stay on the probe, the
         rename deletes the probe or the record, or switching back is offered.
         """
-        monkeypatch.setattr(tls.manager.socket, "gethostname", lambda: "renamedboard")
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "renamedboard"
+        )
         tls.ensure_certificates(upgraded_board)
 
         ssl_dir = upgraded_board / tls.SSL_DIR_NAME

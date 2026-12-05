@@ -161,13 +161,17 @@ def get_wifi_status() -> dict:
     return status
 
 
-def format_status_label(status: dict) -> str:
+def format_status_label(status: dict, *, web_url: str) -> str:
     """Format WiFi status into a multi-line label for display.
 
-    Shows SSID, IP address, signal strength, and other connection details.
+    Shows SSID, IP address, the web UI's URL, signal strength, and other
+    connection details. The URL is shown only under an IP address: without an
+    address it cannot answer, so naming it would point the user at a page that
+    does not load.
 
     Args:
         status: Dictionary from get_wifi_status()
+        web_url: This board's web UI address (``http://<hostname>.local``).
 
     Returns:
         Multi-line string for display
@@ -181,6 +185,7 @@ def format_status_label(status: dict) -> str:
 
         if status["ip_address"]:
             lines.append(status["ip_address"])
+            lines.append(web_url)
 
         if status["signal"] > 0:
             lines.append(t("wifi.signal", percent=status["signal"]))

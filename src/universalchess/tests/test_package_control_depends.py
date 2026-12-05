@@ -187,7 +187,7 @@ def test_depends_provides_an_mdns_responder_for_the_local_hostname():
     """``Depends`` must guarantee an mDNS responder is present.
 
     Why this test exists: ``<hostname>.local`` is not a convenience here, it is
-    the name the product is built around. ``tls.current_mdns_name`` derives the
+    the name the product is built around. ``connectivity.mdns.current_mdns_name`` derives the
     server certificate's SANs from it, the boot oneshot and /etc/hostname path
     unit regenerate the cert whenever it changes, and the install guide sends
     users to ``http://<hostname>.local/`` for the web UI. Nothing on the device
