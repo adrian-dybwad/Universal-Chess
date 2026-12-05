@@ -553,11 +553,9 @@ class OperationTXCharacteristic(Characteristic):
             logger.info(f"  ASCII: {ascii_str}")
 
             self._handle_command(bytes_data)
-        except Exception as e:
-            logger.error(f"Error handling write: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            # Callback boundary: BlueZ gets its reply and the simulator keeps serving.
+            logger.exception("Error handling write")
 
     def _handle_command(self, data):
         """Handle a Chessnut command.
@@ -905,8 +903,8 @@ def register_agent(bus):
         agent_manager.RequestDefaultAgent(NoInputNoOutputAgent.AGENT_PATH)
         logger.info("Agent registered")
         return agent
-    except Exception as e:
-        logger.error(f"Warning: Could not register agent: {e}")
+    except dbus.exceptions.DBusException as e:
+        logger.warning("Could not register agent: %s", e)
         return None
 
 
@@ -923,9 +921,9 @@ def setup_adapter(bus, adapter_path, name):
         adapter_props.Set("org.bluez.Adapter1", "Discoverable", dbus.Boolean(True))
         adapter_props.Set("org.bluez.Adapter1", "Pairable", dbus.Boolean(True))
 
-        logger.info(f"Adapter configured: {name}")
-    except Exception as e:
-        logger.error(f"Warning: Could not configure adapter: {e}")
+        logger.info("Adapter configured: %s", name)
+    except dbus.exceptions.DBusException as e:
+        logger.warning("Could not configure adapter: %s", e)
 
 
 def main():
@@ -991,7 +989,9 @@ Examples:
                 board.push(move)
                 move_history.append(move)
             except ValueError as e:
-                logger.error(f"ERROR: Invalid UCI move '{uci_str}': {e}")
+                logger.error(  # noqa: TRY400 - a mistyped --moves argument; the message names it
+                    "ERROR: Invalid UCI move '%s': %s", uci_str, e
+                )
                 sys.exit(1)
 
     logger.info("=" * 60)
@@ -1110,10 +1110,7 @@ Examples:
 
     # Run main loop
     mainloop = GLib.MainLoop()
-    try:
-        mainloop.run()
-    except Exception as e:
-        logger.error(f"Error in main loop: {e}")
+    mainloop.run()
 
     logger.info("Simulator stopped")
 

@@ -3431,6 +3431,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     warnings and info now. A defect handling a BLE write is logged with its
     traceback instead of one line and the traceback at info, and a defect in
     the main loop ends the simulator with that error.
+  - The Chessnut simulator logged an adapter setting or agent registration
+    BlueZ refused as an error reading "Warning:"; it is a warning now. A
+    defect handling a BLE write is logged with its traceback instead of one
+    line and the traceback on stderr, and a defect configuring Bluetooth or
+    in the main loop ends the simulator with that error.
 
 - **An engine whose files could not be removed was reported uninstalled**: the
   uninstall logged the failed removal of the engine's binary or directory,
