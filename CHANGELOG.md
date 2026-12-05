@@ -3409,6 +3409,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     log a shutdown race at debug with its traceback.
   - A defect in the web mirror's refresh callback was a debug line. It is
     logged with its traceback.
+  - A widget that failed to stop when it was removed, when the screen
+    changed, at shutdown, or at the original-Centaur handoff was a debug line,
+    so a widget left with its thread running could not be traced. It is logged
+    with its traceback, and the remaining widgets are still stopped.
+  - A panel that failed to sleep at shutdown was one error line, and a panel
+    that failed to settle before the handoff was a debug line. Both are logged
+    with their traceback, and the handoff still frees the panel's SPI and GPIO
+    lines.
 
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every

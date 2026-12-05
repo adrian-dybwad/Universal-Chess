@@ -79,7 +79,7 @@
   "src/universalchess/epaper/coach_text.py": {"TC003": 1},
   "src/universalchess/epaper/framework/__init__.py": {"ANN401": 1, "EM102": 1, "TRY003": 1},
   "src/universalchess/epaper/framework/framebuffer.py": {"ANN204": 1, "D107": 1},
-  "src/universalchess/epaper/framework/manager.py": {"ANN001": 5, "ANN201": 1, "ANN202": 3, "ANN204": 1, "ARG002": 1, "BLE001": 6, "D107": 1, "D401": 1, "E501": 2, "EM102": 1, "ERA001": 9, "FBT001": 23, "FBT002": 19, "G004": 15, "N803": 1, "PLC0415": 2, "PLR2004": 1, "TID252": 2, "TRY003": 1, "TRY301": 1, "TRY400": 1},
+  "src/universalchess/epaper/framework/manager.py": {"ANN001": 5, "ANN201": 1, "ANN202": 3, "ANN204": 1, "ARG002": 1, "D107": 1, "D401": 1, "E501": 2, "EM102": 1, "ERA001": 1, "FBT001": 23, "FBT002": 19, "G004": 9, "N803": 1, "PLC0415": 2, "PLR2004": 1, "TID252": 2, "TRY003": 1, "TRY301": 1},
   "src/universalchess/epaper/framework/refresh_policy.py": {"FBT001": 4, "FBT002": 1},
   "src/universalchess/epaper/framework/scheduler.py": {"ANN001": 4, "ANN201": 1, "ANN204": 1, "ARG002": 2, "BLE001": 4, "C901": 2, "D107": 1, "D401": 1, "E501": 7, "FBT001": 8, "FBT002": 4, "FBT003": 3, "G004": 1, "PLR0912": 2, "PLR2004": 2, "RUF003": 1, "SIM108": 1},
   "src/universalchess/epaper/framework/waveshare/__init__.py": {"D104": 1},

@@ -20,6 +20,20 @@ log = logging.getLogger(__name__)
 # log.setLevel(logging.INFO)
 
 
+def _stop_widgets(widgets: list[Widget], during: str) -> None:
+    """Stop each widget, logging a failure with its traceback and going on to the next.
+
+    A widget's stop runs that widget's own cleanup, so one failure must not
+    leave the widgets after it with their background threads still running.
+    """
+    for widget in widgets:
+        try:
+            widget.stop()
+        except Exception:
+            # Callback boundary: the failure belongs to the widget, not the teardown.
+            log.exception("Stopping %s during %s failed", widget.__class__.__name__, during)
+
+
 class Manager:
     """Main coordinator for the ePaper framework.
 
@@ -393,10 +407,7 @@ class Manager:
 
         """
         if widget in self._widgets:
-            try:
-                widget.stop()
-            except Exception as e:
-                log.debug(f"Error stopping widget {widget.__class__.__name__} during remove: {e}")
+            _stop_widgets([widget], "remove")
 
             self._widgets.remove(widget)
 
@@ -445,11 +456,7 @@ class Manager:
         self._scheduler.clear_pending()
 
         # Stop all existing widgets before clearing to prevent background threads from continuing
-        for widget in list(self._widgets) + list(self._parked_modals):
-            try:
-                widget.stop()
-            except Exception as e:
-                log.debug(f"Error stopping widget {widget.__class__.__name__} during clear: {e}")
+        _stop_widgets(self._widgets + self._parked_modals, "clear")
 
         self._widgets.clear()
         self._parked_modals.clear()
@@ -818,32 +825,17 @@ class Manager:
 
         self._shutting_down = True
 
+        _stop_widgets(self._widgets + self._parked_modals, "shutdown")
+        self._parked_modals.clear()
+
+        self._scheduler.stop()
+
         try:
-            # Stop all widgets to allow cleanup of background threads and resources
-            for widget in list(self._widgets) + list(self._parked_modals):
-                try:
-                    widget.stop()
-                except Exception as e:
-                    log.debug(f"Error stopping widget {widget.__class__.__name__}: {e}")
-            self._parked_modals.clear()
-
-            self._scheduler.stop()
-
-            # Clear display to white before sleeping to leave it in a known state
-            # try:
-            #     self._epd.Clear()
-            # except Exception:
-            #     # If Clear() fails, try using display() with white image
-            #     try:
-            #         white_image = Image.new('1', (self._epd.width, self._epd.height), 255)
-            #         white_buf = self._epd.getbuffer(white_image)
-            #         self._epd.display(white_buf)
-            #     except Exception:
-            #         pass
-
             self._epd.sleep()
-        except Exception as e:
-            log.error(f"Error during shutdown: {e}")
+        except Exception:
+            # Teardown boundary: panel drivers raise their own types (spidev OSError,
+            # lgpio.error, RuntimeError), and shutdown goes on without the panel.
+            log.exception("Putting the panel to sleep failed during shutdown")
 
     def release_hardware(self) -> None:
         """Fully release the panel hardware so a foreign process can own it.
@@ -865,19 +857,17 @@ class Manager:
         """
         self._shutting_down = True
 
-        for widget in list(self._widgets) + list(self._parked_modals):
-            try:
-                widget.stop()
-            except Exception as e:
-                log.debug(f"Error stopping widget {widget.__class__.__name__}: {e}")
+        _stop_widgets(self._widgets + self._parked_modals, "handoff")
         self._parked_modals.clear()
 
         self._scheduler.stop()
 
         try:
             self._epd.idle_sleep()
-        except Exception as e:
-            log.debug(f"Panel settle before centaur handoff failed (continuing): {e}")
+        except Exception:
+            # Teardown boundary: panel drivers raise their own types, and the
+            # hardware must be freed for the original Centaur software regardless.
+            log.exception("Panel settle before centaur handoff failed (continuing)")
 
         epdconfig.module_exit(cleanup=True)
 
