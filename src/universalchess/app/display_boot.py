@@ -13,9 +13,14 @@ handshake that follow.
 
 import os
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from universalchess.board.display_settings import read_flag, read_waveform_profile_key
+from universalchess.board.display_settings import (
+    read_flag,
+    read_panel_key,
+    read_waveform_profile_key,
+)
 from universalchess.board.logging import log
 from universalchess.epaper import Manager, SplashScreen
 from universalchess.epaper.framework.render_wait import wait_for_render
@@ -253,7 +258,87 @@ def switch_to_automatic(manager, key: str, three_color: bool) -> bool:
     return False
 
 
-def init_display() -> tuple[Manager, SplashScreen | None]:
+@dataclass(frozen=True)
+class DisplayBootSettings:
+    """The stored ``[display]`` settings display bring-up acts on."""
+
+    waveform_key: str
+    three_color: bool
+    batch_updates: bool
+    partial_only: bool
+    panel_key: str
+
+
+def read_boot_settings() -> DisplayBootSettings:
+    """Read the ``[display]`` settings bring-up needs from the settings file."""
+    return DisplayBootSettings(
+        waveform_key=read_waveform_profile_key(),
+        three_color=read_flag("three_color"),
+        batch_updates=read_flag("batch_updates", default=True),
+        partial_only=read_flag("partial_only"),
+        panel_key=read_panel_key(),
+    )
+
+
+def show_splash(manager: Manager) -> SplashScreen:
+    """Put the full-screen splash on the panel without waiting for the refresh.
+
+    The initial Clear() takes about 3 seconds, so the refresh is monitored in a
+    background thread while startup continues.
+    """
+    manager.clear_widgets(addStatusBar=False)
+    splash = SplashScreen(
+        manager.update,
+        message=t("splash.starting"),
+        leave_room_for_status_bar=False,
+        tagline=t("splash.tagline"),
+    )
+    promise = manager.add_widget(splash)
+    wait_for_display_promise(promise, "add_splash", timeout=10.0)
+    return splash
+
+
+@dataclass(frozen=True)
+class DisplayBootCollaborators:
+    """Everything ``init_display`` reads, builds, or writes outside its own logic.
+
+    ``production()`` imports the board, services, and event log modules when it
+    is called, not when this module is imported: this module runs before the
+    application's imports, and the splash it shows is what covers them.
+    """
+
+    read_settings: Callable[[], DisplayBootSettings]
+    read_display_status: Callable[[], dict | None]
+    write_display_status: Callable[..., None]
+    build_epd: Callable
+    build_panel_epd: Callable
+    attempt_init: Callable
+    show_splash: Callable[[Manager], SplashScreen]
+    log_event: Callable[[tuple[str, str]], None]
+    discard_mirror_frame: Callable[[], None]
+
+    @classmethod
+    def production(cls) -> "DisplayBootCollaborators":
+        """Return the collaborators that drive the real panel and files."""
+        from universalchess.board import hardware_info
+        from universalchess.services.chromecast import discard_epaper_jpg
+
+        return cls(
+            read_settings=read_boot_settings,
+            read_display_status=hardware_info.read_display_status,
+            write_display_status=hardware_info.write_display_status,
+            build_epd=build_epd,
+            build_panel_epd=build_panel_epd,
+            attempt_init=attempt_display_init,
+            show_splash=show_splash,
+            log_event=log_display_event,
+            discard_mirror_frame=discard_epaper_jpg,
+        )
+
+
+def init_display(
+    *, collaborators: DisplayBootCollaborators | None = None
+) -> tuple[Manager, SplashScreen | None]:
     """Initialize the display and show the splash, before board initialization.
 
     Probes the controller that drove the panel on the previous boot first, read
@@ -274,6 +359,10 @@ def init_display() -> tuple[Manager, SplashScreen | None]:
     the main thread to continue with other startup tasks while the e-paper
     display catches up (the initial Clear() takes ~3 seconds).
 
+    Args:
+        collaborators: The settings, status file, drivers, splash, and event
+            log to use; ``DisplayBootCollaborators.production()`` when None.
+
     Returns:
         ``(manager, splash)``. When no controller could drive the panel the
         splash is None and the manager is the one whose init failed
@@ -287,23 +376,21 @@ def init_display() -> tuple[Manager, SplashScreen | None]:
 
     """
     from universalchess.board import display_selection as ds
-    from universalchess.board import hardware_info
-    from universalchess.services.chromecast import discard_epaper_jpg
-
-    discard_epaper_jpg()
-    key = read_waveform_profile_key()
-    three_color = read_flag("three_color")
-    batch_updates = read_flag("batch_updates", default=True)
-
-    from universalchess.board import display_settings
     from universalchess.epaper.framework.waveshare import panel_models
 
-    model = panel_models.get_model(display_settings.read_panel_key())
+    boot = collaborators or DisplayBootCollaborators.production()
+    boot.discard_mirror_frame()
+    settings = boot.read_settings()
+    key = settings.waveform_key
+    three_color = settings.three_color
+    batch_updates = settings.batch_updates
+
+    model = panel_models.get_model(settings.panel_key)
     if model.explicit:
         # An explicit Good Display module does not fall through to the other
         # Centaur controller. The two command sets are not interchangeable.
-        epd = build_panel_epd(model, key, three_color, read_flag("partial_only"))
-        manager, primary = attempt_display_init(epd, batch_updates=batch_updates)
+        epd = boot.build_panel_epd(model, key, three_color, settings.partial_only)
+        manager, primary = boot.attempt_init(epd, batch_updates=batch_updates)
         if primary.ok:
             outcome = ds.DisplayOutcome(
                 initialized=True,
@@ -318,10 +405,10 @@ def init_display() -> tuple[Manager, SplashScreen | None]:
                 active_controller=None,
                 error=primary.error,
             )
-        _log_display_event(ds.explicit_panel_log_entry(outcome, primary, model.event_label))
-        return _finish_display_init(manager, outcome, model.key)
+        boot.log_event(ds.explicit_panel_log_entry(outcome, primary, model.event_label))
+        return _finish_display_init(boot, manager, outcome, model.key)
 
-    prior = hardware_info.read_display_status()
+    prior = boot.read_display_status()
     hint = ds.hint_from_status(prior)
     order = ds.controller_order(hint)
     # Carried forward only when the hint skips the UC8151D probe: that driver is
@@ -332,24 +419,24 @@ def init_display() -> tuple[Manager, SplashScreen | None]:
     if hint:
         log.info(f"Display: probing {hint} first (drove the panel last boot)")
 
-    epd, _ = build_epd(first, key, three_color)
-    manager, primary = attempt_display_init(epd, batch_updates=batch_updates)
+    epd, _ = boot.build_epd(first, key, three_color)
+    manager, primary = boot.attempt_init(epd, batch_updates=batch_updates)
     alt = None
     if ds.should_attempt_alt(primary, hinted=hinted):
-        alt_epd, alt_profile = build_epd(second, key, three_color)
+        alt_epd, alt_profile = boot.build_epd(second, key, three_color)
         log.warning(
             f"{first} init failed at startup; trying {second} fallback (profile={alt_profile.key})"
         )
-        alt_manager, alt = attempt_display_init(alt_epd, batch_updates=batch_updates)
+        alt_manager, alt = boot.attempt_init(alt_epd, batch_updates=batch_updates)
         if alt.ok:
             manager = alt_manager
 
     outcome = ds.resolve_outcome(primary, alt, order=order, prior_busy_timeout=prior_busy_timeout)
-    _log_display_event(ds.event_log_entry(outcome, primary, alt, order))
-    return _finish_display_init(manager, outcome, panel_models.PANEL_AUTO)
+    boot.log_event(ds.event_log_entry(outcome, primary, alt, order))
+    return _finish_display_init(boot, manager, outcome, panel_models.PANEL_AUTO)
 
 
-def _finish_display_init(manager, outcome, panel: str):
+def _finish_display_init(boot: DisplayBootCollaborators, manager, outcome, panel: str):
     """Publish the probe result and, on success, put the splash on the panel.
 
     Shared by the automatic V1/V2 probe and an explicit replacement panel.
@@ -359,8 +446,6 @@ def _finish_display_init(manager, outcome, panel: str):
     and records that for the System card; Display tuning stays available
     either way.
     """
-    from universalchess.board import hardware_info
-
     if not outcome.initialized:
         log.warning(f"Early display initialization failed: {outcome.error}")
         # Latch the failure for the (separate) web process: the panel never
@@ -368,7 +453,7 @@ def _finish_display_init(manager, outcome, panel: str):
         # System card must show "Not responding" rather than the configured V2.
         # busy_timeout still propagates so the next boot can skip the UC8151D
         # probe; Display tuning stays offered regardless.
-        hardware_info.write_display_status(
+        boot.write_display_status(
             initialized=False,
             error=outcome.error,
             busy_timeout=outcome.busy_timeout,
@@ -377,19 +462,9 @@ def _finish_display_init(manager, outcome, panel: str):
         )
         return manager, None
 
-    # Show splash screen immediately (full screen, no status bar)
-    manager.clear_widgets(addStatusBar=False)
-    splash = SplashScreen(
-        manager.update,
-        message=t("splash.starting"),
-        leave_room_for_status_bar=False,
-        tagline=t("splash.tagline"),
-    )
-    promise = manager.add_widget(splash)
-    # Don't block - monitor in background thread
-    wait_for_display_promise(promise, "add_splash", timeout=10.0)
+    splash = boot.show_splash(manager)
     # Publish success so the web System card reflects the live panel state.
-    hardware_info.write_display_status(
+    boot.write_display_status(
         initialized=True,
         busy_timeout=outcome.busy_timeout,
         controller=outcome.active_controller,
@@ -398,7 +473,7 @@ def _finish_display_init(manager, outcome, panel: str):
     return manager, splash
 
 
-def _log_display_event(entry) -> None:
+def log_display_event(entry: tuple[str, str]) -> None:
     """Append this boot's ``(level, message)`` display line to the Settings diagnostics.
 
     Best-effort: :func:`log_event` never raises. Lazy-imports the event log so

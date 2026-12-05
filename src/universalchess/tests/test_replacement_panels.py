@@ -18,13 +18,13 @@ How a regression manifests:
       controllers and can power the wrong glass.
 """
 
+import dataclasses
 import unittest
 from unittest.mock import MagicMock
 
 from PIL import Image
 
 from universalchess.app import display_boot
-from universalchess.board import display_settings
 from universalchess.board.display_selection import DisplayAttempt
 from universalchess.epaper.framework.scheduler import Scheduler
 from universalchess.epaper.framework.waveshare import epd2in9_jd7966x as jd
@@ -32,6 +32,7 @@ from universalchess.epaper.framework.waveshare import epd2in9_ssd1685 as ssd1685
 from universalchess.epaper.framework.waveshare import epdconfig, frame_codec
 from universalchess.epaper.framework.waveshare import panel_models as panels
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
+from universalchess.tests.display_boot_fixture import AUTOMATIC_PANEL_SETTINGS, fake_boot
 
 LOGICAL_BYTES = 128 * 296 // 8
 
@@ -439,45 +440,34 @@ class Jd7966xTests(unittest.TestCase):
         self.assertEqual(len(sent["data"]), 128 * 296 // 4)
 
 
-class ExplicitPanelBootTests(unittest.TestCase):
-    def test_explicit_panel_does_not_probe_centaur_controllers(self):
-        # build_epd is the V1/V2 probe. Running it for a selected F52 sends
-        # UC8151D voltages to a JD79661. The replacement builder must be the
-        # only constructor, and a failed init must not try the other driver.
-        # The board then runs headless on the Manager whose init failed.
-        from unittest.mock import patch
+def test_explicit_panel_does_not_probe_centaur_controllers():
+    # build_epd is the V1/V2 probe. Running it for a selected F52 sends
+    # UC8151D voltages to a JD79661. The replacement builder must be the
+    # only constructor, and a failed init must not try the other driver.
+    # The board then runs headless on the Manager whose init failed. How a
+    # regression manifests: centaur_builds is not empty, or the boot asks
+    # for a second attempt and the fake raises IndexError.
+    dead_panel = MagicMock(name="dead_panel_manager")
+    collaborators, record = fake_boot(
+        [(dead_panel, DisplayAttempt(ok=False, error="busy"))],
+        settings=dataclasses.replace(AUTOMATIC_PANEL_SETTINGS, panel_key="gdey029f52"),
+    )
 
-        built = []
-        panel_built = []
-        dead_panel = MagicMock(name="dead_panel_manager")
+    manager, splash = display_boot.init_display(collaborators=collaborators)
 
-        def _build_epd(*args, **_kwargs):
-            built.append(args)
-            return MagicMock(), MagicMock(key="x")
-
-        def _build_panel(model, *_args, **_kwargs):
-            panel_built.append(model.key)
-            return MagicMock()
-
-        with (
-            patch.object(display_settings, "read_panel_key", return_value="gdey029f52"),
-            patch.object(display_boot, "read_waveform_profile_key", return_value=""),
-            patch.object(display_boot, "read_flag", return_value=False),
-            patch.object(display_boot, "build_epd", side_effect=_build_epd),
-            patch.object(display_boot, "build_panel_epd", side_effect=_build_panel),
-            patch.object(
-                display_boot,
-                "attempt_display_init",
-                return_value=(dead_panel, DisplayAttempt(ok=False, error="busy")),
-            ),
-            patch.object(display_boot, "_log_display_event"),
-            patch("universalchess.board.hardware_info.write_display_status"),
-        ):
-            manager, splash = display_boot.init_display()
-        self.assertIs(manager, dead_panel)
-        self.assertIsNone(splash)
-        self.assertEqual(built, [])
-        self.assertEqual(panel_built, ["gdey029f52"])
+    assert manager is dead_panel
+    assert splash is None
+    assert record.centaur_builds == []
+    assert record.panel_builds == ["gdey029f52"]
+    assert record.status_writes == [
+        {
+            "initialized": False,
+            "error": "busy",
+            "busy_timeout": False,
+            "controller": None,
+            "panel": "gdey029f52",
+        }
+    ]
 
 
 class SlowPanelSchedulerTests(unittest.TestCase):

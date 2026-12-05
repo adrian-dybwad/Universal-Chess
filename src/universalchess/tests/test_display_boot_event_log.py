@@ -16,69 +16,57 @@ from unittest.mock import MagicMock
 import pytest
 
 from universalchess.app import display_boot
+from universalchess.board import display_selection as ds
 from universalchess.board.display_selection import DisplayAttempt
-from universalchess.services import chromecast, event_log
+from universalchess.epaper.framework.waveshare import panel_models
+from universalchess.services import event_log
+from universalchess.tests.display_boot_fixture import fake_boot
+
+BUSY_TIMEOUT = DisplayAttempt(ok=False, busy_timeout=True, error="busy timeout")
 
 
-@pytest.fixture(autouse=True)
-def _mirror_frame_under_tmp(monkeypatch, tmp_path):
-    """Point epaper.jpg at tmp_path, since init_display deletes it.
-
-    Run on a board, these tests would otherwise remove the live mirror frame.
-    """
-    monkeypatch.setattr(chromecast, "EPAPER_STATIC_JPG", str(tmp_path / "epaper.jpg"))
-
-
-def _stub_probe(monkeypatch, attempt, *, splash=False, manager=None):
-    probed_manager = manager if manager is not None else MagicMock()
-    monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
-    monkeypatch.setattr(
-        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
-    )
-    monkeypatch.setattr(
-        display_boot, "attempt_display_init", lambda *_a, **_k: (probed_manager, attempt)
-    )
-    hi = MagicMock()
-    hi.read_display_status.return_value = None
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.read_display_status",
-        hi.read_display_status,
-    )
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status",
-        hi.write_display_status,
-    )
-    if splash:
-        monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *_a, **_k: None)
-        monkeypatch.setattr(display_boot, "SplashScreen", MagicMock())
-        monkeypatch.setattr(display_boot, "t", lambda key: key)
-    return hi
-
-
-def test_init_display_logs_overlay_failure_as_error(monkeypatch, tmp_path):
-    log_path = tmp_path / "events.jsonl"
-    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
+@pytest.fixture
+def event_log_path(monkeypatch, tmp_path):
+    """Send this test's display events to a file under tmp_path."""
+    path = tmp_path / "events.jsonl"
+    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(path))
     monkeypatch.setattr(event_log, "_loggers", {})
+    return path
+
+
+def _boot(attempts):
+    """Run init_display on ``attempts``, logging to the real event log."""
+    collaborators, record = fake_boot(attempts, log_event=display_boot.log_display_event)
+    manager, splash = display_boot.init_display(collaborators=collaborators)
+    return manager, splash, record
+
+
+def test_init_display_logs_overlay_failure_as_error(event_log_path):
     err = (
         "Failed to initialize display: e-paper SPI is spi-gpio; "
         "overlay not loaded (no spi-gpio SPI master)"
     )
     dead_panel = MagicMock(name="dead_panel_manager")
-    hi = _stub_probe(
-        monkeypatch,
-        DisplayAttempt(ok=False, busy_timeout=False, error=err),
-        manager=dead_panel,
-    )
 
-    manager, splash = display_boot.init_display()
+    manager, splash, record = _boot(
+        [(dead_panel, DisplayAttempt(ok=False, busy_timeout=False, error=err))]
+    )
 
     # The board runs headless on the Manager whose panel failed; returning None
     # sent board_app into a display retry that raised and ended startup.
     assert manager is dead_panel
     assert splash is None
-    assert hi.write_display_status.call_args.kwargs["initialized"] is False
-    events = event_log.read_events(path=log_path)
+    assert record.centaur_builds == [ds.CONTROLLER_UC8151D]
+    assert record.status_writes == [
+        {
+            "initialized": False,
+            "error": err,
+            "busy_timeout": False,
+            "controller": None,
+            "panel": panel_models.PANEL_AUTO,
+        }
+    ]
+    events = event_log.read_events(path=event_log_path)
     assert len(events) == 1
     assert events[0]["category"] == "display"
     assert events[0]["level"] == "error"
@@ -86,86 +74,70 @@ def test_init_display_logs_overlay_failure_as_error(monkeypatch, tmp_path):
     assert "UC8151D" in events[0]["message"]
 
 
-def test_init_display_logs_detected_v2_panel(monkeypatch, tmp_path):
-    log_path = tmp_path / "events.jsonl"
-    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
-    monkeypatch.setattr(event_log, "_loggers", {})
-    _stub_probe(monkeypatch, DisplayAttempt(ok=True), splash=True)
+def test_init_display_logs_detected_v2_panel(event_log_path):
+    live_panel = MagicMock(name="live_panel_manager")
 
-    display_boot.init_display()
+    manager, splash, record = _boot([(live_panel, DisplayAttempt(ok=True))])
 
-    events = event_log.read_events(path=log_path)
+    assert manager is live_panel
+    assert splash is not None
+    assert record.splash_managers == [live_panel]
+    assert record.status_writes == [
+        {
+            "initialized": True,
+            "busy_timeout": False,
+            "controller": ds.CONTROLLER_UC8151D,
+            "panel": panel_models.PANEL_AUTO,
+        }
+    ]
+    events = event_log.read_events(path=event_log_path)
     assert len(events) == 1
     assert events[0]["category"] == "display"
     assert events[0]["level"] == "info"
     assert events[0]["message"] == "E-paper panel detected: UC8151D (V2)"
 
 
-def test_init_display_logs_detected_v1_after_busy_timeout(monkeypatch, tmp_path):
-    log_path = tmp_path / "events.jsonl"
-    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
-    monkeypatch.setattr(event_log, "_loggers", {})
-    results = [
-        (MagicMock(), DisplayAttempt(ok=False, busy_timeout=True, error="busy timeout")),
-        (MagicMock(), DisplayAttempt(ok=True)),
+def test_init_display_logs_detected_v1_after_busy_timeout(event_log_path):
+    v1_panel = MagicMock(name="v1_panel_manager")
+
+    manager, _splash, record = _boot(
+        [(MagicMock(name="uc8151d_manager"), BUSY_TIMEOUT), (v1_panel, DisplayAttempt(ok=True))]
+    )
+
+    assert manager is v1_panel
+    assert record.centaur_builds == [ds.CONTROLLER_UC8151D, ds.CONTROLLER_SSD1680]
+    assert record.splash_managers == [v1_panel]
+    assert record.status_writes == [
+        {
+            "initialized": True,
+            "busy_timeout": True,
+            "controller": ds.CONTROLLER_SSD1680,
+            "panel": panel_models.PANEL_AUTO,
+        }
     ]
-
-    def fake_attempt(*_a, **_k):
-        return results.pop(0)
-
-    monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
-    monkeypatch.setattr(
-        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
-    )
-    monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
-    monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
-    )
-    monkeypatch.setattr(display_boot, "wait_for_display_promise", lambda *_a, **_k: None)
-    monkeypatch.setattr(display_boot, "SplashScreen", MagicMock())
-    monkeypatch.setattr(display_boot, "t", lambda key: key)
-
-    display_boot.init_display()
-
-    events = event_log.read_events(path=log_path)
+    events = event_log.read_events(path=event_log_path)
     assert len(events) == 1
     assert events[0]["message"] == "E-paper panel detected: SSD1680 (V1)"
     assert events[0]["level"] == "info"
 
 
-def test_init_display_logs_no_panel_when_both_controllers_time_out(monkeypatch, tmp_path):
-    log_path = tmp_path / "events.jsonl"
-    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(log_path))
-    monkeypatch.setattr(event_log, "_loggers", {})
+def test_init_display_logs_no_panel_when_both_controllers_time_out(event_log_path):
     primary_manager = MagicMock(name="primary_manager")
-    results = [
-        (primary_manager, DisplayAttempt(ok=False, busy_timeout=True, error="busy timeout")),
-        (MagicMock(), DisplayAttempt(ok=False, busy_timeout=True, error="ssd1680 busy")),
-    ]
 
-    def fake_attempt(*_a, **_k):
-        return results.pop(0)
-
-    monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
-    monkeypatch.setattr(
-        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
+    manager, splash, record = _boot(
+        [
+            (primary_manager, BUSY_TIMEOUT),
+            (MagicMock(), DisplayAttempt(ok=False, busy_timeout=True, error="ssd1680 busy")),
+        ]
     )
-    monkeypatch.setattr(display_boot, "attempt_display_init", fake_attempt)
-    monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
-    )
-
-    manager, splash = display_boot.init_display()
 
     # Neither controller answered: the headless Manager is the primary probe's,
     # the same one a failed fallback leaves in place.
     assert manager is primary_manager
     assert splash is None
-    events = event_log.read_events(path=log_path)
+    assert record.splash_managers == []
+    assert [write["initialized"] for write in record.status_writes] == [False]
+    events = event_log.read_events(path=event_log_path)
     assert len(events) == 1
     assert events[0]["level"] == "warning"
     assert events[0]["message"].startswith("No e-paper panel detected")

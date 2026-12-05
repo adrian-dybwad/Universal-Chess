@@ -16,17 +16,16 @@ How a regression manifests:
     so the override is still wired into boot or into the live tuning path.
 """
 
+import dataclasses
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from universalchess.app import display_boot
 from universalchess.board import display_selection as ds
-from universalchess.board import hardware_info
 from universalchess.epaper.framework.waveshare import epd2in9_ssd1680, epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare import panel_models as panels
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
-from universalchess.services import chromecast
 
 PARTIAL_BUFFER = [0x00] * (128 * 296 // 8)
 STORED_ON = "True"
@@ -98,31 +97,34 @@ class _DriverBuilt(Exception):
         self.epd = epd
 
 
-def _driver_built_at_boot(monkeypatch, controller):
+def _driver_built_at_boot(controller):
     """Run ``init_display`` up to the first panel init and return that driver.
 
     The previous boot's status names ``controller``, so Automatic probes it
     first. An explicit panel does not read the status.
     """
-    monkeypatch.setattr(chromecast, "discard_epaper_jpg", lambda: None)
-    monkeypatch.setattr(
-        hardware_info,
-        "read_display_status",
-        lambda: {"initialized": True, "active_controller": controller, "panel": panels.PANEL_AUTO},
-    )
 
     def stop_at_init(epd, **_kwargs):
         raise _DriverBuilt(epd)
 
-    monkeypatch.setattr(display_boot, "attempt_display_init", stop_at_init)
+    collaborators = dataclasses.replace(
+        display_boot.DisplayBootCollaborators.production(),
+        read_display_status=lambda: {
+            "initialized": True,
+            "active_controller": controller,
+            "panel": panels.PANEL_AUTO,
+        },
+        attempt_init=stop_at_init,
+        discard_mirror_frame=lambda: None,
+    )
     with pytest.raises(_DriverBuilt) as built:
-        display_boot.init_display()
+        display_boot.init_display(collaborators=collaborators)
     return built.value.epd
 
 
 @pytest.mark.parametrize("panel, controller, waveform", SWITCHED_PANELS)
 def test_boot_drives_the_waveform_voltages_with_the_stored_key_on(
-    stored, monkeypatch, panel, controller, waveform
+    stored, panel, controller, waveform
 ):
     """Boot reads the settings file, so it is where a leftover key would act.
 
@@ -131,10 +133,10 @@ def test_boot_drives_the_waveform_voltages_with_the_stored_key_on(
     raised 0x82 on V2, and the lists differ.
     """
     stored.update(panel=panel, waveform_profile=waveform)
-    absent = _register_writes(_driver_built_at_boot(monkeypatch, controller))
+    absent = _register_writes(_driver_built_at_boot(controller))
 
     stored["high_contrast"] = STORED_ON
-    left_on = _register_writes(_driver_built_at_boot(monkeypatch, controller))
+    left_on = _register_writes(_driver_built_at_boot(controller))
 
     assert left_on == absent
 

@@ -37,7 +37,8 @@ from universalchess.board.display_selection import DisplayAttempt
 from universalchess.epaper.framework.manager import Manager
 from universalchess.epaper.framework.waveshare.panel_models import PanelDriver
 from universalchess.epaper.framework.widget import Widget
-from universalchess.services import chromecast, event_log
+from universalchess.services import chromecast
+from universalchess.tests.display_boot_fixture import fake_boot
 
 PANEL_WIDTH = 128
 PANEL_HEIGHT = 296
@@ -252,29 +253,6 @@ def test_a_dead_panels_manager_mirrors_nothing_once_it_is_shutting_down():
     assert recorder.frames == []
 
 
-def _probe_finds_no_panel(monkeypatch, tmp_path):
-    """Make init_display's controller probe fail without touching hardware."""
-    monkeypatch.setenv("UC_EVENT_LOG_PATH", str(tmp_path / "events.jsonl"))
-    monkeypatch.setattr(event_log, "_loggers", {})
-    monkeypatch.setattr(display_boot, "read_waveform_profile_key", lambda: "")
-    monkeypatch.setattr(display_boot, "read_flag", lambda *_a, **_k: False)
-    monkeypatch.setattr(
-        display_boot, "build_epd", lambda *_a, **_k: (MagicMock(), MagicMock(key="x"))
-    )
-    monkeypatch.setattr(
-        display_boot,
-        "attempt_display_init",
-        lambda *_a, **_k: (
-            MagicMock(),
-            DisplayAttempt(ok=False, busy_timeout=False, error="no panel"),
-        ),
-    )
-    monkeypatch.setattr("universalchess.board.hardware_info.read_display_status", lambda: None)
-    monkeypatch.setattr(
-        "universalchess.board.hardware_info.write_display_status", lambda **_k: None
-    )
-
-
 @pytest.mark.parametrize("left_by_previous_boot", [True, False])
 def test_boot_discards_the_previous_boots_mirror_frame(
     monkeypatch, tmp_path, left_by_previous_boot
@@ -292,9 +270,12 @@ def test_boot_discards_the_previous_boots_mirror_frame(
     if left_by_previous_boot:
         snapshot.write_bytes(b"\xff\xd8previous boot\xff\xd9")
     monkeypatch.setattr(chromecast, "EPAPER_STATIC_JPG", str(snapshot))
-    _probe_finds_no_panel(monkeypatch, tmp_path)
+    collaborators, _record = fake_boot(
+        [(MagicMock(), DisplayAttempt(ok=False, busy_timeout=False, error="no panel"))],
+        discard_mirror_frame=chromecast.discard_epaper_jpg,
+    )
 
-    _manager, splash = display_boot.init_display()
+    _manager, splash = display_boot.init_display(collaborators=collaborators)
 
     assert splash is None
     assert not snapshot.exists()
