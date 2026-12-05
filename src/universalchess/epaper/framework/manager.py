@@ -14,24 +14,10 @@ from .refresh_policy import RefreshAction, decide_refresh_action
 from .scheduler import Scheduler
 from .waveshare import epdconfig
 from .waveshare.epd2in9d import EPD
-from .widget import Widget
+from .widget import Widget, stop_widgets
 
 log = logging.getLogger(__name__)
 # log.setLevel(logging.INFO)
-
-
-def _stop_widgets(widgets: list[Widget], during: str) -> None:
-    """Stop each widget, logging a failure with its traceback and going on to the next.
-
-    A widget's stop runs that widget's own cleanup, so one failure must not
-    leave the widgets after it with their background threads still running.
-    """
-    for widget in widgets:
-        try:
-            widget.stop()
-        except Exception:
-            # Callback boundary: the failure belongs to the widget, not the teardown.
-            log.exception("Stopping %s during %s failed", widget.__class__.__name__, during)
 
 
 class Manager:
@@ -407,7 +393,7 @@ class Manager:
 
         """
         if widget in self._widgets:
-            _stop_widgets([widget], "remove")
+            stop_widgets([widget], "remove")
 
             self._widgets.remove(widget)
 
@@ -456,7 +442,7 @@ class Manager:
         self._scheduler.clear_pending()
 
         # Stop all existing widgets before clearing to prevent background threads from continuing
-        _stop_widgets(self._widgets + self._parked_modals, "clear")
+        stop_widgets(self._widgets + self._parked_modals, "clear")
 
         self._widgets.clear()
         self._parked_modals.clear()
@@ -825,7 +811,7 @@ class Manager:
 
         self._shutting_down = True
 
-        _stop_widgets(self._widgets + self._parked_modals, "shutdown")
+        stop_widgets(self._widgets + self._parked_modals, "shutdown")
         self._parked_modals.clear()
 
         self._scheduler.stop()
@@ -857,7 +843,7 @@ class Manager:
         """
         self._shutting_down = True
 
-        _stop_widgets(self._widgets + self._parked_modals, "handoff")
+        stop_widgets(self._widgets + self._parked_modals, "handoff")
         self._parked_modals.clear()
 
         self._scheduler.stop()

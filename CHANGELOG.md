@@ -3678,6 +3678,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     changed, at shutdown, or at the original-Centaur handoff was a debug line,
     so a widget left with its thread running could not be traced. It is logged
     with its traceback, and the remaining widgets are still stopped.
+  - The status bar stopped its own clock and icons the same way, but the
+    install, update and Chromecast icons each caught a failure to unsubscribe
+    themselves as a debug line first, and the status bar logged any other
+    child's failure as another. The icons let the failure reach the status
+    bar, which logs it with its traceback and still stops the children after
+    it.
+  - A defect subscribing the install or update icon to its service was a
+    one-line warning naming the error but not where it was raised. It is
+    logged with its traceback; the icon stays hidden, and the screen is still
+    drawn, because the status bar is rebuilt on every screen change.
   - A panel that failed to sleep at shutdown was one error line, and a panel
     that failed to settle before the handoff was a debug line. Both are logged
     with their traceback, and the handoff still frees the panel's SPI and GPIO

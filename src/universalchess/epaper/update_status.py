@@ -84,8 +84,10 @@ class UpdateStatusWidget(Widget):
             log.debug(
                 f"[UpdateStatusWidget] Registered: update={self._has_update}, pending={self._has_pending}"
             )
-        except Exception as e:
-            log.warning(f"[UpdateStatusWidget] Could not register with update service: {e}")
+        except Exception:
+            # Status bar boundary: it is rebuilt on every screen change, so a defect
+            # here must leave the icon hidden rather than stop the screen drawing.
+            log.exception("[UpdateStatusWidget] Could not register with update service")
 
     def _on_update_event(self, event, message: str) -> None:
         """Handle update service events."""
@@ -118,10 +120,8 @@ class UpdateStatusWidget(Widget):
 
     def stop(self) -> None:
         """Unregister from update service."""
-        try:
+        if self._update_service:
             self._update_service.remove_listener(self._on_update_event)
-        except Exception as e:
-            log.debug("Update-status widget failed to unregister listener: %s", e)
 
     def _draw_download_icon(self, draw: ImageDraw.Draw):
         """Draw a download arrow icon."""

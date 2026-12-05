@@ -71,8 +71,10 @@ class InstallStatusWidget(Widget):
             self._engine_manager.add_progress_listener(self._on_progress)
             self._adopt_running_install()
             log.debug("[InstallStatusWidget] Registered with engine manager")
-        except Exception as e:
-            log.warning(f"[InstallStatusWidget] Could not register with engine manager: {e}")
+        except Exception:
+            # Status bar boundary: it is rebuilt on every screen change, so a defect
+            # here must leave the icon hidden rather than stop the screen drawing.
+            log.exception("[InstallStatusWidget] Could not register with engine manager")
 
     def _adopt_running_install(self) -> None:
         """Show the icon if an install is already in flight when this widget is built.
@@ -127,10 +129,7 @@ class InstallStatusWidget(Widget):
     def stop(self) -> None:
         """Unregister from engine manager."""
         if self._engine_manager:
-            try:
-                self._engine_manager.remove_progress_listener(self._on_progress)
-            except Exception as e:
-                log.debug(f"[InstallStatusWidget] Error removing listener: {e}")
+            self._engine_manager.remove_progress_listener(self._on_progress)
 
     def render(self, sprite: Image.Image) -> None:
         """Render the install status icon."""

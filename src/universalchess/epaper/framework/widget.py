@@ -461,3 +461,17 @@ class Widget:
         of all widgets before the display is shut down.
         """
         log.debug(f"Widget.stop(): {self.__class__.__name__} id={id(self)} stop() called")
+
+
+def stop_widgets(widgets: list[Widget], during: str) -> None:
+    """Stop each widget, logging a failure with its traceback and going on to the next.
+
+    A widget's stop runs that widget's own cleanup, so one failure must not
+    leave the widgets after it with their background threads still running.
+    """
+    for widget in widgets:
+        try:
+            widget.stop()
+        except Exception:
+            # Callback boundary: the failure belongs to the widget, not the teardown.
+            log.exception("Stopping %s during %s failed", widget.__class__.__name__, during)

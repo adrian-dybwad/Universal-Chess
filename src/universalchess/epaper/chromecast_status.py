@@ -9,15 +9,6 @@ Displays the Chromecast streaming status in the status bar:
 
 from PIL import Image, ImageDraw
 
-from .framework.widget import Widget
-
-try:
-    from universalchess.board.logging import log
-except ImportError:
-    import logging
-
-    log = logging.getLogger(__name__)
-
 from universalchess.state import get_chromecast as get_chromecast_state
 from universalchess.state.chromecast import (
     STATE_CONNECTING,
@@ -25,6 +16,8 @@ from universalchess.state.chromecast import (
     STATE_RECONNECTING,
     STATE_STREAMING,
 )
+
+from .framework.widget import Widget
 
 
 class ChromecastStatusWidget(Widget):
@@ -56,10 +49,7 @@ class ChromecastStatusWidget(Widget):
         Note: This does NOT stop the service itself, just removes this
         widget as an observer.
         """
-        try:
-            self._state.remove_observer(self._on_state_changed)
-        except Exception as e:
-            log.debug(f"[ChromecastStatusWidget] Error removing observer: {e}")
+        self._state.remove_observer(self._on_state_changed)
 
     def _draw_cast_icon(self, draw: ImageDraw.Draw, filled: bool = True) -> None:
         """Draw a Chromecast-style cast icon onto sprite.

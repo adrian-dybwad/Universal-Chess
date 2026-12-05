@@ -9,7 +9,7 @@ from .battery import BatteryWidget
 from .bluetooth_status import BluetoothStatusWidget
 from .chromecast_status import ChromecastStatusWidget
 from .clock import ClockWidget
-from .framework.widget import Widget
+from .framework.widget import Widget, stop_widgets
 from .install_status import InstallStatusWidget
 from .update_status import UpdateStatusWidget
 from .wifi_status import WiFiStatusWidget
@@ -20,13 +20,6 @@ if TYPE_CHECKING:
 
 # Status bar height constant
 STATUS_BAR_HEIGHT = 16
-
-try:
-    from universalchess.board.logging import log
-except ImportError:
-    import logging
-
-    log = logging.getLogger(__name__)
 
 
 class StatusBarWidget(Widget):
@@ -173,11 +166,7 @@ class StatusBarWidget(Widget):
 
     def stop(self) -> None:
         """Stop all child widgets and perform cleanup."""
-        for widget in self._child_widgets:
-            try:
-                widget.stop()
-            except Exception as e:
-                log.debug(f"Error stopping {widget.__class__.__name__}: {e}")
+        stop_widgets(self._child_widgets, "status bar stop")
 
     def render(self, sprite: Image.Image) -> None:
         """Render status bar with all visible child widgets.
