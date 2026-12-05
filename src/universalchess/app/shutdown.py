@@ -63,6 +63,25 @@ def run_teardown(steps: Sequence[Step]) -> list[str]:
     return failed
 
 
+def _signal_power_off(action: str, signal: Callable[[], None]) -> bool:
+    """Run one piece of power-off feedback and return whether it reached the board.
+
+    A failed serial port is a warning. Any other failure is logged with its
+    traceback and not raised, because the sleep command that follows the feedback
+    is what keeps the battery from draining while the Pi is off.
+    """
+    try:
+        signal()
+    except OSError as error:
+        log.warning("[Cleanup] %s failed: %s", action, error)
+        return False
+    except Exception:
+        # Teardown boundary: the controller must still be told to sleep.
+        log.exception("[Cleanup] %s failed", action)
+        return False
+    return True
+
+
 def quiesce_controller(board: Any, sleep: Callable[[float], None] = time.sleep) -> bool:
     """Signal power-off on the board itself, then put the controller to sleep.
 
@@ -76,28 +95,28 @@ def quiesce_controller(board: Any, sleep: Callable[[float], None] = time.sleep) 
     """
     from universalchess.utils.led import LED_INTENSITY_DEFAULT, LED_SPEED_NORMAL
 
-    try:
-        board.beep(board.SOUND_POWER_OFF)
-    except Exception as e:
-        log.debug(f"[Cleanup] Failed to play power off beep: {e}")
+    _signal_power_off("Power-off beep", lambda: board.beep(board.SOUND_POWER_OFF))
 
     for square in LED_CASCADE_SQUARES:
-        try:
-            board.led(
+        lit = _signal_power_off(
+            "LED cascade",
+            functools.partial(
+                board.led,
                 square,
                 intensity=LED_INTENSITY_DEFAULT,
                 speed=LED_SPEED_NORMAL,
                 repeat=1,
-            )
-            sleep(_LED_CASCADE_PAUSE_SECONDS)
-        except Exception as e:
-            log.error(f"[Cleanup] LED pattern failed: {e}")
+            ),
+        )
+        if not lit:
             break
+        sleep(_LED_CASCADE_PAUSE_SECONDS)
 
     try:
         acknowledged = board.sleep_controller()
-    except Exception as e:
-        log.error(f"[Cleanup] Error sending sleep command: {e}")
+    except Exception:
+        # Teardown boundary: the display and the serial port are released after this.
+        log.exception("[Cleanup] Error sending sleep command")
         return False
 
     if acknowledged:

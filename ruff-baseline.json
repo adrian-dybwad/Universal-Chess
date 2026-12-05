@@ -24,7 +24,7 @@
   "src/universalchess/app/modals.py": {"ANN401": 4, "FBT001": 1, "FBT002": 1, "SIM110": 1},
   "src/universalchess/app/pending_work.py": {"ANN401": 4, "D401": 1},
   "src/universalchess/app/session.py": {"ANN401": 2, "D205": 1},
-  "src/universalchess/app/shutdown.py": {"ANN003": 1, "ANN401": 2, "BLE001": 3, "D401": 1, "G004": 7, "G201": 1, "PLC0415": 1, "TRY400": 2},
+  "src/universalchess/app/shutdown.py": {"ANN003": 1, "ANN401": 2, "D401": 1, "G004": 4, "G201": 1, "PLC0415": 1},
   "src/universalchess/app/startup_splash.py": {"PLW0603": 1},
   "src/universalchess/assistants/__init__.py": {"D104": 1, "RUF022": 1},
   "src/universalchess/assistants/base.py": {"ANN204": 1, "D100": 1},

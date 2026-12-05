@@ -3354,6 +3354,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     logged with their traceback, and the countdown still completes.
   - A sleep command that raised at shutdown was one error line. It is logged
     with its traceback, and the board is still reported as not slept.
+  - The application's own power-down did the same with the sleep command,
+    logged a failing power-off beep at debug, and logged a failing LED cascade
+    as an error without its traceback. A failed serial port during the beep or
+    cascade is now a warning, any other failure is logged with its traceback,
+    and the controller is still told to sleep.
 
 - **A defect in the game screen's menus, callbacks, and teardown was logged
   without its cause**: the game display caught every exception around them and
