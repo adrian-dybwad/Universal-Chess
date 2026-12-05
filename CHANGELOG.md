@@ -3690,6 +3690,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   looked like the user's choice. A missing or non-numeric value still resolves
   to the default in the settings layer; any other failure now raises.
 
+- **A sound setting that was not saved was reported as saved**: the sound
+  settings ignored whether the write reached the disk, so a refused save
+  returned success. It now returns failure, and the settings layer logs why.
+  Every read and save also caught every exception, which a missing or corrupt
+  file never reaches because the settings layer answers it; a defect read as
+  "sound on" and now raises. An unused toggle function that reported the new
+  value even when its save failed is removed.
+
 - **The Millennium simulator logged ordinary Bluetooth conditions as errors and
   hid its defects**: the developer simulator logged a missing or slow
   `btmgmt`, a setting BlueZ refused, a service it could not advertise and a

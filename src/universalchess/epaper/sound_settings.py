@@ -71,20 +71,16 @@ def get_sound_setting(key: str) -> bool:
         log.warning(f"[SoundSettings] Settings module is None, using default for {key}: {default}")
         return default == "on"
 
-    try:
-        value = Settings.read(section, option, default)
-        # Handle case-insensitive comparison
-        result = str(value).lower() == "on"
-        log.info(
-            f"[SoundSettings] get_sound_setting({key}): [{section}][{option}]='{value}' -> {result}"
-        )
-        return result
-    except Exception as e:
-        log.error(f"[SoundSettings] Error reading {key}: {e}, using default={default}")
-        return default == "on"
+    value = Settings.read(section, option, default)
+    # Handle case-insensitive comparison
+    result = str(value).lower() == "on"
+    log.info(
+        f"[SoundSettings] get_sound_setting({key}): [{section}][{option}]='{value}' -> {result}"
+    )
+    return result
 
 
-def set_sound_setting(key: str, enabled: bool) -> bool:
+def set_sound_setting(key: str, *, enabled: bool) -> bool:
     """Set a specific sound setting.
 
     Args:
@@ -92,7 +88,7 @@ def set_sound_setting(key: str, enabled: bool) -> bool:
         enabled: True to enable, False to disable
 
     Returns:
-        True if setting was saved successfully, False otherwise
+        True if the setting reached the disk; a failed write is logged by Settings.
 
     """
     if key not in SOUND_SETTINGS:
@@ -106,50 +102,28 @@ def set_sound_setting(key: str, enabled: bool) -> bool:
         log.warning("[SoundSettings] Settings module not available, cannot save")
         return False
 
-    try:
-        Settings.write(section, option, value)
-        log.info(f"[SoundSettings] {key} = {value}")
-        return True
-    except Exception as e:
-        log.error(f"[SoundSettings] Failed to save {key}: {e}")
+    if not Settings.write(section, option, value):
         return False
-
-
-def toggle_sound_setting(key: str) -> bool:
-    """Toggle a sound setting and return the new value.
-
-    Args:
-        key: Setting key from SOUND_SETTINGS
-
-    Returns:
-        New value of the setting (True if now enabled)
-
-    """
-    current = get_sound_setting(key)
-    new_value = not current
-    set_sound_setting(key, new_value)
-    return new_value
+    log.info(f"[SoundSettings] {key} = {value}")
+    return True
 
 
 def is_sound_enabled() -> bool:
     """Check if master sound is enabled.
 
     Returns:
-        True if sound is enabled globally (defaults to True on error)
+        True if sound is enabled globally. A missing setting is the default
+        ("on"); the settings layer resolves it.
 
     """
-    try:
-        return get_sound_setting("enabled")
-    except Exception as e:
-        log.warning(f"[SoundSettings] Error checking master enable: {e}, defaulting to True")
-        return True
+    return get_sound_setting("enabled")
 
 
 def should_beep_for(event_type: str) -> bool:
     """Check if a beep should play for a given event type.
 
-    Checks both the master enable and the specific event setting.
-    Defaults to True (allow beep) if there are any errors reading settings.
+    Checks both the master enable and the specific event setting. A missing
+    setting is its default; any exception reading one is a defect and raises.
 
     Args:
         event_type: One of 'key_press', 'error', 'game_event', 'piece_event'
@@ -158,22 +132,13 @@ def should_beep_for(event_type: str) -> bool:
         True if beep should play, False otherwise
 
     """
-    try:
-        # Master enable must be on
-        master_enabled = is_sound_enabled()
-        if not master_enabled:
-            log.info(f"[SoundSettings] should_beep_for({event_type}): BLOCKED - master disabled")
-            return False
+    if not is_sound_enabled():
+        log.info(f"[SoundSettings] should_beep_for({event_type}): BLOCKED - master disabled")
+        return False
 
-        # Check specific event setting
-        event_enabled = get_sound_setting(event_type)
-        if event_enabled:
-            log.debug(f"[SoundSettings] should_beep_for({event_type}): ALLOWED")
-        else:
-            log.info(f"[SoundSettings] should_beep_for({event_type}): BLOCKED - event disabled")
-        return event_enabled
-    except Exception as e:
-        log.warning(
-            f"[SoundSettings] Error in should_beep_for({event_type}): {e}, defaulting to True"
-        )
-        return True
+    event_enabled = get_sound_setting(event_type)
+    if event_enabled:
+        log.debug(f"[SoundSettings] should_beep_for({event_type}): ALLOWED")
+    else:
+        log.info(f"[SoundSettings] should_beep_for({event_type}): BLOCKED - event disabled")
+    return event_enabled

@@ -107,7 +107,7 @@
   "src/universalchess/epaper/passkey_widget.py": {"ANN001": 1, "ANN204": 1, "D107": 1},
   "src/universalchess/epaper/reset_display.py": {"ANN201": 1, "BLE001": 1, "D205": 1, "EXE001": 1, "PTH100": 1, "PTH120": 1, "T201": 7},
   "src/universalchess/epaper/setup_status.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "FBT001": 2, "FBT002": 2, "PLR0913": 1},
-  "src/universalchess/epaper/sound_settings.py": {"BLE001": 4, "FBT001": 1, "G004": 12, "TRY300": 3, "TRY400": 2},
+  "src/universalchess/epaper/sound_settings.py": {"G004": 8},
   "src/universalchess/epaper/splash_screen.py": {"ANN001": 3, "ANN201": 1, "ANN202": 1, "ANN204": 1, "ARG002": 1, "BLE001": 3, "FBT001": 6, "FBT002": 6, "G004": 4, "PLC0415": 3, "PLR0913": 1, "PLW0603": 1, "SLF001": 1, "TRY300": 2},
   "src/universalchess/epaper/status_bar.py": {"ANN001": 3, "ANN201": 1, "ANN202": 1, "ANN204": 1, "BLE001": 1, "FBT001": 3, "FBT002": 3, "G004": 1, "PTH110": 1},
   "src/universalchess/epaper/text.py": {"ANN001": 4, "ANN201": 1, "ANN202": 3, "ANN204": 1, "D301": 2, "D401": 1, "E501": 1, "FBT001": 7, "FBT002": 3, "N803": 2, "PLR0913": 1, "PLR2004": 1, "SIM108": 2},

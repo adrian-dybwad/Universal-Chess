@@ -4609,7 +4609,7 @@ def _build_sound_context():
 
     def sound_set(key, value):
         store_key = _SOUND_BIND_TO_STORE_KEY[key]
-        sound_settings.set_sound_setting(store_key, bool(value))
+        sound_settings.set_sound_setting(store_key, enabled=bool(value))
         if store_key == "enabled" and value:
             board.beep(board.SOUND_GENERAL)
 
