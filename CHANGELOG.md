@@ -3475,6 +3475,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   an error logged each time. A pairing attempt whose tools fail now logs one
   warning and is retried after 5 seconds.
 
+- **Relay mode ended its session on a callback defect and leaked a refused
+  socket**: in `--relay` mode, a defect forwarding the shadow target's data
+  ended the relay session after one line, and a connection the shadow target
+  refused left its socket open. Now a callback defect is logged with its
+  traceback and later data is still relayed, and a refused socket is closed.
+  - A shadow-target link that fails while reading or sending is logged as a
+    warning, where it was an error; a defect sending raises, where it was
+    reported as a dropped link.
+  - A failed connection or scan is logged once, where it also logged a bare
+    traceback as a second error.
+  - A defect in the disconnect callback is logged with its traceback, where
+    it escaped the receiver thread and missed the log.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one

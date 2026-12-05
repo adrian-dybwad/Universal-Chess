@@ -74,7 +74,7 @@ class RelayManager:
         """Check if connected to shadow target."""
         return self._connected
 
-    def find_device(self) -> str:
+    def find_device(self) -> str | None:
         """Find the shadow target device by name.
 
         First checks known devices, then performs a discovery scan if not found.
@@ -82,30 +82,33 @@ class RelayManager:
         Returns:
             Device address if found, None otherwise
 
+        Raises:
+            OSError: If the discovery scan fails (PyBluez's BluetoothError is an OSError)
+
         """
-        log.info(f"[RelayManager] Looking for {self.target_name} device...")
+        log.info("[RelayManager] Looking for %s device...", self.target_name)
 
         # First, try to find in known devices using RfcommManager
         controller = RfcommManager()
         addr = controller.find_device_by_name(self.target_name)
         if addr:
-            log.info(f"[RelayManager] Found {self.target_name} in known devices: {addr}")
+            log.info("[RelayManager] Found %s in known devices: %s", self.target_name, addr)
             return addr
 
         # If not found in known devices, do a discovery scan
-        log.info(f"[RelayManager] Scanning for {self.target_name} device...")
+        log.info("[RelayManager] Scanning for %s device...", self.target_name)
         devices = bluetooth.discover_devices(duration=8, lookup_names=True, flush_cache=True)
 
         for addr, name in devices:
-            log.info(f"[RelayManager] Found device: {name} ({addr})")
+            log.info("[RelayManager] Found device: %s (%s)", name, addr)
             if name and self.target_name.upper() in name.upper():
-                log.info(f"[RelayManager] Found {self.target_name} at address: {addr}")
+                log.info("[RelayManager] Found %s at address: %s", self.target_name, addr)
                 return addr
 
-        log.warning(f"[RelayManager] {self.target_name} device not found in scan")
+        log.warning("[RelayManager] %s device not found in scan", self.target_name)
         return None
 
-    def find_service(self, device_addr: str) -> int:
+    def find_service(self, device_addr: str) -> int | None:
         """Find the RFCOMM service on the shadow target device.
 
         Args:
@@ -114,25 +117,29 @@ class RelayManager:
         Returns:
             RFCOMM port number if found, None otherwise
 
+        Raises:
+            OSError: If the service query fails
+
         """
-        log.info(f"[RelayManager] Discovering services on {device_addr}...")
+        log.info("[RelayManager] Discovering services on %s...", device_addr)
 
         services = bluetooth.find_service(address=device_addr)
 
         for service in services:
             log.info(
-                f"[RelayManager] Service: {service.get('name', 'Unknown')} - "
-                f"Protocol: {service.get('protocol', 'Unknown')} - "
-                f"Port: {service.get('port', 'Unknown')}"
+                "[RelayManager] Service: %s - Protocol: %s - Port: %s",
+                service.get("name", "Unknown"),
+                service.get("protocol", "Unknown"),
+                service.get("port", "Unknown"),
             )
 
             if service.get("protocol") == "RFCOMM":
                 port = service.get("port")
                 if port is not None:
-                    log.info(f"[RelayManager] Found RFCOMM service on port {port}")
+                    log.info("[RelayManager] Found RFCOMM service on port %s", port)
                     return port
 
-        log.warning(f"[RelayManager] No RFCOMM service found on {device_addr}")
+        log.warning("[RelayManager] No RFCOMM service found on %s", device_addr)
         return None
 
     def connect(self) -> bool:
@@ -148,49 +155,62 @@ class RelayManager:
         try:
             device_addr = self.find_device()
             if not device_addr:
-                log.error(f"[RelayManager] Could not find shadow target '{self.target_name}'")
+                log.error("[RelayManager] Could not find shadow target '%s'", self.target_name)
                 return False
 
             port = self.find_service(device_addr)
             if port is None:
-                log.info("[RelayManager] Trying common RFCOMM ports...")
-                for common_port in [1, 2, 3, 4, 5]:
-                    sock = None
-                    try:
-                        log.info(f"[RelayManager] Attempting connection on port {common_port}...")
-                        sock = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
-                        sock.connect((device_addr, common_port))
-                        self._socket = sock
-                        self._connected = True
-                        self._running = True
-                        log.info(f"[RelayManager] Connected to {device_addr} on port {common_port}")
-                        self._start_receiver()
-                        return True
-                    except Exception as e:
-                        log.debug(f"[RelayManager] Failed on port {common_port}: {e}")
-                        if sock is not None:
-                            with contextlib.suppress(OSError):
-                                sock.close()
-                log.error(f"[RelayManager] Could not connect to {device_addr} on any common port")
-                return False
+                return self._connect_on_common_port(device_addr)
 
-            log.info(f"[RelayManager] Connecting to {device_addr}:{port}...")
-            self._socket = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
-            self._socket.connect((device_addr, port))
-            self._connected = True
-            self._running = True
-            log.info("[RelayManager] Connected to shadow target successfully")
-            self._start_receiver()
+            self._connect_on(device_addr, port)
             return True
 
-        except Exception as e:
-            log.error(f"[RelayManager] Error connecting to shadow target: {e}")
-            import traceback
-
-            log.error(traceback.format_exc())
+        except OSError as e:
+            log.error(  # noqa: TRY400 - target out of range or refusing; the message names why
+                "[RelayManager] Error connecting to shadow target: %s", e
+            )
             return False
 
-    def _start_receiver(self):
+    def _connect_on_common_port(self, device_addr: str) -> bool:
+        """Connect on the first of the common RFCOMM ports that accepts.
+
+        Returns:
+            True if a port accepted, False if none did
+
+        """
+        log.info("[RelayManager] Trying common RFCOMM ports...")
+        for common_port in [1, 2, 3, 4, 5]:
+            log.info("[RelayManager] Attempting connection on port %s...", common_port)
+            try:
+                self._connect_on(device_addr, common_port)
+            except OSError as e:
+                log.debug("[RelayManager] Failed on port %s: %s", common_port, e)
+            else:
+                return True
+        log.error("[RelayManager] Could not connect to %s on any common port", device_addr)
+        return False
+
+    def _connect_on(self, device_addr: str, port: int) -> None:
+        """Connect to ``device_addr`` on ``port`` and start relaying its data.
+
+        Raises:
+            OSError: If the connection fails; the socket is closed first
+
+        """
+        sock = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
+        try:
+            sock.connect((device_addr, port))
+        except OSError:
+            with contextlib.suppress(OSError):
+                sock.close()
+            raise
+        self._socket = sock
+        self._connected = True
+        self._running = True
+        log.info("[RelayManager] Connected to %s on port %s", device_addr, port)
+        self._start_receiver()
+
+    def _start_receiver(self) -> None:
         """Start the receiver thread to handle data from shadow target."""
         if not self._receiver_started:
             self._receiver_thread = threading.Thread(
@@ -199,47 +219,53 @@ class RelayManager:
             self._receiver_thread.start()
             self._receiver_started = True
 
-    def _receiver_loop(self):
+    def _receiver_loop(self) -> None:
         """Receive data from shadow target and invoke callback."""
         log.info("[RelayManager] Starting receiver thread")
         try:
-            while self._running and self._connected:
-                try:
-                    if self._socket is None:
-                        time.sleep(0.1)
-                        continue
-
-                    data = self._socket.recv(1024)
-                    if len(data) > 0:
-                        data_bytes = bytes(data)
-                        hex_str = " ".join(f"{b:02x}" for b in data_bytes)
-                        log.info(f"[RelayManager] Shadow target -> : {hex_str}")
-
-                        # Invoke callback
-                        if self.on_data_from_target:
-                            self.on_data_from_target(data_bytes)
-                    else:
-                        # Empty read indicates disconnection
-                        log.info("[RelayManager] Shadow target disconnected (empty read)")
-                        self._connected = False
-                        break
-
-                except bluetooth.BluetoothError as e:
-                    if self._running:
-                        log.error(f"[RelayManager] Bluetooth error in receiver: {e}")
-                    self._connected = False
-                    break
-                except Exception as e:
-                    if self._running:
-                        log.error(f"[RelayManager] Error in receiver: {e}")
-                    break
-        except Exception as e:
-            log.error(f"[RelayManager] Receiver thread error: {e}")
+            self._receive_until_disconnected()
+        except Exception:
+            # Thread entry point: a defect would otherwise leave the thread unlogged.
+            log.exception("[RelayManager] Receiver thread error")
         finally:
             log.info("[RelayManager] Receiver thread stopped")
             self._connected = False
             if self.on_disconnected:
-                self.on_disconnected()
+                try:
+                    self.on_disconnected()
+                except Exception:
+                    # Callback boundary: the session has already ended.
+                    log.exception("[RelayManager] Error in on_disconnected callback")
+
+    def _receive_until_disconnected(self) -> None:
+        """Deliver each block from the shadow target until its link closes or fails."""
+        while self._running and self._connected:
+            if self._socket is None:
+                time.sleep(0.1)
+                continue
+
+            try:
+                data = self._socket.recv(1024)
+            except OSError as e:
+                # PyBluez's BluetoothError is an OSError.
+                if self._running:
+                    log.warning("[RelayManager] Shadow target link failed: %s", e)
+                self._connected = False
+                return
+
+            if len(data) == 0:
+                log.info("[RelayManager] Shadow target disconnected (empty read)")
+                self._connected = False
+                return
+
+            data_bytes = bytes(data)
+            log.info("[RelayManager] Shadow target -> : %s", data_bytes.hex(" "))
+            if self.on_data_from_target:
+                try:
+                    self.on_data_from_target(data_bytes)
+                except Exception:
+                    # Callback boundary: the next block is still delivered.
+                    log.exception("[RelayManager] Error in on_data_from_target callback")
 
     def send_to_target(self, data: bytes) -> bool:
         """Send data to the shadow target.
@@ -248,24 +274,23 @@ class RelayManager:
             data: Data bytes to send
 
         Returns:
-            True if sent successfully, False otherwise
+            True if sent successfully, False if not connected or the link failed
 
         """
         if not self._connected or self._socket is None:
             log.warning("[RelayManager] Cannot send - not connected to shadow target")
             return False
 
+        log.info("[RelayManager] -> Shadow target: %s", bytes(data).hex(" "))
         try:
-            hex_str = " ".join(f"{b:02x}" for b in data)
-            log.info(f"[RelayManager] -> Shadow target: {hex_str}")
             self._socket.send(data)
-            return True
-        except Exception as e:
-            log.error(f"[RelayManager] Error sending to shadow target: {e}")
+        except OSError as e:
+            log.warning("[RelayManager] Shadow target link failed while sending: %s", e)
             self._connected = False
             return False
+        return True
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the relay manager and close connection."""
         log.info("[RelayManager] Stopping...")
         self._running = False
@@ -274,8 +299,8 @@ class RelayManager:
         if self._socket:
             try:
                 self._socket.close()
-            except Exception as e:
-                log.debug(f"[RelayManager] Error closing socket: {e}")
+            except OSError as e:
+                log.debug("[RelayManager] Error closing socket: %s", e)
             self._socket = None
 
         log.info("[RelayManager] Stopped")
