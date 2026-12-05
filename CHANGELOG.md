@@ -3868,6 +3868,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   screens in Spanish and checks the substitutions still land, since a scan can
   see that a string is looked up but not that it is the right one.
 
+  Two of those strings were looked up under keys no bundle held, and a lookup
+  with nothing to find returns the key itself, so in every language the board
+  showed `update.downloading` while an update downloaded and
+  `bluetooth.connecting_device` while it connected a Bluetooth device. Both
+  are in all nine bundles, and a third test fails on any key the board code
+  looks up that the English bundle does not hold.
+
 - **The Positions menu was English in every language**: opening Positions
   built every category and packaged position row by title-casing the INI
   key (Pawn Endgames, Mate In 1 Back Rank), so a Spanish or Dutch board
