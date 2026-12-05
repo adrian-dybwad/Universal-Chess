@@ -229,10 +229,10 @@ class RecordingRegistry:
 def failing_player(monkeypatch):
     """An EnginePlayer left in ERROR by a failed load, plus its fake registry."""
     fake_registry = RecordingRegistry()
-    monkeypatch.setattr(engine_player_module, "get_engine_registry", lambda: fake_registry)
 
     player = EnginePlayer(
-        EnginePlayerConfig(name="Drawfish", color=chess.BLACK, engine_name="drawfish")
+        EnginePlayerConfig(name="Drawfish", color=chess.BLACK, engine_name="drawfish"),
+        engine_registry=fake_registry,
     )
     monkeypatch.setattr(player, "_resolve_engine_path", lambda: pathlib.Path(ENGINE_PATH))
     monkeypatch.setattr(player, "_resolve_uci_file_path", lambda: None)

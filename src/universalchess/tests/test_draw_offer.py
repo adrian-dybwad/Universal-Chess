@@ -19,10 +19,12 @@ from types import SimpleNamespace
 
 import chess
 import chess.engine
+import pytest
 
 from universalchess.managers.game.draw_offer import opponent_accepts_draw
 from universalchess.players import PlayerType
-from universalchess.players.engine import EnginePlayer
+from universalchess.players.engine import EnginePlayer, EnginePlayerConfig
+from universalchess.tests.engine_fixture import start_engine_player
 
 
 class _AnalyseHandle:
@@ -54,12 +56,14 @@ class _EmptyHandle:
         return {}
 
 
-def _engine(color, handle):
-    """Build an EnginePlayer wired with a colour and a fake handle."""
-    player = EnginePlayer()
-    player._color = color
-    player._engine_handle = handle
-    return player
+@pytest.fixture
+def engine_player(tmp_path):
+    """Start an EnginePlayer of the given colour on a fake handle."""
+
+    def start(color, handle) -> EnginePlayer:
+        return start_engine_player(handle, tmp_path, color=color)
+
+    return start
 
 
 def _cp(centipawns_white_pov):
@@ -98,7 +102,7 @@ def test_base_player_accepts_by_default():
 # ---------------------------------------------------------------------------
 
 
-def test_engine_declines_when_clearly_winning():
+def test_engine_declines_when_clearly_winning(engine_player):
     """A winning engine refuses the draw.
 
     Why: this is the reported bug - offering a draw while the engine is up ~+2
@@ -107,11 +111,11 @@ def test_engine_declines_when_clearly_winning():
     How the regression manifests: consider_draw_offer returns True and the
     losing human is handed a draw the engine should never accept.
     """
-    player = _engine(chess.WHITE, _AnalyseHandle(_cp(200)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_cp(200)))
     assert player.consider_draw_offer(chess.Board()) is False
 
 
-def test_engine_accepts_when_equal():
+def test_engine_accepts_when_equal(engine_player):
     """An engine in an equal position accepts the draw.
 
     Why: a roughly level position is a legitimate draw; the engine should agree.
@@ -119,11 +123,11 @@ def test_engine_accepts_when_equal():
     How the regression manifests: an equal-position offer is declined, so draws
     can never be agreed against the engine.
     """
-    player = _engine(chess.WHITE, _AnalyseHandle(_cp(0)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_cp(0)))
     assert player.consider_draw_offer(chess.Board()) is True
 
 
-def test_engine_accepts_when_losing():
+def test_engine_accepts_when_losing(engine_player):
     """A losing engine gladly accepts the draw.
 
     Why: when the engine is worse, a draw is a better-than-expected result.
@@ -131,11 +135,11 @@ def test_engine_accepts_when_losing():
     How the regression manifests: a losing engine declines, forcing play on in a
     position it should be happy to halve.
     """
-    player = _engine(chess.WHITE, _AnalyseHandle(_cp(-300)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_cp(-300)))
     assert player.consider_draw_offer(chess.Board()) is True
 
 
-def test_engine_accepts_exactly_at_threshold():
+def test_engine_accepts_exactly_at_threshold(engine_player):
     """At exactly +0.5 (the threshold), the engine still accepts.
 
     Why: pins the inclusive boundary (accept iff <= threshold); a tiny edge is
@@ -145,11 +149,11 @@ def test_engine_accepts_exactly_at_threshold():
     boundary and the engine declines a near-equal draw.
     """
     threshold = EnginePlayer.DRAW_OFFER_ACCEPT_MAX_CENTIPAWNS
-    player = _engine(chess.WHITE, _AnalyseHandle(_cp(threshold)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_cp(threshold)))
     assert player.consider_draw_offer(chess.Board()) is True
 
 
-def test_engine_declines_just_above_threshold():
+def test_engine_declines_just_above_threshold(engine_player):
     """One centipawn above the threshold, the engine declines.
 
     Why: confirms the boundary is exclusive on the decline side, complementing
@@ -159,11 +163,11 @@ def test_engine_declines_just_above_threshold():
     engine wrongly accepts a position past the cutoff (or vice-versa).
     """
     threshold = EnginePlayer.DRAW_OFFER_ACCEPT_MAX_CENTIPAWNS
-    player = _engine(chess.WHITE, _AnalyseHandle(_cp(threshold + 1)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_cp(threshold + 1)))
     assert player.consider_draw_offer(chess.Board()) is False
 
 
-def test_engine_evaluates_from_its_own_colour():
+def test_engine_evaluates_from_its_own_colour(engine_player):
     """A Black engine uses Black's perspective, not White's.
 
     Why: the score from analyse is White-relative; the engine must convert to
@@ -175,11 +179,11 @@ def test_engine_evaluates_from_its_own_colour():
     winning (or a losing Black engine refuses).
     """
     # White-relative -300 means Black is ahead by +3 from Black's perspective.
-    player = _engine(chess.BLACK, _AnalyseHandle(_cp(-300)))
+    player = engine_player(chess.BLACK, _AnalyseHandle(_cp(-300)))
     assert player.consider_draw_offer(chess.Board()) is False
 
 
-def test_engine_declines_when_it_has_forced_mate():
+def test_engine_declines_when_it_has_forced_mate(engine_player):
     """An engine with a mate in hand refuses the draw.
 
     Why: a forced mate is the strongest possible advantage; accepting a draw
@@ -188,11 +192,11 @@ def test_engine_declines_when_it_has_forced_mate():
     How the regression manifests: mate scores are mishandled and the engine
     accepts a draw while mating.
     """
-    player = _engine(chess.WHITE, _AnalyseHandle(_mate(3)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_mate(3)))
     assert player.consider_draw_offer(chess.Board()) is False
 
 
-def test_engine_accepts_when_being_mated():
+def test_engine_accepts_when_being_mated(engine_player):
     """An engine getting mated accepts the draw.
 
     Why: when the engine is the one being mated, a draw is a reprieve it should
@@ -201,7 +205,7 @@ def test_engine_accepts_when_being_mated():
     How the regression manifests: negative mate distance is treated like a
     winning mate and the engine declines a draw that saves it.
     """
-    player = _engine(chess.WHITE, _AnalyseHandle(_mate(-2)))
+    player = engine_player(chess.WHITE, _AnalyseHandle(_mate(-2)))
     assert player.consider_draw_offer(chess.Board()) is True
 
 
@@ -214,13 +218,11 @@ def test_engine_accepts_when_no_engine_handle():
     How the regression manifests: consider_draw_offer raises or returns False
     when the handle is missing, breaking offers made before the engine loads.
     """
-    player = EnginePlayer()
-    player._color = chess.WHITE
-    player._engine_handle = None
+    player = EnginePlayer(EnginePlayerConfig(color=chess.WHITE))
     assert player.consider_draw_offer(chess.Board()) is True
 
 
-def test_engine_accepts_when_analysis_raises():
+def test_engine_accepts_when_analysis_raises(engine_player):
     """An analysis failure falls back to accepting.
 
     Why: a transient engine error must not strand the game; accepting matches
@@ -229,11 +231,11 @@ def test_engine_accepts_when_analysis_raises():
     How the regression manifests: the exception propagates out of the menu
     handler, or a decline is fabricated with no evaluation behind it.
     """
-    player = _engine(chess.WHITE, _RaisingHandle())
+    player = engine_player(chess.WHITE, _RaisingHandle())
     assert player.consider_draw_offer(chess.Board()) is True
 
 
-def test_engine_accepts_when_analysis_has_no_score():
+def test_engine_accepts_when_analysis_has_no_score(engine_player):
     """A scoreless analysis result falls back to accepting.
 
     Why: without a score there is no basis to refuse; accept per the fallback
@@ -242,7 +244,7 @@ def test_engine_accepts_when_analysis_has_no_score():
     How the regression manifests: a KeyError/None dereference on the missing
     score, or a fabricated decline.
     """
-    player = _engine(chess.WHITE, _EmptyHandle())
+    player = engine_player(chess.WHITE, _EmptyHandle())
     assert player.consider_draw_offer(chess.Board()) is True
 
 

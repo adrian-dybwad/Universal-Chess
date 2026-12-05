@@ -21,11 +21,12 @@ blocking fake handle makes the interleaving deterministic (no sleeps/races).
 
 import threading
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import chess
+import pytest
 
 from universalchess.players.engine import EnginePlayer, PlayerState
+from universalchess.tests.engine_fixture import FakeEngineRegistry, start_engine_player
 
 E2E4 = chess.Move.from_uci("e2e4")
 
@@ -55,14 +56,17 @@ class _BlockingHandle:
         pass
 
 
-def _engine_with_handle(handle):
-    player = EnginePlayer()
-    player._color = chess.WHITE
-    player._engine_handle = handle
-    return player
+@pytest.fixture
+def started(tmp_path):
+    """Start a White engine player on a given handle, with any further config fields."""
+
+    def start(handle, **config_fields) -> EnginePlayer:
+        return start_engine_player(handle, tmp_path, color=chess.WHITE, **config_fields)
+
+    return start
 
 
-def test_normal_result_sets_pending_and_fires_callback():
+def test_normal_result_sets_pending_and_fires_callback(started):
     """The success path stores the move and notifies once.
 
     Why: baseline so the cancellation tests below cannot pass by simply never
@@ -73,7 +77,7 @@ def test_normal_result_sets_pending_and_fires_callback():
     """
     handle = _BlockingHandle(E2E4)
     handle.release.set()  # do not block
-    player = _engine_with_handle(handle)
+    player = started(handle)
     notified = []
     player._pending_move_callback = lambda m: notified.append(m)
 
@@ -84,7 +88,7 @@ def test_normal_result_sets_pending_and_fires_callback():
     assert notified == [E2E4]
 
 
-def test_stale_result_discarded_after_takeback():
+def test_stale_result_discarded_after_takeback(started):
     """A computation finishing after a takeback must not resurrect a pending move.
 
     Why: the takeback invalidated the position; the engine's move for the old
@@ -95,7 +99,7 @@ def test_stale_result_discarded_after_takeback():
     that no longer exists.
     """
     handle = _BlockingHandle(E2E4)
-    player = _engine_with_handle(handle)
+    player = started(handle)
     notified = []
     player._pending_move_callback = lambda m: notified.append(m)
     board = chess.Board()
@@ -110,7 +114,7 @@ def test_stale_result_discarded_after_takeback():
     assert notified == []
 
 
-def test_stale_result_discarded_after_clear_pending_move():
+def test_stale_result_discarded_after_clear_pending_move(started):
     """A computation finishing after an external clear must be discarded too.
 
     Why: clear_pending_move runs when an external app takes over control; an
@@ -120,7 +124,7 @@ def test_stale_result_discarded_after_clear_pending_move():
     fires after the takeover cleared it.
     """
     handle = _BlockingHandle(E2E4)
-    player = _engine_with_handle(handle)
+    player = started(handle)
     notified = []
     player._pending_move_callback = lambda m: notified.append(m)
     board = chess.Board()
@@ -135,7 +139,7 @@ def test_stale_result_discarded_after_clear_pending_move():
     assert notified == []
 
 
-def test_second_request_while_thinking_is_ignored():
+def test_second_request_while_thinking_is_ignored(started):
     """A duplicate request while thinking must not start a second computation.
 
     Why: the thinking guard must be atomic; two overlapping requests must not both
@@ -145,7 +149,7 @@ def test_second_request_while_thinking_is_ignored():
     started while the first was still in flight.
     """
     handle = _BlockingHandle(E2E4)
-    player = _engine_with_handle(handle)
+    player = started(handle)
     board = chess.Board()
 
     player._do_request_move(board)
@@ -158,7 +162,7 @@ def test_second_request_while_thinking_is_ignored():
     assert player._pending_move == E2E4
 
 
-def test_on_move_made_does_not_cancel_in_flight_think():
+def test_on_move_made_does_not_cancel_in_flight_think(started):
     """on_move_made must not cancel the engine's freshly-started think.
 
     Why: when the opponent's move switches the turn to the engine, the controller
@@ -173,7 +177,7 @@ def test_on_move_made_does_not_cancel_in_flight_think():
     callback never fires.
     """
     handle = _BlockingHandle(E2E4)
-    player = _engine_with_handle(handle)
+    player = started(handle)
     notified = []
     player._pending_move_callback = lambda m: notified.append(m)
     board = chess.Board()
@@ -189,7 +193,7 @@ def test_on_move_made_does_not_cancel_in_flight_think():
     assert notified == [E2E4]
 
 
-def test_ponder_config_forwards_ponder_and_game_token_and_omits_options():
+def test_ponder_config_forwards_ponder_and_game_token_and_omits_options(started):
     """A pondering engine must call play with ponder=True, the game token, options=None.
 
     Why: python-chess only keeps pondering / issues ponderhit when it gets
@@ -201,13 +205,9 @@ def test_ponder_config_forwards_ponder_and_game_token_and_omits_options():
     How the regression manifests: last_kwargs shows ponder=False, game=None, or a
     non-None options dict -- any of which means pondering is broken or interrupted.
     """
-    from universalchess.players.engine import EnginePlayerConfig
-
     handle = _BlockingHandle(E2E4)
     handle.release.set()
-    player = EnginePlayer(EnginePlayerConfig(ponder=True))
-    player._color = chess.WHITE
-    player._engine_handle = handle
+    player = started(handle, ponder=True)
     player._uci_options = {"UCI_Elo": "1500"}  # would be forwarded if not pondering
 
     player._do_request_move(chess.Board())
@@ -218,7 +218,7 @@ def test_ponder_config_forwards_ponder_and_game_token_and_omits_options():
     assert handle.last_kwargs["options"] is None
 
 
-def test_non_ponder_config_forwards_options_and_no_ponder():
+def test_non_ponder_config_forwards_options_and_no_ponder(started):
     """The default (non-ponder) path must forward options and not ponder.
 
     Why: guards that adding the ponder path did not change normal play -- options
@@ -228,13 +228,9 @@ def test_non_ponder_config_forwards_options_and_no_ponder():
     How the regression manifests: last_kwargs shows ponder=True or drops the
     options dict, i.e. the ponder branch leaked into the default path.
     """
-    from universalchess.players.engine import EnginePlayerConfig
-
     handle = _BlockingHandle(E2E4)
     handle.release.set()
-    player = EnginePlayer(EnginePlayerConfig(ponder=False))
-    player._color = chess.WHITE
-    player._engine_handle = handle
+    player = started(handle, ponder=False)
     player._uci_options = {"UCI_Elo": "1500"}
 
     player._do_request_move(chess.Board())
@@ -260,7 +256,12 @@ def test_new_game_refreshes_ponder_game_token():
     assert player._game_token is not before
 
 
-def test_stop_clears_handle_and_stops_even_if_release_raises():
+class _RefusingRegistry(FakeEngineRegistry):
+    def release(self, _handle) -> None:
+        raise RuntimeError("registry release failed")
+
+
+def test_stop_clears_handle_and_stops_even_if_release_raises(tmp_path):
     """stop() must not leak the handle or skip STOPPED if release() raises.
 
     Why: the engine handle is a shared resource; an exception during release must
@@ -270,15 +271,10 @@ def test_stop_clears_handle_and_stops_even_if_release_raises():
     How the regression manifests: without the guarded release, the raised error
     propagates, _engine_handle stays set (leak) and state never becomes STOPPED.
     """
-    player = EnginePlayer()
-    player._engine_handle = object()
+    handle = object()
+    player = start_engine_player(handle, tmp_path, registry=_RefusingRegistry(handle))
 
-    class _BoomRegistry:
-        def release(self, _handle):
-            raise RuntimeError("registry release failed")
-
-    with patch("universalchess.players.engine.get_engine_registry", return_value=_BoomRegistry()):
-        player.stop()  # must not raise
+    player.stop()  # must not raise
 
     assert player._engine_handle is None
-    assert player._state == PlayerState.STOPPED
+    assert player.state == PlayerState.STOPPED

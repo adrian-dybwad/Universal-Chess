@@ -20,7 +20,11 @@ import chess.engine
 
 from universalchess.board.logging import log
 from universalchess.services import engine_profiles
-from universalchess.services.engine_registry import EngineHandle, get_engine_registry
+from universalchess.services.engine_registry import (
+    EngineHandle,
+    EngineRegistry,
+    get_engine_registry,
+)
 
 from .base import Player, PlayerConfig, PlayerState, PlayerType
 
@@ -91,15 +95,25 @@ class EnginePlayer(Player):
     # configured move time so the decision is quick and consistent.
     DRAW_OFFER_ANALYSIS_SECONDS = 1.0
 
-    def __init__(self, config: EnginePlayerConfig | None = None):
+    def __init__(
+        self,
+        config: EnginePlayerConfig | None = None,
+        *,
+        engine_registry: EngineRegistry | None = None,
+    ):
         """Initialize the engine player.
 
         Args:
             config: Engine configuration. If None, uses defaults.
+            engine_registry: Where the engine is acquired and released; the
+                shared registry when None.
 
         """
         super().__init__(config or EnginePlayerConfig())
         self._engine_config: EnginePlayerConfig = self._config
+        self._engine_registry = (
+            engine_registry if engine_registry is not None else get_engine_registry()
+        )
 
         # Engine handle from registry (shared, serialized access)
         self._engine_handle: EngineHandle | None = None
@@ -220,7 +234,7 @@ class EnginePlayer(Player):
             log.info(f"[EnginePlayer] Requesting dedicated (ponder) engine: {engine_path}")
 
             def _load_dedicated():
-                handle = get_engine_registry().acquire_dedicated(str(engine_path))
+                handle = self._engine_registry.acquire_dedicated(str(engine_path))
                 if handle is not None:
                     _on_engine_ready(handle)
                 else:
@@ -235,7 +249,7 @@ class EnginePlayer(Player):
             return True
 
         log.info(f"[EnginePlayer] Requesting engine from registry: {engine_path}")
-        get_engine_registry().acquire_async(
+        self._engine_registry.acquire_async(
             str(engine_path), on_ready=_on_engine_ready, on_error=_on_engine_error
         )
 
@@ -305,7 +319,7 @@ class EnginePlayer(Player):
 
         try:
             if handle is not None:
-                get_engine_registry().release(handle)
+                self._engine_registry.release(handle)
                 log.info(f"[EnginePlayer] Engine released: {self.engine_name}")
         except Exception as e:
             log.error(f"[EnginePlayer] Error releasing engine {self.engine_name}: {e}")

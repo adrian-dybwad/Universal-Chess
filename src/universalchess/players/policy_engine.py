@@ -29,7 +29,7 @@ from universalchess.board.logging import log
 from universalchess.services.derived_engines.policies import Candidate, SelectionContext
 from universalchess.services.derived_engines.spec import SPECS, DerivedEngineSpec
 from universalchess.services.derived_engines.stockfish import resolve_stockfish_path
-from universalchess.services.engine_registry import EngineHandle
+from universalchess.services.engine_registry import EngineHandle, EngineRegistry
 
 from .engine import EnginePlayer, EnginePlayerConfig
 
@@ -61,6 +61,8 @@ class PolicyEnginePlayer(EnginePlayer):
         self,
         config: EnginePlayerConfig | None = None,
         spec: DerivedEngineSpec | None = None,
+        *,
+        engine_registry: EngineRegistry | None = None,
     ) -> None:
         """Create the player for a derived-engine spec.
 
@@ -71,9 +73,11 @@ class PolicyEnginePlayer(EnginePlayer):
                 omitted it is looked up from :data:`SPECS` by
                 ``config.engine_name``; an unknown name is a programming error
                 (the caller must only route known policy engines here).
+            engine_registry: Where the shared Stockfish is acquired and
+                released; the shared registry when None.
 
         """
-        super().__init__(config)
+        super().__init__(config, engine_registry=engine_registry)
         resolved = spec or SPECS.get(self._engine_config.engine_name)
         if resolved is None:
             raise ValueError(f"No derived-engine spec for {self._engine_config.engine_name!r}")

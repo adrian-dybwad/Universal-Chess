@@ -22,7 +22,8 @@ import chess.engine
 import pytest
 
 from universalchess.players.hand_brain import HandBrainConfig, HandBrainMode, HandBrainPhase
-from universalchess.tests.hand_brain_fixture import engine_binary, start_on, wait_until
+from universalchess.tests.engine_fixture import engine_binary, wait_until
+from universalchess.tests.hand_brain_fixture import start_on
 from universalchess.tests.log_records import records_carrying
 
 ENGINE_FAILURES = [

@@ -26,7 +26,8 @@ from universalchess.players.hand_brain import (
     HandBrainMode,
     HandBrainPhase,
 )
-from universalchess.tests.hand_brain_fixture import engine_binary, start_on, wait_until
+from universalchess.tests.engine_fixture import engine_binary, wait_until
+from universalchess.tests.hand_brain_fixture import start_on
 
 
 class MockEngine:
