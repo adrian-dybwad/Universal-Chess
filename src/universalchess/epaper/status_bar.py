@@ -1,6 +1,7 @@
 """Status bar widget displaying time, Chromecast, WiFi, Bluetooth, and battery icons."""
 
 import os
+from typing import TYPE_CHECKING
 
 from PIL import Image
 
@@ -12,6 +13,10 @@ from .framework.widget import Widget
 from .install_status import InstallStatusWidget
 from .update_status import UpdateStatusWidget
 from .wifi_status import WiFiStatusWidget
+
+if TYPE_CHECKING:
+    from universalchess.managers.engine_manager import EngineManager
+    from universalchess.services.update_service import UpdateService
 
 # Status bar height constant
 STATUS_BAR_HEIGHT = 16
@@ -53,13 +58,25 @@ class StatusBarWidget(Widget):
     UPDATE_X = 48  # 16px wide, for update indicator
     INSTALL_X = 44  # 16px wide, in gap between clock and chromecast (overlaps when both visible)
 
-    def __init__(self, x: int, y: int, update_callback):
+    def __init__(
+        self,
+        x: int,
+        y: int,
+        update_callback,
+        *,
+        engine_manager: "EngineManager | None" = None,
+        update_service: "UpdateService | None" = None,
+    ):
         """Initialize status bar widget.
 
         Args:
             x: X position on display
             y: Y position on display
             update_callback: Callback to trigger display updates. Must not be None.
+            engine_manager: Passed to the install indicator; defaults to the
+                process singleton.
+            update_service: Passed to the update indicator; defaults to the
+                process singleton.
 
         """
         super().__init__(x, y, 128, STATUS_BAR_HEIGHT, update_callback)
@@ -81,10 +98,14 @@ class StatusBarWidget(Widget):
         )
 
         # Install status widget (shows during engine installation)
-        self._install_widget = InstallStatusWidget(self.INSTALL_X, 0, 16, child_callback)
+        self._install_widget = InstallStatusWidget(
+            self.INSTALL_X, 0, 16, child_callback, engine_manager=engine_manager
+        )
 
         # Update status widget (shows when update is available)
-        self._update_widget = UpdateStatusWidget(self.UPDATE_X, 0, 16, child_callback)
+        self._update_widget = UpdateStatusWidget(
+            self.UPDATE_X, 0, 16, child_callback, update_service=update_service
+        )
 
         # Chromecast status widget (observes the ChromecastService singleton)
         self._chromecast_widget = ChromecastStatusWidget(self.CHROMECAST_X, 0, 16, child_callback)
