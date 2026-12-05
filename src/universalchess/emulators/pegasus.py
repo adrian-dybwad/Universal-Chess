@@ -16,6 +16,7 @@ from universalchess.board import board
 from universalchess.board.logging import log
 from universalchess.emulators.app_leds import (
     AppLedPainter,
+    drive_leds,
     manager_guidance_count,
     manager_guides_board,
 )
@@ -25,6 +26,12 @@ from universalchess.utils.led import (
     get_pegasus_override_brightness,
     resolve_pegasus_intensity,
 )
+
+_EMULATOR = "Pegasus"
+
+
+def _turn_off_leds() -> None:
+    drive_leds(_EMULATOR, "Turning off LEDs", board.ledsOff)
 
 
 def _flip_rank_order(index: int) -> int:
@@ -160,7 +167,7 @@ class Pegasus:
         """Called when the initial packet sequence is received."""
         log.info("[Pegasus] Initial packet received, beginning protocol")
         self.state = "WAITING_FOR_PACKET"
-        board.ledsOff()
+        _turn_off_leds()
 
     def led_control(self, payload):
         """Handle LED control packet.
@@ -180,11 +187,11 @@ class Pegasus:
         if payload[0] == 0:
             # Mode 0: Turn LEDs off (single byte payload 0x00)
             # Received from DGT app as: 60 02 00 00 (LED_CONTROL, length=2, mode=0, terminator)
-            self._app_leds.paint(board.ledsOff)
+            self._app_leds.paint(_turn_off_leds)
             log.info("[Pegasus board] ledsOff() mode=0 (LED off command)")
         elif payload[0] == 2:
             if payload[1] == 0 and payload[2] == 0:
-                self._app_leds.paint(board.ledsOff)
+                self._app_leds.paint(_turn_off_leds)
                 log.info("[Pegasus board] ledsOff() because mode==2")
             else:
                 log.info("[Pegasus board] unsupported mode==2 but payload 1, 2 is not 00 00")
@@ -222,20 +229,25 @@ class Pegasus:
     @staticmethod
     def _paint_fields(fields_board, intensity, ledspeed, mode) -> None:
         """Light a mode-5 LED packet's fields (chess order); none turns all off."""
-        try:
-            if len(fields_board) == 0:
-                board.ledsOff()
-                log.info("[Pegasus board] ledsOff()")
-            elif len(fields_board) == 1:
-                board.led(fields_board[0], intensity=intensity, speed=ledspeed, repeat=0)
-                log.info(f"[Pegasus board] led({fields_board[0]})")
-            else:
-                board.ledArray(fields_board, intensity=intensity, speed=ledspeed, repeat=0)
-                log.info(
-                    f"[Pegasus board] ledArray({fields_board}, intensity={intensity}) mode={mode}"
-                )
-        except Exception as e:
-            log.info(f"[Pegasus LED packet] error driving LEDs: {e}")
+        if len(fields_board) == 0:
+            _turn_off_leds()
+            log.info("[Pegasus board] ledsOff()")
+        elif len(fields_board) == 1:
+            drive_leds(
+                _EMULATOR,
+                "Lighting LED",
+                lambda: board.led(fields_board[0], intensity=intensity, speed=ledspeed, repeat=0),
+            )
+            log.info("[Pegasus board] led(%s)", fields_board[0])
+        else:
+            drive_leds(
+                _EMULATOR,
+                "Lighting LEDs",
+                lambda: board.ledArray(fields_board, intensity=intensity, speed=ledspeed, repeat=0),
+            )
+            log.info(
+                "[Pegasus board] ledArray(%s, intensity=%s) mode=%s", fields_board, intensity, mode
+            )
 
         # Only return True is we sent anything back. Otherwise, let the caller handle it.
 
@@ -391,101 +403,89 @@ class Pegasus:
             True if a complete packet was received, False otherwise
 
         """
-        try:
-            if self.state == "WAITING_FOR_INITIAL":
-                # Check if this byte matches the initial command
-                if byte_value == command.INITIAL_COMMAND:
-                    # Initial command received
-                    self.begin()
-                    return self.handle_packet(byte_value)
-                return False
-            if self.state == "WAITING_FOR_PACKET":
-                if byte_value in short_commands:
-                    # Short command received
-                    return self.handle_packet(byte_value)
-
-                # Add byte to buffer
-                self.buffer.append(byte_value)
-
-                # Limit buffer size to prevent unbounded growth (max reasonable packet size)
-                max_buffer_size = 1000
-                if len(self.buffer) > max_buffer_size:
-                    log.warning(f"[Pegasus] Buffer too large ({len(self.buffer)} bytes), clearing")
-                    self.buffer = []
-                    return False
-
-                # Check if we just received a 00 terminator
-                if byte_value == 0x00:
-                    # Look backwards from the 00 to find length and type
-                    # Packet format: <type> <length> <payload> <00>
-                    # Length includes payload + terminator
-                    # So if 00 is at position N, length should be at position N - length
-                    terminator_pos = len(self.buffer) - 1
-
-                    # Try to find a valid length byte by looking backwards
-                    found_packet = False
-                    for i in range(
-                        terminator_pos - 1, -1, -1
-                    ):  # Start from position before 00, go backwards
-                        candidate_length = self.buffer[i]
-
-                        # Check if this could be a length byte
-                        # Length should equal: distance from length to terminator (including terminator)
-                        # So: candidate_length == (terminator_pos - i)
-                        if candidate_length == (terminator_pos - i):
-                            # Found a potential length byte
-                            # Type should be at position i - 1
-                            if i > 0:
-                                packet_type = int(self.buffer[i - 1])
-
-                                # Only accept packets with valid command types
-                                if packet_type not in VALID_COMMAND_VALUES:
-                                    # Not a valid command, continue looking backwards
-                                    continue
-
-                                # Payload is everything between length and terminator
-                                payload_start = i + 1
-                                payload_end = terminator_pos
-                                payload = [int(b) for b in self.buffer[payload_start:payload_end]]
-
-                                # Orphaned bytes are everything before the type
-                                orphaned_bytes = [int(b) for b in self.buffer[0 : i - 1]]
-
-                                # Log orphaned bytes if any
-                                if orphaned_bytes:
-                                    log.info(
-                                        f"[Pegasus] ORPHANED bytes before packet: {' '.join(f'{b:02x}' for b in orphaned_bytes)}"
-                                    )
-
-                                # Clear buffer
-                                self.buffer = []
-
-                                found_packet = True
-
-                                # Handle the packet
-                                return self.handle_packet(packet_type, payload)
-
-                    # If we didn't find a valid packet, keep the 00 in buffer and continue
-                    # (might be part of a larger packet or noise)
-                    if not found_packet:
-                        # Could be a false 00, or packet not complete yet
-                        # Keep accumulating but log if buffer gets large
-                        if len(self.buffer) > 100:
-                            log.debug(
-                                f"[Pegasus] No valid packet found after 00, buffer size: {len(self.buffer)}"
-                            )
-
+        if self.state == "WAITING_FOR_INITIAL":
+            # Check if this byte matches the initial command
+            if byte_value == command.INITIAL_COMMAND:
+                # handle_packet begins the protocol.
+                return self.handle_packet(byte_value)
             return False
+        if self.state == "WAITING_FOR_PACKET":
+            if byte_value in short_commands:
+                # Short command received
+                return self.handle_packet(byte_value)
 
-        except Exception as e:
-            log.error(f"[Pegasus] Error parsing byte 0x{byte_value:02X}: {e}")
-            import traceback
+            # Add byte to buffer
+            self.buffer.append(byte_value)
 
-            traceback.print_exc()
-            # Reset parser state on error
-            if self.state == "WAITING_FOR_PACKET":
+            # Limit buffer size to prevent unbounded growth (max reasonable packet size)
+            max_buffer_size = 1000
+            if len(self.buffer) > max_buffer_size:
+                log.warning(f"[Pegasus] Buffer too large ({len(self.buffer)} bytes), clearing")
                 self.buffer = []
-            return False
+                return False
+
+            # Check if we just received a 00 terminator
+            if byte_value == 0x00:
+                # Look backwards from the 00 to find length and type
+                # Packet format: <type> <length> <payload> <00>
+                # Length includes payload + terminator
+                # So if 00 is at position N, length should be at position N - length
+                terminator_pos = len(self.buffer) - 1
+
+                # Try to find a valid length byte by looking backwards
+                found_packet = False
+                for i in range(
+                    terminator_pos - 1, -1, -1
+                ):  # Start from position before 00, go backwards
+                    candidate_length = self.buffer[i]
+
+                    # Check if this could be a length byte
+                    # Length should equal: distance from length to terminator (including terminator)
+                    # So: candidate_length == (terminator_pos - i)
+                    if candidate_length == (terminator_pos - i):
+                        # Found a potential length byte
+                        # Type should be at position i - 1
+                        if i > 0:
+                            packet_type = int(self.buffer[i - 1])
+
+                            # Only accept packets with valid command types
+                            if packet_type not in VALID_COMMAND_VALUES:
+                                # Not a valid command, continue looking backwards
+                                continue
+
+                            # Payload is everything between length and terminator
+                            payload_start = i + 1
+                            payload_end = terminator_pos
+                            payload = [int(b) for b in self.buffer[payload_start:payload_end]]
+
+                            # Orphaned bytes are everything before the type
+                            orphaned_bytes = [int(b) for b in self.buffer[0 : i - 1]]
+
+                            # Log orphaned bytes if any
+                            if orphaned_bytes:
+                                log.info(
+                                    f"[Pegasus] ORPHANED bytes before packet: {' '.join(f'{b:02x}' for b in orphaned_bytes)}"
+                                )
+
+                            # Clear buffer
+                            self.buffer = []
+
+                            found_packet = True
+
+                            # Handle the packet
+                            return self.handle_packet(packet_type, payload)
+
+                # If we didn't find a valid packet, keep the 00 in buffer and continue
+                # (might be part of a larger packet or noise)
+                if not found_packet:
+                    # Could be a false 00, or packet not complete yet
+                    # Keep accumulating but log if buffer gets large
+                    if len(self.buffer) > 100:
+                        log.debug(
+                            f"[Pegasus] No valid packet found after 00, buffer size: {len(self.buffer)}"
+                        )
+
+        return False
 
     def reset(self):
         """Reset parser state."""

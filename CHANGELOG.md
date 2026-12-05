@@ -3417,6 +3417,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     It is logged with its traceback and nothing is sent; a board that cannot be
     read still reports the game's position, as before.
 
+- **The Pegasus emulator hid its defects behind a failed serial port**: it
+  caught every exception lighting the app's LEDs and logged it at info, and
+  caught every exception parsing the app's bytes, logging an error with the
+  traceback on stderr. A failed port while lighting or clearing the LEDs is now
+  a warning, as in the Chessnut and Millennium emulators, and any other failure
+  raises to the Bluetooth connection that delivered the bytes. The app's
+  initial command turned the LEDs off twice; it turns them off once.
+
 - **The Millennium simulator logged ordinary Bluetooth conditions as errors and
   hid its defects**: the developer simulator logged a missing or slow
   `btmgmt`, a setting BlueZ refused, a service it could not advertise and a
