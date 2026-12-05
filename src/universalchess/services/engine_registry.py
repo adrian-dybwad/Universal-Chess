@@ -74,6 +74,11 @@ ENGINE_LOAD_WAIT_SECONDS = 300.0
 # quotes, so no filesystem path, URL or exception message can satisfy it.
 _SAFE_DETAIL = re.compile(r"^[A-Za-z][A-Za-z0-9_ ]{0,63}$")
 
+# What popen_uci raises when an engine will not start: OSError when the binary
+# cannot be executed, EngineError (EngineTerminatedError included) when it dies
+# or breaks the UCI handshake, TimeoutError when the handshake times out.
+_LAUNCH_ERRORS = (OSError, chess.engine.EngineError, TimeoutError)
+
 # errno -> reason code. ENOEXEC is the signature of a binary built for another
 # architecture, the one failure whose repair (rebuild) is invisible otherwise.
 _ERRNO_REASONS = {
@@ -406,19 +411,24 @@ class EngineRegistry:
         return getattr(engine, "_shutdown", False) is not True
 
     @staticmethod
-    def _quit_engine_quietly(engine: chess.engine.SimpleEngine) -> None:
-        """Quit an engine subprocess, swallowing errors.
+    def _quit_engine_quietly(engine: chess.engine.SimpleEngine, path: str) -> None:
+        """Quit an engine subprocess the registry has already dropped.
 
-        Used when reaping a handle the registry is discarding (a dead cached
-        engine on reload, or an unused pooled engine on eviction). Quitting an
-        already-dead engine raises, and a live quit can still fail on a wedged
-        process; either way the registry has already dropped its reference, so a
-        failure here must not propagate.
+        Used for every engine the registry lets go of: a dead cached engine on
+        reload, an unused pooled engine on eviction, a released dedicated
+        engine, and all of them at shutdown. Quitting an engine whose process
+        has died raises EngineTerminatedError, which is expected and logged at
+        debug. Any other failure is logged with its traceback but not raised:
+        the registry no longer holds the engine, and at shutdown the remaining
+        engines must still be quit.
         """
         try:
             engine.quit()
-        except Exception as e:
-            log.debug(f"[EngineRegistry] Error quitting engine: {e}")
+        except chess.engine.EngineError as e:
+            log.debug("[EngineRegistry] Engine %s was already gone: %s", path, e)
+        except Exception:
+            # Teardown boundary: the engine is already dropped (see docstring).
+            log.exception("[EngineRegistry] Error quitting engine %s", path)
 
     def _canonicalize_path(self, engine_path: str) -> str:
         """Canonicalize an engine path to ensure identical binaries share instances.
@@ -547,7 +557,7 @@ class EngineRegistry:
 
         # Reap the evicted dead engine's process outside the lock (best-effort).
         if dead_engine is not None:
-            self._quit_engine_quietly(dead_engine)
+            self._quit_engine_quietly(dead_engine, resolved)
 
         # If another thread is loading, wait for it
         if wait_event is not None:
@@ -594,8 +604,10 @@ class EngineRegistry:
             with self._lock:
                 self._engines[resolved] = handle
                 log.info(f"[EngineRegistry] Engine loaded: {resolved}")
-        except Exception as e:
-            log.error(f"[EngineRegistry] Failed to load engine {resolved}: {e}")
+        except _LAUNCH_ERRORS as e:
+            log.error(  # noqa: TRY400 - the engine would not start; the reason code names why
+                "[EngineRegistry] Failed to load engine %s: %s", resolved, e
+            )
             load_error = EngineLoadError(
                 f"could not launch engine at {resolved}",
                 reason_code=classify_load_failure(e),
@@ -625,29 +637,36 @@ class EngineRegistry:
         Args:
             engine_path: Path to engine executable
             on_ready: Callback with EngineHandle when ready
-            on_error: Optional callback on failure
+            on_error: Optional callback on failure, given the EngineLoadError
+                for an engine that would not start, or the exception that
+                failed the load or ``on_ready``
 
         """
 
         def _load():
-            handle: EngineHandle | None = None
             try:
-                handle = self.acquire(engine_path)
-                if handle:
-                    on_ready(handle)
-                elif on_error:
-                    on_error(Exception(f"Failed to load engine: {engine_path}"))
+                handle = self.acquire_or_raise(engine_path)
+            except EngineLoadError as e:
+                if on_error:
+                    on_error(e)
+                return
             except Exception as e:
-                log.error(f"[EngineRegistry] Async load error: {e}")
-                # acquire() already took a reference and pooled the engine; if
-                # on_ready raised (e.g. the consumer's configure rejected an
-                # option) that reference is otherwise orphaned -- the consumer
-                # errored without storing the handle, so it never releases it and
-                # the process lingers pooled at ref>=1, immune to evict_unused.
-                # Release it here so the load failure leaves no leaked engine
-                # process (the derived-engine startup leak on dgt-64).
-                if handle is not None:
-                    self.release(handle)
+                # Thread entry point: a defect loading must reach the log and the consumer.
+                log.exception("[EngineRegistry] Async load of %s failed", engine_path)
+                if on_error:
+                    on_error(e)
+                return
+
+            try:
+                on_ready(handle)
+            except Exception as e:
+                # Callback boundary: on_ready is consumer code. Its reference is
+                # otherwise orphaned -- the consumer errored without storing the
+                # handle, so it never releases it and the process lingers pooled
+                # at ref>=1, immune to evict_unused (the derived-engine startup
+                # leak on dgt-64).
+                log.exception("[EngineRegistry] on_ready failed for %s", engine_path)
+                self.release(handle)
                 if on_error:
                     on_error(e)
 
@@ -679,8 +698,10 @@ class EngineRegistry:
         log.info(f"[EngineRegistry] Loading dedicated engine: {resolved}")
         try:
             engine = chess.engine.SimpleEngine.popen_uci(resolved, timeout=None)
-        except Exception as e:
-            log.error(f"[EngineRegistry] Failed to load dedicated engine {resolved}: {e}")
+        except _LAUNCH_ERRORS as e:
+            log.error(  # noqa: TRY400 - the engine would not start; the message names why
+                "[EngineRegistry] Failed to load dedicated engine %s: %s", resolved, e
+            )
             return None
 
         handle = EngineHandle(path=resolved, engine=engine, ref_count=1, shared=False)
@@ -706,11 +727,8 @@ class EngineRegistry:
                 if handle in self._dedicated:
                     self._dedicated.remove(handle)
             handle.ref_count = 0
-            try:
-                handle.engine.quit()
-                log.info(f"[EngineRegistry] Dedicated engine quit: {handle.path}")
-            except Exception as e:
-                log.debug(f"[EngineRegistry] Error quitting dedicated engine {handle.path}: {e}")
+            self._quit_engine_quietly(handle.engine, handle.path)
+            log.info("[EngineRegistry] Dedicated engine released: %s", handle.path)
             return
 
         with self._lock:
@@ -744,7 +762,7 @@ class EngineRegistry:
             reaped = [(path, self._engines.pop(path).engine) for path in unused_paths]
 
         for path, engine in reaped:
-            self._quit_engine_quietly(engine)
+            self._quit_engine_quietly(engine, path)
             log.info(f"[EngineRegistry] Evicted unused engine: {path}")
         return len(reaped)
 
@@ -780,8 +798,8 @@ class EngineRegistry:
                 return False
             del self._engines[resolved]
 
-        self._quit_engine_quietly(handle.engine)
-        log.info(f"[EngineRegistry] Evicted unused engine: {resolved}")
+        self._quit_engine_quietly(handle.engine, resolved)
+        log.info("[EngineRegistry] Evicted unused engine: %s", resolved)
         return True
 
     def shutdown(self) -> None:
@@ -791,20 +809,14 @@ class EngineRegistry:
         """
         with self._lock:
             for path, handle in self._engines.items():
-                try:
-                    log.info(f"[EngineRegistry] Closing engine: {path}")
-                    handle.engine.quit()
-                except Exception as e:
-                    log.debug(f"[EngineRegistry] Error closing {path}: {e}")
+                log.info("[EngineRegistry] Closing engine: %s", path)
+                self._quit_engine_quietly(handle.engine, path)
             self._engines.clear()
             # Quit any dedicated engines a consumer failed to release (e.g. an
             # abrupt shutdown mid-game left a pondering engine running).
             for handle in self._dedicated:
-                try:
-                    log.info(f"[EngineRegistry] Closing dedicated engine: {handle.path}")
-                    handle.engine.quit()
-                except Exception as e:
-                    log.debug(f"[EngineRegistry] Error closing dedicated {handle.path}: {e}")
+                log.info("[EngineRegistry] Closing dedicated engine: %s", handle.path)
+                self._quit_engine_quietly(handle.engine, handle.path)
             self._dedicated.clear()
         log.info("[EngineRegistry] All engines shut down")
 

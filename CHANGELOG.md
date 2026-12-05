@@ -3452,6 +3452,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A package install that stalled was logged as an error ahead of the check
     that decides whether the packages arrived. It is a warning.
 
+- **An engine player that could not load its engine lost the reason**: the
+  engine registry's background loader passed the player a new, unclassified
+  error in place of the classified load failure, and turned a defect while
+  launching into the same "could not load" result, so neither the player nor
+  the log showed what went wrong. The player now receives the load failure
+  that names why the engine would not start, and a defect is logged with its
+  traceback and raised.
+  - A defect in the code that takes a freshly loaded engine was one error
+    line. It is logged with its traceback, and the engine is still released.
+  - A failure quitting an engine for any reason but its process having died
+    was a debug line. It is logged with its traceback, and shutdown still
+    quits the remaining engines.
+
 - **A release published without notes would have failed every update check**:
   GitHub sends such a release with `"body": null`, which the release parser
   read as a string, and the handler around it reported the error as "Could

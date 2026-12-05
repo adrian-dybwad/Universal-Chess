@@ -291,7 +291,7 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_popen.side_effect = Exception("Engine not found")
+        mock_popen.side_effect = FileNotFoundError(2, "No such file or directory")
 
         registry = get_engine_registry()
         handle = registry.acquire("/nonexistent/engine")
@@ -336,7 +336,7 @@ class TestEngineRegistry:
         """
         from universalchess.services.engine_registry import get_engine_registry
 
-        mock_popen.side_effect = Exception("Engine not found")
+        mock_popen.side_effect = FileNotFoundError(2, "No such file or directory")
 
         registry = get_engine_registry()
 
