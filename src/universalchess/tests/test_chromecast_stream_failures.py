@@ -88,7 +88,16 @@ def _backend_for_devices(casts):
     def discover(name):
         return [casts[name]], _FakeBrowser()
 
-    return CastBackend(discover=discover, errors=(_CastError, OSError), local_ip=lambda: LOCAL_IP)
+    def scan_everything():
+        msg = "a stream discovers its device by name, not by a scan"
+        raise AssertionError(msg)
+
+    return CastBackend(
+        discover=discover,
+        discover_all=scan_everything,
+        errors=(_CastError, OSError),
+        local_ip=lambda: LOCAL_IP,
+    )
 
 
 @pytest.fixture

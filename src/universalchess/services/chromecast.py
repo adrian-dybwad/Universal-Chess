@@ -48,11 +48,13 @@ _CAST_CONTENT_TYPE = "image/jpeg"
 
 @dataclass(frozen=True)
 class CastBackend:
-    """What a device stream uses from pychromecast and the board's network.
+    """What casting uses from pychromecast and the board's network.
 
     Attributes:
         discover: Finds a device by friendly name, returning
             ``(chromecasts, browser)`` as ``pychromecast.get_listed_chromecasts``.
+        discover_all: Scans for every device, returning ``(chromecasts,
+            browser)`` as ``pychromecast.get_chromecasts``.
         errors: What the device and its network raise when it refuses, drops,
             or does not answer; any other exception is a defect.
         local_ip: The board's address the device fetches the stream from, or
@@ -61,8 +63,17 @@ class CastBackend:
     """
 
     discover: Callable[[str], tuple[list, object]]
+    discover_all: Callable[[], tuple[list, object]]
     errors: tuple[type[BaseException], ...]
     local_ip: Callable[[], str | bool]
+
+    def stop_discovery(self, browser: object) -> None:
+        """Stop the zeroconf browser a discovery left running; a failure is logged.
+
+        The devices are already collected when this runs, so a browser that
+        cannot be stopped costs a background thread, not the discovery.
+        """
+        _tear_down(browser.stop_discovery, "stop discovery", self.errors)
 
 
 def load_cast_backend() -> CastBackend:
@@ -84,6 +95,7 @@ def load_cast_backend() -> CastBackend:
 
     return CastBackend(
         discover=discover,
+        discover_all=pychromecast.get_chromecasts,
         errors=(pychromecast.PyChromecastError, OSError),
         local_ip=network.check_network,
     )
@@ -327,7 +339,7 @@ class _DeviceStream:
                 cc.wait(timeout=_CONNECT_TIMEOUT)
                 # Discovery is no longer needed once connected; release it so we
                 # are not holding a background mDNS listener while streaming.
-                self._stop_discovery(browser)
+                backend.stop_discovery(browser)
                 browser = None
                 if self._stop_event.is_set():
                     break
@@ -392,15 +404,12 @@ class _DeviceStream:
                 if self._report_failure(str(e)):
                     break
             finally:
-                self._stop_discovery(browser)
+                if browser is not None:
+                    backend.stop_discovery(browser)
                 self._disconnect()
 
         self._disconnect()
         log.info(f"[ChromecastService] {self.name}: stream loop ended")
-
-    def _stop_discovery(self, browser) -> None:
-        if browser is not None:
-            _tear_down(browser.stop_discovery, "stop discovery", self._device_errors())
 
 
 class ChromecastService:

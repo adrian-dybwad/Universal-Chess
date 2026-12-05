@@ -10,9 +10,11 @@ import time
 from collections.abc import Callable
 
 from universalchess.epaper import SplashScreen
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
+from universalchess.services.chromecast import CastBackend, load_cast_backend
 
 # Key prefix for a per-device Stop entry; the device name follows the colon.
 _STOP_PREFIX = "STOP:"
@@ -43,8 +45,18 @@ def handle_chromecast_menu(
     get_chromecast_service,
     get_use_live_board: Callable[[], bool] | None = None,
     set_use_live_board: Callable[[bool], None] | None = None,
+    load_backend: Callable[[], CastBackend] = load_cast_backend,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> MenuSelection | None:
-    """Handle the Chromecast menu - manage streams to one or more devices."""
+    """Handle the Chromecast menu - manage streams to one or more devices.
+
+    A failed discovery is reported on a splash and the menu returns: a network
+    that refuses is a warning, and a missing pychromecast or any other failure
+    is logged with its traceback. Starting the chosen stream only launches its
+    thread, which reports connection failures on the device's state, so a
+    failure there is a defect: it is logged with its traceback and reported on
+    a splash, because an exception leaving a menu action ends the main loop.
+    """
     cc_service = get_chromecast_service()
     if get_use_live_board is None:
         from universalchess.board.settings import Settings
@@ -67,15 +79,9 @@ def handle_chromecast_menu(
         promise = board.display_manager.add_widget(
             SplashScreen(board.display_manager.update, message=message)
         )
-        if promise:
-            try:
-                promise.result(timeout=2.0)
-            except Exception as e:
-                # Best-effort: the wait only lets the user see the splash before
-                # the next step, which does not depend on the render.
-                log.debug("[Chromecast] Splash render wait failed (continuing): %s", e)
+        wait_for_render(promise, 2.0, "[Chromecast] Splash")
         if hold:
-            time.sleep(hold)
+            sleep(hold)
 
     def source_entry() -> IconMenuEntry:
         use_live_board = bool(get_use_live_board())
@@ -157,15 +163,21 @@ def handle_chromecast_menu(
     splash(t("chromecast.discovering"))
 
     try:
-        import pychromecast
-
-        chromecasts, browser = pychromecast.get_chromecasts()
+        backend = load_backend()
     except ImportError:
-        log.error("[Chromecast] pychromecast library not installed")
+        log.exception("[Chromecast] Cannot discover devices without pychromecast")
         splash(t("chromecast.not_installed"), hold=2.0)
         return None
-    except Exception as e:
-        log.error(f"[Chromecast] Discovery failed: {e}")
+    try:
+        chromecasts, browser = backend.discover_all()
+    except backend.errors as e:
+        log.warning("[Chromecast] Discovery failed: %s", e)
+        splash(t("chromecast.discovery_failed"), hold=2.0)
+        return None
+    except Exception:
+        # Menu boundary: pychromecast and zeroconf raise types of their own, and
+        # an exception leaving a menu action ends the main loop.
+        log.exception("[Chromecast] Discovery failed")
         splash(t("chromecast.discovery_failed"), hold=2.0)
         return None
 
@@ -182,12 +194,7 @@ def handle_chromecast_menu(
         seen.add(name)
         cast_entries.append(IconMenuEntry(key=name, label=name, icon_name="cast", enabled=True))
 
-    try:
-        browser.stop_discovery()
-    except Exception as e:
-        # The devices are already collected; a browser that cannot be stopped
-        # costs a background thread, not the list the user is about to see.
-        log.debug("[Chromecast] Stopping discovery failed (continuing): %s", e)
+    backend.stop_discovery(browser)
 
     if not cast_entries:
         log.info("[Chromecast] No additional Chromecast devices found")
@@ -204,10 +211,14 @@ def handle_chromecast_menu(
     splash(t("chromecast.connecting"))
     try:
         cc_service.start_streaming(result)
-        log.info(f"[Chromecast] Streaming started on: {result}")
-        splash(t("chromecast.streaming_to", name=_truncate(result)), hold=1.0)
-        board.beep(board.SOUND_GENERAL)
-    except Exception as e:
-        log.error(f"[Chromecast] Streaming failed: {e}")
+    except Exception:
+        # Menu boundary: starting only launches the stream thread, which reports
+        # a refusing device on its state, so this is a defect; an exception
+        # leaving a menu action ends the main loop.
+        log.exception("[Chromecast] Could not start streaming to %s", result)
         splash(t("chromecast.streaming_failed"), hold=2.0)
+        return None
+    log.info(f"[Chromecast] Streaming started on: {result}")
+    splash(t("chromecast.streaming_to", name=_truncate(result)), hold=1.0)
+    board.beep(board.SOUND_GENERAL)
     return None

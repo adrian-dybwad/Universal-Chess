@@ -2958,6 +2958,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A missing pychromecast was one error line naming the module; it is
     logged with the import traceback, so a missing dependency of pychromecast
     itself is distinguishable from pychromecast missing.
+  - The Chromecast menu's device search had the same faults: a network that
+    refused the search and a defect were the same error line, and a missing
+    pychromecast had no traceback. A refused search is now a warning, and a
+    missing pychromecast or any other failure is logged with its traceback;
+    each still shows its splash and returns to the menu. A defect starting
+    the chosen stream is logged with its traceback before "Streaming failed"
+    is shown, and stopping the search's zeroconf browser is logged as a
+    stream's is.
 
 - **Engines were named inconsistently, and sometimes not by their name**: the
   Settings > Players row derived an engine's label by capitalising its id, and
