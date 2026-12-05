@@ -3430,6 +3430,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   raises to the Bluetooth connection that delivered the bytes. The app's
   initial command turned the LEDs off twice; it turns them off once.
 
+- **A broken LED brightness setting was used as the default without a word**:
+  reading the LED brightness and the Pegasus brightness override caught every
+  exception and returned the default, so a stored value the configuration
+  could not read looked like the user's choice. A missing or non-numeric value
+  still resolves to the default in the settings layer; a value the
+  configuration cannot read now raises, as it does for every other setting.
+
 - **The Millennium simulator logged ordinary Bluetooth conditions as errors and
   hid its defects**: the developer simulator logged a missing or slow
   `btmgmt`, a setting BlueZ refused, a service it could not advertise and a

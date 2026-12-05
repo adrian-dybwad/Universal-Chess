@@ -20,6 +20,8 @@ Intensity (a logical 1-10 brightness level; higher = brighter):
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from universalchess.utils.settings_persistence import load_section
+
 # Speed constants
 LED_SPEED_SLOW = 2  # Hints, check/threat alerts
 LED_SPEED_NORMAL = 3  # Standard move indication
@@ -48,16 +50,16 @@ def get_led_intensity_from_settings() -> int:
     """Load LED intensity from saved settings.
 
     Returns:
-        LED intensity value (1-10), defaults to LED_INTENSITY_DEFAULT if not set.
+        LED intensity value (1-10); LED_INTENSITY_DEFAULT when the setting is
+        absent or not a number, which the settings layer resolves.
+
+    Raises:
+        configparser.Error: The stored value cannot be read, as for every other
+            setting; returning the default would pass it off as the user's choice.
 
     """
-    try:
-        from universalchess.utils.settings_persistence import load_section
-
-        data = load_section("game", {"led_brightness": LED_INTENSITY_DEFAULT})
-        return max(1, min(10, data.get("led_brightness", LED_INTENSITY_DEFAULT)))
-    except Exception:
-        return LED_INTENSITY_DEFAULT
+    data = load_section("game", {"led_brightness": LED_INTENSITY_DEFAULT})
+    return max(1, min(10, data["led_brightness"]))
 
 
 def get_pegasus_override_brightness() -> bool:
@@ -67,16 +69,15 @@ def get_pegasus_override_brightness() -> bool:
         True (the default) when UC should ignore the app's transmitted intensity
         and use its own setting; False to honor the app value instead.
 
-    """
-    try:
-        from universalchess.utils.settings_persistence import load_section
+    Raises:
+        configparser.Error: The stored value cannot be read, as for every other
+            setting.
 
-        data = load_section(
-            "game", {"pegasus_override_brightness": PEGASUS_OVERRIDE_BRIGHTNESS_DEFAULT}
-        )
-        return bool(data.get("pegasus_override_brightness", PEGASUS_OVERRIDE_BRIGHTNESS_DEFAULT))
-    except Exception:
-        return PEGASUS_OVERRIDE_BRIGHTNESS_DEFAULT
+    """
+    data = load_section(
+        "game", {"pegasus_override_brightness": PEGASUS_OVERRIDE_BRIGHTNESS_DEFAULT}
+    )
+    return data["pegasus_override_brightness"]
 
 
 def dgt_intensity_to_uc(dgt_value: int) -> int:
