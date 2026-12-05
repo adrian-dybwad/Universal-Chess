@@ -15,6 +15,7 @@ registered getter/setter owns that translation rather than leaking it into the
 shared catalog.
 """
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -23,6 +24,8 @@ from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_i
 from universalchess.menus.catalog.entry_builder import node_to_entry
 from universalchess.menus.catalog.loader import get_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch, dispatch_row
+
+log = logging.getLogger(__name__)
 
 # Shared navigation-state recorder for full-depth menu restore. The application
 # injects its process-wide MenuContext once (composition root) via
@@ -59,14 +62,23 @@ class BoardMenuContext:
     need; the engine then reads and mutates board state only through these
     registrations. Option sets default to the shared catalog so callers rarely
     override them.
+
+    ``report_action_failure`` is called after an action raises, so the user is
+    told the action did not complete; ``None`` only logs the failure.
     """
 
-    def __init__(self, option_set_fn: Callable[[str], list[dict]] | None = None):
+    def __init__(
+        self,
+        option_set_fn: Callable[[str], list[dict]] | None = None,
+        *,
+        report_action_failure: Callable[[], None] | None = None,
+    ):
         self._stores: dict[str, _Store] = {}
         self._providers: dict[str, Callable[[], list[MenuRow]]] = {}
         self._actions: dict[str, Callable[[], str | None]] = {}
         self._values: dict[str, Callable[[dict], str]] = {}
         self._option_set_fn = option_set_fn or (lambda name: get_catalog().option_set(name))
+        self._report_action_failure = report_action_failure
 
     def register_store(
         self, name: str, getter: Callable[[str], Any], setter: Callable[[str, Any], None]
@@ -115,9 +127,22 @@ class BoardMenuContext:
         ``arg`` is supplied only for actionable provider rows (e.g. a scanned
         SSID), where the handler is called with that key; ordinary action nodes
         pass no argument, so their zero-arg handlers keep working unchanged.
+
+        An action that raises ``Exception`` (or is not registered) is logged with
+        its traceback and reported, and None keeps the menu open. Interrupts
+        that unwind menus on purpose, such as ``WebCommandInterrupt``, extend
+        ``BaseException`` and pass through.
         """
-        handler = self._actions[name]
-        return handler(arg) if arg is not None else handler()
+        try:
+            handler = self._actions[name]
+            return handler(arg) if arg is not None else handler()
+        except Exception:
+            # Menu boundary: an exception leaving here reaches the main loop,
+            # which ends the app.
+            log.exception("[Menu] The %s action failed", name)
+            if self._report_action_failure is not None:
+                self._report_action_failure()
+            return None
 
     def compute(self, name: str, node: dict) -> str:
         return self._values[name](node)

@@ -37,7 +37,7 @@ import time
 # panel. Each note is a no-op when this module is imported without one (tests,
 # tooling), which is the point: nothing here touches hardware.
 import time as _import_time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from universalchess.app import startup_splash
 from universalchess.app.bluetooth_plan import plan_bluetooth
@@ -223,6 +223,9 @@ DISPLAY_HEIGHT = 296
 # Path to original DGT Centaur software (shared with the web UI via paths.py).
 from universalchess.paths import CENTAUR_SOFTWARE
 
+if TYPE_CHECKING:
+    from universalchess.menus.board_context import BoardMenuContext
+
 # Global state
 # Whether the board keeps running, how it stops, and the teardown guard. See
 # app/lifecycle.py; this replaced a `running` flag and a `kill` int that every
@@ -337,6 +340,19 @@ def _bind_error_splash(widget) -> None:
         _modals.error_splash.hide()
     else:
         _modals.error_splash.show(widget)
+
+
+def _new_menu_context() -> "BoardMenuContext":
+    """Build a menu context that reports a failing action on a dismissible error splash."""
+    from universalchess.menus.board_context import BoardMenuContext
+
+    return BoardMenuContext(report_action_failure=_report_menu_action_failure)
+
+
+def _report_menu_action_failure() -> None:
+    """Tell the user the selected action did not complete; the log has its traceback."""
+    if _menu_manager is not None:
+        _menu_manager.show_error(t("common.action_failed"))
 
 
 # Bluetooth keyboard state
@@ -4187,9 +4203,7 @@ def _build_players_context():
     ``start_game`` returns the START_GAME token the Settings handler turns
     into a new game.
     """
-    from universalchess.menus.board_context import BoardMenuContext
-
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("player1", lambda key: _player1_settings_dict()[key], _save_player1_setting)
     ctx.register_store("player2", lambda key: _player2_settings_dict()[key], _save_player2_setting)
     ctx.register_value(
@@ -4225,8 +4239,6 @@ def _build_player_detail_context(player_num: int):
     value. Changing the engine resets ELO to Default, since ELO levels are
     engine-specific.
     """
-    from universalchess.menus.board_context import BoardMenuContext
-
     if player_num == 1:
         settings_dict = _player1_settings_dict
         save_setting = _save_player1_setting
@@ -4274,7 +4286,7 @@ def _build_player_detail_context(player_num: int):
             for level in uci_schema.strength_sections_for_engine(settings_dict()["engine"])
         ]
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("player", player_get, player_set)
     ctx.register_provider("installed_engines", installed_engines)
     ctx.register_provider("engine_levels", engine_levels)
@@ -4378,7 +4390,6 @@ def _build_game_context():
     ``_save_game_setting``. Shared by every board menu bound to game settings
     (Display, Time Control, ...).
     """
-    from universalchess.menus.board_context import BoardMenuContext
 
     def game_get(key):
         return _game_settings_dict()[key]
@@ -4400,7 +4411,7 @@ def _build_game_context():
             _save_game_setting("coach_model", "")
             log.info("[Settings] game.coach_model reset (provider changed)")
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("game", game_get, game_set)
     return ctx
 
@@ -4413,9 +4424,7 @@ def _build_settings_context():
     Positions, Connectivity, Engines, System) are static labels. Rendering only --
     the surrounding loop owns dispatch/app-state -- so no actions are registered.
     """
-    from universalchess.menus.board_context import BoardMenuContext
-
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_value(
         "players_summary",
         lambda node: _get_players_summary(_player1_settings_dict(), _player2_settings_dict()),
@@ -4431,7 +4440,6 @@ def _build_main_menu_context():
     Lichess token), and the ``play_label`` compute (RESUME vs PLAY). Rendering
     only -- the root loop owns dispatch -- so no actions are registered.
     """
-    from universalchess.menus.board_context import BoardMenuContext
 
     def main_get(key):
         if key == "centaur_available":
@@ -4458,7 +4466,7 @@ def _build_main_menu_context():
         will_resume = _has_suspended_game() and not _player_config_changed_since_game_start()
         return node["label_in_progress"] if will_resume else node["label"]
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("main", main_get, main_set)
     ctx.register_value("play_label", play_label)
     return ctx
@@ -4577,7 +4585,6 @@ def _build_sound_context():
     keys. Enabling the master switch beeps, preserving the prior board behavior.
     """
     from universalchess.epaper import sound_settings
-    from universalchess.menus.board_context import BoardMenuContext
 
     def sound_get(key):
         return sound_settings.get_sound_settings()[_SOUND_BIND_TO_STORE_KEY[key]]
@@ -4588,7 +4595,7 @@ def _build_sound_context():
         if store_key == "enabled" and value:
             board.beep(board.SOUND_GENERAL)
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("sound", sound_get, sound_set)
     return ctx
 
@@ -5009,7 +5016,6 @@ def _build_about_context():
     the System menu, where the web also places it, so the update wiring lives in
     ``_build_system_context``.
     """
-    from universalchess.menus.board_context import BoardMenuContext
 
     def about_get(key):
         if key == "version":
@@ -5019,7 +5025,7 @@ def _build_about_context():
     def about_set(key, value):
         raise NotImplementedError(f"about store is read-only (key={key!r})")
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("about", about_get, about_set)
     ctx.register_provider("system_telemetry", _system_telemetry_rows)
     return ctx
@@ -5036,7 +5042,7 @@ def _build_updates_context():
     compute supplies the toggle's Enabled/Disabled label, and the actions invoke
     the imperative, splash-driven update flows.
     """
-    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
+    from universalchess.menus.board_context import run_engine_menu
     from universalchess.menus.update_menu import (
         _show_update_splash,
         check_for_updates_interactive,
@@ -5114,7 +5120,7 @@ def _build_updates_context():
         perform_local_deb_install(board, log, local_deb["path"])
         return "BACK"
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("update", update_get, update_set)
     ctx.register_value(
         "auto_update_state",
@@ -5178,7 +5184,6 @@ def _build_system_context():
     in this menu, where the web also places it.
     """
     from universalchess import i18n
-    from universalchess.menus.board_context import BoardMenuContext
     from universalchess.menus.catalog import loader as catalog_loader
     from universalchess.services import (
         language_service,
@@ -5262,7 +5267,7 @@ def _build_system_context():
         _get_menu_context().clear()
         perform_reboot(board, _shutdown)
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("system", system_get, system_set)
     ctx.register_value("updates_status", lambda node: _update_status_state_and_label()[1])
     ctx.register_action("open_updates", lambda: signal_from(_run_update_menu()))
@@ -5350,7 +5355,7 @@ def _build_wifi_context():
     effect), but the network *list* and its per-item behavior are catalog-driven.
     """
     from universalchess.epaper import wifi_info
-    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
+    from universalchess.menus.board_context import run_engine_menu
 
     # Last scan result, keyed for the provider/connect action. Cached so the
     # network list redraws (e.g. after a connect attempt) without re-scanning;
@@ -5370,7 +5375,7 @@ def _build_wifi_context():
         else:
             wifi_info.disable_wifi()
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
 
     def wifi_scan():
         """Scan once, cache the result, then open the catalog-driven network list."""
@@ -5532,7 +5537,7 @@ def _build_bluetooth_context():
         paired_device_rows,
         show_splash,
     )
-    from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
+    from universalchess.menus.board_context import run_engine_menu
 
     # The device the detail screen acts on, set when a list row is selected and
     # mutated in place as connect/disconnect change its state (the loop redraws,
@@ -5756,7 +5761,7 @@ def _build_bluetooth_context():
             stop_scan.set()
             scan_thread.join(timeout=6.0)
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("bluetooth", bt_get, bt_set)
     ctx.register_store("bt_device", bt_device_get, bt_device_set)
     ctx.register_provider("bluetooth_status", _bluetooth_status_rows)
@@ -5851,7 +5856,6 @@ def _build_connectivity_context():
     open menus whose every control is inert. USB Gadget and Chromecast are not
     gated -- the board still reaches the network over the USB Ethernet gadget.
     """
-    from universalchess.menus.board_context import BoardMenuContext
     from universalchess.services import usb_gadget_service
 
     def hardware_get(key):
@@ -5882,7 +5886,7 @@ def _build_connectivity_context():
             return
         raise NotImplementedError(f"unknown system store key: {key!r}")
 
-    ctx = BoardMenuContext()
+    ctx = _new_menu_context()
     ctx.register_store("hardware", hardware_get, hardware_set)
     ctx.register_store("system", system_get, system_set)
     ctx.register_action("open_wifi", lambda: signal_from(_run_wifi_settings_menu()))

@@ -273,14 +273,15 @@ def test_a_failed_check_from_the_menu_is_shown_and_logged_once(menu, curl, caplo
     assert [r for r in caplog.records if r.name == menu.log.name] == []
 
 
-def test_a_download_defect_from_the_menu_is_logged_with_its_traceback(menu, monkeypatch, caplog):
-    """A defect while downloading reaches the menu, which logs its traceback.
+def test_a_download_defect_leaves_the_menu_for_the_menu_action_boundary(menu, monkeypatch, caplog):
+    """A defect while downloading passes through the menu to the action boundary.
 
     Why: the service caught every exception from the download and logged one
-    line, so a defect read like a failed network transfer.
+    line, so a defect read like a failed network transfer. The boundary around
+    every menu action logs its traceback and reports it.
 
-    How a regression manifests: no record carries the error, or the menu stops
-    showing that the download failed.
+    How a regression manifests: the service or the menu catches it, so it does
+    not raise here, a record carries it, or "Download failed" is shown.
     """
     error = RuntimeError("download defect")
     deb = {
@@ -297,8 +298,9 @@ def test_a_download_defect_from_the_menu_is_logged_with_its_traceback(menu, monk
 
     monkeypatch.setattr(us.subprocess, "run", run)
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError) as raised:
         update_menu.download_update_interactive(menu.board, menu.log)
 
-    assert menu.splashes == [t("update.downloading"), t("update.download_failed")]
-    assert records_carrying(caplog, error) != []
+    assert raised.value is error
+    assert menu.splashes == [t("update.downloading")]
+    assert records_carrying(caplog, error) == []

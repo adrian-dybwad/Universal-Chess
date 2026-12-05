@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
+from universalchess.epaper.splash_screen import show_dismissible_splash
 from universalchess.epaper.text_scale import read_text_size
 
 log = logging.getLogger(__name__)
@@ -205,7 +206,8 @@ class MenuManager:
 
         The binder receives the splash widget so the application can send board
         keys to ``widget.handle_key``, and receives ``None`` when the splash is
-        removed. Injecting it keeps MenuManager free of the splash widget.
+        removed. Injecting it keeps MenuManager free of the application's key
+        routing.
 
         Args:
             binder: Callable, or None to show the splash without live key
@@ -213,6 +215,20 @@ class MenuManager:
 
         """
         self._error_splash_binder = binder
+
+    def show_error(self, message: str) -> bool:
+        """Overlay ``message`` on the current screen until any key or the idle timeout.
+
+        The menu underneath stays in place and is visible again afterwards. Keys
+        reach the splash through the binder from :meth:`set_error_splash_binder`.
+
+        Returns:
+            True if the splash was shown, False before :meth:`set_board` or when
+            rendering failed.
+
+        """
+        panel = self._board.display_manager if self._board is not None else None
+        return show_dismissible_splash(panel, message, bind_keys=self._error_splash_binder)
 
     def set_dimensions(self, width: int, height: int, status_bar_height: int = 16):
         """Set display dimensions.

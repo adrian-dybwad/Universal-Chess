@@ -4,8 +4,9 @@ The Chromecast menu owns both stream device selection and the display-source
 toggle used by /video. The source toggle is pinned because the same option also
 appears on the web Connectivity page; if the e-paper row disappears or falls
 through into discovery, the two UIs drift. The discovery tests pin how each
-failure is told apart: a missing library and a defect carry their traceback, a
-network that refuses is a warning, and none of them ends the menu.
+failure is told apart: a missing library carries its traceback and a network
+that refuses is a warning, both shown in the menu; a defect leaves the menu for
+the boundary around every menu action.
 """
 
 import logging
@@ -170,31 +171,59 @@ def test_a_missing_pychromecast_is_logged_with_its_traceback(caplog):
     assert shown == [["SOURCE", "ADD"]]
 
 
-@pytest.mark.parametrize(
-    ("error", "level", "with_traceback"),
-    [
-        (_CastError("mDNS socket refused"), "WARNING", False),
-        (TypeError("defect in discovery"), "ERROR", True),
-    ],
-    ids=["network_refused", "defect"],
-)
-def test_a_failed_discovery_reports_and_keeps_the_menu_up(caplog, error, level, with_traceback):
-    """A refused discovery is a warning; a defect carries its traceback; neither escapes.
+def test_a_refused_discovery_is_a_warning_and_keeps_the_menu_up(caplog):
+    """A network that refuses discovery is expected, so it is one warning line.
 
-    A defect raised from a menu action reaches the main loop, which ends the
-    app. How a regression manifests: the call raises, the refused case logs a
-    traceback, the defect is one line without one, or no failure splash shows.
+    How a regression manifests: the call raises, the warning carries a traceback
+    or is logged at another level, or the "Discovery failed" splash is missing.
     """
+    refused = _CastError("mDNS socket refused")
+
     result, splashes, shown, _service = _run(
-        ["ADD"], load_backend=lambda: _backend(_failing(error))
+        ["ADD"], load_backend=lambda: _backend(_failing(refused))
     )
 
     assert result is None
     assert splashes == [t("chromecast.discovering"), t("chromecast.discovery_failed")]
     assert shown == [["SOURCE", "ADD"]]
     failures = [r for r in caplog.records if r.name == menu_log.name]
-    assert [r.levelname for r in failures] == [level]
-    assert bool(records_carrying(caplog, error)) is with_traceback
+    assert [r.levelname for r in failures] == ["WARNING"]
+    assert records_carrying(caplog, refused) == []
+
+
+@pytest.mark.parametrize(
+    ("discover_all_failing_with", "service_failing_with"),
+    [
+        (_failing, lambda _defect: _FakeCastService()),
+        (
+            lambda _defect: lambda: ([_cast()], _FakeBrowser()),
+            lambda defect: _FakeCastService(start_failure=defect),
+        ),
+    ],
+    ids=["discovery", "start_streaming"],
+)
+def test_a_defect_leaves_the_menu_for_the_menu_action_boundary(
+    caplog, discover_all_failing_with, service_failing_with
+):
+    """A defect is reported once, by the boundary around every menu action.
+
+    Starting a stream only launches its thread, and the backend declares the
+    errors discovery raises, so anything else here is a defect. How a
+    regression manifests: the menu catches it again, so it does not raise here,
+    is logged twice, or is shown as an ordinary "Discovery failed".
+    """
+    defect = TypeError("defect in the Chromecast menu")
+    discover_all = discover_all_failing_with(defect)
+
+    with pytest.raises(TypeError) as raised:
+        _run(
+            ["ADD", DEVICE],
+            load_backend=lambda: _backend(discover_all),
+            service=service_failing_with(defect),
+        )
+
+    assert raised.value is defect
+    assert records_carrying(caplog, defect) == []
 
 
 @pytest.mark.parametrize(
@@ -224,25 +253,3 @@ def test_a_browser_that_will_not_stop_still_lists_the_devices(caplog, error, lev
     stop_records = [r for r in caplog.records if "stop discovery" in r.getMessage()]
     assert [r.levelname for r in stop_records] == [level]
     assert bool(records_carrying(caplog, error)) is with_traceback
-
-
-def test_a_defect_starting_the_stream_is_logged_with_its_traceback(caplog):
-    """Starting a stream only launches its thread, so a failure there is a defect.
-
-    Connection failures reach the device's state from the stream thread, and an
-    exception leaving a menu action ends the main loop. How a regression
-    manifests: the call raises, no record carries the defect (one error line
-    without a traceback), or the "Streaming failed" splash is missing.
-    """
-    defect = TypeError("defect starting the stream")
-    found = ([_cast()], _FakeBrowser())
-
-    result, splashes, _shown, _service = _run(
-        ["ADD", DEVICE],
-        load_backend=lambda: _backend(lambda: found),
-        service=_FakeCastService(start_failure=defect),
-    )
-
-    assert result is None
-    assert len(records_carrying(caplog, defect)) == 1
-    assert splashes[-2:] == [t("chromecast.connecting"), t("chromecast.streaming_failed")]

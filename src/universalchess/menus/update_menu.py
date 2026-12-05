@@ -83,26 +83,19 @@ def check_for_updates_interactive(board, _log) -> None:
         time.sleep(2)
 
 
-def download_update_interactive(board, log) -> None:
+def download_update_interactive(board, _log) -> None:
     """Download the available update, reporting progress via splash screens.
 
-    Backs the Updates menu's "Download" action. Failures are caught and shown so
-    a download error does not take down the menu.
+    Backs the Updates menu's "Download" action. The service reports an expected
+    failure by returning None, shown here; anything it raises is a defect, left
+    to the boundary around every menu action.
     """
     update_service = get_update_service()
     _show_update_splash(board, t("update.downloading"))
-    try:
-        deb_path = update_service.download_update()
-        if deb_path:
-            _show_update_splash(board, t("update.download_complete"))
-            time.sleep(1)
-        else:
-            _show_update_splash(board, t("update.download_failed"))
-            time.sleep(2)
-    except Exception:
-        # Menu boundary: the service reports expected failures by returning None,
-        # so this is a defect, and the menu stays up to report it.
-        log.exception("[Update] Download failed")
+    if update_service.download_update():
+        _show_update_splash(board, t("update.download_complete"))
+        time.sleep(1)
+    else:
         _show_update_splash(board, t("update.download_failed"))
         time.sleep(2)
 

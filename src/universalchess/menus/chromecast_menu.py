@@ -174,12 +174,6 @@ def handle_chromecast_menu(
         log.warning("[Chromecast] Discovery failed: %s", e)
         splash(t("chromecast.discovery_failed"), hold=2.0)
         return None
-    except Exception:
-        # Menu boundary: pychromecast and zeroconf raise types of their own, and
-        # an exception leaving a menu action ends the main loop.
-        log.exception("[Chromecast] Discovery failed")
-        splash(t("chromecast.discovery_failed"), hold=2.0)
-        return None
 
     active_set = set(active)
     cast_entries = []
@@ -209,15 +203,7 @@ def handle_chromecast_menu(
         return None
 
     splash(t("chromecast.connecting"))
-    try:
-        cc_service.start_streaming(result)
-    except Exception:
-        # Menu boundary: starting only launches the stream thread, which reports
-        # a refusing device on its state, so this is a defect; an exception
-        # leaving a menu action ends the main loop.
-        log.exception("[Chromecast] Could not start streaming to %s", result)
-        splash(t("chromecast.streaming_failed"), hold=2.0)
-        return None
+    cc_service.start_streaming(result)
     log.info(f"[Chromecast] Streaming started on: {result}")
     splash(t("chromecast.streaming_to", name=_truncate(result)), hold=1.0)
     board.beep(board.SOUND_GENERAL)

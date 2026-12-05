@@ -2972,10 +2972,10 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - The Chromecast menu's device search had the same faults: a network that
     refused the search and a defect were the same error line, and a missing
     pychromecast had no traceback. A refused search is now a warning, and a
-    missing pychromecast or any other failure is logged with its traceback;
-    each still shows its splash and returns to the menu. A defect starting
-    the chosen stream is logged with its traceback before "Streaming failed"
-    is shown, and stopping the search's zeroconf browser is logged as a
+    missing pychromecast is logged with its traceback; each still shows its
+    splash and returns to the menu. Any other failure, in the search or in
+    starting the chosen stream, is reported by the boundary around every menu
+    action, and stopping the search's zeroconf browser is logged as a
     stream's is.
 
 - **Engines were named inconsistently, and sometimes not by their name**: the
@@ -4368,6 +4368,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Human vs Engine, a start failure is shown as an error instead of taking the
   process down, and an uncaught exception in the main loop now exits 1 so the
   unit restarts.
+
+- **An exception from any menu action ended the app**: an action is what a
+  menu row runs, such as opening the Chromecast menu, downloading an update,
+  or joining a WiFi network. An exception leaving one reached the main loop's
+  handler, which ended the process until systemd restarted it. Only the menus
+  that carried a handler of their own stayed up. Every action now runs inside
+  one boundary that logs the exception with its traceback, shows "Something
+  went wrong" until a key is pressed or 30 seconds pass, and returns to the
+  menu the row was chosen from. A web command, which unwinds the menus on
+  purpose, still reaches the main loop. The Chromecast and Updates menus' own
+  handlers are gone, so a defect there is no longer shown as "Discovery
+  failed", "Streaming failed", or "Download failed", which read as a network
+  fault.
 
 - Starting a Lichess game never showed a waiting splash (or "Connecting..." /
   "Loading Challenge..."). The dedicated Lichess menu added a splash with
