@@ -148,28 +148,21 @@ def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) 
         broadcast: If True, broadcast settings_changed event to web clients
 
     Returns:
-        True if saved successfully, False otherwise
+        True if the value reached the disk; a failed write is logged by Settings.
+        Web clients are told only about a saved change, and a broadcast nobody
+        receives does not make the save fail.
 
     """
-    try:
-        Settings = _get_settings_module()
-        if isinstance(value, bool):
-            str_value = "true" if value else "false"
-        else:
-            str_value = str(value)
-        Settings.write(section, key, str_value)
-
-        if broadcast:
-            try:
-                from universalchess.services.game_broadcast import broadcast_settings_changed
-
-                broadcast_settings_changed()
-            except Exception:  # noqa: S110  # nosec B110 - broadcast is an optional enhancement; a failure must not block the settings write
-                pass  # Broadcast is optional enhancement
-
-        return True
-    except Exception:
+    Settings = _get_settings_module()
+    str_value = ("true" if value else "false") if isinstance(value, bool) else str(value)
+    if not Settings.write(section, key, str_value):
         return False
+
+    if broadcast:
+        from universalchess.services.game_broadcast import broadcast_settings_changed
+
+        broadcast_settings_changed()
+    return True
 
 
 def clear_section(section: str) -> bool:
@@ -179,22 +172,16 @@ def clear_section(section: str) -> bool:
         section: Section name in config file
 
     Returns:
-        True if cleared successfully, False otherwise
+        True if the section is empty on disk; a failed write is logged by Settings.
 
     """
-    try:
-        Settings = _get_settings_module()
-        import configparser
-
-        config = configparser.ConfigParser()
-        config.read(Settings.configfile)
-        if config.has_section(section):
-            for key in list(config.options(section)):
-                config.remove_option(section, key)
-            Settings.write_config(config)
+    Settings = _get_settings_module()
+    config = Settings.get_config()
+    if not config.has_section(section):
         return True
-    except Exception:
-        return False
+    for key in list(config.options(section)):
+        config.remove_option(section, key)
+    return Settings.write_config(config)
 
 
 @dataclass
@@ -341,23 +328,19 @@ class MenuContext:
         """
         if self._frozen:
             return
-        try:
-            path = self.path_str()
-            indices = self.indices_str()
+        path = self.path_str()
+        indices = self.indices_str()
 
-            if not path:
-                save_setting(self._section, "path", "")
-                save_setting(self._section, "indices", "0")
-                if self._log:
-                    self._log.debug("[MenuContext] Cleared menu state")
-            else:
-                save_setting(self._section, "path", path)
-                save_setting(self._section, "indices", indices)
-                if self._log:
-                    self._log.debug(f"[MenuContext] Saved: path={path}, indices={indices}")
-        except Exception as e:
+        if not path:
+            save_setting(self._section, "path", "")
+            save_setting(self._section, "indices", "0")
             if self._log:
-                self._log.warning(f"[MenuContext] Error saving state: {e}")
+                self._log.debug("[MenuContext] Cleared menu state")
+        else:
+            save_setting(self._section, "path", path)
+            save_setting(self._section, "indices", indices)
+            if self._log:
+                self._log.debug("[MenuContext] Saved: path=%s, indices=%s", path, indices)
 
     @classmethod
     def load(cls, section: str = "MenuState", log=None) -> "MenuContext":
@@ -371,46 +354,41 @@ class MenuContext:
             MenuContext with restored path and index stacks
 
         """
-        try:
-            path = load_str(section, "path", "")
-            indices_str = load_str(section, "indices", "0")
+        path = load_str(section, "path", "")
+        indices_str = load_str(section, "indices", "0")
 
-            # Parse path
-            path_stack = path.split("/") if path else []
+        # Parse path
+        path_stack = path.split("/") if path else []
 
-            # Parse indices
-            if indices_str:
-                try:
-                    index_stack = [int(x) for x in indices_str.split(":") if x]
-                except ValueError:
-                    index_stack = [0] * len(path_stack)
-            else:
+        # Parse indices
+        if indices_str:
+            try:
+                index_stack = [int(x) for x in indices_str.split(":") if x]
+            except ValueError:
                 index_stack = [0] * len(path_stack)
+        else:
+            index_stack = [0] * len(path_stack)
 
-            # Ensure stacks are same length
-            while len(index_stack) < len(path_stack):
-                index_stack.append(0)
-            while len(index_stack) > len(path_stack):
-                index_stack.pop()
+        # Ensure stacks are same length
+        while len(index_stack) < len(path_stack):
+            index_stack.append(0)
+        while len(index_stack) > len(path_stack):
+            index_stack.pop()
 
-            ctx = cls(
-                path_stack=path_stack,
-                index_stack=index_stack,
-                _log=log,
-                _section=section,
-            )
+        ctx = cls(
+            path_stack=path_stack,
+            index_stack=index_stack,
+            _log=log,
+            _section=section,
+        )
 
-            if log:
-                if path:
-                    log.info(f"[MenuContext] Loaded: path={path}, indices={indices_str}")
-                else:
-                    log.debug("[MenuContext] No saved menu state")
+        if log:
+            if path:
+                log.info(f"[MenuContext] Loaded: path={path}, indices={indices_str}")
+            else:
+                log.debug("[MenuContext] No saved menu state")
 
-            return ctx
-        except Exception as e:
-            if log:
-                log.warning(f"[MenuContext] Error loading state: {e}")
-            return cls(_log=log, _section=section)
+        return ctx
 
     def get_restore_path(self) -> list[tuple]:
         """Get the full restoration path as a list of (menu_name, index) tuples.

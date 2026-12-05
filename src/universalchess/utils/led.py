@@ -53,10 +53,6 @@ def get_led_intensity_from_settings() -> int:
         LED intensity value (1-10); LED_INTENSITY_DEFAULT when the setting is
         absent or not a number, which the settings layer resolves.
 
-    Raises:
-        configparser.Error: The stored value cannot be read, as for every other
-            setting; returning the default would pass it off as the user's choice.
-
     """
     data = load_section("game", {"led_brightness": LED_INTENSITY_DEFAULT})
     return max(1, min(10, data["led_brightness"]))
@@ -68,10 +64,6 @@ def get_pegasus_override_brightness() -> bool:
     Returns:
         True (the default) when UC should ignore the app's transmitted intensity
         and use its own setting; False to honor the app value instead.
-
-    Raises:
-        configparser.Error: The stored value cannot be read, as for every other
-            setting.
 
     """
     data = load_section(

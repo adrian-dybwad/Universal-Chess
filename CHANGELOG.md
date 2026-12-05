@@ -2615,6 +2615,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   defaults file of either kind raised there; it now reads them the same way
   every other lookup does.
 
+- **A setting containing `%` was never saved, and a failed save was reported
+  as saved**: the settings file was parsed with `configparser`'s
+  interpolation on, which rejects `%` in a value, so a player name like
+  "100% Bobby" or a menu entry with a percentage was silently dropped and the
+  menu position through it was lost on the next launch. Values are now stored
+  verbatim, as every other config file the app parses already was. A write
+  the filesystem refused was logged while the save still reported success;
+  the save now returns failure, including when the temporary file cannot be
+  created.
+  - Clearing a section parsed the file without the corrupt-file recovery and
+    reported a corrupt file as a failed clear. It now reads the file the same
+    way every other settings call does.
+
 - **A board with no working e-paper panel restarted in a loop instead of
   running headless**: when neither controller initialized, display boot
   recorded "Not responding" and returned no display Manager, as intended.
@@ -3450,12 +3463,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   raises to the Bluetooth connection that delivered the bytes. The app's
   initial command turned the LEDs off twice; it turns them off once.
 
-- **A broken LED brightness setting was used as the default without a word**:
-  reading the LED brightness and the Pegasus brightness override caught every
-  exception and returned the default, so a stored value the configuration
-  could not read looked like the user's choice. A missing or non-numeric value
-  still resolves to the default in the settings layer; a value the
-  configuration cannot read now raises, as it does for every other setting.
+- **A failure reading the LED brightness settings was used as the default
+  without a word**: reading the LED brightness and the Pegasus brightness
+  override caught every exception and returned the default, so a failed read
+  looked like the user's choice. A missing or non-numeric value still resolves
+  to the default in the settings layer; any other failure now raises.
 
 - **The Millennium simulator logged ordinary Bluetooth conditions as errors and
   hid its defects**: the developer simulator logged a missing or slow

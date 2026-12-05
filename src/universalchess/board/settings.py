@@ -33,6 +33,16 @@ import tempfile
 CORRUPT_CONFIG_ERRORS = (configparser.Error, UnicodeDecodeError)
 
 
+def _new_parser() -> configparser.ConfigParser:
+    """Return a parser that stores values verbatim.
+
+    Interpolation is off, as for every other config file the app parses: with
+    it on, a value containing ``%`` -- a player name, a menu entry -- could not
+    be written at all, and could not be read back if written by hand.
+    """
+    return configparser.ConfigParser(interpolation=None)
+
+
 class Settings:
     """Class handling config.ini"""
 
@@ -116,11 +126,11 @@ class Settings:
         path = Settings.defconfigfile
         cached = Settings._defaults_cache.get(path)
         if cached is None:
-            cached = configparser.ConfigParser()
+            cached = _new_parser()
             try:
                 cached.read(path)
             except CORRUPT_CONFIG_ERRORS as exc:
-                cached = configparser.ConfigParser()
+                cached = _new_parser()
                 # Unparseable defaults are not recoverable from anywhere, so
                 # keep the empty parser: every lookup then falls through to the
                 # caller's default rather than raising out of a read.
@@ -130,14 +140,17 @@ class Settings:
 
     @staticmethod
     def write(section, key, value, default=""):
-        """Write a value to the key in the section"""
+        """Write a value to the key in the section.
+
+        Returns:
+            Whether the value reached the disk; a failure is logged by write_config.
+
+        """
         config = Settings._safe_read()
-        # If config directory is missing, ensure_key_exists() can't persist the section.
-        # Do not raise here; log and attempt a best-effort write.
         if not config.has_section(section):
             config.add_section(section)
         config.set(section, key, str(value))
-        Settings.write_config(config)
+        return Settings.write_config(config)
 
     @staticmethod
     def delete(section, key):
@@ -198,21 +211,21 @@ class Settings:
         read() silently ignores a missing file, so a first-run absent config is
         not treated as corruption.
         """
-        config = configparser.ConfigParser()
+        config = _new_parser()
         try:
             config.read(Settings.configfile)
             return config
         except CORRUPT_CONFIG_ERRORS as exc:
             logging.error(f"Corrupt config {Settings.configfile} ({exc}); restoring from defaults")
         Settings._restore_from_defaults()
-        config = configparser.ConfigParser()
+        config = _new_parser()
         try:
             config.read(Settings.configfile)
         except CORRUPT_CONFIG_ERRORS as exc:
             # The restore wrote unparseable content (defaults themselves
             # corrupt). Fall back to an empty config so the app still boots.
             logging.error(f"Config still unreadable after restore ({exc}); starting empty")
-            config = configparser.ConfigParser()
+            config = _new_parser()
         return config
 
     @staticmethod
@@ -240,11 +253,15 @@ class Settings:
         Settings._atomic_write_text(contents)
 
     @staticmethod
-    def write_config(config):
+    def write_config(config) -> bool:
         """Writes the config.ini file.
 
         Logs an error if the config directory doesn't exist, indicating
         an installation problem.
+
+        Returns:
+            Whether the file was written.
+
         """
         config_dir = os.path.dirname(Settings.configfile)
         if not os.path.exists(config_dir):
@@ -253,14 +270,14 @@ class Settings:
                 "This indicates an incomplete installation. "
                 "Please reinstall DGTCentaurMods or create the directory manually."
             )
-            return
+            return False
         buffer = io.StringIO()
         config.write(buffer)
-        Settings._atomic_write_text(buffer.getvalue())
+        return Settings._atomic_write_text(buffer.getvalue())
 
     @staticmethod
-    def _atomic_write_text(text):
-        """Write text to the config file atomically.
+    def _atomic_write_text(text) -> bool:
+        """Write text to the config file atomically, returning whether it was written.
 
         Writes to a temp file in the same directory, flushes + fsyncs it, then
         os.replace()s it over the target. os.replace is atomic on POSIX, so a
@@ -270,8 +287,9 @@ class Settings:
         root cause of the boot-loop corruption this guards against.
         """
         config_dir = os.path.dirname(Settings.configfile)
-        fd, tmp_path = tempfile.mkstemp(dir=config_dir, prefix=".centaur.", suffix=".tmp")
+        tmp_path = None
         try:
+            fd, tmp_path = tempfile.mkstemp(dir=config_dir, prefix=".centaur.", suffix=".tmp")
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(text)
                 f.flush()
@@ -284,11 +302,15 @@ class Settings:
             # add another invisible file nothing later cleans up. A failure to
             # remove it is reported rather than swallowed, naming the path so it
             # can be removed by hand -- the write has already failed, so there
-            # is no further recovery to attempt here.
-            try:
-                os.unlink(tmp_path)
-            except OSError as cleanup_exc:
-                logging.warning(
-                    f"Could not remove temporary file {tmp_path} after a failed "
-                    f"write: {cleanup_exc}"
-                )
+            # is no further recovery to attempt here. No temporary file exists
+            # when creating it was what failed.
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError as cleanup_exc:
+                    logging.warning(
+                        f"Could not remove temporary file {tmp_path} after a failed "
+                        f"write: {cleanup_exc}"
+                    )
+            return False
+        return True
