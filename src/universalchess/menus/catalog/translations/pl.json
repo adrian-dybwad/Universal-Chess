@@ -477,7 +477,7 @@
     },
     "system.about": {
       "label": "Informacje",
-      "help": "Informacje o wersji i wsparciu."
+      "help": "Nazwa hosta, wersja, bieżąca telemetria i szczegóły sprzętu."
     },
     "system.power": {
       "label": "Zasilanie",
@@ -607,19 +607,6 @@
     "power.reboot": {
       "label": "Uruchom\nponownie",
       "help": "Uruchom szachownicę ponownie."
-    },
-    "about": {
-      "label": "Informacje",
-      "help": "Wersja i telemetria systemu na żywo."
-    },
-    "about.version": {
-      "label": "Wersja",
-      "boardLabel": "Wersja\n{value}",
-      "valueDefault": "Nieznana",
-      "help": "Zainstalowana wersja oprogramowania."
-    },
-    "about.telemetry": {
-      "help": "Telemetria systemu na żywo (procesor, pamięć, dysk, czas pracy)."
     },
     "updates": {
       "label": "Aktualizacje",

@@ -36,6 +36,41 @@ class Overflow(Enum):
     FIT = "fit"
 
 
+# Characters a broken word may end a line after, so a version or package name
+# breaks at a component boundary ("1:20240709-2~" / "bpo12+1+rpt3") when one
+# falls in the second half of the line.
+_WORD_BREAK_AFTER = frozenset("-~+/_.:,")
+
+
+def _split_word(
+    word: str, max_width: int, font: ImageFont.FreeTypeFont, draw: ImageDraw.ImageDraw
+) -> list[str]:
+    """Split ``word`` into pieces each at most ``max_width`` wide, in order, losing nothing.
+
+    Each piece is the longest prefix of what remains that fits, cut back to just
+    after the last :data:`_WORD_BREAK_AFTER` character when that leaves at least
+    half the prefix. A piece is never empty, so a glyph wider than the whole
+    line still advances (and is clipped) rather than looping.
+    """
+    pieces = []
+    rest = word
+    while draw.textlength(rest, font=font) > max_width:
+        fit = next(
+            (
+                n
+                for n in range(len(rest) - 1, 1, -1)
+                if draw.textlength(rest[:n], font=font) <= max_width
+            ),
+            1,
+        )
+        breaks = [index + 1 for index in range(fit) if rest[index] in _WORD_BREAK_AFTER]
+        cut = breaks[-1] if breaks and breaks[-1] * 2 >= fit else fit
+        pieces.append(rest[:cut])
+        rest = rest[cut:]
+    pieces.append(rest)
+    return pieces
+
+
 class TextWidget(Widget):
     """Text display widget with configurable background dithering, text wrapping, justification, and bold.
 
@@ -466,7 +501,7 @@ class TextWidget(Widget):
             x_pos = self._get_x_position(line, draw)
             self._draw_text(draw, x_pos, y_pos - 1, line, fill)
 
-    def wrap_lines(self, text: str | None = None) -> list:
+    def wrap_lines(self, text: str | None = None, *, break_long_words: bool = False) -> list:
         """Return `text` wrapped to this widget's width using its font.
 
         Public entry point for callers (e.g. a paginating parent widget) that
@@ -476,6 +511,10 @@ class TextWidget(Widget):
 
         Args:
             text: Text to wrap; uses self.text when None.
+            break_long_words: Break a word wider than the widget across lines
+                (see :meth:`_wrap_text`) instead of leaving it to be clipped.
+                For a caller that draws the returned lines itself; the widget's
+                own drawing never breaks words.
 
         Returns:
             List of wrapped lines (respecting explicit newlines).
@@ -485,19 +524,28 @@ class TextWidget(Widget):
             self._ensure_fitted()
             if not self.fitted_wrap:
                 return self.text.split("\n") if self.text else []
-            return self._wrap_text(self.text, self.width)
-        return self._wrap_text(text, self.width)
+            return self._wrap_text(self.text, self.width, break_long_words=break_long_words)
+        return self._wrap_text(text, self.width, break_long_words=break_long_words)
 
-    def _wrap_text(self, text: str, max_width: int, font=None) -> list:
+    def _wrap_text(
+        self, text: str, max_width: int, font=None, *, break_long_words: bool = False
+    ) -> list:
         """Wrap text to fit within max_width using the widget's font.
 
         Respects explicit newlines in the text - each newline starts a new line.
         Then wraps long lines to fit within max_width.
 
+        A word wider than max_width is left whole on its own line unless
+        ``break_long_words`` is set. Leaving it whole is what lets
+        Overflow.FIT see that a wrap does not fit and shrink the font instead,
+        so a headline is never broken mid-word; breaking it is for values with
+        no spaces (package versions, file names) that must show in full.
+
         Args:
             text: Text to wrap (may contain \\n for explicit line breaks)
             max_width: Maximum width in pixels
             font: Font to measure with; defaults to the widget's current font.
+            break_long_words: Split a word wider than max_width across lines.
 
         Returns:
             List of wrapped text lines
@@ -527,14 +575,18 @@ class TextWidget(Widget):
                 lines.append("")
                 continue
 
-            current = words[0]
-            for word in words[1:]:
-                candidate = f"{current} {word}"
+            current = ""
+            for word in words:
+                candidate = f"{current} {word}" if current else word
                 if temp_draw.textlength(candidate, font=measure_font) <= max_width:
                     current = candidate
-                else:
+                    continue
+                if current:
                     lines.append(current)
-                    current = word
+                current = word
+                if break_long_words:
+                    *whole_lines, current = _split_word(word, max_width, measure_font, temp_draw)
+                    lines.extend(whole_lines)
 
             lines.append(current)
 

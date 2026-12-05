@@ -475,6 +475,28 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the X: it rewinds the ply and enters correction so the pieces can go back.
   Timed Lichess games still post immediately.
 
+- **The board's System -> About is now Info, with the web card's details**:
+  About showed Version, CPU, Memory, Storage and Uptime as icon buttons that
+  looked selectable, did nothing when pressed, and spent a button's height on
+  each reading; the host name and the hardware identity the web System
+  Information card lists were absent. The row is renamed Info and opens a
+  paged list of fields, each a small name over its value in bold: host name,
+  version, CPU, memory and storage with totals, uptime, 1-minute load,
+  device, OS, kernel, Wi-Fi/BT chip and
+  firmware, BlueZ version, stack and advertising health, and the display's
+  model, driver, resolution and status. Wireless and Bluetooth fields appear
+  only on a board with that radio, as on the web card. Healthy statuses show
+  one word; a patched BlueZ stack, an advertising fault or an unresponsive
+  panel also shows its explanation. An unread value shows an em dash, an
+  incomplete previous shutdown leads the readout instead of trailing it, and
+  UP/DOWN page. Page breaks are measured in pixels, so a field moves whole to
+  the next page instead of leaving its name at the foot of one page, and a
+  value with no spaces (a firmware version, a package name) breaks at a `-`,
+  `~` or `+` instead of running off the edge. The dialog's body now starts
+  directly under the title rather than 33 blank rows below it, which the menu
+  help tips share: a tip page holds 16 lines instead of 13 at the medium text
+  size (19 instead of 16 small, 13 instead of 11 large).
+
 - **System Information shows the OS edition**: the card listed the kernel
   release but not whether the image was Raspberry Pi OS Lite or Desktop,
   or Armbian Server vs Desktop, so two boards with the same kernel looked

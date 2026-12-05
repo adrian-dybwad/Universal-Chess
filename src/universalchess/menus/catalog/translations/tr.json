@@ -476,8 +476,8 @@
       "help": "Tüm ayarları varsayılanlara döndürür."
     },
     "system.about": {
-      "label": "Hakkında",
-      "help": "Sürüm ve destek bilgisi."
+      "label": "Bilgi",
+      "help": "Ana bilgisayar adı, sürüm, canlı telemetri ve donanım ayrıntıları."
     },
     "system.power": {
       "label": "Güç",
@@ -607,19 +607,6 @@
     "power.reboot": {
       "label": "Yeniden başlat",
       "help": "Tahtayı yeniden başlatır."
-    },
-    "about": {
-      "label": "Hakkında",
-      "help": "Sürüm ve canlı sistem telemetrisi."
-    },
-    "about.version": {
-      "label": "Sürüm",
-      "boardLabel": "Sürüm\n{value}",
-      "valueDefault": "Bilinmiyor",
-      "help": "Kurulu yazılım sürümü."
-    },
-    "about.telemetry": {
-      "help": "Canlı sistem telemetrisi (CPU, bellek, depolama, çalışma süresi)."
     },
     "updates": {
       "label": "Güncellemeler",

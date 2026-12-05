@@ -5,7 +5,7 @@ Why these tests exist
 The Lichess screens were localized first, which left the rest of the board still
 building its text from English literals: the shutdown countdown a long PLAY hold
 draws, the inactivity countdown, the startup and power splashes, the engine
-manager, the Bluetooth and About lists, the WiFi panel, and the paged help
+manager, the Bluetooth list and System Info readout, the WiFi panel, and the paged help
 footer. On a Spanish board every one of those appeared in English, in the middle
 of an otherwise translated menu, with nothing raised or logged.
 
@@ -25,7 +25,7 @@ from universalchess.board import board
 from universalchess.board.system_info import DiskSnapshot, MemorySnapshot, SystemInfo
 from universalchess.epaper.paged_text import PagedTextWidget
 from universalchess.epaper.wifi_info import format_status_label
-from universalchess.menus.about_menu import build_system_info_entries
+from universalchess.menus.about_menu import build_system_info_fields
 from universalchess.menus.bluetooth_menu import keyboard_rows
 from universalchess.menus.catalog.loader import get_localized_catalog
 from universalchess.menus.engine_manager_menu import confirm_discard_install
@@ -128,13 +128,13 @@ def test_the_bluetooth_list_says_scanning_and_empty_in_the_device_language(spani
 
 
 @pytest.mark.usefixtures("spanish_board")
-def test_the_about_rows_label_their_readings_in_the_device_language():
-    """About's four telemetry rows translate the label and keep the reading.
+def test_the_info_readout_names_its_fields_in_the_device_language():
+    """System Info translates every field name and keeps every reading.
 
-    Why: each row was an f-string pairing an English word with a number, so the
-    numbers were right and the words were English. How a regression manifests:
-    a row reads "Memory" on a Spanish board, or the translation swallows the
-    reading and the row shows a label with no value under it.
+    Why: the telemetry rows were f-strings pairing an English word with a
+    number, so the numbers were right and the words were English. How a
+    regression manifests: a field reads "Memory" on a Spanish board, or the
+    translation swallows the reading and a name shows with no value under it.
     """
     info = SystemInfo(
         hostname="dgt-64",
@@ -148,13 +148,25 @@ def test_the_about_rows_label_their_readings_in_the_device_language():
         load_average_1m=0.5,
     )
 
-    labels = [row.label for row in build_system_info_entries(info)]
+    fields = build_system_info_fields(
+        version="2.0.0",
+        system_info=info,
+        hardware_info=None,
+        wireless=None,
+        shutdown_was_incomplete=False,
+    )
 
-    assert len(labels) == 4
-    assert labels[1].startswith("Memoria\n") and labels[2].startswith("Almacenamiento\n")
-    assert labels[3].startswith("Tiempo activo\n")
-    # Every row still carries its reading on the second line.
-    assert all(len(label.split("\n", 1)) == 2 and label.split("\n", 1)[1] for label in labels)
+    assert [name for name, _value in fields] == [
+        "Nombre de host",
+        "Versión",
+        "CPU",
+        "Memoria",
+        "Almacenamiento",
+        "Tiempo activo",
+        "Carga (1m)",
+    ]
+    # Every field still carries its reading on the line under its name.
+    assert all(value for _name, value in fields)
 
 
 def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):

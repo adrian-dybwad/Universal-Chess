@@ -13,6 +13,7 @@ This module provides:
 
 import os
 import sys
+from pathlib import Path
 from unittest.mock import MagicMock
 
 # Every test shares one in-memory database. Set before any universalchess import
@@ -131,6 +132,22 @@ def spanish_board(monkeypatch):
     i18n._active_locale = None
     i18n._bundles.clear()
     loader._active_locale = None
+
+
+@pytest.fixture
+def bundled_fonts():
+    """Render with the board's bundled TrueType fonts for the length of one test.
+
+    With no resource loader registered, ``get_font`` returns PIL's default bitmap
+    font, which ignores the requested size, so text measured in a test would wrap
+    and stack differently from text on the panel.
+    """
+    from universalchess.resources import ResourceLoader, get_resource_loader, set_resource_loader
+
+    previous = get_resource_loader()
+    set_resource_loader(ResourceLoader(str(Path(__file__).resolve().parent / "resources")))
+    yield
+    set_resource_loader(previous)
 
 
 @pytest.fixture

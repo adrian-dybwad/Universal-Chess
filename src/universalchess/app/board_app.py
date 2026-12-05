@@ -74,7 +74,10 @@ from universalchess.epaper import (
     show_fullscreen_splash,
 )
 from universalchess.epaper.framework.render_wait import wait_for_render
+from universalchess.epaper.help_dialog import HelpDialogWidget
+from universalchess.epaper.info_dialog import InfoDialogWidget
 from universalchess.epaper.status_bar import STATUS_BAR_HEIGHT
+from universalchess.epaper.text_scale import read_text_size
 from universalchess.i18n import t
 from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_BLE,
@@ -224,6 +227,9 @@ DISPLAY_HEIGHT = 296
 from universalchess.paths import CENTAUR_SOFTWARE
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from universalchess.epaper.paged_dialog import PagedDialogWidget
     from universalchess.menus.board_context import BoardMenuContext
 
 # Global state
@@ -306,17 +312,31 @@ def _present_menu_help(title: str, body: "str | None") -> None:
     """
     if not body:
         return
+    _show_dialog(
+        lambda update: HelpDialogWidget(update, title=title, body=body, text_size=read_text_size())
+    )
+
+
+def _show_dialog(build: "Callable[[Callable[..., object]], PagedDialogWidget]") -> None:
+    """Show a paged modal over the current menu, blocking until dismissed.
+
+    Shared by the HELP tips and the System Info readout. The events thread feeds
+    keys to the dialog via the help overlay in ``_handle_key``: UP/DOWN page, any
+    other key dismisses, and the dialog closes itself after an idle timeout.
+
+    Args:
+        build: Makes the dialog, given the display's update callback. Nothing is
+            built when the board has no display manager.
+
+    """
     # The board's framework display manager owns widget add/remove and modal
     # layering (the same one MenuManager.show_menu renders the menu through), so
-    # the help modal overlays the menu and removal reveals it again.
+    # the modal overlays the menu and removal reveals it again.
     fdm = getattr(board, "display_manager", None)
     if fdm is None:
         return
 
-    from universalchess.epaper.help_dialog import HelpDialogWidget
-    from universalchess.epaper.text_scale import read_text_size
-
-    widget = HelpDialogWidget(fdm.update, title=title, body=body, text_size=read_text_size())
+    widget = build(fdm.update)
     _modals.help_dialog.show(widget)
     try:
         fdm.add_widget(widget)
@@ -435,7 +455,6 @@ def _confirm_pairing_on_board(passkey) -> bool:
         log.warning("[App] Pairing confirm already active; rejecting new request")
         return False
     try:
-        from universalchess.epaper.text_scale import read_text_size
         from universalchess.menus.pairing_confirm import (
             REJECT_KEY,
             build_pairing_confirm_entries,
@@ -2416,7 +2435,6 @@ def _start_game_mode(
 
     if lichess_session is not None:
         from universalchess.epaper import InfoOverlayWidget
-        from universalchess.epaper.text_scale import read_text_size
 
         _info_overlay = InfoOverlayWidget(
             0,
@@ -4378,7 +4396,7 @@ def _get_installed_version() -> str:
                     if len(parts) >= 3:
                         return parts[2].strip()
     except (OSError, subprocess.TimeoutExpired) as e:
-        log.debug(f"[About] Failed to get version: {e}")
+        log.debug(f"[Info] Failed to get version: {e}")
     return ""
 
 
@@ -4615,15 +4633,14 @@ def _handle_sound_menu():
 # ============================================================================
 # System Menu (data-driven)
 # ----------------------------------------------------------------------------
-# The System subtree (sleep timer, updates, reset, about, power) and its nested
+# The System subtree (info, sleep timer, updates, reset, power) and its nested
 # Power and Reset-confirm menus are defined by the shared catalog (``system`` /
 # ``power`` / ``system.reset.confirm`` containers) and run through the engine.
 # main.py supplies only the board glue: a ``system`` store backing the Sleep
 # Timer select (``sleep_seconds`` read/write), and the actions that open the
-# still-dynamic sub-menus (engine manager, about) or perform an effect (reset,
-# shutdown, reboot, cancel). Engine manager and about stay code-driven because
-# they are inherently dynamic (engine lists, live telemetry); the engine simply
-# invokes them as actions.
+# Updates sub-menu, show the Info readout, or perform an effect (reset,
+# shutdown, reboot, cancel). Info is a paged text readout rather than a menu
+# because its rows are not actions; the engine simply invokes it as an action.
 # ============================================================================
 
 
@@ -4987,48 +5004,41 @@ def _update_status_state_and_label():
     return updates_row_state_and_label(get_update_service().get_status_dict())
 
 
-def _system_telemetry_rows():
-    """Provide the About rows: CPU/Memory/Storage/Uptime, then any boot warning.
+def _system_info_fields() -> list[tuple[str, str]]:
+    """Read the device's details and build the System Info (name, value) fields.
 
-    Reuses the tested ``build_system_info_entries`` formatters and the safe
-    telemetry read, which degrades to no rows when a sensor read fails. Re-read on
-    each rebuild so the values stay current. The shutdown warning is appended
-    last, and only on a board whose boot audit found filesystem damage.
+    Every OS read goes through a safe reader that degrades to ``None``, so a
+    failed sensor, dpkg or sysfs read shows fewer fields instead of failing the
+    action. Read on each open so the telemetry is current.
     """
     from universalchess.board import boot_report
-    from universalchess.menus.about_menu import (
-        build_shutdown_warning_entries,
-        build_system_info_entries,
-        read_system_info_safely,
+    from universalchess.menus import about_menu
+
+    return about_menu.build_system_info_fields(
+        version=_get_installed_version(),
+        system_info=about_menu.read_system_info_safely(log),
+        hardware_info=about_menu.read_hardware_info_safely(log),
+        wireless=about_menu.read_wireless_capability_safely(log),
+        shutdown_was_incomplete=boot_report.shutdown_was_incomplete(),
     )
 
-    return build_system_info_entries(read_system_info_safely(log)) + build_shutdown_warning_entries(
-        boot_report.shutdown_was_incomplete()
-    )
 
+def _show_system_info() -> None:
+    """Show System -> Info: the device details as a paged field list over the menu.
 
-def _build_about_context():
-    """Build the BoardMenuContext for the data-driven About menu.
-
-    The read-only ``about`` store exposes the Version text and the
-    ``system_telemetry`` provider yields the live (non-selectable) readouts. The
-    screen is entirely a readout: the Updates row it used to carry now sits in
-    the System menu, where the web also places it, so the update wiring lives in
-    ``_build_system_context``.
+    Titled with the System row's own (localized) label so the heading matches
+    what was selected. Returns None so the System menu stays open and redraws
+    when the readout is dismissed.
     """
+    from universalchess.menus.catalog.loader import get_catalog
 
-    def about_get(key):
-        if key == "version":
-            return _get_installed_version()
-        raise KeyError(f"unknown about store key: {key!r}")
-
-    def about_set(key, value):
-        raise NotImplementedError(f"about store is read-only (key={key!r})")
-
-    ctx = _new_menu_context()
-    ctx.register_store("about", about_get, about_set)
-    ctx.register_provider("system_telemetry", _system_telemetry_rows)
-    return ctx
+    title = get_catalog().get_node("system.about")["label"]
+    fields = _system_info_fields()
+    _show_dialog(
+        lambda update: InfoDialogWidget(
+            update, title=title, fields=fields, text_size=read_text_size()
+        )
+    )
 
 
 def _build_updates_context():
@@ -5142,13 +5152,6 @@ def _run_update_menu():
     return run_engine_menu("updates", _build_updates_context(), _menu_manager)
 
 
-def _run_about_menu():
-    """Run the data-driven About menu; return its break/None result."""
-    from universalchess.menus.board_context import run_engine_menu
-
-    return run_engine_menu("about", _build_about_context(), _menu_manager)
-
-
 def _reset_settings_confirmed() -> str:
     """Reset all settings then close the confirmation menu.
 
@@ -5174,14 +5177,14 @@ def _build_system_context():
     The ``system`` store backs the data-driven Sleep Timer select: ``sleep_seconds``
     reads the current inactivity timeout (for the row's label/icon and the marked
     option) and writes the chosen seconds back through the board. The remaining
-    System rows open a dynamic sub-menu (updates, about) or perform an effect
-    (reset, shutdown, reboot, cancel) via actions. (Live
+    System rows open the Updates sub-menu, show the Info readout, or perform an
+    effect (reset, shutdown, reboot, cancel) via actions. (Live
     Analysis moved to the Game submenu, matching the web.)
 
     The Updates row needs three things beyond its action: ``update_state`` from
     the store for its icon and the ``updates_status`` compute for its summary
-    label. They live here rather than in the About context because the row sits
-    in this menu, where the web also places it.
+    label. They live here because the row sits in this menu, where the web also
+    places it.
     """
     from universalchess import i18n
     from universalchess.menus.catalog import loader as catalog_loader
@@ -5271,7 +5274,7 @@ def _build_system_context():
     ctx.register_store("system", system_get, system_set)
     ctx.register_value("updates_status", lambda node: _update_status_state_and_label()[1])
     ctx.register_action("open_updates", lambda: signal_from(_run_update_menu()))
-    ctx.register_action("about", lambda: signal_from(_run_about_menu()))
+    ctx.register_action("about", _show_system_info)
     ctx.register_action("reset_confirm", _reset_settings_confirmed)
     ctx.register_action("cancel", lambda: "BACK")
     ctx.register_action("shutdown", do_shutdown)
@@ -5280,7 +5283,7 @@ def _build_system_context():
 
 
 def _handle_system_menu():
-    """Handle the System submenu (sleep timer, updates, reset, about, power).
+    """Handle the System submenu (info, sleep timer, updates, reset, power).
 
     Driven by the shared menu engine: structure, labels, icons, the Power and
     Reset-confirm subtrees, and the dynamic Sleep Timer label/Analysis icon all
@@ -6701,7 +6704,6 @@ def _show_ble_connection_confirm(client_type: str):
     if _game.display is not None:
         from universalchess.epaper.icon_menu import IconMenuEntry as _IconMenuEntry
         from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
-        from universalchess.epaper.text_scale import read_text_size
 
         entries = [
             _IconMenuEntry(key="new_game", label=t("game.new_game_abandon"), icon_name="play"),

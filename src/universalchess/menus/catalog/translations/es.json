@@ -477,8 +477,8 @@
       "help": "Restaura todos los ajustes a sus valores predeterminados."
     },
     "system.about": {
-      "label": "Acerca de",
-      "help": "Versión e información de soporte."
+      "label": "Info",
+      "help": "Nombre de host, versión, telemetría en directo y detalles del hardware."
     },
     "system.power": {
       "label": "Energía",
@@ -590,20 +590,6 @@
     "power.reboot": {
       "label": "Reiniciar",
       "help": "Reinicia el tablero."
-    },
-
-    "about": {
-      "label": "Acerca de",
-      "help": "Versión y telemetría del sistema en vivo."
-    },
-    "about.version": {
-      "label": "Versión",
-      "boardLabel": "Versión\n{value}",
-      "valueDefault": "Desconocida",
-      "help": "Versión de software instalada."
-    },
-    "about.telemetry": {
-      "help": "Telemetría del sistema en vivo (CPU, memoria, almacenamiento, tiempo activo)."
     },
 
     "updates": {

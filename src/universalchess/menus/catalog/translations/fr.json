@@ -477,8 +477,8 @@
       "help": "Restaure tous les paramètres à leurs valeurs par défaut."
     },
     "system.about": {
-      "label": "À propos",
-      "help": "Version et informations d'assistance."
+      "label": "Infos",
+      "help": "Nom d'hôte, version, télémétrie en direct et détails du matériel."
     },
     "system.power": {
       "label": "Alimentation",
@@ -590,20 +590,6 @@
     "power.reboot": {
       "label": "Redémarrer",
       "help": "Redémarre le plateau."
-    },
-
-    "about": {
-      "label": "À propos",
-      "help": "Version et télémétrie système en direct."
-    },
-    "about.version": {
-      "label": "Version",
-      "boardLabel": "Version\n{value}",
-      "valueDefault": "Inconnue",
-      "help": "Version du logiciel installé."
-    },
-    "about.telemetry": {
-      "help": "Télémétrie système en direct (CPU, mémoire, stockage, temps d'activité)."
     },
 
     "updates": {

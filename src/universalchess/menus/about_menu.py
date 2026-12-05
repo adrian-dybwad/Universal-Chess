@@ -1,13 +1,24 @@
-"""About menu telemetry helpers.
+"""The System -> Info readout: device details as paged name/value fields.
 
-The About screen itself is data-driven (the ``about`` catalog container rendered
-through the menu engine); this module holds only the pure, well-tested telemetry
-formatting it reuses. The board's ``system_telemetry`` provider returns
-:func:`build_system_info_entries` directly as engine rows, and
-:func:`read_system_info_safely` degrades a failed sensor read to "no telemetry
-rows" so the menu never crashes.
+Info shows on the board what the web System Information card shows -- host
+name, version, live telemetry and hardware identity -- as text rather than as a
+menu: the rows used to be non-selectable icon buttons that looked pressable and
+did nothing, and spent a button's height on every reading.
+
+:func:`build_system_info_fields` is pure: it turns already-read records into
+an ordered list of (translated name, value) pairs, which the Info dialog draws
+as a small name over its value, paged by whole field. The ``read_*_safely`` helpers
+are the OS boundary; each degrades a failed read to ``None`` so the screen shows
+fewer fields instead of crashing the menu.
 """
 
+import logging
+from collections.abc import Callable
+from typing import TypeVar
+
+from universalchess.board import hardware_info as hw
+from universalchess.board import system_info, wireless_capability
+from universalchess.board.hardware_info import HardwareInfo
 from universalchess.board.system_info import (
     SystemInfo,
     format_gibibytes,
@@ -15,90 +26,207 @@ from universalchess.board.system_info import (
     format_temperature_celsius,
     format_uptime,
 )
+from universalchess.board.wireless_capability import WirelessCapability
 from universalchess.i18n import t
-from universalchess.menus.engine import MenuRow
+from universalchess.managers import bluez_patch_status
+
+T = TypeVar("T")
+
+_EM_DASH = "\u2014"
+
+# Status word for each member of the three closed status sets the hardware
+# record carries, and whether that state is alarming enough to show its
+# explanation under the word. A state missing here raises KeyError, so adding
+# one to hardware_info forces a decision about how Info presents it.
+_BLUEZ_STACK_STATUS = {
+    bluez_patch_status.STACK_STOCK: ("about.status_stock", False),
+    bluez_patch_status.STACK_PATCHED: ("about.status_patched", True),
+    bluez_patch_status.STACK_UNKNOWN: ("common.unknown", False),
+}
+_ADVERTISING_STATUS = {
+    hw.HEALTH_OK: ("about.status_ok", False),
+    hw.HEALTH_AFFECTED: ("about.status_known_issue", True),
+    hw.HEALTH_UNKNOWN: ("common.unknown", False),
+}
+_DISPLAY_STATUS = {
+    hw.DISPLAY_OK: ("about.status_working", False),
+    hw.DISPLAY_FAILED: ("about.status_not_responding", True),
+    hw.DISPLAY_UNKNOWN: ("common.unknown", False),
+}
 
 
-def build_system_info_entries(system_info: SystemInfo | None) -> list[MenuRow]:
-    """Build the read-only telemetry rows shown beneath Version.
+def build_system_info_fields(
+    *,
+    version: str,
+    system_info: SystemInfo | None,
+    hardware_info: HardwareInfo | None,
+    wireless: WirelessCapability | None,
+    shutdown_was_incomplete: bool,
+) -> list[tuple[str, str]]:
+    """Build the Info readout as (name, value) fields in display order.
 
-    Returns engine ``MenuRow``s (the menu engine's row type, consumed directly by
-    the ``system_telemetry`` provider). Returns an empty list when ``system_info``
-    is ``None`` (telemetry could not be read, e.g. psutil missing on a dev host),
-    so the About screen still shows Version rather than failing. All rows are
-    non-selectable: they are informational, mirroring the Version row.
+    Order mirrors the web System Information card: host name, then version,
+    telemetry, and hardware identity. An incomplete-shutdown warning, when the
+    boot audit found one, leads as a nameless field so it is not on the last
+    page; it is a statement rather than a reading.
+
+    ``system_info`` / ``hardware_info`` are ``None`` when their read failed;
+    their fields are then omitted (the host name with the telemetry, since it
+    comes from that read) rather than shown with invented values. A value that
+    was read as absent shows an em dash. ``wireless`` is ``None`` when the radio
+    probe failed, which keeps every wireless field -- the board that cannot
+    answer the probe is the one being diagnosed, as on the web card.
     """
-    if system_info is None:
-        return []
+    fields: list[tuple[str, str]] = []
+    if shutdown_was_incomplete:
+        fields.append(("", t("about.incomplete_shutdown")))
+    if system_info is not None:
+        fields.append((t("about.hostname"), _or_dash(system_info.hostname)))
+    fields.append((t("about.version"), _or_dash(version)))
+    if system_info is not None:
+        fields.extend(_telemetry_fields(system_info))
+    if hardware_info is not None:
+        fields.extend(_hardware_fields(hardware_info, wireless))
+    return fields
 
-    cpu_value = format_percent(system_info.cpu_percent)
-    temp_value = format_temperature_celsius(system_info.cpu_temperature_celsius)
-    memory_value = (
-        f"{format_percent(system_info.memory.percent)} "
-        f"({format_gibibytes(system_info.memory.used_bytes)})"
-    )
-    disk_value = (
-        f"{format_percent(system_info.disk.percent)} "
-        f"({format_gibibytes(system_info.disk.used_bytes)})"
-    )
 
+def _telemetry_fields(info: SystemInfo) -> list[tuple[str, str]]:
+    """Format the live readings that follow Version the way the web card does."""
+    temperature = format_temperature_celsius(info.cpu_temperature_celsius)
+    cpu = f"{format_percent(info.cpu_percent)} / {temperature}"
+    load = _EM_DASH if info.load_average_1m is None else f"{info.load_average_1m:.2f}"
     return [
-        MenuRow(
-            key="SysCpu",
-            label=t("about.cpu", value=f"{cpu_value} / {temp_value}"),
-            icon="engine",
-            selectable=False,
+        (t("about.cpu"), cpu),
+        (
+            t("about.memory"),
+            _usage(info.memory.percent, info.memory.used_bytes, info.memory.total_bytes),
         ),
-        MenuRow(
-            key="SysMemory",
-            label=t("about.memory", value=memory_value),
-            icon="system",
-            selectable=False,
+        (
+            t("about.storage"),
+            _usage(info.disk.percent, info.disk.used_bytes, info.disk.total_bytes),
         ),
-        MenuRow(
-            key="SysDisk", label=t("about.storage", value=disk_value), icon="info", selectable=False
-        ),
-        MenuRow(
-            key="SysUptime",
-            label=t("about.uptime", value=format_uptime(system_info.uptime_seconds)),
-            icon="timer",
-            selectable=False,
-        ),
+        (t("about.uptime"), format_uptime(info.uptime_seconds)),
+        (t("about.load"), load),
     ]
 
 
-def build_shutdown_warning_entries(shutdown_was_incomplete: bool) -> list[MenuRow]:
-    """Build the row that reports a previous shutdown that lost filesystem state.
+def _hardware_fields(
+    info: HardwareInfo, wireless: WirelessCapability | None
+) -> list[tuple[str, str]]:
+    """List the hardware identity, with radio fields gated on the radio being fitted.
 
-    The verdict comes from the boot-time audit (``board/boot_report.py``), which
-    reads the OS logs for evidence that power was cut before the filesystem
-    finished unmounting -- what happens when the controller sleeps while the Pi
-    is still shutting down.
-
-    Non-selectable, like the telemetry rows: it reports, it does not act.
+    The chip and firmware fields describe the combo die, so they stay whenever
+    either radio is present; the BlueZ fields mean nothing without a Bluetooth
+    controller.
     """
-    if not shutdown_was_incomplete:
-        return []
+    show_wireless = wireless is None or wireless.has_wifi or wireless.has_bluetooth
+    show_bluetooth = wireless is None or wireless.has_bluetooth
 
-    return [
-        MenuRow(
-            key="SysShutdown", label=t("about.incomplete_shutdown"), icon="info", selectable=False
-        )
+    fields = [
+        (t("about.device"), _or_dash(info.pi_model)),
+        (t("about.os"), _os_edition(info.os_pretty_name, info.os_variant)),
+        (t("about.kernel"), _or_dash(info.kernel_release)),
     ]
+    if show_wireless:
+        fields += [
+            (t("about.wifi_bt_chip"), _or_dash(info.wireless_chip)),
+            (
+                t("about.wifi_firmware"),
+                _wifi_firmware(info.wifi_firmware_version, info.wifi_firmware_package),
+            ),
+        ]
+    if show_bluetooth:
+        fields += [
+            (t("about.bluez"), _or_dash(info.bluez_version)),
+            (
+                t("about.bluez_stack"),
+                _status(_BLUEZ_STACK_STATUS, info.bluez_stack, info.bluez_stack_summary),
+            ),
+            (
+                t("about.bt_advertising"),
+                _status(_ADVERTISING_STATUS, info.hotspot_health, info.hotspot_summary),
+            ),
+        ]
+    fields += [
+        (t("about.display"), _or_dash(info.display_model)),
+        (t("about.display_driver"), f"{info.display_driver} ({info.display_controller})"),
+        (t("about.resolution"), f"{info.display_resolution} px"),
+        (
+            t("about.display_status"),
+            _status(_DISPLAY_STATUS, info.display_status, info.display_detail),
+        ),
+    ]
+    return fields
 
 
-def read_system_info_safely(log=None) -> SystemInfo | None:
-    """Collect telemetry, returning ``None`` on any failure.
+def _or_dash(value: str | None) -> str:
+    """Return the value itself, or an em dash when it is missing or blank."""
+    return value if value and value.strip() else _EM_DASH
 
-    The About screen must never crash because a sensor read failed or psutil is
-    unavailable, so this swallows errors and degrades to "no telemetry rows".
-    Logs at debug so the cause is still discoverable without spamming the menu.
+
+def _usage(percent: float, used_bytes: int, total_bytes: int) -> str:
+    """Format percent with used and total, e.g. "38% (3.0 GiB / 8.0 GiB)"."""
+    used, total = format_gibibytes(used_bytes), format_gibibytes(total_bytes)
+    return f"{format_percent(percent)} ({used} / {total})"
+
+
+def _os_edition(pretty_name: str | None, variant: str | None) -> str:
+    """Join the distro name and Lite/Desktop edition, using whichever part was read."""
+    parts = [part.strip() for part in (pretty_name, variant) if part and part.strip()]
+    return ", ".join(parts) if parts else _EM_DASH
+
+
+def _wifi_firmware(version: str | None, package: str | None) -> str:
+    """Name the firmware version with its package, since the package differs per distro."""
+    if not version or not version.strip():
+        return _EM_DASH
+    return f"{version} ({package})" if package and package.strip() else version
+
+
+def _status(statuses: dict[str, tuple[str, bool]], state: str, detail: str) -> str:
+    """Translate the status word, with ``detail`` under it for an alarming state."""
+    key, alarming = statuses[state]
+    word = t(key)
+    return f"{word}\n{detail}" if alarming and detail else word
+
+
+def read_system_info_safely(log: logging.Logger | None = None) -> SystemInfo | None:
+    """Collect telemetry, or ``None`` when psutil or a sensor read fails."""
+    return _read_safely(system_info.get_system_info, "System telemetry", log)
+
+
+def read_hardware_info_safely(log: logging.Logger | None = None) -> HardwareInfo | None:
+    """Collect hardware identity, or ``None`` when any of its OS reads fails.
+
+    The record is assembled from dpkg, the kernel log, os-release and a status
+    file the display writes; any of those can be unreadable on a damaged or
+    unusual image, and Info then shows the telemetry alone.
+    """
+    return _read_safely(hw.get_hardware_info, "Hardware info", log)
+
+
+def read_wireless_capability_safely(
+    log: logging.Logger | None = None,
+) -> WirelessCapability | None:
+    """Probe which radios are fitted, or ``None`` when the probe fails.
+
+    ``None`` keeps every wireless field visible, which is what diagnosing a
+    board whose probe fails needs.
+    """
+    return _read_safely(wireless_capability.get_wireless_capability, "Radio capability", log)
+
+
+def _read_safely(read: Callable[[], T], what: str, log: logging.Logger | None) -> T | None:
+    """Run one OS read for Info, degrading any failure to ``None``.
+
+    Info must never take down the menu loop because one source is unreadable, so
+    every exception is caught: the readers span psutil, subprocesses, sysfs and
+    files, and a narrower list would let an unforeseen one escape. The cause is
+    logged at debug so it stays discoverable without an error on screen.
     """
     try:
-        from universalchess.board.system_info import get_system_info
-
-        return get_system_info()
-    except Exception as e:
+        return read()
+    except Exception as e:  # noqa: BLE001 - see docstring: any failure means "field unavailable"
         if log is not None:
-            log.debug(f"System telemetry unavailable: {e}")
+            log.debug("%s unavailable: %s", what, e)
         return None

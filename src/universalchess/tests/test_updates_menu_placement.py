@@ -11,7 +11,8 @@ change the installed software.
 
 The web placement won: the board now lists Updates directly in its System menu,
 between the device preferences and Reset, mirroring the web tab's card order.
-About keeps what the web's system-info card shows -- version and telemetry.
+The row that was About is now Info, a read-only readout of what the web's
+system-info card shows, with no menu of its own to hide actions in.
 
 These tests pin both halves of that: the catalog placement, and the board wiring
 that has to travel with the node. The wiring is checked against the application
@@ -28,7 +29,6 @@ from universalchess.tests.app_source import function_node
 
 UPDATES_NODE = "system.updates"
 SYSTEM_CONTEXT = "_build_system_context"
-ABOUT_CONTEXT = "_build_about_context"
 
 # The action that opens the Updates menu, the compute that supplies the row's
 # summary label, and the store key its icon state reads. All three have to be
@@ -109,22 +109,21 @@ def test_updates_is_ordered_like_the_web_system_tab():
     assert children.index(UPDATES_NODE) < children.index("system.reset")
 
 
-def test_updates_is_no_longer_reachable_through_about():
-    """About lists only the readouts; it no longer offers Updates.
+def test_updates_is_no_longer_reachable_through_info():
+    """The Info row opens a readout, not a menu that could offer Updates.
 
-    Why this test exists: leaving the old row in place would give the board two
-    routes to the same screen and re-create the inconsistency this change
-    removes. About's remaining contents mirror the web's system-info card.
+    Why this test exists: Updates used to sit inside the About menu, giving the
+    board two routes to the same screen. Info (the former About) is now a plain
+    action that shows a read-only readout, so there is no container left for an
+    update row to creep back into.
 
-    How a regression manifests: ``about.updates`` resolves again, or About's
-    children regain an entry opening the update menu, so the board once more
-    presents updates as an "about" detail.
+    How a regression manifests: the ``about`` container or ``about.updates``
+    resolves again, so the board once more presents updates as an info detail.
     """
     catalog = _catalog()
+    assert not catalog.has_node("about")
     assert not catalog.has_node("about.updates")
-    assert catalog.child_ids("about") == ["about.version", "about.telemetry"]
-    for child_id in catalog.child_ids("about"):
-        assert catalog.get_node(child_id).get("action") != OPEN_ACTION, child_id
+    assert catalog.get_node("system.about").get("action") == "about"
 
 
 def test_updates_row_reads_its_icon_state_from_the_system_store():
@@ -159,23 +158,6 @@ def test_system_context_supplies_everything_the_moved_row_needs():
     assert OPEN_ACTION in registered.get("register_action", set())
     assert STATUS_VALUE in registered.get("register_value", set())
     assert STATE_KEY in _store_keys_handled(SYSTEM_CONTEXT)
-
-
-def test_about_context_drops_the_wiring_it_no_longer_uses():
-    """The About context stops registering the update action and compute.
-
-    Why this test exists: wiring left behind for a row that no longer exists is
-    indistinguishable from wiring that is still needed, and it invites someone to
-    "restore" the row it appears to support.
-
-    How a regression manifests: dead registrations accumulate in the About
-    context and the two contexts drift, making it unclear which screen owns the
-    update row.
-    """
-    registered = _registered(ABOUT_CONTEXT)
-    assert OPEN_ACTION not in registered.get("register_action", set())
-    assert STATUS_VALUE not in registered.get("register_value", set())
-    assert STATE_KEY not in _store_keys_handled(ABOUT_CONTEXT)
 
 
 def _system_ctx(*, update_state="manual", update_label="Manual"):

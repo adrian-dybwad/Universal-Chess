@@ -21,6 +21,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from universalchess.board import boot_report
+from universalchess.i18n import t
+from universalchess.menus import about_menu
 
 # A real ext4 error line, and the routine cleanup line that looks like one.
 EXT4_ERROR = "[   3.221] EXT4-fs error (device mmcblk0p2): ext4_lookup:1602: inode #12"
@@ -106,24 +108,30 @@ def test_an_unreadable_dmesg_leaves_the_verdict_clean(monkeypatch):
     assert boot_report.shutdown_was_incomplete() is False
 
 
-def test_the_about_screen_warns_only_when_the_audit_found_damage(monkeypatch):
-    """The About screen reports the verdict, and only when there is one.
+def test_the_info_screen_warns_only_when_the_audit_found_damage(monkeypatch):
+    """The System Info readout reports the verdict, and only when there is one.
 
     Why: the verdict is written at boot and read much later, by a screen in
     another package. It used to be read by importing the entry point mid-render
     -- which boots the board -- from a full-screen widget that lost its only
     caller when the Support QR button was removed, so the warning had not
-    reached a user in months. How a regression manifests: the About list is
-    missing the row after a power cut, or shows it on every healthy board.
+    reached a user in months. How a regression manifests: the Info readout is
+    missing the warning after a power cut, or shows it on every healthy board.
     """
     from universalchess.app import board_app
 
+    # The OS reads are pinned so the two readouts differ only by the verdict.
+    monkeypatch.setattr(board_app, "_get_installed_version", lambda: "2.0.0")
+    monkeypatch.setattr(about_menu, "read_system_info_safely", lambda _log: None)
+    monkeypatch.setattr(about_menu, "read_hardware_info_safely", lambda _log: None)
+    monkeypatch.setattr(about_menu, "read_wireless_capability_safely", lambda _log: None)
+
     monkeypatch.setattr(boot_report, "shutdown_was_incomplete", lambda: False)
-    clean = [row.key for row in board_app._system_telemetry_rows()]
+    clean = board_app._system_info_fields()
 
     monkeypatch.setattr(boot_report, "shutdown_was_incomplete", lambda: True)
-    damaged = [row.key for row in board_app._system_telemetry_rows()]
+    damaged = board_app._system_info_fields()
 
-    assert "SysShutdown" not in clean
-    assert damaged[-1] == "SysShutdown"
-    assert damaged[:-1] == clean
+    warning = ("", t("about.incomplete_shutdown"))
+    assert warning not in clean
+    assert damaged == [warning, *clean]

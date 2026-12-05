@@ -476,8 +476,8 @@
       "help": "Setzt alle Einstellungen auf die Standardwerte zurück."
     },
     "system.about": {
-      "label": "Über",
-      "help": "Version und Support-Informationen."
+      "label": "Info",
+      "help": "Hostname, Version, Live-Telemetrie und Hardwaredetails."
     },
     "system.power": {
       "label": "Energie",
@@ -607,19 +607,6 @@
     "power.reboot": {
       "label": "Neustart",
       "help": "Startet das Brett neu."
-    },
-    "about": {
-      "label": "Über",
-      "help": "Version und Live-Systemtelemetrie."
-    },
-    "about.version": {
-      "label": "Version",
-      "boardLabel": "Version\n{value}",
-      "valueDefault": "Unbekannt",
-      "help": "Installierte Softwareversion."
-    },
-    "about.telemetry": {
-      "help": "Live-Systemtelemetrie (CPU, Arbeitsspeicher, Massenspeicher, Laufzeit)."
     },
     "updates": {
       "label": "Updates",

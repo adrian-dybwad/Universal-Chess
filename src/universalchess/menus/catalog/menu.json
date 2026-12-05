@@ -1146,10 +1146,9 @@
       "key": "About",
       "type": "action",
       "action": "about",
-      "restore_target": "about",
-      "label": "About",
+      "label": "Info",
       "icon": "info",
-      "help": "Version and support information.",
+      "help": "Host name, version, live telemetry and hardware details.",
       "platforms": ["board", "web"]
     },
     {
@@ -1422,35 +1421,6 @@
       "icon": "reboot",
       "help": "Restart the board.",
       "platforms": ["board", "web"]
-    },
-
-    {
-      "id": "about",
-      "type": "menu",
-      "label": "About",
-      "help": "Version and live system telemetry.",
-      "platforms": ["board"],
-      "children": ["about.version", "about.telemetry"]
-    },
-    {
-      "id": "about.version",
-      "key": "Version",
-      "type": "info",
-      "label": "Version",
-      "boardLabel": "Version\n{value}",
-      "bind": { "store": "about", "key": "version" },
-      "valueDefault": "Unknown",
-      "icon": "info",
-      "help": "Installed software version.",
-      "platforms": ["board"],
-      "epaper": { "selectable": false }
-    },
-    {
-      "id": "about.telemetry",
-      "type": "dynamic",
-      "provider": "system_telemetry",
-      "help": "Live system telemetry (CPU, memory, storage, uptime).",
-      "platforms": ["board"]
     },
 
     {

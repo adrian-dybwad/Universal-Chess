@@ -38,14 +38,14 @@ EXPECTED_SYSTEM_ORDER = [
 ]
 
 
-def test_about_leads_the_system_menu():
-    """About is the first row of the board's System menu.
+def test_info_leads_the_system_menu():
+    """Info (catalog id ``system.about``) is the first row of the board's System menu.
 
     Why this test exists: the web opens its System tab with the same information
     (version, hardware, CPU and memory) as its first card, and this was the one
     item the two surfaces disagreed about.
 
-    How a regression manifests: About sinks back down the list, so a user who
+    How a regression manifests: Info sinks back down the list, so a user who
     learned one interface hunts for it on the other.
     """
     assert load_catalog().child_ids(SYSTEM)[0] == ABOUT

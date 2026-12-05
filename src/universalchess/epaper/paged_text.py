@@ -22,7 +22,7 @@ half-drawn.
 from collections.abc import Callable
 from enum import Enum
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from universalchess.i18n import t
 from universalchess.resources import get_font
@@ -55,20 +55,103 @@ class NavigationHint(Enum):
     UP_DOWN = "up_down"
 
 
+# Height (px) reserved at the bottom of a paged view for the footer. The body
+# area is the panel minus this, so content is measured for the room it has.
+PAGE_FOOTER_HEIGHT = 14
+
+# Fixed, not scaled with the body: the indicator stays a consistent size
+# whatever the text size is set to.
+PAGE_FOOTER_FONT_SIZE = 10
+
+
+def step_page_index(current: int, page_count: int, step: int, *, wrap: bool) -> int | None:
+    """Return the page index ``step`` pages from ``current``, or None if it does not move.
+
+    Stops at the ends unless ``wrap`` is set, in which case it cycles. None is
+    returned for no pages, a refused move past an end, and a cycle that lands
+    back on ``current`` (a single page).
+    """
+    if not page_count:
+        return None
+    target = current + step
+    if not 0 <= target < page_count:
+        if not wrap:
+            return None
+        target %= page_count
+    return None if target == current else target
+
+
+def page_label(current_page: int, page_count: int) -> str:
+    """Return the footer's "Page N of X" text, or "" when there are no pages."""
+    if not page_count:
+        return ""
+    return t("common.page_of", current=current_page, total=page_count)
+
+
+def draw_page_footer(
+    sprite: Image.Image, width: int, height: int, label: str, hint: NavigationHint
+) -> None:
+    """Draw the page indicator at the foot of a ``width`` x ``height`` view, hint on the right."""
+    draw = ImageDraw.Draw(sprite)
+    font = get_font(PAGE_FOOTER_FONT_SIZE)
+    footer_top = height - PAGE_FOOTER_HEIGHT
+    text_y = footer_top + (PAGE_FOOTER_HEIGHT - PAGE_FOOTER_FONT_SIZE) // 2 - 1
+
+    draw.text((0, text_y), label, font=font, fill=0)
+
+    center_y = footer_top + PAGE_FOOTER_HEIGHT // 2
+    if hint is NavigationHint.OK_NEXT:
+        _draw_ok_next(draw, font, width, center_y, text_y)
+    elif hint is NavigationHint.UP_DOWN:
+        _draw_up_down(draw, width, center_y)
+
+
+def _draw_ok_next(
+    draw: ImageDraw.ImageDraw,
+    font: ImageFont.FreeTypeFont,
+    width: int,
+    center_y: int,
+    text_y: int,
+) -> None:
+    """Draw "Next" and a checkmark glyph, mirroring the physical OK button."""
+    check_right = width - 2
+    check_left = check_right - 8
+    vertex = (check_left + 3, center_y + 3)
+    draw.line([(check_left, center_y), vertex], fill=0, width=2)
+    draw.line([vertex, (check_right, center_y - 4)], fill=0, width=2)
+
+    label = t("common.next")
+    label_width = int(draw.textlength(label, font=font))
+    draw.text((check_left - 4 - label_width, text_y), label, font=font, fill=0)
+
+
+def _draw_up_down(draw: ImageDraw.ImageDraw, width: int, center_y: int) -> None:
+    """Draw both arrows for the keys that page everywhere else on the board.
+
+    Both are always drawn, because the owners of this hint page cyclically as
+    the menu and the analysis view do, so neither key is ever a dead end.
+    """
+    right = width - 2
+    half = 4
+    _draw_triangle(draw, right - 3 * half - 2, center_y, up=True)
+    _draw_triangle(draw, right - half, center_y, up=False)
+
+
+def _draw_triangle(draw: ImageDraw.ImageDraw, center_x: int, center_y: int, *, up: bool) -> None:
+    """Draw a small filled triangle pointing up or down at ``center_x``."""
+    half = 4
+    tip_y = center_y - half if up else center_y + half
+    base_y = center_y + half if up else center_y - half
+    draw.polygon(
+        [(center_x - half, base_y), (center_x + half, base_y), (center_x, tip_y)],
+        fill=0,
+    )
+
+
 class PagedTextWidget(Widget):
     """Panel showing one page of wrapped text at a time."""
 
-    # Height (px) reserved at the bottom for the footer. The body area is the
-    # panel minus this, so text is measured for the room it actually has.
-    FOOTER_HEIGHT = 14
-
-    # Fixed, not scaled with the body: the indicator stays a consistent size
-    # whatever the text size is set to.
-    FOOTER_FONT_SIZE = 10
-
-    # Room the hint takes on the right of the footer, so the page label can be
-    # measured against what is left.
-    HINT_WIDTH = 34
+    FOOTER_HEIGHT = PAGE_FOOTER_HEIGHT
 
     DEFAULT_FONT_SIZE = 12
 
@@ -110,7 +193,6 @@ class PagedTextWidget(Widget):
         super().__init__(x, y, width, height, update_callback)
         self._hint = hint
         self._footer_on_single_page = footer_on_single_page
-        self._footer_font = get_font(self.FOOTER_FONT_SIZE)
         self._pages: list[str] = []
         self._page = 0
         # The child both wraps and draws, so pagination uses the exact line
@@ -165,9 +247,7 @@ class PagedTextWidget(Widget):
     @property
     def footer_label(self) -> str:
         """The footer's page indicator ("" when there is no text)."""
-        if not self._pages:
-            return ""
-        return t("common.page_of", current=self.current_page, total=self.page_count)
+        return page_label(self.current_page, self.page_count)
 
     def set_text(self, text: str) -> None:
         """Show ``text`` from its first page, re-paginating if it changed."""
@@ -205,14 +285,8 @@ class PagedTextWidget(Widget):
 
     def _move(self, step: int, *, wrap: bool) -> bool:
         """Move the cursor by ``step``, wrapping only when asked to."""
-        if not self._pages:
-            return False
-        target = self._page + step
-        if not 0 <= target < len(self._pages):
-            if not wrap:
-                return False
-            target %= len(self._pages)
-        if target == self._page:
+        target = step_page_index(self._page, len(self._pages), step, wrap=wrap)
+        if target is None:
             return False
         self._page = target
         self._body.set_text(self.page_text)
@@ -238,53 +312,7 @@ class PagedTextWidget(Widget):
 
     def _render_footer(self, sprite: Image.Image) -> None:
         """Draw the page indicator, and the paging hint on the right."""
-        draw = ImageDraw.Draw(sprite)
-        footer_top = self.height - self.FOOTER_HEIGHT
-        text_y = footer_top + (self.FOOTER_HEIGHT - self.FOOTER_FONT_SIZE) // 2 - 1
-
-        draw.text((0, text_y), self.footer_label, font=self._footer_font, fill=0)
-
-        center_y = footer_top + self.FOOTER_HEIGHT // 2
-        if self._hint is NavigationHint.OK_NEXT:
-            self._draw_ok_next(draw, center_y, text_y)
-        elif self._hint is NavigationHint.UP_DOWN:
-            self._draw_up_down(draw, center_y)
-
-    def _draw_ok_next(self, draw: ImageDraw.ImageDraw, center_y: int, text_y: int) -> None:
-        """Draw "Next" and a checkmark glyph, mirroring the physical OK button."""
-        check_right = self.width - 2
-        check_left = check_right - 8
-        vertex = (check_left + 3, center_y + 3)
-        draw.line([(check_left, center_y), vertex], fill=0, width=2)
-        draw.line([vertex, (check_right, center_y - 4)], fill=0, width=2)
-
-        label = t("common.next")
-        label_width = int(draw.textlength(label, font=self._footer_font))
-        draw.text((check_left - 4 - label_width, text_y), label, font=self._footer_font, fill=0)
-
-    def _draw_up_down(self, draw: ImageDraw.ImageDraw, center_y: int) -> None:
-        """Draw both arrows for the keys that page everywhere else on the board.
-
-        Both are always drawn, because the owners of this hint page cyclically as
-        the menu and the analysis view do, so neither key is ever a dead end.
-        """
-        right = self.width - 2
-        half = 4
-        self._draw_triangle(draw, right - 3 * half - 2, center_y, up=True)
-        self._draw_triangle(draw, right - half, center_y, up=False)
-
-    @staticmethod
-    def _draw_triangle(
-        draw: ImageDraw.ImageDraw, center_x: int, center_y: int, *, up: bool
-    ) -> None:
-        """Draw a small filled triangle pointing up or down at ``center_x``."""
-        half = 4
-        tip_y = center_y - half if up else center_y + half
-        base_y = center_y + half if up else center_y - half
-        draw.polygon(
-            [(center_x - half, base_y), (center_x + half, base_y), (center_x, tip_y)],
-            fill=0,
-        )
+        draw_page_footer(sprite, self.width, self.height, self.footer_label, self._hint)
 
     @property
     def font_size(self) -> int:

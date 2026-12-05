@@ -1,27 +1,36 @@
 #!/usr/bin/env python3
-"""Tests for the About telemetry formatters.
+"""Tests for the board's System -> Info readout.
 
 Why these tests exist:
-  The About screen is now data-driven (the ``about`` catalog container rendered
-  through the engine); this module keeps only the pure telemetry helpers it
-  reuses. These tests pin (a) that telemetry rows render in a stable order with
-  the expected non-selectable info rows and labels formatted by the shared
-  system_info formatters, and (b) that missing telemetry degrades to no rows
-  rather than raising -- the on-board menu must never crash because a sensor read
-  failed. The Version/Updates composition now lives in the catalog container and
-  is covered by test_about_menu_engine.
+  Info replaced an icon menu of non-selectable buttons (Version, CPU, Memory,
+  Storage, Uptime) that looked pressable, did nothing when pressed, and left out
+  most of what the web System Information card shows -- the host name included.
+  The readout is now a paged list of (name, value) fields built by a pure
+  function, so these tests pin, through that function: the field order (mirroring the web
+  card), the exact formatting of every value, the radio gating the web card
+  applies, the em dash for unread values, the warning details that only appear
+  for an alarming state, and that a failed telemetry or hardware read degrades to
+  fewer fields rather than raising -- the on-board menu must never crash because
+  a sensor read failed.
 """
 
-from universalchess.board.system_info import (
-    DiskSnapshot,
-    MemorySnapshot,
-    SystemInfo,
-)
+import pytest
+
+from universalchess.board import boot_report
+from universalchess.board import hardware_info as hw
+from universalchess.board.hardware_info import HardwareInfo
+from universalchess.board.system_info import DiskSnapshot, MemorySnapshot, SystemInfo
+from universalchess.board.wireless_capability import WirelessCapability
+from universalchess.epaper.info_dialog import InfoDialogWidget
+from universalchess.managers import bluez_patch_status
 from universalchess.menus import about_menu
+from universalchess.menus.catalog.loader import load_catalog
 
 GIB = 1024**3
+EM_DASH = "\u2014"
+VERSION = "2.0.0"
 
-_SAMPLE_INFO = SystemInfo(
+SAMPLE_SYSTEM_INFO = SystemInfo(
     hostname="dgt-test",
     cpu_percent=37.5,
     cpu_temperature_celsius=48.3,
@@ -31,78 +40,363 @@ _SAMPLE_INFO = SystemInfo(
     load_average_1m=0.42,
 )
 
+SAMPLE_HARDWARE_INFO = HardwareInfo(
+    pi_model="Raspberry Pi Zero 2 W Rev 1.0",
+    kernel_release="6.12.47+rpt-rpi-v8",
+    wireless_chip="BCM43430B0",
+    wifi_firmware_version="1:20240709-2~bpo12+1+rpt3",
+    wifi_firmware_package="firmware-brcm80211",
+    bluez_version="5.82-1.1+rpt2",
+    bluez_stack=bluez_patch_status.STACK_STOCK,
+    bluez_stack_summary="Stock distribution bluetoothd.",
+    hotspot_health=hw.HEALTH_OK,
+    hotspot_summary="BCM43430B0 on kernel 6.12.47: no Bluetooth advertising issue expected.",
+    display_model='Waveshare 2.9" e-Paper',
+    display_controller="UC8151D",
+    display_driver="epd2in9d",
+    display_resolution="128 x 296",
+    display_status=hw.DISPLAY_OK,
+    display_detail="Panel initialized and responding.",
+    display_busy_timeout=False,
+    display_active_controller="UC8151D",
+    os_pretty_name="Raspberry Pi OS (bookworm)",
+    os_variant="Lite",
+)
 
-class TestBuildSystemInfoEntries:
-    def test_none_yields_no_rows(self):
-        """Missing telemetry must produce zero rows so the About screen can fall
-        back to Version/Updates only.
+BOTH_RADIOS = WirelessCapability(has_wifi=True, has_bluetooth=True, pi_model=None)
 
-        Regression manifestation: returning a placeholder row (or raising) when
-        telemetry is None would either show garbage or crash the menu on a host
-        without psutil/sensors.
+TELEMETRY_LABELS = ["Hostname", "CPU", "Memory", "Storage", "Uptime", "Load (1m)"]
+WIRELESS_LABELS = ["Wi-Fi / BT chip", "Wi-Fi firmware"]
+BLUETOOTH_LABELS = ["BlueZ", "BlueZ stack", "BT advertising"]
+HARDWARE_LABELS = [
+    "Device",
+    "OS",
+    "Kernel",
+    *WIRELESS_LABELS,
+    *BLUETOOTH_LABELS,
+    "Display",
+    "Display driver",
+    "Resolution",
+    "Display status",
+]
+
+
+def _build(**overrides) -> list[tuple[str, str]]:
+    """Build the Info fields from the full sample, with ``overrides`` applied."""
+    arguments = {
+        "version": VERSION,
+        "system_info": SAMPLE_SYSTEM_INFO,
+        "hardware_info": SAMPLE_HARDWARE_INFO,
+        "wireless": BOTH_RADIOS,
+        "shutdown_was_incomplete": False,
+    }
+    arguments.update(overrides)
+    return about_menu.build_system_info_fields(**arguments)
+
+
+def _labels(fields: list[tuple[str, str]]) -> list[str]:
+    return [name for name, _value in fields]
+
+
+def _hardware(**overrides) -> HardwareInfo:
+    """The sample hardware record with ``overrides`` applied."""
+    return HardwareInfo(**{**SAMPLE_HARDWARE_INFO.__dict__, **overrides})
+
+
+class TestBuildSystemInfoText:
+    def test_full_readout_lists_every_field_in_web_card_order(self):
+        """Every field is present, in the web card's order, with exact values.
+
+        Why: this is the content contract of the screen -- host name first, as
+        the web card leads with it, then version, telemetry, and hardware. The
+        whole list is compared so a dropped, duplicated, reordered or
+        mis-formatted field all fail here.
+
+        Regression manifestation: the host name is missing (the original
+        complaint), a value uses a different divisor or format than the web card,
+        or a field moves.
         """
-        assert about_menu.build_system_info_entries(None) == []
-
-    def test_rows_have_expected_keys_labels_icons(self):
-        """The four telemetry rows must render in a fixed order with labels
-        formatted by the shared system_info formatters, all non-selectable.
-
-        Regression manifestation: a wrong divisor/format or a selectable=True row
-        would change a label string or let the user "click" an info row; the full
-        assertions below catch any of those.
-        """
-        rows = about_menu.build_system_info_entries(_SAMPLE_INFO)
-
-        assert [r.key for r in rows] == ["SysCpu", "SysMemory", "SysDisk", "SysUptime"]
-        assert [r.icon for r in rows] == ["engine", "system", "info", "timer"]
-        assert all(r.selectable is False for r in rows)
-        assert [r.label for r in rows] == [
-            "CPU\n38% / 48\u00b0C",
-            "Memory\n38% (3.0 GiB)",
-            "Storage\n31% (10.0 GiB)",
-            "Uptime\n1d 1h",
+        assert _build() == [
+            ("Hostname", "dgt-test"),
+            ("Version", VERSION),
+            ("CPU", "38% / 48\u00b0C"),
+            ("Memory", "38% (3.0 GiB / 8.0 GiB)"),
+            ("Storage", "31% (10.0 GiB / 32.0 GiB)"),
+            ("Uptime", "1d 1h"),
+            ("Load (1m)", "0.42"),
+            ("Device", "Raspberry Pi Zero 2 W Rev 1.0"),
+            ("OS", "Raspberry Pi OS (bookworm), Lite"),
+            ("Kernel", "6.12.47+rpt-rpi-v8"),
+            ("Wi-Fi / BT chip", "BCM43430B0"),
+            ("Wi-Fi firmware", "1:20240709-2~bpo12+1+rpt3 (firmware-brcm80211)"),
+            ("BlueZ", "5.82-1.1+rpt2"),
+            ("BlueZ stack", "Stock"),
+            ("BT advertising", "OK"),
+            ("Display", 'Waveshare 2.9" e-Paper'),
+            ("Display driver", "epd2in9d (UC8151D)"),
+            ("Resolution", "128 x 296 px"),
+            ("Display status", "Working"),
         ]
 
+    @pytest.mark.parametrize(
+        ("wireless", "expected_hidden"),
+        [
+            # Probe answered: no radios at all hides every wireless row.
+            (
+                WirelessCapability(has_wifi=False, has_bluetooth=False, pi_model=None),
+                WIRELESS_LABELS + BLUETOOTH_LABELS,
+            ),
+            # Wi-Fi only: the combo-die rows stay, BlueZ rows mean nothing.
+            (
+                WirelessCapability(has_wifi=True, has_bluetooth=False, pi_model=None),
+                BLUETOOTH_LABELS,
+            ),
+            # Bluetooth only (e.g. a dongle): everything stays.
+            (WirelessCapability(has_wifi=False, has_bluetooth=True, pi_model=None), []),
+            # Probe failed: fail open, as the web card does, since this is the
+            # board most likely being diagnosed.
+            (None, []),
+        ],
+    )
+    def test_wireless_rows_follow_radio_capability(self, wireless, expected_hidden):
+        """Wireless and Bluetooth rows appear only where the radio exists.
 
-class TestBuildShutdownWarningEntries:
-    def test_a_clean_shutdown_adds_no_row(self):
-        """A board that shut down cleanly says nothing about it.
+        Why: on a plain Pi Zero these rows describe hardware that is not fitted,
+        and "BT advertising: Unknown" reads as "possibly broken". The web card
+        gates them the same way.
 
-        Why: the warning means the filesystem was damaged by a power cut, so it
-        has to be rare enough to be believed. How a regression manifests: the
-        row appears on every board and stops meaning anything.
+        Regression manifestation: rows for absent radios reappear, or a failed
+        probe hides the rows needed to diagnose it.
         """
-        assert about_menu.build_shutdown_warning_entries(False) == []
+        labels = _labels(_build(wireless=wireless))
+        expected = ["Hostname", "Version", *TELEMETRY_LABELS[1:]] + [
+            label for label in HARDWARE_LABELS if label not in expected_hidden
+        ]
+        assert labels == expected
 
-    def test_an_incomplete_shutdown_adds_one_non_selectable_row(self):
-        """The warning reaches the screen the user actually opens.
+    def test_missing_telemetry_keeps_version_and_hardware(self):
+        """No telemetry drops exactly the telemetry fields, host name included.
 
-        Why: this warning was drawn by a full-screen About widget behind a
-        Support QR button, and when that button was removed in December the
-        widget lost its only caller -- so a board that lost power mid-shutdown
-        had no way to say so. It is now a row in the About list, beside the
-        telemetry. How a regression manifests: the row is selectable (it is
-        informational, like the telemetry rows), or it is missing again.
+        Why: psutil can be missing or a sensor read can fail; the screen must
+        still show what it can. Hostname comes from the telemetry read, so it
+        goes with it rather than being invented.
+
+        Regression manifestation: the builder raises on ``None``, shows
+        placeholder telemetry, or drops the hardware fields too.
         """
-        rows = about_menu.build_shutdown_warning_entries(True)
+        assert _labels(_build(system_info=None)) == ["Version", *HARDWARE_LABELS]
 
-        assert [r.key for r in rows] == ["SysShutdown"]
-        assert rows[0].label == "Incomplete shutdown"
-        assert rows[0].selectable is False
+    def test_missing_hardware_keeps_version_and_telemetry(self):
+        """No hardware record drops exactly the hardware fields.
 
-
-class TestReadSystemInfoSafely:
-    def test_returns_none_when_collection_raises(self, monkeypatch):
-        """A failing telemetry read must degrade to None, not propagate.
-
-        Regression manifestation: if the helper let the exception escape, opening
-        the About menu on a board with a transient sensor error would crash the
-        menu loop instead of simply hiding the telemetry rows.
+        Regression manifestation: the builder raises on ``None`` or loses the
+        telemetry fields with it.
         """
-        from universalchess.board import system_info
+        assert _labels(_build(hardware_info=None)) == [
+            "Hostname",
+            "Version",
+            *TELEMETRY_LABELS[1:],
+        ]
+
+    def test_unread_values_render_as_an_em_dash(self):
+        """Every value that could not be read shows an em dash, never a guess.
+
+        Why: an empty value line would merge visually with the next field's name,
+        and a fabricated value ("0 C", "Unknown model") misleads diagnosis.
+
+        Regression manifestation: an empty value, the literal "None", or a
+        made-up default for one of these fields.
+        """
+        system_info = SystemInfo(
+            **{
+                **SAMPLE_SYSTEM_INFO.__dict__,
+                "cpu_temperature_celsius": None,
+                "load_average_1m": None,
+            }
+        )
+        hardware_info = _hardware(
+            pi_model=None,
+            os_pretty_name=None,
+            os_variant=None,
+            wireless_chip=None,
+            wifi_firmware_version=None,
+            bluez_version=None,
+        )
+        fields = dict(_build(version="", system_info=system_info, hardware_info=hardware_info))
+
+        assert fields["Version"] == EM_DASH
+        assert fields["CPU"] == f"38% / {EM_DASH}"
+        assert fields["Load (1m)"] == EM_DASH
+        for label in ("Device", "OS", "Wi-Fi / BT chip", "Wi-Fi firmware", "BlueZ"):
+            assert fields[label] == EM_DASH, label
+
+    @pytest.mark.parametrize(
+        ("os_pretty_name", "os_variant", "expected"),
+        [
+            ("Debian GNU/Linux 12 (bookworm)", None, "Debian GNU/Linux 12 (bookworm)"),
+            (None, "Lite", "Lite"),
+            ("  ", "  ", EM_DASH),
+        ],
+    )
+    def test_os_shows_whichever_parts_were_read(self, os_pretty_name, os_variant, expected):
+        """OS joins the distro name and edition, using whichever is present.
+
+        Regression manifestation: a dangling ", " or a blank value when only one
+        part of the identity was read.
+        """
+        hardware_info = _hardware(os_pretty_name=os_pretty_name, os_variant=os_variant)
+        assert dict(_build(hardware_info=hardware_info))["OS"] == expected
+
+    def test_firmware_without_a_package_shows_only_the_version(self):
+        """Wi-Fi firmware drops the parenthesised package when none was named.
+
+        Regression manifestation: the value reads "1.2.3 (None)" or "1.2.3 ()".
+        """
+        hardware_info = _hardware(wifi_firmware_version="1.2.3", wifi_firmware_package=None)
+        assert dict(_build(hardware_info=hardware_info))["Wi-Fi firmware"] == "1.2.3"
+
+    @pytest.mark.parametrize(
+        ("label", "overrides", "expected"),
+        [
+            # Healthy and undetermined states: the status word alone.
+            ("BlueZ stack", {"bluez_stack": bluez_patch_status.STACK_STOCK}, "Stock"),
+            ("BlueZ stack", {"bluez_stack": bluez_patch_status.STACK_UNKNOWN}, "Unknown"),
+            ("BT advertising", {"hotspot_health": hw.HEALTH_OK}, "OK"),
+            ("BT advertising", {"hotspot_health": hw.HEALTH_UNKNOWN}, "Unknown"),
+            ("Display status", {"display_status": hw.DISPLAY_OK}, "Working"),
+            ("Display status", {"display_status": hw.DISPLAY_UNKNOWN}, "Unknown"),
+            # Alarming states: the status word, then the explanation under it.
+            (
+                "BlueZ stack",
+                {
+                    "bluez_stack": bluez_patch_status.STACK_PATCHED,
+                    "bluez_stack_summary": "Rebuilt.",
+                },
+                "Patched\nRebuilt.",
+            ),
+            (
+                "BT advertising",
+                {"hotspot_health": hw.HEALTH_AFFECTED, "hotspot_summary": "Known fault."},
+                "Known issue\nKnown fault.",
+            ),
+            (
+                "Display status",
+                {"display_status": hw.DISPLAY_FAILED, "display_detail": "BUSY timeout."},
+                "Not responding\nBUSY timeout.",
+            ),
+        ],
+    )
+    def test_status_fields_explain_only_alarming_states(self, label, overrides, expected):
+        """Status fields show a word, plus the detail only when something is wrong.
+
+        Why: the web card shows a badge and a sentence; on a 128px panel the
+        sentence for a healthy state is a page of reassurance nobody needs, but
+        for a fault it is the diagnosis. Every member of each closed status set is
+        exercised, so a state without a word fails here.
+
+        Regression manifestation: a fault shows only its word (the cause is lost),
+        a healthy state spends lines on its summary, or a status raises KeyError.
+        """
+        fields = dict(_build(hardware_info=_hardware(**overrides)))
+        assert fields[label] == expected
+
+    def test_incomplete_shutdown_leads_the_readout(self):
+        """A shutdown that damaged the filesystem is the first thing shown.
+
+        Why: the warning is rare and actionable, so it must not sit on the last
+        page of a paged list. It is a statement rather than a reading, so it has
+        no name and is drawn in the value font.
+
+        Regression manifestation: the warning is missing, shown on a clean
+        board, or pushed after the other fields.
+        """
+        clean = _build(shutdown_was_incomplete=False)
+        damaged = _build(shutdown_was_incomplete=True)
+
+        assert ("", "Incomplete shutdown") not in clean
+        assert damaged[0] == ("", "Incomplete shutdown")
+        assert damaged[1:] == clean
+
+
+class TestSafeReads:
+    @pytest.mark.parametrize(
+        ("reader", "module_path", "function_name"),
+        [
+            (
+                about_menu.read_system_info_safely,
+                "universalchess.board.system_info",
+                "get_system_info",
+            ),
+            (
+                about_menu.read_hardware_info_safely,
+                "universalchess.board.hardware_info",
+                "get_hardware_info",
+            ),
+            (
+                about_menu.read_wireless_capability_safely,
+                "universalchess.board.wireless_capability",
+                "get_wireless_capability",
+            ),
+        ],
+    )
+    def test_a_failing_read_degrades_to_none(self, monkeypatch, reader, module_path, function_name):
+        """Each OS read returns None on failure instead of propagating.
+
+        Regression manifestation: opening Info on a board with a transient
+        sensor, dpkg or sysfs error crashes the menu loop instead of the screen
+        simply showing fewer fields.
+        """
 
         def _boom(*_a, **_k):
-            raise RuntimeError("sensor read failed")
+            raise RuntimeError("read failed")
 
-        monkeypatch.setattr(system_info, "get_system_info", _boom)
-        assert about_menu.read_system_info_safely(log=None) is None
+        monkeypatch.setattr(f"{module_path}.{function_name}", _boom)
+        assert reader(log=None) is None
+
+
+def test_selecting_info_shows_the_fields_in_an_info_dialog(monkeypatch):
+    """The Info action opens an Info dialog titled with the row's own label.
+
+    Why: the readout must be the field-list dialog (names over values, paged by
+    whole field) and carry the label the user just selected. The display is the
+    boundary, so only the step that puts a widget on screen is replaced; the
+    dialog it would show is built for real and inspected. The OS reads are
+    pinned so the fields are deterministic.
+
+    Regression manifestation: the action reopens a menu or a plain text dialog,
+    the title disagrees with the row, or the fields lack the host name.
+    """
+    from universalchess.app import board_app
+
+    builders = []
+    monkeypatch.setattr(board_app, "_show_dialog", builders.append)
+    monkeypatch.setattr(board_app, "_get_installed_version", lambda: VERSION)
+    monkeypatch.setattr(about_menu, "read_system_info_safely", lambda _log: SAMPLE_SYSTEM_INFO)
+    monkeypatch.setattr(about_menu, "read_hardware_info_safely", lambda _log: None)
+    monkeypatch.setattr(about_menu, "read_wireless_capability_safely", lambda _log: None)
+    monkeypatch.setattr(boot_report, "shutdown_was_incomplete", lambda: False)
+
+    assert board_app._show_system_info() is None  # noqa: SLF001 - the System menu's Info action
+
+    assert len(builders) == 1
+    dialog = builders[0](lambda *_a, **_k: None)
+    assert isinstance(dialog, InfoDialogWidget)
+    assert dialog.title == "Info"
+    assert dialog.fields == tuple(_build(hardware_info=None, wireless=None))
+    assert ("Hostname", "dgt-test") in dialog.fields
+
+
+def test_the_system_menu_row_is_named_info():
+    """The System menu row that opens this readout is labelled Info.
+
+    Why: "About" promised product information; the screen is a list of device
+    details, and the board labels it the way users asked for.
+
+    Regression manifestation: the row reads "About" again, or the row stops
+    opening the readout through its action.
+    """
+    node = load_catalog().get_node("system.about")
+    assert node["label"] == "Info"
+    assert node["type"] == "action"
+    assert node["action"] == "about"
+    assert "restore_target" not in node

@@ -476,8 +476,8 @@
       "help": "Zet alle instellingen terug naar de standaardwaarden."
     },
     "system.about": {
-      "label": "Over",
-      "help": "Versie- en ondersteuningsinformatie."
+      "label": "Info",
+      "help": "Hostnaam, versie, live telemetrie en hardwaregegevens."
     },
     "system.power": {
       "label": "Energie",
@@ -607,19 +607,6 @@
     "power.reboot": {
       "label": "Herstarten",
       "help": "Start het bord opnieuw op."
-    },
-    "about": {
-      "label": "Over",
-      "help": "Versie en live systeemtelemetrie."
-    },
-    "about.version": {
-      "label": "Versie",
-      "boardLabel": "Versie\n{value}",
-      "valueDefault": "Onbekend",
-      "help": "Geïnstalleerde softwareversie."
-    },
-    "about.telemetry": {
-      "help": "Live systeemtelemetrie (CPU, geheugen, opslag, actieve tijd)."
     },
     "updates": {
       "label": "Updates",

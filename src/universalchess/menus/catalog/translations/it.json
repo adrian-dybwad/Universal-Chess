@@ -477,8 +477,8 @@
       "help": "Ripristina tutte le impostazioni ai valori predefiniti."
     },
     "system.about": {
-      "label": "Informazioni",
-      "help": "Versione e informazioni di supporto."
+      "label": "Info",
+      "help": "Hostname, versione, telemetria in tempo reale e dettagli hardware."
     },
     "system.power": {
       "label": "Energia",
@@ -608,19 +608,6 @@
     "power.reboot": {
       "label": "Riavvia",
       "help": "Riavvia la scacchiera."
-    },
-    "about": {
-      "label": "Informazioni",
-      "help": "Versione e telemetria di sistema in tempo reale."
-    },
-    "about.version": {
-      "label": "Versione",
-      "boardLabel": "Versione\n{value}",
-      "valueDefault": "Sconosciuta",
-      "help": "Versione software installata."
-    },
-    "about.telemetry": {
-      "help": "Telemetria di sistema in tempo reale (CPU, memoria, archivio, attività)."
     },
     "updates": {
       "label": "Aggiornamenti",
