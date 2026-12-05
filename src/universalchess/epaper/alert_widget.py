@@ -312,7 +312,8 @@ class AlertWidget(Widget):
         """Flash LEDs from attacker square to target square using hint callback.
 
         Uses slow speed at the standard intensity via the led_from_to_hint callback.
-        Does nothing if callback not set.
+        Does nothing if callback not set. A serial failure is a warning so the
+        alert is still drawn; any other failure is a defect and raises.
         """
         if self._attacker_square is None or self._target_square is None:
             return
@@ -323,8 +324,8 @@ class AlertWidget(Widget):
 
         try:
             self._led_from_to_hint(self._attacker_square, self._target_square, repeat)
-        except Exception as e:
-            log.error(f"[AlertWidget] Error flashing LEDs: {e}")
+        except OSError as e:
+            log.warning("[AlertWidget] Flashing the LEDs failed: %s", e)
 
     def render(self, sprite: Image.Image) -> None:
         """Render alert widget using TextWidgets.

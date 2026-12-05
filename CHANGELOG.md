@@ -3693,6 +3693,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     with their traceback, and the handoff still frees the panel's SPI and GPIO
     lines.
 
+- **A defect lighting the squares for a CHECK, YOUR QUEEN or hint alert was
+  one error line**: the alert strip caught every exception from its LED flash
+  and logged the message alone, so a serial port that failed read the same as
+  a defect, and the defect left no traceback. A serial failure is a warning
+  and the alert is still drawn; any other failure raises, so a check or queen
+  alert's is logged with its traceback by the game state's observer dispatch.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so

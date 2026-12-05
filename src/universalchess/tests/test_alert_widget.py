@@ -159,6 +159,83 @@ def test_is_showing_hint_only_true_for_a_visible_hint():
     assert widget.is_showing_hint() is False  # hidden hint no longer "showing"
 
 
+def _make_widget_with_leds(lighting_error):
+    """Build an AlertWidget whose LED callback raises ``lighting_error``."""
+
+    def light(*_args):
+        raise lighting_error
+
+    return AlertWidget(
+        0,
+        144,
+        128,
+        40,
+        lambda *_a, **_k: None,
+        game_state=MagicMock(),
+        led_from_to_hint_callback=light,
+    )
+
+
+def _show_check(widget):
+    widget.show_check(is_black_in_check=False, attacker_square=10, king_square=4)
+
+
+def _show_queen_threat(widget):
+    widget.show_queen_threat(is_black_queen_threatened=False, attacker_square=23, queen_square=5)
+
+
+def _show_hint(widget):
+    widget.show_hint("e2e4", 12, 28)
+
+
+_LIGHTING_ALERTS = pytest.mark.parametrize(
+    "show", [_show_check, _show_queen_threat, _show_hint], ids=["check", "queen", "hint"]
+)
+
+
+@_LIGHTING_ALERTS
+def test_a_board_that_cannot_light_the_leds_still_shows_the_alert(caplog, show):
+    """A serial failure lighting the squares is a warning, and the alert is drawn.
+
+    Why: the LEDs go to the board over its serial port, which can fail; the
+    strip on the panel is the alert the player reads and must not depend on it.
+
+    How a regression manifests: the record is an error rather than a warning,
+    because the expected failure is logged as a defect, or the alert is still
+    hidden, because the failure stopped it being shown. Every alert starts
+    hidden and is made visible only after its LEDs are lit.
+    """
+    error = OSError("serial port gone")
+    widget = _make_widget_with_leds(error)
+
+    show(widget)
+
+    warnings = [r for r in caplog.records if str(error) in r.getMessage()]
+    assert [(r.levelname, r.exc_info) for r in warnings] == [("WARNING", None)]
+    assert widget.visible is True
+
+
+@_LIGHTING_ALERTS
+def test_a_defect_lighting_the_leds_raises(show):
+    """A failure other than the serial port's raises to the caller.
+
+    Why: the check and queen alerts arrive through the game state's observer
+    dispatch, which logs a raising observer with its traceback; the hint is
+    shown from the help key. Catching every exception here hid defects as one
+    error line with no traceback.
+
+    How a regression manifests: the call returns normally, because the defect
+    was swallowed and logged without its traceback.
+    """
+    error = RuntimeError("defect lighting the squares")
+    widget = _make_widget_with_leds(error)
+
+    with pytest.raises(RuntimeError) as raised:
+        show(widget)
+
+    assert raised.value is error
+
+
 def _make_widget_for_state(state):
     """Build an AlertWidget observing the given ChessGameState.
 
