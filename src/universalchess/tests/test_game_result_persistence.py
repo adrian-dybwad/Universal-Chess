@@ -28,14 +28,8 @@ from universalchess.managers.game.database import (
 def session(monkeypatch):
     """In-memory DB session holding a single in-progress game.
 
-    Redirects the DB URI to in-memory before importing models (whose import
-    builds an engine), mirroring the shared test pattern, then binds a fresh
-    in-memory engine so the helpers are exercised in isolation.
+    Binds a fresh in-memory engine so the helpers are exercised in isolation.
     """
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

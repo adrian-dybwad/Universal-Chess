@@ -23,15 +23,12 @@ pytest.importorskip("chess")
 
 from PIL import Image
 
-# Mirror test_board_command_endpoints: the app module builds a DB engine against
-# /opt and opens a packaged logo at import time, neither present in a checkout.
-import universalchess.db.uri as _uri
 from universalchess.services.power import (
     CENTAUR_STOP_CMD,
     RESTART_UNIVERSAL_CHESS_CMD,
 )
 
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
+# The app module opens a packaged logo at import time, which a checkout does not have.
 _orig_image_open = Image.open
 Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:

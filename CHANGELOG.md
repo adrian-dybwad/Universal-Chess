@@ -1729,6 +1729,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   which handled an empty saved path and one of which would have raised on it
   during startup, before the display exists to report it; they are now one.
 
+- **`UC_DATABASE_URI` selects the database ahead of the settings file**: the
+  database came only from `[DATABASE] database_uri` or the default under
+  `/opt/universalchess/db`, so the test run chose its in-memory database by
+  having sixty test modules each replace the URI function as they were
+  imported. Whichever pytest imported first decided, and a test file run on its
+  own opened the board's database file and failed with "unable to open database
+  file". The variable, when set and not empty, is used as the SQLAlchemy URI
+  before the settings file is read. The test configuration sets it before any
+  application import, and a test that replaces the URI function fails the
+  module-isolation check.
+
 ### Changed
 
 - **The certificate install page shows the app's knight logo**: the header

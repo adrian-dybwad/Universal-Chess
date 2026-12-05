@@ -18,9 +18,6 @@ pytest.importorskip("chess")
 
 from PIL import Image
 
-import universalchess.db.uri as _uri
-
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
 Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:

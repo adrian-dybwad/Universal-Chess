@@ -22,10 +22,6 @@ from universalchess.managers.game.move_persistence import (
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, same isolation as the Chess960 persistence tests."""
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

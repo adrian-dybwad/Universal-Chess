@@ -16,17 +16,12 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-# db.models builds an engine from the database URI and opens it at import time;
-# point it at an in-memory SQLite so a checkout without /opt can import it.
-import universalchess.db.uri as _uri
 
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
-from sqlalchemy import create_engine  # noqa: E402
-from sqlalchemy.orm import sessionmaker  # noqa: E402
-
-from universalchess.db import models  # noqa: E402
-from universalchess.managers.game.database import reactivate_game_for_resume  # noqa: E402
+from universalchess.db import models
+from universalchess.managers.game.database import reactivate_game_for_resume
 
 
 @pytest.fixture

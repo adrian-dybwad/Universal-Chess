@@ -36,10 +36,6 @@ CUSTOM_START = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, mirroring test_custom_start_persistence's pattern."""
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

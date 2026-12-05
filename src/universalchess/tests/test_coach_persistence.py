@@ -31,17 +31,11 @@ def _set_evals(session, gid, evals_by_uci):
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session with one game: initial position + three plies.
 
-    Redirects the DB URI to in-memory before importing models (whose import
-    builds an engine), mirroring the shared test pattern, then binds a fresh
-    in-memory engine so the mapping is exercised in isolation.
+    Binds a fresh in-memory engine so the mapping is exercised in isolation.
     """
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

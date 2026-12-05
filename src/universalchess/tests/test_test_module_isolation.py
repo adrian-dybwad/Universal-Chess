@@ -94,3 +94,40 @@ def test_no_test_module_writes_sys_modules_directly():
                 offenders.append(f"{path.relative_to(PACKAGE_ROOT)}:{node.lineno}")
 
     assert offenders == [], "\n".join(offenders)
+
+
+def _replaces_database_uri(node: ast.AST) -> bool:
+    """Whether ``node`` assigns or setattr's ``get_database_uri`` on a module."""
+    if isinstance(node, ast.Assign):
+        return any(
+            isinstance(target, ast.Attribute) and target.attr == "get_database_uri"
+            for target in node.targets
+        )
+    if isinstance(node, ast.Call):
+        return any(
+            isinstance(arg, ast.Constant) and arg.value == "get_database_uri" for arg in node.args
+        )
+    return False
+
+
+def test_no_test_module_replaces_the_database_uri():
+    """The test database is chosen once, by ``conftest.py``, before anything imports it.
+
+    ``db.models`` builds its engine from ``get_database_uri()`` the first time it
+    is imported. Sixty test modules each replaced that function, so whether a
+    test got the in-memory database or the board's file under ``/opt`` depended
+    on which of them pytest happened to import first: a test file run on its own
+    failed with "unable to open database file". ``conftest.py`` now sets
+    ``UC_DATABASE_URI`` before any application import.
+
+    Regression: the list names each ``path:line`` that replaces
+    ``get_database_uri``, which brings the order dependence back.
+    """
+    offenders = [
+        f"{path.relative_to(PACKAGE_ROOT)}:{node.lineno}"
+        for path in _test_modules()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
+        if _replaces_database_uri(node)
+    ]
+
+    assert offenders == [], "\n".join(offenders)

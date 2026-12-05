@@ -265,9 +265,6 @@ def webapp():
     pytest.importorskip("sqlalchemy")
     from PIL import Image
 
-    from universalchess.db import uri
-
-    uri.get_database_uri = lambda: "sqlite:///:memory:"
     orig_open = Image.open
     Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
     try:

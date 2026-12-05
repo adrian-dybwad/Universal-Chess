@@ -409,16 +409,12 @@ def test_tracker_sets_result_on_checkmate():
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db():
     """In-memory database with the UC schema, plus a session and the models.
 
-    Redirects the DB URI before importing models (whose import builds an engine),
-    then binds a fresh in-memory engine so the recorder writes are isolated and
+    Binds a fresh in-memory engine so the recorder writes are isolated and
     assertable.
     """
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
     from sqlalchemy.pool import StaticPool

@@ -35,11 +35,8 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-# Mirror test_system_endpoints: the app module builds a DB engine against /opt
-# and opens a packaged logo at import time, neither present in a checkout.
-import universalchess.db.uri as _uri
+# The app module opens a packaged logo at import time, which a checkout does not have.
 
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
 Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:

@@ -11,8 +11,14 @@ This module provides:
 - Hardware module stubs for running tests on non-Pi systems
 """
 
+import os
 import sys
 from unittest.mock import MagicMock
+
+# Every test shares one in-memory database. Set before any universalchess import
+# because ``db.models`` builds its engine on first import, and assigned rather
+# than defaulted so a developer's own UC_DATABASE_URI is never written to.
+os.environ["UC_DATABASE_URI"] = "sqlite:///:memory:"
 
 # Stub hardware-specific modules BEFORE any universalchess imports.
 # This allows tests to run on non-Raspberry Pi systems (CI, development machines).

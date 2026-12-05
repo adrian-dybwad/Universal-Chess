@@ -45,10 +45,6 @@ FEN_AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session with one game: initial position plus two plies."""
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

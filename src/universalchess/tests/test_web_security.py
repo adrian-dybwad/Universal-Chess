@@ -24,13 +24,9 @@ pytest.importorskip("sqlalchemy")
 
 from PIL import Image
 
-# The app module has import-time side effects: it builds a SQLAlchemy engine
-# against /opt and opens a packaged logo asset. Neither exists in a dev/test
-# checkout, so redirect the DB to an in-process sqlite and stub Image.open
-# BEFORE importing the app. This keeps the test hermetic.
-import universalchess.db.uri as _uri
+# The app module opens a packaged logo asset at import time, which a dev/test
+# checkout does not have, so Image.open is stubbed BEFORE importing the app.
 
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
 _orig_image_open = Image.open
 Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
 try:

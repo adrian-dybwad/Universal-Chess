@@ -37,10 +37,6 @@ FRC_START = chess960_fen(0)
 @pytest.fixture
 def session(monkeypatch):
     """In-memory DB session, mirroring test_game_result_persistence's pattern."""
-    from universalchess.db import uri
-
-    monkeypatch.setattr(uri, "get_database_uri", lambda: "sqlite:///:memory:")
-
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

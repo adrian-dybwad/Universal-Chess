@@ -28,23 +28,15 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-# Must precede any import that reaches db.models: importing GameManager kicks off
-# a deferred models import, and models runs create_all() against the configured
-# database at import time. On a machine where that path is not writable the
-# module import fails and leaves a poisoned entry in sys.modules, so every later
-# "from universalchess.db import models" raises ImportError instead.
-import universalchess.db.uri as _uri
 
-_uri.get_database_uri = lambda: "sqlite:///:memory:"
-
-from universalchess.managers.game.game_manager import GameManager  # noqa: E402
-from universalchess.managers.game.move_persistence import (  # noqa: E402
+from universalchess.managers.game.game_manager import GameManager
+from universalchess.managers.game.move_persistence import (
     persist_move_and_maybe_create_game,
 )
-from universalchess.services import ChessClockService  # noqa: E402
-from universalchess.state.chess_game import ChessGameState, reset_chess_game  # noqa: E402
-from universalchess.tests.fake_clock import FakeMonotonic  # noqa: E402
-from universalchess.utils.led import LedCallbacks  # noqa: E402
+from universalchess.services import ChessClockService
+from universalchess.state.chess_game import ChessGameState, reset_chess_game
+from universalchess.tests.fake_clock import FakeMonotonic
+from universalchess.utils.led import LedCallbacks
 
 FEN_AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 

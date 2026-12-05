@@ -8,6 +8,10 @@ import os
 
 from universalchess.paths import DB_DIR, DEFAULT_DB_FILE
 
+# Read on every call, so it must be set before ``db.models`` is first imported:
+# that import builds the process-wide engine from the URI it sees then.
+DATABASE_URI_ENV = "UC_DATABASE_URI"
+
 
 def _normalize_sqlite_uri(db_path: str) -> str:
     """Return a SQLAlchemy sqlite URI for the provided absolute path."""
@@ -15,16 +19,21 @@ def _normalize_sqlite_uri(db_path: str) -> str:
 
 
 def get_database_uri() -> str:
-    """Resolve the database URI using config override or default under /opt.
+    """Resolve the database URI from the environment, the config, or the default.
 
     Precedence:
-    1) centaur.ini [DATABASE].database_uri if set (accept any SQLAlchemy URI)
-    2) sqlite database at /opt/universalchess/db/centaur.db
+    1) the ``UC_DATABASE_URI`` environment variable, if set and not empty
+       (a SQLAlchemy URI; the test run sets it to an in-memory SQLite)
+    2) centaur.ini [DATABASE].database_uri if set (accept any SQLAlchemy URI)
+    3) sqlite database at /opt/universalchess/db/centaur.db
 
     Returns:
         SQLAlchemy-compatible database URI string
 
     """
+    from_environment = os.environ.get(DATABASE_URI_ENV, "").strip()
+    if from_environment:
+        return from_environment
     try:
         from universalchess.board.settings import Settings
 
