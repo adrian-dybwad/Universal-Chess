@@ -15,6 +15,7 @@ and normalizes every failure to CoachError.
 """
 
 import pytest
+import requests
 
 from universalchess.services import coach
 from universalchess.services.coach import (
@@ -40,14 +41,11 @@ REQUEST = CoachRequest(
 class _FakeResponse:
     """Minimal stand-in for a requests.Response."""
 
-    def __init__(self, status_code, payload=None, raise_json=False):
+    def __init__(self, status_code, payload=None):
         self.status_code = status_code
         self._payload = payload
-        self._raise_json = raise_json
 
     def json(self):
-        if self._raise_json:
-            raise ValueError("not json")
         return self._payload
 
 
@@ -309,24 +307,91 @@ def test_generate_error_includes_provider_reason_for_non_2xx():
     assert "You exceeded your current quota." in message
 
 
-def test_generate_raises_on_network_error():
-    # A transport-layer exception must be wrapped in CoachError so callers catch a
-    # single failure type and the worker thread never crashes.
-    def post(_url, _headers=None, _json=None, _timeout=None):
-        raise OSError("connection refused")
+class _ServiceDefectError(Exception):
+    """A bug in code the service calls -- never a provider or network failure."""
 
-    config = CoachConfig(provider="openai", api_key="k")
+
+class _BodyRaising:
+    """A response whose ``json()`` raises ``error``, at a chosen status."""
+
+    def __init__(self, status_code, error):
+        self.status_code = status_code
+        self.text = "<html>gateway</html>"
+        self._error = error
+
+    def json(self):
+        raise self._error
+
+
+def _transport_raising(error):
+    def transport(*_args, **_kwargs):
+        raise error
+
+    return transport
+
+
+def _transport_returning(response):
+    return lambda *_args, **_kwargs: response
+
+
+def _list_models_via(transport):
+    return list_models(CoachConfig(provider="openai", api_key="k"), http_get=transport)
+
+
+def _generate_via(transport):
+    return generate_coach_statement(
+        CoachConfig(provider="openai", api_key="k"), REQUEST, http_post=transport
+    )
+
+
+_ENTRY_POINTS = {"list_models": _list_models_via, "generate_coach_statement": _generate_via}
+
+# Real failures of the default transport: every requests exception subclasses
+# OSError, and Response.json() raises requests' JSONDecodeError, a ValueError.
+_PROVIDER_FAILURES = {
+    "connection refused": lambda: _transport_raising(requests.ConnectionError("refused")),
+    "timed out": lambda: _transport_raising(requests.Timeout("read timed out")),
+    "socket error": lambda: _transport_raising(OSError("network unreachable")),
+    "success body not JSON": lambda: _transport_returning(
+        _BodyRaising(200, requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0))
+    ),
+    "error body not JSON": lambda: _transport_returning(
+        _BodyRaising(502, ValueError("Expecting value"))
+    ),
+}
+
+_DEFECT_STAGES = {
+    "sending the request": _transport_raising,
+    "decoding a success body": lambda defect: _transport_returning(_BodyRaising(200, defect)),
+    "decoding an error body": lambda defect: _transport_returning(_BodyRaising(500, defect)),
+}
+
+
+@pytest.mark.parametrize("call", _ENTRY_POINTS.values(), ids=_ENTRY_POINTS.keys())
+@pytest.mark.parametrize("transport", _PROVIDER_FAILURES.values(), ids=_PROVIDER_FAILURES.keys())
+def test_a_provider_or_network_failure_raises_coach_error(call, transport):
+    # Callers catch CoachError to fall back to the curated model list or to show
+    # the coach's error text. Fails if narrowing the handlers missed a real
+    # transport or decoding failure: the requests exception or decode error then
+    # escapes raw instead of as CoachError.
     with pytest.raises(CoachError):
-        generate_coach_statement(config, REQUEST, http_post=post)
+        call(transport())
 
 
-def test_generate_raises_on_invalid_json_body():
-    # A 200 with a non-JSON body must raise CoachError rather than propagate a raw
-    # decode error, keeping the failure contract uniform.
-    post, _calls = _capturing_post(_FakeResponse(200, raise_json=True))
-    config = CoachConfig(provider="openai", api_key="k")
-    with pytest.raises(CoachError):
-        generate_coach_statement(config, REQUEST, http_post=post)
+@pytest.mark.parametrize("call", _ENTRY_POINTS.values(), ids=_ENTRY_POINTS.keys())
+@pytest.mark.parametrize("stage", _DEFECT_STAGES.values(), ids=_DEFECT_STAGES.keys())
+def test_a_defect_propagates_instead_of_reading_as_a_provider_failure(call, stage):
+    # Regression: every stage caught Exception, so a bug in the transport or in
+    # decoding became CoachError("... request failed" / "not valid JSON") and was
+    # reported as the provider being unreachable. The pytest.raises below then
+    # sees CoachError instead of the defect itself; for the error-body stage the
+    # defect was swallowed and the status-code CoachError raised instead.
+    defect = _ServiceDefectError("bug")
+
+    with pytest.raises(_ServiceDefectError) as raised:
+        call(stage(defect))
+
+    assert raised.value is defect
 
 
 def test_generate_translates_agent_parse_error_to_coach_error():
@@ -378,17 +443,6 @@ def test_list_models_raises_on_non_2xx():
     # the curated list rather than surfacing an empty dropdown.
     get, _calls = _capturing_get(_FakeResponse(404, {"error": "nope"}))
     config = CoachConfig(provider="anthropic", api_key="k")
-    with pytest.raises(CoachError):
-        list_models(config, http_get=get)
-
-
-def test_list_models_raises_on_network_error():
-    # A transport exception must be wrapped in CoachError so callers catch one
-    # failure type and never crash the refresh worker.
-    def get(_url, _headers=None, _timeout=None):
-        raise OSError("connection refused")
-
-    config = CoachConfig(provider="openai", api_key="k")
     with pytest.raises(CoachError):
         list_models(config, http_get=get)
 

@@ -10,10 +10,13 @@ reuse. A regression would either bill the AI on every identical hint or serve a
 stale statement after switching providers.
 """
 
+import logging
+
 import pytest
 
 from universalchess.managers.game import coach_tips
 from universalchess.services.coach import CoachConfig, CoachError
+from universalchess.tests.log_records import records_carrying
 
 STARTPOS = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -176,6 +179,80 @@ def test_generation_failure_returns_none_and_does_not_cache():
     assert first is None
     assert second == "Recovered."
     assert len(calls) == 2  # retried because the failure was not cached
+
+
+def test_generation_failure_is_logged_as_a_warning(caplog):
+    # A refused key, an exhausted quota or an unreachable provider is an expected
+    # failure: the plain hint still shows, but the missing remark must leave a
+    # trace. Regression: the CoachError was dropped silently, so no record exists.
+    caplog.set_level(logging.DEBUG)
+    refusal = CoachError("Coach request returned status 429 (insufficient_quota)")
+
+    def refused(_config, _request):
+        raise refusal
+
+    coach_tips.get_tip_statement(_config(), STARTPOS, "e2e4", generate_fn=refused)
+
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [(r.levelno, r.exc_info) for r in warnings] == [(logging.WARNING, None)]
+    assert "insufficient_quota" in warnings[0].getMessage()
+
+
+def _run_inline(job):
+    job()
+
+
+def test_show_tip_async_shows_a_produced_tip_once():
+    # The ? key's coach remark reaches the panel through this path. Fails if the
+    # statement is not handed to the display, or handed more than once.
+    shown = []
+
+    coach_tips.show_tip_async(lambda: _TIP, shown.append, run_async=_run_inline)
+
+    assert shown == [_TIP]
+
+
+def test_show_tip_async_shows_nothing_without_a_tip():
+    # No statement (unconfigured coach, failed call) means the plain hint stands
+    # alone. Fails if None or "" is handed to the display as a remark.
+    shown = []
+
+    coach_tips.show_tip_async(lambda: None, shown.append, run_async=_run_inline)
+    coach_tips.show_tip_async(lambda: "", shown.append, run_async=_run_inline)
+
+    assert shown == []
+
+
+class _TipDefectError(Exception):
+    """A bug in the tip fetch or the display, not a coach service failure."""
+
+
+def _raise(error):
+    raise error
+
+
+_TIP = "Develops a piece."
+
+_TIP_JOB_DEFECTS = {
+    "fetching the tip": lambda defect, shown: (lambda: _raise(defect), shown.append),
+    "showing the tip": lambda defect, _shown: (lambda: _TIP, lambda _s: _raise(defect)),
+}
+
+
+@pytest.mark.parametrize("job_parts", _TIP_JOB_DEFECTS.values(), ids=_TIP_JOB_DEFECTS.keys())
+def test_show_tip_async_logs_a_defect_with_its_traceback(caplog, job_parts):
+    # The job runs on its own thread, and the app installs no threading.excepthook,
+    # so an uncaught defect would reach only stderr, never the log. Regression: the
+    # job had no handler, so the defect escapes the runner and pytest sees it
+    # raised instead of finding exactly one record that carries it.
+    defect = _TipDefectError("tip bug")
+    shown = []
+    fetch_tip, show = job_parts(defect, shown)
+
+    coach_tips.show_tip_async(fetch_tip, show, run_async=_run_inline)
+
+    assert len(records_carrying(caplog, defect)) == 1
+    assert shown == []
 
 
 def test_invalid_move_returns_none():

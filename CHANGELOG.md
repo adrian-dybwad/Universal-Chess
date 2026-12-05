@@ -4205,6 +4205,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   warning. The two registries also shared a copy of the same discovery code,
   which now lives in one module.
 
+- **A defect in the coach read as the AI provider being unreachable, and a
+  failed hint remark left no trace at all**: the coach service turned any
+  exception while sending a request or decoding its reply into "request failed"
+  or "not valid JSON", so a bug looked like a network or provider fault. Only
+  real failures are converted now -- a `requests` error (each subclasses
+  `OSError`) or a body that is not JSON -- and a defect propagates to the
+  caller's boundary.
+  - The coaching remark for a hint (the ? key) dropped a refused key, an
+    exhausted quota or an unreachable provider without logging anything; it is
+    now a warning naming the move and the provider's reason. A defect in that
+    background job reached only stderr, since no thread exception hook is
+    installed; it is now logged with its traceback.
+  - The background model-list refresh logged a defect as a one-line warning; it
+    is now logged with its traceback.
+
 - **The board's strength picker kept offering profiles that had been edited
   away**: the on-device picker builds its rows from the engine's `.uci` and
   cached them for the life of the process, and nothing dropped that cache when a

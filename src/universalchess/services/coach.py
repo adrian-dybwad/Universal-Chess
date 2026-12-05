@@ -411,12 +411,13 @@ def _error_info(response) -> tuple[str | None, str]:
     returns 429 ``rate_limit_exceeded`` -- callers must tell those apart to show an
     actionable message. Returns the provider's structured error ``code``/``type``
     (or None) and a human ``detail`` string (``code: message`` when present, else a
-    truncated raw body). Never raises; ``detail`` is "" when nothing usable is
-    present. An error body carries no credentials, so surfacing it is safe.
+    truncated raw body). A body that is not JSON (a proxy's HTML error page) falls
+    back to the raw text; ``detail`` is "" when nothing usable is present. An
+    error body carries no credentials, so surfacing it is safe.
     """
     try:
         data = response.json()
-    except Exception:
+    except ValueError:  # requests' JSONDecodeError subclasses ValueError
         data = None
     if isinstance(data, dict):
         err = data.get("error")
@@ -467,7 +468,7 @@ def list_models(
 
     try:
         response = http_get(url, headers=headers, timeout=timeout)
-    except Exception as exc:  # network layer failure
+    except OSError as exc:  # every requests exception subclasses OSError
         raise CoachError("Model list request failed") from exc
 
     status = getattr(response, "status_code", None)
@@ -481,7 +482,7 @@ def list_models(
 
     try:
         data = response.json()
-    except Exception as exc:
+    except ValueError as exc:
         raise CoachError("Model list response was not valid JSON") from exc
 
     try:
@@ -540,7 +541,7 @@ def generate_coach_statement(
 
     try:
         response = http_post(url, headers=headers, json=body, timeout=timeout)
-    except Exception as exc:  # network layer failure
+    except OSError as exc:  # every requests exception subclasses OSError
         raise CoachError("Coach request failed") from exc
 
     status = getattr(response, "status_code", None)
@@ -554,7 +555,7 @@ def generate_coach_statement(
 
     try:
         data = response.json()
-    except Exception as exc:
+    except ValueError as exc:
         raise CoachError("Coach response was not valid JSON") from exc
 
     try:

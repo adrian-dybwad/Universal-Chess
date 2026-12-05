@@ -15,6 +15,7 @@ import pytest
 
 from universalchess.managers.game import coach_models
 from universalchess.services.coach import CoachConfig, CoachError
+from universalchess.tests.log_records import records_carrying
 
 OPENAI = CoachConfig(provider="openai", api_key="k")
 ANTHROPIC = CoachConfig(provider="anthropic", api_key="k")
@@ -82,6 +83,26 @@ def test_failed_refresh_leaves_previous_cache_intact():
         raise CoachError("boom")
 
     coach_models.refresh_models_async(OPENAI, list_models_fn=failing, run_async=_sync_runner)
+    assert coach_models.get_cached_models(OPENAI) == ["gpt-4o"]
+
+
+class _RefreshDefectError(Exception):
+    """A bug in the model fetch, not a provider failure."""
+
+
+def test_refresh_defect_is_logged_with_its_traceback_and_keeps_the_cache(caplog):
+    # The refresh job is a thread top-level, so it catches everything; the log is
+    # the only trace of a defect. Regression: it was logged as a one-line warning
+    # holding only the text, so no record carries the error (count is 0).
+    coach_models.refresh_models(OPENAI, list_models_fn=lambda _cfg: ["gpt-4o"])
+    defect = _RefreshDefectError("refresh bug")
+
+    def broken(_cfg):
+        raise defect
+
+    coach_models.refresh_models_async(OPENAI, list_models_fn=broken, run_async=_sync_runner)
+
+    assert len(records_carrying(caplog, defect)) == 1
     assert coach_models.get_cached_models(OPENAI) == ["gpt-4o"]
 
 

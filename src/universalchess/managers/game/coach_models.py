@@ -98,8 +98,9 @@ def refresh_models_async(
             log.info(f"[Coach] Refreshed {len(models)} models for {config.provider}")
         except CoachError as exc:
             log.info(f"[Coach] Model list refresh failed for {config.provider}: {exc}")
-        except Exception as exc:  # defensive: never crash the worker thread
-            log.warning(f"[Coach] Unexpected model refresh error: {exc}")
+        except Exception:
+            # Thread boundary: anything else is a defect, and this is its only trace.
+            log.exception("[Coach] Model list refresh failed for %s", config.provider)
 
     runner = run_async or (lambda fn: threading.Thread(target=fn, daemon=True).start())
     runner(job)

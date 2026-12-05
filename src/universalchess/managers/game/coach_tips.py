@@ -21,6 +21,7 @@ transient recommendation not tied to a stored ply, so they live only in memory.
 import threading
 from collections.abc import Callable
 
+from universalchess.board.logging import log
 from universalchess.services.coach import (
     DEFAULT_LANGUAGE,
     CoachConfig,
@@ -80,9 +81,9 @@ def get_tip_statement(
     the 960 flag.
 
     Returns None (and caches nothing) when the coach is not configured, the
-    position/move can't be built into a request, or the AI call fails -- the
-    caller then shows the plain hint without a coaching remark rather than an
-    error.
+    position/move can't be built into a request, or the AI call fails (logged as a
+    warning) -- the caller then shows the plain hint without a coaching remark
+    rather than an error.
     """
     if not config.is_configured():
         return None
@@ -117,12 +118,41 @@ def get_tip_statement(
             statement = generate(config, request, http_post=http_post)
         else:
             statement = generate(config, request)
-    except CoachError:
+    except CoachError as exc:
+        log.warning("[Coach] Hint tip for %s failed: %s", move_uci, exc)
         return None
 
     with _lock:
         _cache[key] = statement
     return statement
+
+
+def show_tip_async(
+    fetch_tip: Callable[[], str | None],
+    show: Callable[[str], None],
+    *,
+    run_async: Callable[[Callable[[], None]], None] | None = None,
+) -> None:
+    """Fetch a tip on a background thread and show it when one is produced; never raises.
+
+    The ? keypress must not block on the network, so ``fetch_tip`` (typically a
+    closure over :func:`get_tip_statement`) runs off-thread and ``show`` receives a
+    non-empty statement. ``run_async`` starts the job; it defaults to a daemon
+    thread and is injectable for tests.
+    """
+
+    def job() -> None:
+        try:
+            statement = fetch_tip()
+            if statement:
+                show(statement)
+        except Exception:
+            # Thread boundary: the app installs no threading.excepthook, so an
+            # uncaught defect here would reach stderr and never the log.
+            log.exception("[Coach] Hint tip failed")
+
+    runner = run_async or (lambda fn: threading.Thread(target=fn, daemon=True).start())
+    runner(job)
 
 
 def clear_cache() -> None:
@@ -131,4 +161,4 @@ def clear_cache() -> None:
         _cache.clear()
 
 
-__all__ = ["clear_cache", "get_tip_statement"]
+__all__ = ["clear_cache", "get_tip_statement", "show_tip_async"]

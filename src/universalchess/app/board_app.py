@@ -4167,8 +4167,6 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
     in-memory cached statement so pressing ? again is free. No-op when the coach
     is unconfigured or the statement can't be produced.
     """
-    import threading
-
     from universalchess.managers.game import coach_tips
 
     config = _coach_config()
@@ -4191,8 +4189,8 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
 
     chess960 = bool(get_chess_game().chess960)
 
-    def job() -> None:
-        statement = coach_tips.get_tip_statement(
+    coach_tips.show_tip_async(
+        lambda: coach_tips.get_tip_statement(
             config,
             fen_before,
             move_uci,
@@ -4201,11 +4199,9 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
             persona_key=persona_key,
             language=language,
             chess960=chess960,
-        )
-        if statement:
-            display_manager.show_hint_coach(statement)
-
-    threading.Thread(target=job, daemon=True).start()
+        ),
+        display_manager.show_hint_coach,
+    )
 
 
 def _build_players_context():
