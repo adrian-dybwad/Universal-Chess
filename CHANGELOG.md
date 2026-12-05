@@ -3623,6 +3623,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     warning, and the hint still shows nothing; a defect raises to the key
     handler, which logs it with its traceback.
 
+- **An engine opponent accepted a draw offer when a defect broke its
+  evaluation**: judging the offer caught every exception as an engine
+  failure, and an engine failure accepts the draw, so a defect ended the game
+  as a draw. Only an engine that dies, rejects the position, or times out
+  accepts that way now; a defect raises.
+  - An engine whose strength settings could not be generated, because its
+    binary could not be probed or the settings file could not be written,
+    played at its built-in full strength with only a debug line saying why.
+    It is a warning naming the engine.
+  - Computing a move logged an engine failure as an error, the same as a
+    defect, followed by "Engine returned no move", and printed a defect's
+    traceback on stderr, which the board's log does not keep. An engine
+    failure is one warning, a defect is logged with its traceback, and the
+    player is ready for the next request in both cases.
+  - A failure releasing the engine when the player stopped was one error line.
+    It is logged with its traceback, and the player still stops.
+
 - **A three-color panel left its red undrawn after a refresh failed**: the
   e-paper scheduler recorded the red plane of a failed tri-color refresh as
   shown, so the next frame with the same red took the black-and-white path and

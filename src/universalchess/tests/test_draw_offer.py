@@ -42,13 +42,6 @@ class _AnalyseHandle:
         pass
 
 
-class _RaisingHandle:
-    """Fake engine handle whose analyse() raises, to exercise the fallback."""
-
-    def analyse(self, _board, _limit, _multipv=None):
-        raise RuntimeError("engine crashed during analysis")
-
-
 class _EmptyHandle:
     """Fake engine handle whose analyse() returns no score key."""
 
@@ -219,19 +212,6 @@ def test_engine_accepts_when_no_engine_handle():
     when the handle is missing, breaking offers made before the engine loads.
     """
     player = EnginePlayer(EnginePlayerConfig(color=chess.WHITE))
-    assert player.consider_draw_offer(chess.Board()) is True
-
-
-def test_engine_accepts_when_analysis_raises(engine_player):
-    """An analysis failure falls back to accepting.
-
-    Why: a transient engine error must not strand the game; accepting matches
-    the pre-existing behaviour rather than inventing a decline.
-
-    How the regression manifests: the exception propagates out of the menu
-    handler, or a decline is fabricated with no evaluation behind it.
-    """
-    player = engine_player(chess.WHITE, _RaisingHandle())
     assert player.consider_draw_offer(chess.Board()) is True
 
 

@@ -21,6 +21,7 @@ import chess.engine
 from universalchess.board.logging import log
 from universalchess.services import engine_profiles
 from universalchess.services.engine_registry import (
+    ENGINE_CALL_ERRORS,
     EngineHandle,
     EngineRegistry,
     get_engine_registry,
@@ -310,9 +311,8 @@ class EnginePlayer(Player):
             self._init_thread.join(timeout=1.0)
 
         # Detach the handle under the lock, then release it back to the registry
-        # outside the lock. The release is guarded so a registry error cannot leak
-        # the handle reference or skip the STOPPED transition (the local reference
-        # is already cleared, and state is always set in the finally).
+        # outside the lock. The local reference is already cleared, so a failed
+        # release cannot leak it.
         with self._lock:
             handle = self._engine_handle
             self._engine_handle = None
@@ -321,8 +321,10 @@ class EnginePlayer(Player):
             if handle is not None:
                 self._engine_registry.release(handle)
                 log.info(f"[EnginePlayer] Engine released: {self.engine_name}")
-        except Exception as e:
-            log.error(f"[EnginePlayer] Error releasing engine {self.engine_name}: {e}")
+        except Exception:
+            # Teardown boundary: the player must still reach STOPPED, and the
+            # caller is stopping other players and services after this one.
+            log.exception("[EnginePlayer] Error releasing engine %s", self.engine_name)
         finally:
             self._set_state(PlayerState.STOPPED)
 
@@ -397,14 +399,18 @@ class EnginePlayer(Player):
 
         def _think():
             move = None
+            failed = False
             try:
                 log.info(f"[EnginePlayer] {self.engine_name} thinking...")
                 move = self._compute_move(handle, board_copy)
-            except Exception as e:
-                log.error(f"[EnginePlayer] Error getting move: {e}")
-                import traceback
-
-                traceback.print_exc()
+            except ENGINE_CALL_ERRORS as e:
+                failed = True
+                log.warning("[EnginePlayer] %s failed computing a move: %s", self.engine_name, e)
+            except Exception:
+                # Thread boundary: nothing above this frame would log it, and
+                # the player would stay thinking.
+                failed = True
+                log.exception("[EnginePlayer] Error computing a move")
 
             # Commit the result only if this computation is still current. An
             # invalidation (move made / takeback / new game / external clear) or
@@ -429,7 +435,7 @@ class EnginePlayer(Player):
                 log.info(f"[EnginePlayer] {self.engine_name} computed: {move.uci()}")
                 if callback:
                     callback(move)
-            elif move is None:
+            elif not failed:
                 log.warning("[EnginePlayer] Engine returned no move")
 
             if self._state == PlayerState.THINKING:
@@ -596,7 +602,8 @@ class EnginePlayer(Player):
         accepts equal, worse, or being-mated positions.
 
         Falls back to accepting when no evaluation can be obtained (engine not
-        ready, analysis failure, or a scoreless result). Accepting on failure
+        ready, an engine that fails or times out, or a scoreless result); any
+        other exception is a defect and raises. Accepting on failure
         preserves the pre-existing behaviour (offers were always accepted) rather
         than fabricating a decline the position does not justify.
 
@@ -620,8 +627,8 @@ class EnginePlayer(Player):
                 board,
                 chess.engine.Limit(time=self.DRAW_OFFER_ANALYSIS_SECONDS),
             )
-        except Exception as e:
-            log.warning(f"[EnginePlayer] Draw offer analysis failed, accepting: {e}")
+        except ENGINE_CALL_ERRORS as e:
+            log.warning("[EnginePlayer] Draw offer analysis failed, accepting: %s", e)
             return True
 
         score = info.get("score")
@@ -716,16 +723,22 @@ class EnginePlayer(Player):
         if prod_path.exists():
             return str(prod_path)
 
-        try:
-            from universalchess.services import uci_schema
+        from universalchess.services import uci_schema
 
+        try:
             seeded = uci_schema.seed_config(engine_name)
-            if os.path.exists(seeded):
-                return seeded
-        except Exception as e:
-            # Best-effort: a probe failure must not block the game; the engine
-            # then runs at its defaults rather than a selected section.
-            log.debug(f"[EnginePlayer] Could not seed UCI config for {engine_name}: {e}")
+        except (uci_schema.EngineProbeError, OSError) as e:
+            # A probe or write failure must not block the game, but the engine
+            # then plays at its defaults instead of the selected strength.
+            log.warning(
+                "[EnginePlayer] Could not generate strength settings for %s; "
+                "it plays at its defaults: %s",
+                engine_name,
+                e,
+            )
+            return None
+        if os.path.exists(seeded):
+            return seeded
 
         log.debug(f"[EnginePlayer] No UCI config resolved for {engine_name}")
         return None
