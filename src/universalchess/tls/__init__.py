@@ -18,7 +18,12 @@ from pathlib import Path
 
 from universalchess.connectivity.mdns import MDNS_SUFFIX, current_mdns_name, short_hostname
 
-from .change_request import TLS_REQUEST_FILENAME, TlsChange, request_tls_change
+from .change_request import (
+    TLS_REQUEST_FILENAME,
+    TlsChange,
+    request_router_suffix,
+    request_tls_change,
+)
 from .cleanup import CleanupStep, Platform, PlatformGuide, build_cleanup_guides
 from .legacy import LegacyCaRecord
 from .manager import (
@@ -41,6 +46,12 @@ from .probe_server import (
     stop_legacy_probe_server,
 )
 from .readiness import READY_PATH, READY_PORT, ready_url_for
+from .router_suffix import (
+    ROUTER_SUFFIX_FILENAME,
+    InvalidRouterSuffixError,
+    parse_router_suffix,
+    suggested_router_suffix,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +68,7 @@ __all__ = [
     "MDNS_SUFFIX",
     "READY_PATH",
     "READY_PORT",
+    "ROUTER_SUFFIX_FILENAME",
     "SERVED_CERT_FILENAME",
     "SERVED_KEY_FILENAME",
     "SERVER_CERT_FILENAME",
@@ -67,6 +79,7 @@ __all__ = [
     "CertManager",
     "CertState",
     "CleanupStep",
+    "InvalidRouterSuffixError",
     "LegacyCaRecord",
     "Platform",
     "PlatformGuide",
@@ -80,12 +93,15 @@ __all__ = [
     "get_server_cert_paths",
     "get_trust_anchor_path",
     "is_probe_listening",
+    "parse_router_suffix",
     "probe_url_for",
     "ready_url_for",
+    "request_router_suffix",
     "request_tls_change",
     "short_hostname",
     "start_legacy_probe_server",
     "stop_legacy_probe_server",
+    "suggested_router_suffix",
 ]
 
 

@@ -20,9 +20,13 @@ pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
 pytest.importorskip("cryptography")
 
-from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from PIL import Image
+
+from universalchess import tls
+from universalchess.tls import CertManager
 
 _orig_image_open = Image.open
 Image.open = lambda *_a, **_k: Image.new("RGBA", (8, 8))
@@ -708,6 +712,220 @@ class TestLegacyChangeRequests:
         assert f'data-probe-url="https://{BOARD_HOST}:8443/' in body
 
 
+CERTIFICATE_ENDPOINTS = [
+    ("/api/tls/router-suffix", {"router_suffix": "lan"}),
+    ("/api/tls/reissue", None),
+]
+CERTIFICATE_PATHS = [path for path, _body in CERTIFICATE_ENDPOINTS]
+
+
+@pytest.fixture
+def fresh_board(tmp_path, monkeypatch):
+    """A config dir the oneshot has set up on a board that never had the old root."""
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur")
+    tls.ensure_certificates(tmp_path)
+    monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(webapp, "_RESOLV_CONF_PATH", tmp_path / "resolv.conf")
+    return tmp_path
+
+
+@pytest.fixture
+def oneshot(monkeypatch):
+    """Apply each queued request at once, as the path unit and root oneshot do on a board."""
+
+    def queue_then_apply(queue):
+        def queued(config_dir, *args):
+            queue(config_dir, *args)
+            tls.ensure_certificates(config_dir)
+
+        return queued
+
+    monkeypatch.setattr(webapp, "request_tls_change", queue_then_apply(tls.request_tls_change))
+    monkeypatch.setattr(
+        webapp, "request_router_suffix", queue_then_apply(tls.request_router_suffix)
+    )
+
+
+def _leaf_fingerprint(config_dir: Path) -> str:
+    cert, _key = tls.get_server_cert_paths(config_dir)
+    leaf = x509.load_pem_x509_certificate(cert.read_bytes())
+    return leaf.fingerprint(hashes.SHA256()).hex()
+
+
+def _post(client, path, body):
+    return client.post(path, json=body) if body is not None else client.post(path)
+
+
+class TestCertificateSettings:
+    def test_state_describes_the_certificate_and_suggests_the_router_suffix(
+        self, client, fresh_board
+    ):
+        """GET /api/tls/certificate reports the names, fingerprint, expiry and suffix.
+
+        Why: the Settings card shows what the certificate covers and offers
+        the router's DHCP search domain as the suffix. It is open because the
+        same facts are in the certificate any visitor downloads. Failure: a
+        field is missing or wrong, the names are out of display order, or the
+        suggestion ignores resolv.conf.
+        """
+        (fresh_board / "resolv.conf").write_text("nameserver 192.168.1.1\nsearch lan\n")
+        state = CertManager(fresh_board).state()
+
+        resp = client.get("/api/tls/certificate")
+
+        assert resp.status_code == 200
+        assert resp.get_json() == {
+            "hostname": "dgtcentaur",
+            "names": ["dgtcentaur.local", "dgtcentaur"],
+            "sha256_display": state.trust_anchor_sha256_display,
+            "not_after": state.not_after.isoformat(),
+            "router_suffix": "",
+            "suggested_router_suffix": "lan",
+            "bridge_active": False,
+        }
+
+    @pytest.mark.usefixtures("fresh_board")
+    def test_state_without_resolv_conf_suggests_nothing(self, client):
+        """With no resolv.conf the suggestion is empty rather than an error.
+
+        Why: a board without DHCP (USB gadget only) has no search domain, and
+        the card must still load. Failure: a 500 or a made-up suggestion.
+        """
+        resp = client.get("/api/tls/certificate")
+
+        assert resp.status_code == 200
+        assert resp.get_json()["suggested_router_suffix"] == ""
+
+    @pytest.mark.usefixtures("oneshot")
+    def test_saving_a_suffix_answers_once_the_new_leaf_is_on_disk(
+        self, client, fresh_board, monkeypatch
+    ):
+        """An authenticated suffix save waits for the oneshot and reports the new leaf.
+
+        Why: the page sends the browser to the install page as soon as this
+        returns, and that page offers whatever certificate is on disk; an
+        answer before the oneshot finished would hand out the old one.
+        Failure: not 200, the leaf lacks ``dgtcentaur.lan``, or the setting is
+        not saved.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+        resp = client.post("/api/tls/router-suffix", json={"router_suffix": " LAN "})
+
+        assert resp.status_code == 200
+        assert resp.get_json() == {"success": True, "replaced": True}
+        manager = CertManager(fresh_board)
+        assert manager.router_suffix() == "lan"
+        assert "dgtcentaur.lan" in manager.leaf_names()
+
+    @pytest.mark.usefixtures("oneshot")
+    def test_reissue_answers_once_a_new_leaf_is_on_disk(self, client, fresh_board, monkeypatch):
+        """An authenticated reissue waits for the oneshot to replace the leaf.
+
+        Why: as for the suffix, the install page must offer the new
+        certificate. Failure: not 200, or the fingerprint is unchanged.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        before = _leaf_fingerprint(fresh_board)
+
+        resp = client.post("/api/tls/reissue")
+
+        assert resp.status_code == 200
+        assert resp.get_json() == {"success": True, "replaced": True}
+        assert _leaf_fingerprint(fresh_board) != before
+
+    def test_saving_the_current_suffix_queues_nothing(self, client, fresh_board, monkeypatch):
+        """Saving the suffix already set answers ``replaced`` false and queues no request.
+
+        Why: a request would reissue nothing but still make the endpoint wait
+        for a leaf change that never comes, and the page must not send the
+        browser to reinstall a certificate that did not change. Failure: a
+        request file, a timeout status, or ``replaced`` true.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+        resp = client.post("/api/tls/router-suffix", json={"router_suffix": " . "})
+
+        assert resp.status_code == 200
+        assert resp.get_json() == {"success": True, "replaced": False}
+        assert not _request_file(fresh_board).exists()
+
+    @pytest.mark.parametrize(("path", "body"), CERTIFICATE_ENDPOINTS)
+    def test_unauthenticated_change_is_refused_and_queues_nothing(
+        self, client, fresh_board, monkeypatch, path, body
+    ):
+        """Without a login each certificate change returns 401 and writes no request.
+
+        Why: both make every device reinstall the certificate; any LAN client
+        could otherwise force that. Failure: a 2xx status or a request file.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+
+        resp = _post(client, path, body)
+
+        assert resp.status_code == 401
+        assert not _request_file(fresh_board).exists()
+
+    @pytest.mark.parametrize(
+        "body",
+        [{"router_suffix": "home.local"}, {"router_suffix": 7}, {}, None],
+        ids=["refused-suffix", "not-a-string", "missing", "no-body"],
+    )
+    def test_an_invalid_suffix_is_refused_and_queues_nothing(
+        self, client, fresh_board, monkeypatch, body
+    ):
+        """A suffix the rules refuse answers 400 and writes no request.
+
+        Why: the page shows the 400 as "enter a domain like lan"; queuing it
+        would make the endpoint wait out the timeout for a change the oneshot
+        discards. Failure: any other status or a request file.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+        resp = _post(client, "/api/tls/router-suffix", body)
+
+        assert resp.status_code == 400
+        assert resp.get_json()["success"] is False
+        assert not _request_file(fresh_board).exists()
+
+    @pytest.mark.parametrize(("path", "body"), CERTIFICATE_ENDPOINTS)
+    def test_changes_are_refused_during_the_bridge(
+        self, client, bridged_board, monkeypatch, path, body
+    ):
+        """During the bridge both changes answer 409 and write no request.
+
+        Why: either would strand the browsers the bridge keeps connected (see
+        the oneshot test of the same name). Failure: a 2xx status or a
+        request file.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+        resp = _post(client, path, body)
+
+        assert resp.status_code == 409
+        assert not _request_file(bridged_board).exists()
+
+    @pytest.mark.parametrize(("path", "body"), CERTIFICATE_ENDPOINTS)
+    @pytest.mark.usefixtures("fresh_board")
+    def test_a_change_the_board_does_not_apply_in_time_answers_504(
+        self, client, monkeypatch, path, body
+    ):
+        """When the oneshot does not replace the leaf before the timeout, the answer is 504.
+
+        Why: the page must not send the browser to the install page claiming
+        a new certificate that does not exist. No oneshot runs here and the
+        timeout is zero, so the leaf never changes. Failure: a 200, which
+        would redirect to the old certificate.
+        """
+        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "_TLS_CHANGE_TIMEOUT_SECONDS", 0)
+
+        resp = _post(client, path, body)
+
+        assert resp.status_code == 504
+        assert resp.get_json()["success"] is False
+
+
 NGINX_SITE = (
     Path(__file__).resolve().parents[3]
     / "packaging/deb-root/etc/nginx/sites-available/universal-chess-web"
@@ -747,7 +965,7 @@ class TestNginxHttpBootstrap:
         """
         assert f"location = {path} {{" in _http_server_block()
 
-    @pytest.mark.parametrize("path", [path for path, _action in LEGACY_CHANGE_ENDPOINTS])
+    @pytest.mark.parametrize("path", [*LEGACY_CHANGE_PATHS, *CERTIFICATE_PATHS])
     def test_change_endpoints_are_not_served_over_http(self, path):
         """No state-changing endpoint may be reachable on the HTTP listener.
 

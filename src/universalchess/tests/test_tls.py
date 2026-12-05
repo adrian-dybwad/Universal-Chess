@@ -594,6 +594,37 @@ class TestLegacyBridge:
             assert _served(tmp_path / tls.SSL_DIR_NAME) == LEAF_FILES
             assert not (tmp_path / tls.TLS_REQUEST_FILENAME).exists()
 
+    @pytest.mark.parametrize(
+        "queue",
+        [
+            lambda config_dir: tls.request_router_suffix(config_dir, "lan"),
+            lambda config_dir: tls.request_tls_change(config_dir, tls.TlsChange.REISSUE),
+        ],
+        ids=["router-suffix", "reissue"],
+    )
+    def test_certificate_changes_are_refused_during_the_bridge(self, upgraded_board, queue):
+        """A suffix or reissue request while bridging leaves every file as it was.
+
+        Why: browsers that trust only the old root reach the board through the
+        probe, which covers exactly the leaf's names; a new name ends the
+        bridge and strands them, and a reissue makes the leaf they were told
+        to install worthless. The web refuses both with 409, and the oneshot
+        refuses them too in case the bridge started after the web checked.
+        Failure: the leaf or key changes, 443 leaves the probe, or the
+        request file stays and retriggers the path unit.
+        """
+        ssl_dir = upgraded_board / tls.SSL_DIR_NAME
+        cert, key = tls.get_server_cert_paths(upgraded_board)
+        before = (cert.read_bytes(), key.read_bytes())
+
+        queue(upgraded_board)
+        tls.ensure_certificates(upgraded_board)
+
+        assert (cert.read_bytes(), key.read_bytes()) == before
+        assert _served(ssl_dir) == PROBE_FILES
+        assert CertManager(upgraded_board).router_suffix() == ""
+        assert not (upgraded_board / tls.TLS_REQUEST_FILENAME).exists()
+
     def test_request_is_written_whole(self, tmp_path):
         """request_tls_change leaves exactly one complete JSON file.
 
@@ -608,3 +639,210 @@ class TestLegacyBridge:
         assert json.loads((tmp_path / tls.TLS_REQUEST_FILENAME).read_text()) == {
             "action": "end_bridge"
         }
+
+
+# --------------------------------------------------------------------------
+# Owner certificate changes: the router DNS suffix and reissue. Both reach the
+# root oneshot through the request file, like the bridge switches.
+# --------------------------------------------------------------------------
+
+BOARD_NAMES = {"dgtcentaur", "dgtcentaur.local"}
+
+
+def _leaf_dns_names(config_dir: Path) -> set[str]:
+    cert, _key = tls.get_server_cert_paths(config_dir)
+    return tls.certificate_dns_names(cert)
+
+
+def _fingerprint(config_dir: Path) -> str:
+    cert, _key = tls.get_server_cert_paths(config_dir)
+    leaf = x509.load_pem_x509_certificate(cert.read_bytes())
+    return leaf.fingerprint(hashes.SHA256()).hex()
+
+
+@pytest.fixture
+def fresh_board(tmp_path, fixed_hostname):  # noqa: ARG001 - pins the SAN hostname first
+    """A config dir after the first oneshot run on a board that never had the mkcert root."""
+    tls.ensure_certificates(tmp_path)
+    return tmp_path
+
+
+class TestRouterSuffix:
+    def test_a_suffix_request_adds_the_router_name_and_keeps_the_key(self, fresh_board):
+        """Setting ``lan`` reissues the leaf for ``dgtcentaur.lan`` with the same key.
+
+        Why: routers that register DHCP names let devices reach the board as
+        ``<hostname>.<suffix>``, which the leaf must cover or the browser
+        rejects it. Only the names change, so the key stays. Failure: the
+        name is missing, a board name is lost, the key is replaced, the
+        setting is not reported, or the request file stays.
+        """
+        _cert, key = tls.get_server_cert_paths(fresh_board)
+        old_key = key.read_bytes()
+
+        tls.request_router_suffix(fresh_board, "lan")
+        _, _, regenerated = tls.ensure_certificates(fresh_board)
+
+        manager = CertManager(fresh_board)
+        assert regenerated is True
+        assert _leaf_dns_names(fresh_board) == BOARD_NAMES | {"dgtcentaur.lan"}
+        assert manager.leaf_names() == BOARD_NAMES | {"dgtcentaur.lan"}
+        assert manager.router_suffix() == "lan"
+        assert key.read_bytes() == old_key
+        assert not (fresh_board / tls.TLS_REQUEST_FILENAME).exists()
+
+    def test_a_saved_suffix_does_not_reissue_on_later_runs(self, fresh_board):
+        """With the suffix saved, the next boot keeps the same leaf.
+
+        Why: clients pin the leaf; a run that forgot the suffix would drop the
+        name, and one that reissued anyway would make every device reinstall.
+        Failure: ``regenerated`` is True or the certificate bytes change.
+        """
+        tls.request_router_suffix(fresh_board, "lan")
+        cert, _, _ = tls.ensure_certificates(fresh_board)
+        issued = cert.read_bytes()
+
+        _, _, regenerated = tls.ensure_certificates(fresh_board)
+
+        assert regenerated is False
+        assert cert.read_bytes() == issued
+
+    def test_clearing_the_suffix_removes_the_router_name(self, fresh_board):
+        """An empty suffix request returns the leaf to the board names alone.
+
+        Why: a board moved to a network without router names must be able to
+        drop a name it no longer answers to. Failure: the old name stays in
+        the leaf or the setting is still reported.
+        """
+        tls.request_router_suffix(fresh_board, "lan")
+        tls.ensure_certificates(fresh_board)
+
+        tls.request_router_suffix(fresh_board, "")
+        tls.ensure_certificates(fresh_board)
+
+        assert _leaf_dns_names(fresh_board) == BOARD_NAMES
+        assert CertManager(fresh_board).router_suffix() == ""
+
+    def test_the_router_name_follows_a_rename(self, fresh_board, monkeypatch):
+        """After a rename the leaf covers ``<new hostname>.<suffix>``.
+
+        Why: the router registers the board under its current hostname, so a
+        router name for the old hostname would not reach the board. Failure:
+        the leaf keeps ``dgtcentaur.lan`` or loses the router name.
+        """
+        tls.request_router_suffix(fresh_board, "lan")
+        tls.ensure_certificates(fresh_board)
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "renamedboard"
+        )
+
+        tls.ensure_certificates(fresh_board)
+
+        assert _leaf_dns_names(fresh_board) == {
+            "renamedboard",
+            "renamedboard.local",
+            "renamedboard.lan",
+        }
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"action": "set_router_suffix", "router_suffix": "home.local"},
+            {"action": "set_router_suffix", "router_suffix": "192.168.1.1"},
+            {"action": "set_router_suffix", "router_suffix": "bad name"},
+            {"action": "set_router_suffix", "router_suffix": 7},
+            {"action": "set_router_suffix"},
+        ],
+        ids=["mdns-domain", "ip-address", "space", "not-a-string", "missing"],
+    )
+    def test_an_invalid_suffix_request_changes_nothing(self, fresh_board, payload):
+        """A suffix request the rules refuse is removed and the leaf is untouched.
+
+        Why: the request file is written by the unprivileged config owner and
+        read by root; a value the web would reject must not reach the
+        certificate, and must not make the oneshot fail (nginx would keep a
+        stale link). The saved file is checked directly because reads parse
+        it again and would hide a refused value written there. Failure: an
+        exception, a changed leaf, a saved suffix file, or the request file
+        still present.
+        """
+        cert, _key = tls.get_server_cert_paths(fresh_board)
+        before = cert.read_bytes()
+        (fresh_board / tls.TLS_REQUEST_FILENAME).write_text(json.dumps(payload))
+
+        tls.ensure_certificates(fresh_board)
+
+        assert cert.read_bytes() == before
+        assert not (fresh_board / tls.SSL_DIR_NAME / tls.ROUTER_SUFFIX_FILENAME).exists()
+        assert CertManager(fresh_board).router_suffix() == ""
+        assert not (fresh_board / tls.TLS_REQUEST_FILENAME).exists()
+
+    @pytest.mark.parametrize("content", ["home.local\n", "bad name\n", "x" * 300])
+    def test_an_unusable_saved_suffix_is_ignored(self, fresh_board, content):
+        """A saved suffix the rules refuse is treated as unset, so the oneshot still runs.
+
+        Why: the saved value is the only input the leaf's names read on every
+        boot; a hand-edited or corrupted file must not stop certificate
+        issuance or put a refused name in the leaf. Failure: an exception from
+        the oneshot or the web state, or an extra name in the leaf.
+        """
+        ssl_dir = fresh_board / tls.SSL_DIR_NAME
+        (ssl_dir / tls.ROUTER_SUFFIX_FILENAME).write_text(content)
+
+        tls.ensure_certificates(fresh_board)
+
+        assert _leaf_dns_names(fresh_board) == BOARD_NAMES
+        assert CertManager(fresh_board).router_suffix() == ""
+
+    def test_a_suffix_request_is_written_whole(self, tmp_path):
+        """request_router_suffix leaves exactly one complete JSON file naming the suffix.
+
+        Why: the path unit starts the oneshot as soon as the file appears; a
+        half-written file would be discarded. Failure: a temporary file left
+        beside it, or content without the action or the suffix.
+        """
+        tls.request_router_suffix(tmp_path, "fritz.box")
+
+        assert [p.name for p in tmp_path.iterdir()] == [tls.TLS_REQUEST_FILENAME]
+        assert json.loads((tmp_path / tls.TLS_REQUEST_FILENAME).read_text()) == {
+            "action": "set_router_suffix",
+            "router_suffix": "fritz.box",
+        }
+
+
+class TestReissue:
+    def test_reissue_replaces_the_key_and_the_certificate(self, fresh_board):
+        """A reissue request issues a new leaf for the same names under a new key.
+
+        Why: rotating is for a board whose key may have been copied; a new
+        certificate on the old key would leave a copied key valid on every
+        device that installs it. Failure: the key or fingerprint is unchanged,
+        the names change, or the request file stays.
+        """
+        _cert, key = tls.get_server_cert_paths(fresh_board)
+        old_key = key.read_bytes()
+        old_fingerprint = _fingerprint(fresh_board)
+
+        tls.request_tls_change(fresh_board, tls.TlsChange.REISSUE)
+        _, _, regenerated = tls.ensure_certificates(fresh_board)
+
+        assert regenerated is True
+        assert key.read_bytes() != old_key
+        assert _fingerprint(fresh_board) != old_fingerprint
+        assert _leaf_dns_names(fresh_board) == BOARD_NAMES
+        assert _served(fresh_board / tls.SSL_DIR_NAME) == LEAF_FILES
+        assert not (fresh_board / tls.TLS_REQUEST_FILENAME).exists()
+
+    def test_reissue_keeps_the_router_suffix(self, fresh_board):
+        """A reissue on a board with a suffix keeps the router name.
+
+        Why: rotation changes the key, not which names the board answers to.
+        Failure: the router name is dropped from the new leaf.
+        """
+        tls.request_router_suffix(fresh_board, "lan")
+        tls.ensure_certificates(fresh_board)
+
+        tls.request_tls_change(fresh_board, tls.TlsChange.REISSUE)
+        tls.ensure_certificates(fresh_board)
+
+        assert _leaf_dns_names(fresh_board) == BOARD_NAMES | {"dgtcentaur.lan"}

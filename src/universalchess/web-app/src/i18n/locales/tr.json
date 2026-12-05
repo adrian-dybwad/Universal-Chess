@@ -837,6 +837,36 @@
       "changeFailed": "Şifre değiştirilemedi",
       "networkError": "Ağ hatası"
     },
+    "certificate": {
+      "title": "HTTPS Sertifikası",
+      "intro": "Her telefon veya bilgisayar, sertifikası yüklendikten sonra bu tahtaya güvenir.",
+      "installLink": "Bu cihaza yükle",
+      "names": "Geçerli olduğu adresler",
+      "fingerprint": "Parmak izi (SHA-256)",
+      "expires": "Bitiş tarihi",
+      "unavailable": "Tahtanın sertifikası okunamadı.",
+      "suffixLabel": "Router DNS soneki",
+      "suffixHelp": "Tahtaya kendi adını veren router'lar için sertifikaya {{name}} ekler. Tahtaya .local adresiyle ulaşıyorsan boş bırak.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Router'ının önerisi.",
+      "save": "Kaydet",
+      "saving": "Kaydediliyor...",
+      "suffixConfirm": "Sertifikanın adları değiştirilsin mi? Bu tahtayı kullanan her telefon ve bilgisayarın sertifikayı yeniden yüklemesi gerekecek.",
+      "reissueTitle": "Sertifikayı yeniden oluştur",
+      "reissueIntro": "Tahtanın anahtarı kopyalanmış olabileceği durumlar için yeni bir anahtar ve yeni bir sertifika oluşturur. Bu tahtayı kullanan her telefon ve bilgisayarın yeni sertifikayı yüklemesi gerekecek.",
+      "reissueButton": "Sertifikayı yeniden oluştur",
+      "reissuing": "Yeniden oluşturuluyor...",
+      "reissueConfirm": "Yeni bir anahtar ve yeni bir sertifika oluşturulsun mu? Bu tahtayı kullanan her telefon ve bilgisayarın yeni sertifikayı yüklemesi gerekecek.",
+      "bridgeActive": "Değiştirmeden önce bu tahtayı yeni sertifikasına geçir.",
+      "unchanged": "Sertifikada bu sonek zaten var.",
+      "updated": "Sertifika güncellendi. Her telefon ve bilgisayara yeniden yükle.",
+      "errors": {
+        "invalidSuffix": "lan veya fritz.box gibi bir alan adı gir. .local ve IP adreslerine izin verilmez.",
+        "notApplied": "Tahta yeni sertifikayı zamanında oluşturmadı. Kontrol etmek için bu sayfayı yenile.",
+        "failed": "Sertifika değiştirilemedi.",
+        "network": "Tahtaya ulaşılamadı."
+      }
+    },
     "diagnostics": {
       "title": "Tanılama"
     },

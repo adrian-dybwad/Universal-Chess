@@ -851,6 +851,36 @@
       "changeFailed": "Nie udało się zmienić hasła",
       "networkError": "Błąd sieci"
     },
+    "certificate": {
+      "title": "Certyfikat HTTPS",
+      "intro": "Każdy telefon lub komputer ufa tej szachownicy po zainstalowaniu jej certyfikatu.",
+      "installLink": "Zainstaluj go na tym urządzeniu",
+      "names": "Ważny dla",
+      "fingerprint": "Odcisk (SHA-256)",
+      "expires": "Wygasa",
+      "unavailable": "Nie udało się odczytać certyfikatu szachownicy.",
+      "suffixLabel": "Sufiks DNS routera",
+      "suffixHelp": "Dodaje {{name}} do certyfikatu, dla routerów, które nadają szachownicy własną nazwę. Zostaw puste, jeśli łączysz się z szachownicą przez adres .local.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Zaproponowany przez router.",
+      "save": "Zapisz",
+      "saving": "Zapisywanie...",
+      "suffixConfirm": "Zmienić nazwy w certyfikacie? Każdy telefon i komputer, który korzysta z tej szachownicy, będzie musiał ponownie zainstalować certyfikat.",
+      "reissueTitle": "Wystaw certyfikat ponownie",
+      "reissueIntro": "Tworzy nowy klucz i nowy certyfikat, na wypadek gdyby klucz szachownicy mógł zostać skopiowany. Każdy telefon i komputer, który korzysta z tej szachownicy, będzie musiał zainstalować nowy certyfikat.",
+      "reissueButton": "Wystaw certyfikat ponownie",
+      "reissuing": "Wystawianie...",
+      "reissueConfirm": "Utworzyć nowy klucz i nowy certyfikat? Każdy telefon i komputer, który korzysta z tej szachownicy, będzie musiał zainstalować nowy certyfikat.",
+      "bridgeActive": "Przełącz tę szachownicę na nowy certyfikat, zanim go zmienisz.",
+      "unchanged": "Certyfikat ma już ten sufiks.",
+      "updated": "Certyfikat zaktualizowany. Zainstaluj go ponownie na każdym telefonie i komputerze.",
+      "errors": {
+        "invalidSuffix": "Wpisz domenę, np. lan lub fritz.box. .local i adresy IP są niedozwolone.",
+        "notApplied": "Szachownica nie wystawiła nowego certyfikatu na czas. Odśwież tę stronę, aby sprawdzić.",
+        "failed": "Nie udało się zmienić certyfikatu.",
+        "network": "Nie można połączyć się z szachownicą."
+      }
+    },
     "diagnostics": {
       "title": "Diagnostyka"
     },

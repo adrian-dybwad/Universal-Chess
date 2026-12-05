@@ -21,6 +21,7 @@ import {
 } from '../components/LogViewerShell';
 import { useRadioCapability } from '../hooks/useRadioCapability';
 import { MenuIcon } from '../components/MenuIcon';
+import { CertificateCard } from '../components/CertificateCard';
 import { DeviceClockCard } from '../components/DeviceClockCard';
 import { OsUpgradePanel } from '../components/OsUpgradePanel';
 import { ConnectivityPanel } from './Connectivity';
@@ -2645,6 +2646,7 @@ export function Settings() {
             </Card>
 
             <PasswordChange />
+            <CertificateCard />
             <ResetActions />
 
             {/* Game Database and Diagnostics live near the end as secondary,

@@ -837,6 +837,36 @@
       "changeFailed": "Failed to change password",
       "networkError": "Network error"
     },
+    "certificate": {
+      "title": "HTTPS Certificate",
+      "intro": "Each phone or computer trusts this board once its certificate is installed.",
+      "installLink": "Install it on this device",
+      "names": "Valid for",
+      "fingerprint": "Fingerprint (SHA-256)",
+      "expires": "Expires",
+      "unavailable": "The board's certificate could not be read.",
+      "suffixLabel": "Router DNS suffix",
+      "suffixHelp": "Adds {{name}} to the certificate, for routers that give the board a name of their own. Leave empty if you reach the board at its .local address.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Suggested by your router.",
+      "save": "Save",
+      "saving": "Saving...",
+      "suffixConfirm": "Change the certificate's names? Every phone and computer that uses this board must install the certificate again.",
+      "reissueTitle": "Reissue certificate",
+      "reissueIntro": "Creates a new key and certificate, for when the board's key may have been copied. Every phone and computer that uses this board must install the new certificate.",
+      "reissueButton": "Reissue certificate",
+      "reissuing": "Reissuing...",
+      "reissueConfirm": "Create a new key and certificate? Every phone and computer that uses this board must install the new certificate.",
+      "bridgeActive": "Switch this board to its new certificate before changing it.",
+      "unchanged": "The certificate already has this suffix.",
+      "updated": "Certificate updated. Install it again on each phone and computer.",
+      "errors": {
+        "invalidSuffix": "Enter a domain such as lan or fritz.box. .local and IP addresses are not allowed.",
+        "notApplied": "The board did not issue the new certificate in time. Reload this page to check.",
+        "failed": "The certificate could not be changed.",
+        "network": "The board could not be reached."
+      }
+    },
     "diagnostics": {
       "title": "Diagnostics"
     },

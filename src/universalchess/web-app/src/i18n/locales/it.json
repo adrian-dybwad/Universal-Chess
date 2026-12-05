@@ -844,6 +844,36 @@
       "changeFailed": "Impossibile cambiare la password",
       "networkError": "Errore di rete"
     },
+    "certificate": {
+      "title": "Certificato HTTPS",
+      "intro": "Ogni telefono o computer considera attendibile questa scacchiera dopo averne installato il certificato.",
+      "installLink": "Installalo su questo dispositivo",
+      "names": "Valido per",
+      "fingerprint": "Impronta (SHA-256)",
+      "expires": "Scade",
+      "unavailable": "Impossibile leggere il certificato della scacchiera.",
+      "suffixLabel": "Suffisso DNS del router",
+      "suffixHelp": "Aggiunge {{name}} al certificato, per i router che danno alla scacchiera un nome proprio. Lascia vuoto se raggiungi la scacchiera dal suo indirizzo .local.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Suggerito dal tuo router.",
+      "save": "Salva",
+      "saving": "Salvataggio...",
+      "suffixConfirm": "Cambiare i nomi del certificato? Ogni telefono e computer che usa questa scacchiera dovrà installare di nuovo il certificato.",
+      "reissueTitle": "Riemetti il certificato",
+      "reissueIntro": "Crea una nuova chiave e un nuovo certificato, nel caso la chiave della scacchiera possa essere stata copiata. Ogni telefono e computer che usa questa scacchiera dovrà installare il nuovo certificato.",
+      "reissueButton": "Riemetti il certificato",
+      "reissuing": "Riemissione...",
+      "reissueConfirm": "Creare una nuova chiave e un nuovo certificato? Ogni telefono e computer che usa questa scacchiera dovrà installare il nuovo certificato.",
+      "bridgeActive": "Passa questa scacchiera al suo nuovo certificato prima di modificarlo.",
+      "unchanged": "Il certificato ha già questo suffisso.",
+      "updated": "Certificato aggiornato. Installalo di nuovo su ogni telefono e computer.",
+      "errors": {
+        "invalidSuffix": "Inserisci un dominio come lan o fritz.box. .local e gli indirizzi IP non sono ammessi.",
+        "notApplied": "La scacchiera non ha emesso il nuovo certificato in tempo. Ricarica questa pagina per controllare.",
+        "failed": "Impossibile modificare il certificato.",
+        "network": "Impossibile raggiungere la scacchiera."
+      }
+    },
     "diagnostics": {
       "title": "Diagnostica"
     },

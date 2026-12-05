@@ -355,6 +355,27 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   build id in the `/events` snapshot with the page's own and does not
   depend on the worker.
 
+- **HTTPS Certificate card: router DNS suffix and reissue**: the board's
+  certificate covered only `<hostname>` and `<hostname>.local`, so a board
+  reached by its router's DNS name (`chess.lan`, `chess.fritz.box`) failed
+  the name check, and the only way to rotate the key was SSH. Settings ->
+  System now has an HTTPS Certificate card listing the names the
+  certificate covers, its SHA-256 fingerprint and expiry. An optional
+  Router DNS suffix adds `<hostname>.<suffix>`; the field is prefilled
+  with the `search`/`domain` entry from `/etc/resolv.conf` but nothing is
+  added until the owner saves, because every name in the certificate is
+  one the board's key can impersonate. Reissue certificate creates a new
+  key and certificate. Both require a login and a confirmation that every
+  device must install the certificate again, and both are refused while
+  the board still bridges from the old root. The web process queues
+  `set_router_suffix` or `reissue` in `config/tls-request.json` for the
+  root TLS oneshot, which parses the suffix again before saving it to
+  `ssl/router-suffix`; `POST /api/tls/router-suffix` and
+  `POST /api/tls/reissue` answer once the new certificate is on disk (504
+  after 30 s), and the page then opens the plain-HTTP install page, since
+  this browser no longer trusts the board. `GET /api/tls/certificate`
+  reports the card's data.
+
 - **Shared engine defaults (HIARCS-style)**: Hash, Threads, and Move Overhead
   were labelled engine-wide but lived in each engine's ``[DEFAULT]`` and on
   every strength profile, so changing RAM on one rung did not apply to the

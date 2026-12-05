@@ -69,7 +69,8 @@ def _san_for_hostname(hostname: str) -> list[x509.GeneralName]:
         return entries
 
 
-def _is_ip_address(name: str) -> bool:
+def is_ip_address(name: str) -> bool:
+    """Return whether ``name`` is an IPv4 or IPv6 address."""
     try:
         ipaddress.ip_address(name)
     except ValueError:
@@ -77,10 +78,13 @@ def _is_ip_address(name: str) -> bool:
     return True
 
 
+def is_valid_dns_name(name: str) -> bool:
+    """Return whether ``name`` is a DNS name of at most 253 characters with valid labels."""
+    return len(name) <= _MAX_DNS_NAME_LENGTH and _DNS_NAME_RE.fullmatch(name) is not None
+
+
 def _require_valid_name(name: str) -> None:
-    if _is_ip_address(name):
-        return
-    if len(name) > _MAX_DNS_NAME_LENGTH or not _DNS_NAME_RE.fullmatch(name):
+    if not (is_ip_address(name) or is_valid_dns_name(name)):
         raise ValueError(f"invalid certificate name: {name!r}")
 
 

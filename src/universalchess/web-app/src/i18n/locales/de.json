@@ -837,6 +837,36 @@
       "changeFailed": "Das Passwort konnte nicht geändert werden",
       "networkError": "Netzwerkfehler"
     },
+    "certificate": {
+      "title": "HTTPS-Zertifikat",
+      "intro": "Jedes Telefon und jeder Computer vertraut diesem Brett, sobald sein Zertifikat installiert ist.",
+      "installLink": "Auf diesem Gerät installieren",
+      "names": "Gültig für",
+      "fingerprint": "Fingerabdruck (SHA-256)",
+      "expires": "Läuft ab",
+      "unavailable": "Das Zertifikat des Bretts konnte nicht gelesen werden.",
+      "suffixLabel": "DNS-Suffix des Routers",
+      "suffixHelp": "Fügt {{name}} zum Zertifikat hinzu, für Router, die dem Brett einen eigenen Namen geben. Lassen Sie das Feld leer, wenn Sie das Brett über seine .local-Adresse erreichen.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Von Ihrem Router vorgeschlagen.",
+      "save": "Speichern",
+      "saving": "Wird gespeichert...",
+      "suffixConfirm": "Die Namen des Zertifikats ändern? Jedes Telefon und jeder Computer, der dieses Brett nutzt, muss das Zertifikat neu installieren.",
+      "reissueTitle": "Zertifikat neu ausstellen",
+      "reissueIntro": "Erstellt einen neuen Schlüssel und ein neues Zertifikat, falls der Schlüssel des Bretts kopiert worden sein könnte. Jedes Telefon und jeder Computer, der dieses Brett nutzt, muss das neue Zertifikat installieren.",
+      "reissueButton": "Zertifikat neu ausstellen",
+      "reissuing": "Wird neu ausgestellt...",
+      "reissueConfirm": "Einen neuen Schlüssel und ein neues Zertifikat erstellen? Jedes Telefon und jeder Computer, der dieses Brett nutzt, muss das neue Zertifikat installieren.",
+      "bridgeActive": "Stellen Sie dieses Brett auf sein neues Zertifikat um, bevor Sie es ändern.",
+      "unchanged": "Das Zertifikat hat dieses Suffix bereits.",
+      "updated": "Zertifikat aktualisiert. Installieren Sie es auf jedem Telefon und Computer neu.",
+      "errors": {
+        "invalidSuffix": "Geben Sie eine Domain wie lan oder fritz.box ein. .local und IP-Adressen sind nicht erlaubt.",
+        "notApplied": "Das Brett hat das neue Zertifikat nicht rechtzeitig ausgestellt. Laden Sie diese Seite neu, um es zu prüfen.",
+        "failed": "Das Zertifikat konnte nicht geändert werden.",
+        "network": "Das Brett ist nicht erreichbar."
+      }
+    },
     "diagnostics": {
       "title": "Diagnose"
     },

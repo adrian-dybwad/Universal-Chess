@@ -844,6 +844,36 @@
       "changeFailed": "No se pudo cambiar la contraseña",
       "networkError": "Error de red"
     },
+    "certificate": {
+      "title": "Certificado HTTPS",
+      "intro": "Cada teléfono u ordenador confía en este tablero una vez instalado su certificado.",
+      "installLink": "Instalarlo en este dispositivo",
+      "names": "Válido para",
+      "fingerprint": "Huella (SHA-256)",
+      "expires": "Caduca",
+      "unavailable": "No se pudo leer el certificado del tablero.",
+      "suffixLabel": "Sufijo DNS del router",
+      "suffixHelp": "Añade {{name}} al certificado, para routers que dan al tablero un nombre propio. Déjalo vacío si llegas al tablero por su dirección .local.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Sugerido por tu router.",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "suffixConfirm": "¿Cambiar los nombres del certificado? Cada teléfono y ordenador que use este tablero tendrá que volver a instalar el certificado.",
+      "reissueTitle": "Volver a emitir el certificado",
+      "reissueIntro": "Crea una clave y un certificado nuevos, por si la clave del tablero se ha podido copiar. Cada teléfono y ordenador que use este tablero tendrá que instalar el certificado nuevo.",
+      "reissueButton": "Volver a emitir el certificado",
+      "reissuing": "Emitiendo...",
+      "reissueConfirm": "¿Crear una clave y un certificado nuevos? Cada teléfono y ordenador que use este tablero tendrá que instalar el certificado nuevo.",
+      "bridgeActive": "Cambia este tablero a su certificado nuevo antes de modificarlo.",
+      "unchanged": "El certificado ya tiene este sufijo.",
+      "updated": "Certificado actualizado. Vuelve a instalarlo en cada teléfono y ordenador.",
+      "errors": {
+        "invalidSuffix": "Introduce un dominio como lan o fritz.box. No se permiten .local ni direcciones IP.",
+        "notApplied": "El tablero no emitió el certificado nuevo a tiempo. Recarga esta página para comprobarlo.",
+        "failed": "No se pudo cambiar el certificado.",
+        "network": "No se pudo contactar con el tablero."
+      }
+    },
     "diagnostics": {
       "title": "Diagnóstico"
     },

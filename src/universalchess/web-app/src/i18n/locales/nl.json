@@ -837,6 +837,36 @@
       "changeFailed": "Het wachtwoord kon niet worden gewijzigd",
       "networkError": "Netwerkfout"
     },
+    "certificate": {
+      "title": "HTTPS-certificaat",
+      "intro": "Elke telefoon of computer vertrouwt dit bord zodra het certificaat is geïnstalleerd.",
+      "installLink": "Installeer het op dit apparaat",
+      "names": "Geldig voor",
+      "fingerprint": "Vingerafdruk (SHA-256)",
+      "expires": "Verloopt",
+      "unavailable": "Het certificaat van het bord kon niet worden gelezen.",
+      "suffixLabel": "DNS-achtervoegsel van de router",
+      "suffixHelp": "Voegt {{name}} toe aan het certificaat, voor routers die het bord een eigen naam geven. Laat leeg als je het bord via het .local-adres bereikt.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Voorgesteld door je router.",
+      "save": "Opslaan",
+      "saving": "Opslaan...",
+      "suffixConfirm": "De namen van het certificaat wijzigen? Elke telefoon en computer die dit bord gebruikt, moet het certificaat opnieuw installeren.",
+      "reissueTitle": "Certificaat opnieuw uitgeven",
+      "reissueIntro": "Maakt een nieuwe sleutel en een nieuw certificaat, voor als de sleutel van het bord gekopieerd kan zijn. Elke telefoon en computer die dit bord gebruikt, moet het nieuwe certificaat installeren.",
+      "reissueButton": "Certificaat opnieuw uitgeven",
+      "reissuing": "Opnieuw uitgeven...",
+      "reissueConfirm": "Een nieuwe sleutel en een nieuw certificaat maken? Elke telefoon en computer die dit bord gebruikt, moet het nieuwe certificaat installeren.",
+      "bridgeActive": "Zet dit bord over op het nieuwe certificaat voordat je het wijzigt.",
+      "unchanged": "Het certificaat heeft dit achtervoegsel al.",
+      "updated": "Certificaat bijgewerkt. Installeer het opnieuw op elke telefoon en computer.",
+      "errors": {
+        "invalidSuffix": "Voer een domein in zoals lan of fritz.box. .local en IP-adressen zijn niet toegestaan.",
+        "notApplied": "Het bord heeft het nieuwe certificaat niet op tijd uitgegeven. Laad deze pagina opnieuw om het te controleren.",
+        "failed": "Het certificaat kon niet worden gewijzigd.",
+        "network": "Het bord is niet bereikbaar."
+      }
+    },
     "diagnostics": {
       "title": "Diagnostiek"
     },

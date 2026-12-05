@@ -844,6 +844,36 @@
       "changeFailed": "Impossible de changer le mot de passe",
       "networkError": "Erreur réseau"
     },
+    "certificate": {
+      "title": "Certificat HTTPS",
+      "intro": "Chaque téléphone ou ordinateur fait confiance à ce plateau une fois son certificat installé.",
+      "installLink": "L'installer sur cet appareil",
+      "names": "Valable pour",
+      "fingerprint": "Empreinte (SHA-256)",
+      "expires": "Expire le",
+      "unavailable": "Le certificat du plateau n'a pas pu être lu.",
+      "suffixLabel": "Suffixe DNS du routeur",
+      "suffixHelp": "Ajoute {{name}} au certificat, pour les routeurs qui donnent au plateau un nom propre. Laissez vide si vous accédez au plateau par son adresse .local.",
+      "suffixPlaceholder": "lan, fritz.box",
+      "suffixSuggested": "Suggéré par votre routeur.",
+      "save": "Enregistrer",
+      "saving": "Enregistrement...",
+      "suffixConfirm": "Modifier les noms du certificat ? Chaque téléphone et ordinateur qui utilise ce plateau devra réinstaller le certificat.",
+      "reissueTitle": "Réémettre le certificat",
+      "reissueIntro": "Crée une nouvelle clé et un nouveau certificat, au cas où la clé du plateau aurait été copiée. Chaque téléphone et ordinateur qui utilise ce plateau devra installer le nouveau certificat.",
+      "reissueButton": "Réémettre le certificat",
+      "reissuing": "Réémission...",
+      "reissueConfirm": "Créer une nouvelle clé et un nouveau certificat ? Chaque téléphone et ordinateur qui utilise ce plateau devra installer le nouveau certificat.",
+      "bridgeActive": "Faites passer ce plateau à son nouveau certificat avant de le modifier.",
+      "unchanged": "Le certificat a déjà ce suffixe.",
+      "updated": "Certificat mis à jour. Réinstallez-le sur chaque téléphone et ordinateur.",
+      "errors": {
+        "invalidSuffix": "Saisissez un domaine comme lan ou fritz.box. .local et les adresses IP ne sont pas acceptés.",
+        "notApplied": "Le plateau n'a pas émis le nouveau certificat à temps. Rechargez cette page pour vérifier.",
+        "failed": "Le certificat n'a pas pu être modifié.",
+        "network": "Le plateau est injoignable."
+      }
+    },
     "diagnostics": {
       "title": "Diagnostic"
     },

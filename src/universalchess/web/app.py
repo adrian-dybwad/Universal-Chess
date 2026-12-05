@@ -81,6 +81,15 @@ from universalchess.paths import (
 from universalchess.services.centaur_import.events import format_bytes, log_import_event
 from universalchess.services.game_broadcast import GameState, get_subscriber
 from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
+from universalchess.tls import (
+    CertManager,
+    InvalidRouterSuffixError,
+    TlsChange,
+    parse_router_suffix,
+    request_router_suffix,
+    request_tls_change,
+    suggested_router_suffix,
+)
 from universalchess.utils.safe_path import safe_under_base
 from universalchess.utils.timeutils import to_utc_iso
 from universalchess.web.credential_cache import VerifiedCredentialCache
@@ -8007,8 +8016,6 @@ def _queue_tls_change(change):
     applied by ``universal-chess-tls.service`` once the path unit sees the
     request; clients poll ``/api/tls/legacy`` for the result.
     """
-    from universalchess.tls import request_tls_change
-
     if _tls_manager().state().removed_legacy_ca is None:
         return jsonify({"success": False, "error": "No legacy CA was removed on this board."}), 404
     request_tls_change(pathlib.Path(CONFIG_DIR), change)
@@ -8023,8 +8030,6 @@ def api_tls_legacy_switch():
     Authenticated because it changes the certificate every browser gets; a
     browser that trusts only the old root stops connecting.
     """
-    from universalchess.tls import TlsChange
-
     return _queue_tls_change(TlsChange.END_BRIDGE)
 
 
@@ -8036,9 +8041,130 @@ def api_tls_legacy_switch_back():
     For a switch made before every device was ready. Has no effect once the
     probe has expired or a rename left its names behind.
     """
-    from universalchess.tls import TlsChange
-
     return _queue_tls_change(TlsChange.RESUME_BRIDGE)
+
+
+_RESOLV_CONF_PATH = pathlib.Path("/etc/resolv.conf")
+# The oneshot generates a key on a reissue; on a Pi Zero 2 W the whole run,
+# Python start-up included, takes a few seconds.
+_TLS_CHANGE_TIMEOUT_SECONDS = 30
+_TLS_CHANGE_POLL_SECONDS = 0.25
+
+
+def _read_resolv_conf() -> str:
+    """Return the resolver configuration, or an empty string on a board without one."""
+    try:
+        return _RESOLV_CONF_PATH.read_text()
+    except FileNotFoundError:
+        return ""
+
+
+@app.route("/api/tls/certificate", methods=["GET"])
+def api_tls_certificate() -> Response:
+    """Report the leaf's names, fingerprint, expiry and router DNS suffix for the Settings card.
+
+    Open, like ``/ca.pem``: the names, fingerprint and expiry are in the
+    certificate any visitor can download, and the suggestion is the search
+    domain the router hands every DHCP client.
+    """
+    manager = _tls_manager()
+    state = manager.state()
+    return jsonify(
+        {
+            "hostname": state.hostname,
+            "names": manager.leaf_names_in_display_order(),
+            "sha256_display": state.trust_anchor_sha256_display,
+            "not_after": state.not_after.isoformat() if state.not_after else None,
+            "router_suffix": manager.router_suffix(),
+            "suggested_router_suffix": suggested_router_suffix(_read_resolv_conf(), state.hostname),
+            "bridge_active": state.bridge_active,
+        }
+    )
+
+
+def _refuse_during_bridge() -> tuple[Response, int]:
+    """409 for a change that would replace the leaf while the bridge is active."""
+    return jsonify(
+        {"success": False, "error": "Switch to the new certificate before changing it."}
+    ), 409
+
+
+def _refuse_router_suffix() -> tuple[Response, int]:
+    """400 for a suffix the rules refuse; the page shows its own translated message."""
+    return jsonify(
+        {
+            "success": False,
+            "error": "Expected a DNS suffix such as lan or fritz.box, outside .local "
+            "and not an IP address.",
+        }
+    ), 400
+
+
+def _replace_leaf(
+    manager: CertManager, queue: Callable[[], None]
+) -> Response | tuple[Response, int]:
+    """Queue a change that replaces the leaf, and answer once the new leaf is on disk.
+
+    The page sends the browser to the install page as soon as this answers,
+    and that page offers the certificate on disk; answering when the request
+    is queued would hand out the old one. A certificate that does not parse
+    (the oneshot is still writing it) does not count as replaced. 504 when the
+    oneshot has not replaced it within ``_TLS_CHANGE_TIMEOUT_SECONDS``.
+    """
+    before = manager.trust_anchor_der()
+    queue()
+    deadline = time.monotonic() + _TLS_CHANGE_TIMEOUT_SECONDS
+    while True:
+        current = manager.trust_anchor_der()
+        if current is not None and current != before:
+            return jsonify({"success": True, "replaced": True})
+        if time.monotonic() >= deadline:
+            return jsonify(
+                {"success": False, "error": "The board has not issued the new certificate yet."}
+            ), 504
+        time.sleep(_TLS_CHANGE_POLL_SECONDS)
+
+
+@app.route("/api/tls/router-suffix", methods=["POST"])
+@requires_auth
+def api_tls_router_suffix() -> Response | tuple[Response, int]:
+    """Set or clear the router DNS suffix the leaf adds (``<hostname>.<suffix>``).
+
+    Authenticated because the new leaf makes every device install the
+    certificate again. Saving the suffix already set answers ``replaced``
+    false without a request: the leaf would not change, so the wait could
+    only time out, and the page must not send the browser to reinstall.
+    """
+    manager = _tls_manager()
+    state = manager.state()
+    if state.bridge_active:
+        return _refuse_during_bridge()
+    body = request.get_json(silent=True)
+    raw = body.get("router_suffix") if isinstance(body, dict) else None
+    if not isinstance(raw, str):
+        return _refuse_router_suffix()
+    try:
+        suffix = parse_router_suffix(raw, state.hostname)
+    except InvalidRouterSuffixError:
+        return _refuse_router_suffix()
+    if suffix == manager.router_suffix():
+        return jsonify({"success": True, "replaced": False})
+    return _replace_leaf(manager, lambda: request_router_suffix(pathlib.Path(CONFIG_DIR), suffix))
+
+
+@app.route("/api/tls/reissue", methods=["POST"])
+@requires_auth
+def api_tls_reissue() -> Response | tuple[Response, int]:
+    """Replace the board's key and leaf, for a key that may have been copied.
+
+    Authenticated because every device must install the new certificate.
+    """
+    manager = _tls_manager()
+    if manager.state().bridge_active:
+        return _refuse_during_bridge()
+    return _replace_leaf(
+        manager, lambda: request_tls_change(pathlib.Path(CONFIG_DIR), TlsChange.REISSUE)
+    )
 
 
 # Start the legacy-CA probe listener when a probe certificate is on disk. Failures

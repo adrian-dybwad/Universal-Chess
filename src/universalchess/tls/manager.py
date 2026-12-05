@@ -9,6 +9,10 @@ connected while the banner guides installing the new leaf. nginx loads the
 leaf otherwise. The bridge ends when the owner switches, when the probe
 expires, or when a rename leaves the probe's names behind; the probe itself is
 kept until it expires, so the trust check keeps warning.
+
+Owner changes: a router DNS suffix (see :mod:`.router_suffix`) adds
+``<hostname>.<suffix>`` to the leaf with the same key, and a reissue replaces
+the key and the leaf. Both are refused while the bridge is active.
 """
 
 import dataclasses
@@ -25,7 +29,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from universalchess.connectivity.mdns import short_hostname
 
 from . import legacy
-from .change_request import TlsChange, take_tls_change
+from .change_request import TlsChange, TlsRequest, take_tls_change
 from .hosts import in_display_order
 from .keys import load_or_create_private_key
 from .leaf import issue_self_signed_leaf, leaf_san
@@ -38,6 +42,13 @@ from .legacy import (
     LegacyCaRecord,
     LegacyCaRemoval,
 )
+from .router_suffix import (
+    ROUTER_SUFFIX_FILENAME,
+    InvalidRouterSuffixError,
+    load_router_suffix,
+    parse_router_suffix,
+    save_router_suffix,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,11 +58,15 @@ SERVER_KEY_FILENAME = "server-key.pem"
 SERVED_CERT_FILENAME = "served.pem"
 SERVED_KEY_FILENAME = "served-key.pem"
 
-# How each requested change updates the stored removal.
-_CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
+# How each bridge change updates the stored removal.
+_BRIDGE_CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
     TlsChange.END_BRIDGE: {"bridge_ended": True},
     TlsChange.RESUME_BRIDGE: {"bridge_ended": False},
 }
+# Changes that replace the leaf. Refused during the bridge: browsers that trust
+# only the old root reach the board through the probe, which covers exactly the
+# leaf's names, and are being told to install the current leaf.
+_CERTIFICATE_CHANGES = frozenset({TlsChange.SET_ROUTER_SUFFIX, TlsChange.REISSUE})
 SIGNER_VERSION = "self-signed-leaf-v3"
 MARKER_FILENAME = ".signer-version"
 
@@ -123,13 +138,15 @@ class CertManager:
             # process can start the trust-check listener.
             legacy.reown_probe_to_config_owner(ssl_dir)
 
+        request = take_tls_change(self._config_dir)
+        self._apply_certificate_change(request, now)
         cert_path, key_path = self._paths()
         regenerated = False
         if not self._leaf_is_current(cert_path, key_path, now):
             self._issue_leaf(cert_path, key_path, now)
             regenerated = True
         self._write_marker()
-        self._apply_change(take_tls_change(self._config_dir))
+        self._apply_bridge_change(request)
         self._link_served(bridge=self._bridge_active(now))
         self._delete_all_except(self._owned_filenames())
         return cert_path, key_path, regenerated
@@ -151,6 +168,13 @@ class CertManager:
             bridge_active=self._bridge_active(now),
             bridge_resumable=self._bridge_resumable(now),
         )
+
+    def router_suffix(self) -> str:
+        """Return the router DNS suffix the leaf adds, or ``""`` when none is set.
+
+        See :mod:`.router_suffix`.
+        """
+        return load_router_suffix(self._ssl_dir(), self._hostname)
 
     def leaf_names(self) -> frozenset[str]:
         """The DNS names and IP addresses the new leaf covers."""
@@ -219,17 +243,42 @@ class CertManager:
             SERVED_CERT_FILENAME,
             SERVED_KEY_FILENAME,
             MARKER_FILENAME,
+            ROUTER_SUFFIX_FILENAME,
         } | self._legacy_filenames()
 
-    def _apply_change(self, change: TlsChange | None) -> None:
-        if change is None:
+    def _apply_certificate_change(self, request: TlsRequest | None, now: datetime.datetime) -> None:
+        """Save a requested router suffix, or delete the key and leaf for a reissue.
+
+        Runs before the leaf check, which then issues the leaf the change calls for.
+        """
+        if request is None or request.change not in _CERTIFICATE_CHANGES:
             return
+        if self._bridge_active(now):
+            logger.warning("TLS: refused %s: the bridge is active", request.change.value)
+            return
+        if request.change is TlsChange.REISSUE:
+            for path in self._paths():
+                path.unlink(missing_ok=True)
+            logger.warning("TLS: reissue requested; replacing the key and leaf")
+            return
+        try:
+            suffix = parse_router_suffix(request.router_suffix, self._hostname)
+        except InvalidRouterSuffixError as exc:
+            logger.warning("TLS: discarded router suffix request: %s", exc)
+            return
+        save_router_suffix(self._ssl_dir(), suffix)
+        logger.warning("TLS: router suffix set to %r", suffix)
+
+    def _apply_bridge_change(self, request: TlsRequest | None) -> None:
+        if request is None or request.change not in _BRIDGE_CHANGE_FIELDS:
+            return
+        change = request.change
         ssl_dir = self._ssl_dir()
         removal = legacy.load_record(ssl_dir)
         if removal is None:
             logger.info("TLS: ignored %s: no legacy root was removed", change.value)
             return
-        legacy.save_record(ssl_dir, dataclasses.replace(removal, **_CHANGE_FIELDS[change]))
+        legacy.save_record(ssl_dir, dataclasses.replace(removal, **_BRIDGE_CHANGE_FIELDS[change]))
         logger.warning("TLS: applied %s", change.value)
 
     def _bridge_active(self, now: datetime.datetime) -> bool:
@@ -302,7 +351,11 @@ class CertManager:
                 path.unlink()
 
     def _san(self) -> x509.SubjectAlternativeName:
-        return leaf_san(self._hostname)
+        return leaf_san(self._hostname, self._extra_names())
+
+    def _extra_names(self) -> tuple[str, ...]:
+        suffix = self.router_suffix()
+        return (f"{self._hostname}.{suffix}",) if suffix else ()
 
     def _served_certificate(self) -> x509.Certificate | None:
         cert_path, _ = self._paths()
@@ -334,7 +387,7 @@ class CertManager:
 
     def _issue_leaf(self, cert_path: Path, key_path: Path, now: datetime.datetime) -> None:
         key = load_or_create_private_key(key_path)
-        leaf = issue_self_signed_leaf(key, self._hostname, now=now)
+        leaf = issue_self_signed_leaf(key, self._hostname, self._extra_names(), now=now)
         cert_path.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
         os.chmod(cert_path, 0o644)
         logger.info(
