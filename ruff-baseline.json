@@ -52,7 +52,7 @@
   "src/universalchess/connectivity/bluetooth.py": {"ARG001": 4, "FBT001": 1, "G004": 6, "PLC0415": 2, "SIM105": 1, "TRY300": 2, "TRY400": 1},
   "src/universalchess/connectivity/chromecast.py": {"ANN001": 2, "G004": 3, "PLC0415": 1},
   "src/universalchess/connectivity/radio.py": {"C901": 2, "PLR2004": 2},
-  "src/universalchess/connectivity/wifi.py": {"FBT001": 1, "FBT003": 1, "G004": 24, "PLR0911": 1, "PLR2004": 2, "SIM103": 1, "TRY400": 6},
+  "src/universalchess/connectivity/wifi.py": {"FBT001": 1, "FBT003": 1, "G004": 11, "PLR0911": 1, "PLR2004": 2, "SIM103": 1},
   "src/universalchess/controllers/base.py": {"ANN001": 1, "ANN204": 1},
   "src/universalchess/controllers/local.py": {"ANN001": 7, "ANN204": 1, "BLE001": 3, "C901": 1, "E501": 3, "FBT001": 2, "G004": 11, "PLC0415": 10, "PLR0912": 1, "PLR1714": 2, "SIM109": 2, "TRY400": 3},
   "src/universalchess/controllers/manager.py": {"ANN001": 1, "ANN002": 1, "ANN204": 1, "FBT003": 2, "SLF001": 8},

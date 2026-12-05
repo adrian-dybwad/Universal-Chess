@@ -132,9 +132,10 @@ def scan_networks(log: logging.Logger | None = None) -> list[dict]:
     """Scan for nearby WiFi networks via the pinned helper's ``scan`` verb.
 
     Returns a list of ``{"ssid", "signal", "security"}`` dicts, de-duplicated by
-    SSID and sorted by signal strength descending. Returns an empty list on any
-    failure (the caller decides how to surface that). Blank/hidden SSIDs are
-    skipped because they are not selectable.
+    SSID and sorted by signal strength descending. Returns an empty list, with a
+    warning, when the helper is refused, times out or exits non-zero (the caller
+    decides how to surface that); any other exception is a defect and raises.
+    Blank/hidden SSIDs are skipped because they are not selectable.
     """
     log = _resolve_log(log)
     networks: list[dict] = []
@@ -147,14 +148,14 @@ def scan_networks(log: logging.Logger | None = None) -> list[dict]:
             check=False,
         )
     except subprocess.TimeoutExpired:
-        log.error("[WiFi] Network scan timed out")
+        log.warning("[WiFi] Network scan timed out")
         return networks
-    except Exception as e:  # noqa: BLE001 - subprocess can raise OSError variants
-        log.error(f"[WiFi] Error scanning networks: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not scan networks: %s", e)
         return networks
 
     if result.returncode != 0:
-        log.error(f"[WiFi] scan failed: {result.stderr}")
+        log.warning("[WiFi] scan failed: %s", result.stderr)
         return networks
 
     networks = parse_scan_output(result.stdout)
@@ -179,8 +180,8 @@ def get_active_ssid(log: logging.Logger | None = None) -> str | None:
         )
     except FileNotFoundError:
         result = None
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Failed to get active SSID: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Failed to get active SSID: %s", e)
         result = None
     if result is not None:
         ssid = result.stdout.strip()
@@ -197,8 +198,8 @@ def get_active_ssid(log: logging.Logger | None = None) -> str | None:
             timeout=5,
             check=False,
         )
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Failed to get active SSID from iw: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Failed to get active SSID from iw: %s", e)
         return None
     parsed = parse_iw_link(link.stdout or "")
     return parsed["ssid"] or None
@@ -209,7 +210,7 @@ def list_saved_networks(log: logging.Logger | None = None) -> list[dict]:
 
     Returns ``{"ssid", "active"}`` dicts where ``active`` marks the profile of the
     network currently in use, so a UI can warn before forgetting it. Returns an
-    empty list on failure.
+    empty list when the listing tool fails; any other exception raises.
     """
     log = _resolve_log(log)
     active_ssid = get_active_ssid(log)
@@ -224,8 +225,8 @@ def list_saved_networks(log: logging.Logger | None = None) -> list[dict]:
         )
     except FileNotFoundError:
         return _list_saved_netplan(log, active_ssid)
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Could not list saved networks: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not list saved networks: %s", e)
         return saved
 
     if listing.returncode != 0:
@@ -256,6 +257,10 @@ def remove_profiles(ssid: str, log: logging.Logger | None = None) -> int:
     removed. Used both to clear a stale profile before a retry (a prior wrong
     password leaves a profile that nmcli then fails to *update*) and to implement
     "forget network".
+
+    A listing or deletion the tools refuse or time out is a warning and counts
+    as nothing deleted. FileNotFoundError from the listing propagates, so the
+    caller can take the netplan path; any other exception is a defect and raises.
     """
     log = _resolve_log(log)
     deleted = 0
@@ -272,8 +277,8 @@ def remove_profiles(ssid: str, log: logging.Logger | None = None) -> int:
     except subprocess.TimeoutExpired:
         log.warning("[WiFi] Timed out listing profiles to remove")
         return deleted
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Error listing profiles to remove: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not list profiles to remove: %s", e)
         return deleted
 
     if listing.returncode != 0:
@@ -299,8 +304,8 @@ def remove_profiles(ssid: str, log: logging.Logger | None = None) -> int:
                 )
                 if proc.returncode == 0:
                     deleted += 1
-            except Exception as e:  # noqa: BLE001
-                log.warning(f"[WiFi] Error deleting profile {uuid}: {e}")
+            except (OSError, subprocess.SubprocessError) as e:
+                log.warning("[WiFi] Could not delete profile %s: %s", uuid, e)
     return deleted
 
 
@@ -326,8 +331,8 @@ def _list_saved_netplan(log: logging.Logger, active_ssid: str | None) -> list[di
             timeout=_NMCLI_TIMEOUT_SECONDS,
             check=False,
         )
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Could not list netplan networks: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not list netplan networks: %s", e)
         return saved
     if result.returncode != 0:
         log.debug(f"[WiFi] netplan saved listing failed: {result.stderr}")
@@ -349,8 +354,8 @@ def _forget_netplan_ssid(ssid: str, log: logging.Logger) -> bool:
             timeout=_NMCLI_TIMEOUT_SECONDS,
             check=False,
         )
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[WiFi] Error forgetting netplan SSID '{ssid}': {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not forget netplan SSID '%s': %s", ssid, e)
         return False
     return proc.returncode == 0
 
@@ -431,11 +436,11 @@ def connect_network(
             check=False,
         )
     except subprocess.TimeoutExpired:
-        log.error("[WiFi] Connection timed out")
+        log.warning("[WiFi] Connection timed out")
         _drop_stale_profiles(ssid, log)
         return False, "Connection timed out"
-    except Exception as e:  # noqa: BLE001
-        log.error(f"[WiFi] Error connecting: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[WiFi] Could not connect: %s", e)
         return False, "Connection failed"
 
     if result.returncode == 0:
@@ -443,7 +448,7 @@ def connect_network(
         return True, "Connected"
 
     stderr = (result.stderr or "").strip()
-    log.error(f"[WiFi] Failed to connect: {stderr}")
+    log.warning("[WiFi] Failed to connect: %s", stderr)
     _drop_stale_profiles(ssid, log)
 
     # A secrets/auth failure with a password may be the brcmfmac SAE timeout
@@ -513,11 +518,11 @@ def _connect_wpa2_psk_fallback(
             check=False,
         )
     except subprocess.TimeoutExpired:
-        log.error("[WiFi] WPA2-PSK fallback timed out")
+        log.warning("[WiFi] WPA2-PSK fallback timed out")
         _drop_stale_profiles(resolved_ssid, log)
         return False, "Connection timed out"
     except (OSError, subprocess.SubprocessError) as e:
-        log.error(f"[WiFi] WPA2-PSK fallback error: {e}")
+        log.warning("[WiFi] WPA2-PSK fallback could not run: %s", e)
         _drop_stale_profiles(resolved_ssid, log)
         return False, "Connection failed"
 
@@ -526,7 +531,7 @@ def _connect_wpa2_psk_fallback(
         return True, "Connected"
 
     stderr = (result.stderr or "").strip()
-    log.error(f"[WiFi] WPA2-PSK fallback failed: {stderr}")
+    log.warning("[WiFi] WPA2-PSK fallback failed: %s", stderr)
     _drop_stale_profiles(resolved_ssid, log)
     return False, format_connect_error(stderr, True)
 

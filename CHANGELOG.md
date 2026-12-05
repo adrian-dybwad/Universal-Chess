@@ -3701,6 +3701,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - The adapter's MAC address is read from sysfs directly, where a `cat`
     process was started for it on every five-second status poll.
 
+- **A defect in a Wi-Fi scan, connect or forget read like a refused tool**:
+  every call to `iwgetid`, `iw`, `nmcli` and the Wi-Fi admin helper caught
+  every exception, so a defect gave an empty network list, no saved networks,
+  "Connection failed" or a network that was not forgotten, with one log line
+  and no traceback. Only a tool that is missing, refused or times out reads
+  that way now; a defect raises to the menu or the web request, which log it
+  with its traceback.
+  - A scan or connect that timed out, could not run, or exited with an error
+    was logged as an error, although the board and the web page already show
+    the user the outcome. Each is a warning, like the other Wi-Fi tool
+    failures.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one
