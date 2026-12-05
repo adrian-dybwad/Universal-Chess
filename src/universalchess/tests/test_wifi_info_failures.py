@@ -1,7 +1,8 @@
-"""How the WiFi status module handles failing network tools and failing subscribers.
+"""How the WiFi status module reads its fields and handles failing tools and subscribers.
 
-``get_wifi_status`` runs ``ip`` and ``hostname`` and reads the adapter's MAC
-address from sysfs. A tool that is missing, times out, or prints something
+``get_wifi_status`` runs ``ip`` and ``hostname``, reads the adapter's MAC
+address from sysfs, and names the web UI's mDNS URL while the adapter has an
+address. A tool that is missing, times out, or prints something
 unparseable leaves its field blank with a warning; a defect raises. A defect in
 a status subscriber, or in the monitor thread's loop, is logged with its
 traceback.
@@ -76,6 +77,56 @@ def test_the_mac_address_is_read_from_sysfs(tools):
     del tools
 
     assert wifi_info.get_wifi_status()["mac_address"] == MAC_ADDRESS.upper()
+
+
+def test_the_status_names_the_web_url_for_the_board_hostname(tools, monkeypatch):
+    """A connected adapter's status carries ``http://<hostname>.local`` as ``web_url``.
+
+    Why: the board's Wi-Fi screen and the web Connectivity card both show the
+    address to open in a browser, and both read it from this status, so it has
+    to be spelled here once. The hostname is mixed-case with a domain suffix
+    because ``gethostname`` can return it that way.
+
+    Failure: ``web_url`` is missing (KeyError), keeps the raw case or the
+    ``.lan`` suffix, or names some other host.
+    """
+    del tools
+    monkeypatch.setattr(
+        "universalchess.connectivity.mdns.socket.gethostname", lambda: "DGT-Test.lan"
+    )
+
+    assert wifi_info.get_wifi_status()["web_url"] == "http://dgt-test.local"
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["not-connected", "connected-awaiting-dhcp"],
+)
+def test_the_status_names_no_web_url_without_an_address(tools, monkeypatch, state):
+    """``web_url`` is empty whenever the adapter has no IP address.
+
+    Why: without an address the URL cannot answer, so naming it would send the
+    user to a page that does not load. ``connected-awaiting-dhcp`` is
+    associated with a network while neither ``ip`` nor ``hostname -I`` reports
+    an address yet.
+
+    Failure: ``web_url`` is a ``.local`` URL in one of these states, or the key
+    is missing (KeyError).
+    """
+    monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test")
+    if state == "not-connected":
+        monkeypatch.setattr(
+            wifi_info.wifi_radio,
+            "link_status",
+            lambda: {"connected": False, "ssid": "", "signal_dbm": None, "frequency": ""},
+        )
+    else:
+        tools.outputs[("ip", "-o")] = ""
+        tools.outputs[("hostname", "-I")] = ""
+
+    status = wifi_info.get_wifi_status()
+
+    assert (status["ip_address"], status["web_url"]) == ("", "")
 
 
 def test_a_board_without_a_wifi_adapter_has_a_blank_mac_and_no_warning(

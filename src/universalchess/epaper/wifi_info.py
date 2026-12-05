@@ -13,6 +13,7 @@ import threading
 from collections.abc import Callable
 
 from universalchess.connectivity import radio as wifi_radio
+from universalchess.connectivity.mdns import current_mdns_name, mdns_web_url
 from universalchess.i18n import t
 from universalchess.paths import WIFI_ADMIN
 
@@ -55,6 +56,10 @@ def get_wifi_status() -> dict:
         - signal: int, signal strength percentage (0-100, 0 if not connected)
         - frequency: str, connection frequency (e.g., "2.4 GHz", empty if not connected)
         - mac_address: str, WiFi adapter MAC address
+        - web_url: str, the web UI's ``http://<hostname>.local`` address, empty
+          without an IP address: the URL cannot answer before then, so naming
+          it would send the user to a page that does not load. The board's
+          WiFi screen and the web Connectivity card both show this value.
 
     """
     status = {
@@ -67,6 +72,7 @@ def get_wifi_status() -> dict:
         "signal": 0,
         "frequency": "",
         "mac_address": "",
+        "web_url": "",
     }
 
     # Check rfkill / sysfs. ``rfkill`` lives in /sbin on Armbian and is not
@@ -131,6 +137,9 @@ def get_wifi_status() -> dict:
             except _TOOL_ERRORS as e:
                 log.debug("[WiFi] hostname -I IP fallback failed: %s", e)
 
+        if status["ip_address"]:
+            status["web_url"] = mdns_web_url(current_mdns_name())
+
     # Get gateway
     try:
         result = subprocess.run(
@@ -161,17 +170,14 @@ def get_wifi_status() -> dict:
     return status
 
 
-def format_status_label(status: dict, *, web_url: str) -> str:
+def format_status_label(status: dict) -> str:
     """Format WiFi status into a multi-line label for display.
 
-    Shows SSID, IP address, the web UI's URL, signal strength, and other
-    connection details. The URL is shown only under an IP address: without an
-    address it cannot answer, so naming it would point the user at a page that
-    does not load.
+    Shows SSID, IP address, the web UI's URL on the line under it, signal
+    strength, and other connection details.
 
     Args:
         status: Dictionary from get_wifi_status()
-        web_url: This board's web UI address (``http://<hostname>.local``).
 
     Returns:
         Multi-line string for display
@@ -185,7 +191,7 @@ def format_status_label(status: dict, *, web_url: str) -> str:
 
         if status["ip_address"]:
             lines.append(status["ip_address"])
-            lines.append(web_url)
+            lines.append(status["web_url"])
 
         if status["signal"] > 0:
             lines.append(t("wifi.signal", percent=status["signal"]))

@@ -27,6 +27,8 @@ interface WifiStatus {
   signal: number;
   frequency: string;
   mac_address: string;
+  // The board's http://<hostname>.local address; empty while it has no IP.
+  web_url: string;
 }
 
 interface ScanNetwork {
@@ -509,6 +511,7 @@ function WifiCard() {
               {status.signal > 0 && <span className="text-muted">{signalLabel(status.signal, t)} ({status.signal}%)</span>}
             </div>
             {status.ip_address && <div className="text-muted conn-status-detail">IP {status.ip_address}{status.frequency ? ` • ${status.frequency}` : ''}</div>}
+            {status.web_url && <div className="conn-status-detail"><a href={status.web_url}>{status.web_url}</a></div>}
           </div>
         ) : (
           <p className="text-muted">{status?.enabled ? t('connectivity.wifi.notConnected') : t('connectivity.wifi.disabled')}</p>

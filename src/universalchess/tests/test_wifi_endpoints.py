@@ -65,19 +65,21 @@ def client(monkeypatch):
 def test_status_returns_adapter_fields_without_auth(client, monkeypatch):
     """GET status returns the adapter status dict and needs no auth.
 
-    Status is read-only and non-mutating; the UI polls it. Asserts the documented
-    keys pass through from the underlying get_wifi_status().
+    Status is read-only and non-mutating; the UI polls it. Asserts the
+    underlying get_wifi_status() reaches the client unchanged, ``web_url``
+    included, since the Connectivity card links to it under the IP address.
     """
-    monkeypatch.setattr(
-        _wifi_info_module(),
-        "get_wifi_status",
-        lambda: {"enabled": True, "connected": True, "ssid": "HomeNet", "ip_address": "10.0.0.5"},
-    )
+    status = {
+        "enabled": True,
+        "connected": True,
+        "ssid": "HomeNet",
+        "ip_address": "10.0.0.5",
+        "web_url": "http://dgt-test.local",
+    }
+    monkeypatch.setattr(_wifi_info_module(), "get_wifi_status", lambda: status)
     resp = client.get("/api/connectivity/wifi/status")
     assert resp.status_code == 200
-    data = json.loads(resp.data)
-    assert data["ssid"] == "HomeNet"
-    assert data["enabled"] is True
+    assert json.loads(resp.data) == status
 
 
 def test_scan_requires_auth(monkeypatch):

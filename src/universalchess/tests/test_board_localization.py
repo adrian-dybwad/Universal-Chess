@@ -178,8 +178,8 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
     the signal percentage stops being substituted.
     """
     url = "http://casa-board.local"
-    off = format_status_label({"connected": False, "enabled": False}, web_url=url)
-    idle = format_status_label({"connected": False, "enabled": True}, web_url=url)
+    off = format_status_label({"connected": False, "enabled": False, "web_url": ""})
+    idle = format_status_label({"connected": False, "enabled": True, "web_url": ""})
     connected = format_status_label(
         {
             "connected": True,
@@ -187,8 +187,8 @@ def test_the_wifi_panel_reports_its_state_in_the_device_language(spanish_board):
             "ip_address": "10.0.0.2",
             "signal": 72,
             "frequency": "5 GHz",
-        },
-        web_url=url,
+            "web_url": url,
+        }
     )
 
     assert off == spanish_board.t("wifi.disabled")
