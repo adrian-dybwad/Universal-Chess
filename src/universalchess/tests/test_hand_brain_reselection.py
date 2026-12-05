@@ -10,8 +10,9 @@ Test Scenarios:
 2. Re-selection during WAITING_EXECUTION phase (move already computed)
 """
 
-import time
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import chess
@@ -24,8 +25,8 @@ from universalchess.players.hand_brain import (
     HandBrainConfig,
     HandBrainMode,
     HandBrainPhase,
-    HandBrainPlayer,
 )
+from universalchess.tests.hand_brain_fixture import engine_binary, start_on, wait_until
 
 
 class MockEngine:
@@ -94,57 +95,30 @@ class MockEngineHandle:
         return self.engine.analyse(board, limit)
 
 
-# Long enough that a loaded machine still reaches the condition, short enough
-# that a genuine regression fails the run rather than hanging it. The waits below
-# return as soon as the condition holds, so raising this costs a failing run only.
-_WAIT_TIMEOUT_SECONDS = 10.0
-_POLL_INTERVAL_SECONDS = 0.005
+class _StartedOnMockEngine(unittest.TestCase):
+    """Starts each player on ``self.handle`` through a fake engine registry."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.engine_path = str(engine_binary(Path(directory.name)))
+        self.handle = MockEngineHandle()
 
 
-def _wait_until(predicate, timeout: float = _WAIT_TIMEOUT_SECONDS) -> bool:
-    """Poll until predicate holds or the deadline passes; report whether it held.
-
-    The engine search runs on a daemon thread, so a test that instead slept for a
-    fixed interval passed only while the runner happened to schedule that thread
-    inside the chosen window. On a loaded CI runner the reverse-mode
-    recalculation landed 310 ms after a 300 ms sleep, and the test read the
-    pending move before the thread had set it and reported that no move existed.
-    Waiting on the condition removes the dependency on scheduling latency while
-    still failing when the condition never holds.
-    """
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if predicate():
-            return True
-        time.sleep(_POLL_INTERVAL_SECONDS)
-    return predicate()
-
-
-class TestReverseModeReselection(unittest.TestCase):
+class TestReverseModeReselection(_StartedOnMockEngine):
     """Test cases for piece type re-selection in reverse hand-brain mode."""
 
     def _create_player(self):
         """Create a HandBrainPlayer in REVERSE mode with mock engine."""
-        from universalchess.players.hand_brain import (
-            HandBrainConfig,
-            HandBrainMode,
-            HandBrainPlayer,
-        )
-
         config = HandBrainConfig(
             name="Test Reverse H+B",
             color=chess.WHITE,
             mode=HandBrainMode.REVERSE,
             time_limit_seconds=0.1,
             engine_name="mock_engine",
+            engine_path=self.engine_path,
         )
-        player = HandBrainPlayer(config)
-
-        # Inject mock engine handle
-        player._engine_handle = MockEngineHandle()
-        player._state = player.state.__class__.READY  # PlayerState.READY
-
-        return player
+        return start_on(self.handle, config)
 
     def test_reselection_during_computing_move_changes_piece_type(self):
         """Test that bumping a different piece during COMPUTING_MOVE changes selection.
@@ -234,7 +208,7 @@ class TestReverseModeReselection(unittest.TestCase):
         # Second call: return rook move
         knight_move = chess.Move(chess.E4, chess.F6)
         rook_move = chess.Move(chess.A1, chess.A8)
-        player._engine_handle.engine.play_results = [knight_move, rook_move]
+        self.handle.engine.play_results = [knight_move, rook_move]
 
         # Start the turn
         player._do_request_move(board)
@@ -244,7 +218,7 @@ class TestReverseModeReselection(unittest.TestCase):
         player.on_piece_event("place", chess.E4, board)
 
         # Wait for engine computation to complete
-        _wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
+        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
 
         # Should be waiting for execution with knight move pending
         assert player._phase == HandBrainPhase.WAITING_EXECUTION, (
@@ -258,7 +232,7 @@ class TestReverseModeReselection(unittest.TestCase):
         player.on_piece_event("place", chess.A1, board)
 
         # Wait for the recalculation to replace the knight move
-        _wait_until(
+        wait_until(
             lambda: (
                 player._phase == HandBrainPhase.WAITING_EXECUTION
                 and player._pending_move != first_pending_move
@@ -296,21 +270,21 @@ class TestReverseModeReselection(unittest.TestCase):
         board = chess.Board("8/8/8/8/4N3/8/8/4K2N w - - 0 1")
 
         knight_move = chess.Move(chess.E4, chess.F6)
-        player._engine_handle.engine.play_results = [knight_move, knight_move]
+        self.handle.engine.play_results = [knight_move, knight_move]
 
         # Start turn and select knight
         player._do_request_move(board)
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
 
-        _wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
+        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
 
         # Bump the OTHER knight (h1) - same piece TYPE
         player.on_piece_event("lift", chess.H1, board)
         player.on_piece_event("place", chess.H1, board)
 
         # Let any recalculation settle so its thread does not outlive the test
-        _wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
+        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
 
         # Should NOT trigger recalculation since same piece type
         # (This is optional optimization - may or may not be implemented)
@@ -318,29 +292,20 @@ class TestReverseModeReselection(unittest.TestCase):
         assert player._selected_piece_type == chess.KNIGHT
 
 
-class TestReverseModeReselectionEdgeCases(unittest.TestCase):
+class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
     """Edge cases for piece type re-selection."""
 
     def _create_player(self):
         """Create a HandBrainPlayer in REVERSE mode with mock engine."""
-        from universalchess.players.hand_brain import (
-            HandBrainConfig,
-            HandBrainMode,
-            HandBrainPlayer,
-        )
-
         config = HandBrainConfig(
             name="Test Reverse H+B",
             color=chess.WHITE,
             mode=HandBrainMode.REVERSE,
             time_limit_seconds=0.1,
             engine_name="mock_engine",
+            engine_path=self.engine_path,
         )
-        player = HandBrainPlayer(config)
-        player._engine_handle = MockEngineHandle()
-        player._state = player.state.__class__.READY
-
-        return player
+        return start_on(self.handle, config)
 
     def test_lift_different_piece_during_computing_resets_selection(self):
         """Test that lifting a different piece type during computing shows its LEDs.
@@ -760,32 +725,25 @@ class TestReverseModeReselectionEdgeCases(unittest.TestCase):
         )
 
 
-class TestHandBrainHint(unittest.TestCase):
+class TestHandBrainHint(_StartedOnMockEngine):
     """Test the ? key hint functionality for Hand+Brain modes."""
+
+    def _create_player(self, mode: HandBrainMode):
+        config = HandBrainConfig(
+            mode=mode,
+            engine_name="stockfish",
+            time_limit_seconds=0.1,
+            engine_path=self.engine_path,
+        )
+        return start_on(self.handle, config)
 
     def _create_normal_player(self):
         """Create a NORMAL mode Hand+Brain player with mock engine."""
-        config = HandBrainConfig(
-            mode=HandBrainMode.NORMAL,
-            engine_name="stockfish",
-            time_limit_seconds=0.1,
-        )
-        player = HandBrainPlayer(config)
-        player._engine_handle = MockEngineHandle()
-        player._set_state(PlayerState.READY)
-        return player
+        return self._create_player(HandBrainMode.NORMAL)
 
     def _create_reverse_player(self):
         """Create a REVERSE mode Hand+Brain player with mock engine."""
-        config = HandBrainConfig(
-            mode=HandBrainMode.REVERSE,
-            engine_name="stockfish",
-            time_limit_seconds=0.1,
-        )
-        player = HandBrainPlayer(config)
-        player._engine_handle = MockEngineHandle()
-        player._set_state(PlayerState.READY)
-        return player
+        return self._create_player(HandBrainMode.REVERSE)
 
     def test_normal_mode_hint_returns_stored_best_move(self):
         """Test that get_hint in NORMAL mode returns the stored best move.
@@ -803,13 +761,13 @@ class TestHandBrainHint(unittest.TestCase):
 
         board = chess.Board()
         # Configure engine to return e2e4
-        player._engine_handle.engine.play_results = [chess.Move.from_uci("e2e4")]
+        self.handle.engine.play_results = [chess.Move.from_uci("e2e4")]
 
         # Start the turn (computes suggestion)
         player._do_request_move(board)
 
         # Wait for computation to complete
-        _wait_until(lambda: player._suggested_best_move is not None)
+        wait_until(lambda: player._suggested_best_move is not None)
 
         # Now get_hint should return the stored best move
         hint = player.get_hint(board)
@@ -838,7 +796,7 @@ class TestHandBrainHint(unittest.TestCase):
 
         board = chess.Board()
         # Configure engine to return e2e4 (pawn move)
-        player._engine_handle.engine.play_results = [chess.Move.from_uci("e2e4")]
+        self.handle.engine.play_results = [chess.Move.from_uci("e2e4")]
 
         # Get hint
         hint = player.get_hint(board)

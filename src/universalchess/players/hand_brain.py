@@ -29,7 +29,11 @@ import chess.engine
 from universalchess.board.logging import log
 from universalchess.board.settings import Settings
 from universalchess.services import engine_profiles
-from universalchess.services.engine_registry import EngineHandle, get_engine_registry
+from universalchess.services.engine_registry import (
+    EngineHandle,
+    EngineRegistry,
+    get_engine_registry,
+)
 
 from .base import HelpKeyResult, Player, PlayerConfig, PlayerState, PlayerType
 
@@ -195,15 +199,25 @@ class HandBrainPlayer(Player):
     - stop() waits for threads to complete
     """
 
-    def __init__(self, config: HandBrainConfig | None = None):
+    def __init__(
+        self,
+        config: HandBrainConfig | None = None,
+        *,
+        engine_registry: EngineRegistry | None = None,
+    ):
         """Initialize the Hand+Brain player.
 
         Args:
             config: Player configuration. If None, uses defaults.
+            engine_registry: Where the engine is acquired and released; the
+                process-wide registry when None.
 
         """
         super().__init__(config or HandBrainConfig())
         self._hb_config: HandBrainConfig = self._config
+        self._engine_registry = (
+            engine_registry if engine_registry is not None else get_engine_registry()
+        )
 
         # Engine handle from registry (shared, serialized access)
         self._engine_handle: EngineHandle | None = None
@@ -475,7 +489,7 @@ class HandBrainPlayer(Player):
             self._set_state(PlayerState.ERROR, str(e))
 
         log.info(f"[HandBrain] Requesting engine from registry: {engine_path}")
-        get_engine_registry().acquire_async(
+        self._engine_registry.acquire_async(
             str(engine_path), on_ready=_on_engine_ready, on_error=_on_engine_error
         )
 
@@ -496,7 +510,7 @@ class HandBrainPlayer(Player):
         # Release engine handle back to registry
         with self._lock:
             if self._engine_handle:
-                get_engine_registry().release(self._engine_handle)
+                self._engine_registry.release(self._engine_handle)
                 log.info(f"[HandBrain] Engine released: {self.engine_name}")
                 self._engine_handle = None
 
