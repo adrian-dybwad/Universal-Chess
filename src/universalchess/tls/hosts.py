@@ -7,9 +7,8 @@ from collections.abc import Iterable
 def in_display_order(names: Iterable[str]) -> list[str]:
     """Return ``names`` with dotted DNS names first, then bare ones, then IP addresses.
 
-    The mDNS name (``<host>.local``) is the one a user types, so it leads;
-    ``localhost`` and loopback addresses, which only the board itself uses,
-    come last. Names within a group sort case-insensitively.
+    The mDNS name (``<host>.local``) is the one a user types, so it leads.
+    Names within a group sort case-insensitively.
     """
 
     def order(name: str) -> tuple[bool, bool, str]:

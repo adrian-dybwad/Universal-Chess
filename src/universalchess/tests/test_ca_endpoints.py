@@ -128,8 +128,9 @@ class TestCaInstallPage:
         covered name has to be listed or "only valid for" is untrue. The mDNS
         name, the one a user types, leads.
 
-        Failure: a covered name is missing, the order changes, or the negative
-        sentence is back.
+        Failure: a covered name is missing, the order changes, a name the
+        certificate does not cover (such as ``localhost``) is listed, or the
+        negative sentence is back.
         """
         monkeypatch.setattr(
             "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test"
@@ -139,7 +140,7 @@ class TestCaInstallPage:
 
         assert (
             "This certificate is only valid for this board's addresses:"
-            " <strong>dgt-test.local, dgt-test, localhost, 127.0.0.1</strong>." in body
+            " <strong>dgt-test.local, dgt-test</strong>." in body
         )
         assert "cannot be used to create certificates" not in body
 
@@ -457,10 +458,13 @@ class TestCertCleanupAndLegacyApi:
         ``data-has-removed`` gate is back, or no readiness URL reaches the page.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(leaf_cert_dir))
-        body = client.get("/ca-install", headers={"Host": "localhost"}).data.decode()
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test"
+        )
+        body = client.get("/ca-install", headers={"Host": "dgt-test.local"}).data.decode()
 
         assert "data-has-removed" not in body
-        assert 'data-ready-url="https://localhost:8444/tls-ready"' in body
+        assert 'data-ready-url="https://dgt-test.local:8444/tls-ready"' in body
 
     def test_legacy_api_reports_removed_root(self, client, legacy_record_dir, monkeypatch):
         """GET /api/tls/legacy must expose the removed CA for the warning banner."""

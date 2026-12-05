@@ -55,29 +55,6 @@ def fixed_hostname(monkeypatch):
     return "dgtcentaur"
 
 
-class TestLocalHostnames:
-    @pytest.mark.usefixtures("fixed_hostname")
-    def test_includes_mdns_bare_and_loopback(self):
-        """SAN helpers must expose the real ``<host>.local`` mDNS name.
-
-        Regression: a hardcoded ``dgt.local`` omitted the real name and the
-        cert failed to validate when reached as ``dgtcentaur.local``.
-        """
-        names = tls.local_hostnames()
-        assert "dgtcentaur.local" in names
-        assert "dgtcentaur" in names
-        assert "localhost" in names
-
-    def test_strips_existing_dot_local_suffix(self, monkeypatch):
-        """A hostname already ending in .local must not yield ``host.local.local``."""
-        monkeypatch.setattr(
-            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur.local"
-        )
-        names = tls.local_hostnames()
-        assert "dgtcentaur.local" in names
-        assert "dgtcentaur.local.local" not in names
-
-
 class TestCertificateDnsNames:
     def test_parses_san_dns_names(self, tmp_path):
         """SAN DNS names must be read back from a written cert."""
@@ -185,19 +162,62 @@ class TestEnsureCertificates:
         assert cert.read_bytes() != first
 
     @pytest.mark.usefixtures("fixed_hostname")
-    def test_no_runtime_lan_ip_in_san(self, tmp_path):
-        """Runtime LAN IPs must not enter the SAN (pinning would churn on DHCP).
+    def test_the_leaf_covers_only_the_board_names(self, tmp_path):
+        """The leaf names ``<host>`` and ``<host>.local`` and nothing else.
 
-        Regression: the mkcert path added detected IPs; under leaf pinning that
-        would rotate the trust anchor whenever the lease changed.
+        Why: every SAN entry is a name the board's key can impersonate on each
+        device that installed the leaf. ``localhost`` and ``127.0.0.1`` let it
+        pose as a service on the client's own loopback, and no client reaches
+        the board by them. Runtime LAN IPs are kept out too: the mkcert path
+        added detected IPs, which under pinning would rotate the trust anchor
+        whenever the DHCP lease changed.
+
+        Failure: a loopback name or any IP address is back in the SAN, or a
+        board name is missing.
         """
-        # Even if something tried to inject IPs via gethostname resolution, the
-        # leaf SAN is only hostname + configured extras.
         cert, _, _ = tls.ensure_certificates(tmp_path)
         leaf = x509.load_pem_x509_certificate(cert.read_bytes())
         san = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        ips = {str(ip) for ip in san.get_values_for_type(x509.IPAddress)}
-        assert ips == {"127.0.0.1"}
+
+        assert sorted(san.get_values_for_type(x509.DNSName)) == ["dgtcentaur", "dgtcentaur.local"]
+        assert san.get_values_for_type(x509.IPAddress) == []
+
+    def test_a_hostname_already_ending_in_local_is_not_doubled(self, tmp_path, monkeypatch):
+        """A ``gethostname`` of ``<host>.local`` still yields ``<host>`` and ``<host>.local``.
+
+        Why: some images report the hostname with its mDNS suffix. Failure:
+        the leaf names ``<host>.local.local``, or loses the bare name.
+        """
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgtcentaur.local"
+        )
+
+        cert, _, _ = tls.ensure_certificates(tmp_path)
+
+        assert tls.certificate_dns_names(cert) == {"dgtcentaur", "dgtcentaur.local"}
+
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_a_leaf_issued_with_loopback_names_is_reissued_without_them(self, tmp_path):
+        """A leaf from before the loopback names were dropped is replaced, keeping its key.
+
+        Why: boards on nightly builds issued their leaf with ``localhost`` and
+        ``127.0.0.1``; leaving it would keep those names trusted on every
+        device. The key stays, so only the certificate changes.
+
+        Failure: the old leaf is kept, the new one still carries a loopback
+        name, or the key is replaced.
+        """
+        ssl_dir = tmp_path / tls.SSL_DIR_NAME
+        cert, key = tls.get_server_cert_paths(tmp_path)
+        _write_self_signed_leaf(cert, key, "dgtcentaur", ("localhost", "127.0.0.1"))
+        (ssl_dir / tls.MARKER_FILENAME).write_text(SIGNER_VERSION)
+        old_key = key.read_bytes()
+
+        _, _, regenerated = tls.ensure_certificates(tmp_path)
+
+        assert regenerated is True
+        assert tls.certificate_dns_names(cert) == {"dgtcentaur", "dgtcentaur.local"}
+        assert key.read_bytes() == old_key
 
 
 class TestLegacyCaRetirement:

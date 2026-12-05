@@ -94,8 +94,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   private key lived on the board, so a compromised board could mint a
   certificate for any name every trusting client would accept. The board now
   serves one self-signed `CA:FALSE` leaf (`server.pem`) that clients install
-  and pin; it covers only the board hostname, `.local`, `localhost`, and
-  loopback (no runtime LAN IPs). On upgrade the old CA is deleted after a
+  and pin; it covers only the board hostname and `<hostname>.local`. It
+  names no runtime LAN IPs, and no `localhost` or `127.0.0.1`, which would
+  let the board's key pose as a service on the loopback of every device that
+  installed it while no client reaches the board by those names. A board
+  whose leaf a nightly build issued with `localhost` and `127.0.0.1` reissues
+  it once without them, keeping its key, and each device installs the new
+  certificate from `/ca-install`. On upgrade the old CA is deleted after a
   trust-check probe is recorded; `/ca-install`, `/cert-cleanup`, and a web
   banner warn browsers that still trust the retired root and give per-OS
   removal steps. mkcert is no longer a package dependency. The probe key is

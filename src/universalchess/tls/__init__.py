@@ -22,7 +22,6 @@ from .change_request import TLS_REQUEST_FILENAME, TlsChange, request_tls_change
 from .cleanup import CleanupStep, Platform, PlatformGuide, build_cleanup_guides
 from .legacy import LegacyCaRecord
 from .manager import (
-    DEFAULT_EXTRA_NAMES,
     MARKER_FILENAME,
     SERVED_CERT_FILENAME,
     SERVED_KEY_FILENAME,
@@ -53,7 +52,6 @@ CA_KEY_FILENAME = "rootCA-key.pem"
 __all__ = [
     "CA_CERT_FILENAME",
     "CA_KEY_FILENAME",
-    "DEFAULT_EXTRA_NAMES",
     "DEFAULT_PROBE_PORT",
     "MARKER_FILENAME",
     "MDNS_SUFFIX",
@@ -82,7 +80,6 @@ __all__ = [
     "get_server_cert_paths",
     "get_trust_anchor_path",
     "is_probe_listening",
-    "local_hostnames",
     "probe_url_for",
     "ready_url_for",
     "request_tls_change",
@@ -105,17 +102,6 @@ def get_trust_anchor_path(config_dir: Path) -> Path:
 
 # Backward-compatible alias used by older call sites / tests that asked for the CA.
 get_ca_cert_path = get_trust_anchor_path
-
-
-def local_hostnames() -> list[str]:
-    """Return the DNS names the server certificate should cover."""
-    short = short_hostname()
-    mdns = f"{short}{MDNS_SUFFIX}"
-    names: list[str] = []
-    for name in (mdns, short, "localhost"):
-        if name and name not in names:
-            names.append(name)
-    return names
 
 
 def certificate_dns_names(cert_path: Path) -> set[str]:

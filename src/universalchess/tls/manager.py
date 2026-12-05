@@ -15,7 +15,7 @@ import dataclasses
 import datetime
 import logging
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,9 +54,6 @@ _CHANGE_FIELDS: dict[TlsChange, dict[str, bool]] = {
 }
 SIGNER_VERSION = "self-signed-leaf-v3"
 MARKER_FILENAME = ".signer-version"
-
-# Extra names every board leaf covers besides the short hostname / .local pair.
-DEFAULT_EXTRA_NAMES: tuple[str, ...] = ("localhost", "127.0.0.1")
 
 
 def _utc_now() -> datetime.datetime:
@@ -99,12 +96,10 @@ class CertManager:
         config_dir: Path,
         *,
         hostname: str | None = None,
-        extra_names: Sequence[str] = DEFAULT_EXTRA_NAMES,
         clock: Callable[[], datetime.datetime] = _utc_now,
     ) -> None:
         self._config_dir = Path(config_dir)
         self._hostname = hostname if hostname is not None else short_hostname()
-        self._extra_names = tuple(extra_names)
         self._clock = clock
 
     def ensure_server_cert(self) -> tuple[Path, Path, bool]:
@@ -307,7 +302,7 @@ class CertManager:
                 path.unlink()
 
     def _san(self) -> x509.SubjectAlternativeName:
-        return leaf_san(self._hostname, self._extra_names)
+        return leaf_san(self._hostname)
 
     def _served_certificate(self) -> x509.Certificate | None:
         cert_path, _ = self._paths()
@@ -339,7 +334,7 @@ class CertManager:
 
     def _issue_leaf(self, cert_path: Path, key_path: Path, now: datetime.datetime) -> None:
         key = load_or_create_private_key(key_path)
-        leaf = issue_self_signed_leaf(key, self._hostname, self._extra_names, now=now)
+        leaf = issue_self_signed_leaf(key, self._hostname, now=now)
         cert_path.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
         os.chmod(cert_path, 0o644)
         logger.info(

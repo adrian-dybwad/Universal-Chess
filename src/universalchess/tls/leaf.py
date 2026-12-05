@@ -33,13 +33,15 @@ _DNS_NAME_RE = re.compile(rf"{_DNS_LABEL}(?:\.{_DNS_LABEL})*")
 _MAX_DNS_NAME_LENGTH = 253
 
 
-def leaf_san(hostname: str, extra_names: Sequence[str]) -> x509.SubjectAlternativeName:
+def leaf_san(hostname: str, extra_names: Sequence[str] = ()) -> x509.SubjectAlternativeName:
     """Return the SAN for ``hostname`` plus ``extra_names``, deduplicated.
 
     Only configured names are accepted — nothing is detected at runtime —
     because every SAN entry is a name a stolen key can impersonate and any
     runtime-derived entry would change the pinned certificate behind the
-    operator's back.
+    operator's back. The board's leaf passes no extra names: ``localhost``
+    and ``127.0.0.1`` would let the key pose as a service on the loopback of
+    every device that installed it, and no client reaches the board by them.
     """
     _require_valid_name(hostname)
     entries: list[x509.GeneralName] = _san_for_hostname(hostname)
@@ -85,7 +87,7 @@ def _require_valid_name(name: str) -> None:
 def issue_self_signed_leaf(
     key: rsa.RSAPrivateKey,
     hostname: str,
-    extra_names: Sequence[str],
+    extra_names: Sequence[str] = (),
     *,
     now: datetime.datetime,
 ) -> x509.Certificate:
