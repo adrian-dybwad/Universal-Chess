@@ -840,7 +840,7 @@
     "certificate": {
       "title": "HTTPS Sertifikası",
       "intro": "Her telefon veya bilgisayar, sertifikası yüklendikten sonra bu tahtaya güvenir.",
-      "installLink": "Bu cihaza yükle",
+      "installElsewhere": "Başka bir telefona veya bilgisayara yüklemek için o cihazda <0>{{address}}</0> adresini aç.",
       "names": "Geçerli olduğu adresler",
       "fingerprint": "Parmak izi (SHA-256)",
       "expires": "Bitiş tarihi",

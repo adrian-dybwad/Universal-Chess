@@ -3899,7 +3899,7 @@ function PasswordChange() {
                 values={{ host: window.location.hostname }}
                 components={[
                   <a key="https" href={`https://${window.location.hostname}`} />,
-                  <a key="install" href={`http://${window.location.hostname}/ca-install`} />,
+                  <a key="install" href={`http://${window.location.hostname}/`} />,
                 ]}
               />
             </p>

@@ -123,11 +123,7 @@
 </head>
 <body>
     <div class="container">
-        {% if served_over_https %}
-        <p><a class="back" href="/">&larr; {{ t('cert_cleanup.back_board') }}</a></p>
-        {% else %}
-        <p><a class="back" href="/ca-install">&larr; {{ t('cert_cleanup.back_install') }}</a></p>
-        {% endif %}
+        <p><a class="back" href="/">&larr; {{ t('cert_cleanup.back_board') if served_over_https else t('cert_cleanup.back_install') }}</a></p>
         <h1>{{ t('cert_cleanup.heading') }}</h1>
         {% if legacy_removed %}
         <p class="lead">

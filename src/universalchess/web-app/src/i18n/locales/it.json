@@ -847,7 +847,7 @@
     "certificate": {
       "title": "Certificato HTTPS",
       "intro": "Ogni telefono o computer considera attendibile questa scacchiera dopo averne installato il certificato.",
-      "installLink": "Installalo su questo dispositivo",
+      "installElsewhere": "Per installarlo su un altro telefono o computer, apri <0>{{address}}</0> su quel dispositivo.",
       "names": "Valido per",
       "fingerprint": "Impronta (SHA-256)",
       "expires": "Scade",

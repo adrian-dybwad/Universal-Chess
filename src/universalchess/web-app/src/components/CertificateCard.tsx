@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button, Card, CardHeader, FormRow, Input } from './ui';
 import { useLoginRetry } from './useLoginRetry';
 import { apiFetch, buildApiUrl, getApiUrl } from '../utils/api';
-import { CERTIFICATE_SETUP_PATH, certificateSetupUrl } from '../utils/certificateSetup';
+import { certificateSetupUrl } from '../utils/certificateSetup';
 
 /** GET /api/tls/certificate. */
 interface CertificateStatus {
@@ -58,6 +58,10 @@ const ERROR_KEY_BY_STATUS: Record<number, string> = {
 /**
  * HTTPS certificate card for the System tab: what the certificate covers, the
  * opt-in router DNS suffix, and reissue.
+ *
+ * The card is read over HTTPS, so this browser already has the certificate;
+ * the install page's plain-HTTP address is named for other phones and
+ * computers rather than linked as an install for this one.
  *
  * Both changes replace the certificate every phone and computer installed, so
  * each is confirmed and authenticated. The board answers only once the new
@@ -167,7 +171,7 @@ export function CertificateCard() {
   const expires = status.not_after
     ? new Date(status.not_after).toLocaleDateString(i18n.language, { dateStyle: 'long' })
     : null;
-  const installUrl = certificateSetupUrl(getApiUrl()) ?? CERTIFICATE_SETUP_PATH;
+  const installUrl = certificateSetupUrl(getApiUrl());
 
   return (
     <>
@@ -175,7 +179,17 @@ export function CertificateCard() {
       <Card className="mb-6">
         <CardHeader title={t('settingsPage.certificate.title')} />
         <p className="text-muted mb-4">
-          {t('settingsPage.certificate.intro')} <a href={installUrl}>{t('settingsPage.certificate.installLink')}</a>
+          {t('settingsPage.certificate.intro')}
+          {installUrl && (
+            <>
+              {' '}
+              <Trans
+                i18nKey="settingsPage.certificate.installElsewhere"
+                values={{ address: installUrl.replace(/\/$/, '') }}
+                components={[<a key="install" href={installUrl} />]}
+              />
+            </>
+          )}
         </p>
 
         <dl className="mb-4">

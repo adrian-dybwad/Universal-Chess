@@ -8,7 +8,7 @@ import { BoardUnreachableCard } from './BoardUnreachableCard';
 
 const HTTPS_BOARD = 'https://dgt.local';
 const HTTP_BOARD = 'http://dgt.local';
-const HTTP_SETUP_PAGE = 'http://dgt.local/ca-install';
+const HTTP_SETUP_PAGE = 'http://dgt.local/';
 
 let apiUrl = HTTPS_BOARD;
 vi.mock('../utils/api', async (importOriginal) => ({

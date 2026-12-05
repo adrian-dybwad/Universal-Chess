@@ -840,7 +840,7 @@
     "certificate": {
       "title": "HTTPS Certificate",
       "intro": "Each phone or computer trusts this board once its certificate is installed.",
-      "installLink": "Install it on this device",
+      "installElsewhere": "To install it on another phone or computer, open <0>{{address}}</0> on it.",
       "names": "Valid for",
       "fingerprint": "Fingerprint (SHA-256)",
       "expires": "Expires",

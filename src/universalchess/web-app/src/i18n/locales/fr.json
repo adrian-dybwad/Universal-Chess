@@ -847,7 +847,7 @@
     "certificate": {
       "title": "Certificat HTTPS",
       "intro": "Chaque téléphone ou ordinateur fait confiance à ce plateau une fois son certificat installé.",
-      "installLink": "L'installer sur cet appareil",
+      "installElsewhere": "Pour l'installer sur un autre téléphone ou ordinateur, ouvrez-y <0>{{address}}</0>.",
       "names": "Valable pour",
       "fingerprint": "Empreinte (SHA-256)",
       "expires": "Expire le",

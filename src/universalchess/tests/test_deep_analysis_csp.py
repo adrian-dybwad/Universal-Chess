@@ -120,13 +120,13 @@ def test_tls_check_connect_origins_without_host_is_empty():
 def test_legacy_probe_origin_is_on_connect_src_for_responses():
     """HTML responses must include the probe origin in connect-src.
 
-    How a regression manifests: the CSP on /ca-install no longer contains
+    How a regression manifests: the CSP on the install page no longer contains
     ``:8443`` for the request Host.
     """
     from universalchess.tests.webapp_fixture import make_test_client
 
     client = make_test_client(webapp)
-    resp = client.get("/ca-install", headers={"Host": "dgtcentaur.local"})
+    resp = client.get("/", headers={"Host": "dgtcentaur.local", "X-Forwarded-Proto": "http"})
     csp = resp.headers.get("Content-Security-Policy") or ""
     # Equality on the token list, not ``"https://…" in …``. CodeQL's
     # py/incomplete-url-substring-sanitization flags the membership form even

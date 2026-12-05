@@ -840,7 +840,7 @@
     "certificate": {
       "title": "HTTPS-Zertifikat",
       "intro": "Jedes Telefon und jeder Computer vertraut diesem Brett, sobald sein Zertifikat installiert ist.",
-      "installLink": "Auf diesem Gerät installieren",
+      "installElsewhere": "Um es auf einem anderen Telefon oder Computer zu installieren, öffnen Sie dort <0>{{address}}</0>.",
       "names": "Gültig für",
       "fingerprint": "Fingerabdruck (SHA-256)",
       "expires": "Läuft ab",

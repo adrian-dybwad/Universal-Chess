@@ -840,7 +840,7 @@
     "certificate": {
       "title": "HTTPS-certificaat",
       "intro": "Elke telefoon of computer vertrouwt dit bord zodra het certificaat is geïnstalleerd.",
-      "installLink": "Installeer het op dit apparaat",
+      "installElsewhere": "Open <0>{{address}}</0> op een andere telefoon of computer om het daar te installeren.",
       "names": "Geldig voor",
       "fingerprint": "Vingerafdruk (SHA-256)",
       "expires": "Verloopt",

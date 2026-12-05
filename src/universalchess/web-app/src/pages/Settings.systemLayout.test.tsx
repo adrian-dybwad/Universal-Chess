@@ -185,7 +185,7 @@ describe('System tab card layout', () => {
     expect(passwordCard.getByRole('link', { name: 'https://localhost' })).toHaveAttribute('href', 'https://localhost');
     expect(passwordCard.getByRole('link', { name: 'the certificate install page' })).toHaveAttribute(
       'href',
-      'http://localhost/ca-install',
+      'http://localhost/',
     );
 
     const gameDbCard = within(screen.getByRole('heading', { name: 'Game Database' }).closest('.card') as HTMLElement);

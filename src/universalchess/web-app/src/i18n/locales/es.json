@@ -847,7 +847,7 @@
     "certificate": {
       "title": "Certificado HTTPS",
       "intro": "Cada teléfono u ordenador confía en este tablero una vez instalado su certificado.",
-      "installLink": "Instalarlo en este dispositivo",
+      "installElsewhere": "Para instalarlo en otro teléfono u ordenador, abre <0>{{address}}</0> en él.",
       "names": "Válido para",
       "fingerprint": "Huella (SHA-256)",
       "expires": "Caduca",

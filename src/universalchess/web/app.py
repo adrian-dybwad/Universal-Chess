@@ -1773,7 +1773,17 @@ def handle_preflight():
 
 @app.route("/", methods=["GET"])
 def index():
-    """Serve the React app. The build is required; there is no legacy fallback."""
+    """Serve the certificate install page over plain HTTP, and the React app otherwise.
+
+    The board's address over plain HTTP is where a device that does not yet
+    trust the board's certificate lands, and the app's bundle is HTTPS-only.
+    nginx forwards ``X-Forwarded-Proto: http`` from its port-80 listener; over
+    HTTPS, or reached directly with no forwarded scheme (development), the root
+    is the app. The install page has no other address. The React build is
+    required; there is no legacy fallback.
+    """
+    if request.headers.get("X-Forwarded-Proto") == "http":
+        return _certificate_install_page()
     react_dir = get_react_app_dir()
     if react_dir:
         return send_file(react_dir / "index.html")
@@ -7811,14 +7821,13 @@ def _board_language() -> str:
     return get_language()
 
 
-@app.route("/ca-install")
-def ca_install_page():
-    """Serve the device-certificate installation page in the board's language.
+def _certificate_install_page() -> str:
+    """Render the device-certificate installation page in the board's language.
 
-    Served over HTTP so clients can bootstrap trust before HTTPS is available.
-    nginx serves it, the removal page, the certificate download, and the
-    legacy status API on the HTTP listener, and redirects every other HTTP
-    path to HTTPS.
+    Served at the board's root over plain HTTP (see :func:`index`) so clients
+    can bootstrap trust before HTTPS is available. nginx serves it, the removal
+    page, the certificate download, and the legacy status API on the HTTP
+    listener, and redirects every other HTTP path to HTTPS.
     """
     from universalchess.web.page_text import page_translator
 

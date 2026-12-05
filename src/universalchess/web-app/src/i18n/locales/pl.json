@@ -854,7 +854,7 @@
     "certificate": {
       "title": "Certyfikat HTTPS",
       "intro": "Każdy telefon lub komputer ufa tej szachownicy po zainstalowaniu jej certyfikatu.",
-      "installLink": "Zainstaluj go na tym urządzeniu",
+      "installElsewhere": "Aby zainstalować go na innym telefonie lub komputerze, otwórz na nim <0>{{address}}</0>.",
       "names": "Ważny dla",
       "fingerprint": "Odcisk (SHA-256)",
       "expires": "Wygasa",

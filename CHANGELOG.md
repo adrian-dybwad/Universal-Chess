@@ -100,15 +100,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   installed it while no client reaches the board by those names. A board
   whose leaf a nightly build issued with `localhost` and `127.0.0.1` reissues
   it once without them, keeping its key, and each device installs the new
-  certificate from `/ca-install`. On upgrade the old CA is deleted after a
-  trust-check probe is recorded; `/ca-install`, `/cert-cleanup`, and a web
+  certificate from the install page, `http://<hostname>.local/`. On upgrade
+  the old CA is deleted after a trust-check probe is recorded; the install
+  page, `/cert-cleanup`, and a web
   banner warn browsers that still trust the retired root and give per-OS
   removal steps. mkcert is no longer a package dependency. The probe key is
   owned by the config user so the web process can listen on `:8443`; a
   root-only key left `probe_listening` false, so trust could never be
   proven. The TLS oneshot also reloads nginx with `--no-block` so
   `Before=nginx` cannot deadlock `ExecStartPost`. Port 80 serves only
-  read-only bootstrap paths (`/ca-install`, `/cert-cleanup`, `/ca.pem`,
+  read-only bootstrap paths (the install page at `/`, `/cert-cleanup`, `/ca.pem`,
   `/api/tls/legacy`, and the install page's logo, `/icons/logo-full.png`).
 
 - **Browsers that trusted only the old root stopped reaching an upgraded
@@ -142,7 +143,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   "Switch back" sat beside the red warning as if it were its answer, and an
   amber "if you installed it" notice, which a login could dismiss for every
   visitor, appeared whenever the probe proved nothing. The app and
-  `/ca-install` now show one banner, chosen from whether this browser trusts
+  the install page now show one banner, chosen from whether this browser trusts
   the old root (`:8443`) and the new certificate (`:8444`), and whether the
   board still serves the old certificate. A browser that trusts neither gets
   "Install the certificate", linking to the board's plain-HTTP install page,
@@ -169,7 +170,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   certificate's name filled in, and the commands and addresses unchanged.
 
 - **The certificate install and removal pages were in English whatever the
-  board language**: `/ca-install`, `/cert-cleanup` and the per-device removal
+  board language**: the install page, `/cert-cleanup` and the per-device removal
   steps had their text written into the templates and the step builder, so a
   board set to German linked from a German banner to English instructions.
   Their headings, explanations, buttons and steps now come from the board's
@@ -243,7 +244,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   second timeout counts as no evidence: a stalled readiness check shows neither
   the install banner nor the switch, and a stalled probe never shows the red
   warning. A prompt failure, which is how a browser refuses an untrusted
-  certificate, still counts as a refusal. `/ca-install` applies the same rules.
+  certificate, still counts as a refusal. The install page applies the same rules.
 
 - **One slow client held up every old-root trust probe**: the `:8443` probe
   listener wrapped its listening socket in TLS, so each handshake ran inside
@@ -277,7 +278,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the board" card after the live connection has been down for 10 seconds, and
   returns to the board when the connection is back. For a board reached over
   HTTPS the card also says the certificate may have changed and links to the
-  board's plain-HTTP `/ca-install` page, which loads for a browser that no
+  board's plain-HTTP install page, which loads for a browser that no
   longer trusts the certificate. Browsers take this on from the first build
   they load after the update; a browser that cannot reach the board keeps the
   stored copy until it can.
@@ -1809,8 +1810,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Changed
 
+- **The certificate install page has one address**: the page answered at
+  `http://<hostname>.local/`, the address the board's Wi-Fi screen shows, and
+  also at `/ca-install` on both ports, which the app's links used, including
+  over HTTPS, where a browser already has the certificate or has clicked past
+  the warning and the page has nothing to install. The app now serves the
+  page at its root when nginx forwards plain HTTP, and the app itself over
+  HTTPS; `/ca-install` is gone, and every link in the app and on the removal
+  page points at the root. The System tab's HTTPS Certificate card, which is
+  only read over HTTPS, no longer offers "Install it on this device"; it
+  names the plain-HTTP address to open on another phone or computer instead,
+  in all nine languages.
+
 - **The certificate install page shows the app's knight logo**: the header
-  of `/ca-install` showed the Unicode knight character, which looked nothing
+  of the install page showed the Unicode knight character, which looked nothing
   like the app. It now shows the navbar's knight image. The page is served
   over plain HTTP for devices that do not yet trust the board, so nginx's
   port-80 listener now serves `/icons/logo-full.png` as well, instead of
@@ -1829,7 +1842,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   updates the button and the banner without a reload; a return during a check
   queues one more, since the running handshake may predate the install. The
   card now says what the certificate is valid for, listing every name it
-  covers (`<hostname>.local`, `<hostname>`, `localhost`, `127.0.0.1`) in place
+  covers (`<hostname>.local`, `<hostname>`) in place
   of "It cannot be used to create certificates for other sites", and what is
   lost without it: the browser's insecure-connection warning, no service
   worker, and no app (PWA) install offer in Chrome and Edge. All nine

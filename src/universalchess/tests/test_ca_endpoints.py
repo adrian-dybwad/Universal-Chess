@@ -1,6 +1,7 @@
 """Tests for TLS trust-anchor download and legacy CA cleanup endpoints.
 
-Guards /ca-install, /ca.pem (leaf download), /cert-cleanup, and /api/tls/legacy.
+Guards the install page (the board's root over plain HTTP), /ca.pem (leaf
+download), /cert-cleanup, and /api/tls/legacy.
 These bootstrap endpoints are served over HTTP so clients can pin the device
 leaf (and remove a retired CA) before HTTPS is available.
 """
@@ -44,6 +45,28 @@ def client():
     return make_test_client(webapp)
 
 
+PLAIN_HTTP = {"X-Forwarded-Proto": "http"}
+REACT_SHELL = "<!doctype html><div id=root></div>"
+
+
+def _install_page(client, host=None):
+    """GET the board's root as nginx forwards it from the plain-HTTP listener."""
+    headers = dict(PLAIN_HTTP)
+    if host:
+        headers["Host"] = host
+    return client.get("/", headers=headers)
+
+
+@pytest.fixture
+def react_build(tmp_path, monkeypatch):
+    """A React build directory holding only the app shell."""
+    build = tmp_path / "react"
+    build.mkdir()
+    (build / "index.html").write_text(REACT_SHELL, encoding="utf-8")
+    monkeypatch.setattr(webapp, "get_react_app_dir", lambda: build)
+    return build
+
+
 def _banner(body: str, variant: str) -> str:
     """The markup of the install page's ``variant`` banner, up to its closing tag."""
     start = body.index(f'<div class="banner" data-variant="{variant}"')
@@ -59,7 +82,7 @@ def leaf_cert_dir(tmp_path):
     ssl_dir.mkdir()
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     now = datetime.datetime.now(datetime.UTC)
-    leaf = issue_self_signed_leaf(key, "dgtcentaur", ("localhost", "127.0.0.1"), now=now)
+    leaf = issue_self_signed_leaf(key, "dgtcentaur", now=now)
     (ssl_dir / "server.pem").write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
     (ssl_dir / "server-key.pem").write_bytes(
         key.private_bytes(
@@ -92,9 +115,40 @@ def legacy_record_dir(leaf_cert_dir):
 class TestCaInstallPage:
     def test_returns_html(self, client):
         """The install page must return HTML so browsers render it."""
-        resp = client.get("/ca-install")
+        resp = _install_page(client)
         assert resp.status_code == 200
         assert b"Install Certificate" in resp.data
+
+    @pytest.mark.usefixtures("react_build")
+    @pytest.mark.parametrize("proto", ["https", None], ids=["https", "direct"])
+    def test_board_root_is_the_app_unless_reached_over_plain_http(self, client, proto):
+        """Over HTTPS, or straight to Flask with no forwarded scheme, the root is the app.
+
+        Why: the install page bootstraps trust, which a browser loading the
+        board over HTTPS already has (or has refused by clicking through), and
+        a development server reached directly has no certificate at all.
+        Failure: the root shows the install page instead of the app shell, and
+        the app is unreachable over HTTPS.
+        """
+        headers = {"X-Forwarded-Proto": proto} if proto else {}
+        resp = client.get("/", headers=headers)
+
+        assert resp.status_code == 200
+        assert resp.data.decode() == REACT_SHELL
+
+    @pytest.mark.usefixtures("react_build")
+    @pytest.mark.parametrize("proto", ["http", "https"])
+    def test_ca_install_path_no_longer_serves_the_install_page(self, client, proto):
+        """/ca-install is not a second address for the install page on either scheme.
+
+        Why: the page answered at both the plain-HTTP root and /ca-install, and
+        over HTTPS too, so the app linked one address while the board showed
+        another. Failure: /ca-install renders the install page instead of
+        falling through to the app shell like any unknown path.
+        """
+        resp = client.get("/ca-install", headers={"X-Forwarded-Proto": proto})
+
+        assert resp.data.decode() == REACT_SHELL
 
     def test_header_shows_the_app_knight_logo(self, client):
         """The header shows the app's knight logo, not the Unicode knight character.
@@ -103,7 +157,7 @@ class TestCaInstallPage:
         the "&#9816;" glyph looked nothing like the app's logo. Failure: the
         image is missing from the header, or the glyph is back.
         """
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
         header = body[body.index('<div class="logo">') : body.index("<h1>")]
 
         assert '<img class="logo-icon" src="/icons/logo-full.png" alt=""' in header
@@ -111,7 +165,7 @@ class TestCaInstallPage:
 
     def test_contains_platform_tabs(self, client):
         """The page must include platform-specific install instructions."""
-        resp = client.get("/ca-install")
+        resp = _install_page(client)
         assert b"platform-ios" in resp.data
         assert b"platform-android" in resp.data
         assert b"platform-mac" in resp.data
@@ -120,7 +174,7 @@ class TestCaInstallPage:
 
     def test_contains_universal_chess_branding(self, client):
         """Page must reference Universal Chess, not another product."""
-        resp = client.get("/ca-install")
+        resp = _install_page(client)
         assert b"Universal Chess" in resp.data
 
     def test_names_every_address_the_certificate_is_valid_for(self, client, monkeypatch):
@@ -140,7 +194,7 @@ class TestCaInstallPage:
             "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test"
         )
 
-        body = " ".join(client.get("/ca-install").data.decode().split())
+        body = " ".join(_install_page(client).data.decode().split())
 
         assert (
             "This certificate is only valid for this board's addresses:"
@@ -155,7 +209,7 @@ class TestCaInstallPage:
         skipping it, so "go anyway" looked free. Failure: the sentence is
         missing or no longer names the service worker and the app install.
         """
-        body = " ".join(client.get("/ca-install").data.decode().split())
+        body = " ".join(_install_page(client).data.decode().split())
 
         assert (
             "Without it, the browser warns that the connection to the board is not secure"
@@ -172,7 +226,7 @@ class TestCaInstallPage:
         claims nothing. Failure: a label is missing or worded differently, or
         the button starts out claiming the certificate is installed.
         """
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
         start = body.index('<a id="go-link"')
         link = " ".join(body[start : body.index("</a>", start)].split())
 
@@ -184,7 +238,7 @@ class TestCaInstallPage:
 
     def test_windows_download_is_crt_not_pem(self, client):
         """Windows Certificate Manager associates .crt/.cer, not .pem."""
-        resp = client.get("/ca-install")
+        resp = _install_page(client)
         html = resp.data.decode()
         start = html.find('id="platform-win"')
         end = html.find('id="platform-linux"')
@@ -259,8 +313,8 @@ class TestCertCleanupAndLegacyApi:
         ("proto", "back_href", "back_text", "offers_install"),
         [
             ("https", "/", "Back to the board", False),
-            ("http", "/ca-install", "Back to install certificate", True),
-            (None, "/ca-install", "Back to install certificate", True),
+            ("http", "/", "Back to install certificate", True),
+            (None, "/", "Back to install certificate", True),
         ],
     )
     def test_cleanup_page_offers_the_install_only_over_http(
@@ -396,7 +450,7 @@ class TestCertCleanupAndLegacyApi:
     def test_install_page_carries_the_four_banner_variants(
         self, client, legacy_record_dir, monkeypatch
     ):
-        """/ca-install renders the same four cases as the app's banner, and only those.
+        """The install page renders the same four cases as the app's banner, and only those.
 
         Why: the page is the plain-HTTP landing page and kept its own copy of
         the earlier two-banner logic, so it disagreed with the app. Failure: a
@@ -404,7 +458,7 @@ class TestCertCleanupAndLegacyApi:
         "remove after the switch" warning) is back.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
 
         variants = set(re.findall(r'<div class="banner" data-variant="([a-z-]+)"', body))
         assert variants == {"install", "migrate", "ready-to-switch", "remove-old"}
@@ -422,7 +476,7 @@ class TestCertCleanupAndLegacyApi:
         the deletion is gone, or the link does not go to /cert-cleanup.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
         warning = " ".join(_banner(body, "remove-old").split())
 
         assert "Remove an old certificate from this device." in warning
@@ -446,7 +500,7 @@ class TestCertCleanupAndLegacyApi:
         to all browsers, or the switch is not pointed to.
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
         ready = " ".join(_banner(body, "ready-to-switch").split())
 
         assert "This browser trusts the new certificate." in ready
@@ -465,7 +519,7 @@ class TestCertCleanupAndLegacyApi:
         monkeypatch.setattr(
             "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test"
         )
-        body = client.get("/ca-install", headers={"Host": "dgt-test.local"}).data.decode()
+        body = _install_page(client, host="dgt-test.local").data.decode()
 
         assert "data-has-removed" not in body
         assert 'data-ready-url="https://dgt-test.local:8444/tls-ready"' in body
@@ -634,7 +688,7 @@ class TestLegacyChangeRequests:
         certificate it already trusts. Regression: either origin missing from
         connect-src.
         """
-        resp = client.get("/ca-install", headers={"Host": BOARD_HOST})
+        resp = _install_page(client, host=BOARD_HOST)
         csp = resp.headers["Content-Security-Policy"]
         connect_src = next(d for d in csp.split("; ") if d.startswith("connect-src"))
 
@@ -691,7 +745,7 @@ class TestLegacyChangeRequests:
 
     @pytest.mark.parametrize("switched", [False, True], ids=["bridge", "switched"])
     def test_install_page_carries_both_check_urls(self, client, bridged_board, switched):
-        """/ca-install has the probe and readiness URLs and the bridge state, before and after the switch.
+        """The install page has the probe and readiness URLs and the bridge state, before and after the switch.
 
         Why: the script needs all three to pick a case, and after the switch it
         still has to tell "old root only" (migrate) from "both" (remove the
@@ -705,7 +759,7 @@ class TestLegacyChangeRequests:
             tls.request_tls_change(bridged_board, tls.TlsChange.END_BRIDGE)
             tls.ensure_certificates(bridged_board)
 
-        body = client.get("/ca-install", headers={"Host": BOARD_HOST}).data.decode()
+        body = _install_page(client, host=BOARD_HOST).data.decode()
 
         assert f'data-bridge-active="{"false" if switched else "true"}"' in body
         assert f'data-ready-url="https://{BOARD_HOST}:8444/tls-ready"' in body
@@ -948,7 +1002,7 @@ class TestNginxHttpBootstrap:
 
     @pytest.mark.parametrize(
         "path",
-        ["/ca-install", "/cert-cleanup", "/ca.pem", "/api/tls/legacy", "/icons/logo-full.png"],
+        ["/", "/cert-cleanup", "/ca.pem", "/api/tls/legacy", "/icons/logo-full.png"],
     )
     def test_bootstrap_path_is_proxied_over_http(self, path):
         """Each read-only bootstrap path must be served on port 80.
@@ -964,6 +1018,23 @@ class TestNginxHttpBootstrap:
         catch-all 301.
         """
         assert f"location = {path} {{" in _http_server_block()
+
+    def test_http_root_reaches_the_app_root_and_ca_install_is_gone(self):
+        """The plain-HTTP root is proxied to the app's own root, and /ca-install exists nowhere.
+
+        Why: the app serves the install page at ``/`` when nginx forwards the
+        plain-HTTP scheme, so the install page has a single address. nginx
+        rewriting the root to ``/ca-install`` (or keeping a location for it)
+        brings back the second address. Failure: the root's proxy_pass carries
+        a path, or ``/ca-install`` appears anywhere in the site config.
+        """
+        block = _http_server_block()
+        root = block[block.index("location = / {") :]
+        root = root[: root.index("}")]
+
+        assert "proxy_pass http://127.0.0.1:5000;" in root
+        assert "proxy_set_header X-Forwarded-Proto $scheme;" in root
+        assert "/ca-install" not in NGINX_SITE.read_text()
 
     @pytest.mark.parametrize("path", [*LEGACY_CHANGE_PATHS, *CERTIFICATE_PATHS])
     def test_change_endpoints_are_not_served_over_http(self, path):
@@ -1049,7 +1120,7 @@ def _record_named(config_dir: Path, common_name: str) -> None:
 
 class TestCertificatePagesInTheBoardLanguage:
     def test_install_page_is_in_the_board_language(self, client, legacy_record_dir, monkeypatch):
-        """/ca-install is written in the language the board is set to.
+        """The install page is written in the language the board is set to.
 
         Why: both certificate pages were English on a board set to another
         language, beside an app in that language. Failure: the page keeps an
@@ -1057,7 +1128,7 @@ class TestCertificatePagesInTheBoardLanguage:
         """
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         _set_board_language(monkeypatch, "de")
-        body = client.get("/ca-install").data.decode()
+        body = _install_page(client).data.decode()
         flat = " ".join(body.split())
 
         assert '<html lang="de">' in body
@@ -1120,7 +1191,7 @@ class TestCertificatePagesInTheBoardLanguage:
         )
 
     @pytest.mark.parametrize("language", ["en", "de"])
-    @pytest.mark.parametrize("path", ["/ca-install", "/cert-cleanup"])
+    @pytest.mark.parametrize("path", ["/", "/cert-cleanup"])
     def test_pages_escape_the_recorded_certificate_name(
         self, client, legacy_record_dir, monkeypatch, language, path
     ):
@@ -1134,7 +1205,7 @@ class TestCertificatePagesInTheBoardLanguage:
         monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(legacy_record_dir))
         _record_named(legacy_record_dir, '<img src=x onerror="alert(1)">')
         _set_board_language(monkeypatch, language)
-        body = client.get(path).data.decode()
+        body = client.get(path, headers=PLAIN_HTTP).data.decode()
 
         assert "<img src=x" not in body
         assert "&lt;img src=x onerror=" in body

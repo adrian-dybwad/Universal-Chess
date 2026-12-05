@@ -17,7 +17,8 @@ import { clearCredentials, storeCredentials } from '../utils/api';
  */
 
 const BOARD_API_URL = 'https://dgtcentaur.local';
-const INSTALL_URL = 'http://dgtcentaur.local/ca-install';
+const INSTALL_ADDRESS = 'http://dgtcentaur.local';
+const INSTALL_URL = `${INSTALL_ADDRESS}/`;
 const FINGERPRINT = 'AB:CD:EF';
 const STORED_CREDENTIALS = 'dGVzdGVyOnNlY3JldA==';
 
@@ -127,6 +128,34 @@ describe('CertificateCard readout', () => {
     expect(screen.getByText('dgtcentaur.local, dgtcentaur')).toBeInTheDocument();
     expect(screen.getByText(FINGERPRINT)).toBeInTheDocument();
     expect(screen.getByText(/2029/)).toBeInTheDocument();
+  });
+
+  it('names the plain-HTTP address other devices open to install the certificate', async () => {
+    // Settings is read over HTTPS, so this browser already has the
+    // certificate; "Install it on this device" pointed it at the install page
+    // it does not need, at an address that differs from the HTTPS root it is
+    // on. A regression brings back the this-device link, or drops the address
+    // another phone or computer has to open.
+    await renderLoaded();
+
+    const link = screen.getByRole('link', { name: INSTALL_ADDRESS });
+    expect(link).toHaveAttribute('href', INSTALL_URL);
+    expect(link.closest('p')).toHaveTextContent(
+      `To install it on another phone or computer, open ${INSTALL_ADDRESS} on it.`,
+    );
+    expect(screen.queryByText(/on this device/i)).not.toBeInTheDocument();
+  });
+
+  it('names no install address on a board reached over plain HTTP', async () => {
+    // Without HTTPS there is no certificate to install and no install page to
+    // name; the address would send another device to the app instead. A
+    // regression shows a link to the board's root as if it were the install
+    // page.
+    apiUrl = 'http://dgtcentaur.local';
+    await renderLoaded();
+
+    expect(screen.queryByText(/another phone or computer/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it.each([

@@ -2,19 +2,18 @@
  * Where a browser that cannot reach the board over HTTPS can set up its certificate.
  *
  * A browser that no longer trusts the board's certificate fails every HTTPS
- * request to it, so the setup page must be reached over plain HTTP. nginx serves
- * the setup page on port 80 without redirecting to HTTPS.
+ * request to it, so the setup page must be reached over plain HTTP. The setup
+ * page is the board's root on port 80, which nginx serves without redirecting
+ * to HTTPS; it has no other address.
  */
-
-export const CERTIFICATE_SETUP_PATH = '/ca-install';
 
 /**
  * The board's plain-HTTP setup page for an HTTPS API URL, or null.
  *
  * Null for an http board (no certificate is involved, so the hint would
  * misdirect) and for anything that does not parse as an https URL. The port
- * is dropped because the setup page is served on the default HTTP port, not on
- * the HTTPS one.
+ * and path are dropped because the setup page is the root of the default HTTP
+ * port, not of the HTTPS one.
  */
 export function certificateSetupUrl(apiUrl: string): string | null {
   let parsed: URL;
@@ -24,5 +23,5 @@ export function certificateSetupUrl(apiUrl: string): string | null {
     return null;
   }
   if (parsed.protocol !== 'https:') return null;
-  return `http://${parsed.hostname}${CERTIFICATE_SETUP_PATH}`;
+  return `http://${parsed.hostname}/`;
 }

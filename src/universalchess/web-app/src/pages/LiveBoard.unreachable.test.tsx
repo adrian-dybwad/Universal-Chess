@@ -92,7 +92,7 @@ describe('LiveBoard when the board cannot be reached', () => {
       expect(screen.queryByTestId('board')).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /set up the certificate/i })).toHaveAttribute(
         'href',
-        'http://dgt.local/ca-install',
+        'http://dgt.local/',
       );
     },
   );

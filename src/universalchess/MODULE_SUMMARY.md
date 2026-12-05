@@ -635,7 +635,7 @@ Web interface for configuration and game viewing.
 - Serves the React single-page app (index, assets, icons, manifest, service worker)
 - JSON API (`/api/*`) for settings, engines, games, and system control
 - Server-sent events (`/events`) and media endpoints (`/screen.jpg`, `/video`, `/logo`)
-- TLS leaf install / legacy CA cleanup (`/ca-install`, `/ca.pem`, `/cert-cleanup`) and WebDAV access
+- TLS leaf install (the root over plain HTTP, `/ca.pem`), legacy CA cleanup (`/cert-cleanup`), and WebDAV access
 
 The legacy server-rendered Jinja UI (configure/index/PGN/analysis pages, the
 Rodent IV tuner, and the `centaurflask.py`/`chessboard.py` helpers) was removed
