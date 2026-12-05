@@ -3688,6 +3688,9 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     one-line warning naming the error but not where it was raised. It is
     logged with its traceback; the icon stays hidden, and the screen is still
     drawn, because the status bar is rebuilt on every screen change.
+  - A refresh the status bar's time-of-day clock failed to request was one
+    error line from its update thread. It is logged with its traceback, and
+    the clock still asks again at the next minute.
   - A panel that failed to sleep at shutdown was one error line, and a panel
     that failed to settle before the handoff was a debug line. Both are logged
     with their traceback, and the handoff still frees the panel's SPI and GPIO

@@ -73,25 +73,17 @@ class ClockWidget(Widget):
     def _update_loop(self) -> None:
         """Background loop that checks time every 0.1 seconds and triggers updates."""
         while self._running:
-            try:
-                now = datetime.now()
-                current_time_str = now.strftime(self.format)
-
-                # Check if time has changed
-                if current_time_str != self._last_rendered_time:
-                    self._last_rendered_time = current_time_str
+            current_time_str = datetime.now().strftime(self.format)
+            if current_time_str != self._last_rendered_time:
+                self._last_rendered_time = current_time_str
+                try:
                     self.invalidate_and_update()
+                except Exception:
+                    # Thread boundary: a failed refresh must not stop the clock.
+                    log.exception("Clock widget refresh failed")
 
-                # Sleep for 0.1 seconds using interruptible wait
-                # This allows the thread to stop quickly when requested
-                if not self._stop_event.wait(timeout=0.1):
-                    # Timeout occurred (normal case), clear the event for next iteration
-                    self._stop_event.clear()
-            except Exception as e:
-                log.error(f"Error in clock update loop: {e}")
-                # On error, also use interruptible sleep
-                if not self._stop_event.wait(timeout=0.1):
-                    self._stop_event.clear()
+            # Interruptible, so stop() ends the thread without waiting out the tick.
+            self._stop_event.wait(timeout=0.1)
 
     def _load_font(self):
         """Resolve the clock font via the app-wide ResourceLoader.

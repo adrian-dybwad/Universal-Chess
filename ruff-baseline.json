@@ -74,7 +74,7 @@
   "src/universalchess/epaper/chess_board.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "D102": 2, "D401": 2, "E501": 3, "EM102": 1, "FBT001": 4, "G004": 8, "PLC0415": 1, "PLR0913": 6, "PLR2004": 8, "PLW0603": 1, "TRY003": 1},
   "src/universalchess/epaper/chess_clock.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "ARG002": 4, "D401": 6, "FBT001": 7, "FBT002": 5, "G004": 1, "PLR0913": 2, "PLR0915": 1, "PLR2004": 2, "SIM102": 1, "SIM108": 1},
   "src/universalchess/epaper/chromecast_status.py": {"ANN001": 1, "ANN204": 1, "D107": 1, "D401": 1, "FBT001": 1, "FBT002": 1},
-  "src/universalchess/epaper/clock.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "BLE001": 1, "D107": 1, "DTZ005": 2, "FBT001": 1, "FBT002": 1, "G004": 1, "PLR0913": 1, "TRY400": 1},
+  "src/universalchess/epaper/clock.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "D107": 1, "DTZ005": 2, "FBT001": 1, "FBT002": 1, "PLR0913": 1},
   "src/universalchess/epaper/clock_digits.py": {"D401": 1, "EM102": 4, "PLC0415": 1, "PLR0913": 1, "PLW0603": 2, "RUF002": 5, "TRY003": 4},
   "src/universalchess/epaper/coach_text.py": {"TC003": 1},
   "src/universalchess/epaper/framework/__init__.py": {"ANN401": 1, "EM102": 1, "TRY003": 1},
