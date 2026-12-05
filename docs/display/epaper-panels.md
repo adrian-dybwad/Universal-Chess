@@ -36,7 +36,7 @@ only the **active** controller's profiles.
 
 - **Primary driver — UC8151D:** `epaper/framework/waveshare/epd2in9d.py`.
   Used for the V2 panel. BUSY is active-LOW (idle = LOW). A bounded wait raises
-  `EPDTimeoutError` after `BUSY_TIMEOUT_SECONDS = 5.0`; `init()` converts that to
+  `EPDTimeoutError` after `BUSY_TIMEOUT_SECONDS = 10.0`; `init()` converts that to
   a `-1` result so the board disables the display rather than hanging.
   Consumes a UC8151D `WaveformProfile`, with
   `apply_profile()` for live re-selection. **Full refresh is OTP for every

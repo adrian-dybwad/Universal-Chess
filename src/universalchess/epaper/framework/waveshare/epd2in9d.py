@@ -298,7 +298,7 @@ UC8151D_BWR_RED_INVERTED = False
 # startup (the "startup LED circles never stop" symptom). On timeout ReadBusy()
 # raises EPDTimeoutError, which init() converts into a -1 result so the caller
 # disables the display instead of hanging.
-BUSY_TIMEOUT_SECONDS = 5.0
+BUSY_TIMEOUT_SECONDS = 10.0
 
 # How long a probe will wait to see BUSY leave idle after a command that must
 # make a fitted panel busy (POWER ON 0x04, SSD1680 SWRESET 0x12). An empty

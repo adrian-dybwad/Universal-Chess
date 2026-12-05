@@ -15,6 +15,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Fixed
 
+- **A five-second BUSY wait aborted a healthy e-paper refresh**: the shared
+  `BUSY_TIMEOUT_SECONDS` ceiling (UC8151D and the SSD1680 init path that
+  reuses it) cut off full and partial refreshes that were still driving the
+  panel, so the scheduler logged "BUSY not released within 5.0s" and left a
+  white screen. Guillaume measured cold and outdoor V2 refreshes past five
+  seconds ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
+  The ceiling is now ten seconds; full-refresh waits stay on the separate
+  thirty-second ceiling.
+
 - **`minimatch` 10.x in the web-app lockfile was flagged for a DoS via
   globparts amplification**: `@typescript-eslint/typescript-estree` pulled
   `minimatch` 10.2.5 (`CVE-2026-118764` / Dependabot alert 86).

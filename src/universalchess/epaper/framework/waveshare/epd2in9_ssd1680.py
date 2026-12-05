@@ -95,9 +95,10 @@ SSD1680_BWR_COLOR_ACTIVATION = 0xF7
 
 # Deadline for a post-activation BUSY wait (after 0x20 master activation). The
 # panel's spec full-refresh time is 14s (10s fast), so the short init-handshake
-# timeout (BUSY_TIMEOUT_SECONDS, 5s) must NOT gate a real refresh -- doing so
+# timeout (BUSY_TIMEOUT_SECONDS, 10s) must NOT gate a real refresh -- doing so
 # aborts a healthy full refresh mid-cycle and blanks the panel (observed: Clear()'s
-# 0xF7 activation timed out at 5s, so the content draw after it never ran). 30s
+# 0xF7 activation timed out at 5s under the old ceiling, so the content draw after
+# it never ran). 30s
 # covers a cold/low-temperature full refresh with margin while still bounding a
 # genuinely hung panel.
 REFRESH_TIMEOUT_SECONDS = 30.0
