@@ -2547,6 +2547,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   disabled: neither of those says the radio is switched off, and whether the
   board has a radio is answered separately by the wireless-capability probe.
 
+- **A switched-off Bluetooth radio was shown as disconnected on Orange Pi**:
+  the status bar's Bluetooth check ran its own `rfkill` from the PATH, which
+  on Armbian does not include `/sbin`, and called the radio enabled whenever
+  that failed. It now uses the same check as Wi-Fi: `rfkill` is found in sbin,
+  sysfs answers when `rfkill` cannot, and the result follows the rules above
+  for both block kinds and for a block state that cannot be determined.
+  - A defect in a battery, Wi-Fi or Bluetooth poll was one debug line, so the
+    battery level or a radio indicator froze with nothing in the board's log.
+    It is logged with its traceback, and polling continues.
+  - A check of the dhcpcd notification file every 10 seconds, whose result
+    nothing used, was removed.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

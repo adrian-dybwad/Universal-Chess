@@ -12,7 +12,6 @@ and the 10-second network loop is not started at all, so a single ARMv6 core is
 not woken to run four subprocesses against missing hardware.
 """
 
-import os
 import subprocess  # nosec B404 - subprocess is only ever invoked with fixed argv lists, never shell=True
 import threading
 from typing import NamedTuple
@@ -95,10 +94,6 @@ class SystemPollingService:
         self._battery_thread: threading.Thread | None = None
         self._network_thread: threading.Thread | None = None
 
-        # WiFi hook notification file (dhcpcd writes here on state change)
-        self._hook_notification_file = "/var/run/dgtcm-wifi-hook-notify"
-        self._last_hook_mtime = 0.0
-
         # Last raw battery payload logged, so the packet is recorded on change
         # only (not every 5s poll). None until the first successful read.
         self._last_battery_raw: bytes | None = None
@@ -161,8 +156,9 @@ class SystemPollingService:
         while self._running and not self._stop_event.is_set():
             try:
                 self._poll_battery()
-            except Exception as e:
-                log.debug(f"[SystemPollingService] Error polling battery: {e}")
+            except Exception:
+                # Thread boundary: a defect in one poll must not end battery polling.
+                log.exception("[SystemPollingService] Battery poll failed")
 
             # Interruptible sleep
             for _ in range(BATTERY_POLL_INTERVAL * 10):
@@ -171,41 +167,41 @@ class SystemPollingService:
                 self._stop_event.wait(timeout=0.1)
 
     def _poll_battery(self) -> None:
-        """Poll battery status from board controller."""
-        try:
-            from universalchess.board import board
-            from universalchess.board.sync_centaur import command
+        """Poll battery status from board controller.
 
-            if board.controller is None:
-                return
+        A silent board or a failed port comes back from request_response as
+        None and leaves the last reading in place.
+        """
+        from universalchess.board import board
+        from universalchess.board.sync_centaur import command
 
-            resp = board.controller.request_response(command.DGT_SEND_BATTERY_INFO)
-            reading = decode_battery_packet(resp)
-            if reading is None:
-                return
+        if board.controller is None:
+            return
 
-            # Record the raw battery packet whenever it changes.
-            # decode_battery_packet treats only states 1 and 2 as "plugged in"; capturing
-            # charger_state here confirms what the controller actually reports at
-            # full charge (a suspected charge-complete state that is misread as
-            # unplugged, which lets the inactivity auto-shutdown fire on mains
-            # power). Logged on change only to stay readable in the persistent,
-            # rotated log rather than emitting a line every 5s poll.
-            if bytes(resp) != self._last_battery_raw:
-                self._last_battery_raw = bytes(resp)
-                log.info(
-                    "[SystemPollingService] Battery packet=%s level=%d "
-                    "charger_state=%d charger_connected=%s",
-                    " ".join(f"{b:02x}" for b in resp),
-                    reading.level,
-                    reading.charger_state,
-                    reading.charger_connected,
-                )
+        resp = board.controller.request_response(command.DGT_SEND_BATTERY_INFO)
+        reading = decode_battery_packet(resp)
+        if reading is None:
+            return
 
-            self._state.set_battery(reading.level, reading.charger_connected)
+        # Record the raw battery packet whenever it changes.
+        # decode_battery_packet treats only states 1 and 2 as "plugged in"; capturing
+        # charger_state here confirms what the controller actually reports at
+        # full charge (a suspected charge-complete state that is misread as
+        # unplugged, which lets the inactivity auto-shutdown fire on mains
+        # power). Logged on change only to stay readable in the persistent,
+        # rotated log rather than emitting a line every 5s poll.
+        if bytes(resp) != self._last_battery_raw:
+            self._last_battery_raw = bytes(resp)
+            log.info(
+                "[SystemPollingService] Battery packet=%s level=%d "
+                "charger_state=%d charger_connected=%s",
+                " ".join(f"{b:02x}" for b in resp),
+                reading.level,
+                reading.charger_state,
+                reading.charger_connected,
+            )
 
-        except Exception as e:
-            log.debug(f"[SystemPollingService] Error fetching battery: {e}")
+        self._state.set_battery(reading.level, reading.charger_connected)
 
     # -------------------------------------------------------------------------
     # Network polling (WiFi + Bluetooth)
@@ -215,34 +211,17 @@ class SystemPollingService:
         """Background thread that polls WiFi and Bluetooth every 10 seconds."""
         while self._running and not self._stop_event.is_set():
             try:
-                # Check for dhcpcd hook notification (immediate WiFi update)
-                self._check_wifi_hook()
-
-                # Poll WiFi
                 self._poll_wifi()
-
-                # Poll Bluetooth
                 self._poll_bluetooth()
-
-            except Exception as e:
-                log.debug(f"[SystemPollingService] Error in network poll: {e}")
+            except Exception:
+                # Thread boundary: a defect in one poll must not end network polling.
+                log.exception("[SystemPollingService] Network poll failed")
 
             # Interruptible sleep
             for _ in range(NETWORK_POLL_INTERVAL):
                 if self._stop_event.is_set():
                     return
                 self._stop_event.wait(timeout=1.0)
-
-    def _check_wifi_hook(self) -> None:
-        """Check for dhcpcd hook notification file changes."""
-        if os.path.exists(self._hook_notification_file):
-            try:
-                current_mtime = os.path.getmtime(self._hook_notification_file)
-                if current_mtime > self._last_hook_mtime:
-                    self._last_hook_mtime = current_mtime
-                    log.debug("[SystemPollingService] dhcpcd hook notification detected")
-            except Exception:  # noqa: S110  # nosec B110 - best-effort hook check; failure is non-fatal and intentionally ignored
-                pass
 
     def _publish_absent_radios(self) -> None:
         """Report every radio this board lacks, so its indicator hides."""
@@ -327,19 +306,7 @@ class SystemPollingService:
 
     def _is_bluetooth_enabled(self) -> bool:
         """Check if Bluetooth is enabled (not blocked by rfkill)."""
-        try:
-            result = subprocess.run(  # nosec B603 B607 - argv list (no shell); fixed system utility
-                ["rfkill", "list", "bluetooth"],  # noqa: S607 - argv list (no shell); fixed system utility
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-            if result.returncode == 0:
-                return "blocked: yes" not in result.stdout.lower()
-        except Exception as e:
-            log.debug(f"[SystemPollingService] Error checking Bluetooth enabled: {e}")
-        return True  # Assume enabled if check fails
+        return wifi_radio.bluetooth_enabled()
 
     def _get_bluetooth_connection(self) -> tuple:
         """Get Bluetooth connection status.
@@ -364,8 +331,8 @@ class SystemPollingService:
                     if len(parts) >= 3:
                         return (True, parts[2])
                     return (True, None)
-        except Exception as e:
-            log.debug(f"[SystemPollingService] Error getting Bluetooth connection: {e}")
+        except (OSError, subprocess.SubprocessError) as e:
+            log.debug("[SystemPollingService] bluetoothctl did not answer: %s", e)
         return (False, None)
 
 

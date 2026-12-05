@@ -12,6 +12,9 @@ connected board as disconnected if these helpers only spoke nl80211. Every
 probe here therefore prefers ``iw`` and falls back to wireless-tools, and each
 fallback is free on a board that lacks the tool -- :func:`find_tool` returns
 None and nothing is spawned.
+
+The rfkill check that decides whether a radio is switched off is shared by the
+Wi-Fi and Bluetooth radios.
 """
 
 import logging
@@ -158,11 +161,25 @@ def wifi_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
     all is a separate question, answered by
     :mod:`universalchess.board.wireless_capability`.
     """
+    return _radio_enabled("wifi", "wlan", sysfs_rfkill)
+
+
+def bluetooth_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
+    """Whether the Bluetooth radio is unblocked, by the same rules as :func:`wifi_enabled`."""
+    return _radio_enabled("bluetooth", "bluetooth", sysfs_rfkill)
+
+
+def _radio_enabled(rfkill_type: str, sysfs_type: str, sysfs_rfkill: str) -> bool:
+    """Whether the radio is unblocked, from ``rfkill list`` or else from sysfs.
+
+    ``rfkill_type`` is the name ``rfkill list`` takes and ``sysfs_type`` the
+    value of the radio's ``type`` file, which differ for Wi-Fi.
+    """
     rfkill = find_tool("rfkill")
     if rfkill:
         try:
             result = subprocess.run(  # noqa: S603  # nosec B603
-                [rfkill, "list", "wifi"],
+                [rfkill, "list", rfkill_type],
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -175,7 +192,7 @@ def wifi_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
             # rfkill is on disk but would not run. The sysfs view below answers
             # the same question from the same kernel data, so this falls through
             # rather than failing.
-            _log.debug("rfkill list failed (%s); reading sysfs instead", exc)
+            _log.debug("rfkill list %s failed (%s); reading sysfs instead", rfkill_type, exc)
     root = Path(sysfs_rfkill)
     try:
         entries = sorted(root.iterdir())
@@ -187,7 +204,7 @@ def wifi_enabled(*, sysfs_rfkill: str = "/sys/class/rfkill") -> bool:
         if not type_file.is_file() or not soft_file.is_file():
             continue
         try:
-            if type_file.read_text().strip() != "wlan":
+            if type_file.read_text().strip() != sysfs_type:
                 continue
             if soft_file.read_text().strip() != "0":
                 return False

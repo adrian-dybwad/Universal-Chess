@@ -235,6 +235,44 @@ def test_wifi_enabled_uses_rfkill_hard_block_line():
         assert wifi_radio.wifi_enabled() is False
 
 
+BLUETOOTH_SYSFS_CASES = [
+    pytest.param([("rfkill0", "bluetooth", 1, 0)], False, id="soft-blocked"),
+    pytest.param([("rfkill0", "bluetooth", 0, 1)], False, id="hard-blocked"),
+    pytest.param([("rfkill0", "bluetooth", 0, 0)], True, id="unblocked"),
+    pytest.param(
+        [("rfkill0", "wlan", 1, 0), ("rfkill1", "bluetooth", 0, 0)], True, id="only-wlan-blocked"
+    ),
+    pytest.param([("rfkill0", "wlan", 0, 0)], True, id="no-bluetooth-entry"),
+    pytest.param([], True, id="no-entries"),
+]
+
+
+@pytest.mark.parametrize(("entries", "expected"), BLUETOOTH_SYSFS_CASES)
+def test_bluetooth_enabled_reads_the_bluetooth_rfkill_entry(tmp_path, entries, expected):
+    # Why: the status bar's Bluetooth check ran a bare `rfkill`, which is not
+    # on the service's PATH on Armbian, and then assumed enabled; it had no
+    # sysfs fallback. It now shares wifi_enabled's rules for the bluetooth
+    # entry. Manifests as a blocked radio shown as enabled, a Wi-Fi block
+    # deciding Bluetooth, or an undetermined radio shown as disabled.
+    for name, kind, soft, hard in entries:
+        _rfkill_entry(tmp_path, name, kind, soft=soft, hard=hard)
+    with patch.object(wifi_radio, "find_tool", return_value=None):
+        assert wifi_radio.bluetooth_enabled(sysfs_rfkill=str(tmp_path)) is expected
+
+
+def test_bluetooth_enabled_runs_rfkill_from_sbin_and_reads_the_hard_block():
+    # Why: rfkill sits in /usr/sbin on Armbian, outside the service's PATH, so
+    # it must be found by find_tool, and the hard-block line counts as for
+    # Wi-Fi. Manifests as rfkill not spawned by its found path, or a
+    # hard-blocked radio reported enabled.
+    output = "1: hci0: Bluetooth\n\tSoft blocked: no\n\tHard blocked: yes\n"
+    with _tools(rfkill=output) as run:
+        assert wifi_radio.bluetooth_enabled() is False
+    assert [call.args[0] for call in run.call_args_list] == [
+        ["/usr/sbin/rfkill", "list", "bluetooth"]
+    ]
+
+
 @pytest.fixture
 def system_state():
     """The process-wide SystemState, reset around the test.
