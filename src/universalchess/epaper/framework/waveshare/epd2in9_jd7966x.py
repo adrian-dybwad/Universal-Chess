@@ -181,8 +181,7 @@ class EPD(SpiPanel):
 
     def init(self):
         """Run the manufacturer init. Returns 0, or -1 on a BUSY timeout."""
-        self.busy_timeout_occurred = False
-        self.init_error = None
+        self._begin_init()
         if epdconfig.module_init() != 0:
             return -1
         try:
@@ -190,10 +189,7 @@ class EPD(SpiPanel):
             self._power_on = False
             self._load_registers(require_activity=not self._busy_activity_confirmed)
         except EPDTimeoutError as exc:
-            self.busy_timeout_occurred = True
-            self.init_error = str(exc)
-            log.error("[EPD %s] init aborted: %s", self.name, exc)
-            return -1
+            return self._abort_init(f"[EPD {self.name}]", exc)
         self._busy_activity_confirmed = True
         log.info("[EPD %s] init ok (%s)", self.name, self.spec.key)
         return 0

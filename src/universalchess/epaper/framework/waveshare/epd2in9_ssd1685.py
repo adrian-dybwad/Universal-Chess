@@ -125,8 +125,7 @@ class EPD(SpiPanel):
 
     def init(self):
         """Initialize the panel. Returns 0, or -1 on a BUSY timeout."""
-        self.busy_timeout_occurred = False
-        self.init_error = None
+        self._begin_init()
         if epdconfig.module_init() != 0:
             return -1
         try:
@@ -135,10 +134,7 @@ class EPD(SpiPanel):
             self.ReadBusy(require_activity=not self._busy_activity_confirmed)
             self.commands(init_pairs())
         except EPDTimeoutError as exc:
-            self.busy_timeout_occurred = True
-            self.init_error = str(exc)
-            log.error("[EPD SSD1685] init aborted: %s", exc)
-            return -1
+            return self._abort_init("[EPD SSD1685]", exc)
         self._busy_activity_confirmed = True
         log.info("[EPD SSD1685] init ok (GDEY029T71H)")
         return 0

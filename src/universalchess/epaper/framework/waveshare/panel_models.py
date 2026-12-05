@@ -19,10 +19,13 @@ waveform instead; gray pixels are left undriven. A change to a gray level
 runs the 4-gray waveform again.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Optional
 
 from . import waveform_profiles as wp
+
+log = logging.getLogger(__name__)
 
 # Stored in [display] panel. ``auto`` is the absent-key default.
 PANEL_AUTO = "auto"
@@ -325,6 +328,31 @@ class PanelDriver:
     gray_levels: int = 1
     partial_only_supported: bool = False
     partial_only: bool = False
+    # True when the last init() failed on a BUSY timeout (the inverted-polarity
+    # V1 panel signature), so the startup selector can tell that case -- which
+    # warrants the SSD1680 fallback -- from other init failures, and the
+    # cross-process display-status record can report it.
+    busy_timeout_occurred: bool = False
+    # Message from the last failed init(), for the display manager to surface.
+    init_error: str | None = None
+
+    def _begin_init(self) -> None:
+        """Clear the previous init's outcome before a new attempt."""
+        self.busy_timeout_occurred = False
+        self.init_error = None
+
+    def _abort_init(self, log_prefix: str, timeout: Exception) -> int:
+        """Record a BUSY timeout during init and return init()'s failure result, -1.
+
+        The panel never signaled: an empty connector, a loose ribbon or glass
+        the driver does not speak. That is a hardware condition, so it is a
+        warning without a traceback; the display manager turns the -1 into the
+        error boot reports and disables the display rather than hanging.
+        """
+        self.busy_timeout_occurred = True
+        self.init_error = str(timeout)
+        log.warning("%s init aborted: %s", log_prefix, timeout)
+        return -1
 
     def _adopt_panel(self, panel: PanelModel | None, partial_only: bool = False) -> None:
         """Record ``panel`` (Automatic when None) and the Partial refresh only switch.

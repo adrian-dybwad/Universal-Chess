@@ -158,13 +158,9 @@ class EPD(PanelDriver):
         # B/W refresh leaves the red layer defined. Polarity to the panel is
         # applied at send time via _red_for_panel.
         self.red_buffer = self._red_blank()
-        # True when the most recent init() failed specifically on a BUSY timeout.
-        # main reads this to populate the cross-process display-status record.
-        self.busy_timeout_occurred = False
         # True after a successful init() that observed BUSY leave idle. Later
         # inits on this instance skip the activity check (see UC8151D).
         self._busy_activity_confirmed = False
-        self.init_error = None
 
     def _red_blank(self) -> list:
         """The 'no red' red-channel buffer in getbuffer_red mask space."""
@@ -407,8 +403,7 @@ class EPD(PanelDriver):
         not share one protocol, so SSD1680 (Waveshare), IL3820 and DEPG0290BS
         each get their own faithful sequence.
         """
-        self.busy_timeout_occurred = False
-        self.init_error = None
+        self._begin_init()
         if epdconfig.module_init() != 0:
             return -1
         try:
@@ -426,10 +421,7 @@ class EPD(PanelDriver):
             # panel, or BUSY never left idle (no panel). Report -1 so
             # Manager.initialize() disables the display rather than hanging;
             # main records the timeout for the status card.
-            self.busy_timeout_occurred = True
-            self.init_error = str(e)
-            log.error(f"[EPD SSD1680] init aborted: {e}")
-            return -1
+            return self._abort_init("[EPD SSD1680]", e)
         self._busy_activity_confirmed = True
         log.info(
             "[EPD SSD1680] init ok: profile=%s driver=%s use_otp=%s "

@@ -26,9 +26,7 @@ class SpiPanel(PanelDriver):
         self.dc_pin = epdconfig.DC_PIN
         self.busy_pin = epdconfig.BUSY_PIN
         self.cs_pin = epdconfig.CS_PIN
-        self.busy_timeout_occurred = False
         self._busy_activity_confirmed = False
-        self.init_error = None
 
     def reset(self):
         """Pulse reset the way the stock Centaur drivers do."""

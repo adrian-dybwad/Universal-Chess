@@ -451,18 +451,11 @@ class EPD(PanelDriver):
         # for replacement panels (GDEW029I6FD/T5D/M06) that ghost or render faint
         # on the stock partial waveform.
         self.profile = profile if profile is not None else get_profile("", CONTROLLER_UC8151D)
-        # Set True by init() when it returns -1 specifically because the BUSY
-        # line never reached idle within the timeout (the inverted-polarity V1
-        # panel signature). Lets the startup selector distinguish that case --
-        # which warrants the SSD1680 fallback -- from other init failures.
-        self.busy_timeout_occurred = False
         # True after a successful init() that observed BUSY leave idle. Later
         # inits on this instance (live profile switch) skip the activity check:
         # POWER ON on an already-powered panel may not pulse BUSY, and that
         # must not be treated as an empty connector.
         self._busy_activity_confirmed = False
-        # Message from the most recent failed init(), for Manager to surface.
-        self.init_error = None
         # Store the last image sent for partial refresh
         self.buffer = [0xFF] * int(self.width * self.height / 8)
         # Last RED frame sent to the panel (three-color mode). All-0xFF = no red,
@@ -605,8 +598,7 @@ class EPD(PanelDriver):
         self.ReadBusy()
 
     def init(self):
-        self.busy_timeout_occurred = False
-        self.init_error = None
+        self._begin_init()
         if epdconfig.module_init() != 0:
             return -1
         # EPD hardware init start
@@ -626,10 +618,7 @@ class EPD(PanelDriver):
             # This is the one-time startup detection; runtime refreshes re-call
             # init() and are themselves bounded by the same timeout, so a
             # display that fails later keeps being retried.
-            self.busy_timeout_occurred = True
-            self.init_error = str(e)
-            log.error(f"[EPD] init aborted: {e}")
-            return -1
+            return self._abort_init("[EPD]", e)
         self._busy_activity_confirmed = True
 
         self.send_command(0x00)  # panel setting

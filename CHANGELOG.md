@@ -2817,6 +2817,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   stayed busy. The messages now state only that BUSY was not released
   within the wait.
 
+- **A panel that never signaled during init was logged as an error by the
+  driver as well as by the display manager**: an empty connector, a loose
+  ribbon or glass the driver does not speak is a hardware condition, and the
+  display manager already reports it as "Failed to initialize display" before
+  disabling the display. Each of the four panel drivers also logged its own
+  "init aborted" line as an error; that line is now a warning. The drivers
+  shared four copies of this handling, which now live on their common base.
+
 - **Orange Pi e-paper failed with "No module named 'gpiod'" after a
   successful install**: the GPIO dependency was declared as
   `python3-rpi.gpio | python3-libgpiod`, and apt takes the first alternative
