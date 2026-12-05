@@ -53,7 +53,7 @@ function renderValues(readyUrl: string): Record<string, string> {
     "'true' if bridge_active else 'false'": 'false',
     ready_url: readyUrl,
     legacy_common_name: '',
-    trust_anchor_sha256_display: '',
+    byte: '',
     ios_profiles_path: '',
     ios_trust_path: '',
     android_file: '',

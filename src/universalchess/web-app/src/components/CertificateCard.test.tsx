@@ -130,6 +130,18 @@ describe('CertificateCard readout', () => {
     expect(screen.getByText(/2029/)).toBeInTheDocument();
   });
 
+  it('lets the fingerprint wrap only between bytes', async () => {
+    // word-break: break-all let the browser split the fingerprint anywhere,
+    // leaving its last character alone on a line. A regression brings
+    // break-all back, or drops the break opportunity after a colon (that byte
+    // boundary can no longer wrap) or adds one inside a byte.
+    await renderLoaded();
+
+    const fingerprint = screen.getByText(FINGERPRINT);
+    expect(fingerprint.innerHTML).toBe('AB:<wbr>CD:<wbr>EF');
+    expect(fingerprint.style.wordBreak).toBe('');
+  });
+
   it('names the plain-HTTP address other devices open to install the certificate', async () => {
     // Settings is read over HTTPS, so this browser already has the
     // certificate; "Install it on this device" pointed it at the install page

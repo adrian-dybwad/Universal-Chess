@@ -217,6 +217,22 @@ class TestCaInstallPage:
             " not offer to install it as an app (PWA)." in body
         )
 
+    def test_fingerprint_wraps_only_between_bytes(self, client, leaf_cert_dir, monkeypatch):
+        """The fingerprint breaks only after a colon, and nothing on the page breaks mid-word.
+
+        Why: ``word-break: break-all`` on the paragraph let the browser split
+        the fingerprint anywhere, leaving a lone final character on a line, and
+        split the sentence before it mid-word. Failure: ``break-all`` is back,
+        or a byte loses its ``<wbr>`` (that colon can no longer wrap) or gains
+        one elsewhere.
+        """
+        monkeypatch.setattr("universalchess.web.app.CONFIG_DIR", str(leaf_cert_dir))
+        display = CertManager(leaf_cert_dir).state().trust_anchor_sha256_display
+        body = _install_page(client).data.decode()
+
+        assert "break-all" not in body
+        assert f'<code class="fingerprint">{display.replace(":", ":<wbr>")}</code>' in body
+
     def test_go_button_carries_a_label_for_each_trust_state(self, client):
         """The go button starts neutral and carries the label for every trust result.
 

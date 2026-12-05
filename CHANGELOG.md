@@ -180,6 +180,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the device shows them in English, because the pages cannot know the
   device's own language.
 
+- **The certificate fingerprint wrapped in the middle of a byte**: the
+  install page and the System tab's HTTPS Certificate card set
+  `word-break: break-all`, so the browser split the fingerprint at any
+  character, leaving pieces such as "8B:3" / "8:FA" or a lone final "2", and
+  on the install page it also split the sentence before it mid-word. The
+  fingerprint now sits on its own line and may break only after a colon
+  (`<wbr>`, which copies as nothing, so a pasted fingerprint is unchanged),
+  with `text-wrap: balance` evening the lines.
+
 - **Side markers and the text-size sample stayed in English**: the players
   line on the board, Analyze and Games pages marked the sides "(W)" and "(B)"
   in every language, so a German black player was "(B)" rather than "(S)",

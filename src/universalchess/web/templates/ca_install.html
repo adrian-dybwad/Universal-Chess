@@ -147,6 +147,13 @@
             margin-top: 1rem;
             line-height: 1.5;
         }
+        /* Breaks only at the <wbr> after each colon; balance evens the lines
+           so the last one is never a single byte. */
+        code.fingerprint {
+            display: block;
+            margin-top: 0.25rem;
+            text-wrap: balance;
+        }
         .banner {
             border-radius: 12px;
             padding: 1rem 1.25rem;
@@ -224,9 +231,9 @@
                 {{ t('ca_install.needed_for') }}
             </p>
             {% if trust_anchor_sha256_display %}
-            <p class="note" style="margin-top:0; margin-bottom:1rem; text-align:left; word-break:break-all;">
+            <p class="note" style="margin-top:0; margin-bottom:1rem; text-align:left;">
                 {{ t('ca_install.fingerprint') }}
-                <code>{{ trust_anchor_sha256_display }}</code>
+                <code class="fingerprint">{% for byte in trust_anchor_sha256_display.split(':') %}{{ byte }}{% if not loop.last %}:<wbr>{% endif %}{% endfor %}</code>
             </p>
             {% endif %}
             <div class="qr-container">

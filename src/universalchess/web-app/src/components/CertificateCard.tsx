@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button, Card, CardHeader, FormRow, Input } from './ui';
 import { useLoginRetry } from './useLoginRetry';
@@ -36,6 +36,33 @@ function parseCertificateStatus(value: unknown): CertificateStatus | null {
     typeof v.suggested_router_suffix === 'string' &&
     typeof v.bridge_active === 'boolean';
   return valid ? (v as unknown as CertificateStatus) : null;
+}
+
+/**
+ * A colon-separated fingerprint whose lines may break only after a colon.
+ *
+ * ``word-break: break-all`` split it anywhere and left a lone final character
+ * on a line. ``<wbr>`` copies as nothing, unlike a zero-width space, so a
+ * pasted fingerprint still compares equal; ``text-wrap: balance`` evens the
+ * lines. Each byte is keyed by the fingerprint up to and including it.
+ */
+function Fingerprint({ display }: { display: string }) {
+  const bytes: { prefix: string; byte: string }[] = [];
+  let prefix = '';
+  for (const byte of display.split(':')) {
+    prefix = prefix ? `${prefix}:${byte}` : byte;
+    bytes.push({ prefix, byte });
+  }
+  return (
+    <code style={{ display: 'block', textWrap: 'balance' }}>
+      {bytes.map(({ prefix: key, byte }) => (
+        <Fragment key={key}>
+          {key !== byte && <>:<wbr /></>}
+          {byte}
+        </Fragment>
+      ))}
+    </code>
+  );
 }
 
 type CertificateAction = 'suffix' | 'reissue';
@@ -196,7 +223,7 @@ export function CertificateCard() {
           <dt className="text-muted">{t('settingsPage.certificate.names')}</dt>
           <dd>{status.names.join(', ')}</dd>
           <dt className="text-muted">{t('settingsPage.certificate.fingerprint')}</dt>
-          <dd><code style={{ wordBreak: 'break-all' }}>{status.sha256_display}</code></dd>
+          <dd>{status.sha256_display && <Fingerprint display={status.sha256_display} />}</dd>
           {expires && (
             <>
               <dt className="text-muted">{t('settingsPage.certificate.expires')}</dt>
