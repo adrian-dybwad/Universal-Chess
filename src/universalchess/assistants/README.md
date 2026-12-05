@@ -1,5 +1,7 @@
 # Assistants Module
 
+> **Status: not wired in.** Nothing in the app creates an `AssistantManager` yet; hints and Hand+Brain currently run through `DisplayManager.request_hint` and `players/hand_brain.py`. See "Wire in the assistants mechanism" in `scripts/TODOS.md`.
+
 Assistants help the user play by providing suggestions, hints, or guidance without making moves themselves.
 
 ## Architecture

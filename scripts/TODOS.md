@@ -16,6 +16,22 @@ Keep this file limited to **actionable, still-pending work**. Historical notes a
     - `src/universalchess/managers/game/`
     - `src/universalchess/emulators/{millennium,pegasus,chessnut}.py`
 
+- [ ] **Wire in the assistants mechanism**: `assistants/` (`Assistant`, `HintAssistant`, `HandBrainAssistant`) and `managers/assistant.py` (`AssistantManager`) are implemented and covered by `tests/test_assistants.py`, but nothing in the app creates them. No code constructs an `AssistantManager` or calls `LocalController.set_assistant_manager` / `set_white_assistant_manager` / `set_black_assistant_manager`, so every assistant branch in `controllers/local.py` and the assistant teardown in `ProtocolManager` never runs; the wiring has been absent since the reorganization. Hints and Hand+Brain reach users through other code today, so wiring the assistants in means moving that behaviour onto them, not running two implementations side by side.
+  - **Hint behaviour that must carry over** (`board_app._show_move_hint`, the ? key):
+    - ? while a hint is showing dismisses it.
+    - The current player answers first through `Player.help_key_result`; NORMAL Hand+Brain returns a full-move tip in `show_move`.
+    - Otherwise `DisplayManager.request_hint` reuses the background analysis when `game.analysis_mode` is on, holds a ? pressed before that search finishes until the result lands, and falls back to `DisplayManager.get_hint_move` when analysis is off.
+    - The tip is drawn by `AlertWidget.show_hint` and followed by the coach's remark (`_show_hint_coach_async`).
+    - A position's predefined hint move (positions menu, `start_from_position` in `board_app.py`) is shown on the LEDs.
+  - **Hand+Brain behaviour that must carry over** (`players/hand_brain.py`, `HandBrainPlayer`):
+    - NORMAL: the engine picks the piece type, shown through the cues bound by `bind_board_cues`, and the human plays the move.
+    - REVERSE: the human picks the piece type by lifting a piece, the engine compares the candidate moves (`root_moves` with per-engine compatibility statistics, falling back to evaluating each candidate), an invalid selection flashes, and the human can reselect.
+    - An engine failure (`ENGINE_CALL_ERRORS`) recovers the turn with a warning; a defect is logged with its traceback and also recovers the turn.
+  - **Design point**: an assistant by definition never moves (`assistants/README.md`), but REVERSE Hand+Brain has the engine play the move, so that half remains a `Player`. Decide whether NORMAL's piece suggestion moves to `HandBrainAssistant` while `HandBrainPlayer` keeps REVERSE.
+  - **Cleanup to fold in**:
+    - `HandBrainAssistant._resolve_uci_file_path` duplicates `EnginePlayer._resolve_uci_file_path`; share one implementation.
+    - The blind `except Exception` handlers in `assistants/hand_brain.py` (analysis thread, UCI seeding) and `assistants/hint.py` (predefined hint, analysis callback) were left out of the BLE001 cleanup for this task.
+
 ## Future / Backlog
 
 - [ ] **Lichess API PGN import (replace Tampermonkey)**: send saved games to Lichess without a browser userscript.
