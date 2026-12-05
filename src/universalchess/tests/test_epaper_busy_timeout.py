@@ -15,6 +15,10 @@ Why these tests exist:
     so both boards reported "Panel initialized and responding" with nothing in
     the socket. The probe now requires BUSY to leave idle after POWER ON.
 
+    A third failure: the ceiling was 5s, but every UC8151D wait uses it, full
+    refresh included, and a cold V2 panel holds BUSY past 5s during a healthy
+    full refresh. The wait gave up mid-refresh and left the panel white.
+
 How a regression manifests:
     If the timeout is removed or never trips, ``test_read_busy_*`` block forever
     and the suite hangs instead of failing fast. If ``init()`` stops translating
@@ -22,11 +26,15 @@ How a regression manifests:
     sees ``init()`` raise (or return 0) and the board would hang at boot again.
     If the activity check is dropped, ``test_init_fails_when_busy_stays_idle``
     sees init() return 0 and the System card again claims a working panel.
+    If the ceiling drops below a measured refresh time,
+    ``test_full_refresh_completes_for_measured_hold`` raises EPDTimeoutError
+    for that measurement.
 """
 
 import time
 import unittest
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from universalchess.epaper.framework.waveshare import epd2in9d, epdconfig
 from universalchess.epaper.framework.waveshare.epd2in9d import EPD, EPDTimeoutError
@@ -44,6 +52,36 @@ HANG_GUARD_SECONDS = 2.0
 # digital_read return values for the BUSY pin: LOW means busy, HIGH means idle.
 BUSY_LOW = 0
 IDLE_HIGH = 1
+
+# How long a V2 Centaur held BUSY during its first full refresh, measured on
+# hardware (https://github.com/adrian-dybwad/Universal-Chess/issues/9).
+MEASURED_FULL_REFRESH_HOLD_SECONDS = {
+    "warm start": 5.647,
+    "cold start after an overnight shutdown": 5.642,
+    "cold start after 30 minutes at 7 C": 8.037,
+}
+
+# UC8151D commands that bracket a full refresh: DISPLAY REFRESH starts it and
+# POWER OFF parks the panel once BUSY has released.
+DISPLAY_REFRESH_COMMAND = 0x12
+POWER_OFF_COMMAND = 0x02
+
+
+class FakeClock:
+    """Monotonic clock that advances only when the driver sleeps.
+
+    Lets a multi-second BUSY hold run in milliseconds of real time while the
+    driver's deadline arithmetic sees the full simulated duration.
+    """
+
+    def __init__(self):
+        self.now_seconds = 0.0
+
+    def monotonic(self):
+        return self.now_seconds
+
+    def delay_ms(self, delay_ms):
+        self.now_seconds += delay_ms / 1000
 
 
 def busy_then_idle(busy, idle):
@@ -144,6 +182,50 @@ class ReadBusyTimeoutTests(unittest.TestCase):
         epdconfig.digital_read = MagicMock(side_effect=busy_then_idle(BUSY_LOW, IDLE_HIGH))
 
         self.assertIsNone(self.epd.ReadBusy(require_activity=True))
+
+
+class FullRefreshHoldTests(unittest.TestCase):
+    """A healthy full refresh must finish under the real BUSY_TIMEOUT_SECONDS."""
+
+    def setUp(self):
+        self.epd = EPD()
+        self.clock = FakeClock()
+        self.epd.send_command = MagicMock()
+        self._orig_digital_read = epdconfig.digital_read
+        self._orig_delay_ms = epdconfig.delay_ms
+        epdconfig.delay_ms = self.clock.delay_ms
+
+    def tearDown(self):
+        epdconfig.digital_read = self._orig_digital_read
+        epdconfig.delay_ms = self._orig_delay_ms
+
+    def test_full_refresh_completes_for_measured_hold(self):
+        # Regression guard: with a 5s ceiling, TurnOnDisplay() raised
+        # EPDTimeoutError ("BUSY not released within 5.0s") partway through a
+        # healthy full refresh on a cold V2 panel, and the panel stayed white.
+        # Uses the real constant, not a patched one. Manifestation if the
+        # ceiling drops below a measurement: EPDTimeoutError in that subtest.
+        for condition, hold_seconds in MEASURED_FULL_REFRESH_HOLD_SECONDS.items():
+            with self.subTest(condition=condition):
+                self.clock.now_seconds = 0.0
+                self.epd.send_command.reset_mock()
+                epdconfig.digital_read = MagicMock(
+                    side_effect=lambda _pin=None, hold=hold_seconds: (
+                        BUSY_LOW if self.clock.now_seconds < hold else IDLE_HIGH
+                    )
+                )
+
+                fake_time = SimpleNamespace(monotonic=self.clock.monotonic)
+                with patch.object(epd2in9d, "time", fake_time):
+                    self.epd.TurnOnDisplay()
+
+                # The wait spanned the whole hold rather than returning early.
+                assert self.clock.now_seconds >= hold_seconds
+                commands = [call.args[0] for call in self.epd.send_command.call_args_list]
+                # The refresh started and the panel was parked afterwards.
+                assert commands[0] == DISPLAY_REFRESH_COMMAND
+                assert commands[-1] == POWER_OFF_COMMAND
+                assert commands.count(POWER_OFF_COMMAND) == 1
 
 
 class InitTimeoutContractTests(unittest.TestCase):
