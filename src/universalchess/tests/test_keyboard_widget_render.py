@@ -17,9 +17,12 @@ so the canvas rendered after the state change is byte-identical to the canvas
 rendered before it. Each test below asserts the rendered canvas changes.
 """
 
+import sys
+
 import pytest
 from PIL import Image, ImageChops
 
+import universalchess.board as board_package
 from universalchess.epaper.keyboard import KeyboardWidget
 
 # Field index 56 maps to 'a' on page 1 (grid_row 0, grid_col 0 -> rank 8, file a).
@@ -118,3 +121,23 @@ def test_page_switch_changes_rendered_output():
     assert _canvases_differ(before, after), (
         "Rendered display must change after page switch; stale cache keeps old grid"
     )
+
+
+def test_a_key_press_without_an_importable_board_module_raises(monkeypatch):
+    """A broken board import raises from handle_key instead of passing the key on.
+
+    Why: a key reaches the keyboard only from the running board app, which has
+    already imported the board module, so failing to import it is a broken
+    install. Reporting the key as unhandled let it fall through to whatever
+    handled keys next, with one error line per press.
+
+    How a regression manifests: handle_key returns False instead of raising.
+    The package attribute is removed as well as the module entry, because
+    ``from universalchess.board import board`` reads the attribute first.
+    """
+    widget = _make_widget()
+    monkeypatch.delattr(board_package, "board", raising=False)
+    monkeypatch.setitem(sys.modules, "universalchess.board.board", None)
+
+    with pytest.raises(ImportError):
+        widget.handle_key(1)

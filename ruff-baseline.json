@@ -100,7 +100,7 @@
   "src/universalchess/epaper/icon_menu.py": {"ANN001": 2, "ANN202": 2, "ANN204": 1, "C901": 1, "D401": 1, "FBT001": 2, "FBT002": 2, "G004": 2, "PLC0415": 1, "PLR0911": 1, "PLR0913": 2, "PLW0603": 1},
   "src/universalchess/epaper/info_overlay.py": {"ANN001": 1, "ANN202": 2, "ANN204": 1, "ARG002": 2, "D417": 1, "FBT001": 2, "FBT002": 2, "G004": 1, "PLR0913": 1},
   "src/universalchess/epaper/install_status.py": {"ANN001": 1, "ANN204": 1, "D107": 1, "FBT001": 1, "G004": 1, "PLC0415": 3, "PLR2004": 2},
-  "src/universalchess/epaper/keyboard.py": {"ANN001": 1, "ANN201": 1, "ANN202": 1, "ANN204": 1, "FBT001": 1, "N806": 1, "PLC0415": 2, "PLR0911": 1, "PLR2004": 3, "PLW0603": 2, "TRY400": 1},
+  "src/universalchess/epaper/keyboard.py": {"ANN001": 1, "ANN201": 1, "ANN202": 1, "ANN204": 1, "FBT001": 1, "N806": 1, "PLC0415": 2, "PLR2004": 3, "PLW0603": 2},
   "src/universalchess/epaper/move_list.py": {"ANN001": 18, "ANN202": 1, "ANN204": 2, "D401": 3, "FBT001": 2, "FBT003": 2, "PLC0415": 3, "PLR0913": 3},
   "src/universalchess/epaper/move_render.py": {"ANN001": 7, "D401": 1, "FBT001": 1, "PLC0415": 2, "PLR0913": 1, "PLR2004": 1, "SLF001": 1},
   "src/universalchess/epaper/orientation.py": {"D401": 2},

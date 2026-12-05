@@ -20,14 +20,6 @@ from universalchess.resources import get_font
 
 from .framework.widget import Widget
 
-try:
-    from universalchess.board.logging import log
-except ImportError:
-    import logging
-
-    log = logging.getLogger(__name__)
-
-
 # Cached, optional handle to the board hardware module. The board package pulls
 # in the serial/hardware stack and is absent off-board (e.g. unit tests import
 # this widget), so it is resolved lazily and treated as optional.
@@ -208,19 +200,16 @@ class KeyboardWidget(Widget):
             True if key was handled, False otherwise
 
         """
-        # Import board module for key constants
-        try:
-            from universalchess.board import board
+        # A key arrives only from the running board app, which has already
+        # imported the board module, so an import failure here is a broken install.
+        from universalchess.board import board
 
-            Key = board.Key
-        except ImportError:
-            log.error("[Keyboard] Cannot import board module")
-            return False
+        Key = board.Key
 
         if key_id == Key.BACK:
             if self.text:
                 self.text = self.text[:-1]
-                board.beep(board.SOUND_GENERAL)
+                _beep()
                 self.invalidate_and_update()
             else:
                 # Empty text - cancel
@@ -233,20 +222,20 @@ class KeyboardWidget(Widget):
             # Confirm input
             self._result = self.text
             self._input_complete.set()
-            board.beep(board.SOUND_GENERAL)
+            _beep()
             return True
 
         if key_id == Key.UP:
             if self.current_page > 1:
                 self.current_page -= 1
-                board.beep(board.SOUND_GENERAL)
+                _beep()
                 self.invalidate_and_update()
             return True
 
         if key_id == Key.DOWN:
             if self.current_page < self.max_pages:
                 self.current_page += 1
-                board.beep(board.SOUND_GENERAL)
+                _beep()
                 self.invalidate_and_update()
             return True
 

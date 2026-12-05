@@ -3703,6 +3703,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   and the alert is still drawn; any other failure raises, so a check or queen
   alert's is logged with its traceback by the game state's observer dispatch.
 
+- **The on-screen keyboard passed a key on when the board module would not
+  import**: it logged one error line per key press and reported the key as
+  unhandled, so the key fell through to the next handler. A key reaches the
+  keyboard only from the running board app, which has already imported that
+  module, so the failure is a broken install and now raises.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so
