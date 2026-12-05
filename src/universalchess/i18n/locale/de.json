@@ -27,6 +27,7 @@
   "move_list.header": "Zug  {current}/{total}",
   "alert.check": "SCHACH",
   "alert.your_queen": "IHRE\nDAME",
+  "alert.engine_waits": "ENGINE WARTET\nTICK: ZIEHEN",
   "game.new_game_abandon": "Neue Partie\n(aufgeben)",
   "power.shutdown_in": "Ausschalten in\n  {seconds}",
   "power.inactivity_shutdown_in": "Inaktivität\nAusschalten in\n{seconds} Sekunden...",

@@ -27,6 +27,7 @@
   "move_list.header": "Ход  {current}/{total}",
   "alert.check": "ШАХ",
   "alert.your_queen": "ТВОЙ\nФЕРЗЬ",
+  "alert.engine_waits": "ДВИЖОК ЖДЁТ\nTICK: ХОД",
   "game.new_game_abandon": "Новая партия\n(бросить)",
   "power.shutdown_in": "Выключение через\n  {seconds}",
   "power.inactivity_shutdown_in": "Бездействие\nВыключение через\n{seconds} s...",

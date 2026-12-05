@@ -8,6 +8,8 @@ structural: a key some consumer took resets the counter, and only a key nobody
 took advances it.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from universalchess.app import board_app
@@ -67,6 +69,7 @@ class _DisplayManager:
     def __init__(self, *, menu_active=False):
         self._menu_active = menu_active
         self.seen = []
+        self.coach_pages_requested = 0
 
     def is_menu_active(self):
         return self._menu_active
@@ -78,7 +81,8 @@ class _DisplayManager:
         return False
 
     def page_coach_text(self):
-        return False
+        self.coach_pages_requested += 1
+        return True
 
     def is_hint_showing(self):
         return False
@@ -231,6 +235,50 @@ class TestKeysThatReachAConsumer:
         app.key_callback(board.Key.LONG_TICK)
 
         assert app._key_recovery.unhandled_count == 0
+
+
+class _GameManager:
+    """The engine-wait surface of GameManager the key router uses."""
+
+    def __init__(self, *, engine_waits):
+        self.engine_waits_after_takeback = engine_waits
+        self.engines_let_move = 0
+
+    def let_waiting_engine_move(self):
+        self.engines_let_move += 1
+        self.engine_waits_after_takeback = False
+        return True
+
+
+def _in_game_with_engine(app, *, engine_waits):
+    runtime = _in_game(app)
+    runtime.protocol = SimpleNamespace(game_manager=_GameManager(engine_waits=engine_waits))
+    return runtime
+
+
+class TestTickWhileTheEngineWaits:
+    def test_tick_lets_the_waiting_engine_move_instead_of_paging_the_coach(self, app):
+        # After its reply is taken back by hand the engine waits, and the alert
+        # strip says TICK lets it move. If TICK still pages the coach text, the
+        # engine never moves and the instruction on screen is false.
+        runtime = _in_game_with_engine(app, engine_waits=True)
+
+        app.key_callback(board.Key.TICK)
+
+        assert runtime.protocol.game_manager.engines_let_move == 1
+        assert runtime.display.coach_pages_requested == 0
+        assert runtime.controller.seen == []
+
+    def test_tick_pages_the_coach_when_no_engine_waits(self, app):
+        # A guard on the scope: TICK keeps its coach paging the rest of the time.
+        # If the wait check misreads the state, TICK asks the engine to move in
+        # the middle of the human's turn.
+        runtime = _in_game_with_engine(app, engine_waits=False)
+
+        app.key_callback(board.Key.TICK)
+
+        assert runtime.protocol.game_manager.engines_let_move == 0
+        assert runtime.display.coach_pages_requested == 1
 
 
 class TestKeysThatReachNobody:

@@ -4,6 +4,9 @@ Observes ChessGameState and displays alerts when:
 - CHECK: When a king is in check, with background color of the side in check
 - YOUR QUEEN: When a queen is under attack, with background color of the threatened queen
 
+It also shows a move hint, and ENGINE WAITS while an engine waits after its
+reply was taken back by hand (see ``GameManager.engine_waits_after_takeback``).
+
 The widget also triggers LED flashing from the attacking piece to the threatened piece.
 Uses TextWidget for all text rendering.
 """
@@ -46,9 +49,12 @@ class AlertWidget(Widget):
     ALERT_CHECK = "check"
     ALERT_QUEEN = "queen"
     ALERT_HINT = "hint"
+    ALERT_ENGINE_WAITS = "engine_waits"
 
     # Font (and figurine sprite) size for the hint move text.
     HINT_FONT_SIZE = 28
+    # Two lines of the engine-wait text must fit the 40px strip in every language.
+    ENGINE_WAITS_FONT_SIZE = 16
 
     def __init__(
         self,
@@ -121,6 +127,19 @@ class AlertWidget(Widget):
             self._handle_child_update,
             text=t("alert.your_queen"),
             font_size=18,
+            justify=Justify.CENTER,
+            wrapText=True,
+            transparent=True,
+        )
+        # ENGINE WAITS: two lines naming the key that lets the engine move
+        self._engine_waits_text = TextWidget(
+            0,
+            0,
+            width,
+            height,
+            self._handle_child_update,
+            text=t("alert.engine_waits"),
+            font_size=self.ENGINE_WAITS_FONT_SIZE,
             justify=Justify.CENTER,
             wrapText=True,
             transparent=True,
@@ -256,6 +275,29 @@ class AlertWidget(Widget):
         """
         return self.visible and self._alert_type == self.ALERT_HINT
 
+    def show_engine_waits(self) -> None:
+        """Say the engine waits after its reply was taken back, and that TICK lets it move.
+
+        Replaces a CHECK or QUEEN alert on the strip: while the engine waits,
+        how to continue is what the player needs; the check stands on the board.
+        Lights nothing; GameManager lights the next takeback step.
+        """
+        self._alert_type = self.ALERT_ENGINE_WAITS
+        self._is_black_threatened = False
+        self._attacker_square = None
+        self._target_square = None
+        log.info("[AlertWidget] Showing ENGINE WAITS")
+        self._show_with_refresh()
+
+    def is_showing_engine_waits(self) -> bool:
+        """Report whether the engine-wait alert is currently displayed."""
+        return self.visible and self._alert_type == self.ALERT_ENGINE_WAITS
+
+    def hide_engine_waits(self) -> None:
+        """Hide the engine-wait alert, leaving any alert that has replaced it."""
+        if self.is_showing_engine_waits():
+            self.hide()
+
     def hide(self) -> None:
         """Hide the alert widget and clear alert state."""
         if self.visible:
@@ -317,6 +359,9 @@ class AlertWidget(Widget):
         elif self._alert_type == self.ALERT_QUEEN:
             # Draw "YOUR\nQUEEN" centered directly onto the sprite
             self._queen_text.draw_on(sprite, 0, 0, text_color=text_color)
+
+        elif self._alert_type == self.ALERT_ENGINE_WAITS:
+            self._engine_waits_text.draw_on(sprite, 0, 0, text_color=text_color)
 
         elif self._alert_type == self.ALERT_HINT:
             # Draw hint move text centered - always white bg, black text

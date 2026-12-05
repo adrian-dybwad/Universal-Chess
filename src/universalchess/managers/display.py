@@ -858,6 +858,16 @@ class DisplayManager:
             self.alert_widget.show_hint(move_text, from_sq, to_sq, white_side=white_side)
             log.info(f"[DisplayManager] Showing hint: {move_text}")
 
+    def show_engine_waits(self) -> None:
+        """Show the engine-wait alert (GameManager.on_engine_wait)."""
+        if self.alert_widget is not None:
+            self.alert_widget.show_engine_waits()
+
+    def hide_engine_waits(self) -> None:
+        """End the engine-wait alert, leaving any alert that replaced it (on_engine_wait_end)."""
+        if self.alert_widget is not None:
+            self.alert_widget.hide_engine_waits()
+
     def is_hint_showing(self) -> bool:
         """True when a move hint is currently displayed on the alert widget."""
         return self.alert_widget is not None and self.alert_widget.is_showing_hint()

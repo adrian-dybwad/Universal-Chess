@@ -11,12 +11,22 @@ widget is already visible therefore left the stale cached sprite on screen,
 producing the observed "Black has me in check, but YOUR QUEEN is displayed" bug.
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
 from PIL import Image
 
+from universalchess import i18n
 from universalchess.epaper.alert_widget import AlertWidget
+from universalchess.managers.display import DisplayManager
+from universalchess.managers.protocol import ProtocolManager
+from universalchess.resources import get_font
 from universalchess.state.chess_game import ChessGameState
+
+SHIPPED_LOCALES = sorted(
+    path.stem for path in (Path(i18n.__file__).parent / "locale").glob("*.json")
+)
 
 # White king on e1 is in check from the black knight on c2 (knight attacks e1).
 # Not checkmate, so the in-check state is stable. Taken from a real game log of
@@ -216,3 +226,106 @@ def test_refresh_alerts_hides_when_no_check_or_threat():
 
     assert widget.visible is False
     assert widget._alert_type is None
+
+
+def test_the_engine_wait_alert_draws_and_is_not_a_hint():
+    """The engine-wait alert is shown, drawn, and reported apart from a hint.
+
+    Why: after its reply is taken back by hand the engine waits, and the strip
+    is the only place that says TICK lets it move. ? toggles only a hint, so
+    the wait must not read as one. How the regression manifests: the alert is
+    not visible, renders blank (extrema (255, 255)), reports itself as a hint,
+    or stays reported after hide().
+    """
+    widget, _ = _make_widget()
+
+    widget.show_engine_waits()
+
+    assert widget.visible is True
+    assert widget.is_showing_engine_waits() is True
+    assert widget.is_showing_hint() is False
+    img = Image.new("1", (widget.width, widget.height), 255)
+    widget.render(img)
+    assert img.getextrema() == (0, 255)
+
+    widget.hide_engine_waits()
+    assert widget.visible is False
+    assert widget.is_showing_engine_waits() is False
+
+
+def test_ending_the_engine_wait_leaves_a_later_check_alert_up():
+    """hide_engine_waits hides only the wait, never an alert that replaced it.
+
+    Why: the wait ends when the engine is asked to move, and a CHECK can be on
+    the strip by then. How the regression manifests: the strip is hidden, so
+    the CHECK alert is gone.
+    """
+    widget, _ = _make_widget()
+    widget.show_engine_waits()
+    widget.show_check(is_black_in_check=True, attacker_square=10, king_square=60)
+
+    widget.hide_engine_waits()
+
+    assert widget.visible is True
+    assert widget.is_showing_engine_waits() is False
+    assert widget.is_showing_hint() is False
+
+
+def test_the_display_shows_and_ends_the_engine_wait_on_the_alert_strip():
+    """DisplayManager.show_engine_waits shows the wait; hide_engine_waits ends it.
+
+    Why: they are the callbacks the app hands GameManager for the wait. How
+    the regression manifests: the strip does not show the wait, or still
+    shows it after it ends.
+    """
+    widget, _ = _make_widget()
+    manager = object.__new__(DisplayManager)
+    manager.alert_widget = widget
+
+    manager.show_engine_waits()
+    assert widget.is_showing_engine_waits() is True
+
+    manager.hide_engine_waits()
+    assert widget.is_showing_engine_waits() is False
+
+
+def test_the_protocol_hands_the_engine_wait_callbacks_to_the_game():
+    """ProtocolManager's engine-wait setters set GameManager's two callbacks.
+
+    Why: the app reaches GameManager's callbacks only through ProtocolManager.
+    How the regression manifests: the game keeps no callback, so the display
+    is never told the engine waits, or never told the wait ended.
+    """
+    game_manager = MagicMock()
+    protocol = ProtocolManager(game_manager=game_manager)
+
+    def on_wait():
+        return None
+
+    def on_wait_end():
+        return None
+
+    protocol.set_on_engine_wait(on_wait)
+    protocol.set_on_engine_wait_end(on_wait_end)
+
+    assert game_manager.on_engine_wait is on_wait
+    assert game_manager.on_engine_wait_end is on_wait_end
+
+
+@pytest.mark.parametrize("locale", SHIPPED_LOCALES)
+def test_the_engine_wait_text_fits_the_alert_strip_in_every_language(locale):
+    """Each line of the wait text fits the strip's width, and the lines its height.
+
+    Why: the strip is 128 by 40 pixels and the text names the TICK key, so a
+    line cut off at the edge hides the instruction. How the regression
+    manifests: the locale's text has a line wider than the strip, or more
+    lines than its height holds at the wait font size.
+    """
+    widget, _ = _make_widget()
+    font = get_font(AlertWidget.ENGINE_WAITS_FONT_SIZE)
+    ascent, descent = font.getmetrics()
+    lines = i18n.translate(locale, "alert.engine_waits").split("\n")
+
+    widest = max(font.getlength(line) for line in lines)
+    assert widest <= widget.width, f"{locale}: {lines} is {widest}px wide"
+    assert len(lines) * (ascent + descent) <= widget.height

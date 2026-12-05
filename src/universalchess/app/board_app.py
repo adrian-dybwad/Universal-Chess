@@ -2534,6 +2534,8 @@ def _start_game_mode(
         _game.display.stop_clock()
 
     _game.protocol.set_on_terminal_position(_on_terminal_position)
+    _game.protocol.set_on_engine_wait(_game.display.show_engine_waits)
+    _game.protocol.set_on_engine_wait_end(_game.display.hide_engine_waits)
 
     # Wire up flag callback for when a player's time expires
     def _on_flag(color: str):
@@ -7178,7 +7180,7 @@ def _route_game_key(key_id) -> bool:
         return True
 
     if key_id == board.Key.TICK:
-        _page_coach_text_or_refresh()
+        _handle_tick_in_game()
         return True
 
     if key_id == board.Key.PLAY:
@@ -7260,6 +7262,19 @@ def _show_move_hint() -> None:
         _show_hint_coach_async(_game.display, hint_fen, hint_move.uci())
 
     _game.display.request_hint(game_board, _on_hint_ready)
+
+
+def _handle_tick_in_game() -> None:
+    """Let a waiting engine move, otherwise page the coach text or refresh.
+
+    After its reply is taken back by hand the engine waits, and the alert strip
+    says TICK lets it move, so that comes before TICK's coach paging.
+    """
+    game_manager = _game.protocol.game_manager if _game.protocol is not None else None
+    if game_manager is not None and game_manager.engine_waits_after_takeback:
+        game_manager.let_waiting_engine_move()
+        return
+    _page_coach_text_or_refresh()
 
 
 def _page_coach_text_or_refresh() -> None:

@@ -18,6 +18,7 @@
 
 import logging as _log_temp
 import time as _t
+from collections.abc import Callable
 
 _logger = _log_temp.getLogger(__name__)
 _s = _t.time()
@@ -144,6 +145,14 @@ class ProtocolManager:
     def set_on_terminal_position(self, callback):
         """Set callback for terminal positions. Callback(result, termination)."""
         self.game_manager.on_terminal_position = callback
+
+    def set_on_engine_wait(self, callback: Callable[[], None]) -> None:
+        """Set callback for an engine waiting after its reply was taken back. Callback()."""
+        self.game_manager.on_engine_wait = callback
+
+    def set_on_engine_wait_end(self, callback: Callable[[], None]) -> None:
+        """Set callback for the end of an engine's wait after a takeback. Callback()."""
+        self.game_manager.on_engine_wait_end = callback
 
     def set_on_back_pressed(self, callback):
         """Set callback for BACK button during game. Callback()."""

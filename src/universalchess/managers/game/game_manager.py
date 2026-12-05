@@ -223,6 +223,11 @@ class GameManager:
         self.on_king_lift_resign_cancel = None
         self._king_lift_resign_menu_active = False  # Track if the king-lift resign menu is showing
         self.on_terminal_position = None
+        # Called when an engine starts waiting after its reply was taken back by
+        # hand, and when that wait ends (see engine_waits_after_takeback).
+        self.on_engine_wait = None
+        self.on_engine_wait_end = None
+        self._engine_waits_after_takeback = False
 
         # Clock service for time management
         # Used to get/set clock times (for database storage and Lichess sync)
@@ -312,7 +317,11 @@ class GameManager:
         When a remote Bluetooth client is active (Millennium, Pegasus, etc.),
         the engine player is swapped with a HumanPlayer by ProtocolManager,
         so request_move() is still called (it's a no-op for human players).
+
+        Ends an engine's wait after a takeback: whatever asks the side to move
+        here, the engine is no longer waiting once it is asked.
         """
+        self._set_engine_wait(waiting=False)
         if self.event_callback is not None:
             if self.chess_board.turn == chess.WHITE:
                 self.event_callback(EVENT_WHITE_TURN)
@@ -330,6 +339,55 @@ class GameManager:
         # compute a reply for a finished game.
         if self._player_manager and not self._game_state.is_game_over:
             self._player_manager.request_move(self.chess_board)
+
+    @property
+    def engine_waits_after_takeback(self) -> bool:
+        """Whether an engine is to move but was not asked, its reply having been taken back.
+
+        A takeback asks no one to move, so the human can go on to take back
+        their own move. The wait lasts until something asks the engine to move
+        (``let_waiting_engine_move``, or any turn prompt), a further takeback
+        leaves a human to move, or the board is reset to the opening.
+        """
+        return self._engine_waits_after_takeback
+
+    def let_waiting_engine_move(self) -> bool:
+        """Ask the waiting engine to move; False when no engine waits."""
+        if not self._engine_waits_after_takeback:
+            return False
+        log.info("[GameManager] Letting the waiting engine move")
+        self.led.off()
+        self._switch_turn_with_event()
+        return True
+
+    def _set_engine_wait(self, *, waiting: bool) -> None:
+        if waiting == self._engine_waits_after_takeback:
+            return
+        self._engine_waits_after_takeback = waiting
+        callback = self.on_engine_wait if waiting else self.on_engine_wait_end
+        if callback is not None:
+            callback()
+
+    def _note_engine_wait_after_takeback(self) -> None:
+        """After a physical takeback, mark an engine's wait and light the human's next step.
+
+        The engine waits when it is to move against a human. The human's own
+        last move is lit backwards, from where the piece stands to where it
+        came from, as the next takeback step, unless correction is guiding the
+        pieces. Any other position after a takeback ends a wait.
+        """
+        waits = self._engine_to_move_against_a_human()
+        self._set_engine_wait(waiting=waits)
+        if waits and self.chess_board.move_stack and not self.correction_mode.is_active:
+            last_move = self.chess_board.peek()
+            self.led.from_to_hint(last_move.to_square, last_move.from_square, 0)
+
+    def _engine_to_move_against_a_human(self) -> bool:
+        if self._player_manager is None:
+            return False
+        to_move = self._player_manager.get_player(self.chess_board.turn)
+        opponent = self._player_manager.get_player(not self.chess_board.turn)
+        return to_move.player_type == PlayerType.ENGINE and opponent.player_type == PlayerType.HUMAN
 
     def _pgn_time_control(self) -> str:
         """The active control in PGN TimeControl format.
@@ -498,6 +556,7 @@ class GameManager:
             # If the queue is busy, validation is skipped - the takeback was already
             # validated by comparing current state to previous state before executing it.
             self._guide_physical_board_after_takeback()
+            self._note_engine_wait_after_takeback()
             return True
 
         return False
@@ -2001,6 +2060,7 @@ class GameManager:
 
         # Step 4: Reset all game state
         self.move_state.reset()  # Clear move state (source square, legal moves, forced moves, etc.)
+        self._set_engine_wait(waiting=False)
         # Home-rank confirm starts a new local opening, except Chess960
         # which must keep the generated array (occupancy cannot tell them
         # apart). reset() would restore a leftover correspondence start_fen.

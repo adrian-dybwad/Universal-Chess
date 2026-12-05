@@ -394,6 +394,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Player 1's detail, and the Settings → Players summary no longer repeats
   the colour.
 
+- **The engine waits, and says so, after its reply is taken back by hand**:
+  A takeback asks no one to move, so after a human took back an engine's
+  reply the engine did not play again, which lets the human take back their
+  own move as well. Nothing showed that state: no light was lit, the engine
+  had no move pending, and it played again only by accident, when a piece
+  moved and put back ended a correction. The board now lights the human's
+  own last move backwards, as the next takeback step, and the alert strip
+  reads ENGINE WAITS / TICK TO PLAY in the device language. TICK asks the
+  engine to move. Any request for the engine to move, a further takeback
+  that leaves the human to move, or the pieces set to the opening ends the
+  wait. The text replaces a CHECK or YOUR QUEEN alert while the engine waits,
+  and ending the wait never hides an alert shown after it.
+
 - **Lichess Lobby is a main-menu row, not a Players setting**: The lobby
   sat under Settings → Players, so starting an online game was behind
   the same list as local slot types, and Type still offered Lichess as

@@ -27,6 +27,7 @@
   "move_list.header": "Move  {current}/{total}",
   "alert.check": "CHECK",
   "alert.your_queen": "YOUR\nQUEEN",
+  "alert.engine_waits": "ENGINE WAITS\nTICK TO PLAY",
   "game.new_game_abandon": "New Game\n(abandon)",
   "power.shutdown_in": "Shutdown in\n  {seconds}",
   "power.inactivity_shutdown_in": "Inactivity\nShutdown in\n{seconds} seconds...",

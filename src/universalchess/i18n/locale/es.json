@@ -27,6 +27,7 @@
   "move_list.header": "Jugada  {current}/{total}",
   "alert.check": "JAQUE",
   "alert.your_queen": "TU\nDAMA",
+  "alert.engine_waits": "MOTOR ESPERA\nTICK: JUGAR",
   "game.new_game_abandon": "Nueva partida\n(abandonar)",
   "power.shutdown_in": "Apagado en\n  {seconds}",
   "power.inactivity_shutdown_in": "Inactividad\nApagado en\n{seconds} segundos...",
