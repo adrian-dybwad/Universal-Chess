@@ -2639,6 +2639,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     reported a corrupt file as a failed clear. It now reads the file the same
     way every other settings call does.
 
+- **A lost settings file or a refused save left no traceback**: a corrupt
+  `centaur.ini` replaced from the defaults, defaults that were corrupt or
+  unreadable, a config directory that could not be created, and a save the
+  filesystem refused were each logged as one error line carrying the
+  exception's message. Most callers of a save ignore its result, so that line
+  is the only record of a lost setting, and it did not say which call failed
+  or where the parser stopped. Each is logged at error with its traceback.
+
 - **A board with no working e-paper panel restarted in a loop instead of
   running headless**: when neither controller initialized, display boot
   recorded "Not responding" and returned no display Manager, as intended.

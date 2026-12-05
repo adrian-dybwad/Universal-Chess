@@ -129,12 +129,12 @@ class Settings:
             cached = _new_parser()
             try:
                 cached.read(path)
-            except CORRUPT_CONFIG_ERRORS as exc:
+            except CORRUPT_CONFIG_ERRORS:
                 cached = _new_parser()
                 # Unparseable defaults are not recoverable from anywhere, so
                 # keep the empty parser: every lookup then falls through to the
                 # caller's default rather than raising out of a read.
-                logging.error(f"Corrupt defaults {path} ({exc}); ignoring")
+                logging.exception("Corrupt defaults %s; ignoring", path)
             Settings._defaults_cache[path] = cached
         return cached
 
@@ -215,16 +215,16 @@ class Settings:
         try:
             config.read(Settings.configfile)
             return config
-        except CORRUPT_CONFIG_ERRORS as exc:
-            logging.error(f"Corrupt config {Settings.configfile} ({exc}); restoring from defaults")
+        except CORRUPT_CONFIG_ERRORS:
+            logging.exception("Corrupt config %s; restoring from defaults", Settings.configfile)
         Settings._restore_from_defaults()
         config = _new_parser()
         try:
             config.read(Settings.configfile)
-        except CORRUPT_CONFIG_ERRORS as exc:
+        except CORRUPT_CONFIG_ERRORS:
             # The restore wrote unparseable content (defaults themselves
             # corrupt). Fall back to an empty config so the app still boots.
-            logging.error(f"Config still unreadable after restore ({exc}); starting empty")
+            logging.exception("Config still unreadable after restore; starting empty")
             config = _new_parser()
         return config
 
@@ -240,16 +240,16 @@ class Settings:
         config_dir = os.path.dirname(Settings.configfile)
         try:
             os.makedirs(config_dir, exist_ok=True)
-        except OSError as exc:
-            logging.error(f"Cannot create config dir {config_dir}: {exc}")
+        except OSError:
+            logging.exception("Cannot create config dir %s", config_dir)
             return
         contents = ""
         if os.path.exists(Settings.defconfigfile):
             try:
                 with open(Settings.defconfigfile, encoding="utf-8") as src:
                     contents = src.read()
-            except (OSError, UnicodeDecodeError) as exc:
-                logging.error(f"Cannot read defaults {Settings.defconfigfile}: {exc}")
+            except (OSError, UnicodeDecodeError):
+                logging.exception("Cannot read defaults %s", Settings.defconfigfile)
         Settings._atomic_write_text(contents)
 
     @staticmethod
@@ -295,8 +295,8 @@ class Settings:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp_path, Settings.configfile)
-        except OSError as exc:
-            logging.error(f"Atomic write to {Settings.configfile} failed: {exc}")
+        except OSError:
+            logging.exception("Atomic write to %s failed", Settings.configfile)
             # The partial temp file must not be left behind: it sits in the
             # config directory under a random name, so every failed write would
             # add another invisible file nothing later cleans up. A failure to
