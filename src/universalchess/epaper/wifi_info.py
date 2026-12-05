@@ -7,6 +7,7 @@ Supports subscribing to WiFi status changes via callbacks.
 """
 
 import os
+import pathlib
 import subprocess  # nosec B404  # trusted, fixed-arg network tool invocations below
 import threading
 from collections.abc import Callable
@@ -31,6 +32,13 @@ _monitor_stop_event = threading.Event()
 _last_status: dict | None = None
 _hook_notification_file = "/var/run/dgtcm-wifi-hook-notify"
 _last_hook_mtime = 0.0
+
+# The WiFi adapter's MAC address. Absent on a board with no WiFi adapter.
+WLAN_MAC_ADDRESS_PATH = pathlib.Path("/sys/class/net/wlan0/address")
+
+# What running a network tool raises: OSError when it cannot be started,
+# SubprocessError (TimeoutExpired) when it does not finish in time.
+_TOOL_ERRORS = (OSError, subprocess.SubprocessError)
 
 
 def get_wifi_status() -> dict:
@@ -103,8 +111,9 @@ def get_wifi_status() -> dict:
                         else:
                             status["ip_address"] = ip_cidr
                         break
-        except Exception as e:
-            log.warning(f"[WiFi] Failed to get IP address: {e}")
+        except (*_TOOL_ERRORS, ValueError) as e:
+            # ValueError: an address whose prefix length is not a number.
+            log.warning("[WiFi] Failed to get IP address: %s", e)
 
         # Fallback to hostname -I if ip command didn't work
         if not status["ip_address"]:
@@ -119,7 +128,7 @@ def get_wifi_status() -> dict:
                 ips = result.stdout.strip().split()
                 if ips:
                     status["ip_address"] = ips[0]
-            except Exception as e:
+            except _TOOL_ERRORS as e:
                 log.debug("[WiFi] hostname -I IP fallback failed: %s", e)
 
     # Get gateway
@@ -138,22 +147,16 @@ def get_wifi_status() -> dict:
                 if part == "via" and i + 1 < len(parts):
                     status["gateway"] = parts[i + 1]
                     break
-    except Exception as e:
-        log.warning(f"[WiFi] Failed to get gateway: {e}")
+    except _TOOL_ERRORS as e:
+        log.warning("[WiFi] Failed to get gateway: %s", e)
 
-    # Get MAC address
     try:
-        result = subprocess.run(
-            ["cat", "/sys/class/net/wlan0/address"],  # noqa: S607  # nosec B603 B607
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        if result.returncode == 0:
-            status["mac_address"] = result.stdout.strip().upper()
-    except Exception as e:
-        log.warning(f"[WiFi] Failed to get MAC address: {e}")
+        status["mac_address"] = WLAN_MAC_ADDRESS_PATH.read_text().strip().upper()
+    except FileNotFoundError:
+        # No WiFi adapter; the status is polled every five seconds, so this stays at debug.
+        log.debug("[WiFi] No adapter MAC address at %s", WLAN_MAC_ADDRESS_PATH)
+    except OSError as e:
+        log.warning("[WiFi] Failed to get MAC address: %s", e)
 
     return status
 
@@ -214,12 +217,14 @@ def _wifi_admin(action: str) -> bool:
         )
         if result.returncode != 0:
             err = (result.stderr or result.stdout or "").strip() or "unknown error"
-            log.error(f"[WiFi] uc-wifi-admin {action} failed: {err}")
+            log.error("[WiFi] uc-wifi-admin %s failed: %s", action, err)
             return False
-        log.info(f"[WiFi] Radio {action}d via uc-wifi-admin")
+        log.info("[WiFi] Radio %sd via uc-wifi-admin", action)
         return True
-    except Exception as e:
-        log.error(f"[WiFi] Failed to {action}: {e}")
+    except _TOOL_ERRORS as e:
+        log.error(  # noqa: TRY400 - sudo missing or the helper timed out; the message names which
+            "[WiFi] Failed to %s: %s", action, e
+        )
         return False
 
 
@@ -276,8 +281,9 @@ def _notify_subscribers(status: dict) -> None:
     for callback in _subscribers:
         try:
             callback(status)
-        except Exception as e:
-            log.warning(f"[WiFi] Subscriber callback failed: {e}")
+        except Exception:
+            # Callback boundary: the other subscribers are still notified.
+            log.exception("[WiFi] Subscriber callback failed")
             failed_subscribers.append(callback)
 
     # Remove failed subscribers
@@ -312,8 +318,9 @@ def _monitor_loop() -> None:
                         _last_hook_mtime = current_mtime
                         hook_notified = True
                         log.debug("[WiFi] dhcpcd hook notification detected")
-                except Exception as e:
-                    log.debug(f"[WiFi] Error checking hook notification: {e}")
+                except OSError as e:
+                    # Removed between the exists() check and the read.
+                    log.debug("[WiFi] Error checking hook notification: %s", e)
 
             # Get current status
             current_status = get_wifi_status()
@@ -330,8 +337,9 @@ def _monitor_loop() -> None:
             _monitor_stop_event.wait(timeout=5.0)
             _monitor_stop_event.clear()
 
-        except Exception as e:
-            log.error(f"[WiFi] Monitor loop error: {e}")
+        except Exception:
+            # Thread loop boundary: a defect in one poll must not stop the monitor.
+            log.exception("[WiFi] Monitor loop error")
             _monitor_stop_event.wait(timeout=5.0)
             _monitor_stop_event.clear()
 

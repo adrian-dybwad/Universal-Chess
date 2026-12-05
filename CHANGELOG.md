@@ -3522,6 +3522,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect in the disconnect callback is logged with its traceback, where
     it escaped the receiver thread and missed the log.
 
+- **A defect reading the WiFi status read like a missing network tool**: the
+  WiFi status caught every exception around `ip` and `hostname` and left the
+  field blank with a one-line warning, and the radio switch reported a defect
+  as a failed toggle. Only a tool that cannot start, times out, or prints an
+  unparseable address reads that way now; a defect raises.
+  - A defect in a WiFi status subscriber was a one-line warning, and one in
+    the status monitor's loop a one-line error. Both are logged with their
+    traceback.
+  - The adapter's MAC address is read from sysfs directly, where a `cat`
+    process was started for it on every five-second status poll.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one
