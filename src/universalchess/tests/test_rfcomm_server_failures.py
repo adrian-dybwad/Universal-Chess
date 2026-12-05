@@ -134,7 +134,9 @@ def serve(monkeypatch):
     """Start a server whose one client sends ``reads``; callbacks may raise."""
     servers = []
 
-    def start(reads, *, connect_error=None, data_error=None, disconnect_error=None):
+    def start(
+        reads, *, connect_error=None, data_error=None, disconnect_error=None, rfcomm_manager=None
+    ):
         session = _Session(expected_data=sum(isinstance(r, bytes) and r != b"" for r in reads))
         client = _ClientSocket(reads)
         monkeypatch.setitem(sys.modules, "bluetooth", _bluetooth_module(_ServerSocket(client)))
@@ -163,6 +165,7 @@ def serve(monkeypatch):
             on_connected=on_connected,
             on_disconnected=on_disconnected,
             on_data_received=on_data,
+            rfcomm_manager=rfcomm_manager,
         )
         servers.append(server)
         server.start()
@@ -329,3 +332,45 @@ def test_a_client_socket_that_fails_to_close_still_stops_the_server(serve, caplo
         r.levelname == "WARNING" and "Bad file descriptor" in r.getMessage() for r in caplog.records
     )
     assert [r for r in caplog.records if r.levelname == "ERROR"] == []
+
+
+class _PairingManager:
+    """An RfcommManager whose adapter preparation fails with ``error``."""
+
+    def __init__(self, error):
+        self._error = error
+        self.pairing_started = False
+
+    def enable_bluetooth(self):
+        raise self._error
+
+    def set_device_name(self, _name):
+        raise self._error
+
+    def start_pairing_thread(self):
+        self.pairing_started = True
+
+    def stop_pairing_thread(self):
+        pass
+
+
+def test_a_client_is_served_when_the_adapter_cannot_be_prepared(serve, caplog):
+    """A ``bluetoothctl`` that cannot run leaves the server accepting clients.
+
+    Why: the manager raises when it cannot power the adapter or set its name,
+    and the server let that end its setup thread: it reported itself running
+    but never opened its socket, so a phone already paired could not connect.
+
+    How a regression manifests: the client is never connected (the fixture's
+    wait fails), pairing is not started, or the failure is not named in a
+    warning.
+    """
+    error = FileNotFoundError(2, "No such file or directory")
+    manager = _PairingManager(error)
+
+    _server, _client, session = serve([FIRST_DATA], rfcomm_manager=manager)
+
+    assert session.received_all.wait(EVENT_WAIT_SECONDS)
+    assert manager.pairing_started is True
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert [str(error) in r.getMessage() for r in warnings] == [True]

@@ -250,7 +250,10 @@ class RfcommManager:
         try:
             poll_obj = select.poll()
             poll_obj.register(process.stdout, select.POLLIN)
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
+            # No select.poll on this platform (AttributeError), or a stream with
+            # no usable file descriptor: TypeError, or io.UnsupportedOperation,
+            # which is a ValueError.
             poll_obj = None
 
         start_time = time.time()
@@ -269,10 +272,7 @@ class RfcommManager:
 
             # In universal_newlines mode, subprocess returns str; tests may feed bytes.
             if isinstance(line, bytes):
-                try:
-                    line = line.decode("utf-8", errors="ignore")
-                except Exception:
-                    line = ""
+                line = line.decode("utf-8", errors="ignore")
 
             lines.append(line)
 
@@ -482,7 +482,9 @@ class RfcommManager:
             RfcommManager._safe_terminate(p)
             log.info("Bluetooth enabled and made discoverable")
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error enabling Bluetooth: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the caller gets the error
+                "Error enabling Bluetooth: %s", e
+            )
             raise
 
     def disable_bluetooth(self):
@@ -499,7 +501,9 @@ class RfcommManager:
             RfcommManager._safe_terminate(p)
             log.info("Bluetooth disabled")
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error disabling Bluetooth: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the caller gets the error
+                "Error disabling Bluetooth: %s", e
+            )
             raise
 
     def set_device_name(self, name: str):
@@ -530,7 +534,9 @@ class RfcommManager:
             self.device_name = name
             log.info(f"Bluetooth device name set to: {name}")
         except (subprocess.SubprocessError, OSError, ValueError) as e:
-            log.error(f"Error setting device name: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the caller gets the error
+                "Error setting device name: %s", e
+            )
             raise
 
     def keep_discoverable(self, device_name: str | None = None):
@@ -655,8 +661,9 @@ class RfcommManager:
                         if on_device_detected:
                             try:
                                 on_device_detected()
-                            except Exception as e:
-                                log.error(f"Error in on_device_detected callback: {e}")
+                            except Exception:
+                                # Callback boundary: the device is still confirmed.
+                                log.exception("Error in on_device_detected callback")
                         spamyes = True
                         spamtime = time.time()
 
@@ -669,7 +676,9 @@ class RfcommManager:
             return False
 
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error during pairing: {e}")
+            log.error(  # noqa: TRY400 - bt-agent missing or its pipe closed; the message names which
+                "Error during pairing: %s", e
+            )
             return False
 
     def _check_bt_agent_running(self) -> bool:
@@ -842,7 +851,9 @@ class RfcommManager:
             return paired_devices
 
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error getting paired devices: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the message names which
+                "Error getting paired devices: %s", e
+            )
             return paired_devices
 
     def get_known_devices(self) -> list[dict[str, str]]:
@@ -873,7 +884,9 @@ class RfcommManager:
             return known_devices
 
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error getting known devices: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the message names which
+                "Error getting known devices: %s", e
+            )
             return known_devices
 
     def find_device_by_name(self, name: str) -> str | None:
@@ -922,7 +935,9 @@ class RfcommManager:
             return True
 
         except (subprocess.SubprocessError, OSError, ValueError) as e:
-            log.error(f"Error removing device {device_address}: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the message names which
+                "Error removing device %s: %s", device_address, e
+            )
             return False
 
     def get_bluetooth_status(self) -> dict[str, bool]:
@@ -962,5 +977,7 @@ class RfcommManager:
             return status
 
         except (subprocess.SubprocessError, OSError) as e:
-            log.error(f"Error getting Bluetooth status: {e}")
+            log.error(  # noqa: TRY400 - bluetoothctl missing or its pipe closed; the message names which
+                "Error getting Bluetooth status: %s", e
+            )
             return status

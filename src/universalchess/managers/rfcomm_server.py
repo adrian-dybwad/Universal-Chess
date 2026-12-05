@@ -5,6 +5,7 @@ Encapsulates socket lifecycle with clean start/stop semantics.
 """
 
 import contextlib
+import subprocess  # nosec B404 - only its exception types are used here
 import threading
 import time
 from collections.abc import Callable
@@ -170,11 +171,16 @@ class RfcommServer:
 
         # Setup pairing manager if provided
         if self._rfcomm_manager is not None:
-            self._rfcomm_manager.enable_bluetooth()
-            # Set the adapter Alias (friendly name), not the SDP service name:
-            # the alias is the branded name a phone shows, while the SDP service
-            # keeps device_name so Classic apps still match the SPP service.
-            self._rfcomm_manager.set_device_name(self._adapter_alias)
+            try:
+                self._rfcomm_manager.enable_bluetooth()
+                # Set the adapter Alias (friendly name), not the SDP service name:
+                # the alias is the branded name a phone shows, while the SDP service
+                # keeps device_name so Classic apps still match the SPP service.
+                self._rfcomm_manager.set_device_name(self._adapter_alias)
+            except (subprocess.SubprocessError, OSError, ValueError) as e:
+                # The manager has logged the failure. A phone already paired can
+                # still connect, so the socket is set up regardless.
+                log.warning("[RfcommServer] Serving without preparing the adapter: %s", e)
             self._rfcomm_manager.start_pairing_thread()
             time.sleep(0.5)
 

@@ -3459,6 +3459,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A send that fails with anything but a link failure raises, where it was
     reported as a dropped link.
 
+- **A classic Bluetooth server whose adapter could not be prepared never
+  accepted a connection**: when `bluetoothctl` could not power the adapter or
+  set its name, the error ended the server's setup thread, so the server read
+  as running while its socket was never opened and a phone already paired
+  could not connect. The server now logs a warning and opens its socket and
+  pairing anyway.
+  - A defect in the callback that announces a pairing phone was logged as one
+    line; it is logged with its traceback, and the phone is still confirmed.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one
