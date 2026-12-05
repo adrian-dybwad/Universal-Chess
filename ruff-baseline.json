@@ -159,7 +159,7 @@
   "src/universalchess/managers/menu.py": {"ANN001": 4, "ANN201": 6, "ANN202": 1, "ANN204": 1, "BLE001": 1, "D401": 1, "E501": 1, "EM101": 1, "FBT001": 1, "FBT002": 1, "G004": 7, "SLF001": 2, "TRY003": 1},
   "src/universalchess/managers/protocol.py": {"ANN001": 10, "ANN201": 13, "ANN202": 2, "ANN204": 1, "D100": 1, "D401": 3, "E402": 5, "E501": 3, "G004": 11, "G201": 3, "PLC0415": 1, "TC001": 1},
   "src/universalchess/managers/relay.py": {"ANN001": 2, "ANN201": 1, "ANN202": 2, "ANN204": 1, "BLE001": 6, "C901": 1, "G004": 24, "PLC0415": 1, "TRY300": 3, "TRY400": 6},
-  "src/universalchess/managers/rfcomm.py": {"ANN001": 3, "ANN201": 6, "ANN202": 3, "ANN204": 3, "ANN205": 3, "C901": 4, "D205": 4, "D400": 7, "D415": 7, "E501": 1, "EM102": 8, "FBT001": 1, "FBT002": 1, "G004": 9, "PGH003": 1, "PLR0912": 2, "PLR2004": 6, "RET504": 1, "RUF012": 1, "SIM110": 1, "TRY003": 8, "TRY300": 5},
+  "src/universalchess/managers/rfcomm.py": {"ANN001": 3, "ANN201": 6, "ANN202": 3, "ANN204": 3, "ANN205": 3, "C901": 4, "D205": 4, "D400": 7, "D415": 7, "E501": 1, "EM102": 8, "FBT001": 1, "FBT002": 1, "G004": 9, "PGH003": 1, "PLR0912": 1, "PLR2004": 6, "RET504": 1, "RUF012": 1, "SIM110": 1, "TRY003": 8, "TRY300": 4},
   "src/universalchess/managers/rfcomm_server.py": {"ANN001": 3, "ANN201": 2, "ANN202": 3, "ANN204": 1, "C901": 2, "G004": 2, "PLC0415": 3, "PLR0912": 1, "PLR0913": 1, "PLR0915": 1},
   "src/universalchess/menus/__init__.py": {"TID252": 1},
   "src/universalchess/menus/about_menu.py": {"ANN001": 1, "BLE001": 1, "FBT001": 1, "G004": 1, "PLC0415": 1},

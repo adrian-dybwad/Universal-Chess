@@ -6,6 +6,7 @@ and output from a stream ``select.poll`` cannot watch is still read line by line
 """
 
 import io
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +18,8 @@ PHONE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 PHONE_NAME = "Phone"
 # start_pairing confirms a detected device for 3 seconds before reporting success.
 CONFIRMATION_SECONDS = 3
+# The pairing loop waits this long before its first attempt.
+PAIRING_START_DELAY_SECONDS = 2.5
 
 
 class _Clock:
@@ -180,3 +183,84 @@ def test_a_bluetoothctl_that_cannot_start_is_raised_from_enable(clock, monkeypat
     errors = [r for r in caplog.records if r.levelname == "ERROR"]
     assert len(errors) == 1
     assert "bluetoothctl not found" in errors[0].getMessage()
+
+
+class _StopEvent:
+    """A stop event that records each wait and reports a stop on wait number ``stop_on``."""
+
+    def __init__(self, stop_on):
+        self._stop_on = stop_on
+        self.waits = []
+
+    def clear(self):
+        pass
+
+    def set(self):
+        pass
+
+    def is_set(self):
+        return len(self.waits) >= self._stop_on
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        return self.is_set()
+
+
+class _InlineThread:
+    """A thread that runs its target when started, so its failures reach the test."""
+
+    def __init__(self, target, daemon):
+        del daemon
+        self._target = target
+
+    def start(self):
+        self._target()
+
+    @staticmethod
+    def is_alive():
+        return False
+
+
+def _missing(*_args, **_kwargs):
+    raise FileNotFoundError(2, "No such file or directory")
+
+
+@pytest.mark.parametrize(
+    ("processes", "named"),
+    [
+        pytest.param(
+            {"bluetoothctl": _missing}, "bluetoothctl not found", id="bluetoothctl-missing"
+        ),
+        pytest.param(
+            {"bluetoothctl": lambda: _Process(io.BytesIO()), "bt-agent": _missing},
+            "No such file or directory",
+            id="bt-agent-missing",
+        ),
+    ],
+)
+def test_the_pairing_loop_waits_and_retries_when_its_tools_cannot_start(
+    clock, monkeypatch, caplog, processes, named
+):
+    """A pairing attempt whose tools cannot start is logged and retried after a pause.
+
+    Why: ``bluetoothctl`` failing to power the adapter raised out of the pairing
+    loop and ended its thread, so no phone could pair until a restart; and
+    ``bt-agent`` failing to start was retried every 0.1 seconds, launching a
+    process and logging an error ten times a second.
+
+    How a regression manifests: starting the loop raises, the wait after the
+    failure is shorter than the retry pause, or no warning names the retry.
+    """
+    del clock
+    stop = _StopEvent(stop_on=2)
+    monkeypatch.setattr(
+        rfcomm, "threading", SimpleNamespace(Event=lambda: stop, Thread=_InlineThread)
+    )
+    _launch_as(monkeypatch, processes)
+
+    RfcommManager().start_pairing_thread()
+
+    assert stop.waits == [PAIRING_START_DELAY_SECONDS, rfcomm.PAIRING_RETRY_SECONDS]
+    retries = [r for r in caplog.records if "retrying" in r.getMessage()]
+    assert [r.levelname for r in retries] == ["WARNING"]
+    assert named in retries[0].getMessage()

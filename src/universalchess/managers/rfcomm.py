@@ -53,6 +53,9 @@ try:
 except ImportError:  # pragma: no cover (platform/environment dependent)
     _psutil = None
 
+# Pause before the pairing loop retries an attempt whose tools could not run.
+PAIRING_RETRY_SECONDS = 5.0
+
 
 def _process_iter(attrs: list[str]):
     """Iterate processes if psutil is available; otherwise return an empty iterator.
@@ -599,7 +602,12 @@ class RfcommManager:
             on_device_detected: Optional callback when pairing device is detected
 
         Returns:
-            True if device paired successfully, False if timeout
+            True if device paired successfully; False on timeout, or if bt-agent
+            exits without pairing a device
+
+        Raises:
+            subprocess.SubprocessError: If bluetoothctl or bt-agent fails
+            OSError: If either cannot be started, or its pipe closes
 
         """
         self.kill_bt_agent()
@@ -615,71 +623,64 @@ class RfcommManager:
         else:
             cmd = ["/usr/bin/bt-agent", "--capability=NoInputNoOutput", "-p", pin_conf]
 
-        try:
-            p = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed bt-agent argv; pin.conf comes from PIN_CONF_PATHS, no shell
-                cmd,
-                stdout=subprocess.PIPE,
-                stdin=subprocess.PIPE,
-                shell=False,  # Security: avoid shell injection
-            )
-            poll_obj = select.poll()
-            poll_obj.register(p.stdout, select.POLLIN)
+        p = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed bt-agent argv; pin.conf comes from PIN_CONF_PATHS, no shell
+            cmd,
+            stdout=subprocess.PIPE,
+            stdin=subprocess.PIPE,
+            shell=False,  # Security: avoid shell injection
+        )
+        poll_obj = select.poll()
+        poll_obj.register(p.stdout, select.POLLIN)
 
-            start_time = time.time()
-            running = True
-            spamyes = False
-            spamtime = 0
+        start_time = time.time()
+        running = True
+        spamyes = False
+        spamtime = 0
 
-            while running:
-                # Check timeout
-                if timeout > 0 and time.time() - start_time > timeout:
-                    RfcommManager._safe_terminate(p)
-                    log.info("Pairing timeout")
-                    return False
+        while running:
+            # Check timeout
+            if timeout > 0 and time.time() - start_time > timeout:
+                RfcommManager._safe_terminate(p)
+                log.info("Pairing timeout")
+                return False
 
-                poll_result = poll_obj.poll(0)
+            poll_result = poll_obj.poll(0)
 
-                if spamyes:
-                    if time.time() - spamtime < 3:
-                        p.stdin.write(b"yes\n")
-                        p.stdin.flush()
-                        time.sleep(1)
-                    else:
-                        # Pairing succeeded - don't terminate bt-agent, let it keep running
-                        # The RFCOMM connection needs bt-agent to stay active
-                        log.info("Pairing completed successfully, bt-agent will remain running")
-                        # Keep device discoverable after pairing (for applications like Hiarcs)
-                        self.keep_discoverable()
-                        return True
+            if spamyes:
+                if time.time() - spamtime < 3:
+                    p.stdin.write(b"yes\n")
+                    p.stdin.flush()
+                    time.sleep(1)
+                else:
+                    # Pairing succeeded - don't terminate bt-agent, let it keep running
+                    # The RFCOMM connection needs bt-agent to stay active
+                    log.info("Pairing completed successfully, bt-agent will remain running")
+                    # Keep device discoverable after pairing (for applications like Hiarcs)
+                    self.keep_discoverable()
+                    return True
 
-                if poll_result and not spamyes:
-                    line = p.stdout.readline()
-                    if b"Device:" in line:
-                        log.info("Device detected, pairing...")
-                        p.stdin.write(b"yes\n")
-                        p.stdin.flush()
-                        if on_device_detected:
-                            try:
-                                on_device_detected()
-                            except Exception:
-                                # Callback boundary: the device is still confirmed.
-                                log.exception("Error in on_device_detected callback")
-                        spamyes = True
-                        spamtime = time.time()
+            if poll_result and not spamyes:
+                line = p.stdout.readline()
+                if b"Device:" in line:
+                    log.info("Device detected, pairing...")
+                    p.stdin.write(b"yes\n")
+                    p.stdin.flush()
+                    if on_device_detected:
+                        try:
+                            on_device_detected()
+                        except Exception:
+                            # Callback boundary: the device is still confirmed.
+                            log.exception("Error in on_device_detected callback")
+                    spamyes = True
+                    spamtime = time.time()
 
-                r = p.poll()
-                if r is not None:
-                    running = False
+            r = p.poll()
+            if r is not None:
+                running = False
 
-                time.sleep(0.1)
+            time.sleep(0.1)
 
-            return False
-
-        except (subprocess.SubprocessError, OSError) as e:
-            log.error(  # noqa: TRY400 - bt-agent missing or its pipe closed; the message names which
-                "Error during pairing: %s", e
-            )
-            return False
+        return False
 
     def _check_bt_agent_running(self) -> bool:
         """Check if bt-agent process is currently running.
@@ -762,7 +763,17 @@ class RfcommManager:
             last_discoverable_check = time.time()
 
             while not self._stop_event.is_set():
-                paired = self.start_pairing(timeout=timeout)  # Run indefinitely if timeout=0
+                try:
+                    paired = self.start_pairing(timeout=timeout)  # Run indefinitely if timeout=0
+                except (subprocess.SubprocessError, OSError) as e:
+                    log.warning(
+                        "[RfcommManager] Pairing unavailable, retrying in %s s: %s",
+                        PAIRING_RETRY_SECONDS,
+                        e,
+                    )
+                    if self._stop_event.wait(PAIRING_RETRY_SECONDS):
+                        return
+                    continue
                 if paired:
                     # Pairing succeeded - bt-agent is still running
                     # Check periodically if it's still running, only restart if it exits

@@ -3468,6 +3468,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect in the callback that announces a pairing phone was logged as one
     line; it is logged with its traceback, and the phone is still confirmed.
 
+- **Classic Bluetooth pairing stopped for good, or retried ten times a second,
+  when its tools could not run**: a `bluetoothctl` that could not power the
+  adapter ended the pairing thread, so no phone could pair until a restart,
+  and a `bt-agent` that could not start was relaunched every 0.1 seconds with
+  an error logged each time. A pairing attempt whose tools fail now logs one
+  warning and is retried after 5 seconds.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one
