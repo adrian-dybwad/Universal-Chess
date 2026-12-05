@@ -23,6 +23,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 try:
     from universalchess.board.logging import log
@@ -41,7 +42,68 @@ _CONNECT_TIMEOUT = 15.0
 _MEDIA_ACTIVE_TIMEOUT = 15.0
 _RETRY_WAIT = 10.0
 _MONITOR_POLL = 2.0
+_DISCONNECT_TIMEOUT = 3.0
 _CAST_CONTENT_TYPE = "image/jpeg"
+
+
+@dataclass(frozen=True)
+class CastBackend:
+    """What a device stream uses from pychromecast and the board's network.
+
+    Attributes:
+        discover: Finds a device by friendly name, returning
+            ``(chromecasts, browser)`` as ``pychromecast.get_listed_chromecasts``.
+        errors: What the device and its network raise when it refuses, drops,
+            or does not answer; any other exception is a defect.
+        local_ip: The board's address the device fetches the stream from, or
+            a false value when the board has none.
+
+    """
+
+    discover: Callable[[str], tuple[list, object]]
+    errors: tuple[type[BaseException], ...]
+    local_ip: Callable[[], str | bool]
+
+
+def load_cast_backend() -> CastBackend:
+    """Import pychromecast, which the board installs and development machines may not.
+
+    Imported here, not at module load, so the boot path that writes the
+    e-paper JPEG does not pay for pychromecast and zeroconf.
+
+    Raises:
+        ImportError: pychromecast or one of its dependencies is not installed.
+
+    """
+    import pychromecast
+
+    from universalchess.board import network
+
+    def discover(name: str) -> tuple[list, object]:
+        return pychromecast.get_listed_chromecasts(friendly_names=[name])
+
+    return CastBackend(
+        discover=discover,
+        errors=(pychromecast.PyChromecastError, OSError),
+        local_ip=network.check_network,
+    )
+
+
+def _tear_down(
+    step: Callable[[], object], what: str, expected: tuple[type[BaseException], ...]
+) -> None:
+    """Run one teardown step; a failure is logged and the teardown goes on.
+
+    A device that is already gone fails its teardown as ``expected``, which is
+    a debug line. Any other failure is logged with its traceback.
+    """
+    try:
+        step()
+    except expected as e:
+        log.debug("[ChromecastService] Could not %s: %s", what, e)
+    except Exception:
+        # Teardown boundary: the remaining steps and streams must still be stopped.
+        log.exception("[ChromecastService] Could not %s", what)
 
 
 def media_state_action(player_state: str | None) -> str:
@@ -131,6 +193,8 @@ def write_epaper_jpg(image, red_image=None) -> str:
 
     Raises:
         TypeError: If image is not a PIL Image
+        OSError: If the static folder cannot be created or the file written;
+            the caller reports it.
 
     """
     from PIL import Image
@@ -138,14 +202,9 @@ def write_epaper_jpg(image, red_image=None) -> str:
     if not isinstance(image, Image.Image):
         raise TypeError("write_epaper_jpg expects a PIL Image")
 
-    # Ensure parent directory exists
     parent = os.path.dirname(EPAPER_STATIC_JPG)
-    if parent and not os.path.isdir(parent):
-        try:
-            os.makedirs(parent, exist_ok=True)
-        except PermissionError:
-            log.error(f"Permission denied creating directory: {parent}")
-            raise
+    if parent:
+        os.makedirs(parent, exist_ok=True)
 
     if red_image is not None:
         img = compose_epaper_rgb(image, red_image)
@@ -180,9 +239,11 @@ class _DeviceStream:
     ChromecastState (keyed by friendly name), so multiple streams coexist.
     """
 
-    def __init__(self, name: str, state):
+    def __init__(self, name: str, state, load_backend: Callable[[], CastBackend]):
         self.name = name
         self._state = state
+        self._load_backend = load_backend
+        self._backend: CastBackend | None = None
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._cc = None
@@ -203,10 +264,9 @@ class _DeviceStream:
         self._stop_event.set()
         cc = self._cc
         if cc is not None:
-            try:
-                cc.media_controller.stop()
-            except Exception as e:
-                log.debug(f"[ChromecastService] Error stopping media for {self.name}: {e}")
+            _tear_down(
+                cc.media_controller.stop, f"stop media on {self.name}", self._device_errors()
+            )
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             if self._thread.is_alive():
@@ -214,25 +274,39 @@ class _DeviceStream:
             self._thread = None
         self._disconnect()
 
+    def _device_errors(self) -> tuple[type[BaseException], ...]:
+        """Return what this device raises when it is gone; nothing before the backend loads."""
+        return () if self._backend is None else self._backend.errors
+
     def _disconnect(self) -> None:
         cc = self._cc
         self._cc = None
         if cc is not None:
-            try:
-                cc.disconnect()
-            except Exception as e:
-                log.debug(f"[ChromecastService] Error disconnecting {self.name}: {e}")
+            # pychromecast 14 raises TimeoutError when the socket thread outlives
+            # the timeout; without one, a wedged socket blocks the caller forever.
+            _tear_down(
+                lambda: cc.disconnect(timeout=_DISCONNECT_TIMEOUT),
+                f"disconnect {self.name}",
+                (*self._device_errors(), TimeoutError),
+            )
+
+    def _report_failure(self, message: str) -> bool:
+        """Show ``message`` on this device and wait to retry; True when stopped meanwhile."""
+        self._state.set_error(self.name, message[:30])
+        if self._stop_event.wait(_RETRY_WAIT):
+            return True
+        self._state.set_reconnecting(self.name)
+        return False
 
     def _loop(self) -> None:
         """Connect to this device and keep the stream alive until stopped."""
         try:
-            import pychromecast
-
-            from universalchess.board import network
-        except ImportError as e:
-            log.error(f"[ChromecastService] Missing dependency: {e}")
+            backend = self._load_backend()
+        except ImportError:
+            log.exception("[ChromecastService] Cannot cast to %s without pychromecast", self.name)
             self._state.set_error(self.name, "Missing pychromecast")
             return
+        self._backend = backend
 
         while not self._stop_event.is_set():
             browser = None
@@ -240,16 +314,12 @@ class _DeviceStream:
                 # Targeted discovery: only look for this device, not the whole
                 # network. Much faster than get_chromecasts() and avoids
                 # churning a full zeroconf browser on every (re)connect.
-                chromecasts, browser = pychromecast.get_listed_chromecasts(
-                    friendly_names=[self.name]
-                )
+                chromecasts, browser = backend.discover(self.name)
                 if self._stop_event.is_set():
                     break
                 if not chromecasts:
-                    self._state.set_error(self.name, "Device not found")
-                    if self._stop_event.wait(_RETRY_WAIT):
+                    if self._report_failure("Device not found"):
                         break
-                    self._state.set_reconnecting(self.name)
                     continue
 
                 cc = chromecasts[0]
@@ -257,17 +327,15 @@ class _DeviceStream:
                 cc.wait(timeout=_CONNECT_TIMEOUT)
                 # Discovery is no longer needed once connected; release it so we
                 # are not holding a background mDNS listener while streaming.
-                _safe_stop_discovery(browser)
+                self._stop_discovery(browser)
                 browser = None
                 if self._stop_event.is_set():
                     break
 
-                ip = network.check_network()
+                ip = backend.local_ip()
                 if not ip:
-                    self._state.set_error(self.name, "No network")
-                    if self._stop_event.wait(_RETRY_WAIT):
+                    if self._report_failure("No network"):
                         break
-                    self._state.set_reconnecting(self.name)
                     continue
 
                 mc = cc.media_controller
@@ -302,9 +370,11 @@ class _DeviceStream:
                         elif action == "reconnect":
                             log.info(f"[ChromecastService] {self.name}: media idle, reconnecting")
                             break
-                    except Exception as e:
+                    except backend.errors as e:
+                        # Retried on the next poll; the socket check above
+                        # reconnects a device that has gone.
                         log.debug(
-                            f"[ChromecastService] {self.name}: media status check failed: {e}"
+                            "[ChromecastService] %s: media status check failed: %s", self.name, e
                         )
                     if self._stop_event.wait(_MONITOR_POLL):
                         break
@@ -312,26 +382,25 @@ class _DeviceStream:
                 if self._stop_event.is_set():
                     break
                 self._state.set_reconnecting(self.name)
-            except Exception as e:  # noqa: BLE001 - keep the stream thread alive
-                log.error(f"[ChromecastService] {self.name}: {e}")
-                self._state.set_error(self.name, str(e)[:30])
-                if self._stop_event.wait(_RETRY_WAIT):
+            except backend.errors as e:
+                log.warning("[ChromecastService] %s: %s", self.name, e)
+                if self._report_failure(str(e)):
                     break
-                self._state.set_reconnecting(self.name)
+            except Exception as e:
+                # Thread loop boundary: a defect must not end casting to this device.
+                log.exception("[ChromecastService] %s: stream failed", self.name)
+                if self._report_failure(str(e)):
+                    break
             finally:
-                _safe_stop_discovery(browser)
+                self._stop_discovery(browser)
                 self._disconnect()
 
         self._disconnect()
         log.info(f"[ChromecastService] {self.name}: stream loop ended")
 
-
-def _safe_stop_discovery(browser) -> None:
-    if browser is not None:
-        try:
-            browser.stop_discovery()
-        except Exception as e:
-            log.debug(f"[ChromecastService] Error stopping discovery: {e}")
+    def _stop_discovery(self, browser) -> None:
+        if browser is not None:
+            _tear_down(browser.stop_discovery, "stop discovery", self._device_errors())
 
 
 class ChromecastService:
@@ -345,22 +414,29 @@ class ChromecastService:
     Widgets should import from state/, not this service.
     """
 
-    def __init__(self, stream_factory: Callable[[str], object] | None = None):
+    def __init__(
+        self,
+        stream_factory: Callable[[str], object] | None = None,
+        load_backend: Callable[[], CastBackend] = load_cast_backend,
+    ):
         """Initialize the service.
 
         Args:
             stream_factory: Optional factory ``name -> stream`` used to create a
                 per-device stream. Injected in tests; defaults to a real
                 ``_DeviceStream`` bound to the shared state.
+            load_backend: Supplies the pychromecast backend each real stream
+                connects through; called on the stream's thread.
 
         """
         self._state = get_chromecast_state()
         self._streams: dict[str, object] = {}
         self._lock = threading.Lock()
+        self._load_backend = load_backend
         self._stream_factory = stream_factory or self._default_stream_factory
 
-    def _default_stream_factory(self, name: str):
-        return _DeviceStream(name, self._state)
+    def _default_stream_factory(self, name: str) -> _DeviceStream:
+        return _DeviceStream(name, self._state, self._load_backend)
 
     # -------------------------------------------------------------------------
     # Properties (delegate to state for reads)

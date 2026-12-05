@@ -2920,6 +2920,25 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   string, and an unused duplicate command runner in `board/centaur.py` are
   gone.
 
+- **A Chromecast stream logged a refused device and a defect the same way**:
+  each device's connection thread logged every failure as one error line with
+  no traceback. A device that refuses, drops, or does not answer the
+  connection is now a warning, and any other failure is logged with its
+  traceback; either way the device shows the error and the stream retries.
+  - A failing media status check was a debug line repeated on every 2-second
+    poll, so a defect in it left the receiver unwatched with nothing in the
+    log. Only a status request the device did not answer is still retried
+    quietly; a defect is logged with its traceback and the stream reconnects.
+  - Stopping the media, disconnecting, and stopping discovery logged every
+    failure at debug. A device that is already gone still is; a defect is
+    logged with its traceback, and the remaining devices are still stopped.
+    Disconnecting now waits at most 3 seconds for the device's socket thread
+    instead of without limit, so a wedged connection cannot hold up stopping
+    a stream.
+  - A missing pychromecast was one error line naming the module; it is
+    logged with the import traceback, so a missing dependency of pychromecast
+    itself is distinguishable from pychromecast missing.
+
 - **Engines were named inconsistently, and sometimes not by their name**: the
   Settings > Players row derived an engine's label by capitalising its id, and
   the per-player row showed the id raw, so the same engine read as `Ct800` on
