@@ -20,20 +20,20 @@ coach id:
 Security note: user discovery imports and executes user-provided Python with the
 application's privileges -- the same trust level as installing an engine binary.
 Only the device owner can place files in the folder. A user module that fails to
-import is skipped with a logged warning so one bad file never breaks coaching.
+import is skipped and logged with its traceback (see
+:mod:`universalchess.utils.plugin_discovery`) so one bad file never breaks
+coaching.
 
 Selection: :func:`resolve_coach` maps the ``coach_id`` setting to a coach. The
 special value ``"auto"`` (and any unknown id) picks the coach whose Elo is closest
 to the opponent's, so the coaching style matches the opposition strength.
 """
 
-import importlib
-import importlib.util
 import os
-import pkgutil
 from collections.abc import Callable, Mapping
 
 from universalchess.coaches.base import Coach, CoachingSituation, MoveContext
+from universalchess.utils.plugin_discovery import PluginKind, discover_plugins
 
 # Setting value selecting automatic, Elo-matched coach choice.
 AUTO = "auto"
@@ -70,77 +70,6 @@ def user_coaches_dir() -> str:
     return os.path.join(os.path.dirname(Settings.configfile), "coaches")
 
 
-def _coach_classes_in(module) -> list[type]:
-    """Return the Coach subclasses defined/exposed by a module (excluding base)."""
-    classes = []
-    for value in vars(module).values():
-        if isinstance(value, type) and issubclass(value, Coach) and value is not Coach:
-            classes.append(value)
-    return classes
-
-
-def _instantiate(cls: type) -> Coach | None:
-    """Instantiate a coach class, returning None (logged) on failure or blank id.
-
-    A blank id cannot be selected or persisted, so such a class is skipped rather
-    than silently shadowing another coach under an empty key.
-    """
-    try:
-        coach = cls()
-    except Exception as exc:  # a user coach ctor must not break discovery
-        _log().warning(f"[Coaches] Failed to instantiate {cls.__name__}: {exc}")
-        return None
-    if not getattr(coach, "id", ""):
-        _log().warning(f"[Coaches] Skipping {cls.__name__}: missing id")
-        return None
-    return coach
-
-
-def _discover_builtin(registry: dict[str, Coach]) -> None:
-    """Load every built-in coach module and register its coaches."""
-    from universalchess.coaches import builtin
-
-    for module_info in pkgutil.iter_modules(builtin.__path__):
-        name = module_info.name
-        if name.startswith("_"):
-            continue
-        try:
-            module = importlib.import_module(f"{builtin.__name__}.{name}")
-        except Exception as exc:  # a broken built-in must not break the rest
-            _log().warning(f"[Coaches] Failed to import built-in '{name}': {exc}")
-            continue
-        for cls in _coach_classes_in(module):
-            coach = _instantiate(cls)
-            if coach is not None:
-                registry[coach.id] = coach
-
-
-def _discover_user(registry: dict[str, Coach], user_dir: str) -> None:
-    """Load user coach modules from ``user_dir``; user ids override built-ins."""
-    if not user_dir or not os.path.isdir(user_dir):
-        return
-    for entry in sorted(os.listdir(user_dir)):
-        if not entry.endswith(".py") or entry.startswith("_"):
-            continue
-        path = os.path.join(user_dir, entry)
-        stem = entry[:-3]
-        try:
-            spec = importlib.util.spec_from_file_location(
-                f"universalchess.coaches._user_{stem}", path
-            )
-            if spec is None or spec.loader is None:
-                continue
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)  # executes user code by design
-        except Exception as exc:  # one bad file must not break coaching
-            _log().warning(f"[Coaches] Failed to load user coach '{entry}': {exc}")
-            continue
-        for cls in _coach_classes_in(module):
-            coach = _instantiate(cls)
-            if coach is not None:
-                registry[coach.id] = coach
-
-
 def discover_coaches(*, user_dir: str | None = None, include_user: bool = True) -> dict[str, Coach]:
     """Build the coach registry (built-in + user), keyed by id.
 
@@ -154,11 +83,18 @@ def discover_coaches(*, user_dir: str | None = None, include_user: bool = True) 
         built-ins sharing an id.
 
     """
-    registry: dict[str, Coach] = {}
-    _discover_builtin(registry)
-    if include_user:
-        _discover_user(registry, user_dir if user_dir is not None else user_coaches_dir())
-    return registry
+    from universalchess.coaches import builtin
+
+    kind = PluginKind(
+        base=Coach,
+        excluded=(Coach,),
+        builtin_package=builtin,
+        user_module_prefix="universalchess.coaches._user_",
+        label="[Coaches]",
+    )
+    if include_user and user_dir is None:
+        user_dir = user_coaches_dir()
+    return discover_plugins(kind, user_dir=user_dir if include_user else None, log=_log())
 
 
 def get_registry() -> dict[str, Coach]:

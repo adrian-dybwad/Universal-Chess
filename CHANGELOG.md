@@ -4195,6 +4195,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   reports no rating rather than a made-up one, and a numeric selection still
   needs no lookup.
 
+- **A coach or agent file that failed to load left no traceback**: a coach or
+  AI agent module that raised on import, or a class whose constructor raised,
+  was skipped with one warning line holding only the exception's text -- for a
+  user file in the `coaches` or `agents` folder, a message such as `name 'foo'
+  is not defined` with no file or line to fix. Each such failure is now logged
+  as an error with its traceback, and the other coaches and agents still
+  register. A class with no id raised nothing, so it is still skipped with a
+  warning. The two registries also shared a copy of the same discovery code,
+  which now lives in one module.
+
 - **The board's strength picker kept offering profiles that had been edited
   away**: the on-device picker builds its rows from the engine's `.uci` and
   cached them for the life of the process, and nothing dropped that cache when a

@@ -20,16 +20,15 @@ agent id:
 Security note: user discovery imports and executes user-provided Python with the
 application's privileges -- the same trust level as installing an engine binary.
 Only the device owner can place files in the folder. A user module that fails to
-import is skipped with a logged warning so one bad file never disables the AI
-features.
+import is skipped and logged with its traceback (see
+:mod:`universalchess.utils.plugin_discovery`) so one bad file never disables the
+AI features.
 """
 
-import importlib
-import importlib.util
 import os
-import pkgutil
 
 from universalchess.agents.base import Agent
+from universalchess.utils.plugin_discovery import PluginKind, discover_plugins
 
 _cache: dict[str, Agent] | None = None
 
@@ -52,86 +51,11 @@ def user_agents_dir() -> str:
     return os.path.join(os.path.dirname(Settings.configfile), "agents")
 
 
-def _agent_classes_in(module) -> list[type]:
-    """Return the concrete Agent subclasses a module defines/exposes.
+def discover_agents(*, user_dir: str | None = None, include_user: bool = True) -> dict[str, Agent]:
+    """Build the agent registry (built-in + user), keyed by id.
 
     The framework base classes (``Agent`` and the OpenAI-compatible transport
     base) are excluded so only real, instantiable agents register.
-    """
-    from universalchess.agents.openai_compatible import OpenAICompatibleAgent
-
-    bases = (Agent, OpenAICompatibleAgent)
-    classes = []
-    for value in vars(module).values():
-        if isinstance(value, type) and issubclass(value, Agent) and value not in bases:
-            classes.append(value)
-    return classes
-
-
-def _instantiate(cls: type) -> Agent | None:
-    """Instantiate an agent class, returning None (logged) on failure or blank id.
-
-    A blank id cannot be selected or persisted, so such a class is skipped rather
-    than silently shadowing another agent under an empty key.
-    """
-    try:
-        agent = cls()
-    except Exception as exc:  # a user agent ctor must not break discovery
-        _log().warning(f"[Agents] Failed to instantiate {cls.__name__}: {exc}")
-        return None
-    if not getattr(agent, "id", ""):
-        _log().warning(f"[Agents] Skipping {cls.__name__}: missing id")
-        return None
-    return agent
-
-
-def _discover_builtin(registry: dict[str, Agent]) -> None:
-    """Load every built-in agent module and register its agents."""
-    from universalchess.agents import builtin
-
-    for module_info in pkgutil.iter_modules(builtin.__path__):
-        name = module_info.name
-        if name.startswith("_"):
-            continue
-        try:
-            module = importlib.import_module(f"{builtin.__name__}.{name}")
-        except Exception as exc:  # a broken built-in must not break the rest
-            _log().warning(f"[Agents] Failed to import built-in '{name}': {exc}")
-            continue
-        for cls in _agent_classes_in(module):
-            agent = _instantiate(cls)
-            if agent is not None:
-                registry[agent.id] = agent
-
-
-def _discover_user(registry: dict[str, Agent], user_dir: str) -> None:
-    """Load user agent modules from ``user_dir``; user ids override built-ins."""
-    if not user_dir or not os.path.isdir(user_dir):
-        return
-    for entry in sorted(os.listdir(user_dir)):
-        if not entry.endswith(".py") or entry.startswith("_"):
-            continue
-        path = os.path.join(user_dir, entry)
-        stem = entry[:-3]
-        try:
-            spec = importlib.util.spec_from_file_location(
-                f"universalchess.agents._user_{stem}", path
-            )
-            if spec is None or spec.loader is None:
-                continue
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)  # executes user code by design
-        except Exception as exc:  # one bad file must not disable the AI features
-            _log().warning(f"[Agents] Failed to load user agent '{entry}': {exc}")
-            continue
-        for cls in _agent_classes_in(module):
-            agent = _instantiate(cls)
-            if agent is not None:
-                registry[agent.id] = agent
-
-
-def discover_agents(*, user_dir: str | None = None, include_user: bool = True) -> dict[str, Agent]:
-    """Build the agent registry (built-in + user), keyed by id.
 
     Args:
         user_dir: Override the user agents directory (for tests). Defaults to
@@ -143,11 +67,19 @@ def discover_agents(*, user_dir: str | None = None, include_user: bool = True) -
         built-ins sharing an id.
 
     """
-    registry: dict[str, Agent] = {}
-    _discover_builtin(registry)
-    if include_user:
-        _discover_user(registry, user_dir if user_dir is not None else user_agents_dir())
-    return registry
+    from universalchess.agents import builtin
+    from universalchess.agents.openai_compatible import OpenAICompatibleAgent
+
+    kind = PluginKind(
+        base=Agent,
+        excluded=(Agent, OpenAICompatibleAgent),
+        builtin_package=builtin,
+        user_module_prefix="universalchess.agents._user_",
+        label="[Agents]",
+    )
+    if include_user and user_dir is None:
+        user_dir = user_agents_dir()
+    return discover_plugins(kind, user_dir=user_dir if include_user else None, log=_log())
 
 
 def get_registry() -> dict[str, Agent]:
