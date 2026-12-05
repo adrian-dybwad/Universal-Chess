@@ -3372,6 +3372,27 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     died, refused the search, or timed out reads that way now; a defect
     raises.
 
+- **A three-color panel left its red undrawn after a refresh failed**: the
+  e-paper scheduler recorded the red plane of a failed tri-color refresh as
+  shown, so the next frame with the same red took the black-and-white path and
+  the red appeared only once it changed. A failed refresh now forgets the red
+  plane, and the next frame draws it.
+  - A refresh the panel failed was logged as one error line with its traceback
+    printed on stderr, which the board's log does not keep, and its request
+    resolved as though the frame had been shown. It is logged with its
+    traceback, and the request resolves as `failed`.
+  - A defect handling a batch of refreshes left their requests unresolved, so
+    a caller waiting on the frame waited out its full timeout. The requests
+    resolve as `failed`.
+  - A panel that failed to enter idle sleep was tried again on every 0.1 s
+    tick, logging the failure ten times a second. It is tried again after
+    another idle period.
+  - A partial refresh failing on a GPIO line during shutdown was logged as an
+    error, where the full and three-color refreshes logged nothing. All three
+    log a shutdown race at debug with its traceback.
+  - A defect in the web mirror's refresh callback was a debug line. It is
+    logged with its traceback.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so

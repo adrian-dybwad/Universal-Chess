@@ -19,6 +19,10 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
+# Words in a driver error raised when the SPI bus or a GPIO line has closed
+# under a panel call, which happens when shutdown races a refresh.
+_SHUTDOWN_ERROR_MARKERS = ("closed", "uninitialized", "gpio")
+
 
 class Scheduler:
     """Background thread that schedules display refreshes using Waveshare DisplayPartial.
@@ -299,18 +303,16 @@ class Scheduler:
 
         Setting _in_partial_mode False (and resetting the partial count) makes the
         next refresh run its init() transition, whose reset() wakes the panel from
-        deep sleep. Errors are swallowed during shutdown races (SPI may be closing).
+        deep sleep. A panel that fails to sleep is tried again after another idle
+        period, not on every scheduler tick.
         """
         try:
             with self._panel_lock:
                 self._epd.idle_sleep()
         except Exception as e:
-            error_msg = str(e).lower()
-            is_shutdown_error = (
-                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
-            )
-            if not self._stop_event.is_set() and not is_shutdown_error:
-                log.error(f"ERROR entering idle sleep: {e}")
+            # Panel boundary, as for a refresh (see _log_panel_failure).
+            self._log_panel_failure("entering idle sleep", e)
+            self._mark_activity()
             return
         self._deep_asleep = True
         self._in_partial_mode = False
@@ -329,8 +331,8 @@ class Scheduler:
     def _run(self) -> None:
         """Main scheduler loop."""
         while not self._stop_event.is_set():
+            batch = []
             try:
-                batch = []
                 timeout = 0.1
 
                 # Collect batch of requests
@@ -361,11 +363,28 @@ class Scheduler:
                     # No work this tick: park the panel if it has gone idle.
                     self._maybe_idle_sleep()
 
-            except Exception as e:
-                log.error(f"ERROR in refresh scheduler: {e}")
-                import traceback
+            except Exception:
+                # Thread loop boundary: a defect handling one batch must not stop
+                # the display, and its requests are resolved so no caller waits on them.
+                log.exception("ERROR in refresh scheduler")
+                for _full, future, *_frame in batch:
+                    if not future.done():
+                        future.set_result("failed")
 
-                traceback.print_exc()
+    def _log_panel_failure(self, action: str, error: Exception) -> None:
+        """Log the panel failure being handled, with its traceback.
+
+        Panel drivers raise their own types (spidev OSError, lgpio.error,
+        RuntimeError from RPi.GPIO), so a shutdown race is told apart by state
+        and message: stop requested, or a bus or GPIO line closed under the
+        call. Those are logged at debug, still with the traceback, since a GPIO
+        failure outside shutdown carries the same words.
+        """
+        message = str(error).lower()
+        if self._stop_event.is_set() or any(m in message for m in _SHUTDOWN_ERROR_MARKERS):
+            log.debug("Scheduler: %s failed during shutdown: %s", action, error, exc_info=error)
+        else:
+            log.error("Scheduler: %s failed", action, exc_info=error)
 
     def _process_batch(self, batch: list) -> None:
         """Process a batch of refresh requests, holding the panel lock throughout."""
@@ -481,8 +500,8 @@ class Scheduler:
 
         Passes the B/W image and, in three-color mode, the RED-plane snapshot so
         the web mirror can compose an RGB (white/black/red) preview. red_image is
-        None for mono/fast-B/W refreshes (no red on screen). Callback failures are
-        swallowed -- the mirror is best-effort and must never break a refresh.
+        None for mono/fast-B/W refreshes (no red on screen). A callback failure is
+        logged and never breaks the refresh: the frame is already on the panel.
 
         Public because the Manager of a board whose panel did not initialize
         calls it directly: that board has no refresh to follow, and the mirror
@@ -492,8 +511,9 @@ class Scheduler:
             return
         try:
             self._on_display_updated(image, red_image)
-        except Exception as cb_e:
-            log.debug(f"on_display_updated callback failed: {cb_e}")
+        except Exception:
+            # Callback boundary: the frame is already on the panel.
+            log.exception("on_display_updated callback failed")
 
     def _process_three_color(
         self,
@@ -557,12 +577,12 @@ class Scheduler:
         )
 
         if go_full:
-            interrupted = self._execute_color_refresh_single(future, image, red_buf, red_image)
-            if interrupted:
-                # The aborted tri-color frame never fully developed on the panel,
-                # so do NOT record it as the baseline. Forgetting it forces the
-                # restart (with the newer data) to take the full color path and
-                # re-lay the red from a known state.
+            shown = self._execute_color_refresh_single(future, image, red_buf, red_image)
+            if not shown:
+                # An interrupted or failed tri-color frame never fully developed
+                # on the panel, so do NOT record it as the baseline. Forgetting it
+                # forces the next frame to take the full color path and re-lay the
+                # red from a known state.
                 self._last_red_buffer = None
                 return
         else:
@@ -584,9 +604,9 @@ class Scheduler:
         from deep sleep, transitioning from the B/W partial path, or when a live
         mode/profile change forced it -- matching the B/W full path.
 
-        Returns True if the refresh was interrupted by newer queued data (the
-        caller must then forget the red baseline and let the restart redraw it),
-        False otherwise.
+        Returns True if the frame was shown. False if shutdown was requested,
+        the refresh was interrupted by newer queued data, or the panel failed:
+        the caller must then forget the red baseline so the next frame redraws it.
         """
         if self._stop_event.is_set():
             if not future.done():
@@ -626,21 +646,17 @@ class Scheduler:
             self._pending_full_after_interrupt = True
             if not future.done():
                 future.set_result("interrupted")
-            return True
+            return False
         except Exception as e:
-            error_msg = str(e).lower()
-            is_shutdown_error = (
-                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
-            )
-            if not self._stop_event.is_set() and not is_shutdown_error:
-                log.error(f"ERROR in three-color refresh: {e}")
-                import traceback
-
-                traceback.print_exc()
+            # Refresh boundary: a failed refresh must not end the scheduler thread.
+            self._log_panel_failure("three-color refresh", e)
+            if not future.done():
+                future.set_result("failed")
+            return False
 
         if not future.done():
             future.set_result("color")
-        return False
+        return True
 
     def _execute_full_refresh_single(
         self, full: bool, future: Future, image: Image.Image | None
@@ -696,17 +712,11 @@ class Scheduler:
                 future.set_result("interrupted")
             return
         except Exception as e:
-            # Don't log errors during shutdown (SPI may be closed)
-            # Also suppress GPIO-related errors that occur during shutdown race conditions
-            error_msg = str(e).lower()
-            is_shutdown_error = (
-                "closed" in error_msg or "uninitialized" in error_msg or "gpio" in error_msg
-            )
-            if not self._stop_event.is_set() and not is_shutdown_error:
-                log.error(f"ERROR in full refresh: {e}")
-                import traceback
-
-                traceback.print_exc()
+            # Refresh boundary: a failed refresh must not end the scheduler thread.
+            self._log_panel_failure("full refresh", e)
+            if not future.done():
+                future.set_result("failed")
+            return
 
         if not future.done():
             future.set_result("full")
@@ -785,15 +795,11 @@ class Scheduler:
             # Invoke callback after successful display update (fast B/W: no red plane)
             self.emit_display_updated(display_image)
         except Exception as e:
-            # Don't log errors during shutdown (SPI may be closed)
-            # Also suppress GPIO-related errors that occur during shutdown race conditions
-            error_msg = str(e).lower()
-            is_shutdown_error = "closed" in error_msg or "uninitialized" in error_msg
-            if not self._stop_event.is_set() and not is_shutdown_error:
-                log.error(f"ERROR in partial refresh: {e}")
-                import traceback
-
-                traceback.print_exc()
+            # Refresh boundary: a failed refresh must not end the scheduler thread.
+            self._log_panel_failure("partial refresh", e)
+            if not future.done():
+                future.set_result("failed")
+            return
 
         if not future.done():
             future.set_result("partial")
