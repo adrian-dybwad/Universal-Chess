@@ -3488,6 +3488,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     to the game state's observer dispatch, which logs it with its traceback;
     a full queue is still a warning.
 
+- **Reverse Hand+Brain played the first legal move of a piece type when a
+  defect broke the comparison of its moves**: an engine that ignored the
+  piece-type constraint left each of that piece's moves to be analysed on its
+  own, and that analysis caught every exception as a failed candidate. A
+  defect therefore failed every candidate, and the first legal move was
+  offered as if the engine had failed. It now reaches the move thread, which
+  logs it with its traceback and asks for another piece selection; a
+  candidate the engine fails to analyse is still skipped with a warning.
+  - The suggestion and move threads logged an engine that died, rejected the
+    position, or timed out as an error, the same as a defect, and printed the
+    defect's traceback on stderr, which the board's log does not keep. An
+    engine failure is now a warning, a defect is logged with its traceback,
+    and both still recover the turn as before.
+  - The `?` hint in reverse mode logged an engine failure as an error. It is a
+    warning, and the hint still shows nothing; a defect raises to the key
+    handler, which logs it with its traceback.
+
 - **A three-color panel left its red undrawn after a refresh failed**: the
   e-paper scheduler recorded the red plane of a failed tri-color refresh as
   shown, so the next frame with the same red took the black-and-white path and

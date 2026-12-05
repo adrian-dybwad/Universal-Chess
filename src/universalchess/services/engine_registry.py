@@ -79,6 +79,11 @@ _SAFE_DETAIL = re.compile(r"^[A-Za-z][A-Za-z0-9_ ]{0,63}$")
 # or breaks the UCI handshake, TimeoutError when the handshake times out.
 _LAUNCH_ERRORS = (OSError, chess.engine.EngineError, TimeoutError)
 
+# What EngineHandle.play and EngineHandle.analyse raise when a running engine
+# fails: EngineError (EngineTerminatedError included) when it dies or rejects a
+# command, TimeoutError when it does not answer. Anything else is a defect.
+ENGINE_CALL_ERRORS = (chess.engine.EngineError, TimeoutError)
+
 # errno -> reason code. ENOEXEC is the signature of a binary built for another
 # architecture, the one failure whose repair (rebuild) is invisible otherwise.
 _ERRNO_REASONS = {

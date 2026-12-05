@@ -30,6 +30,7 @@ from universalchess.board.logging import log
 from universalchess.board.settings import Settings
 from universalchess.services import engine_profiles
 from universalchess.services.engine_registry import (
+    ENGINE_CALL_ERRORS,
     EngineHandle,
     EngineRegistry,
     get_engine_registry,
@@ -398,7 +399,9 @@ class HandBrainPlayer(Player):
             board: Current chess position.
 
         Returns:
-            The hint move, or None if engine not ready.
+            The hint move, or None if the engine is not ready or fails. Any
+            other exception propagates to the key-callback boundary, which
+            logs its traceback.
 
         """
         with self._lock:
@@ -436,8 +439,8 @@ class HandBrainPlayer(Player):
             log.warning("[HandBrain] Hint (REVERSE mode): engine returned no move")
             return None
 
-        except Exception as e:
-            log.error(f"[HandBrain] Hint error: {e}")
+        except ENGINE_CALL_ERRORS as e:
+            log.warning("[HandBrain] Hint (REVERSE mode): engine failed: %s", e)
             return None
 
     def start(self) -> bool:
@@ -605,12 +608,14 @@ class HandBrainPlayer(Player):
                     self._phase = HandBrainPhase.WAITING_HUMAN_MOVE
                     self._process_pending_piece_events()
 
-            except Exception as e:
-                log.error(f"[HandBrain] Error computing suggestion: {e}")
-                import traceback
-
-                traceback.print_exc()
-                # Fall back to letting human move any piece
+            except ENGINE_CALL_ERRORS as e:
+                log.warning("[HandBrain] Engine failed computing suggestion: %s", e)
+                self._phase = HandBrainPhase.WAITING_HUMAN_MOVE
+                self._process_pending_piece_events()
+            except Exception:
+                # Thread boundary: nothing above this frame would log it, and
+                # the turn would stay waiting on a suggestion.
+                log.exception("[HandBrain] Error computing suggestion")
                 self._phase = HandBrainPhase.WAITING_HUMAN_MOVE
                 self._process_pending_piece_events()
             finally:
@@ -947,11 +952,14 @@ class HandBrainPlayer(Player):
                     ):
                         self._set_pending_move(legal_moves[0])
 
-            except Exception as e:
-                log.error(f"[HandBrain] Error computing move: {e}")
-                import traceback
-
-                traceback.print_exc()
+            except ENGINE_CALL_ERRORS as e:
+                log.warning("[HandBrain] Engine failed computing move: %s", e)
+                self._phase = HandBrainPhase.WAITING_PIECE_SELECTION
+                self._report_status("Error - select again")
+            except Exception:
+                # Thread boundary: nothing above this frame would log it, and
+                # the turn would stay computing.
+                log.exception("[HandBrain] Error computing move")
                 self._phase = HandBrainPhase.WAITING_PIECE_SELECTION
                 self._report_status("Error - select again")
 
@@ -969,7 +977,9 @@ class HandBrainPlayer(Player):
         It plays each candidate move on a temporary board and uses engine.analyse()
         to evaluate the resulting position, selecting the move with the best score.
 
-        Must be called with self._lock held.
+        Takes self._lock for each candidate, so must not be called with it held.
+        A candidate the engine fails to analyse is skipped with a warning; any
+        other exception propagates to the caller's thread boundary.
 
         Args:
             board: Current position.
@@ -1041,9 +1051,13 @@ class HandBrainPlayer(Player):
                     best_score = cp_score
                     best_move = candidate
 
-            except Exception as e:
+            except ENGINE_CALL_ERRORS as e:
                 log.warning(
-                    f"[HandBrain] [{idx}/{total_candidates}] {candidate.uci()}: error - {e}"
+                    "[HandBrain] [%d/%d] %s: engine failed: %s",
+                    idx,
+                    total_candidates,
+                    candidate.uci(),
+                    e,
                 )
                 continue
 
