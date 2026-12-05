@@ -41,6 +41,8 @@ if TYPE_CHECKING:
 # the same, so the two surfaces agree.
 MATE_SCORE_CP = 10000
 
+WORKER_THREAD_NAME = "analysis-service-worker"
+
 
 def annotate_positions_with_analysis(
     positions: list[dict],
@@ -161,9 +163,28 @@ class AnalysisService:
     # footprint negligible on a 415 MiB board.
     MAX_POSITION_RESULTS = 400
 
-    def __init__(self):
-        """Initialize the analysis service."""
-        self._game_state: ChessGameState = get_chess_game()
+    # How long stop() waits for the worker; a search still running past it is
+    # abandoned, and that worker exits once the search returns.
+    DEFAULT_WORKER_STOP_TIMEOUT_SECONDS = 2.0
+
+    # How long the worker waits between checks for an engine handle.
+    ENGINE_WAIT_SECONDS = 0.2
+
+    def __init__(
+        self,
+        *,
+        game_state: ChessGameState | None = None,
+        worker_stop_timeout_seconds: float = DEFAULT_WORKER_STOP_TIMEOUT_SECONDS,
+    ):
+        """Initialize the analysis service.
+
+        Args:
+            game_state: Game state to analyse; the process-wide game when None.
+            worker_stop_timeout_seconds: How long stop() waits for the worker.
+
+        """
+        self._game_state: ChessGameState = get_chess_game() if game_state is None else game_state
+        self._worker_stop_timeout_seconds = worker_stop_timeout_seconds
         self._analysis_state: AnalysisState = get_analysis()
 
         # Completed results keyed by the analysed FEN, oldest first so the cache
@@ -278,6 +299,7 @@ class AnalysisService:
         # Increment generation to discard any pending analysis
         self._reset_generation += 1
         self._clear_queue()
+        self._analysis_state.reset()
 
         # Convert centipawns to pawns, clamped to +/-SCORE_CLAMP_PAWNS
         pawn_scores = []
@@ -316,21 +338,17 @@ class AnalysisService:
         log.debug("[AnalysisService] Removed last score (takeback)")
 
     def _clear_queue(self) -> None:
-        """Clear pending analysis requests from the queue."""
-        try:
-            while not self._analysis_queue.empty():
-                try:
-                    self._analysis_queue.get_nowait()
-                    self._analysis_queue.task_done()
-                except queue.Empty:
-                    break
-        except Exception:  # noqa: S110  # nosec B110 - best-effort queue drain; nothing to recover if get/task_done races during reset
-            pass
+        """Clear pending analysis requests from the queue.
 
-        # Reset state
-        self._analysis_state.reset()
-
-        log.debug(f"[AnalysisService] Reset (generation {self._reset_generation})")
+        The worker may take the last request between the emptiness check and
+        the take, which ends the drain.
+        """
+        while not self._analysis_queue.empty():
+            try:
+                self._analysis_queue.get_nowait()
+            except queue.Empty:
+                break
+            self._analysis_queue.task_done()
 
     def _on_position_change(self) -> None:
         """Handle position change from game state.
@@ -397,6 +415,10 @@ class AnalysisService:
     def _queue_position(self, add_to_history: bool, is_new_ply: bool) -> None:
         """Enqueue the current game position for the worker to analyze.
 
+        A full queue drops the request with a warning. A defect raises to the
+        caller; for a played move that is the game state's observer dispatch,
+        which logs it with its traceback.
+
         Args:
             add_to_history: Whether the resulting score should be appended to
                 the history graph (see analyze_current_position).
@@ -405,113 +427,110 @@ class AnalysisService:
                 False for a re-evaluation of the current position.
 
         """
+        fen = self._game_state.fen
+        # Copy through the state (not chess.Board(fen)) so the chess960 flag
+        # is carried over; python-chess only emits UCI_Chess960 and applies
+        # 960 castling when the analysed board has chess960 set.
+        board_copy = self._game_state.board_copy()
+
+        request = (
+            board_copy,
+            fen,
+            add_to_history,
+            self._time_limit,
+            self._reset_generation,
+            is_new_ply,
+        )
         try:
-            fen = self._game_state.fen
-            # Copy through the state (not chess.Board(fen)) so the chess960 flag
-            # is carried over; python-chess only emits UCI_Chess960 and applies
-            # 960 castling when the analysed board has chess960 set.
-            board_copy = self._game_state.board_copy()
-
-            request = (
-                board_copy,
-                fen,
-                add_to_history,
-                self._time_limit,
-                self._reset_generation,
-                is_new_ply,
-            )
             self._analysis_queue.put_nowait(request)
-
         except queue.Full:
             log.warning("[AnalysisService] Queue full, dropping analysis request")
-        except Exception as e:
-            log.warning(f"[AnalysisService] Error queuing analysis: {e}")
 
     def _start_worker(self) -> None:
         """Start the worker thread."""
         if self._worker_thread is not None and self._worker_thread.is_alive():
             return
 
-        self._stop_event.clear()
+        # Each worker gets its own stop event. A worker that stop() gave up
+        # waiting for is still searching; with a shared event, the next start
+        # would clear it and that worker would carry on beside the new one.
+        self._stop_event = threading.Event()
         self._worker_thread = threading.Thread(
-            target=self._worker_loop, name="analysis-service-worker", daemon=True
+            target=self._worker_loop, args=(self._stop_event,), name=WORKER_THREAD_NAME, daemon=True
         )
         self._worker_thread.start()
 
     def _stop_worker(self) -> None:
-        """Stop the worker thread."""
-        if self._worker_thread is not None:
-            self._stop_event.set()
+        """Stop the worker thread, abandoning it if a search outlasts the wait."""
+        if self._worker_thread is None:
+            return
+        self._stop_event.set()
+        self._worker_thread.join(timeout=self._worker_stop_timeout_seconds)
+        if self._worker_thread.is_alive():
+            log.warning(
+                "[AnalysisService] Worker still searching after %.1fs; "
+                "it exits when the search returns",
+                self._worker_stop_timeout_seconds,
+            )
+        self._worker_thread = None
+
+    def _worker_loop(self, stop_event: threading.Event) -> None:
+        """Take analysis requests from the queue until ``stop_event`` is set."""
+        while not stop_event.is_set():
             try:
-                self._worker_thread.join(timeout=2.0)
-            except Exception:  # noqa: S110  # nosec B110 - join is best-effort on shutdown; the worker is a daemon thread and will be abandoned
-                pass
-            self._worker_thread = None
-
-    def _worker_loop(self) -> None:
-        """Worker thread that processes analysis requests."""
-        while not self._stop_event.is_set():
+                request = self._analysis_queue.get(timeout=0.1)
+            except queue.Empty:  # noqa: S112 - poll timeout; loop again to re-check the stop event
+                continue
+            handle = self._engine_handle
             try:
-                # Get next request
-                try:
-                    request = self._analysis_queue.get(timeout=0.1)
-                except queue.Empty:  # noqa: S112 - poll timeout; loop again to re-check the stop event
-                    continue
-
-                # Wait for engine
-                if self._engine_handle is None:
-                    try:
-                        self._analysis_queue.put_nowait(request)
-                    except queue.Full:  # noqa: S110  # requeue is best-effort while waiting for the engine; request is re-fetched next loop
-                        pass
-                    self._analysis_queue.task_done()
-                    import time
-
-                    time.sleep(0.2)
-                    continue
-
-                # Unpack request
-                board_copy, fen, add_to_history, time_limit, request_generation, is_new_ply = (
-                    request
-                )
-
-                # Check if stale
-                if request_generation != self._reset_generation:
-                    log.debug("[AnalysisService] Discarding stale request")
-                    self._analysis_queue.task_done()
-                    continue
-
-                # Run analysis (via handle for serialized access). Strength
-                # limits are cleared per search: the handle is pooled per binary,
-                # so a reduced-ELO player engine on the same path leaves
-                # UCI_LimitStrength/Skill Level in force and the "objective"
-                # evaluation would come from a deliberately weakened search.
-                try:
-                    info = self._engine_handle.analyse(
-                        board_copy,
-                        chess.engine.Limit(time=time_limit),
-                        options=self._engine_handle.full_strength_options(),
-                    )
-
-                    # Check again after analysis
-                    if request_generation != self._reset_generation:
-                        log.debug("[AnalysisService] Discarding stale result")
-                        self._analysis_queue.task_done()
-                        continue
-
-                    # The side that just moved is the opposite of the side to move
-                    # in the analysed position. Only newly played plies feed the
-                    # accuracy record; re-evaluations pass None.
-                    mover_white = (not board_copy.turn) if is_new_ply else None
-                    self._update_state_from_analysis(info, add_to_history, mover_white, fen)
-
-                except Exception as e:
-                    log.warning(f"[AnalysisService] Analysis error: {e}")
-
+                if handle is None:
+                    self._requeue_until_engine(request)
+                    stop_event.wait(self.ENGINE_WAIT_SECONDS)
+                else:
+                    self._analyse_request(handle, request)
+            except Exception:
+                # Thread loop boundary: one failed request must not end analysis for the game.
+                log.exception("[AnalysisService] Analysis request failed")
+            finally:
                 self._analysis_queue.task_done()
 
-            except Exception as e:
-                log.error(f"[AnalysisService] Worker error: {e}")
+    def _requeue_until_engine(self, request: tuple) -> None:
+        """Put a request back while no engine handle is set; drop it if the queue is full."""
+        try:
+            self._analysis_queue.put_nowait(request)
+        except queue.Full:
+            log.debug("[AnalysisService] Queue full while waiting for the engine; request dropped")
+
+    def _analyse_request(self, handle: "EngineHandle", request: tuple) -> None:
+        """Search one queued position and record its result unless a reset made it stale."""
+        board_copy, fen, add_to_history, time_limit, request_generation, is_new_ply = request
+        if request_generation != self._reset_generation:
+            log.debug("[AnalysisService] Discarding stale request")
+            return
+
+        # Strength limits are cleared per search: the handle is pooled per
+        # binary, so a reduced-ELO player engine on the same path leaves
+        # UCI_LimitStrength/Skill Level in force and the "objective" evaluation
+        # would come from a deliberately weakened search.
+        try:
+            info = handle.analyse(
+                board_copy,
+                chess.engine.Limit(time=time_limit),
+                options=handle.full_strength_options(),
+            )
+        except (chess.engine.EngineError, TimeoutError) as e:
+            log.warning("[AnalysisService] Engine failed to analyse %s: %s", fen, e)
+            return
+
+        if request_generation != self._reset_generation:
+            log.debug("[AnalysisService] Discarding stale result")
+            return
+
+        # The side that just moved is the opposite of the side to move in the
+        # analysed position. Only newly played plies feed the accuracy record;
+        # re-evaluations pass None.
+        mover_white = (not board_copy.turn) if is_new_ply else None
+        self._update_state_from_analysis(info, add_to_history, mover_white, fen)
 
     # -------------------------------------------------------------------------
     # Per-position results

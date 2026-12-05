@@ -3413,6 +3413,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     Chromecast showing a stale position left nothing in the board's log. It
     is a warning, and the web is still updated.
 
+- **Two analysis workers could run after a game ended mid-search**: stopping
+  the analysis service, which every game's display teardown does, waited 2
+  seconds for the worker and then dropped it, and the next game's start
+  cleared the stop flag the old and new workers shared. A search still running
+  past the wait left both workers taking positions from one queue, so two
+  plies could be searched, and their evaluations added to the graph, in the
+  order the engine lock was won instead of the order they were played. Each
+  worker now has its own stop flag and exits once its search returns, and the
+  abandoned search is logged as a warning.
+  - A defect handling a search result shared the engine's handler and was a
+    warning with no traceback, and a defect in the worker loop was one error
+    line. Both are logged with their traceback, and the next position is
+    still analysed. An engine that dies or times out is still a warning.
+  - A defect queuing a played move for analysis was a warning line. It raises
+    to the game state's observer dispatch, which logs it with its traceback;
+    a full queue is still a warning.
+
 - **A three-color panel left its red undrawn after a refresh failed**: the
   e-paper scheduler recorded the red plane of a failed tri-color refresh as
   shown, so the next frame with the same red took the black-and-white path and
