@@ -119,10 +119,63 @@ class TestCaInstallPage:
         resp = client.get("/ca-install")
         assert b"Universal Chess" in resp.data
 
-    def test_describes_device_only_trust(self, client):
-        """Copy must say the cert covers only this board (not a general CA)."""
-        resp = client.get("/ca-install")
-        assert b"only this board" in resp.data.lower() or b"only this board" in resp.data
+    def test_names_every_address_the_certificate_is_valid_for(self, client, monkeypatch):
+        """The scope line lists the names the certificate covers, and only says what it does.
+
+        Why: the line said what the certificate cannot do ("cannot be used to
+        create certificates for other sites"), which leaves the reader to work
+        out what it can. Naming its addresses answers that directly, and every
+        covered name has to be listed or "only valid for" is untrue. The mDNS
+        name, the one a user types, leads.
+
+        Failure: a covered name is missing, the order changes, or the negative
+        sentence is back.
+        """
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "dgt-test"
+        )
+
+        body = " ".join(client.get("/ca-install").data.decode().split())
+
+        assert (
+            "This certificate is only valid for this board's addresses:"
+            " <strong>dgt-test.local, dgt-test, localhost, 127.0.0.1</strong>." in body
+        )
+        assert "cannot be used to create certificates" not in body
+
+    def test_says_what_does_not_work_without_the_certificate(self, client):
+        """The card says what an untrusted connection costs, the installable app included.
+
+        Why: the page asked for an install without saying what is lost by
+        skipping it, so "go anyway" looked free. Failure: the sentence is
+        missing or no longer names the service worker and the app install.
+        """
+        body = " ".join(client.get("/ca-install").data.decode().split())
+
+        assert (
+            "Without it, the browser warns that the connection to the board is not secure"
+            " and will not run Universal Chess's service worker, and Chrome and Edge will"
+            " not offer to install it as an app (PWA)." in body
+        )
+
+    def test_go_button_carries_a_label_for_each_trust_state(self, client):
+        """The go button starts neutral and carries the label for every trust result.
+
+        Why: "I've installed it" was a claim the page never checked. The page
+        script swaps the label once it knows whether this browser trusts the
+        board's certificate; until then, or when it cannot tell, the button
+        claims nothing. Failure: a label is missing or worded differently, or
+        the button starts out claiming the certificate is installed.
+        """
+        body = client.get("/ca-install").data.decode()
+        start = body.index('<a id="go-link"')
+        link = " ".join(body[start : body.index("</a>", start)].split())
+
+        assert 'data-trust="unknown"' in link
+        assert 'data-label-unknown="Go to Universal Chess"' in link
+        assert 'data-label-installed="Installed — go to Universal Chess"' in link
+        assert 'data-label-not-installed="Not installed — go to Universal Chess anyway"' in link
+        assert link.endswith("> Go to Universal Chess")
 
     def test_windows_download_is_crt_not_pem(self, client):
         """Windows Certificate Manager associates .crt/.cer, not .pem."""
@@ -803,7 +856,10 @@ class TestCertificatePagesInTheBoardLanguage:
             "Scan the QR code",
             "Install once per phone",
             "Download certificate",
-            "I've installed it",
+            "go to Universal Chess",
+            "Go to Universal Chess",
+            "only valid for",
+            "Without it",
             "Trust it for HTTPS only",
         ):
             assert english not in flat, english

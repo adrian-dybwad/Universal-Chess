@@ -99,7 +99,17 @@
         }
         .btn-primary { background: var(--primary); }
         .btn-primary:hover { background: var(--primary-hover); }
-        .btn-success { background: var(--success); }
+        .go-link {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .go-link[data-trust="installed"] {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+        .go-link[data-trust="not-installed"] { border-color: var(--notice); }
         .instructions { margin-top: 1rem; }
         .instructions ol {
             padding-left: 1.25rem;
@@ -197,14 +207,21 @@
             </div>
         </div>
 
-        <a id="go-link" href="https://dgt.local" class="btn btn-success" style="margin-bottom: 1rem;">
+        <a id="go-link" href="https://dgt.local" class="btn go-link" style="margin-bottom: 1rem;"
+           data-trust="unknown"
+           data-label-unknown="{{ t('ca_install.go')|striptags }}"
+           data-label-installed="{{ t('ca_install.go_installed')|striptags }}"
+           data-label-not-installed="{{ t('ca_install.go_not_installed')|striptags }}">
             {{ t('ca_install.go') }}
         </a>
 
         <div class="card">
             <h2>{{ t('ca_install.card_title') }}</h2>
+            <p class="note" style="margin-top:0; margin-bottom:0.5rem;">
+                {{ t('ca_install.scope', names=certificate_names) }}
+            </p>
             <p class="note" style="margin-top:0; margin-bottom:1rem;">
-                {{ t('ca_install.scope') }}
+                {{ t('ca_install.needed_for') }}
             </p>
             {% if trust_anchor_sha256_display %}
             <p class="note" style="margin-top:0; margin-bottom:1rem; text-align:left; word-break:break-all;">
@@ -333,9 +350,10 @@ sudo update-ca-trust</pre>
         if (link) link.href = 'https://' + window.location.hostname;
     })();
 
-    (function legacyCaBanner() {
+    (function certificateState() {
         var FETCH_TIMEOUT_MS = 5000;
         var banner = document.getElementById('legacy-ca-banner');
+        var goLink = document.getElementById('go-link');
         if (!banner) return;
 
         // Mirrors web-app/src/utils/legacyCaProbe.ts and trustCheck.ts; this
@@ -379,12 +397,20 @@ sudo update-ca-trust</pre>
             options.signal = controller.signal;
             return fetch(url, options).finally(function() { clearTimeout(timer); });
         }
-        function show(variant) {
-            if (variant === 'none') return;
-            var el = banner.querySelector('[data-variant="' + variant + '"]');
-            if (!el) return;
-            el.hidden = false;
-            banner.hidden = false;
+        function showBanner(variant) {
+            banner.querySelectorAll('[data-variant]').forEach(function(el) {
+                el.hidden = el.getAttribute('data-variant') !== variant;
+            });
+            banner.hidden = variant === 'none';
+        }
+        // The readiness URL is served with the board's certificate, so a
+        // completed fetch means this browser trusts it. 'unknown' (no
+        // readiness URL, or no answer in time) claims neither.
+        function showGoLink(newLeaf) {
+            if (!goLink) return;
+            var trust = { trusted: 'installed', rejected: 'not-installed', unknown: 'unknown' }[newLeaf];
+            goLink.setAttribute('data-trust', trust);
+            goLink.textContent = goLink.getAttribute('data-label-' + trust);
         }
 
         var probeUrl = banner.getAttribute('data-probe-url');
@@ -394,36 +420,70 @@ sudo update-ca-trust</pre>
 
         // no-cors: only whether the handshake completes matters, and the
         // empty 204 needs no CORS headers to be read as success.
-        var readyCheck = readyUrl
-            ? trustCheck(readyUrl, 'no-cors').then(function(result) {
+        function readyCheck() {
+            if (!readyUrl) return Promise.resolve('failed');
+            return trustCheck(readyUrl, 'no-cors').then(function(result) {
                 return result.outcome === 'answered' ? 'passed' : result.outcome;
-            })
-            : Promise.resolve('failed');
+            });
+        }
 
-        var probeCheck = fetchWithTimeout(statusUrl, { cache: 'no-store', headers: { Accept: 'application/json' } })
-            .then(function(resp) { return resp.ok ? resp.json() : { probe_listening: false }; })
-            .then(function(data) {
-                var listenerUp = data.probe_listening === true;
-                if (!probeUrl || !listenerUp) {
-                    return { listenerUp: listenerUp, outcome: 'failed' };
+        function probeCheck() {
+            return fetchWithTimeout(statusUrl, { cache: 'no-store', headers: { Accept: 'application/json' } })
+                .then(function(resp) { return resp.ok ? resp.json() : { probe_listening: false }; })
+                .then(function(data) {
+                    var listenerUp = data.probe_listening === true;
+                    if (!probeUrl || !listenerUp) {
+                        return { listenerUp: listenerUp, outcome: 'failed' };
+                    }
+                    return trustCheck(probeUrl, 'cors').then(function(result) {
+                        if (result.outcome !== 'answered') return { listenerUp: true, outcome: result.outcome };
+                        return { listenerUp: true, outcome: result.response.status === 204 ? 'passed' : 'failed' };
+                    });
+                })
+                .catch(function() { return { listenerUp: false, outcome: 'failed' }; });
+        }
+
+        function evaluate() {
+            return Promise.all([readyCheck(), probeCheck()]).then(function(results) {
+                var newLeaf = classifyNewLeaf({ hasReadyUrl: Boolean(readyUrl), outcome: results[0] });
+                showBanner(certificateBanner({
+                    oldRoot: classifyProbe({
+                        hasProbeUrl: Boolean(probeUrl),
+                        listenerUp: results[1].listenerUp,
+                        outcome: results[1].outcome
+                    }),
+                    newLeaf: newLeaf,
+                    bridgeActive: bridgeActive
+                }));
+                showGoLink(newLeaf);
+            });
+        }
+
+        // Checked again whenever the user comes back to the page, usually from
+        // installing the certificate. Focus and visibilitychange arrive
+        // together, so one check runs at a time; a return during a check runs
+        // one more after it, because the running check's handshake may have
+        // started before the install.
+        var checking = false;
+        var checkAgain = false;
+        function refresh() {
+            if (checking) {
+                checkAgain = true;
+                return;
+            }
+            checking = true;
+            evaluate().finally(function() {
+                checking = false;
+                if (checkAgain) {
+                    checkAgain = false;
+                    refresh();
                 }
-                return trustCheck(probeUrl, 'cors').then(function(result) {
-                    if (result.outcome !== 'answered') return { listenerUp: true, outcome: result.outcome };
-                    return { listenerUp: true, outcome: result.response.status === 204 ? 'passed' : 'failed' };
-                });
-            })
-            .catch(function() { return { listenerUp: false, outcome: 'failed' }; });
-
-        Promise.all([readyCheck, probeCheck]).then(function(results) {
-            show(certificateBanner({
-                oldRoot: classifyProbe({
-                    hasProbeUrl: Boolean(probeUrl),
-                    listenerUp: results[1].listenerUp,
-                    outcome: results[1].outcome
-                }),
-                newLeaf: classifyNewLeaf({ hasReadyUrl: Boolean(readyUrl), outcome: results[0] }),
-                bridgeActive: bridgeActive
-            }));
+            });
+        }
+        refresh();
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'visible') refresh();
         });
     })();
     </script>

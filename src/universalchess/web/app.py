@@ -7818,6 +7818,7 @@ def ca_install_page():
         "ca_install.html",
         lang=language,
         t=page_translator(language),
+        certificate_names=", ".join(_tls_manager().leaf_names_in_display_order()),
         **_legacy_page_context(),
     )
 

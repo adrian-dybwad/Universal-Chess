@@ -1791,6 +1791,24 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   redirecting it to HTTPS, where the image would fail to load on exactly
   those devices.
 
+- **The certificate install page's button says whether the certificate is
+  installed**: the green "I've installed it — go to Universal Chess" button
+  made the claim without checking it. The page already fetches an empty
+  response served with the board's certificate on port 8444; the button now
+  reads "Installed — go to Universal Chess" (green) when that fetch completes,
+  "Not installed — go to Universal Chess anyway" (outlined amber) when the
+  browser refuses it, and "Go to Universal Chess" (neutral) while checking or
+  when no answer is possible. The check runs again whenever the page regains
+  focus or becomes visible, so returning from installing the certificate
+  updates the button and the banner without a reload; a return during a check
+  queues one more, since the running handshake may predate the install. The
+  card now says what the certificate is valid for, listing every name it
+  covers (`<hostname>.local`, `<hostname>`, `localhost`, `127.0.0.1`) in place
+  of "It cannot be used to create certificates for other sites", and what is
+  lost without it: the browser's insecure-connection warning, no service
+  worker, and no app (PWA) install offer in Chrome and Edge. All nine
+  languages are updated.
+
 - **Three-color mode is offered only for glass with red ink**: The
   Three-color (red) switch was shown for Automatic and GDEY029T94, whose
   glass is black and white, and appeared on every panel for the moment

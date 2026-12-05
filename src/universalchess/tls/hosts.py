@@ -1,6 +1,25 @@
-"""Build an HTTPS URL on the board for the name a request arrived by."""
+"""The names a board's certificate covers, as hosts: HTTPS URLs and display order."""
 
+import ipaddress
 from collections.abc import Iterable
+
+
+def in_display_order(names: Iterable[str]) -> list[str]:
+    """Return ``names`` with dotted DNS names first, then bare ones, then IP addresses.
+
+    The mDNS name (``<host>.local``) is the one a user types, so it leads;
+    ``localhost`` and loopback addresses, which only the board itself uses,
+    come last. Names within a group sort case-insensitively.
+    """
+
+    def order(name: str) -> tuple[bool, bool, str]:
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            return (False, "." not in name, name.lower())
+        return (True, False, name)
+
+    return sorted(names, key=order)
 
 
 def covered_https_url(host: str, names: Iterable[str], *, port: int, path: str) -> str | None:

@@ -26,6 +26,7 @@ from universalchess.connectivity.mdns import short_hostname
 
 from . import legacy
 from .change_request import TlsChange, take_tls_change
+from .hosts import in_display_order
 from .keys import load_or_create_private_key
 from .leaf import issue_self_signed_leaf, leaf_san
 from .legacy import (
@@ -162,6 +163,13 @@ class CertManager:
         dns = san.get_values_for_type(x509.DNSName)
         ips = (str(ip) for ip in san.get_values_for_type(x509.IPAddress))
         return frozenset((*dns, *ips))
+
+    def leaf_names_in_display_order(self) -> list[str]:
+        """Return the leaf's names in the order a user reads them.
+
+        See :func:`.hosts.in_display_order`.
+        """
+        return in_display_order(self.leaf_names())
 
     def trust_anchor_path(self) -> Path:
         """Path to the PEM clients install (the served leaf)."""
