@@ -15,14 +15,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Fixed
 
-- **A five-second BUSY wait aborted a healthy e-paper refresh**: the shared
-  `BUSY_TIMEOUT_SECONDS` ceiling (UC8151D and the SSD1680 init path that
-  reuses it) cut off full and partial refreshes that were still driving the
-  panel, so the scheduler logged "BUSY not released within 5.0s" and left a
-  white screen. Guillaume measured cold and outdoor V2 refreshes past five
-  seconds ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
-  The ceiling is now ten seconds; full-refresh waits stay on the separate
-  thirty-second ceiling.
+- **A five-second BUSY wait aborted a healthy V2 e-paper refresh**: the
+  UC8151D driver bounds every BUSY wait -- init, full refresh and partial
+  refresh -- with `BUSY_TIMEOUT_SECONDS`, which was five seconds on the
+  assumption that a full refresh holds BUSY for well under a second.
+  Guillaume instrumented a V2 Centaur and measured the first full refresh at
+  5.6 s warm and 8.0 s after 30 minutes at 7 °C
+  ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)), so
+  the wait gave up mid-refresh, the scheduler logged "BUSY not released
+  within 5.0s", and the panel was left white. The ceiling is now ten
+  seconds. The SSD1680, SSD1685 and JD7966x drivers use it only for init
+  handshakes; their refresh waits keep their own 30 s and 40 s ceilings.
 
 - **`minimatch` 10.x in the web-app lockfile was flagged for a DoS via
   globparts amplification**: `@typescript-eslint/typescript-estree` pulled

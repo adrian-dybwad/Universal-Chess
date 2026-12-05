@@ -95,10 +95,10 @@ SSD1680_BWR_COLOR_ACTIVATION = 0xF7
 
 # Deadline for a post-activation BUSY wait (after 0x20 master activation). The
 # panel's spec full-refresh time is 14s (10s fast), so the short init-handshake
-# timeout (BUSY_TIMEOUT_SECONDS, 10s) must NOT gate a real refresh -- doing so
-# aborts a healthy full refresh mid-cycle and blanks the panel (observed: Clear()'s
-# 0xF7 activation timed out at 5s under the old ceiling, so the content draw after
-# it never ran). 30s
+# timeout (BUSY_TIMEOUT_SECONDS) must NOT gate a real refresh -- doing so aborts a
+# healthy full refresh mid-cycle and blanks the panel (observed: Clear()'s 0xF7
+# activation timed out when that ceiling was 5s, so the content draw after it
+# never ran). 30s
 # covers a cold/low-temperature full refresh with margin while still bounding a
 # genuinely hung panel.
 REFRESH_TIMEOUT_SECONDS = 30.0
@@ -235,10 +235,11 @@ class EPD(PanelDriver):
         a long wait there would just delay detecting a wrong/absent panel):
           - init/handshake waits: pass nothing -> short BUSY_TIMEOUT_SECONDS.
           - post-activation refresh waits: pass REFRESH_TIMEOUT_SECONDS. A real
-            full refresh on this panel takes ~14s (spec), so the 5s handshake
+            full refresh on this panel takes ~14s (spec), so the shorter handshake
             timeout would abort a perfectly healthy refresh mid-cycle -- which is
-            exactly what blanked the panel (Clear()'s 0xF7 activation timed out at
-            5s, so the content draw after it never ran).
+            exactly what blanked the panel (Clear()'s 0xF7 activation timed out
+            when the handshake ceiling was 5s, so the content draw after it never
+            ran).
 
         ``require_activity`` is the empty-connector probe: SWRESET (0x12) makes a
         fitted SSD1680 drive BUSY high, then low. A disconnected pin with
