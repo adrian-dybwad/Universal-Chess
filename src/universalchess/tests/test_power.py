@@ -8,6 +8,10 @@ were moved here when the bespoke ``system_menu`` builder was deleted in favor of
 the data-driven System/Power menus that invoke these helpers as actions.
 """
 
+import logging
+
+import pytest
+
 from universalchess.services import power
 from universalchess.services.power import perform_reboot, perform_shutdown
 
@@ -64,19 +68,59 @@ def test_perform_reboot_runs_led_sweep_then_reboots(monkeypatch):
 def test_perform_reboot_reboots_even_if_led_sweep_fails(monkeypatch):
     """A failing LED sweep must not block the reboot.
 
-    Why this test exists: on a detached/!ready board the LED call can raise; the
-    reboot must still proceed (matching the menu's best-effort sweep).
+    Why this test exists: when the serial port has failed, the LED write raises
+    pyserial's ``SerialException`` (an ``OSError``); the reboot must still
+    proceed (matching the menu's best-effort sweep).
 
     How a regression manifests: the exception propagates and shutdown_fn is never
     called, so the board never reboots.
     """
     monkeypatch.setattr(power.time, "sleep", lambda *_: None)
 
-    class _BrokenBoard:
-        def led(self, _index, **_kwargs):
-            raise RuntimeError("no board")
-
     calls = []
-    perform_reboot(_BrokenBoard(), lambda message, reboot: calls.append((message, reboot)))
+    perform_reboot(
+        _BoardWhoseLedRaises(OSError("port closed")),
+        lambda message, reboot: calls.append((message, reboot)),
+    )
 
     assert calls == [("Rebooting", True)]
+
+
+class _BoardWhoseLedRaises:
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+    def led(self, _index, **_kwargs):
+        raise self.error
+
+
+class _LedDefectError(Exception):
+    """A failure the LED write never raises, standing in for a defect."""
+
+
+@pytest.mark.parametrize(
+    ("error", "level", "carries_traceback"),
+    [
+        pytest.param(OSError("port closed"), logging.WARNING, False, id="serial"),
+        pytest.param(_LedDefectError("defect"), logging.ERROR, True, id="defect"),
+    ],
+)
+def test_a_failed_led_sweep_is_logged_and_the_board_still_reboots(
+    caplog, error, level, carries_traceback
+):
+    """A failed port is a warning; a defect is an error with its traceback.
+
+    Why: the sweep was ``except Exception: pass``, so neither left a record.
+
+    How a regression manifests: the reboot is not requested, there is no
+    record or one at the wrong level, or the defect's lacks its traceback.
+    """
+    calls = []
+    perform_reboot(
+        _BoardWhoseLedRaises(error), lambda message, reboot: calls.append((message, reboot))
+    )
+
+    assert calls == [("Rebooting", True)]
+    records = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in records] == [level]
+    assert (records[0].exc_info is not None) is carries_traceback

@@ -565,7 +565,6 @@
   "src/universalchess/tests/test_positions_menu_localization.py": {"PERF401": 1, "PLC0415": 3, "SLF001": 5},
   "src/universalchess/tests/test_positions_menu_placement.py": {"SLF001": 4},
   "src/universalchess/tests/test_postinst_privilege_boundary.py": {"PT018": 1, "RUF003": 1},
-  "src/universalchess/tests/test_power.py": {"EM101": 1, "TRY003": 1},
   "src/universalchess/tests/test_profile_labels.py": {"FBT003": 2},
   "src/universalchess/tests/test_promotion_pipeline.py": {"FBT001": 1, "N802": 2, "PLW0108": 1},
   "src/universalchess/tests/test_protocol_remote_session.py": {"PLC0415": 5, "SLF001": 5},

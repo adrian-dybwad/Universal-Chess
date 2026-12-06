@@ -2283,6 +2283,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   annotation Python 3.9 would reject, so the mistake fails on the newer
   interpreters developers run.
 
+- **A failed reboot LED sweep left no trace**: a reboot from the board or the
+  web app sweeps the board's LEDs first, and any failure there was discarded
+  so the reboot still ran. A serial port that fails during the sweep is now a
+  warning naming the error, and anything else an error with its traceback;
+  the reboot runs in both cases.
+
 - **The timed clock and the certificate pages failed on Python 3.9**: the
   timed clock spaced its colour, name and Elo lines with `zip(..., strict=True)`,
   and the certificate module defined its platform tabs as a `StrEnum`; both

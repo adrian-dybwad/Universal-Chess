@@ -16,6 +16,7 @@ import signal
 import time
 from collections.abc import Callable
 
+from universalchess.board.logging import log
 from universalchess.paths import CENTAUR_LAUNCH
 from universalchess.services.centaur_import.installer import (
     EPAPER_RECAPTURE_EVENT,
@@ -232,15 +233,19 @@ def perform_reboot(board, shutdown_fn: Callable[[str, bool], None]) -> None:
 
     The LED sweep is part of the reboot's user-visible behavior, so it lives
     here rather than in a UI layer to guarantee the web reboot matches the
-    on-board reboot exactly. A failing sweep (e.g. board not attached) must not
-    block the reboot, so it is best-effort.
+    on-board reboot exactly. A failing sweep must not block the reboot: a
+    failed serial port is a warning, anything else an error with its traceback.
     """
     try:
         for i in range(8):
             board.led(i, intensity=LED_INTENSITY_DEFAULT, speed=LED_SPEED_NORMAL, repeat=0)
             time.sleep(0.2)
-    except Exception:  # noqa: BLE001,S110 - best-effort LED sweep; reboot must not be blocked  # nosec B110
-        pass
+    except OSError as exc:
+        # pyserial's SerialException is an OSError.
+        log.warning("[power] Reboot LED sweep failed: %s", exc)
+    except Exception:
+        # Boundary: a secondary step before the reboot, which must still run.
+        log.exception("[power] Reboot LED sweep failed")
     shutdown_fn("Rebooting", True)
 
 
