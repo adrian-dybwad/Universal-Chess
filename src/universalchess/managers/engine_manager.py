@@ -1690,9 +1690,6 @@ def engine_binary_subpath(engine_name: str) -> str | None:
     return None
 
 
-_playable_engines: list[str] = []
-
-
 def playable_engines() -> list[str]:
     """Return the engines that can be selected to play on this device.
 
@@ -1705,19 +1702,15 @@ def playable_engines() -> list[str]:
     sections are generated lazily per engine at first use rather than
     enumerated from files on disk.
 
-    Cached for the life of the process: it stats the engines directory once per
-    engine, and the pickers that ask are rebuilt on every menu redraw. Call
-    :func:`forget_playable_engines` after installing or removing one.
+    Read afresh on every call, at the cost of a few file checks per catalog
+    engine and no subprocess. Every install and uninstall runs in the web
+    process, so a copy cached here went stale: the board's picker kept listing
+    the engines it saw first until the board restarted.
 
     Returns:
         Playable engine ids, sorted.
 
     """
-    global _playable_engines
-
-    if _playable_engines:
-        return _playable_engines
-
     from universalchess import paths
     from universalchess.services.custom_engine_registry import CUSTOM_ENGINE_STORE
 
@@ -1727,15 +1720,9 @@ def playable_engines() -> list[str]:
         if paths.get_engine_path(custom.id):
             names.add(custom.id)
 
-    _playable_engines = sorted(names)
-    log.info("[Engines] Playable engines (%d): %s", len(_playable_engines), _playable_engines)
-    return _playable_engines
-
-
-def forget_playable_engines() -> None:
-    """Drop the cached playable set so the next call re-reads the device."""
-    global _playable_engines
-    _playable_engines = []
+    playable = sorted(names)
+    log.debug("[Engines] Playable engines (%d): %s", len(playable), playable)
+    return playable
 
 
 def engine_display_name(engine_id: str) -> str:

@@ -16,11 +16,9 @@ from universalchess.services import uci_schema
 
 @pytest.fixture(autouse=True)
 def forget_cached_answers():
-    """Clear the process-lifetime caches so each test sees its own fixture."""
-    engine_manager.forget_playable_engines()
+    """Clear the strength-row cache so each test sees its own fixture."""
     uci_schema.forget_strength_sections()
     yield
-    engine_manager.forget_playable_engines()
     uci_schema.forget_strength_sections()
 
 
@@ -92,23 +90,30 @@ def test_a_custom_engine_without_a_binary_is_not_playable(monkeypatch):
 
 
 @pytest.mark.usefixtures("no_custom_engines")
-def test_the_playable_set_is_computed_once(one_available_catalog_engine):
-    """The answer is cached for the life of the process.
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param({"stockfish"}, {"stockfish", "maia"}, id="installed"),
+        pytest.param({"stockfish", "maia"}, {"stockfish"}, id="uninstalled"),
+    ],
+)
+def test_the_playable_set_follows_installs_while_the_board_runs(monkeypatch, before, after):
+    """An engine installed or removed from the web changes the next answer.
 
-    Why: it probes the filesystem for every engine, and the picker is rebuilt on
-    every menu redraw. How a regression manifests: the Players menu stutters
-    while it re-reads the engines directory on each keypress.
+    Why: the set was cached for the life of the process and nothing cleared it
+    outside tests, while every install and uninstall runs in the web process.
+    The board's picker kept the list it read first until the board restarted.
+    How a regression manifests: the second answer equals the first, so a new
+    engine is missing or a removed one is still offered.
     """
-    calls = []
-    original = one_available_catalog_engine.is_available
-    one_available_catalog_engine.is_available = lambda name: (calls.append(name), original(name))[1]
+    available = set(before)
+    manager = type("Manager", (), {"is_available": staticmethod(lambda name: name in available)})()
+    monkeypatch.setattr(engine_manager, "get_engine_manager", lambda: manager)
 
-    engine_manager.playable_engines()
-    after_first = len(calls)
-    engine_manager.playable_engines()
-
-    assert after_first > 0
-    assert len(calls) == after_first
+    assert engine_manager.playable_engines() == sorted(before)
+    available.clear()
+    available.update(after)
+    assert engine_manager.playable_engines() == sorted(after)
 
 
 def test_strength_sections_always_offer_a_default(monkeypatch):

@@ -127,7 +127,7 @@
   "src/universalchess/managers/bt_keyboard.py": {"ANN001": 7, "ANN202": 1, "ANN204": 1, "D102": 1, "D107": 1, "FBT001": 2, "FBT002": 1, "G004": 3, "PLC0415": 4},
   "src/universalchess/managers/connection.py": {"ANN001": 1, "ANN204": 1, "D100": 1, "E501": 1, "FBT001": 1, "G004": 5, "PYI034": 1, "SLF001": 1},
   "src/universalchess/managers/display.py": {"ANN001": 12, "ANN201": 9, "ANN202": 8, "ANN204": 1, "C901": 1, "D401": 3, "D417": 1, "E501": 5, "FBT001": 16, "FBT002": 12, "FBT003": 4, "G004": 18, "PLC0415": 12, "PLR0912": 1, "PLR0913": 1, "PLR0915": 2, "PLW0108": 1, "PLW0603": 12, "SIM102": 1, "SIM108": 1, "SLF001": 2},
-  "src/universalchess/managers/engine_manager.py": {"ANN001": 3, "ANN202": 1, "ANN204": 1, "C901": 5, "D205": 1, "D401": 4, "D403": 1, "E501": 80, "EM102": 2, "G004": 135, "N818": 1, "PLC0415": 5, "PLR0911": 3, "PLR0912": 4, "PLR0913": 2, "PLR0915": 4, "PLR2004": 6, "PLW0603": 3, "PTH101": 3, "PTH110": 1, "PTH119": 1, "PTH123": 3, "RET504": 1, "TRY003": 2, "TRY300": 3},
+  "src/universalchess/managers/engine_manager.py": {"ANN001": 3, "ANN202": 1, "ANN204": 1, "C901": 5, "D205": 1, "D401": 4, "D403": 1, "E501": 80, "EM102": 2, "G004": 135, "N818": 1, "PLC0415": 5, "PLR0911": 3, "PLR0912": 4, "PLR0913": 2, "PLR0915": 4, "PLR2004": 6, "PLW0603": 1, "PTH101": 3, "PTH110": 1, "PTH119": 1, "PTH123": 3, "RET504": 1, "TRY003": 2, "TRY300": 3},
   "src/universalchess/managers/game/__init__.py": {"ANN401": 1, "EM102": 1, "TRY003": 1},
   "src/universalchess/managers/game/coach_coordinator.py": {"ANN204": 1, "C901": 1, "G004": 3, "PLC0415": 4, "PLR0913": 1},
   "src/universalchess/managers/game/coach_generation.py": {"PLC0415": 1},

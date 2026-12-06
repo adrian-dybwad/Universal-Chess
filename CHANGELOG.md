@@ -4750,6 +4750,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   to an engine's profiles now invalidates that engine's rows -- and only that
   engine's, since rebuilding another's can mean launching its binary.
 
+- **The board's engine picker did not follow installs and uninstalls**: the list
+  of playable engines was read once and cached for the life of the board
+  process, and nothing outside the tests ever cleared it. Every install,
+  uninstall and custom-engine change runs in the web process, so an engine
+  installed from the web did not appear in the board's picker, and a removed
+  one stayed listed, until the board restarted. The list is now read on every
+  call; it costs a few file checks per catalog engine and starts no process.
+
 - **A defect resolving an engine's strengths read like an unprobeable
   engine**: the strength picker rows, the strength shown on the game card and
   in the PGN, and the Elo the Auto coach matches against each caught every
