@@ -15,6 +15,8 @@ this boot (recorded by a stamp under ``/run/universalchess``, which systemd
 empties on every boot so a stale stamp cannot silently disable the hook).
 """
 
+import sys
+
 import pytest
 
 from universalchess.board import board
@@ -429,6 +431,54 @@ def test_hook_records_an_outright_failure(monkeypatch, stamp, recorded_events):
     assert events[0]["level"] == "error"
     assert events[0]["category"] == EVENT_CATEGORY
     assert "serial port gone" in events[0]["message"]
+
+
+@pytest.mark.usefixtures("stamp", "recorded_events")
+def test_an_outright_failure_is_logged_with_its_traceback(monkeypatch, caplog):
+    """A hook that fails before reaching the controller logs the failure's traceback.
+
+    Why: it was one error line, so a defect in the hook could not be located
+    from the journal.
+
+    How a regression manifests: no record carries the error.
+    """
+    error = OSError("serial port gone")
+    monkeypatch.setattr(board, "controller_slept_this_boot", _raising(error))
+
+    assert shutdown_hook.main() == 1
+
+    assert len(records_carrying(caplog, error)) == 1
+
+
+@pytest.mark.usefixtures("stamp")
+def test_an_event_log_that_cannot_load_is_logged_and_the_hook_still_reports_its_status(
+    monkeypatch, caplog
+):
+    """An event log that fails to import is logged with its traceback; the exit status stands.
+
+    Why: recording the outcome is secondary to sleeping the controller, and
+    the failure was one error line with no traceback.
+
+    How a regression manifests: main() raising or returning the wrong status,
+    or no record carrying the import failure.
+    """
+    monkeypatch.setitem(sys.modules, "universalchess.services.event_log", None)
+    monkeypatch.setattr(board, "sleep_controller", lambda: True)
+    monkeypatch.setattr(shutdown_hook, "_main_service_is_active", lambda: False)
+
+    assert shutdown_hook.main() == 0
+
+    import_failures = [
+        r for r in caplog.records if r.exc_info and isinstance(r.exc_info[1], ImportError)
+    ]
+    assert len(import_failures) == 1
+
+
+def _raising(error):
+    def fail(*_args, **_kwargs):
+        raise error
+
+    return fail
 
 
 @pytest.mark.usefixtures("stamp")

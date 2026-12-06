@@ -92,8 +92,9 @@ def _record_outcome(message: str, *, level: str) -> None:
         from universalchess.services.event_log import log_event  # noqa: PLC0415
 
         log_event(EVENT_CATEGORY, message, level=level)
-    except Exception as e:  # noqa: BLE001 - reporting must never fail the hook
-        log.error(f"[shutdown.py] Could not record the outcome in the event log: {e}")
+    except Exception:
+        # Boundary: reporting is secondary; the hook must still return its exit status.
+        log.exception("[shutdown.py] Could not record the outcome in the event log")
 
 
 def _sleep_controller_for_shutdown(board: ModuleType) -> int:
@@ -156,8 +157,9 @@ def main() -> int:
         from universalchess.board import board  # noqa: PLC0415
 
         exit_code = _sleep_controller_for_shutdown(board)
-    except Exception as e:  # noqa: BLE001 - a shutdown hook must never raise
-        log.error(f"[shutdown.py] Failed to sleep DGT Centaur controller: {e}")
+    except Exception as e:
+        # Boundary: the hook process's top level; a raise is a bare systemd traceback.
+        log.exception("[shutdown.py] Failed to sleep DGT Centaur controller")
         _record_outcome(
             f"Controller may still be powered: the shutdown hook failed before it "
             f"could sleep the board ({e})",

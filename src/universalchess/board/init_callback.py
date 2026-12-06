@@ -32,5 +32,6 @@ def notify(message: str):
     if init_status_callback is not None:
         try:
             init_status_callback(message)
-        except Exception as e:  # noqa: BLE001 - a status display must not abort board init
-            log.debug(f"[init_callback] Status callback failed for {message!r}: {e}")
+        except Exception:
+            # Boundary: application callback; a status display must not abort board init.
+            log.exception("[init_callback] Status callback failed for %r", message)

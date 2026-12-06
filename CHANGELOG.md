@@ -3170,6 +3170,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     made logging setup raise. Colors now follow the stream the console
     handler writes to.
 
+- **A failing controller sleep hook, or splash status line, was logged
+  without its traceback**: the shutdown hook that sleeps the controller when
+  the board service is not running logged a failure as one error line, and so
+  did a failure recording its outcome in the event log, so a defect in either
+  could not be located from the journal. A failure drawing the board-init
+  status ("Board init...", "Board retry 2...") on the splash was logged at
+  debug. All three are now logged with their traceback. The hook still
+  returns its exit status and records its outcome in the event log, and board
+  init still goes on.
+
 - **The WiFi, Bluetooth and Chromecast menus could not open**: three of the
   board's menus reached their status modules through a hand-written
   `__import__("DGTCentaurMods.epaper.wifi_info", ...)`, naming the package as it
