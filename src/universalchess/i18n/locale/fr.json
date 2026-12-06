@@ -30,6 +30,8 @@
   "alert.your_queen": "VOTRE\nDAME",
   "alert.engine_waits": "MOTEUR ATTEND\nTICK : JOUER",
   "game.new_game_abandon": "Nouvelle partie\n(abandonner)",
+  "game.client_connected": "{client}\nconnecté",
+  "game.app_connected": "App Bluetooth\nconnectée",
   "power.shutdown_in": "Arrêt dans\n  {seconds}",
   "power.inactivity_shutdown_in": "Inactivité\nArrêt dans\n{seconds} secondes...",
   "power.shutting_down": "Arrêt en cours",

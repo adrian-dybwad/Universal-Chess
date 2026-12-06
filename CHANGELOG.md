@@ -3229,6 +3229,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   one pair of handlers, and every routing test runs against both, so a difference
   between them fails instead of waiting to be noticed.
 
+- **A chess app connecting during a game asked to abandon it without saying
+  why**: the confirmation showed only "New Game (abandon)" and "Cancel"; the
+  name of the connecting app was passed to the dialog and dropped. A header now
+  names the app ("Millennium connected", or "Bluetooth app connected" for an app
+  that names no emulated board), and the focus still starts on Cancel.
+
 - **A classic Bluetooth app that disconnected left the board in remote mode**:
   the RFCOMM server's reader cleared its connected flag when the client closed
   the link or the link failed, and then read that same flag to decide whether

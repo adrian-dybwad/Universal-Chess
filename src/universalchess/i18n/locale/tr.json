@@ -30,6 +30,8 @@
   "alert.your_queen": "SENİN\nVEZİRİN",
   "alert.engine_waits": "MOTOR BEKLİYOR\nTICK: OYNA",
   "game.new_game_abandon": "Yeni oyun\n(bırak)",
+  "game.client_connected": "{client}\nbağlandı",
+  "game.app_connected": "Bluetooth uygulaması\nbağlandı",
   "power.shutdown_in": "Kapanma\n  {seconds}",
   "power.inactivity_shutdown_in": "Hareketsizlik\nKapanma\n{seconds} s...",
   "power.shutting_down": "Kapanıyor",

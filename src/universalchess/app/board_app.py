@@ -104,6 +104,11 @@ from universalchess.menus import (
     wifi_network_rows,
     wifi_status_icon,
 )
+from universalchess.menus.client_connected_confirm import (
+    NEW_GAME_KEY,
+    build_client_connected_confirm_entries,
+    cancel_index,
+)
 from universalchess.menus.time_control_presets import preset_label, time_control_label
 from universalchess.players.settings import (
     GAME_SECTION,
@@ -6626,7 +6631,7 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     """
     global _menu_manager
 
-    # What to call this client in dialogs, the log, and the queued request.
+    # What to call this client in the log and the queued request.
     label = emulator or transport
 
     log.info(f"[Client] Connected over {transport} ({label})")
@@ -6636,7 +6641,7 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     # handover waits for the answer, so it is not done here.
     if _session.in_game and _game.protocol is not None:
         log.info("[Client] Connected while in game - showing confirmation dialog")
-        _show_ble_connection_confirm(label)
+        _show_ble_connection_confirm(emulator)
         return
 
     # Case 2: a menu is on screen - cancel its selection, which the main loop reads
@@ -6695,19 +6700,21 @@ def _on_client_disconnected() -> None:
         _game.controller.on_bluetooth_disconnected()
 
 
-def _show_ble_connection_confirm(client_type: str):
-    """Show confirmation dialog when BLE client connects during active game.
+def _show_ble_connection_confirm(emulator: str | None):
+    """Ask whether a chess app that connected during a game may end it.
 
-    Presents options to abandon current game and start new one, or cancel.
+    The header names the app and the focus starts on Cancel; see
+    ``menus.client_connected_confirm``.
 
     Args:
-        client_type: Type of BLE client that connected
+        emulator: The board the app is speaking as, or None when it names none
+            (RFCOMM).
 
     """
 
     def _on_confirm_result(result: str):
         """Handle confirmation dialog result."""
-        if result == "new_game":
+        if result == NEW_GAME_KEY:
             log.info("[BLE] User chose to abandon game and start new one")
             # Clean up current game and start new one
             _cleanup_game()
@@ -6726,13 +6733,10 @@ def _show_ble_connection_confirm(client_type: str):
 
     # Show confirmation menu on the game display
     if _game.display is not None:
-        from universalchess.epaper.icon_menu import IconMenuEntry as _IconMenuEntry
         from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
 
-        entries = [
-            _IconMenuEntry(key="new_game", label=t("game.new_game_abandon"), icon_name="play"),
-            _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
-        ]
+        entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
+        focus_index = cancel_index(entries)
 
         confirm_menu = _IconMenuWidget(
             0,
@@ -6741,7 +6745,7 @@ def _show_ble_connection_confirm(client_type: str):
             296,
             board.display_manager.update,
             entries=entries,
-            selected_index=1,  # Default to Cancel
+            selected_index=focus_index,
             text_size=read_text_size(),
         )
 
@@ -6751,7 +6755,7 @@ def _show_ble_connection_confirm(client_type: str):
 
         # Wait for selection in a background thread
         def _wait_for_selection():
-            result = confirm_menu.wait_for_selection(initial_index=1)
+            result = confirm_menu.wait_for_selection(initial_index=focus_index)
             _game.display._menu_active = False
             _game.display._current_menu = None
             if _game.display._menu_result_callback:

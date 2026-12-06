@@ -30,6 +30,8 @@
   "alert.your_queen": "LA TUA\nDONNA",
   "alert.engine_waits": "MOTORE ATTENDE\nTICK: GIOCA",
   "game.new_game_abandon": "Nuova partita\n(abbandona)",
+  "game.client_connected": "{client}\nconnesso",
+  "game.app_connected": "App Bluetooth\nconnessa",
   "power.shutdown_in": "Spegnimento tra\n  {seconds}",
   "power.inactivity_shutdown_in": "Inattività\nSpegnimento tra\n{seconds} s...",
   "power.shutting_down": "Spegnimento",

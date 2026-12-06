@@ -30,6 +30,8 @@
   "alert.your_queen": "IHRE\nDAME",
   "alert.engine_waits": "ENGINE WARTET\nTICK: ZIEHEN",
   "game.new_game_abandon": "Neue Partie\n(aufgeben)",
+  "game.client_connected": "{client}\nverbunden",
+  "game.app_connected": "Bluetooth-App\nverbunden",
   "power.shutdown_in": "Ausschalten in\n  {seconds}",
   "power.inactivity_shutdown_in": "Inaktivität\nAusschalten in\n{seconds} Sekunden...",
   "power.shutting_down": "Fährt herunter",

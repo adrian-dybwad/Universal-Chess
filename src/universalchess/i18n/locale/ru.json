@@ -30,6 +30,8 @@
   "alert.your_queen": "ТВОЙ\nФЕРЗЬ",
   "alert.engine_waits": "ДВИЖОК ЖДЁТ\nTICK: ХОД",
   "game.new_game_abandon": "Новая партия\n(бросить)",
+  "game.client_connected": "Подключено:\n{client}",
+  "game.app_connected": "Подключено\nBluetooth-приложение",
   "power.shutdown_in": "Выключение через\n  {seconds}",
   "power.inactivity_shutdown_in": "Бездействие\nВыключение через\n{seconds} s...",
   "power.shutting_down": "Выключение",

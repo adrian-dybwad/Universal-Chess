@@ -30,6 +30,8 @@
   "alert.your_queen": "JE\nDAME",
   "alert.engine_waits": "ENGINE WACHT\nTICK: SPELEN",
   "game.new_game_abandon": "Nieuwe partij\n(afbreken)",
+  "game.client_connected": "{client}\nverbonden",
+  "game.app_connected": "Bluetooth-app\nverbonden",
   "power.shutdown_in": "Afsluiten over\n  {seconds}",
   "power.inactivity_shutdown_in": "Inactiviteit\nAfsluiten over\n{seconds} seconden...",
   "power.shutting_down": "Afsluiten",

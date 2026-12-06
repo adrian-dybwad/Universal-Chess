@@ -30,6 +30,8 @@
   "alert.your_queen": "TWÓJ\nHETMAN",
   "alert.engine_waits": "SILNIK CZEKA\nTICK: GRAJ",
   "game.new_game_abandon": "Nowa partia\n(przerwij)",
+  "game.client_connected": "Połączono:\n{client}",
+  "game.app_connected": "Połączono\naplikację Bluetooth",
   "power.shutdown_in": "Wyłączenie za\n  {seconds}",
   "power.inactivity_shutdown_in": "Bezczynność\nWyłączenie za\n{seconds} s...",
   "power.shutting_down": "Wyłączanie",

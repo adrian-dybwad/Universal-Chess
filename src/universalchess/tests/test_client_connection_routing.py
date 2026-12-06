@@ -21,12 +21,15 @@ is now a failure rather than something to notice by reading two copies.
 """
 
 import logging
+import threading
+from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
 
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import Session
+from universalchess.i18n import t
 from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_BLE,
     TRANSPORT_RFCOMM,
@@ -35,20 +38,27 @@ from universalchess.managers.bluetooth_status_state import (
 
 
 class Client(NamedTuple):
-    """A connecting app: its transport, emulated board, and the label the board uses.
+    """A connecting app: its transport, emulated board, and how the board names it.
 
     BLE names the emulated board it is speaking as; RFCOMM has no emulator and is
-    named by its transport.
+    named by its transport in the log and the queued request. ``dialog_title`` is
+    the header of the confirmation shown when it connects during a game.
     """
 
     transport: str
     emulator: str | None
     label: str
+    dialog_title: str
 
 
 CLIENTS = [
-    Client(TRANSPORT_BLE, "millennium", "millennium"),
-    Client(TRANSPORT_RFCOMM, None, "rfcomm"),
+    Client(
+        TRANSPORT_BLE,
+        "millennium",
+        "millennium",
+        t("game.client_connected", client="Millennium"),
+    ),
+    Client(TRANSPORT_RFCOMM, None, "rfcomm", t("game.app_connected")),
 ]
 CLIENT_IDS = [client.transport for client in CLIENTS]
 
@@ -69,12 +79,54 @@ class FakeProtocol:
     def __init__(self):
         self.app_connected = False
         self.app_disconnected = False
+        # Set when the in-game confirmation's answer hands the app over; the
+        # dialog waits for that answer on its own thread.
+        self.answered = threading.Event()
 
     def on_app_connected(self):
         self.app_connected = True
+        self.answered.set()
 
     def on_app_disconnected(self):
         self.app_disconnected = True
+
+
+DIALOG_ANSWER_TIMEOUT_SECONDS = 5
+
+
+class _FakeConfirmPanel:
+    """The e-paper side of the in-game confirmation: a game display and a menu widget.
+
+    The widget records the rows it was given and where the focus starts, and
+    answers ``answer`` at once.
+    """
+
+    def __init__(self, monkeypatch, board_app, *, answer):
+        self.entries = None
+        self.selected_index = None
+        self.initial_index = None
+        panel = self
+
+        class _Widget:
+            def __init__(self, *_geometry, entries, selected_index, **_kwargs):
+                panel.entries = entries
+                panel.selected_index = selected_index
+
+            def wait_for_selection(self, initial_index):
+                panel.initial_index = initial_index
+                return answer
+
+        monkeypatch.setattr("universalchess.epaper.icon_menu.IconMenuWidget", _Widget)
+        monkeypatch.setattr(
+            "universalchess.app.board_app._game.display",
+            SimpleNamespace(_menu_result_callback=None, _current_menu=None, _menu_active=False),
+        )
+        monkeypatch.setattr(
+            board_app.board,
+            "display_manager",
+            SimpleNamespace(update=lambda *_args, **_kwargs: None),
+            raising=False,
+        )
 
 
 class FakeMenuManager:
@@ -157,18 +209,26 @@ class TestAClientConnectingWhileAMenuIsOpen:
 
 @pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestAClientConnectingDuringAGame:
-    def test_the_user_is_asked_before_the_game_is_abandoned(self, board, monkeypatch, client):
-        # A game in progress is not thrown away silently. The dialog names the
-        # client so the user can tell which app is asking.
-        asked = []
-        monkeypatch.setattr(
-            board, "_show_ble_connection_confirm", lambda client: asked.append(client)
-        )
+    def test_the_dialog_names_the_app_and_defaults_to_keeping_the_game(
+        self, board, monkeypatch, client
+    ):
+        # A game in progress is not thrown away silently. The dialog's header says
+        # which app connected, and the focus starts on Cancel because New Game ends
+        # the game. How a regression manifests: the header is missing (the old
+        # two-row dialog, which gave no reason for the question), or the focus
+        # lands on New Game -- which an extra header row does when the focus is a
+        # fixed index rather than the Cancel row's.
+        confirm = _FakeConfirmPanel(monkeypatch, board, answer="cancel")
         board._session.enter_game()
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
-        assert asked == [client.label]
+        assert board.protocol.answered.wait(timeout=DIALOG_ANSWER_TIMEOUT_SECONDS)
+        header = confirm.entries[0]
+        assert (header.label, header.selectable) == (client.dialog_title, False)
+        assert confirm.entries[confirm.selected_index].key == "cancel"
+        assert confirm.initial_index == confirm.selected_index
+        assert board.controller.remote_activated
 
     def test_the_controller_is_not_handed_over_behind_the_dialog(self, board, monkeypatch, client):
         # The handover waits for the answer. Doing it here would let the app drive a
