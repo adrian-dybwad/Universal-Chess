@@ -65,6 +65,11 @@ export function CastButton() {
         onUnauthorized(runDiscover);
         return;
       }
+      if (!r.ok) {
+        // A 500 has no devices; reading it as [] would claim the network is empty.
+        setMessage({ kind: 'error', text: t('connectivity.chromecast.discoveryFailed') });
+        return;
+      }
       const data = await r.json().catch(() => ({}));
       setDiscovered(data.devices ?? []);
     } catch {

@@ -3313,6 +3313,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     starting the chosen stream, is reported by the boundary around every menu
     action, and stopping the search's zeroconf browser is logged as a
     stream's is.
+  - The web app's device search, on the Connectivity page and behind the
+    navbar Cast button, answered every failure with an empty list, so a
+    search that never ran read as "No Chromecast devices found." Only a
+    network that refuses the search still answers an empty list, as a
+    warning; any other failure is logged with its traceback and the page
+    shows "Discovery failed." Both pages also showed an empty network for any
+    error reply from the board, and now show "Discovery failed."
 
 - **Engines were named inconsistently, and sometimes not by their name**: the
   Settings > Players row derived an engine's label by capitalising its id, and

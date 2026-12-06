@@ -52,6 +52,7 @@ class MockEventSource {
 
 const WIFI_SAVED = '/api/connectivity/wifi/saved';
 const CAST_SOURCE = '/api/connectivity/chromecast/source';
+const CAST_DISCOVER = '/api/connectivity/chromecast/discover';
 
 // Mirrors nginx's reply while the board's Flask process is not yet listening.
 const BAD_GATEWAY = 502;
@@ -234,5 +235,21 @@ describe('Chromecast streaming source load failure', () => {
 
     await waitFor(() => expect(screen.getByText(/could not read the streaming source/i)).toBeInTheDocument());
     expect(castToggle()).not.toBeInTheDocument();
+  });
+});
+
+describe('Chromecast device search failure', () => {
+  it('reports a failed device search instead of an empty network', async () => {
+    // The discover endpoint answers 500 when the scan itself fails (anything
+    // other than the network refusing it). The regression manifests as "No
+    // Chromecast devices found." with no error: the 500 body has no devices,
+    // which the card rendered as an empty list.
+    replies[CAST_DISCOVER] = [{ status: SERVER_ERROR }];
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: /find devices/i }));
+
+    expect(await screen.findByText(/discovery failed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no chromecast devices found/i)).not.toBeInTheDocument();
   });
 });

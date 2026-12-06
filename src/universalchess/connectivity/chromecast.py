@@ -70,13 +70,16 @@ def discover(timeout: int = 10, log: logging.Logger | None = None) -> list[str]:
     does not leak a background mDNS listener. Audio-only devices and audio groups
     are filtered out (they cannot display the board's video feed). Returns a
     sorted, de-duplicated list of friendly names, or an empty list if pychromecast
-    is unavailable or the scan fails (the caller surfaces "no devices found").
+    is unavailable or the network refuses the scan (the caller surfaces "no
+    devices found"). Anything else raises: answering "no devices" would hide that
+    the scan never ran, and the web endpoint reports the raise as a failed
+    discovery.
     """
     log = _resolve_log(log)
     try:
         import pychromecast
     except ImportError as e:
-        log.warning(f"[Chromecast] pychromecast unavailable: {e}")
+        log.warning("[Chromecast] pychromecast unavailable: %s", e)
         return []
 
     browser = None
@@ -84,15 +87,15 @@ def discover(timeout: int = 10, log: logging.Logger | None = None) -> list[str]:
         chromecasts, browser = pychromecast.get_chromecasts(timeout=timeout)
         names = {name for cc in chromecasts if (name := _video_cast_name(cc))}
         return sorted(names)
-    except Exception as e:  # noqa: BLE001 - discovery is best-effort
-        log.warning(f"[Chromecast] Discovery failed: {e}")
+    except OSError as e:
+        log.warning("[Chromecast] Discovery failed: %s", e)
         return []
     finally:
         if browser is not None:
             try:
                 browser.stop_discovery()
-            except Exception as e:  # noqa: BLE001 - cleanup must not mask the result
-                log.debug(f"[Chromecast] stop_discovery failed: {e}")
+            except OSError as e:
+                log.debug("[Chromecast] stop_discovery failed: %s", e)
 
 
 def status_payload(chromecast_state) -> dict:
