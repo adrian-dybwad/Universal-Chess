@@ -84,7 +84,7 @@ class _FakeBoard:
     display_manager = _FakeDisplayManager()
 
 
-def test_show_menu_returns_empty_key_selection_not_back(monkeypatch):
+def test_show_menu_returns_empty_key_selection_not_back():
     """show_menu must surface an empty-string selection as key "", not "BACK".
 
     Why: the board select loop persists MenuSelection.key; an empty key (Basic)
@@ -92,10 +92,9 @@ def test_show_menu_returns_empty_key_selection_not_back(monkeypatch):
     show_menu coerces the widget's "" result to "BACK", run_menu_loop returns
     before handle_selection runs and the preset is never set to "".
     """
-    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
     _FakeWidget.result = ""
 
-    manager = MenuManager()
+    manager = MenuManager(build_menu_widget=_FakeWidget)
     manager.set_board(_FakeBoard())
 
     result = manager.show_menu(_entries(), initial_index=0)
@@ -104,17 +103,16 @@ def test_show_menu_returns_empty_key_selection_not_back(monkeypatch):
     assert result.result_type is None  # not a BACK/exit result
 
 
-def test_show_menu_returns_back_when_no_selection(monkeypatch):
+def test_show_menu_returns_back_when_no_selection():
     """A truly absent selection (None) must still resolve to BACK.
 
     Why: guards that distinguishing None from "" did not break the genuine
     no-selection case. How a regression manifests: if None stopped mapping to
     BACK, an interrupted wait would return a bogus empty selection.
     """
-    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
     _FakeWidget.result = None
 
-    manager = MenuManager()
+    manager = MenuManager(build_menu_widget=_FakeWidget)
     manager.set_board(_FakeBoard())
 
     result = manager.show_menu(_entries(), initial_index=0)

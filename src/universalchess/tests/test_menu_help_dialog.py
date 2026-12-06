@@ -109,7 +109,7 @@ class _FakeBoard:
     display_manager = _FakeDisplayManager()
 
 
-def test_show_menu_routes_help_to_presenter_then_returns_selection(monkeypatch):
+def test_show_menu_routes_help_to_presenter_then_returns_selection():
     """HELP must invoke the presenter with the focused tip, then keep looping.
 
     Scripts two displays: first HELP at index 1, then a real "Positions"
@@ -117,11 +117,10 @@ def test_show_menu_routes_help_to_presenter_then_returns_selection(monkeypatch):
     and help, and show_menu must ultimately return the post-help selection (not
     HELP). A regression where HELP exits the menu would return HELP here instead.
     """
-    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
     _FakeWidget.script = [(1, "HELP"), (1, "Positions")]
 
     calls = []
-    manager = MenuManager()
+    manager = MenuManager(build_menu_widget=_FakeWidget)
     manager.set_board(_FakeBoard())
     manager.set_help_presenter(lambda title, body: calls.append((title, body)))
 
@@ -132,7 +131,7 @@ def test_show_menu_routes_help_to_presenter_then_returns_selection(monkeypatch):
     assert result.result_type is None
 
 
-def test_a_failing_presenter_is_logged_with_its_traceback_and_the_menu_returns(monkeypatch, caplog):
+def test_a_failing_presenter_is_logged_with_its_traceback_and_the_menu_returns(caplog):
     """A help dialog that raises is logged in full, and the menu is shown again.
 
     Why: the tip is secondary to the menu the user is in, so a failure must not
@@ -141,14 +140,13 @@ def test_a_failing_presenter_is_logged_with_its_traceback_and_the_menu_returns(m
     manifests: no record carries the error, or show_menu raises instead of
     returning the selection made after the failed tip.
     """
-    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
     _FakeWidget.script = [(1, "HELP"), (1, "Positions")]
     defect = RuntimeError("help dialog defect")
 
     def failing_presenter(_title, _body):
         raise defect
 
-    manager = MenuManager()
+    manager = MenuManager(build_menu_widget=_FakeWidget)
     manager.set_board(_FakeBoard())
     manager.set_help_presenter(failing_presenter)
 
@@ -158,16 +156,15 @@ def test_a_failing_presenter_is_logged_with_its_traceback_and_the_menu_returns(m
     assert len(records_carrying(caplog, defect)) == 1
 
 
-def test_show_menu_without_presenter_returns_help(monkeypatch):
+def test_show_menu_without_presenter_returns_help():
     """Without a presenter, HELP must propagate to the caller (legacy behavior).
 
     The manager stays usable without help wiring (e.g. tests). A single HELP
     result must surface as a HELP MenuSelection rather than looping forever.
     """
-    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
     _FakeWidget.script = [(0, "HELP")]
 
-    manager = MenuManager()
+    manager = MenuManager(build_menu_widget=_FakeWidget)
     manager.set_board(_FakeBoard())
 
     result = manager.show_menu(_entries(), initial_index=0)

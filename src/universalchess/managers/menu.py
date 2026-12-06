@@ -136,8 +136,15 @@ class MenuManager:
 
     _instance: Optional["MenuManager"] = None
 
-    def __init__(self):
-        """Initialize the menu manager."""
+    def __init__(self, *, build_menu_widget: Callable[..., IconMenuWidget] = IconMenuWidget):
+        """Initialize the menu manager.
+
+        Args:
+            build_menu_widget: Makes the menu widget ``show_menu`` displays, called
+                with ``IconMenuWidget``'s arguments.
+
+        """
+        self._build_menu_widget = build_menu_widget
         self._active_widget: IconMenuWidget | None = None
         self._board = None  # Set via set_board()
         self._status_bar_height = 16  # Default, can be overridden
@@ -455,7 +462,7 @@ class MenuManager:
             self._board.display_manager.clear_widgets()
 
             # Create menu widget
-            menu_widget = IconMenuWidget(
+            menu_widget = self._build_menu_widget(
                 0,
                 self._status_bar_height,
                 self._display_width,
