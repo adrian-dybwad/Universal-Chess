@@ -4348,6 +4348,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   unreadable or undecodable sheet file. Any other exception raises and is
   logged with its traceback.
 
+- **An unreadable display image left no trace, and a font defect drew the
+  default font**: the resource loader caught every exception around opening an
+  image or a font. An image that could not be read or decoded was returned as
+  missing with nothing logged, so a logo or picture absent from the e-paper
+  display could not be told apart from a file that was never installed. Font
+  loading fell back to the built-in bitmap font for any exception, so a caller
+  passing a size Pillow cannot use drew the wrong font in place of failing. Both
+  now fall back only for a file that cannot be read or is not a supported
+  format (``OSError``), or an image too large to decode safely; each is one
+  warning naming the file. Any other exception raises.
+
 - **Rated could not be reached without a Lichess player slot**: Rated has always
   been stored once for the board (``game.lichess_rated``) but was drawn as a row
   on the player card, shown only while that slot was set to Lichess. Seek New

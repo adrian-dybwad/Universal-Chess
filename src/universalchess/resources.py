@@ -117,12 +117,11 @@ class ResourceLoader:
         if path and os.path.exists(path):
             try:
                 font = ImageFont.truetype(path, size)
-            except Exception as e:
-                # The file exists but failed to load (corrupt/unsupported format):
-                # fall through to the default font below. Log it - silently
-                # dropping to the bitmap default makes a broken bundled font hard
-                # to diagnose. Broad except is intentional: get_font must always
-                # return a usable font, so no load error may escape here.
+            except OSError as e:
+                # The file exists but cannot be read or is not a font Pillow
+                # supports: fall through to the default font below, and say so,
+                # since a silent bitmap default makes a broken font hard to find.
+                # A caller's defect (a size that is not a number) raises.
                 log.warning("Failed to load font '%s' at size %d: %s", path, size, e)
 
         if font is None:
@@ -141,7 +140,9 @@ class ResourceLoader:
             name: Filename of the image (e.g., "knight_logo.bmp")
 
         Returns:
-            PIL Image object, or None if not found
+            PIL Image object, or None if not found or the file cannot be read
+            as an image (logged as a warning, since it is otherwise
+            indistinguishable from a missing file)
 
         """
         if name in self._image_cache:
@@ -155,10 +156,11 @@ class ResourceLoader:
             img = Image.open(path)
             # Load the image data into memory (detach from file)
             img.load()
-            self._image_cache[name] = img
-            return img
-        except Exception:
+        except (OSError, Image.DecompressionBombError) as e:
+            log.warning("Failed to load image '%s': %s", path, e)
             return None
+        self._image_cache[name] = img
+        return img
 
     # Prefix and suffixes of selectable chess sprite-sheet resources. A sheet
     # named ``chesssprites_<id>.<ext>`` is exposed in the display menu under

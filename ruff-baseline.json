@@ -221,7 +221,7 @@
   "src/universalchess/players/policy_engine.py": {"ARG002": 1, "D100": 1, "EM102": 1, "G004": 1, "TRY003": 1},
   "src/universalchess/players/remote_app.py": {"ANN204": 1, "ARG002": 2, "D100": 1, "D107": 1, "D401": 2, "G004": 4},
   "src/universalchess/players/settings.py": {"ANN001": 9, "ANN401": 2, "PLR0913": 2, "SLF001": 1},
-  "src/universalchess/resources.py": {"ANN204": 1, "ANN205": 1, "BLE001": 2, "FBT001": 1, "FBT002": 1, "PLC0415": 2, "PLR2004": 2, "PLW0603": 1, "PTH110": 3, "PTH208": 1, "TRY300": 1},
+  "src/universalchess/resources.py": {"ANN204": 1, "ANN205": 1, "FBT001": 1, "FBT002": 1, "PLC0415": 2, "PLR2004": 2, "PLW0603": 1, "PTH110": 3, "PTH208": 1},
   "src/universalchess/scripts/uc-wifi-netplan.py": {"EXE001": 1, "PLR2004": 3, "PTH101": 1, "T201": 8},
   "src/universalchess/services/account_store.py": {"ANN001": 4, "C901": 1, "PLC0415": 4},
   "src/universalchess/services/analysis.py": {"ANN204": 1, "FBT001": 5, "FBT002": 1, "G004": 3, "PLW0603": 2},
