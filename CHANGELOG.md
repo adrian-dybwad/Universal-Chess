@@ -2651,6 +2651,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   half-built venv is completed on the next install instead of being mistaken
   for a working one.
 
+- **A dpkg repair that could not launch blamed systemd-run**: when
+  Universal Chess itself is pending configuration, the repair of an
+  interrupted dpkg runs `sudo -n systemd-run` so it survives the service
+  restart. A missing `sudo` was reported as "systemd-run not available",
+  and both that and a refused launch were errors, although the engine
+  install goes on and its apt step reports the real failure. They are
+  warnings now, and a missing `sudo` is named as such.
+
 - **`<hostname>.local` did not resolve on Armbian, so the web UI was
   unreachable under the name its certificate covers**: nothing declared an mDNS
   responder. Raspberry Pi OS ships `avahi-daemon` in its base image, so the

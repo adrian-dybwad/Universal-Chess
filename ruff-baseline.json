@@ -226,7 +226,7 @@
   "src/universalchess/services/account_store.py": {"ANN001": 4, "C901": 1, "PLC0415": 4},
   "src/universalchess/services/analysis.py": {"ANN204": 1, "FBT001": 5, "FBT002": 1, "G004": 3, "PLW0603": 2},
   "src/universalchess/services/apt_progress.py": {"PLR0911": 1},
-  "src/universalchess/services/apt_recovery.py": {"G004": 3, "SIM102": 1, "TRY400": 1},
+  "src/universalchess/services/apt_recovery.py": {"G004": 2, "SIM102": 1},
   "src/universalchess/services/background_activity.py": {"ANN001": 1, "PERF401": 1},
   "src/universalchess/services/build_progress.py": {"D107": 2, "D401": 4},
   "src/universalchess/services/centaur_display/decoder.py": {"ANN204": 1, "D107": 1, "FBT001": 2, "FBT002": 2},

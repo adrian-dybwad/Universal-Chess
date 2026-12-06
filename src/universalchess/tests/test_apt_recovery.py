@@ -18,6 +18,10 @@ otherwise launch the fix out-of-process (so it survives the restart) and report
 that a restart is imminent.
 """
 
+import logging
+
+import pytest
+
 from universalchess.services import apt_recovery
 from universalchess.services.apt_recovery import RecoveryOutcome
 
@@ -123,6 +127,60 @@ def test_own_package_pending_failed_launch_reports_failed():
     )
 
     assert outcome is RecoveryOutcome.FAILED
+
+
+LAUNCH_STDERR = "Failed to start transient service unit"
+
+
+def _launch_runner(launch_failure):
+    """A fake run where universal-chess is pending and the detached launch fails.
+
+    ``launch_failure`` is an exception to raise from the ``sudo systemd-run``
+    call, or a return code for it.
+    """
+
+    def fake_run(cmd, **_kwargs):
+        if "dpkg-query" in cmd:
+            return _FakeProc(stdout="install ok half-configured")
+        assert "systemd-run" in cmd, f"unexpected command: {cmd}"
+        if isinstance(launch_failure, BaseException):
+            raise launch_failure
+        return _FakeProc(returncode=launch_failure, stderr=LAUNCH_STDERR)
+
+    return fake_run
+
+
+@pytest.mark.parametrize(
+    ("launch_failure", "named_in_warning"),
+    [
+        pytest.param(FileNotFoundError("sudo"), "sudo", id="no-sudo"),
+        pytest.param(1, LAUNCH_STDERR, id="refused"),
+    ],
+)
+def test_a_detached_launch_that_fails_is_one_warning_naming_the_cause(
+    caplog, launch_failure, named_in_warning
+):
+    """A detached repair that cannot launch is a warning, like the in-process failure.
+
+    Why: both launch failures were logged as errors although the outcome is
+    FAILED, after which the caller goes on and its apt step reports the real
+    error. A missing ``sudo`` -- the program the launch runs -- was reported
+    as "systemd-run not available".
+
+    How a regression manifests: the outcome is not FAILED, an error record is
+    logged, or the warning does not name ``sudo`` / the helper's stderr.
+    """
+    outcome = apt_recovery.recover_interrupted_dpkg(run=_launch_runner(launch_failure))
+
+    assert outcome is RecoveryOutcome.FAILED
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+    launch_warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and "launch" in r.getMessage()
+    ]
+    assert len(launch_warnings) == 1
+    assert named_in_warning in launch_warnings[0]
 
 
 def test_in_process_configure_failure_reports_failed():

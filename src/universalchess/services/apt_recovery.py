@@ -121,6 +121,9 @@ def _launch_detached_configure(
     postinst triggers. Mirrors the OTA reboot pattern in the postinst. A short
     pre-delay gives the caller time to persist its user-facing warning before the
     restart lands. Returns True if the unit launched.
+
+    A launch that fails is a warning, as an in-process repair failure is: the
+    outcome is FAILED, and the caller's apt step then reports the real error.
     """
     cmd = f"sleep {_REPAIR_PRE_DELAY_SECONDS}; dpkg --configure -a"
     try:
@@ -139,12 +142,14 @@ def _launch_detached_configure(
             text=True,
         )
     except FileNotFoundError:
-        log.error("[apt_recovery] systemd-run not available; cannot launch detached dpkg repair")
+        # The program run is sudo; a missing systemd-run is sudo's non-zero exit.
+        log.warning("[apt_recovery] sudo not found; cannot launch the detached dpkg repair")
         return False
     if result.returncode != 0:
-        log.error(
-            f"[apt_recovery] detached dpkg repair failed to launch (rc={result.returncode}): "
-            f"{result.stderr.strip()}"
+        log.warning(
+            "[apt_recovery] The detached dpkg repair did not launch (rc=%s): %s",
+            result.returncode,
+            result.stderr.strip(),
         )
         return False
     log.warning("[apt_recovery] launched detached 'dpkg --configure -a'; service restart imminent")
