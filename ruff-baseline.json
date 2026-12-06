@@ -114,7 +114,7 @@
   "src/universalchess/epaper/update_status.py": {"ANN001": 2, "ANN202": 2, "ANN204": 1, "ARG002": 1, "D107": 1, "E501": 1, "G004": 1, "PLC0415": 2},
   "src/universalchess/epaper/wifi_info.py": {"C901": 1, "E501": 3, "G004": 3, "PLR0912": 1, "PLR0915": 1, "PLW0602": 4, "PLW0603": 6, "PTH110": 1, "PTH204": 1, "SIM110": 1, "TRY300": 1},
   "src/universalchess/epaper/wifi_status.py": {"ANN001": 1, "ANN202": 2, "ANN204": 1, "D107": 1, "D401": 1, "SIM108": 1},
-  "src/universalchess/epaper_demo.py": {"ANN001": 2, "ANN201": 9, "ANN202": 5, "ANN204": 1, "ARG001": 2, "BLE001": 1, "D107": 1, "D205": 1, "D401": 6, "E402": 1, "PLC0415": 2, "PLR2004": 5, "PTH100": 1, "PTH120": 1, "SLF001": 6, "T201": 24},
+  "src/universalchess/epaper_demo.py": {"ANN204": 1, "D107": 1},
   "src/universalchess/i18n/__init__.py": {"PLC0415": 1, "PLW0603": 2},
   "src/universalchess/main.py": {"EXE001": 1, "PLC0415": 2},
   "src/universalchess/managers/__init__.py": {"ANN401": 1, "EM102": 1, "TRY003": 1},

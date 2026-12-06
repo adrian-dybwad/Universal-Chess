@@ -2009,6 +2009,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   battery byte and decodes it with the same function the board's polling
   service uses.
 
+- **The e-paper widget demo starts again**: it imported `epaper` as a
+  top-level package through a `sys.path` entry, which no longer resolves, and
+  past that it built the status bar without an update callback and called
+  chess board, analysis and game-over widget methods that no longer exist.
+  Any failure was printed and the script exited 0. It now runs as
+  `python -m universalchess.epaper_demo`, drives the board and evaluation
+  through its own game and analysis state, lets the panel manager add the
+  status bar, and raises on failure, so a broken widget exits non-zero with
+  its traceback.
+
 - **The VM serial relay client stops when it cannot link `/dev/serial0`, and
   puts it back on exit**: it reported the symlink as created whatever
   `sudo ln` returned, then relayed traffic the Centaur software never opened.
