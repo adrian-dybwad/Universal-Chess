@@ -39,3 +39,9 @@ Keep this file limited to **actionable, still-pending work**. Historical notes a
   - POST to `https://lichess.org/api/import` with `pgn=...`.
   - Open/return the imported game `url` for analysis.
   - Decide whether imports are anonymous or tied to a user token.
+
+- [ ] **Idle screen**: after a few idle minutes on the menu, draw something worth looking at (a famous position, a puzzle) with one full refresh, then let the panel sleep again.
+  - It must not animate: the scheduler sleeps the panel after `Scheduler.IDLE_SLEEP_SECONDS` (20 s) of no activity, e-paper holds its image unpowered, and every refresh draws battery.
+  - Any key returns to the menu, and that waking press is swallowed rather than acted on.
+  - It runs only before the inactivity power-off (`board.get_inactivity_timeout`, default 15 minutes; 24 hours on the charger) and never resets that deadline.
+  - Decide whether it is a setting and which content sources it draws from; `epaper_demo.py` shows the widgets available.
