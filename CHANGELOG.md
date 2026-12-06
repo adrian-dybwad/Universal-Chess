@@ -3935,6 +3935,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     control, lighting a pending move, or resetting to the start position was
     caught and logged at debug or as one line. It now raises to the caller.
 
+- **A database that failed to load at start was logged without its cause,
+  and every start warned about SciPy**: the game manager loads the database
+  models and SQLAlchemy on a background thread at start, and the models
+  create and migrate the games database as they load. A failure there (a
+  missing, locked or read-only file) turned saving off for the session with
+  one error line and no traceback. It is now logged with its traceback, and
+  games still run unsaved. SciPy, which correction guidance uses when
+  present, is installed by no package, so every board logged "scipy import
+  failed" as a warning at every start; that is now one info line saying the
+  fallback is in use. A SciPy that is installed but fails to import for any
+  other reason raises with its traceback instead of being reported as
+  missing. The database now loads before SciPy, so that failure cannot
+  prevent saving.
+
 - **A defect in a Lichess game read like Lichess being unreachable, and could
   end the game**: the Lichess player caught every exception around each
   Lichess call and callback, and logged one line with no traceback.

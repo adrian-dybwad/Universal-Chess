@@ -142,13 +142,7 @@ High-level managers that coordinate game logic, display, and communication.
 #### Global Variables
 | Variable | Purpose |
 |----------|---------|
-| `_deferred_imports_ready` | Threading.Event for lazy-loaded imports |
-| `_deferred_models` | Lazy-loaded database models |
-| `_deferred_linear_sum_assignment` | Lazy-loaded scipy function for correction guidance |
-| `_deferred_sessionmaker` | Lazy-loaded SQLAlchemy sessionmaker |
-| `_deferred_func` | Lazy-loaded SQLAlchemy func |
-| `_deferred_select` | Lazy-loaded SQLAlchemy select |
-| `_deferred_create_engine` | Lazy-loaded SQLAlchemy create_engine |
+| `deferred_imports._imports` | `DeferredImports` loaded on a background thread: database models, SQLAlchemy `sessionmaker` / `func` / `select` / `create_engine`, and SciPy's `linear_sum_assignment` when installed; read through the `_get_*` accessors |
 | `_import_thread` | Background thread for deferred imports |
 | `BOARD_SIZE` | Chess board size (64 squares) |
 | `BOARD_WIDTH` | Board width (8 squares) |
