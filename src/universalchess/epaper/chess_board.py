@@ -13,6 +13,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from universalchess.state.alerts import resolve_alert
 
 from .framework.widget import DITHER_PATTERNS, Widget
+from .silhouette import filled_silhouette
 
 if TYPE_CHECKING:
     from universalchess.state.chess_game import ChessGameState
@@ -316,6 +317,62 @@ def compose_preview_strip(sheet: Image.Image, layout: SheetLayout) -> Image.Imag
         fill_dither_dark(strip, px, tile, tile)
         composite_piece(strip, px, tile, tile, sheet, layout, piece)
     return strip
+
+
+def compose_piece_tile(
+    sheet: Image.Image, piece: str, *, on_dark_square: bool
+) -> Image.Image | None:
+    """One board square holding ``piece``, drawn as the board draws it from ``sheet``.
+
+    LEGACY sheets bake the piece onto the square, light-square pieces in row 0
+    and dark-square pieces in row 1, so the row is cropped directly. SPLIT and
+    COLORWAY sheets store only the piece, so the square is drawn (white, or a
+    50% dither when ``on_dark_square``) and the piece composited on top.
+
+    Args:
+        sheet: Sprite sheet as ``ResourceLoader.get_chess_sprites`` returns it.
+        piece: FEN piece letter (uppercase White, lowercase Black).
+        on_dark_square: Draw the dark square instead of the light one.
+
+    Returns:
+        A TILE x TILE mode '1' image, or None when ``piece`` is not a piece
+        letter or the sheet is too small to hold it.
+
+    """
+    if piece not in _PIECE_INDEX:
+        return None
+    layout = detect_sheet_layout(sheet.width, sheet.height, has_alpha=image_has_alpha(sheet))
+    if layout.draws_squares:
+        tile_img = Image.new("1", (TILE, TILE), 255)
+        if on_dark_square:
+            fill_dither_dark(tile_img, 0, 0, TILE)
+        if not composite_piece(tile_img, 0, 0, TILE, sheet, layout, piece):
+            return None
+        return tile_img
+    x = layout.piece_column_x(piece)
+    y = TILE if on_dark_square else 0
+    if x + TILE > sheet.width or y + TILE > sheet.height:
+        return None
+    return sheet.crop((x, y, x + TILE, y + TILE)).convert("1")
+
+
+def piece_cutout(sheet: Image.Image, piece: str) -> tuple[Image.Image, Image.Image] | None:
+    """``piece`` from ``sheet`` without its square, for showing on a menu button.
+
+    The piece is drawn on a light square, whose white is then masked out
+    everywhere it reaches from the tile's corners. What remains is the outline
+    and every pixel it encloses, so a White piece keeps its white body.
+
+    Returns:
+        ``(image, mask)``: the TILE x TILE mode '1' piece on white, and a mode
+        '1' mask opaque (255) over the piece. None when the tile cannot be
+        drawn (see ``compose_piece_tile``).
+
+    """
+    tile_img = compose_piece_tile(sheet, piece, on_dark_square=False)
+    if tile_img is None:
+        return None
+    return tile_img, filled_silhouette(ImageChops.invert(tile_img.convert("L")))
 
 
 # Module-level chess sprites, set by application at startup

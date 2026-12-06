@@ -25,6 +25,7 @@ import chess.engine
 
 from universalchess.board import board
 from universalchess.board.logging import log
+from universalchess.epaper import chess_board as chess_board_module
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.text_scale import DEFAULT_TEXT_SIZE, read_text_size
 from universalchess.i18n import t
@@ -40,6 +41,8 @@ from universalchess.state.time_control import TimeControl
 from universalchess.utils.chess_notation import format_move
 
 if TYPE_CHECKING:
+    from PIL import Image
+
     from universalchess.epaper import IconMenuWidget
 
 # Lazy imports for widgets to avoid loading all epaper modules at startup
@@ -94,6 +97,14 @@ def _load_widgets():
     _CoachTextWidget = CoachTextWidget
     _widgets_loaded = True
 
+
+# Promotion menu rows: the piece letter the menu returns, and its label key.
+_PROMOTION_CHOICES = (
+    ("q", "piece.queen"),
+    ("r", "piece.rook"),
+    ("b", "piece.bishop"),
+    ("n", "piece.knight"),
+)
 
 # Starting position FEN
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -418,27 +429,37 @@ class DisplayManager:
     def _reload_chess_sprites(self):
         """Load the sprite sheet selected in settings and set it module-wide.
 
-        No-op if the resource loader is unavailable or the selected sheet cannot
-        be loaded (the previously set sprites remain in effect).
+        No-op if the resource loader is unavailable or no sheet can be loaded
+        (the previously set sprites remain in effect).
+        """
+        sprites = self._selected_chess_sprites()
+        if sprites is not None:
+            chess_board_module.set_chess_sprites(sprites)
+
+    def _selected_chess_sprites(self) -> "Image.Image | None":
+        """Return the sprite sheet selected in settings, else the default sheet, else None.
+
+        The board and the promotion menu both draw from this, so the pieces
+        offered for promotion match the pieces on the board.
         """
         from universalchess import resources as resources_module
         from universalchess.board.settings import Settings
-        from universalchess.epaper import chess_board as chess_board_module
 
         loader = resources_module.get_resource_loader()
         if loader is None:
-            return
+            return None
 
         selected_sheet = Settings.read("game", "chess_sprites", loader.DEFAULT_SPRITE_SHEET)
         sprites = loader.get_chess_sprites(selected_sheet)
         if sprites is None and selected_sheet != loader.DEFAULT_SPRITE_SHEET:
             log.warning(
-                f"[DisplayManager] Sprite sheet '{selected_sheet}' not found, using default"
+                "[DisplayManager] Sprite sheet '%s' not found, using default", selected_sheet
             )
-            sprites = loader.get_chess_sprites(loader.DEFAULT_SPRITE_SHEET)
+            selected_sheet = loader.DEFAULT_SPRITE_SHEET
+            sprites = loader.get_chess_sprites(selected_sheet)
         if sprites is not None:
-            chess_board_module.set_chess_sprites(sprites)
-            log.info(f"[DisplayManager] Chess sprites set to '{selected_sheet}'")
+            log.info("[DisplayManager] Chess sprites: '%s'", selected_sheet)
+        return sprites
 
     def _init_widgets(self):
         """Create and add widgets to the display manager.
@@ -1431,6 +1452,36 @@ class DisplayManager:
         if self.clock_widget:
             self.clock_widget.clear_brain_hint(color)
 
+    def _promotion_entries(self, *, is_white: bool) -> list:
+        """Build one menu entry per promotion piece, pictured from the board's sprite sheet.
+
+        Each icon is the promoting side's piece cut out of its square, shown at
+        twice the 16 px sprite tile so nearest-neighbour scaling keeps every
+        sprite pixel square. Without a sheet the board cannot draw its pieces
+        either; that is a broken install, logged as an error, and the entries
+        are offered by name under the generic promotion icon so the game is not
+        left waiting on a menu that cannot open.
+        """
+        sheet = self._selected_chess_sprites()
+        if sheet is None:
+            log.error("[DisplayManager] No chess sprite sheet; promotion pieces are unpictured")
+        entries = []
+        for key, label_key in _PROMOTION_CHOICES:
+            piece = key.upper() if is_white else key
+            cutout = None if sheet is None else chess_board_module.piece_cutout(sheet, piece)
+            image, mask = cutout if cutout is not None else (None, None)
+            entries.append(
+                _IconMenuEntry(
+                    key=key,
+                    label=t(label_key),
+                    icon_name="promotion",
+                    icon_size=2 * chess_board_module.TILE,
+                    icon_image=image,
+                    icon_mask=mask,
+                )
+            )
+        return entries
+
     def show_promotion_menu(self, is_white: bool) -> str:
         """Show promotion piece selection menu.
 
@@ -1443,15 +1494,7 @@ class DisplayManager:
             Promotion piece letter ('q', 'r', 'b', 'n')
 
         """
-        # Create menu entries with chess piece icons
-        color_suffix = "w" if is_white else "b"
-
-        entries = [
-            _IconMenuEntry(key="q", label=t("piece.queen"), icon_name=f"Q{color_suffix}"),
-            _IconMenuEntry(key="r", label=t("piece.rook"), icon_name=f"R{color_suffix}"),
-            _IconMenuEntry(key="b", label=t("piece.bishop"), icon_name=f"B{color_suffix}"),
-            _IconMenuEntry(key="n", label=t("piece.knight"), icon_name=f"N{color_suffix}"),
-        ]
+        entries = self._promotion_entries(is_white=is_white)
 
         # Selection synchronization
         selection_event = threading.Event()

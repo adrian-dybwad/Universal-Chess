@@ -6,9 +6,10 @@ button menus on the small e-paper display.
 
 import math
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from .framework.widget import DITHER_PATTERNS, Widget, ignore_child_update
+from .silhouette import filled_silhouette
 from .text import Justify, Overflow, TextWidget
 
 try:
@@ -22,32 +23,10 @@ except ImportError:
 # Module-level knight logo cache by size, set by application at startup
 _knight_logos: dict[int, tuple[Image.Image, Image.Image]] = {}
 
-# Promotion-menu piece icons: piece letter, then w (White) or b (Black).
-_PROMOTION_ICONS = frozenset({"Qw", "Qb", "Rw", "Rb", "Bw", "Bb", "Nw", "Nb"})
-# Piece masks: ink where the piece is painted, clear for its cutouts.
-_MASK_INK = 255
-_MASK_CLEAR = 0
-# A hollow piece keeps a ring of its silhouette one pixel wide per this many
-# pixels of icon size: 2 px on the standard 36 px icon.
-_HOLLOW_RING_DIVISOR = 18
 
-
-def _filled_silhouette(mask: Image.Image) -> Image.Image:
-    """Ink mask plus enclosed paper (face and neck inside the horse).
-
-    The stored mask is black ink only, so the face and neck are holes.
-    Flooding the true background from the image edge leaves those interior
-    pixels; they must be matted white when selected so dither cannot fill
-    them.
-    """
-    # 255 = not ink (outside or hole), 0 = ink wall.
-    field = Image.eval(mask.convert("L"), lambda p: 0 if p else 255)
-    width, height = field.size
-    for seed in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)):
-        if field.getpixel(seed) == 255:
-            ImageDraw.floodfill(field, seed, 64)
-    # 64 = outside, 0 = ink, 255 = enclosed paper.
-    return field.point(lambda p: 0 if p == 64 else 255).convert("1")
+def _white_halo(silhouette: Image.Image) -> Image.Image:
+    """``silhouette`` grown by one pixel: where to matte white on a dithered fill."""
+    return silhouette.convert("L").filter(ImageFilter.MaxFilter(3)).convert("1")
 
 
 def set_knight_logo(size: int, logo: Image.Image, mask: Image.Image) -> None:
@@ -797,9 +776,12 @@ class IconButtonWidget(Widget):
         """Composite a preview image (icon_image) centered at (x, y).
 
         Scales the image and its mask to ``size`` with nearest-neighbour to keep
-        pixel art crisp, inverts the image when the button is selected so it
-        reads on the dark selected background, and pastes through the mask so the
-        menu background shows around the piece.
+        pixel art crisp. An image without a mask is an opaque tile (a sheet's
+        king on its square): it is inverted when the button is selected so it
+        reads on the dark selected background. An image with a mask is a cut-out
+        figure (a promotion piece) whose colours carry meaning, so selection
+        keeps them and mattes a 1px white halo around the mask to hold the
+        dithered fill off its outline, as for the PLAY knight.
         """
         img = self.icon_image
         mask = self.icon_mask
@@ -807,10 +789,13 @@ class IconButtonWidget(Widget):
             img = img.resize((size, size), Image.NEAREST)
             if mask is not None:
                 mask = mask.resize((size, size), Image.NEAREST)
-        if selected:
-            img = Image.eval(img, lambda p: 255 - p)
         target_img = draw._image
-        target_img.paste(img, (x - size // 2, y - size // 2), mask)
+        origin = (x - size // 2, y - size // 2)
+        if selected and mask is None:
+            img = Image.eval(img, lambda p: 255 - p)
+        elif selected:
+            target_img.paste(255, origin, _white_halo(mask))
+        target_img.paste(img, origin, mask)
 
     def _draw_radio_icon(
         self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int, checked: bool
@@ -886,8 +871,6 @@ class IconButtonWidget(Widget):
             self._draw_power_icon(draw, x, y, size, line_color)
         elif icon_name == "reboot":
             self._draw_reboot_icon(draw, x, y, size, line_color)
-        elif icon_name in _PROMOTION_ICONS:
-            self._draw_promotion_piece_icon(draw, icon_name, x, y, size, line_color)
         elif icon_name == "engine":
             self._draw_engine_icon(draw, x, y, size, line_color)
         elif icon_name == "elo":
@@ -1263,10 +1246,7 @@ class IconButtonWidget(Widget):
             # Matte white under the filled silhouette (ink plus enclosed
             # face/neck) dilated 1px so the dither cannot fill the horse or
             # meet its profile. Inverting the bitmap made a white blob.
-            halo = (
-                _filled_silhouette(mask).convert("L").filter(ImageFilter.MaxFilter(3)).convert("1")
-            )
-            target_img.paste(255, (paste_x, paste_y), halo)
+            target_img.paste(255, (paste_x, paste_y), _white_halo(filled_silhouette(mask)))
 
         target_img.paste(logo, (paste_x, paste_y), mask)
 
@@ -1548,191 +1528,6 @@ class IconButtonWidget(Widget):
                 (arrow_x + 2, arrow_y + 6),
             ],
             fill=line_color,
-        )
-
-    def _draw_promotion_piece_icon(
-        self, draw: ImageDraw.Draw, icon_name: str, x: int, y: int, size: int, line_color: int
-    ) -> None:
-        """Draw a promotion-menu piece: filled for Black (``?b``), hollow for White (``?w``).
-
-        The piece is drawn once as an ink mask. Black paints the whole mask; White
-        paints only a ring at its edge, so both colours share one silhouette and
-        the button background shows through White's body. This matches the hollow
-        white and filled black kings on the colour-choice menu.
-
-        Args:
-            draw: ImageDraw object
-            icon_name: ``Q``, ``R``, ``B`` or ``N`` followed by ``w`` or ``b``
-            x: X center position
-            y: Y center position
-            size: Icon size in pixels
-            line_color: Ink color (0=black, 255=white)
-
-        """
-        half = size // 2
-        # One pixel of slack on each side for shapes that touch the icon box.
-        margin = 1
-        center = half + margin
-        mask = Image.new("L", (size + 2 * margin + 1, size + 2 * margin + 1), _MASK_CLEAR)
-        mask_draw = ImageDraw.Draw(mask)
-        piece = icon_name[0]
-        if piece == "N":
-            # Drawn as on a selected button: ink 255 and cutouts 0 is the mask.
-            self._draw_knight_icon(mask_draw, center, center, size, _MASK_INK, selected=True)
-        else:
-            mask_drawers = {
-                "Q": self._draw_queen_mask,
-                "R": self._draw_rook_mask,
-                "B": self._draw_bishop_mask,
-            }
-            mask_drawers[piece](mask_draw, center, center, size)
-        if icon_name[1] == "w":
-            ring = max(1, round(size / _HOLLOW_RING_DIVISOR))
-            body = mask.filter(ImageFilter.MinFilter(2 * ring + 1))
-            mask = ImageChops.subtract(mask, body)
-        draw.bitmap((x - center, y - center), mask, fill=line_color)
-
-    def _draw_queen_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
-        """Draw a queen's ink mask centred on (x, y)."""
-        half = size // 2
-        s = size / 36.0  # Scale factor
-
-        # Base
-        base_top = y + half - int(6 * s)
-        draw.rectangle(
-            [x - int(10 * s), base_top, x + int(10 * s), y + half - int(2 * s)],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Trapezoid body
-        body_points = [
-            (x - int(8 * s), base_top),
-            (x - int(6 * s), y - int(4 * s)),
-            (x + int(6 * s), y - int(4 * s)),
-            (x + int(8 * s), base_top),
-        ]
-        draw.polygon(body_points, fill=_MASK_INK, outline=_MASK_INK)
-
-        # Crown points (5 spikes)
-        crown_base = y - int(4 * s)
-        crown_top = y - half + int(2 * s)
-        for i in range(5):
-            spike_x = x + int((i - 2) * 4 * s)
-            draw.polygon(
-                [
-                    (spike_x - int(2 * s), crown_base),
-                    (spike_x, crown_top),
-                    (spike_x + int(2 * s), crown_base),
-                ],
-                fill=_MASK_INK,
-                outline=_MASK_INK,
-            )
-            # Small circle on top of each spike
-            draw.ellipse(
-                [
-                    spike_x - int(2 * s),
-                    crown_top - int(2 * s),
-                    spike_x + int(2 * s),
-                    crown_top + int(2 * s),
-                ],
-                fill=_MASK_INK,
-                outline=_MASK_INK,
-            )
-
-    def _draw_rook_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
-        """Draw a rook's ink mask centred on (x, y), with its battlement gaps clear."""
-        half = size // 2
-        s = size / 36.0
-
-        # Base
-        base_top = y + half - int(6 * s)
-        draw.rectangle(
-            [x - int(10 * s), base_top, x + int(10 * s), y + half - int(2 * s)],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Body
-        draw.rectangle(
-            [x - int(7 * s), y - int(4 * s), x + int(7 * s), base_top],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Battlements (top). The rectangle spans from the crenellation top
-        # (battlement_top, smaller y) down to where it meets the body
-        # (battlement_base, larger y). Coordinates must be ordered y0 <= y1;
-        # the previous order was inverted and only rendered because older
-        # Pillow tolerated swapped rectangle bounds.
-        battlement_base = y - int(4 * s)
-        battlement_top = y - half + int(2 * s)
-        draw.rectangle(
-            [x - int(9 * s), battlement_top, x + int(9 * s), battlement_base],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Cut out the gaps in battlements
-        for i in [-1, 1]:
-            gap_x = x + int(i * 4 * s)
-            draw.rectangle(
-                [
-                    gap_x - int(2 * s),
-                    battlement_top,
-                    gap_x + int(2 * s),
-                    battlement_top + int(4 * s),
-                ],
-                fill=_MASK_CLEAR,
-                outline=_MASK_CLEAR,
-            )
-
-    def _draw_bishop_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
-        """Draw a bishop's ink mask centred on (x, y), with its mitre slit clear."""
-        half = size // 2
-        s = size / 36.0
-
-        # Base
-        base_top = y + half - int(6 * s)
-        draw.rectangle(
-            [x - int(8 * s), base_top, x + int(8 * s), y + half - int(2 * s)],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Tapered body
-        body_points = [
-            (x - int(6 * s), base_top),
-            (x - int(4 * s), y),
-            (x, y - int(8 * s)),
-            (x + int(4 * s), y),
-            (x + int(6 * s), base_top),
-        ]
-        draw.polygon(body_points, fill=_MASK_INK, outline=_MASK_INK)
-
-        # Mitre top (pointed hat)
-        draw.polygon(
-            [
-                (x - int(4 * s), y - int(8 * s)),
-                (x, y - half + int(2 * s)),
-                (x + int(4 * s), y - int(8 * s)),
-            ],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Small ball on top
-        draw.ellipse(
-            [x - int(2 * s), y - half, x + int(2 * s), y - half + int(4 * s)],
-            fill=_MASK_INK,
-            outline=_MASK_INK,
-        )
-
-        # Diagonal slit on mitre
-        draw.line(
-            [(x - int(2 * s), y - int(6 * s)), (x + int(2 * s), y - int(10 * s))],
-            fill=_MASK_CLEAR,
-            width=max(1, int(1.5 * s)),
         )
 
     def _draw_engine_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):

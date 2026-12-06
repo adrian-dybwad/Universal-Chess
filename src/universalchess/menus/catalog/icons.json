@@ -54,14 +54,6 @@
     "checkbox_checked": { "description": "Checkbox checked.", "epaper": true, "web": true },
     "checkbox_empty": { "description": "Checkbox empty.", "epaper": true, "web": true },
     "radio_checked": { "description": "Radio selected.", "epaper": true, "web": true },
-    "radio_empty": { "description": "Radio unselected.", "epaper": true, "web": true },
-    "Qw": { "description": "White queen.", "epaper": true, "web": false },
-    "Qb": { "description": "Black queen.", "epaper": true, "web": false },
-    "Rw": { "description": "White rook.", "epaper": true, "web": false },
-    "Rb": { "description": "Black rook.", "epaper": true, "web": false },
-    "Bw": { "description": "White bishop.", "epaper": true, "web": false },
-    "Bb": { "description": "Black bishop.", "epaper": true, "web": false },
-    "Nw": { "description": "White knight.", "epaper": true, "web": false },
-    "Nb": { "description": "Black knight.", "epaper": true, "web": false }
+    "radio_empty": { "description": "Radio unselected.", "epaper": true, "web": true }
   }
 }

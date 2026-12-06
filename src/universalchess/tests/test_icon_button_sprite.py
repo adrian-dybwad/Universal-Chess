@@ -276,6 +276,69 @@ def test_selected_universal_logo_keeps_black_ink_and_white_halo():
     assert sprite.getpixel(ring) in _WHITE, "dither meets the silhouette; white halo missing"
 
 
+def test_selected_masked_image_keeps_its_ink_with_a_white_halo():
+    """A cut-out image on a selected button keeps its colours and is ringed in white.
+
+    Why this test exists: the promotion menu shows sprite pieces cut out by
+    a mask, and which side is promoting is told by the piece's colours.
+    Inverting the image on selection swapped a white piece for a black one,
+    and without a halo the dithered fill meets the outline.
+
+    How a regression manifests: the outline is white or the enclosed body is
+    black (inverted), or the pixel just outside the silhouette is black
+    (dither touching the piece).
+    """
+    tile, ring_low, ring_high = 16, 4, 11
+    piece = Image.new("1", (tile, tile), 1)
+    mask = Image.new("1", (tile, tile), 0)
+    for y in range(ring_low, ring_high + 1):
+        for x in range(ring_low, ring_high + 1):
+            mask.putpixel((x, y), 255)
+            if ring_low in (x, y) or ring_high in (x, y):
+                piece.putpixel((x, y), 0)
+
+    width = height = 80
+    size = 2 * tile
+    widget = IconButtonWidget(
+        0,
+        0,
+        width,
+        height,
+        update_callback=lambda *_a, **_k: None,
+        key="q",
+        label="",
+        icon_name="promotion",
+        selected=True,
+        icon_size=size,
+        icon_image=piece,
+        icon_mask=mask,
+        layout="vertical",
+    )
+    sprite = Image.new("1", (width, height), 1)
+    widget.render(sprite)
+
+    inset = widget.margin + widget.border_width + widget.padding
+    paste = inset + (width - 2 * inset) // 2 - size // 2
+    scale = size // tile
+    low = paste + ring_low * scale
+    high = paste + (ring_high + 1) * scale - 1
+
+    def frame(near, far):
+        span = range(near, far + 1)
+        return {(x, y) for x in span for y in span if near in (x, y) or far in (x, y)}
+
+    outline = frame(low, high) | frame(low + scale - 1, high - scale + 1)
+    body = {
+        (x, y)
+        for x in range(low + scale, high - scale + 1)
+        for y in range(low + scale, high - scale + 1)
+    }
+    halo = frame(low - 1, high + 1)
+    assert all(sprite.getpixel(p) == 0 for p in outline), "selected piece outline was inverted"
+    assert all(sprite.getpixel(p) in _WHITE for p in body), "selected piece body was inverted"
+    assert all(sprite.getpixel(p) in _WHITE for p in halo), "dither meets the outline; no halo"
+
+
 def test_horizontal_checkbox_with_description_stays_inside_border():
     """Engine-list rows: checkbox must not climb through the button border.
 

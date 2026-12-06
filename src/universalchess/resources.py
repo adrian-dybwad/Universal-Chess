@@ -311,16 +311,8 @@ class ResourceLoader:
     ) -> tuple[Image.Image | None, Image.Image | None]:
         """Get a single chess piece preview tile composed from a sprite sheet.
 
-        Returns the whole 16px cell (square plus piece) as an opaque tile. The
-        composition depends on the sheet's layout (detected from its dimensions,
-        the same trigger the board uses):
-
-        - LEGACY sheets bake the piece onto the square, with light-square pieces
-          in row 0 (y=0) and dark-square pieces in row 1 (y=16). The row is
-          cropped directly; ``on_dark_square`` selects it.
-        - SPLIT and COLORWAY sheets store only the piece (ink + silhouette mask,
-          or RGBA ink + alpha mask), so the square is drawn in code (white light
-          square or 50% dither dark square) and the piece composited on top.
+        Returns the whole 16px cell (square plus piece) as an opaque tile,
+        composed as the board composes it (see ``compose_piece_tile``).
 
         Args:
             sheet_name: Sprite sheet identifier (e.g. ``"default"``).
@@ -337,43 +329,16 @@ class ResourceLoader:
             unknown or the sheet is unavailable.
 
         """
-        from universalchess.epaper.chess_board import (
-            _PIECE_INDEX,
-            TILE,
-            composite_piece,
-            detect_sheet_layout,
-            fill_dither_dark,
-            image_has_alpha,
-        )
-
-        if piece not in _PIECE_INDEX:
-            return None, None
+        from universalchess.epaper.chess_board import TILE, compose_piece_tile
 
         sheet = self.get_chess_sprites(sheet_name)
         if sheet is None:
             return None, None
-
-        layout = detect_sheet_layout(sheet.width, sheet.height, has_alpha=image_has_alpha(sheet))
-
-        if layout.draws_squares:
-            # No baked square: draw the square, then composite the piece
-            # (SPLIT ink/mask or COLORWAY alpha/ink).
-            piece_img = Image.new("1", (TILE, TILE), 255)  # 255 == white
-            if on_dark_square:
-                fill_dither_dark(piece_img, 0, 0, TILE)
-            if not composite_piece(piece_img, 0, 0, TILE, sheet, layout, piece):
-                return None, None
-        else:
-            x = layout.piece_column_x(piece)
-            py = TILE if on_dark_square else 0
-            if x < 0 or x + TILE > sheet.width or py + TILE > sheet.height:
-                return None, None
-            piece_img = sheet.crop((x, py, x + TILE, py + TILE))
-
+        piece_img = compose_piece_tile(sheet, piece, on_dark_square=on_dark_square)
+        if piece_img is None:
+            return None, None
         if size is not None and size != TILE:
             piece_img = piece_img.resize((size, size), Image.NEAREST)
-        if piece_img.mode != "1":
-            piece_img = piece_img.convert("1")
 
         # Full square tile: shown opaquely, so no transparency mask.
         return piece_img, None

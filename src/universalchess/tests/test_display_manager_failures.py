@@ -5,94 +5,35 @@ the draw-offer resolver, menu results), and widgets at teardown. A failure the
 engine reports is an expected condition; a defect anywhere else is logged with
 its traceback, once, and the manager goes on where going on is safe.
 
-The manager is built through its constructor with the boundaries replaced:
-the e-paper panel and widget painting (``_init_widgets``), the clock service,
-the analysis service, and the engine registry, which hands over the analysis
-engine handle at once instead of loading an engine.
+The manager is built by ``display_manager_harness``, with its boundaries
+replaced.
 """
 
 import threading
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import chess
 import chess.engine
 import pytest
 
 import universalchess.managers.display as display_module
-from universalchess.managers.display import DisplayManager
-from universalchess.services import analysis as analysis_module
-from universalchess.state.chess_game import reset_chess_game
+from universalchess.tests.display_manager_harness import Handle, build_display_manager
 from universalchess.tests.log_records import records_carrying
 
 MENU_RESULT_WAIT_SECONDS = 5.0
-ANALYSIS_ENGINE_PATH = "/engines/analysis"
 
 
 class DisplayDefectError(Exception):
     """A defect in code the display manager calls."""
 
 
-class _Handle:
-    """An analysis engine handle whose search raises ``error``."""
-
-    path = ANALYSIS_ENGINE_PATH
-
-    def __init__(self, error: BaseException | None = None):
-        self._error = error
-
-    def full_strength_options(self):
-        return {}
-
-    def play(self, *_args, **_kwargs):
-        raise self._error
-
-
-@dataclass
-class _Registry:
-    """An engine registry that hands over ``handle`` as soon as it is asked."""
-
-    handle: _Handle = field(default_factory=_Handle)
-    released: list = field(default_factory=list)
-
-    def acquire_async(self, _path, on_ready, **_callbacks):
-        on_ready(self.handle)
-
-    def release(self, handle):
-        self.released.append(handle)
-
-
-@dataclass
-class _Built:
-    manager: DisplayManager
-    clock: MagicMock
-    registry: _Registry
-    panel: MagicMock
-
-
 @pytest.fixture
 def build(monkeypatch):
-    """Build a DisplayManager whose analysis engine is ``handle``.
+    """Build a DisplayManager whose analysis engine is ``handle``."""
 
-    ``paint`` stands in for ``_init_widgets``, which the manager calls to
-    rebuild the game screen; the first paint is deferred, as for a Lichess seek.
-    """
-
-    def build_manager(handle: _Handle | None = None, paint=lambda _self: None) -> _Built:
-        registry = _Registry(handle or _Handle())
-        clock = MagicMock()
-        panel = MagicMock()
-        monkeypatch.setattr(display_module, "get_chess_game", reset_chess_game)
-        monkeypatch.setattr(display_module, "_load_widgets", lambda: None)
-        monkeypatch.setattr(display_module, "get_chess_clock_service", lambda: clock)
-        monkeypatch.setattr(display_module, "get_engine_registry", lambda: registry)
-        monkeypatch.setattr(analysis_module, "get_analysis_service", MagicMock)
-        monkeypatch.setattr(display_module.board, "display_manager", panel)
-        monkeypatch.setattr(DisplayManager, "_init_widgets", paint)
-        monkeypatch.setattr(DisplayManager, "sync_clock_refresh_mode", lambda _self: None)
-        manager = DisplayManager(analysis_engine_path=ANALYSIS_ENGINE_PATH, defer_widgets=True)
-        return _Built(manager, clock, registry, panel)
+    def build_manager(handle: Handle | None = None, paint=lambda _self: None):
+        return build_display_manager(monkeypatch, handle, paint)
 
     return build_manager
 
@@ -109,7 +50,7 @@ def test_a_hint_the_engine_cannot_give_is_no_hint(build, error, caplog):
     those must still read as "no hint". How the regression manifests: the
     engine's error escapes get_hint_move, or nothing is logged.
     """
-    manager = build(_Handle(error)).manager
+    manager = build(Handle(error)).manager
 
     assert manager.get_hint_move(chess.Board()) is None
     assert any(
@@ -124,7 +65,7 @@ def test_a_defect_in_the_hint_search_is_not_taken_for_no_hint(build):
     a defect looked like an engine that had no move. How the regression
     manifests: get_hint_move returns None instead of raising.
     """
-    manager = build(_Handle(DisplayDefectError("defect in the hint search"))).manager
+    manager = build(Handle(DisplayDefectError("defect in the hint search"))).manager
 
     with pytest.raises(DisplayDefectError):
         manager.get_hint_move(chess.Board())
