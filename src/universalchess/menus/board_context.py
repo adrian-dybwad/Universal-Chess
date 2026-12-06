@@ -24,6 +24,7 @@ from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_i
 from universalchess.menus.catalog.entry_builder import node_to_entry
 from universalchess.menus.catalog.loader import get_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch, dispatch_row
+from universalchess.utils.holders import Cell
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ log = logging.getLogger(__name__)
 # :func:`set_nav_context`; the engine then records/replays the container chain
 # without importing the app. Left None in isolated engine unit tests, which pass
 # their own ``nav_context`` to :func:`run_engine_menu` instead.
-_nav_context: Any | None = None
+_nav_context: Cell[Any | None] = Cell(None)
 
 
 def set_nav_context(nav_context: Any) -> None:
@@ -43,8 +44,7 @@ def set_nav_context(nav_context: Any) -> None:
     descends the saved chain. Passing ``None`` disables recording (the engine
     then behaves as a plain show/dispatch loop).
     """
-    global _nav_context
-    _nav_context = nav_context
+    _nav_context.set(nav_context)
 
 
 class _Store:
@@ -402,7 +402,7 @@ def run_engine_menu(
 
     """
     catalog = catalog or get_catalog()
-    nav = nav_context if nav_context is not None else _nav_context
+    nav = nav_context if nav_context is not None else _nav_context.get()
 
     # A container opts out of restore (recording + auto-descent) via
     # ``restorable: false`` -- dynamic item screens (device/player detail),

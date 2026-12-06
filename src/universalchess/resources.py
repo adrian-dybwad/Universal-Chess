@@ -23,6 +23,7 @@ import os
 
 from PIL import Image, ImageFont
 
+from universalchess.utils.holders import Cell
 from universalchess.utils.safe_path import safe_under_base
 
 log = logging.getLogger(__name__)
@@ -446,18 +447,17 @@ class ResourceLoader:
 # and its caches - instead of re-instantiating it.
 # ---------------------------------------------------------------------------
 
-_resource_loader: ResourceLoader | None = None
+_resource_loader: Cell[ResourceLoader | None] = Cell(None)
 
 
 def set_resource_loader(loader: ResourceLoader | None) -> None:
     """Register the application-wide ResourceLoader singleton, or clear it."""
-    global _resource_loader
-    _resource_loader = loader
+    _resource_loader.set(loader)
 
 
 def get_resource_loader() -> ResourceLoader | None:
     """Get the application-wide ResourceLoader, or None if not yet set."""
-    return _resource_loader
+    return _resource_loader.get()
 
 
 def get_font(size: int, path: str | None = None) -> ImageFont.FreeTypeFont:

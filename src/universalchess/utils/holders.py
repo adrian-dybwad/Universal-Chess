@@ -14,6 +14,9 @@ module-global singleton::
 The check and the build run under one lock, so concurrent first calls share
 one instance; and the holder is an object, so the getter and the reset
 function need no ``global`` statement.
+
+``Cell`` holds a value a setter assigns and other functions read, in place of
+a module global that every writer had to declare ``global``.
 """
 
 import threading
@@ -70,3 +73,24 @@ class Lazy(Generic[T]):
         """Forget the instance; the next ``get`` builds a new one."""
         with self._lock:
             self._value = None
+
+
+class Cell(Generic[T]):
+    """Holds one value, replaced by ``set`` and read by ``get``.
+
+    Takes no lock: ``set`` is a single attribute assignment, so a concurrent
+    reader sees either the previous value or the new one. A caller that reads,
+    decides and writes back needs its own lock around all three.
+    """
+
+    def __init__(self, initial: T) -> None:
+        """Create a cell holding ``initial``, which may be None or any falsy value."""
+        self._value = initial
+
+    def get(self) -> T:
+        """Return the value most recently set, or the initial value."""
+        return self._value
+
+    def set(self, value: T) -> None:
+        """Replace the value."""
+        self._value = value

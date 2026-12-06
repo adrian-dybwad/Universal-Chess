@@ -37,7 +37,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from universalchess.utils.holders import Lazy
+from universalchess.utils.holders import Cell, Lazy
 
 try:
     from universalchess.board.logging import log
@@ -567,13 +567,13 @@ def get_subscriber() -> GameSubscriber:
 
 
 # Global pending move state - shared between broadcast functions
-_pending_move: str | None = None
+_pending_move: Cell[str | None] = Cell(None)
 
 # Current game's database id, shared into every broadcast so the web live board
 # can address per-move coach statements. A side channel (like _pending_move)
 # because the position-centric broadcast helper does not otherwise know it; the
 # GameManager mirrors its game_db_id here as games start and reset.
-_current_game_id: int | None = None
+_current_game_id: Cell[int | None] = Cell(None)
 
 
 def set_current_game_id(game_id: int | None) -> None:
@@ -582,13 +582,12 @@ def set_current_game_id(game_id: int | None) -> None:
     Pass None when no game is active (before the first move is persisted or after
     a reset) so stale ids never leak into a new game's broadcasts.
     """
-    global _current_game_id
-    _current_game_id = game_id
+    _current_game_id.set(game_id)
 
 
 def get_current_game_id() -> int | None:
     """Return the current game's database id, or None when no game is active."""
-    return _current_game_id
+    return _current_game_id.get()
 
 
 def set_pending_move(pending_move: str | None) -> None:
@@ -602,13 +601,12 @@ def set_pending_move(pending_move: str | None) -> None:
                       'e2e4' for from-to), or None to clear.
 
     """
-    global _pending_move
-    _pending_move = pending_move
+    _pending_move.set(pending_move)
 
 
 def get_pending_move() -> str | None:
     """Get the current pending move."""
-    return _pending_move
+    return _pending_move.get()
 
 
 def broadcast_game_state(
@@ -655,10 +653,10 @@ def broadcast_game_state(
 
     """
     # Use provided pending_move or fall back to global state
-    effective_pending_move = pending_move if pending_move is not None else _pending_move
+    effective_pending_move = pending_move if pending_move is not None else _pending_move.get()
     # Same fallback for the game id: callers that don't pass it (most do not, since
     # the position-centric path doesn't know it) get the GameManager-mirrored value.
-    effective_game_id = game_id if game_id is not None else _current_game_id
+    effective_game_id = game_id if game_id is not None else _current_game_id.get()
 
     state = GameState(
         fen=fen,

@@ -33,6 +33,8 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from universalchess.utils.holders import Cell
+
 log = logging.getLogger(__name__)
 
 HELPER_PATH = "/opt/universalchess/scripts/uc-clock-admin"
@@ -160,13 +162,12 @@ def _read_ntp_properties(run: CommandRunner) -> tuple[bool | None, bool | None]:
 # before the first read. Guarded by nothing: the value is replaced by a single
 # tuple assignment, so a concurrent reader sees either the old reading or the new
 # one, and the worst a race costs is a duplicate timedatectl call.
-_cached_flags: tuple[float, bool | None, bool | None] | None = None
+_cached_flags: Cell[tuple[float, bool | None, bool | None] | None] = Cell(None)
 
 
 def invalidate_status_cache() -> None:
     """Discard the memoised sync flags so the next read consults the OS."""
-    global _cached_flags
-    _cached_flags = None
+    _cached_flags.set(None)
 
 
 def _ntp_properties(
@@ -183,13 +184,13 @@ def _ntp_properties(
     cache instantly and one stepped back would freeze it until the wall clock
     caught up -- decades, for a board set from 1970.
     """
-    global _cached_flags
-    if use_cache and _cached_flags is not None:
-        read_at, enabled, synchronised = _cached_flags
+    cached = _cached_flags.get()
+    if use_cache and cached is not None:
+        read_at, enabled, synchronised = cached
         if monotonic() - read_at < STATUS_CACHE_TTL_SECONDS:
             return enabled, synchronised
     enabled, synchronised = _read_ntp_properties(run)
-    _cached_flags = (monotonic(), enabled, synchronised)
+    _cached_flags.set((monotonic(), enabled, synchronised))
     return enabled, synchronised
 
 

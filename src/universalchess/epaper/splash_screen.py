@@ -9,6 +9,8 @@ from collections.abc import Callable
 
 from PIL import Image
 
+from universalchess.utils.holders import Cell
+
 from .framework.widget import Widget
 from .status_bar import STATUS_BAR_HEIGHT
 from .text import Justify, Overflow, TextWidget
@@ -24,7 +26,7 @@ except ImportError:
 DISMISSIBLE_RENDER_TIMEOUT_SECONDS = 5.0
 
 # Module-level knight logo and mask, set by application at startup
-_knight_logo: tuple[Image.Image, Image.Image] | None = None
+_knight_logo: Cell[tuple[Image.Image, Image.Image] | None] = Cell(None)
 
 
 def set_knight_logo(logo: Image.Image, mask: Image.Image) -> None:
@@ -37,8 +39,7 @@ def set_knight_logo(logo: Image.Image, mask: Image.Image) -> None:
         mask: PIL Image mask for transparency
 
     """
-    global _knight_logo
-    _knight_logo = (logo, mask)
+    _knight_logo.set((logo, mask))
 
 
 class SplashScreen(Widget):
@@ -141,11 +142,12 @@ class SplashScreen(Widget):
         self._dismissed = threading.Event()
 
         # Use provided logo or module-level logo
+        installed_logo = _knight_logo.get()
         if logo is not None:
             self._logo = logo
             self._logo_mask = logo_mask
-        elif _knight_logo is not None:
-            self._logo, self._logo_mask = _knight_logo
+        elif installed_logo is not None:
+            self._logo, self._logo_mask = installed_logo
         else:
             log.error("No knight logo provided and none set at module level")
             self._logo = Image.new("1", (self.LOGO_MAX_WIDTH, self.LOGO_HEIGHT), 255)

@@ -31,7 +31,7 @@ def sprite_sheet(explicit: Image.Image | None = None) -> Image.Image | None:
         return explicit
     from . import chess_board
 
-    return chess_board._chess_sprites
+    return chess_board.chess_sprites()
 
 
 def _piece_glyph_image(sheet, letter: str, size: int) -> Image.Image | None:

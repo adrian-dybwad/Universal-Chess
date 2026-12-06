@@ -23,8 +23,9 @@ import logging
 import subprocess  # nosec B404 - used only for fixed, trusted system tools below
 
 from universalchess.board.logging import log
+from universalchess.utils.holders import Cell
 
-_shutdown_was_incomplete = False
+_shutdown_was_incomplete: Cell[bool] = Cell(initial=False)
 
 
 def shutdown_was_incomplete() -> bool:
@@ -34,13 +35,12 @@ def shutdown_was_incomplete() -> bool:
     process that never audits (a widget preview, the web service) reports a
     clean board rather than accusing one on no evidence.
     """
-    return _shutdown_was_incomplete
+    return _shutdown_was_incomplete.get()
 
 
 def reset() -> None:
     """Clear the verdict. For tests; the audit is a once-per-boot reading."""
-    global _shutdown_was_incomplete
-    _shutdown_was_incomplete = False
+    _shutdown_was_incomplete.set(False)
 
 
 def audit_previous_shutdown() -> bool:
@@ -62,15 +62,13 @@ def audit_previous_shutdown() -> bool:
         :func:`shutdown_was_incomplete`.
 
     """
-    global _shutdown_was_incomplete
-
     log.info("=" * 70)
     log.info("[Startup] PREVIOUS SHUTDOWN ANALYSIS - Checking OS indicators")
     log.info("=" * 70)
 
     try:
         if _dmesg_shows_filesystem_errors():
-            _shutdown_was_incomplete = True
+            _shutdown_was_incomplete.set(True)
         _log_recent_boots()
         _log_shutdown_history()
         _log_previous_boot_ending()
@@ -82,7 +80,7 @@ def audit_previous_shutdown() -> bool:
     log.info("[Startup] PREVIOUS SHUTDOWN ANALYSIS COMPLETE")
     log.info("=" * 70)
 
-    return _shutdown_was_incomplete
+    return _shutdown_was_incomplete.get()
 
 
 def _run_probe(

@@ -11,6 +11,7 @@ import chess
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from universalchess.state.alerts import resolve_alert
+from universalchess.utils.holders import Cell
 
 from .framework.widget import DITHER_PATTERNS, Widget
 from .silhouette import filled_silhouette
@@ -376,7 +377,7 @@ def piece_cutout(sheet: Image.Image, piece: str) -> tuple[Image.Image, Image.Ima
 
 
 # Module-level chess sprites, set by application at startup
-_chess_sprites: Image.Image | None = None
+_chess_sprites: Cell[Image.Image | None] = Cell(None)
 
 
 def set_chess_sprites(sprites: Image.Image) -> None:
@@ -388,8 +389,12 @@ def set_chess_sprites(sprites: Image.Image) -> None:
         sprites: PIL Image containing chess piece sprite sheet (1-bit mode)
 
     """
-    global _chess_sprites
-    _chess_sprites = sprites
+    _chess_sprites.set(sprites)
+
+
+def chess_sprites() -> Image.Image | None:
+    """Return the sprite sheet installed at startup, or None before it is set."""
+    return _chess_sprites.get()
 
 
 class ChessBoardWidget(Widget):
@@ -437,7 +442,7 @@ class ChessBoardWidget(Widget):
         self._render_only_rank = None  # If set, only render squares in this rank (0-7)
 
         # Use provided sprites or module-level sprites
-        self._chess_font = sprites if sprites is not None else _chess_sprites
+        self._chess_font = sprites if sprites is not None else _chess_sprites.get()
         # Layout (LEGACY vs SPLIT) is derived from the sheet dimensions in
         # _validate_sprites; None until a valid sheet is present.
         self._layout: SheetLayout | None = None

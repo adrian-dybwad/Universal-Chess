@@ -4,11 +4,14 @@ This module holds a callback function that can be set before importing the board
 The board module uses this callback to report initialization status during retries.
 """
 
+from collections.abc import Callable
+
 from universalchess.board.logging import log
+from universalchess.utils.holders import Cell
 
 # Callback for board initialization status updates
 # Set this BEFORE importing the board module
-init_status_callback = None
+_init_status_callback: Cell[Callable[[str], object] | None] = Cell(None)
 
 
 def set_callback(callback):
@@ -18,8 +21,7 @@ def set_callback(callback):
         callback: Function that takes a string message argument
 
     """
-    global init_status_callback
-    init_status_callback = callback
+    _init_status_callback.set(callback)
 
 
 def notify(message: str):
@@ -29,9 +31,10 @@ def notify(message: str):
         message: Status message to display
 
     """
-    if init_status_callback is not None:
+    callback = _init_status_callback.get()
+    if callback is not None:
         try:
-            init_status_callback(message)
+            callback(message)
         except Exception:
             # Boundary: application callback; a status display must not abort board init.
             log.exception("[init_callback] Status callback failed for %r", message)

@@ -12,22 +12,23 @@ becomes a reason a module cannot be imported.
 
 from universalchess.epaper import SplashScreen
 from universalchess.i18n import t
+from universalchess.utils.holders import Cell
 
-_splash: SplashScreen | None = None
+_splash: Cell[SplashScreen | None] = Cell(None)
 
 
 def set_splash(splash: SplashScreen | None) -> None:
     """Register the splash that startup progress is reported to."""
-    global _splash
-    _splash = splash
+    _splash.set(splash)
 
 
 def current() -> SplashScreen | None:
     """Return the startup splash, or None when the panel never came up."""
-    return _splash
+    return _splash.get()
 
 
 def note(key: str) -> None:
     """Show a translated startup step on the splash, if there is one."""
-    if _splash is not None:
-        _splash.set_message(t(key))
+    splash = _splash.get()
+    if splash is not None:
+        splash.set_message(t(key))

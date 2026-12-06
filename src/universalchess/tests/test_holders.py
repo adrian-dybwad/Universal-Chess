@@ -1,14 +1,17 @@
-"""``Lazy`` holds one shared instance, built on first use.
+"""``Lazy`` holds one shared instance, built on first use; ``Cell`` holds a set value.
 
-It replaces the module-global singletons (``_instance = None`` plus a getter
-with ``global _instance``). The getters tested ``_instance is None`` and built
-without a lock, so two threads asking at once could each build one and keep
-different objects.
+``Lazy`` replaces the module-global singletons (``_instance = None`` plus a
+getter with ``global _instance``). The getters tested ``_instance is None`` and
+built without a lock, so two threads asking at once could each build one and
+keep different objects. ``Cell`` replaces the globals a setter assigns, which
+needed a ``global`` statement in every function that wrote them.
 """
 
 import threading
 
-from universalchess.utils.holders import Lazy
+import pytest
+
+from universalchess.utils.holders import Cell, Lazy
 
 THREAD_WAIT_SECONDS = 5.0
 
@@ -125,3 +128,32 @@ def test_two_threads_asking_at_once_share_one_instance():
 
     assert calls == ["first"]
     assert results["first"] is results["second"]
+
+
+INITIAL_VALUES = [
+    pytest.param(None, id="none"),
+    pytest.param(False, id="false"),
+    pytest.param(0, id="zero"),
+]
+
+
+@pytest.mark.parametrize("initial", INITIAL_VALUES)
+def test_a_cell_reads_its_initial_value_until_set_and_then_the_value_set(initial):
+    """A cell answers its initial value, then the latest ``set``.
+
+    Why: the setter-style globals start as None, False or 0 and are written by
+    one function and read by others. The falsy initials are the edge: a cell
+    that treated a falsy value as unset would hand back something else. How a
+    regression manifests: the initial value is not returned as given, or a read
+    after ``set`` returns the previous value.
+    """
+    cell = Cell(initial)
+    assert cell.get() is initial
+
+    first, second = object(), object()
+    cell.set(first)
+    assert cell.get() is first
+    cell.set(second)
+    assert cell.get() is second
+    cell.set(initial)
+    assert cell.get() is initial

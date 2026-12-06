@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from universalchess.paths import SYZYGY_DIR
+from universalchess.utils.holders import Cell
 from universalchess.utils.settings_persistence import load_bool, save_setting
 
 log = logging.getLogger(__name__)
@@ -168,7 +169,7 @@ def present_stems(directory: str | None = None) -> tuple[str, ...]:
     return tuple(ready)
 
 
-_ready_cache: tuple[str, float, int, bool] | None = None
+_ready_cache: Cell[tuple[str, float, int, bool] | None] = Cell(None)
 
 
 def _folder_fingerprint(folder: str) -> tuple[float, int]:
@@ -189,14 +190,13 @@ def is_ready(directory: str | None = None) -> bool:
     Cached on the directory fingerprint so play/analyse can call this on every
     configure without statting 290 files.
     """
-    global _ready_cache
     folder = directory if directory is not None else table_dir()
     mtime, count = _folder_fingerprint(folder)
-    cached = _ready_cache
+    cached = _ready_cache.get()
     if cached is not None and cached[0] == folder and cached[1] == mtime and cached[2] == count:
         return cached[3]
     result = len(present_stems(folder)) == EXPECTED_TABLES
-    _ready_cache = (folder, mtime, count, result)
+    _ready_cache.set((folder, mtime, count, result))
     return result
 
 

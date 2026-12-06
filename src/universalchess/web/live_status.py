@@ -13,7 +13,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from universalchess.utils.holders import Lazy
+from universalchess.utils.holders import Cell, Lazy
 
 try:
     from universalchess.board.logging import log
@@ -235,23 +235,21 @@ class LiveStatusPump:
                 return
 
 
-_pump: LiveStatusPump | None = None
-_pump_lock = threading.Lock()
+_pump: Cell[LiveStatusPump | None] = Cell(None)
 
 
 def configure_live_status_pump(
     snapshot: Callable[[], dict], publish: Callable[[dict], None]
 ) -> LiveStatusPump:
     """Install the process-wide pump. Called once when the web app starts."""
-    global _pump
-    with _pump_lock:
-        _pump = LiveStatusPump(snapshot, publish)
-        return _pump
+    pump = LiveStatusPump(snapshot, publish)
+    _pump.set(pump)
+    return pump
 
 
 def get_live_status_pump() -> LiveStatusPump | None:
     """The process-wide pump, or ``None`` when the web app has not configured it."""
-    return _pump
+    return _pump.get()
 
 
 def sample_live_status(schedule: LiveStatusSchedule | None = None) -> dict:

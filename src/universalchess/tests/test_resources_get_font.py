@@ -33,10 +33,10 @@ def _clean_singleton():
     Saves, clears, and restores the module global so each test starts with no
     registered loader and leaves none behind for unrelated tests.
     """
-    saved = resources_mod._resource_loader
-    resources_mod._resource_loader = None
+    saved = resources_mod.get_resource_loader()
+    set_resource_loader(None)
     yield
-    resources_mod._resource_loader = saved
+    set_resource_loader(saved)
 
 
 def test_falls_back_to_default_font_when_no_loader(monkeypatch):
