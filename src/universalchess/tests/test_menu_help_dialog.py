@@ -26,6 +26,7 @@ from universalchess.menus.catalog.loader import (
     get_localized_catalog,
     load_catalog,
 )
+from universalchess.tests.log_records import records_carrying
 
 
 def _board():
@@ -129,6 +130,32 @@ def test_show_menu_routes_help_to_presenter_then_returns_selection(monkeypatch):
     assert calls == [("Positions", "Set up a position.")]
     assert result.key == "Positions"
     assert result.result_type is None
+
+
+def test_a_failing_presenter_is_logged_with_its_traceback_and_the_menu_returns(monkeypatch, caplog):
+    """A help dialog that raises is logged in full, and the menu is shown again.
+
+    Why: the tip is secondary to the menu the user is in, so a failure must not
+    end that menu; but it was logged as one warning line with no traceback, so
+    a broken help dialog left nothing to diagnose. How the regression
+    manifests: no record carries the error, or show_menu raises instead of
+    returning the selection made after the failed tip.
+    """
+    monkeypatch.setattr("universalchess.managers.menu.IconMenuWidget", _FakeWidget)
+    _FakeWidget.script = [(1, "HELP"), (1, "Positions")]
+    defect = RuntimeError("help dialog defect")
+
+    def failing_presenter(_title, _body):
+        raise defect
+
+    manager = MenuManager()
+    manager.set_board(_FakeBoard())
+    manager.set_help_presenter(failing_presenter)
+
+    result = manager.show_menu(_entries(), initial_index=0)
+
+    assert result.key == "Positions"
+    assert len(records_carrying(caplog, defect)) == 1
 
 
 def test_show_menu_without_presenter_returns_help(monkeypatch):

@@ -3726,6 +3726,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   keyboard only from the running board app, which has already imported that
   module, so the failure is a broken install and now raises.
 
+- **A menu help tip that failed to show was logged without its cause**:
+  pressing HELP in a menu opens the focused entry's tip, and a failure in
+  that dialog was one warning line with no traceback. It is now logged with
+  its traceback; the menu is shown again as before.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so

@@ -522,8 +522,10 @@ class MenuManager:
                 help_text = menu_widget.get_selected_help()
                 try:
                     self._help_presenter(title, help_text)
-                except Exception as e:
-                    log.warning(f"[MenuManager] Help presenter error: {e}")
+                except Exception:
+                    # Callback boundary: the tip is secondary to the menu the user
+                    # is in, so a failed dialog re-displays the menu.
+                    log.exception("[MenuManager] Help presenter failed for '%s'", title)
                 continue
 
             return MenuSelection.from_key(result_key)
