@@ -1976,6 +1976,10 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
   exists under either package name, so it exited at startup. The `centaur` and
   `centaur_min` probes cover raw serial probing.
+- **The `epaper/reset_display.py` script**: it always drove the UC8151D panel,
+  whatever glass the board has, through a `sys.path` import of `epaper` as a
+  top-level package, and it reported a failed init, or any exception, by
+  printing a message and exiting 0. Nothing ran it.
 - **`UC_CENTAUR_SERIAL_DEVICE`**: the variable pointed the translate-mode
   serial tap at a node other than `/dev/ttyS0`, but the root helper the tap
   runs through accepts only `/dev/ttyS0`, so with it set every tap step was

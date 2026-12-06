@@ -41,9 +41,9 @@ UI_SOURCES = (
     "services/centaur_import/import_state.py",
 )
 
-# Not board UI: a demo script, hardware panel drivers, and the standalone
-# display-reset utility, none of which render menus or splashes to a user.
-SKIPPED_PATHS = ("tests", "epaper_demo.py", "framework/waveshare", "reset_display.py")
+# Not board UI: a demo script and the hardware panel drivers, neither of which
+# renders menus or splashes to a user.
+SKIPPED_PATHS = ("tests", "epaper_demo.py", "framework/waveshare")
 
 # Calls whose text reaches the panel. Suffix match, so IconMenuEntry and
 # _IconMenuEntry are one entry.
