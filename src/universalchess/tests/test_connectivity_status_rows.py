@@ -95,19 +95,18 @@ def test_the_wifi_row_reports_a_disabled_radio(wifi_status):
 
 
 def test_the_bluetooth_menu_builds_its_status_rows(monkeypatch):
-    """The Bluetooth readout is built from this project's own bluetooth_status.
+    """The Bluetooth readout is built from this project's own connectivity helpers.
 
     Why: same dynamic import of the old package name, so the Bluetooth menu's
     readout rows could not be built either. How a regression manifests: this
     raises, and on the board the Bluetooth screen fails to open.
     """
     from universalchess.connectivity import bluetooth as bt_conn
-    from universalchess.epaper import bluetooth_status
 
     monkeypatch.setattr(
-        bluetooth_status,
-        "get_bluetooth_status",
-        lambda **_kwargs: {"device_name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
+        bt_conn,
+        "get_adapter_identity",
+        lambda **_kwargs: {"name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
     )
     monkeypatch.setattr(bt_conn, "is_enabled", lambda _log=None: True)
     monkeypatch.setattr(board_app, "ble_manager", MagicMock(), raising=False)

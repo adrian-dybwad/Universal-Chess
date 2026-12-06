@@ -90,6 +90,16 @@ class TestSetEnabled(unittest.TestCase):
         mock_run.return_value = _proc(returncode=1, stderr="sudo: a password is required")
         assert bt.set_enabled(True, MagicMock()) is False
 
+    @patch("universalchess.connectivity.bluetooth.subprocess.run", side_effect=OSError("boom"))
+    def test_subprocess_error_reports_failure(self, mock_run):
+        """A helper that cannot be run returns False rather than raising.
+
+        Failure manifestation: the board menu's toggle and the web endpoint
+        would raise instead of reporting that the radio did not change.
+        """
+        assert bt.set_enabled(False, MagicMock()) is False
+        mock_run.assert_called_once()
+
 
 class TestGetStatus(unittest.TestCase):
     @patch("universalchess.connectivity.bluetooth.is_enabled", return_value=True)

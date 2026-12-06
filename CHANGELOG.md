@@ -2697,6 +2697,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A check of the dhcpcd notification file every 10 seconds, whose result
     nothing used, was removed.
 
+- **The board's Bluetooth readout took the adapter address from a different
+  source than the web card**: opening the readout ran `rfkill list bluetooth`
+  and `hciconfig hci0`, discarded the rfkill result, and showed the MAC only
+  when `hciconfig` ran and printed one. The web card reads the address from
+  BlueZ over D-Bus, so a board where `hciconfig` was missing or failed showed
+  no MAC on its own screen while the web card showed it. The readout now reads
+  the address from BlueZ the same way, and the board's radio switch calls the
+  `bt-admin` toggle the web endpoint uses instead of a separate copy of it in
+  the e-paper package.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

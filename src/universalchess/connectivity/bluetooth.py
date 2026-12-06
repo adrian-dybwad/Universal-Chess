@@ -104,6 +104,23 @@ def _live_bt_status() -> dict:
     return {}
 
 
+def get_adapter_identity(
+    manager: BluezPairingManager | None = None, log: logging.Logger | None = None
+) -> dict[str, str]:
+    """Return the adapter's ``name`` (its advertised alias) and ``address`` from BlueZ.
+
+    Both are empty strings when BlueZ is unreachable or exposes no adapter, so
+    the board readout and the web card can show the rest without them.
+    """
+    log = _resolve_log(log)
+    try:
+        info = _get_manager(manager).get_adapter_info()
+    except Exception as e:  # noqa: BLE001 - dbus may be absent/unreachable
+        log.warning(f"[BT] Failed to read adapter info: {e}")
+        return {"name": "", "address": ""}
+    return {"name": info.get("name", ""), "address": info.get("address", "")}
+
+
 def get_status(
     manager: BluezPairingManager | None = None, log: logging.Logger | None = None
 ) -> dict:
@@ -140,20 +157,16 @@ def get_status(
 
     log = _resolve_log(log)
     paired: list[dict] = []
-    host_name = ""
-    address = ""
+    identity = {"name": "", "address": ""}
     if is_enabled(log):
         mgr = _get_manager(manager)
         try:
             paired = mgr.list_paired_devices()
         except Exception as e:  # noqa: BLE001 - dbus may be absent/unreachable
             log.warning(f"[BT] Failed to list paired devices: {e}")
-        try:
-            info = mgr.get_adapter_info()
-            host_name = info.get("name", "")
-            address = info.get("address", "")
-        except Exception as e:  # noqa: BLE001 - dbus may be absent/unreachable
-            log.warning(f"[BT] Failed to read adapter info: {e}")
+        identity = get_adapter_identity(mgr, log)
+    host_name = identity["name"]
+    address = identity["address"]
 
     bt = _live_bt_status()
     advertising = bt.get("advertising") or unknown_status()

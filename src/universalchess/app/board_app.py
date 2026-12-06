@@ -5464,15 +5464,15 @@ def _bluetooth_status_rows():
     selecting it flips the radio, placing the enable control in a predictable
     place. The row keys ``"Info"`` so the selected row maps back to that node.
 
-    The device name comes from the launch args and the MAC from the adapter
-    probe; everything else (connection, advertising, names, heal) comes from the
-    snapshot so the readout has one source of truth.
+    The device name comes from the launch args and the MAC from BlueZ, read the
+    same way as the web Bluetooth card; everything else (connection,
+    advertising, names, heal) comes from the snapshot so the readout has one
+    source of truth.
 
     The patched-stack (non-stock bluetoothd) warning is not shown here; it lives
     in the web System Information card (see board.hardware_info).
     """
     from universalchess.connectivity import bluetooth as _bt_conn
-    from universalchess.epaper import bluetooth_status as bt_status_mod
     from universalchess.managers.bluetooth_status_state import (
         get_bluetooth_status_state,
     )
@@ -5481,18 +5481,14 @@ def _bluetooth_status_rows():
     from universalchess.menus.engine import MenuRow
 
     device_name = _args.device_name if _args else "DGT PEGASUS"
-    bt = bt_status_mod.get_bluetooth_status(
-        device_name=device_name,
-        ble_manager=ble_manager,
-        rfcomm_connected=(rfcomm_server.connected if rfcomm_server else False),
-    )
+    address = _bt_conn.get_adapter_identity(log=log)["address"]
     snapshot = get_bluetooth_status_state().to_dict()
     toggle_node = get_catalog().get_node("bluetooth.enabled")
     # Radio state from the same source the toggle writes, so the footer's
     # checkbox and Enabled/Disabled label match what selecting the row does.
     enabled = bool(_bt_conn.is_enabled(log))
 
-    rows = bluetooth_status_menu_rows(snapshot, bt.get("device_name"), bt.get("address"))
+    rows = bluetooth_status_menu_rows(snapshot, device_name, address)
     return [
         MenuRow(
             key=row["key"],
@@ -5529,7 +5525,6 @@ def _build_bluetooth_context():
     exposed as the ``bluetooth_pair`` action.
     """
     from universalchess.connectivity import bluetooth as _bt_conn
-    from universalchess.epaper import bluetooth_status as bt_status_mod
     from universalchess.menus.bluetooth_menu import (
         _has_friendly_name,
         keyboard_rows,
@@ -5561,10 +5556,7 @@ def _build_bluetooth_context():
     def bt_set(key, value):
         if key != "enabled":
             raise NotImplementedError(f"bluetooth store has no key {key!r}")
-        if value:
-            bt_status_mod.enable_bluetooth()
-        else:
-            bt_status_mod.disable_bluetooth()
+        _bt_conn.set_enabled(bool(value), log)
 
     def bt_device_get(key):
         return device[key]
