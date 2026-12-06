@@ -3796,6 +3796,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     died, refused the search, or timed out reads that way now; a defect
     raises.
 
+- **Releasing a game's components logged every failure at debug level**: when
+  a game ends, the Lichess session, the controller manager, the game handler,
+  and the display manager are released in turn, and a failure in any of them
+  was one debug line with no traceback, level with routine tracing. A serial
+  port or connection that is already gone is now a warning, and any other
+  failure is logged with its traceback; the remaining components are still
+  released either way.
+
 - **The web could be sent an empty PGN in place of the game on the board**:
   the chess game service caught every exception while building the PGN and
   returned an empty one, and caught every exception around the web broadcast

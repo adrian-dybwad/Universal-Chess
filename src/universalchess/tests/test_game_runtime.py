@@ -8,24 +8,27 @@ next game does not own.
 """
 
 import dataclasses
+import logging
 
 import pytest
 
 from universalchess.app.game_runtime import GameRuntime
 
+LOGGER_NAME = "universalchess.app.game_runtime"
+
 
 class _Component:
     """A game component that records its teardown against a shared log."""
 
-    def __init__(self, name: str, calls: list, *, raises: bool = False):
+    def __init__(self, name: str, calls: list, *, raises: Exception | None = None):
         self._name = name
         self._calls = calls
         self._raises = raises
 
     def _record(self):
         self._calls.append(self._name)
-        if self._raises:
-            raise RuntimeError(f"{self._name} failed to close")
+        if self._raises is not None:
+            raise self._raises
 
     def cleanup(self):
         self._record()
@@ -66,15 +69,29 @@ class TestClose:
 
         assert calls == ["lichess", "controller", "protocol", "display"]
 
-    def test_one_component_failing_does_not_strand_the_others(self, calls):
+    @pytest.mark.parametrize(
+        ("error", "level", "has_traceback"),
+        [
+            (OSError("serial port closed"), logging.WARNING, False),
+            (RuntimeError("controller failed to close"), logging.ERROR, True),
+        ],
+        ids=["port-or-connection", "defect"],
+    )
+    def test_one_component_failing_does_not_strand_the_others(
+        self, calls, caplog, error, level, has_traceback
+    ):
         # A cleanup that raises used to be caught per component; if that
         # isolation is lost, the components after the failing one are never told
         # to close and stay alive with no code path that will ever close them.
         # The failure manifests as a shorter call list: teardown stopped early.
+        # The failure itself was one debug line whatever it was: a closed serial
+        # port or dropped connection is now one warning, and anything else an
+        # error with its traceback, so a defect in a teardown can be found.
+        caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
         runtime = GameRuntime(
             protocol=_Component("protocol", calls),
             display=_Component("display", calls),
-            controller=_Component("controller", calls, raises=True),
+            controller=_Component("controller", calls, raises=error),
             lichess_session=_Component("lichess", calls),
         )
 
@@ -85,6 +102,13 @@ class TestClose:
         assert runtime.display is None
         assert runtime.controller is None
         assert runtime.lichess_session is None
+        (record,) = [r for r in caplog.records if r.name == LOGGER_NAME]
+        assert record.levelno == level
+        assert "controller manager" in record.getMessage()
+        if has_traceback:
+            assert record.exc_info[1] is error
+        else:
+            assert record.exc_info is None
 
     def test_every_handle_returns_to_its_default(self, runtime):
         # The bug being guarded is a field added to the runtime and forgotten by

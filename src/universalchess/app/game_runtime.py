@@ -60,9 +60,10 @@ class GameRuntime:
         The order in ``_TEARDOWN_ORDER`` is required, not incidental. A component
         whose release raises is logged and dropped rather than aborting the rest,
         because the alternative leaves the remaining handles alive with no code
-        path that will ever close them. Every field is then returned to its
-        declared default, which is what stops a field added later from being
-        forgotten here and surviving into the next game.
+        path that will ever close them. A port or connection already gone is a
+        warning; anything else is an error with its traceback. Every field is
+        then returned to its declared default, which is what stops a field added
+        later from being forgotten here and surviving into the next game.
         """
         for attribute, method, label in _TEARDOWN_ORDER:
             component = getattr(self, attribute)
@@ -70,8 +71,12 @@ class GameRuntime:
                 continue
             try:
                 getattr(component, method)()
-            except Exception as e:
-                log.debug(f"Error cleaning up {label}: {e}")
+            except OSError as e:
+                # A serial port or connection already gone (requests' errors are OSErrors).
+                log.warning("Error cleaning up %s: %s", label, e)
+            except Exception:
+                # Boundary: the remaining components must still be released.
+                log.exception("Error cleaning up %s", label)
 
         for field in dataclasses.fields(self):
             setattr(self, field.name, field.default)
