@@ -3105,6 +3105,42 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   only that). Centaur's Skill Level setoption is still dropped on the way to
   engines that do not advertise it.
 
+- **The Original Centaur engine proxy could write log lines into Centaur's
+  engine stream**: the proxy is the engine Centaur launches, so its stdout
+  carries UCI to Centaur. Importing the application points the root logger at
+  stdout and at a rotating `~/debug.log`, and the proxy never changed that, so
+  any log record in that process -- a corrupt-config warning from the settings
+  reader, a database migration warning -- was written into the stream Centaur
+  parses, and the proxy held the rotating log file open too. The proxy now
+  routes its process's logging to stderr only, with no log file, before
+  anything else runs, as the derived engines already do. Its own messages go
+  through the same logger, so each of its stderr lines now carries a
+  timestamp and level.
+
+- **One failed database write stopped recording Original Centaur games for the
+  rest of the session**: the proxy's recorder committed each move and never
+  rolled back, so after one write the database refused (locked, full,
+  read-only), the session refused every later statement. Nothing more was
+  recorded for the rest of the proxy's run, the log had an error line on every
+  move, and because recording and the web update shared one guard, the web
+  board stopped following the game too. A refused write now rolls back and
+  drops the rest of that game with one warning, since its later moves would be
+  stored with a gap, and recording resumes at the next game. The web update
+  runs whether or not the write succeeded.
+
+- **A defect in the Original Centaur engine proxy's side channels read like an
+  expected failure, or hung the game**: recording, following Centaur's
+  positions, mirroring to the web, and setting up the recorder and the web
+  publisher each caught every exception and logged one line without a
+  traceback, and closing the engine's input discarded every exception.
+  Following the engine's game-ending move was not guarded at all, so a defect
+  there ended the thread that forwards engine output and Centaur received
+  nothing more. A position with an illegal move, a database SQLAlchemy cannot
+  use, and a `fen.log` that cannot be written are still one warning, and an
+  engine that has already exited at shutdown is still ignored. Anything else
+  is an error with its traceback; play continues, except at shutdown, where it
+  raises.
+
 - **Sliding a knight along its L was rejected at the legal destination**:
   reed-switch boards emit PLACE on every empty square a piece rests on. A
   knight moved forward two then one to the side therefore PLACes on the

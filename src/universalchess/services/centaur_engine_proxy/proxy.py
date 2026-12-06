@@ -11,10 +11,15 @@ so it can be unit-tested with in-memory streams and a fake engine; ``main`` wire
 it to real stdio and a real engine subprocess on the board.
 """
 
+import contextlib
+import logging
 import sys
 import threading
 from collections.abc import Callable, Iterable
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from universalchess.board.logging import log, setup_logging
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
     allows_setoption,
@@ -27,10 +32,15 @@ from universalchess.services.centaur_engine_proxy.options import (
     rewrite_setoption_line,
     synthetic_info_for_move,
 )
+from universalchess.services.centaur_engine_proxy.recorder import (
+    GameRecorder,
+    RecordingStoppedError,
+)
 from universalchess.services.centaur_engine_proxy.tracker import (
     PositionTracker,
     parse_position_command,
 )
+from universalchess.services.centaur_engine_proxy.web_publisher import CentaurStatePublisher
 
 
 def _write_line(stream, line: str) -> None:
@@ -48,7 +58,6 @@ def run_proxy(
     recorder=None,
     publisher=None,
     inject_options: Iterable[str] = (),
-    log_fn: Callable[[str], None] | None = None,
     debug: bool = False,
 ) -> None:
     """Forward UCI between Centaur and the engine, recording the game.
@@ -84,7 +93,7 @@ def run_proxy(
 
     When ``debug`` is set, every ``position`` command and the resulting tracker
     classification (new-game / appended / removed moves / total / FEN) is logged
-    via ``log_fn``. It is off by default (it is per-move noise) and exists to
+    at info level. It is off by default (it is per-move noise) and exists to
     validate Centaur's position-stream forms -- e.g. takebacks -- against the
     tracker without redeploying; enable it with ``UC_CENTAUR_PROXY_DEBUG`` (see
     ``main``).
@@ -104,30 +113,57 @@ def run_proxy(
     search_lock = threading.Lock()
     saw_pv_info = False
 
+    def record(update) -> None:
+        try:
+            recorder.apply(update)
+        except RecordingStoppedError as exc:
+            log.warning("centaur-proxy: recording stopped until the next game: %s", exc)
+        except Exception:
+            # Boundary: recording runs beside UCI forwarding, which must continue.
+            log.exception("centaur-proxy: recording failed")
+
     def commit_update(update, source_desc: str) -> None:
         """Fan one tracker update out to the recorder, publisher, and debug log.
 
         Shared by the ``position`` path and the terminal-``bestmove`` path so both
         record, mirror to the web, and trace identically. Callers hold
-        ``state_lock``; a recording/publish failure is logged and swallowed so it
-        never breaks play.
+        ``state_lock``. A recording failure is logged and does not hold back the
+        web update for the same position; the publisher handles its own failures.
+        """
+        if recorder is not None:
+            record(update)
+        if publisher is not None:
+            publisher.publish(tracker.board)
+        if debug and tracker.board is not None:
+            log.info(
+                "centaur-proxy[debug] %s -> newgame=%s added=%s removed=%s total=%s fen=%s",
+                source_desc,
+                update.is_new_game,
+                [m for m, _ in update.moves_added],
+                update.moves_removed,
+                update.total_moves,
+                tracker.board.fen(),
+            )
+
+    def follow(step: Callable[[], object], source_desc: str) -> None:
+        """Run one tracker step and commit the update it returns, if any.
+
+        Callers hold ``state_lock``. Following the game is a side channel on both
+        threads: a position the tracker rejects (``ValueError``, the stream and
+        the replay have diverged) is one warning, and a defect is logged with its
+        traceback, so neither stops UCI forwarding.
         """
         try:
-            if recorder is not None:
-                recorder.apply(update)
-            if publisher is not None:
-                publisher.publish(tracker.board)
-            if debug and log_fn and tracker.board is not None:
-                log_fn(
-                    f"centaur-proxy[debug] {source_desc} -> "
-                    f"newgame={update.is_new_game} "
-                    f"added={[m for m, _ in update.moves_added]} "
-                    f"removed={update.moves_removed} "
-                    f"total={update.total_moves} fen={tracker.board.fen()}"
-                )
-        except Exception as exc:  # noqa: BLE001 - recording must never break play
-            if log_fn:
-                log_fn(f"centaur-proxy: recording error: {exc}")
+            update = step()
+        except ValueError as exc:
+            log.warning("centaur-proxy: not following %s: %s", source_desc, exc)
+            return
+        except Exception:
+            # Boundary: following the game runs beside UCI forwarding, which must continue.
+            log.exception("centaur-proxy: following %s failed", source_desc)
+            return
+        if update is not None:
+            commit_update(update, source_desc)
 
     def pump_engine() -> None:
         nonlocal saw_pv_info
@@ -171,9 +207,10 @@ def run_proxy(
                 # "bestmove <uci> [ponder <uci>]"; "(none)"/"0000" mean no move.
                 if move is not None:
                     with state_lock:
-                        update = tracker.apply_terminal_engine_move(move)
-                        if update is not None:
-                            commit_update(update, f"bestmove {move} (terminal)")
+                        follow(
+                            lambda move=move: tracker.apply_terminal_engine_move(move),
+                            f"bestmove {move} (terminal)",
+                        )
 
     pump = threading.Thread(target=pump_engine, name="centaur-proxy-engine-pump", daemon=True)
     pump.start()
@@ -203,14 +240,7 @@ def run_proxy(
             parsed = parse_position_command(stripped)
             if parsed is not None:
                 with state_lock:
-                    try:
-                        update = tracker.update(*parsed)
-                    except Exception as exc:  # noqa: BLE001 - must never break play
-                        update = None
-                        if log_fn:
-                            log_fn(f"centaur-proxy: recording error: {exc}")
-                    if update is not None:
-                        commit_update(update, stripped)
+                    follow(lambda parsed=parsed: tracker.update(*parsed), stripped)
 
         if lowered.startswith("setoption"):
             uciok_seen.wait(timeout=5.0)
@@ -223,10 +253,9 @@ def run_proxy(
             out_line = line
         _write_line(engine_in, out_line)
 
-    try:
+    # The engine may already have exited, so the final flush meets a broken pipe.
+    with contextlib.suppress(BrokenPipeError):
         engine_in.close()
-    except Exception:  # noqa: BLE001,S110 - best-effort close on shutdown  # nosec B110
-        pass
     pump.join(timeout=5)
 
 
@@ -257,15 +286,19 @@ def main(argv: list | None = None) -> int:
     against real stdio. Recording uses a fresh DB session bound to UC's database;
     if it cannot be set up, the proxy still forwards UCI (play is never blocked by
     a recording problem).
+
+    ``stdout`` is the UCI channel Centaur parses, and importing the application
+    points the root logger at it (and at a rotating ``debug.log``). Logging is
+    routed to stderr only, before anything else runs, so no record from any
+    module can reach that stream.
     """
     import os
     import subprocess  # nosec B404 - launches the resolved UC engine path only
 
+    setup_logging(log_file_path="", log_level=logging.INFO, console_stream=sys.stderr)
+
     from universalchess.board.settings import Settings
     from universalchess.services.centaur_engine_proxy.config import load_proxy_config
-
-    def log_fn(message: str) -> None:
-        print(message, file=sys.stderr, flush=True)
 
     # Opt-in per-move position-stream trace (off by default; see run_proxy). Set
     # UC_CENTAUR_PROXY_DEBUG=1 in Centaur's launch env to capture the stream for
@@ -280,7 +313,7 @@ def main(argv: list | None = None) -> int:
     config = load_proxy_config(Settings.read)
     engine_cmd = _resolve_engine_command(config)
     if engine_cmd is None:
-        log_fn(f"centaur-proxy: no engine available (configured '{config.engine_name}')")
+        log.error("centaur-proxy: no engine available (configured '%s')", config.engine_name)
         return 1
 
     proc = subprocess.Popen(  # noqa: S603 - engine_cmd is a resolved trusted path  # nosec B603
@@ -296,15 +329,15 @@ def main(argv: list | None = None) -> int:
         if proc.stderr is None:
             return
         for err_line in proc.stderr:
-            log_fn(f"centaur-proxy[engine]: {err_line.rstrip()}")
+            log.info("centaur-proxy[engine]: %s", err_line.rstrip())
 
     threading.Thread(
         target=_drain_engine_stderr, name="centaur-proxy-engine-stderr", daemon=True
     ).start()
 
     tracker = PositionTracker()
-    recorder = _build_recorder(log_fn)
-    publisher = _build_publisher(log_fn)
+    recorder = build_recorder()
+    publisher = build_publisher()
     inject_options = build_config_setoptions(config.options)
 
     try:
@@ -317,7 +350,6 @@ def main(argv: list | None = None) -> int:
             recorder=recorder,
             publisher=publisher,
             inject_options=inject_options,
-            log_fn=log_fn,
             debug=debug,
         )
     finally:
@@ -325,7 +357,7 @@ def main(argv: list | None = None) -> int:
     return proc.returncode or 0
 
 
-def _build_recorder(log_fn):
+def build_recorder() -> GameRecorder | None:
     """Build a DB-backed recorder, or None if the DB cannot be opened.
 
     Recording is best-effort: a DB problem must not stop Centaur from playing, so
@@ -339,6 +371,9 @@ def _build_recorder(log_fn):
     (StaticPool + check_same_thread=False) is what lets the game-ending move be
     recorded from the pump thread. Access is lock-serialized, never concurrent.
     The flags apply only to SQLite; any other configured backend is left as-is.
+
+    A database SQLAlchemy cannot open or migrate is one warning; anything else is
+    a defect and is logged with its traceback. Either way recording is off.
     """
     try:
         from sqlalchemy import create_engine
@@ -346,7 +381,6 @@ def _build_recorder(log_fn):
         from sqlalchemy.pool import StaticPool
 
         from universalchess.db.uri import get_database_uri
-        from universalchess.services.centaur_engine_proxy.recorder import GameRecorder
 
         uri = get_database_uri()
         engine_kwargs = {}
@@ -358,27 +392,30 @@ def _build_recorder(log_fn):
         engine = create_engine(uri, **engine_kwargs)
         session = Session(bind=engine)
         return GameRecorder(session, source="centaur")
-    except Exception as exc:  # noqa: BLE001 - recording is optional
-        log_fn(f"centaur-proxy: recording disabled ({exc})")
+    except SQLAlchemyError as exc:
+        log.warning("centaur-proxy: recording disabled (%s)", exc)
+        return None
+    except Exception:
+        # Boundary: a secondary step before forwarding UCI, which must still start.
+        log.exception("centaur-proxy: recording disabled")
         return None
 
 
-def _build_publisher(log_fn):
+def build_publisher() -> CentaurStatePublisher | None:
     """Build the web-state publisher, or None if its sinks cannot be wired.
 
     Mirrors recording: pushing live state to the web is best-effort, so a setup
     problem yields None and the proxy forwards UCI without web updates. The two
     sinks (fen.log writer and the broadcast socket function) are UC's own, the
-    same ones ChessGameService uses for normal play.
+    same ones ChessGameService uses for normal play. Building it only imports UC's
+    own modules, so any failure is a defect and is logged with its traceback.
     """
     try:
         from universalchess.paths import write_fen_log
-        from universalchess.services.centaur_engine_proxy.web_publisher import (
-            CentaurStatePublisher,
-        )
         from universalchess.services.game_broadcast import broadcast_game_state
 
-        return CentaurStatePublisher(write_fen_log, broadcast_game_state, log_fn=log_fn)
-    except Exception as exc:  # noqa: BLE001 - web mirroring is optional
-        log_fn(f"centaur-proxy: web state disabled ({exc})")
+        return CentaurStatePublisher(write_fen_log, broadcast_game_state)
+    except Exception:
+        # Boundary: a secondary step before forwarding UCI, which must still start.
+        log.exception("centaur-proxy: web state disabled")
         return None

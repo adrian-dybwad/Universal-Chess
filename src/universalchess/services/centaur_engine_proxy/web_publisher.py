@@ -11,13 +11,18 @@ reconstructed position to the same two channels UC's own service publishes to:
 
 Both side effects are injected so the logic stays pure and unit-testable. Every
 publish is best-effort: a web/IO failure must never disturb engine play, so the
-whole computation is guarded and a failure is logged, not raised.
+whole computation is guarded and a failure is logged, not raised. A ``fen.log``
+that cannot be written is one warning; anything else is a defect and is logged
+with its traceback. The broadcast reports a socket failure by its return value.
 """
 
+import logging
 from collections.abc import Callable
 
 import chess
 import chess.pgn
+
+log = logging.getLogger(__name__)
 
 
 def _board_to_pgn(board: chess.Board) -> str:
@@ -41,12 +46,9 @@ class CentaurStatePublisher:
         self,
         write_fen_log: Callable[[str], object],
         broadcast: Callable[..., object],
-        *,
-        log_fn: Callable[[str], None] | None = None,
     ) -> None:
         self._write_fen_log = write_fen_log
         self._broadcast = broadcast
-        self._log_fn = log_fn
 
     def publish(self, board: chess.Board | None) -> None:
         """Mirror ``board`` to fen.log and the broadcast socket.
@@ -74,6 +76,8 @@ class CentaurStatePublisher:
                 result=outcome.result() if outcome is not None else None,
                 termination=outcome.termination.name.lower() if outcome is not None else None,
             )
-        except Exception as exc:  # noqa: BLE001 - web mirroring must never break play
-            if self._log_fn:
-                self._log_fn(f"centaur-proxy: web state publish error: {exc}")
+        except OSError as exc:
+            log.warning("centaur-proxy: web state publish error: %s", exc)
+        except Exception:
+            # Boundary: mirroring runs inline on Centaur's UCI thread, which must continue.
+            log.exception("centaur-proxy: web state publish error")

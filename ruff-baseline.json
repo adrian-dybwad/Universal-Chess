@@ -237,7 +237,7 @@
   "src/universalchess/services/centaur_display/shim_builder.py": {"ANN001": 9, "ARG001": 1, "D401": 1, "EM101": 1, "EM102": 5, "PLC0415": 1, "PTH105": 1, "T201": 2, "TRY003": 6},
   "src/universalchess/services/centaur_engine_proxy/hook.py": {"ANN001": 1, "E501": 1, "PTH118": 1, "PTH120": 1},
   "src/universalchess/services/centaur_engine_proxy/options.py": {"D401": 1, "E501": 3, "PLC0415": 1, "PLR2004": 1, "RUF002": 1, "RUF005": 1, "SIM108": 1},
-  "src/universalchess/services/centaur_engine_proxy/proxy.py": {"ANN001": 9, "ANN202": 2, "ARG001": 1, "C901": 2, "PLC0415": 13, "PLR0912": 2, "PLR0913": 1, "PLR0915": 1, "SIM105": 1, "T201": 1},
+  "src/universalchess/services/centaur_engine_proxy/proxy.py": {"ANN001": 8, "ARG001": 1, "C901": 2, "PLC0415": 11, "PLR0912": 1, "PLR0913": 1, "PLR0915": 1},
   "src/universalchess/services/centaur_engine_proxy/recorder.py": {"ANN001": 2, "ANN202": 1, "D107": 1, "PLC0415": 1},
   "src/universalchess/services/centaur_engine_proxy/tracker.py": {"D107": 1, "EM102": 2, "PLR2004": 2, "TRY003": 2},
   "src/universalchess/services/centaur_engine_proxy/web_publisher.py": {"D107": 1, "D205": 1},

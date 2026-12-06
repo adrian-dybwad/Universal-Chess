@@ -9,14 +9,21 @@ These tests pin each layer: the pure option/position transforms, the DB recorder
 Centaur/engine streams) using a transcript shaped like Centaur's real output.
 """
 
+import contextlib
 import json
+import logging
+import sys
 import threading
+import types
 
 import pytest
 
 pytest.importorskip("chess")
 pytest.importorskip("sqlalchemy")
 
+from sqlalchemy import text
+
+from universalchess.db import uri as db_uri
 from universalchess.services.centaur_engine_proxy import (
     CentaurStatePublisher,
     GameRecorder,
@@ -41,6 +48,11 @@ from universalchess.services.centaur_engine_proxy.options import (
     parse_bestmove,
     synthetic_info_for_move,
 )
+from universalchess.services.centaur_engine_proxy.proxy import (
+    build_publisher,
+    build_recorder,
+)
+from universalchess.services.centaur_engine_proxy.proxy import main as proxy_main
 from universalchess.services.centaur_engine_proxy.tracker import START_FEN
 
 # ---------------------------------------------------------------------------
@@ -991,29 +1003,68 @@ def test_publisher_is_noop_without_a_board():
     assert cap.broadcasts == []
 
 
-def test_publisher_swallows_sink_errors():
-    """A broadcast/IO failure is logged, not raised, so engine play is never hit.
+class _SideChannelDefectError(Exception):
+    """A failure no side channel of the proxy expects, standing in for a defect."""
+
+
+def _proxy_records(caplog):
+    return [r for r in caplog.records if r.getMessage().startswith("centaur-proxy")]
+
+
+def _assert_traceback(record, has_traceback):
+    """Assert a defect is an error with its traceback and an expected failure a warning."""
+    if has_traceback:
+        assert record.levelno == logging.ERROR
+        assert record.exc_info is not None
+        assert record.exc_info[0] is _SideChannelDefectError
+    else:
+        assert record.levelno == logging.WARNING
+        assert record.exc_info is None
+
+
+def _fen_log_that_is_full(_fen):
+    raise OSError("disk full")
+
+
+def _broadcast_with_a_defect(**_state):
+    raise _SideChannelDefectError
+
+
+def _keep_fen(_fen):
+    return None
+
+
+@pytest.mark.parametrize(
+    ("write_fen_log", "broadcast", "has_traceback"),
+    [
+        (_fen_log_that_is_full, lambda **_state: True, False),
+        (_keep_fen, _broadcast_with_a_defect, True),
+    ],
+    ids=["fen-log-unwritable", "defect"],
+)
+def test_publisher_logs_sink_errors_and_only_a_defect_carries_a_traceback(
+    caplog, write_fen_log, broadcast, has_traceback
+):
+    """A sink failure is logged, not raised, so engine play is never hit.
 
     Why this test exists: the publisher runs inline on Centaur's UCI thread; a
-    raised exception would propagate into run_proxy's loop. The contract is
-    best-effort mirroring. Asserts the error is captured via log_fn and publish
-    returns normally.
+    raised exception would propagate into run_proxy's loop. A ``fen.log`` that
+    cannot be written is an expected condition and is one warning; anything else
+    is a defect and is an error with its traceback, so the two can be told apart.
 
-    How a regression manifests: an unguarded sink error would bubble up and could
-    stall or kill the proxy mid-game.
+    How a regression manifests: publish raises; the unwritable file is logged
+    with a traceback or more than once; or the defect is logged without one.
     """
-    logs = []
-
-    def boom(_fen):
-        raise OSError("disk full")
-
-    publisher = CentaurStatePublisher(boom, lambda **_k: True, log_fn=logs.append)
+    caplog.set_level(logging.INFO)
+    publisher = CentaurStatePublisher(write_fen_log, broadcast)
     tracker = PositionTracker()
     tracker.update(None, ["e2e4"])
 
-    publisher.publish(tracker.board)  # must not raise
+    publisher.publish(tracker.board)
 
-    assert any("web state publish error" in m for m in logs)
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage().startswith("centaur-proxy: web state publish error")
+    _assert_traceback(record, has_traceback)
 
 
 def test_run_proxy_publishes_after_each_position(db):
@@ -1050,48 +1101,38 @@ def test_run_proxy_publishes_after_each_position(db):
     assert cap.broadcasts[0]["turn"] == "b"
 
 
-def test_run_proxy_debug_traces_position_stream_only_when_enabled():
+@pytest.mark.parametrize("debug", [False, True])
+def test_run_proxy_debug_traces_position_stream_only_when_enabled(caplog, debug):
     """The per-position debug trace is emitted only when debug=True.
 
     Why this test exists: the trace is the diagnostic kept in the code to validate
     Centaur's position forms (e.g. takebacks) on-device via UC_CENTAUR_PROXY_DEBUG.
     It must stay silent by default (it is per-move noise) and, when enabled, log
-    the command with the tracker's classification. Parameterized over the flag in
-    one test so the on/off contract is pinned together.
+    the command with the tracker's classification. Parameterized over the flag so
+    the on/off contract is pinned together.
 
     How a regression manifests: log lines appear with debug off (noise in the
     modmenu log) or are missing/incorrect with debug on (no diagnostic to read).
     """
-    tracker = PositionTracker()
-    logs: list[str] = []
+    caplog.set_level(logging.INFO)
 
     run_proxy(
-        ["position startpos moves e2e4\n", "go movetime 10\n"],
+        ["position startpos moves e2e4\n", "isready\n"],
         _Capture(),
         _Capture(),
-        ["bestmove e7e5\n"],
-        tracker=tracker,
-        log_fn=logs.append,
-        debug=False,
+        [],
+        tracker=PositionTracker(),
+        debug=debug,
     )
-    assert [m for m in logs if "[debug]" in m] == []
 
-    tracker_on = PositionTracker()
-    logs_on: list[str] = []
-    run_proxy(
-        ["position startpos moves e2e4\n", "go movetime 10\n"],
-        _Capture(),
-        _Capture(),
-        ["bestmove e7e5\n"],
-        tracker=tracker_on,
-        log_fn=logs_on.append,
-        debug=True,
-    )
-    traces = [m for m in logs_on if "[debug]" in m]
-    assert len(traces) == 1
-    assert "position startpos moves e2e4" in traces[0]
-    assert "added=['e2e4']" in traces[0]
-    assert "total=1" in traces[0]
+    traces = [r.getMessage() for r in _proxy_records(caplog) if "[debug]" in r.getMessage()]
+    if not debug:
+        assert traces == []
+        return
+    (trace,) = traces
+    assert "position startpos moves e2e4" in trace
+    assert "added=['e2e4']" in trace
+    assert "total=1" in trace
 
 
 # ---------------------------------------------------------------------------
@@ -1213,3 +1254,279 @@ def test_run_proxy_records_and_publishes_engine_mate(db):
     assert cap.broadcasts[-1]["result"] == "0-1"
     # The bestmove is still forwarded to Centaur (recording is a side channel).
     assert "bestmove d8h4" in centaur_out.text()
+
+
+# ---------------------------------------------------------------------------
+# Failures in the side channels (recording, following, web state, shutdown)
+# ---------------------------------------------------------------------------
+
+REFUSED_MOVE = "e7e5"
+
+
+def _refuse_recording_e7e5(session):
+    """Make the database refuse to store ``REFUSED_MOVE``, as a full or locked file would."""
+    session.execute(
+        text(
+            "CREATE TRIGGER refuse_move BEFORE INSERT ON gameMove "
+            "WHEN NEW.move = 'e7e5' BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+    )
+    session.commit()
+
+
+def _moves_per_game(session, models):
+    games = session.query(models.Game).order_by(models.Game.id).all()
+    return [
+        [
+            row.move
+            for row in session.query(models.GameMove)
+            .filter_by(gameid=game.id)
+            .order_by(models.GameMove.id)
+        ]
+        for game in games
+    ]
+
+
+def test_a_refused_database_write_stops_recording_only_until_the_next_game(caplog, db):
+    """One failed write drops the rest of that game and nothing more.
+
+    Why this test exists: the recorder committed without ever rolling back, so
+    after one failed write the session refused every later statement
+    (``PendingRollbackError``) and nothing more was recorded for the whole
+    Centaur session, with an error line on every move. A failed write also
+    skipped the web update for that position. The refused move is the second of
+    game one; game two must still be recorded in full.
+
+    How a regression manifests: game two is missing, game one gains a hole
+    (e2e4 then g1f3), the log has a line per move, or a broadcast is missing.
+    """
+    session, models = db
+    _refuse_recording_e7e5(session)
+    cap = _PublishCapture()
+    caplog.set_level(logging.INFO)
+
+    run_proxy(
+        [
+            "position startpos moves e2e4\n",
+            f"position startpos moves e2e4 {REFUSED_MOVE}\n",
+            f"position startpos moves e2e4 {REFUSED_MOVE} g1f3\n",
+            "ucinewgame\n",
+            "position startpos moves d2d4\n",
+        ],
+        _Capture(),
+        _Capture(),
+        [],
+        tracker=PositionTracker(),
+        recorder=GameRecorder(session, source="centaur", models=models),
+        publisher=CentaurStatePublisher(cap.write_fen_log, cap.broadcast),
+    )
+
+    assert _moves_per_game(session, models) == [["", "e2e4"], ["", "d2d4"]]
+    assert [b["last_move"] for b in cap.broadcasts] == ["e2e4", REFUSED_MOVE, "g1f3", "d2d4"]
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage().startswith("centaur-proxy: recording stopped until the next game: ")
+    _assert_traceback(record, has_traceback=False)
+
+
+class _TrackerWhoseUpdateRaises(PositionTracker):
+    def update(self, _start_fen, _moves):
+        raise _SideChannelDefectError
+
+
+class _TrackerWhoseEngineMoveRaises(PositionTracker):
+    def apply_terminal_engine_move(self, _uci):
+        raise _SideChannelDefectError
+
+
+ILLEGAL_POSITION = "position startpos moves e2e5"
+
+
+@pytest.mark.parametrize(
+    ("tracker_class", "expected_prefix", "has_traceback"),
+    [
+        (PositionTracker, f"centaur-proxy: not following {ILLEGAL_POSITION}: ", False),
+        (_TrackerWhoseUpdateRaises, f"centaur-proxy: following {ILLEGAL_POSITION} failed", True),
+    ],
+    ids=["illegal-move", "defect"],
+)
+def test_a_position_that_cannot_be_followed_is_logged_and_still_forwarded(
+    caplog, tracker_class, expected_prefix, has_traceback
+):
+    """A position the tracker cannot follow is one log record; play carries on.
+
+    Why this test exists: an illegal move in Centaur's stream means the stream and
+    the replay diverged, which is expected and is one warning. Anything else the
+    tracker raises is a defect, and is an error with its traceback. Either way
+    the position and what follows still reach the engine.
+
+    How a regression manifests: run_proxy raises, the lines after the position
+    are not forwarded, or the traceback is on the wrong one of the two.
+    """
+    engine_in = _Capture()
+    caplog.set_level(logging.INFO)
+
+    run_proxy(
+        [f"{ILLEGAL_POSITION}\n", "isready\n"],
+        _Capture(),
+        engine_in,
+        [],
+        tracker=tracker_class(),
+    )
+
+    assert f"{ILLEGAL_POSITION}\nisready\n" in engine_in.text()
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage().startswith(expected_prefix)
+    _assert_traceback(record, has_traceback)
+
+
+def test_a_defect_following_the_engines_move_still_forwards_its_output(caplog):
+    """A defect following a bestmove is logged, and engine output keeps flowing.
+
+    Why this test exists: the engine-output thread follows each bestmove in case
+    it ends the game, and nothing guarded that step. A defect there ended the
+    thread, so Centaur received no further engine output and the game hung.
+
+    How a regression manifests: ``readyok`` never reaches Centaur, or the defect
+    is not logged with its traceback.
+    """
+    centaur_out = _Capture()
+    caplog.set_level(logging.INFO)
+
+    run_proxy(
+        [],
+        centaur_out,
+        _Capture(),
+        ["bestmove e7e5\n", "readyok\n"],
+        tracker=_TrackerWhoseEngineMoveRaises(),
+    )
+
+    # A bare bestmove is preceded by a synthetic MultiPV info line for Centaur.
+    assert centaur_out.text().endswith("bestmove e7e5\nreadyok\n")
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage() == "centaur-proxy: following bestmove e7e5 (terminal) failed"
+    _assert_traceback(record, has_traceback=True)
+
+
+class _EngineStdinWhoseCloseRaises(_Capture):
+    def __init__(self, error):
+        super().__init__()
+        self._error = error
+
+    def close(self):
+        raise self._error
+
+
+@pytest.mark.parametrize(
+    ("error", "outcome"),
+    [
+        (BrokenPipeError(), contextlib.nullcontext()),
+        (_SideChannelDefectError(), pytest.raises(_SideChannelDefectError)),
+    ],
+    ids=["engine-already-exited", "defect"],
+)
+def test_closing_the_engine_input_ignores_only_an_engine_that_already_exited(error, outcome):
+    """Closing the engine's stdin at the end tolerates a broken pipe and nothing else.
+
+    Why this test exists: when Centaur closes its input the engine may already
+    have exited, so the final flush meets a broken pipe; that is normal. Every
+    other exception was discarded too, hiding a defect at shutdown.
+
+    How a regression manifests: the broken pipe raises, or the defect does not.
+    """
+    with outcome:
+        run_proxy(["isready\n"], _Capture(), _EngineStdinWhoseCloseRaises(error), [])
+
+
+@pytest.fixture
+def restored_root_logging():
+    """Restore the root logger's handlers and level after a test reconfigures them."""
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    yield root
+    root.handlers = handlers
+    root.setLevel(level)
+
+
+def test_the_proxy_process_logs_to_stderr_only(monkeypatch, restored_root_logging):
+    """Every log record in the proxy process goes to stderr, none to stdout or a file.
+
+    Why this test exists: stdout is the UCI stream Centaur parses, and importing
+    the application points the root logger at stdout and a rotating debug.log.
+    Any record from any module -- a corrupt-config warning from Settings, a
+    migration warning from the database models -- would have been written into
+    Centaur's engine stream, and a third process rotated a shared log file.
+    ``main`` exits early here because no engine resolves.
+
+    How a regression manifests: a root handler still writes to stdout, or a file
+    handler is attached.
+    """
+    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: None)
+
+    assert proxy_main([]) == 1
+
+    handlers = restored_root_logging.handlers
+    assert handlers
+    assert all(type(h) is logging.StreamHandler for h in handlers)
+    assert all(h.stream is sys.stderr for h in handlers)
+
+
+def _read_an_unknown_database_dialect(_section, _key, _default):
+    return "nosuchdialect://board"
+
+
+def _read_with_a_defect(_section, _key, _default):
+    raise _SideChannelDefectError
+
+
+@pytest.mark.parametrize(
+    ("read", "has_traceback"),
+    [(_read_an_unknown_database_dialect, False), (_read_with_a_defect, True)],
+    ids=["database-unusable", "defect"],
+)
+def test_recording_that_cannot_be_set_up_is_disabled_with_one_record(
+    caplog, monkeypatch, read, has_traceback
+):
+    """Recording that cannot be set up is off, and the proxy still starts.
+
+    Why this test exists: play must never depend on recording. A configured
+    database SQLAlchemy cannot use is expected and is one warning; anything else
+    is a defect and is an error with its traceback, so the two can be told apart.
+    ``Settings.read`` is replaced in ``sys.modules``, as in the database URI
+    tests, because the URI is read from it.
+
+    How a regression manifests: build_recorder raises or returns a recorder, or
+    the traceback is on the wrong one of the two.
+    """
+    monkeypatch.delenv(db_uri.DATABASE_URI_ENV)
+    settings = types.SimpleNamespace(Settings=types.SimpleNamespace(read=read))
+    monkeypatch.setitem(sys.modules, "universalchess.board.settings", settings)
+    caplog.set_level(logging.INFO)
+
+    assert build_recorder() is None
+
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage().startswith("centaur-proxy: recording disabled")
+    _assert_traceback(record, has_traceback)
+
+
+def test_a_defect_wiring_the_web_state_disables_it_with_its_traceback(caplog, monkeypatch):
+    """A web publisher that cannot be built is off, with the cause in the log.
+
+    Why this test exists: building the publisher only imports UC's own modules,
+    so any failure is a defect; it must not stop the proxy, and was logged as one
+    line without the traceback that would locate it. A ``None`` entry in
+    ``sys.modules`` makes the import fail as a broken install would.
+
+    How a regression manifests: build_publisher raises, or the record has no
+    traceback.
+    """
+    monkeypatch.setitem(sys.modules, "universalchess.services.game_broadcast", None)
+    caplog.set_level(logging.INFO)
+
+    assert build_publisher() is None
+
+    (record,) = _proxy_records(caplog)
+    assert record.getMessage() == "centaur-proxy: web state disabled"
+    assert record.levelno == logging.ERROR
+    assert record.exc_info is not None
+    assert issubclass(record.exc_info[0], ImportError)

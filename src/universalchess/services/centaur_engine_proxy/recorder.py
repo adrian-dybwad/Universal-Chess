@@ -7,7 +7,13 @@ own database via the shared SQLAlchemy models, so Centaur games appear alongside
 UC games with no modified engine.
 """
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from universalchess.services.centaur_engine_proxy.tracker import GameUpdate
+
+
+class RecordingStoppedError(Exception):
+    """The database refused a write; the current game is not recorded further."""
 
 
 def _default_models():
@@ -45,7 +51,23 @@ class GameRecorder:
         A no-op (other than the commit it would skip) when there is no active
         game and the update is not a new game -- e.g. a stray continuation before
         any startpos, which should not create dangling move rows.
+
+        Raises:
+            RecordingStoppedError: the database refused the write. The session is
+                rolled back, since an unrolled session refuses every later
+                statement, and the current game is dropped until the next
+                new-game update, since its later moves would be stored with a
+                gap where the refused ones were.
+
         """
+        try:
+            self._write(update)
+        except SQLAlchemyError as db_error:
+            self._game_id = None
+            self._session.rollback()
+            raise RecordingStoppedError(str(db_error)) from db_error
+
+    def _write(self, update: GameUpdate) -> None:
         models = self._models
 
         if update.is_new_game:
