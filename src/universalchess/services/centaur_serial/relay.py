@@ -28,6 +28,7 @@ so the whole flow is unit-testable without real serial hardware or root.
 
 import logging
 import os
+import subprocess  # nosec B404 - fixed device-node maintenance commands only
 import threading
 import time
 from collections.abc import Callable
@@ -98,7 +99,10 @@ def pump_commands(
     first and unchanged. When ``led_decoder`` and ``on_led`` are supplied, a copy
     of each chunk is additionally fed to the decoder and each decoded LED command
     is passed to ``on_led`` -- a passive observer that never gates the forward
-    path (its errors are caught) so Centaur's board link is never stalled by it.
+    path, so Centaur's board link is never stalled by it. A decoder defect is
+    logged once with its traceback and ends LED observation for the session:
+    the decoder's state after it is unknown, and feeding it each later chunk
+    would log the same failure at Centaur's poll rate.
     ``read_fn`` may return empty bytes when nothing is available (the PTY master
     is non-blocking); a short sleep then avoids a busy loop. IO errors (fd closed
     during teardown) end the pump.
@@ -128,16 +132,31 @@ def pump_commands(
             # handshake cannot complete because its reply is being held.
             if release_event is not None:
                 release_event.set()
-            if led_decoder is not None and on_led is not None:
-                # Decoding must never break the relay; a decode fault is caught
-                # here so the live board link keeps forwarding regardless.
-                try:
-                    for command in led_decoder.feed(data):
-                        _safe_call(on_led, command)
-                except Exception as exc:  # noqa: BLE001 - observer must not break the pump
-                    log.error("[SerialTap] LED decode error: %s", exc)
+            if (
+                led_decoder is not None
+                and on_led is not None
+                and not _observe_led_commands(led_decoder, on_led, data)
+            ):
+                led_decoder = None
         else:
             sleep_fn(_IDLE_SLEEP_SECONDS)
+
+
+def _observe_led_commands(decoder: LedCommandDecoder, on_led: LedCallback, data: bytes) -> bool:
+    """Pass each LED command decoded from ``data`` to ``on_led``.
+
+    Returns False when the decoder failed, so the caller stops feeding it.
+    """
+    try:
+        commands = decoder.feed(data)
+    except Exception:
+        # Boundary: a decoder defect must not stop the live board link, which
+        # has already forwarded this chunk.
+        log.exception("[SerialTap] LED decoding failed; LED observation stopped")
+        return False
+    for command in commands:
+        _safe_call(on_led, command)
+    return True
 
 
 def _wait_for_release(
@@ -246,8 +265,9 @@ def _safe_call(fn: Callable, *args) -> None:
     """
     try:
         fn(*args)
-    except Exception as exc:  # noqa: BLE001 - a callback must never break the relay
-        log.error("[SerialTap] relay callback error: %s", exc)
+    except Exception:
+        # Boundary: an application callback must not end the relay thread.
+        log.exception("[SerialTap] Relay callback %s failed", getattr(fn, "__name__", fn))
 
 
 def _default_run_cmd(cmd: list[str]) -> None:
@@ -260,8 +280,6 @@ def _default_run_cmd(cmd: list[str]) -> None:
     leaving ``/dev/ttyS0.real`` absent. Injected so tests assert the sequence
     without touching /dev.
     """
-    import subprocess  # nosec B404 - fixed device-node maintenance commands only
-
     from universalchess.paths import CENTAUR_SERIAL_ADMIN
 
     subprocess.run(  # noqa: S603  # nosec B603 B607
@@ -420,8 +438,14 @@ class SerialTap:
         if self._serial is not None:
             try:
                 self._serial.close()
-            except Exception:  # noqa: BLE001,S110 - best-effort close on teardown  # nosec B110
-                pass
+            except OSError as exc:
+                # pyserial's SerialException is an OSError; a handle teardown
+                # already closed is routine.
+                log.debug("[SerialTap] serial close during restore failed: %s", exc)
+            except Exception:
+                # Boundary: a secondary step before the node move-back, which
+                # must still run or the board is stranded until reboot.
+                log.exception("[SerialTap] Closing the serial handle failed")
             self._serial = None
 
         for fd_attr in ("_master_fd", "_slave_fd"):
@@ -457,13 +481,14 @@ class SerialTap:
         """Run a device-node command during restore, logging any failure.
 
         Restore must be best-effort but complete: one failed step must not abort
-        the others, so a raising ``run_cmd`` is caught here rather than
-        propagating out of :meth:`restore`.
+        the others, so a step the helper refuses (``CalledProcessError``) or
+        cannot start (``OSError``) is logged and the next step runs. Anything
+        else is a defect and propagates.
         """
         try:
             self._run_cmd(cmd)
-        except Exception as exc:  # noqa: BLE001 - restore must attempt every step
-            log.error("[SerialTap] restore step failed (%s): %s", cmd, exc)
+        except (OSError, subprocess.SubprocessError):
+            log.exception("[SerialTap] Restore step %s failed", cmd)
 
 
 class ThreadedSerialTap:

@@ -3045,6 +3045,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ten seconds, so a silent gateway cannot deadlock the link). Direct mode is
   unchanged.
 
+- **The Original Centaur serial tap logged its failures without their
+  cause**: a failing LED decoder, a raising piece or exit callback, and a
+  restore step the root helper refused were each one error line with no
+  traceback, and a failure closing the serial handle left no record.
+  - Each is logged with its traceback now. A handle that is already closed
+    is a debug line, and the node move-back still runs after any close
+    failure.
+  - A failing LED decoder was fed every later command and logged once per
+    command, at Centaur's poll rate. It is logged once, and LED observation
+    stops for the session; forwarding is unaffected.
+  - A restore step failing for any reason other than a refused or missing
+    helper raises.
+
 - **Original Centaur crashed with any engine other than Stockfish**: Centaur
   always sends Stockfish ``setoption`` lines (Hash, MultiPV, Skill Level) and
   was written against Stockfish's stdout. Other engines print a banner or reject

@@ -9,7 +9,9 @@ injected, and the threaded case uses a real PTY so forwarding is exercised
 end-to-end without hardware or root.
 """
 
+import logging
 import os
+import subprocess
 import threading
 import time
 
@@ -210,7 +212,7 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
     def flaky_run(cmd: list[str]) -> None:
         calls.append(cmd)
         if cmd[:2] == ["rm", "-f"]:
-            raise RuntimeError("rm failed")
+            raise subprocess.CalledProcessError(1, cmd)
 
     tap = SerialTap(
         run_cmd=flaky_run,
@@ -227,6 +229,113 @@ def test_restore_moves_real_back_even_if_symlink_removal_raises():
     tap.restore()  # must not raise
 
     assert ["mv", "/dev/ttyS0.real", "/dev/ttyS0"] in calls
+
+
+class _RelayDefectError(Exception):
+    """A failure the relay does not expect, standing in for a defect."""
+
+
+def _swapped_tap(serial: "FakeSerial", run_cmd) -> SerialTap:
+    """A tap in the swapped state (``.real`` present, ``/dev/ttyS0`` a symlink)."""
+    tap = SerialTap(
+        run_cmd=run_cmd,
+        openpty_fn=lambda: (9001, 9002),
+        ttyname_fn=lambda _fd: "/dev/pts/7",
+        configure_pty_fn=lambda _m, _s: None,
+        serial_open_fn=lambda _dev, _baud: serial,
+        exists_fn=lambda _path: True,
+        islink_fn=lambda _path: True,
+    )
+    tap.setup()
+    return tap
+
+
+def _error_records(caplog) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def test_a_refused_restore_step_is_logged_with_its_cause(caplog):
+    """A helper that refuses a restore step is an error carrying the failure.
+
+    Why: the failure was one ``log.error`` line; a stranded port is the state
+    the operator most needs to diagnose.
+
+    How a regression manifests: no error record, or one without ``exc_info``.
+    """
+    refusal = subprocess.CalledProcessError(1, ["mv"])
+
+    def refuse_mv(cmd: list[str]) -> None:
+        if cmd[0] == "mv" and cmd[1].endswith(".real"):
+            raise refusal
+
+    tap = _swapped_tap(FakeSerial(), refuse_mv)
+
+    tap.restore()
+
+    errors = _error_records(caplog)
+    assert len(errors) == 1
+    assert errors[0].exc_info[1] is refusal
+
+
+def test_a_defect_in_a_restore_step_raises():
+    """A restore step failing for a reason the runner never gives is a defect.
+
+    Why: every exception from the runner was caught and logged as a refused
+    step, hiding a defect in the restore itself.
+
+    How a regression manifests: ``restore`` returns normally.
+    """
+
+    def defective(cmd: list[str]) -> None:
+        if cmd[0] == "rm":
+            raise _RelayDefectError
+
+    tap = _swapped_tap(FakeSerial(), defective)
+
+    with pytest.raises(_RelayDefectError):
+        tap.restore()
+
+
+class _ClosingSerial(FakeSerial):
+    """A serial handle whose ``close`` raises ``error``."""
+
+    def __init__(self, error: BaseException) -> None:
+        super().__init__()
+        self._close_error = error
+
+    def close(self) -> None:
+        raise self._close_error
+
+
+@pytest.mark.parametrize(
+    ("close_error", "expected_error_records"),
+    [
+        pytest.param(OSError("already closed"), 0, id="os-error"),
+        pytest.param(_RelayDefectError("defect"), 1, id="defect"),
+    ],
+)
+def test_a_failed_serial_close_still_moves_the_real_node_back(
+    caplog, close_error, expected_error_records
+):
+    """The node move-back runs whatever closing the serial handle raised.
+
+    Why: the close was ``except Exception: pass``, so a defect in it left no
+    record; an ``OSError`` there is a handle already closed by teardown.
+
+    How a regression manifests: the ``mv`` back is missing, an ``OSError``
+    produces an error record, or a defect produces none (or one without its
+    traceback).
+    """
+    calls: list[list[str]] = []
+    tap = _swapped_tap(_ClosingSerial(close_error), calls.append)
+    calls.clear()
+
+    tap.restore()
+
+    assert ["mv", "/dev/ttyS0.real", "/dev/ttyS0"] in calls
+    errors = _error_records(caplog)
+    assert len(errors) == expected_error_records
+    assert all(r.exc_info[1] is close_error for r in errors)
 
 
 # ---------------------------------------------------------------------------
@@ -408,6 +517,87 @@ def test_pump_commands_forwards_verbatim_and_surfaces_led_commands():
 
     assert bytes(written) == led_frame  # forwarded unchanged
     assert leds == [LedCommand(off=False, intensity=7, speed=3, repeat=0, squares=[0x38])]
+
+
+class _DefectiveLedDecoder:
+    """An LED decoder whose ``feed`` raises ``error``, counting its calls."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+        self.feeds = 0
+
+    def feed(self, _data: bytes):
+        self.feeds += 1
+        raise self.error
+
+
+COMMAND_CHUNKS = [b"abc", b"de", b"fgh"]
+
+
+def test_an_led_decode_defect_is_logged_once_and_stops_led_observation(caplog):
+    """A decoder defect is one traceback, LED observation stops, forwarding goes on.
+
+    Why: the decoder was fed every later chunk after a defect, and each failure
+    was a one-line error -- at Centaur's poll rate, a line per poll for the
+    rest of the session -- while its state after the defect was unknown.
+
+    How a regression manifests: forwarded bytes differ from the input, the
+    decoder is fed more than once, there is more than one error record, or the
+    record lacks the defect's traceback.
+    """
+    decoder = _DefectiveLedDecoder(_RelayDefectError("decode"))
+    read_fn, should_stop = _draining_reader(COMMAND_CHUNKS)
+    written = bytearray()
+
+    pump_commands(
+        read_fn,
+        written.extend,
+        should_stop,
+        sleep_fn=lambda _s: None,
+        led_decoder=decoder,
+        on_led=lambda _command: None,
+    )
+
+    assert bytes(written) == b"".join(COMMAND_CHUNKS)
+    assert decoder.feeds == 1
+    errors = _error_records(caplog)
+    assert len(errors) == 1
+    assert errors[0].exc_info[1] is decoder.error
+
+
+def test_a_defect_in_an_event_callback_is_logged_with_its_traceback(caplog):
+    """A raising ``on_event`` is logged with its traceback and the pump goes on.
+
+    Why: the relay's callback boundary logged one line without the traceback.
+
+    How a regression manifests: forwarding stops, the exit does not fire, or
+    the error record lacks ``exc_info``.
+    """
+    defect = _RelayDefectError("callback")
+
+    def on_event(_event):
+        raise defect
+
+    read_fn, should_stop = _draining_reader([BACK_DOWN_FRAME])
+    written = bytearray()
+    exits: list[bool] = []
+
+    pump_events(
+        read_fn,
+        written.extend,
+        should_stop,
+        decoder=EventDecoder(),
+        detector=HoldToExitDetector(button="BACK", hold_seconds=0.0),
+        on_event=on_event,
+        on_exit=lambda: exits.append(True),
+        sleep_fn=lambda _s: None,
+    )
+
+    assert bytes(written) == BACK_DOWN_FRAME
+    assert exits == [True]
+    errors = _error_records(caplog)
+    assert len(errors) == 1
+    assert errors[0].exc_info[1] is defect
 
 
 def test_pump_events_forwards_verbatim_and_decodes_and_exits():
