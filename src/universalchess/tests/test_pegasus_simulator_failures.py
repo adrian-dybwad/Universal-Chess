@@ -118,7 +118,9 @@ def test_a_defect_handling_a_ble_write_is_logged_with_its_traceback(simulator, c
         def __int__(self):
             raise error
 
-    characteristic = simulator.NordicRXCharacteristic(None, 1, SimpleNamespace(path="/service0"))
+    characteristic = simulator.NordicRXCharacteristic(
+        None, 1, SimpleNamespace(path="/service0"), simulator.DEFAULT_SERIAL_NUMBER
+    )
 
     characteristic.WriteValue([_UndecodableByte()], {})
 

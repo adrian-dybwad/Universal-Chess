@@ -1,4 +1,4 @@
-"""How the Chessnut simulator handles failing Bluetooth calls and defects.
+"""How the Chessnut simulator handles failing Bluetooth calls and defects, and replays moves.
 
 The simulator is a standalone developer tool that serves the Chessnut Air's
 BLE services like a real board. BlueZ refusing an adapter setting or the agent
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import chess
 import pytest
 
 from universalchess.tests.bluez_fakes import (
@@ -30,6 +31,10 @@ SIMULATOR_PATH = Path(__file__).resolve().parents[1] / "simulators" / "chessnut.
 # The adapter settings are set in one block, as is the agent registration, so a
 # refusing BlueZ stops each block at its first call.
 REFUSED_SETUP_BLOCKS = 2
+REPLAYED_MOVES = ("e2e4", "e7e5")
+# Header bytes before the 32 position bytes of a FEN notification.
+FEN_HEADER_BYTES = 2
+FEN_POSITION_BYTES = 32
 
 
 @pytest.fixture
@@ -135,3 +140,42 @@ def test_a_defect_in_the_main_loop_is_raised(run_main, mainloop):
 
     with pytest.raises(SimulatorDefectError):
         run_main()
+
+
+def _replayed_positions(sent: list) -> list[bytes]:
+    """The position bytes of each FEN notification in ``sent``."""
+    return [bytes(n[FEN_HEADER_BYTES : FEN_HEADER_BYTES + FEN_POSITION_BYTES]) for n in sent]
+
+
+def test_moves_given_on_the_command_line_are_replayed_once_per_connection(simulator, monkeypatch):
+    """``--moves`` replays the start and each move once per connection.
+
+    Why: the replay state (the moves, the delay and whether this connection has
+    replayed) is shared by ``main`` and the FEN characteristic; this pins what
+    an app sees when it starts a game, and that a reconnect replays again. How
+    a regression manifests: the positions sent differ, a second trigger in one
+    connection replays again, or a reconnect does not.
+    """
+    monkeypatch.setattr(
+        sys, "argv", ["chessnut.py", "--moves", " ".join(REPLAYED_MOVES), "--playback-delay", "0"]
+    )
+    simulator.main()
+    fen = simulator.FENCharacteristic.fen_instance
+    sent: list = []
+    monkeypatch.setattr(fen, "send_notification", sent.append)
+    board = chess.Board()
+    expected = [simulator.fen_to_chessnut_bytes(board.fen())]
+    for uci in REPLAYED_MOVES:
+        board.push_uci(uci)
+        expected.append(simulator.fen_to_chessnut_bytes(board.fen()))
+
+    fen.StartNotify()
+    fen.trigger_move_replay()
+    fen.trigger_move_replay()
+    assert _replayed_positions(sent) == expected
+
+    sent.clear()
+    fen.StopNotify()
+    fen.StartNotify()
+    fen.trigger_move_replay()
+    assert _replayed_positions(sent) == expected

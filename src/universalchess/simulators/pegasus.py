@@ -35,6 +35,7 @@ import signal
 import subprocess  # nosec B404 - fixed sudo btmgmt argv lists only
 import sys
 import time
+from typing import NoReturn
 
 import dbus
 import dbus.mainloop.glib
@@ -89,10 +90,7 @@ DGT_MSG_UNKNOWN_163 = 0xA3  # 163
 DGT_MSG_LOCK_STATE = 0xA4  # 164 - Lock state
 DGT_MSG_DEVKEY_STATE = 0xA5  # 165 - Developer key state
 
-# Global state
-mainloop = None
-device_name = "DGT_PEGASUS"
-serial_number = "P00000000X"  # Default serial, can be overridden
+DEFAULT_SERIAL_NUMBER = "P00000000X"
 
 
 logger = logging.getLogger(__name__)
@@ -397,10 +395,11 @@ class NordicRXCharacteristic(Characteristic):
     and sends responses via the TX characteristic.
     """
 
-    def __init__(self, bus, index, service):
+    def __init__(self, bus, index, service, serial_number: str):
         Characteristic.__init__(
             self, bus, index, NORDIC_RX_UUID, ["write", "write-without-response"], service
         )
+        self._serial_number = serial_number
         logger.info(f"Nordic RX Characteristic created: {NORDIC_RX_UUID}")
 
     def WriteValue(self, value, _options):
@@ -567,7 +566,7 @@ class NordicRXCharacteristic(Characteristic):
         if cmd == DGT_SEND_TRADEMARK or cmd == ord("G"):
             logger.info("  -> Trademark request")
             # Match real board format exactly
-            tm = f"Digital Game Technology\r\nCopyright (c) 2021 DGT\r\nsoftware version: 1.00, build: 210722\r\nhardware version: 1.00, serial no: {serial_number}".encode()
+            tm = f"Digital Game Technology\r\nCopyright (c) 2021 DGT\r\nsoftware version: 1.00, build: 210722\r\nhardware version: 1.00, serial no: {self._serial_number}".encode()
             self._send_response(DGT_MSG_TRADEMARK, tm)
             return
 
@@ -583,7 +582,7 @@ class NordicRXCharacteristic(Characteristic):
         if cmd == DGT_SEND_SERIALNR or cmd == ord("U"):
             logger.info("  -> Long serial number request")
             # Return the configured serial number
-            serial = [ord(c) for c in serial_number]
+            serial = [ord(c) for c in self._serial_number]
             self._send_response(DGT_MSG_LONG_SERIALNR, serial)
             return
 
@@ -652,23 +651,15 @@ class NordicRXCharacteristic(Characteristic):
 class NordicUARTService(Service):
     """Nordic UART Service - the main service used by Pegasus."""
 
-    def __init__(self, bus, index):
+    def __init__(self, bus, index, serial_number: str):
         Service.__init__(self, bus, index, NORDIC_SERVICE_UUID, True)
 
         # Add TX characteristic (notify FROM device)
         self.add_characteristic(NordicTXCharacteristic(bus, 0, self))
         # Add RX characteristic (write TO device)
-        self.add_characteristic(NordicRXCharacteristic(bus, 1, self))
+        self.add_characteristic(NordicRXCharacteristic(bus, 1, self, serial_number))
 
         logger.info(f"Nordic UART Service created: {NORDIC_SERVICE_UUID}")
-
-
-def signal_handler(signum, _frame):
-    global mainloop
-    logger.info(f"Received signal {signum}, exiting...")
-    if mainloop:
-        mainloop.quit()
-    sys.exit(0)
 
 
 def main():
@@ -677,14 +668,12 @@ def main():
         format="%(asctime)s [%(levelname)s] %(message)s",
         datefmt="%H:%M:%S",
     )
-    global mainloop, device_name, serial_number
-
     parser = argparse.ArgumentParser(description="Pegasus Simulator - DGT Pegasus BLE emulator")
     parser.add_argument(
         "--name", default=None, help="Bluetooth device name (default: DGT_PEGASUS_<serial>)"
     )
     parser.add_argument(
-        "--serial", default="P00000000X", help="Serial number (default: P00000000X)"
+        "--serial", default=DEFAULT_SERIAL_NUMBER, help="Serial number (default: P00000000X)"
     )
     args = parser.parse_args()
 
@@ -697,6 +686,14 @@ def main():
     logger.info(f"Device name: {device_name}")
     logger.info(f"Service UUID: {NORDIC_SERVICE_UUID}")
     logger.info("=" * 60)
+
+    mainloop = None
+
+    def signal_handler(signum: int, _frame: object) -> NoReturn:
+        logger.info(f"Received signal {signum}, exiting...")
+        if mainloop:
+            mainloop.quit()
+        sys.exit(0)
 
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
@@ -787,7 +784,7 @@ def main():
 
     # Create and register GATT application
     app = Application(bus)
-    app.add_service(NordicUARTService(bus, 0))
+    app.add_service(NordicUARTService(bus, 0, serial_number))
 
     gatt_manager = dbus.Interface(bus.get_object(BLUEZ_SERVICE_NAME, adapter), GATT_MANAGER_IFACE)
 

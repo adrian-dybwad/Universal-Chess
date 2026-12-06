@@ -31,6 +31,7 @@ import subprocess  # nosec B404 - fixed sudo btmgmt/service/killall argv lists o
 import sys
 import threading
 import time
+from typing import NoReturn
 
 import dbus
 import dbus.mainloop.glib
@@ -92,10 +93,6 @@ MILLENNIUM_NOTIFY1_UUID = "49535343-aca3-481c-91ec-d85e28a60318"  # WRITE/NOTIFY
 MILLENNIUM_TX_UUID = "49535343-1e4d-4bd9-ba61-23c647249616"  # READ/WRITE/WRITE_NO_RESP/NOTIFY
 MILLENNIUM_RX_UUID = "49535343-8841-43f4-a8d4-ecbe34729bb3"  # WRITE/WRITE_NO_RESP
 MILLENNIUM_NOTIFY2_UUID = "49535343-026e-3a9b-954c-97daef17e26e"  # WRITE/NOTIFY
-
-# Global state
-mainloop = None
-device_name = "MILLENNIUM CHESS"
 
 
 logger = logging.getLogger(__name__)
@@ -912,22 +909,12 @@ class MillenniumService(Service):
         logger.info(f"Millennium Service created: {MILLENNIUM_SERVICE_UUID}")
 
 
-def signal_handler(signum, _frame):
-    global mainloop
-    logger.info(f"Received signal {signum}, exiting...")
-    if mainloop:
-        mainloop.quit()
-    sys.exit(0)
-
-
 def main():
     logging.basicConfig(
         level=logging.DEBUG,
         format="%(asctime)s [%(levelname)s] %(message)s",
         datefmt="%H:%M:%S",
     )
-    global mainloop, device_name
-
     parser = argparse.ArgumentParser(
         description="Millennium Simulator - ChessLink emulator (BLE + RFCOMM)"
     )
@@ -958,6 +945,14 @@ def main():
     if not args.no_ble:
         logger.info(f"Advertise service UUID: {args.advertise_uuid}")
     logger.info("=" * 60)
+
+    mainloop = None
+
+    def signal_handler(signum: int, _frame: object) -> NoReturn:
+        logger.info(f"Received signal {signum}, exiting...")
+        if mainloop:
+            mainloop.quit()
+        sys.exit(0)
 
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)

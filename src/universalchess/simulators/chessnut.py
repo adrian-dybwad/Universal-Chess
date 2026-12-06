@@ -35,6 +35,7 @@ import logging
 import signal
 import sys
 import time
+from dataclasses import dataclass, field
 
 import dbus
 import dbus.mainloop.glib
@@ -97,12 +98,94 @@ CMD_SOUND = 0x31  # Sound/beep control
 RESP_FEN_DATA = 0x01
 RESP_BATTERY = 0x2A
 
-# Global state
-mainloop = None
-device_name = "Chessnut Air"
-move_history = []  # List of chess.Move objects to replay on connect
-playback_delay = 0.05  # Delay between position updates during playback (seconds)
-moves_replayed = False  # Track if we've already replayed the move history
+DEFAULT_DEVICE_NAME = "Chessnut Air"
+DEFAULT_PLAYBACK_DELAY_SECONDS = 0.05
+
+
+# Piece encoding: FEN char -> Chessnut code
+FEN_TO_CHESSNUT_PIECE = {
+    "q": 1,
+    "k": 2,
+    "b": 3,
+    "p": 4,
+    "n": 5,
+    "R": 6,
+    "P": 7,
+    "r": 8,
+    "B": 9,
+    "N": 10,
+    "Q": 11,
+    "K": 12,
+}
+
+
+def fen_to_chessnut_bytes(fen: str) -> bytes:
+    """Convert FEN position string to Chessnut 32-byte format.
+
+    Args:
+        fen: FEN position string (may include full FEN with move info)
+
+    Returns:
+        32-byte array representing the position
+
+    """
+    # Extract just the piece placement part (before first space)
+    piece_placement = fen.split(maxsplit=1)[0] if " " in fen else fen
+
+    # Parse FEN into 8x8 board array
+    # board_array[rank][file] where rank 0 = rank 8, file 0 = file a
+    board_array = [[0] * 8 for _ in range(8)]
+
+    ranks = piece_placement.split("/")
+    for rank_idx, rank_str in enumerate(ranks):
+        if rank_idx >= 8:
+            break
+        file_idx = 0
+        for char in rank_str:
+            if file_idx >= 8:
+                break
+            if char.isdigit():
+                file_idx += int(char)
+            elif char in FEN_TO_CHESSNUT_PIECE:
+                board_array[rank_idx][file_idx] = FEN_TO_CHESSNUT_PIECE[char]
+                file_idx += 1
+            else:
+                file_idx += 1
+
+    # Convert to 32-byte Chessnut format
+    # Square order: h8 -> g8 -> f8 -> ... -> a8 -> h7 -> ... -> a1
+    # Each byte: lower nibble = first square, higher nibble = second
+    result = bytearray(32)
+
+    square_idx = 0
+    for rank in range(8):  # rank 8 (idx 0) to rank 1 (idx 7)
+        for file in range(7, -1, -1):  # file h (idx 7) to file a (idx 0)
+            piece_code = board_array[rank][file]
+            byte_idx = square_idx // 2
+
+            if square_idx % 2 == 0:
+                # First square in byte -> lower nibble
+                result[byte_idx] = (result[byte_idx] & 0xF0) | (piece_code & 0x0F)
+            else:
+                # Second square in byte -> higher nibble
+                result[byte_idx] = (result[byte_idx] & 0x0F) | ((piece_code & 0x0F) << 4)
+
+            square_idx += 1
+
+    return bytes(result)
+
+
+@dataclass
+class MoveReplay:
+    """The moves to replay when an app starts a game, and whether this connection has.
+
+    Built by ``main`` from ``--moves`` and ``--playback-delay`` and handed to the
+    FEN characteristic, which replays once per connection.
+    """
+
+    moves: list = field(default_factory=list)
+    delay_seconds: float = DEFAULT_PLAYBACK_DELAY_SECONDS
+    replayed: bool = False
 
 
 logger = logging.getLogger(__name__)
@@ -261,29 +344,14 @@ class FENCharacteristic(Characteristic):
         so the app SDK can build correct game state (turn, castling, en passant).
     """
 
-    # Piece encoding: FEN char -> Chessnut code
-    FEN_TO_PIECE = {
-        "q": 1,
-        "k": 2,
-        "b": 3,
-        "p": 4,
-        "n": 5,
-        "R": 6,
-        "P": 7,
-        "r": 8,
-        "B": 9,
-        "N": 10,
-        "Q": 11,
-        "K": 12,
-    }
-
     # Class variable to hold instance for cross-characteristic access
     fen_instance = None
 
-    def __init__(self, bus, index, service):
+    def __init__(self, bus, index, service, replay: MoveReplay):
         # Notify only - matches real Chessnut Air
         Characteristic.__init__(self, bus, index, CHESSNUT_FEN_RX_UUID, ["notify"], service)
         FENCharacteristic.fen_instance = self
+        self._replay = replay
         self._reporting_enabled = False
         self._start_time = time.time()
 
@@ -294,11 +362,10 @@ class FENCharacteristic(Characteristic):
 
     @dbus.service.method(GATT_CHRC_IFACE)
     def StopNotify(self):
-        global moves_replayed
         logger.info("FEN notifications disabled")
         self.notifying = False
         self._reporting_enabled = False
-        moves_replayed = False  # Reset so moves can be replayed on next connection
+        self._replay.replayed = False  # Reset so moves can be replayed on next connection
 
     def enable_reporting(self):
         """Enable reporting and send current position.
@@ -320,13 +387,11 @@ class FENCharacteristic(Characteristic):
         This is called when we receive the first LED command, which indicates
         the app has finished setup and is ready to display the board.
         """
-        global move_history, moves_replayed
-
-        if moves_replayed:
+        if self._replay.replayed:
             return  # Already replayed
 
-        if move_history and chess:
-            moves_replayed = True
+        if self._replay.moves and chess:
+            self._replay.replayed = True
             self._replay_move_history()
 
     def _replay_move_history(self):
@@ -341,12 +406,11 @@ class FENCharacteristic(Characteristic):
         By replaying the move history from the starting position, the app SDK
         observes each position change and builds the correct game state.
         """
-        global move_history, playback_delay
-
         if not self.notifying:
             logger.error("Cannot replay - notifications not enabled")
             return
 
+        move_history = self._replay.moves
         logger.info(f"Replaying {len(move_history)} moves to sync app state")
 
         # Create replay board starting from standard position
@@ -356,7 +420,7 @@ class FENCharacteristic(Characteristic):
         starting_fen = replay_board.fen()
         logger.info("  Playback: starting position")
         self._send_fen_direct(starting_fen)
-        time.sleep(playback_delay)
+        time.sleep(self._replay.delay_seconds)
 
         # Replay each move, sending the resulting position
         for i, move in enumerate(move_history):
@@ -367,7 +431,7 @@ class FENCharacteristic(Characteristic):
                 f"  Playback: move {i + 1}/{len(move_history)} {move.uci()} -> next: {turn}"
             )
             self._send_fen_direct(fen)
-            time.sleep(playback_delay)
+            time.sleep(self._replay.delay_seconds)
 
         logger.info("Move history replay complete - app should have correct game state")
         logger.info(f"  Final FEN: {replay_board.fen()}")
@@ -394,7 +458,7 @@ class FENCharacteristic(Characteristic):
         if not self.notifying:
             return
 
-        position_bytes = self._fen_to_chessnut_bytes(fen)
+        position_bytes = fen_to_chessnut_bytes(fen)
 
         uptime = int(time.time() - self._start_time) & 0xFFFF
         uptime_lo = uptime & 0xFF
@@ -411,65 +475,10 @@ class FENCharacteristic(Characteristic):
 
         self.send_notification(notification)
 
-    def _fen_to_chessnut_bytes(self, fen):
-        """Convert FEN position string to Chessnut 32-byte format.
-
-        Args:
-            fen: FEN position string (may include full FEN with move info)
-
-        Returns:
-            32-byte array representing the position
-
-        """
-        # Extract just the piece placement part (before first space)
-        piece_placement = fen.split()[0] if " " in fen else fen
-
-        # Parse FEN into 8x8 board array
-        # board_array[rank][file] where rank 0 = rank 8, file 0 = file a
-        board_array = [[0] * 8 for _ in range(8)]
-
-        ranks = piece_placement.split("/")
-        for rank_idx, rank_str in enumerate(ranks):
-            if rank_idx >= 8:
-                break
-            file_idx = 0
-            for char in rank_str:
-                if file_idx >= 8:
-                    break
-                if char.isdigit():
-                    file_idx += int(char)
-                elif char in self.FEN_TO_PIECE:
-                    board_array[rank_idx][file_idx] = self.FEN_TO_PIECE[char]
-                    file_idx += 1
-                else:
-                    file_idx += 1
-
-        # Convert to 32-byte Chessnut format
-        # Square order: h8 -> g8 -> f8 -> ... -> a8 -> h7 -> ... -> a1
-        # Each byte: lower nibble = first square, higher nibble = second
-        result = bytearray(32)
-
-        square_idx = 0
-        for rank in range(8):  # rank 8 (idx 0) to rank 1 (idx 7)
-            for file in range(7, -1, -1):  # file h (idx 7) to file a (idx 0)
-                piece_code = board_array[rank][file]
-                byte_idx = square_idx // 2
-
-                if square_idx % 2 == 0:
-                    # First square in byte -> lower nibble
-                    result[byte_idx] = (result[byte_idx] & 0xF0) | (piece_code & 0x0F)
-                else:
-                    # Second square in byte -> higher nibble
-                    result[byte_idx] = (result[byte_idx] & 0x0F) | ((piece_code & 0x0F) << 4)
-
-                square_idx += 1
-
-        return bytes(result)
-
     def send_fen_notification(self):
         """Send FEN notification with current board state.
 
-        If move_history is set, sends the final position after all moves.
+        If replay moves are set, sends the final position after all moves.
         Otherwise sends the starting position.
 
         Real Chessnut Air sends 38 bytes:
@@ -477,16 +486,14 @@ class FENCharacteristic(Characteristic):
         - Bytes 2-33: Position data (32 bytes)
         - Bytes 34-37: Uptime + reserved
         """
-        global move_history
-
         if not self.notifying:
             logger.error("Cannot send FEN - notifications not enabled")
             return
 
         # Determine current position
-        if move_history and chess:
+        if self._replay.moves and chess:
             board = chess.Board()
-            for move in move_history:
+            for move in self._replay.moves:
                 board.push(move)
             fen = board.fen()
             piece_placement = fen.split()[0]
@@ -495,7 +502,7 @@ class FENCharacteristic(Characteristic):
             piece_placement = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
 
         # Build position bytes
-        position_bytes = self._fen_to_chessnut_bytes(fen)
+        position_bytes = fen_to_chessnut_bytes(fen)
 
         # Build 38-byte notification
         uptime = int(time.time() - self._start_time) & 0xFFFF
@@ -519,7 +526,7 @@ class FENCharacteristic(Characteristic):
             32 bytes representing starting chess position
 
         """
-        return self._fen_to_chessnut_bytes("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR")
+        return fen_to_chessnut_bytes("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR")
 
 
 class OperationTXCharacteristic(Characteristic):
@@ -655,11 +662,11 @@ class ChessnutFENService(Service):
     - FEN RX (1b7e8262): Notify - FEN/board state
     """
 
-    def __init__(self, bus, index):
+    def __init__(self, bus, index, replay: MoveReplay):
         Service.__init__(self, bus, index, CHESSNUT_FEN_SERVICE_UUID, True)
 
         # Add FEN characteristic (notify)
-        self.fen_char = FENCharacteristic(bus, 0, self)
+        self.fen_char = FENCharacteristic(bus, 0, self, replay)
         self.add_characteristic(self.fen_char)
 
 
@@ -932,8 +939,6 @@ def main():
         format="%(asctime)s.%(msecs)03d [%(levelname)s] %(message)s",
         datefmt="%H:%M:%S",
     )
-    global mainloop, device_name, move_history, playback_delay
-
     parser = argparse.ArgumentParser(
         description="Chessnut Air BLE Simulator",
         epilog="""
@@ -960,13 +965,14 @@ Examples:
     parser.add_argument(
         "--playback-delay",
         type=float,
-        default=0.05,
+        default=DEFAULT_PLAYBACK_DELAY_SECONDS,
         help="Delay in seconds between position updates during playback (default: 0.05)",
     )
     args = parser.parse_args()
 
-    device_name = args.name or "Chessnut Air"
+    device_name = args.name or DEFAULT_DEVICE_NAME
     playback_delay = args.playback_delay
+    move_history = []
 
     # Parse move history if provided
     if args.moves:
@@ -978,7 +984,6 @@ Examples:
         # Parse moves (space or comma separated)
         move_strs = args.moves.replace(",", " ").split()
         board = chess.Board()
-        move_history = []
 
         for uci_str in move_strs:
             try:
@@ -1015,6 +1020,7 @@ Examples:
     # Set up D-Bus main loop
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
+    mainloop = GLib.MainLoop()
 
     # Find adapter
     adapter_path = find_adapter(bus)
@@ -1034,7 +1040,9 @@ Examples:
 
     # Add all 4 Chessnut services (matching real board)
     # Service 1: FEN (index 0)
-    fen_service = ChessnutFENService(bus, 0)
+    fen_service = ChessnutFENService(
+        bus, 0, MoveReplay(moves=move_history, delay_seconds=playback_delay)
+    )
     app.add_service(fen_service)
 
     # Service 2: Operation (index 1) - needs reference to FEN char
@@ -1109,7 +1117,6 @@ Examples:
     signal.signal(signal.SIGTERM, signal_handler)
 
     # Run main loop
-    mainloop = GLib.MainLoop()
     mainloop.run()
 
     logger.info("Simulator stopped")
