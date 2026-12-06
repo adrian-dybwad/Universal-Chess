@@ -2732,6 +2732,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   a warning; any other failure is logged with its traceback. Both still fall
   back to the device name so Bluetooth comes up.
 
+- **A defect while scanning for or pairing a Bluetooth keyboard was reported as
+  an ordinary BlueZ refusal**: a failure setting the discovery transport filter
+  was one warning and the scan carried on, and a failure checking whether a
+  timed-out pairing had bonded was a debug line followed by "Pairing failed".
+  BlueZ refusing either call is still handled that way; any other failure
+  raises. The board's keyboard scan and its Pair Keyboard action log it with
+  its traceback, and the web keyboard scan request fails instead of listing no
+  keyboards.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

@@ -19,6 +19,10 @@ ADAPTER_PATH = "/org/bluez/hci0"
 class DBusError(Exception):
     """dbus-python's ``DBusException``, for a refused D-Bus call."""
 
+    def get_dbus_name(self) -> str:
+        """The D-Bus error name, which these fakes take as their message."""
+        return str(self.args[0]) if self.args else ""
+
 
 class SimulatorDefectError(Exception):
     """A defect in code the simulator runs."""

@@ -19,6 +19,7 @@ The thin ``_dbus_*`` primitives are replaced with mocks so the orchestration is
 tested without a live bus.
 """
 
+import logging
 import sys
 import threading
 import unittest
@@ -32,7 +33,7 @@ from universalchess.managers.bluez_pairing import (
     BluezPairingManager,
     BluezUnavailableError,
 )
-from universalchess.tests.bluez_fakes import BlueZ, DBusError, MainLoop, dbus_modules
+from universalchess.tests.bluez_fakes import ADAPTER_PATH, BlueZ, DBusError, MainLoop, dbus_modules
 
 ADDRESS = "B8:27:EB:67:A8:0E"
 # Full 128-bit form of the Bluetooth HID service (assigned number 0x1812).
@@ -867,6 +868,76 @@ def test_an_adapter_refusing_discovery_is_reported_as_unavailable(bluez):
         BluezPairingManager().discover_keyboards(timeout=0)
 
     assert raised.value.__cause__ is refusal
+
+
+class _PairingDefectError(Exception):
+    """A defect in the pairing code, distinct from BlueZ refusing a call."""
+
+
+def test_a_refused_discovery_filter_still_scans_with_a_warning(bluez, caplog):
+    # Why: the transport filter is best-effort; BlueZ refusing it (for example
+    # while another client holds discovery) leaves the scan to run in its
+    # current mode. Manifests as the scan raising, or the refusal unlogged.
+    bluez.SetDiscoveryFilter = _refusing(DBusError("org.bluez.Error.InProgress"))
+
+    with caplog.at_level(logging.WARNING):
+        assert BluezPairingManager().discover_keyboards(timeout=0) == []
+
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+
+
+DEVICE_PATH = f"{ADAPTER_PATH}/dev_{ADDRESS.replace(':', '_')}"
+NO_REPLY = "org.freedesktop.DBus.Error.NoReply"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        pytest.param(lambda manager: manager.discover_keyboards(timeout=0), id="scan"),
+        # A keyboard bonded before is unpaired, then rediscovered before pairing.
+        pytest.param(lambda manager: manager.pair_keyboard(ADDRESS), id="rediscovery"),
+    ],
+)
+def test_a_defect_setting_the_discovery_filter_raises(bluez, run):
+    # Why: only BlueZ refusing the filter is best-effort. Both discovery paths
+    # caught every exception as a warning, so a defect here read as "filter
+    # refused" and the scan carried on. Manifests as no exception.
+    bluez.RemoveDevice = lambda _path: None
+    bluez.SetDiscoveryFilter = _refusing(_PairingDefectError("bug"))
+
+    with pytest.raises(_PairingDefectError):
+        run(BluezPairingManager())
+
+
+def test_a_timed_out_pair_whose_bond_cannot_be_read_fails(bluez):
+    # Why: after a NoReply the Paired flag decides the outcome; BlueZ refusing
+    # that read means no bond can be confirmed. Manifests as True (a keyboard
+    # reported paired with no bond) or an exception out of the pairing.
+    bluez.GetManagedObjects = lambda: {DEVICE_PATH: {}}
+    bluez.Pair = _refusing(DBusError(NO_REPLY))
+    bluez.refusal = DBusError(SERVICE_UNKNOWN)
+
+    assert BluezPairingManager().pair_keyboard(ADDRESS) is False
+
+
+def test_a_defect_checking_a_timed_out_pair_raises(bluez):
+    # Why: the Paired read already turns a refused D-Bus call into False, so
+    # anything else it raises is a defect. It was logged at debug and reported
+    # as "Pairing failed". Manifests as False returned instead of raising.
+    paired_reads = iter([False])
+
+    def read_paired(*_args, **_kwargs):
+        # The first read finds no earlier bond; the one after the timeout is the defect.
+        for paired in paired_reads:
+            return paired
+        raise _PairingDefectError
+
+    bluez.GetManagedObjects = lambda: {DEVICE_PATH: {}}
+    bluez.Pair = _refusing(DBusError(NO_REPLY))
+    bluez.Get = read_paired
+
+    with pytest.raises(_PairingDefectError):
+        BluezPairingManager().pair_keyboard(ADDRESS)
 
 
 def test_a_discovery_already_running_is_joined_not_reported(bluez):

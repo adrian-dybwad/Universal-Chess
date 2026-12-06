@@ -217,6 +217,11 @@ class BluezPairingManager:
         )
 
     def _set_discovery_filter(self) -> None:
+        """Set the "auto" discovery transport, best effort.
+
+        BlueZ refusing the filter is logged and the discovery that follows runs
+        in whatever mode BlueZ is already in; any other failure raises.
+        """
         # BlueZ rejects SetDiscoveryFilter while a discovery is in progress, and
         # any pre-existing discovery may have been left in a mode set by a prior
         # caller. Stop first so this filter actually takes effect; otherwise the
@@ -225,7 +230,10 @@ class BluezPairingManager:
         import dbus
 
         self._stop_discovery()
-        self._adapter().SetDiscoveryFilter({"Transport": dbus.String("auto")})
+        try:
+            self._adapter().SetDiscoveryFilter({"Transport": dbus.String("auto")})
+        except dbus.exceptions.DBusException as exc:
+            log.warning("[BluezPairing] SetDiscoveryFilter failed: %s", exc)
 
     def _start_discovery(self) -> None:
         import dbus
@@ -300,22 +308,14 @@ class BluezPairingManager:
             name = exc.get_dbus_name() or ""
             if name.endswith("AuthenticationFailed"):
                 return "auth_failed"
-            if name.endswith("NoReply"):
-                # BlueZ can complete the bond but fail to reply before the D-Bus
-                # timeout expires. Trust the cached Paired flag in that case so
-                # the caller still runs trust/connect and the UI reports the real
-                # outcome rather than a false "Pairing failed".
-                try:
-                    if self._is_paired(address):
-                        log.info(
-                            f"[BluezPairing] Pair {address} timed out but BlueZ reports Paired: yes"
-                        )
-                        return "ok"
-                except Exception as state_exc:  # noqa: BLE001 - fall through to failed
-                    log.debug(
-                        f"[BluezPairing] Could not verify post-timeout pair "
-                        f"state for {address}: {state_exc}"
-                    )
+            # BlueZ can complete the bond but fail to reply before the D-Bus
+            # timeout expires. Trust the cached Paired flag in that case so the
+            # caller still runs trust/connect and the UI reports the real outcome
+            # rather than a false "Pairing failed". _is_paired reads a refused
+            # D-Bus call as not paired.
+            if name.endswith("NoReply") and self._is_paired(address):
+                log.info("[BluezPairing] Pair %s timed out but BlueZ reports Paired: yes", address)
+                return "ok"
             log.info(f"[BluezPairing] Pair {address} failed: {name or exc}")
             return "failed"
 
@@ -422,10 +422,7 @@ class BluezPairingManager:
         address-only name before BlueZ resolves the friendly name). Discovery is
         always stopped on exit so the controller does not stay in inquiry mode.
         """
-        try:
-            self._set_discovery_filter()
-        except Exception as exc:  # noqa: BLE001 - filter is best-effort
-            log.warning(f"[BluezPairing] SetDiscoveryFilter failed: {exc}")
+        self._set_discovery_filter()
         self._start_discovery()
 
         emitted: dict[str, str] = {}
@@ -491,10 +488,7 @@ class BluezPairingManager:
         rediscover the device before ``Pair()`` has anything to act on.
         """
         path = self._device_path(self._adapter_path, address)
-        try:
-            self._set_discovery_filter()
-        except Exception as exc:  # noqa: BLE001 - filter is best-effort
-            log.warning(f"[BluezPairing] SetDiscoveryFilter failed: {exc}")
+        self._set_discovery_filter()
         self._start_discovery()
         try:
             deadline = time.time() + timeout
