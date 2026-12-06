@@ -19,13 +19,19 @@
 # This and any other notices must remain intact and unaltered in any
 # distribution, modification, variant, or derivative of this software.
 
+import logging
+
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from universalchess.db.uri import get_database_uri
 from universalchess.utils.timeutils import utcnow_naive
+
+log = logging.getLogger(__name__)
 
 Base = declarative_base()
 
@@ -205,13 +211,21 @@ def apply_pending_migrations(target_engine) -> None:
                 conn.commit()
 
 
+def migrate_existing_database(target_engine: Engine) -> None:
+    """Apply :func:`apply_pending_migrations` at start, warning if the database refuses.
+
+    The web process and the board app both migrate when they start, so one can
+    find the file locked by the other, and a read-only card refuses the ALTER.
+    Either is a warning and is retried on the next start; the column is then
+    missing until a migration succeeds. Anything but the database's own errors
+    is a defect and raises out of the import.
+    """
+    try:
+        apply_pending_migrations(target_engine)
+    except DBAPIError as exc:
+        log.warning("[db] Database migration did not complete; retried on the next start: %s", exc)
+
+
 engine = create_engine(get_database_uri())
 Base.metadata.create_all(bind=engine)
-
-try:
-    apply_pending_migrations(engine)
-except Exception:  # noqa: BLE001, S110  # nosec B110 - startup migration must never crash import
-    # Migration may fail if the table doesn't exist yet (first run) - that's ok;
-    # create_all() has already built the current schema and any missing legacy
-    # column is retried on the next start. Best-effort, intentionally ignored.
-    pass
+migrate_existing_database(engine)

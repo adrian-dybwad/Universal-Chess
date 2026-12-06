@@ -28,10 +28,15 @@ at 0.0 and accuracy is computed from nothing. Reintroducing (2) shifts every
 evaluation one ply, so a blunder is attributed to the move before it.
 """
 
+import logging
+
 import chess
 import chess.engine
 import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import NoInspectionAvailable
 
+from universalchess.db.models import migrate_existing_database
 from universalchess.managers.game.move_persistence import (
     persist_move_and_maybe_create_game,
     update_move_analysis,
@@ -135,6 +140,47 @@ def test_migration_adds_best_move_to_an_existing_database(tmp_path):
 
     apply_pending_migrations(engine)  # must not raise on an already-migrated DB
     assert "best_move" in [c["name"] for c in inspect(engine).get_columns("gameMove")]
+
+
+LEGACY_GAME_MOVE_DDL = "CREATE TABLE gameMove (id INTEGER PRIMARY KEY, gameid INTEGER)"
+
+
+def test_a_database_that_refuses_the_migration_is_one_warning(tmp_path, caplog):
+    """A database that refuses the ALTER is a warning at start, not a silent pass.
+
+    Why: the start-up migration was ``except Exception: pass``. Two processes
+    (web and board) migrate at start, and a locked or read-only file refuses
+    the ALTER; nothing said a column was still missing, and a defect was
+    swallowed the same way.
+
+    How a regression manifests: the call raises, or there is not exactly one
+    warning (and no error).
+    """
+    db_path = tmp_path / "legacy.db"
+    writable = create_engine(f"sqlite:///{db_path}")
+    with writable.connect() as conn:
+        conn.execute(text(LEGACY_GAME_MOVE_DDL))
+        conn.commit()
+    writable.dispose()
+    read_only = create_engine(f"sqlite:///file:{db_path}?mode=ro&uri=true")
+
+    migrate_existing_database(read_only)
+
+    records = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in records] == [logging.WARNING]
+    assert records[0].exc_info is None
+
+
+def test_a_defect_in_the_start_up_migration_raises():
+    """A defect in the migration is not swallowed with the database's refusals.
+
+    Why: see the read-only test; only the database's own errors are expected.
+
+    How a regression manifests: ``migrate_existing_database`` returns for an
+    argument that is not an engine at all.
+    """
+    with pytest.raises(NoInspectionAvailable):
+        migrate_existing_database(object())
 
 
 # ---------------------------------------------------------------------------

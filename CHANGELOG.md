@@ -4161,6 +4161,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   or corrupt config file, so nothing is caught around it now and a defect
   raises.
 
+- **A database migration that failed at start was discarded with a false
+  explanation**: loading the database models creates any missing table and
+  then adds the columns older databases lack, and any failure in that second
+  step was discarded under a comment saying the table might not exist yet,
+  which cannot happen once the tables are created. A database that refuses
+  the change -- locked by the other process migrating at the same moment, or
+  read-only -- is now a warning naming the error, and the migration is retried
+  on the next start; until then the added columns are missing. Any other
+  failure is a defect and raises while the models load, which the game
+  manager logs with its traceback before running games unsaved.
+
 - **A defect in a Lichess game read like Lichess being unreachable, and could
   end the game**: the Lichess player caught every exception around each
   Lichess call and callback, and logged one line with no traceback.
