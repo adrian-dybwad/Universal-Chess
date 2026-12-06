@@ -11,20 +11,8 @@ underneath returns.
 
 from unittest.mock import MagicMock
 
-import pytest
-
-import universalchess.epaper.splash_screen as splash_module
 from universalchess.epaper.splash_screen import SplashScreen, show_dismissible_splash
-
-
-@pytest.fixture
-def fake_splash(monkeypatch):
-    """Replace SplashScreen so orchestration tests do not load fonts/logo."""
-    fake = MagicMock(name="SplashScreen")
-    instance = fake.return_value
-    instance.wait_for_dismiss.return_value = True
-    monkeypatch.setattr(splash_module, "SplashScreen", fake)
-    return fake
+from universalchess.tests.splash_rendering import draws_like_splash
 
 
 def _make_manager():
@@ -32,6 +20,22 @@ def _make_manager():
     promise = MagicMock(name="RenderPromise")
     manager.add_widget.return_value = promise
     return manager, promise
+
+
+class _KeyPressingBinder:
+    """Records every bind, and presses a key on each splash it is given.
+
+    Stands in for the app's binder, which routes the next board key to the
+    splash, so the wait ends at once instead of after the idle timeout.
+    """
+
+    def __init__(self):
+        self.bound = []
+
+    def __call__(self, widget) -> None:
+        self.bound.append(widget)
+        if widget is not None:
+            widget.handle_key(object())
 
 
 def test_any_key_dismisses_a_dismissible_splash():
@@ -52,34 +56,34 @@ def test_any_key_dismisses_a_dismissible_splash():
     assert splash.wait_for_dismiss(timeout=0.01) is True
 
 
-def test_overlays_without_clearing_and_removes_after_dismiss(fake_splash):
+def test_overlays_without_clearing_and_removes_after_dismiss():
     """The error splash must overlay, wait for a key, then remove itself.
 
     How a regression manifests: clear_widgets wipes the menu so dismiss returns
-    to a blank panel; skipping remove_widget leaves the splash up forever.
+    to a blank panel; skipping remove_widget leaves the splash up forever; a
+    splash without the dismiss instruction no longer draws like the expected one.
     """
     manager, promise = _make_manager()
-    bound = []
+    binder = _KeyPressingBinder()
 
-    shown = show_dismissible_splash(manager, "Token needs\nchallenge:read", bind_keys=bound.append)
+    shown = show_dismissible_splash(manager, "Token needs\nchallenge:read", bind_keys=binder)
 
     assert shown is True
     manager.clear_widgets.assert_not_called()
-    fake_splash.assert_called_once_with(
-        manager.update,
+    (splash,) = manager.add_widget.call_args.args
+    assert isinstance(splash, SplashScreen)
+    assert draws_like_splash(
+        splash,
         message="Token needs\nchallenge:read",
         leave_room_for_status_bar=False,
         dismissible=True,
     )
-    manager.add_widget.assert_called_once_with(fake_splash.return_value)
     promise.result.assert_called_once()
-    fake_splash.return_value.wait_for_dismiss.assert_called_once()
-    manager.remove_widget.assert_called_once_with(fake_splash.return_value)
-    assert bound[0] is fake_splash.return_value
-    assert bound[-1] is None
+    manager.remove_widget.assert_called_once_with(splash)
+    assert binder.bound == [splash, None]
 
 
-def test_bind_keys_none_is_cleared_even_when_render_fails(fake_splash):
+def test_bind_keys_none_is_cleared_even_when_render_fails():
     """A render failure must still unbind keys so later presses reach the menu.
 
     How a regression manifests: bind_keys is called with the widget and never
@@ -87,10 +91,11 @@ def test_bind_keys_none_is_cleared_even_when_render_fails(fake_splash):
     """
     manager, _ = _make_manager()
     manager.add_widget.side_effect = RuntimeError("SPI fault")
-    bound = []
+    binder = _KeyPressingBinder()
 
-    shown = show_dismissible_splash(manager, "Start failed", bind_keys=bound.append)
+    shown = show_dismissible_splash(manager, "Start failed", bind_keys=binder)
 
     assert shown is False
-    assert bound[0] is fake_splash.return_value
-    assert bound[-1] is None
+    assert len(binder.bound) == 2
+    assert isinstance(binder.bound[0], SplashScreen)
+    assert binder.bound[-1] is None

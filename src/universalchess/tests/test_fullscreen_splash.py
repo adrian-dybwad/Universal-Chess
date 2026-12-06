@@ -15,29 +15,14 @@ passes the panel manager. These tests pin that it replaces the current widgets,
 adds exactly one splash, waits for the render to complete, and degrades safely
 when there is no manager or rendering fails.
 
-The SplashScreen widget is patched out: these tests cover orchestration (clear ->
-add -> wait), not pixel rendering, and avoid pulling font/logo assets into a unit
-test.
+The splash is the real widget; what it was built with is checked by comparing
+what it draws with a splash built from the expected options.
 """
 
 from unittest.mock import MagicMock
 
-import pytest
-
-import universalchess.epaper.splash_screen as splash_module
-from universalchess.epaper.splash_screen import show_fullscreen_splash
-
-
-@pytest.fixture
-def fake_splash(monkeypatch):
-    """Replace SplashScreen with a mock so tests assert construction, not render.
-
-    Returns the mock class; ``fake_splash.return_value`` is the instance that
-    show_fullscreen_splash must hand to ``manager.add_widget``.
-    """
-    fake = MagicMock(name="SplashScreen")
-    monkeypatch.setattr(splash_module, "SplashScreen", fake)
-    return fake
+from universalchess.epaper.splash_screen import SplashScreen, show_fullscreen_splash
+from universalchess.tests.splash_rendering import draws_like_splash
 
 
 def _make_manager():
@@ -51,7 +36,15 @@ def _make_manager():
     return manager, promise
 
 
-def test_renders_splash_replacing_existing_widgets(fake_splash):
+def _added_splash(manager):
+    """The one widget show_fullscreen_splash handed to ``manager.add_widget``."""
+    manager.add_widget.assert_called_once()
+    (widget,) = manager.add_widget.call_args.args
+    assert isinstance(widget, SplashScreen)
+    return widget
+
+
+def test_renders_splash_replacing_existing_widgets():
     """Clears the panel, adds one splash built on manager.update, waits for render.
 
     Why: this is the exact sequence the e-paper needs - any existing game/menu
@@ -59,8 +52,9 @@ def test_renders_splash_replacing_existing_widgets(fake_splash):
     and the caller relies on the wait so teardown does not race the render.
 
     How a regression manifests: if clear_widgets is dropped the assert on its call
-    fails; if the splash is built on the wrong callback or message the construction
-    assert fails; if the wait is dropped the promise.result assert fails.
+    fails; if the splash is built with the wrong message the drawing assert fails;
+    if the wait is dropped the promise.result assert fails; if the splash is built
+    on another callback, its update request never reaches manager.update.
     """
     manager, promise = _make_manager()
 
@@ -68,50 +62,47 @@ def test_renders_splash_replacing_existing_widgets(fake_splash):
 
     assert rendered is True
     manager.clear_widgets.assert_called_once_with(addStatusBar=False)
-    fake_splash.assert_called_once_with(
-        manager.update,
-        message="Shutting down",
-        leave_room_for_status_bar=False,
-        show_battery=False,
-        tagline=None,
-    )
-    manager.add_widget.assert_called_once_with(fake_splash.return_value)
+    splash = _added_splash(manager)
+    assert draws_like_splash(splash, message="Shutting down", leave_room_for_status_bar=False)
     promise.result.assert_called_once_with(timeout=10.0)
 
+    manager.update.reset_mock()
+    splash.request_update(forced=True)
+    manager.update.assert_called_once()
 
-def test_forwards_show_battery_flag_to_splash(fake_splash):
-    """show_battery=True must reach the SplashScreen constructor.
+
+def test_forwards_show_battery_flag_to_splash():
+    """show_battery=True must reach the splash.
 
     Why: the shutdown "Press [>]" prompt asks for the battery level to be drawn
     below the message; the only way that reaches the widget is through this flag,
     so a dropped/renamed kwarg would silently hide the battery on shutdown.
 
     How a regression manifests: if show_fullscreen_splash stops forwarding the
-    flag (or defaults it), the constructed kwargs no longer contain
-    show_battery=True and this assert fails.
+    flag (or defaults it), the splash draws no battery and no longer matches one
+    built with show_battery=True.
     """
     manager, _ = _make_manager()
 
     show_fullscreen_splash(manager, "Press [>]", timeout=5.0, show_battery=True)
 
-    fake_splash.assert_called_once_with(
-        manager.update,
+    assert draws_like_splash(
+        _added_splash(manager),
         message="Press [>]",
         leave_room_for_status_bar=False,
         show_battery=True,
-        tagline=None,
     )
 
 
-def test_forwards_tagline_to_splash(fake_splash):
-    """A supplied tagline must reach the SplashScreen constructor.
+def test_forwards_tagline_to_splash():
+    """A supplied tagline must reach the splash.
 
     Why: the shutdown prompt shows the slogan under "UNIVERSAL"; it only gets
     there through this kwarg, so a dropped/renamed param would silently drop the
     byline from the shutdown screen.
 
     How a regression manifests: if show_fullscreen_splash stops forwarding
-    tagline, the constructed kwargs lack tagline="..." and this assert fails.
+    tagline, the splash draws no byline and no longer matches one built with it.
     """
     manager, _ = _make_manager()
 
@@ -123,8 +114,8 @@ def test_forwards_tagline_to_splash(fake_splash):
         tagline="Look a gift horse in the mouth",
     )
 
-    fake_splash.assert_called_once_with(
-        manager.update,
+    assert draws_like_splash(
+        _added_splash(manager),
         message="Press [>]",
         leave_room_for_status_bar=False,
         show_battery=True,
@@ -132,22 +123,20 @@ def test_forwards_tagline_to_splash(fake_splash):
     )
 
 
-def test_returns_false_and_renders_nothing_without_manager(fake_splash):
+def test_returns_false_and_renders_nothing_without_manager():
     """A None manager renders nothing and returns False (no caller guard needed).
 
     Why: callers pass board.display_manager, which can be None before the panel is
     initialized or during teardown. The helper must absorb that, not raise.
 
-    How a regression manifests: removing the None guard constructs a SplashScreen
-    against None and raises - caught here by the not-called assert / no exception.
+    How a regression manifests: removing the None guard reads ``None.update`` to
+    build the splash and raises AttributeError, or reports True.
     """
     rendered = show_fullscreen_splash(None, "Press [>]")
 
     assert rendered is False
-    fake_splash.assert_not_called()
 
 
-@pytest.mark.usefixtures("fake_splash")
 def test_render_without_promise_does_not_wait():
     """When add_widget returns no promise, skip the wait but still report rendered.
 
@@ -168,7 +157,6 @@ def test_render_without_promise_does_not_wait():
     manager.add_widget.assert_called_once()
 
 
-@pytest.mark.usefixtures("fake_splash")
 def test_returns_false_on_render_error():
     """A failure during rendering is swallowed and reported as False, not raised.
 
