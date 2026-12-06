@@ -32,7 +32,7 @@
   "src/universalchess/assistants/hint.py": {"ANN001": 1, "ANN204": 1, "ARG002": 4, "BLE001": 2, "C901": 1, "D100": 1, "D401": 1, "E501": 1, "G004": 10},
   "src/universalchess/board/__init__.py": {"D104": 1},
   "src/universalchess/board/board.py": {"ANN001": 45, "ANN201": 28, "ANN202": 6, "ARG001": 3, "C901": 2, "D100": 1, "D103": 13, "D205": 1, "D301": 2, "D400": 2, "D415": 2, "E402": 4, "E501": 16, "EM101": 1, "EM102": 1, "FBT001": 2, "FBT002": 3, "G004": 32, "N802": 20, "N803": 1, "N806": 1, "PLC0415": 2, "PLR0912": 1, "PLR0915": 1, "PLR2004": 3, "PLW0602": 2, "PLW0603": 6, "RET504": 3, "TRY003": 2},
-  "src/universalchess/board/boot_report.py": {"BLE001": 4, "C901": 1, "E501": 2, "G004": 8, "PLR0912": 1, "PLR0915": 1, "PLW0603": 2, "TRY400": 1},
+  "src/universalchess/board/boot_report.py": {"E501": 1, "G004": 4, "PLW0603": 2},
   "src/universalchess/board/centaur.py": {"ANN001": 11, "ANN201": 23, "ARG001": 1, "D100": 1, "D103": 20, "N802": 14, "PLC0415": 2},
   "src/universalchess/board/display_selection.py": {"FBT001": 2, "FBT002": 2},
   "src/universalchess/board/display_settings.py": {"FBT001": 1, "FBT002": 1, "PLC0415": 4},

@@ -3148,6 +3148,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   under About beneath the telemetry, translated in all five languages, and the
   orphaned widget is gone.
 
+- **A defect in the boot-time shutdown audit was logged as a missing tool**:
+  each of the audit's four probes (`dmesg`, the journal's boot list, `last -x`,
+  and the previous boot's journal) caught every exception, so a defect in the
+  audit read as a tool that could not be run, with no traceback. A `dmesg`
+  that could not be run was also logged as an error, though an unreadable log
+  is not evidence of damage. Only a tool that is missing, refused or times out
+  is skipped now, logged as a warning for `dmesg` and at debug for the others,
+  and the remaining probes still run. Any other failure is logged with its
+  traceback and ends the audit, and the board still boots.
+
 - **The WiFi, Bluetooth and Chromecast menus could not open**: three of the
   board's menus reached their status modules through a hand-written
   `__import__("DGTCentaurMods.epaper.wifi_info", ...)`, naming the package as it

@@ -16,6 +16,7 @@ could be removed.
 Each test states the regression it guards and how it would surface.
 """
 
+import subprocess  # nosec B404 - only TimeoutExpired, for a fake run
 from unittest.mock import MagicMock
 
 import pytest
@@ -23,6 +24,7 @@ import pytest
 from universalchess.board import boot_report
 from universalchess.i18n import t
 from universalchess.menus import about_menu
+from universalchess.tests.log_records import records_carrying
 
 # A real ext4 error line, and the routine cleanup line that looks like one.
 EXT4_ERROR = "[   3.221] EXT4-fs error (device mmcblk0p2): ext4_lookup:1602: inode #12"
@@ -106,6 +108,92 @@ def test_an_unreadable_dmesg_leaves_the_verdict_clean(monkeypatch):
     boot_report.audit_previous_shutdown()
 
     assert boot_report.shutdown_was_incomplete() is False
+
+
+class _DefectError(Exception):
+    """A defect in the audit, not a tool that cannot be run."""
+
+
+def _failing_for(tool, error):
+    """Return a fake ``subprocess.run`` that raises ``error`` for ``tool``, recording every call."""
+    calls = []
+
+    def run(cmd, **_kwargs):
+        calls.append(cmd[0])
+        if cmd[0] == tool:
+            raise error
+        return MagicMock(returncode=0, stdout="")
+
+    run.calls = calls
+    return run
+
+
+PROBE_TOOLS = ["dmesg", "journalctl", "journalctl", "last"]
+
+UNRUNNABLE = [
+    pytest.param(FileNotFoundError(2, "No such file or directory"), id="missing"),
+    pytest.param(PermissionError(13, "Permission denied"), id="refused"),
+    pytest.param(subprocess.TimeoutExpired("tool", 5), id="timeout"),
+]
+
+
+@pytest.mark.parametrize("tool", sorted(set(PROBE_TOOLS)))
+@pytest.mark.parametrize("error", UNRUNNABLE)
+def test_a_tool_that_cannot_run_is_logged_without_a_traceback_and_the_rest_still_run(
+    monkeypatch, caplog, tool, error
+):
+    """A diagnostic tool that cannot be run leaves the remaining probes running.
+
+    Why: the probes were narrowed from catching every exception to the errors
+    starting a process raises; this guards that narrowing for each tool.
+
+    How a regression manifests: the audit raises, a probe is skipped, or a
+    record carries a traceback for an ordinary missing tool.
+    """
+    run = _failing_for(tool, error)
+    monkeypatch.setattr(boot_report.subprocess, "run", run)
+
+    assert boot_report.audit_previous_shutdown() is False
+
+    assert sorted(run.calls) == sorted(PROBE_TOOLS)
+    assert [r for r in caplog.records if r.exc_info] == []
+
+
+def test_a_dmesg_that_cannot_run_is_a_warning(monkeypatch, caplog):
+    """dmesg failing to run is one warning, not an error.
+
+    Why: it was logged as an error, though an unreadable log is an expected
+    condition on a board without the tool and not evidence of damage.
+
+    How a regression manifests: an error record, or no warning naming dmesg.
+    """
+    monkeypatch.setattr(
+        boot_report.subprocess, "run", _failing_for("dmesg", FileNotFoundError(2, "missing"))
+    )
+
+    boot_report.audit_previous_shutdown()
+
+    assert [r for r in caplog.records if r.levelname == "ERROR"] == []
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "dmesg" in warnings[0]
+
+
+def test_a_defect_in_the_audit_is_logged_with_its_traceback_and_boot_goes_on(monkeypatch, caplog):
+    """A defect in the audit is logged with its traceback instead of aborting boot.
+
+    Why: the audit runs first at boot and only feeds the About screen; the
+    probes caught every exception, so a defect was one line with no traceback.
+
+    How a regression manifests: the audit raises (startup aborts), or no
+    record carries the error.
+    """
+    error = _DefectError("audit defect")
+    monkeypatch.setattr(boot_report.subprocess, "run", _failing_for("dmesg", error))
+
+    assert boot_report.audit_previous_shutdown() is False
+
+    assert len(records_carrying(caplog, error)) == 1
 
 
 def test_the_info_screen_warns_only_when_the_audit_found_damage(monkeypatch):
