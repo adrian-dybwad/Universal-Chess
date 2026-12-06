@@ -662,7 +662,9 @@ def explicit_lichess_seek_join() -> dict:
     }
 
 
-def skip_unsolicited_lichess_start(*, is_lichess: bool, join, explicit_seek: bool) -> bool:
+def skip_unsolicited_lichess_start(
+    *, is_lichess: bool, has_join: bool, explicit_seek: bool
+) -> bool:
     """True when a Lichess slot would start without PLAY / New Game / a join.
 
     Piece lift, client connect, and boot piece events used to call
@@ -671,7 +673,7 @@ def skip_unsolicited_lichess_start(*, is_lichess: bool, join, explicit_seek: boo
     """
     if not is_lichess:
         return False
-    if join is not None:
+    if has_join:
         return False
     return not explicit_seek
 

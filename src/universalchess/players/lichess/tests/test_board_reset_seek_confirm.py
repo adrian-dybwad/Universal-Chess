@@ -224,15 +224,19 @@ def test_skip_unsolicited_lichess_start_only_when_lichess_without_join_or_play()
     How the regression manifests: piece lift with a Lichess slot is not skipped,
     or PLAY / an existing join is skipped and the menu never starts.
     """
-    assert skip_unsolicited_lichess_start(is_lichess=True, join=None, explicit_seek=False) is True
-    assert skip_unsolicited_lichess_start(is_lichess=True, join=None, explicit_seek=True) is False
     assert (
-        skip_unsolicited_lichess_start(
-            is_lichess=True, join=explicit_lichess_seek_join(), explicit_seek=False
-        )
+        skip_unsolicited_lichess_start(is_lichess=True, has_join=False, explicit_seek=False) is True
+    )
+    assert (
+        skip_unsolicited_lichess_start(is_lichess=True, has_join=False, explicit_seek=True) is False
+    )
+    assert (
+        skip_unsolicited_lichess_start(is_lichess=True, has_join=True, explicit_seek=False) is False
+    )
+    assert (
+        skip_unsolicited_lichess_start(is_lichess=False, has_join=False, explicit_seek=False)
         is False
     )
-    assert skip_unsolicited_lichess_start(is_lichess=False, join=None, explicit_seek=False) is False
 
 
 def test_back_cancels_unready_game_start_before_managers_exist():

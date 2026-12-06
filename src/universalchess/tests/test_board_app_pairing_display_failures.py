@@ -34,6 +34,7 @@ from universalchess.app.board_app import (
 from universalchess.board import board
 from universalchess.i18n import t
 from universalchess.managers.bluez_pairing import BluezUnavailableError
+from universalchess.utils.holders import Cell
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 PASSKEY = "123456"
@@ -135,7 +136,7 @@ def test_a_passkey_display_defect_is_logged_with_its_traceback(monkeypatch, reco
     """
     error = _DisplayDefectError()
     monkeypatch.setattr(board, "display_manager", _Display(add_error=error), raising=False)
-    monkeypatch.setattr(board_app, "_active_passkey_widget", None)
+    monkeypatch.setattr(board_app, "_active_passkey_widget", Cell(None))
 
     _on_display_passkey(PASSKEY)
 

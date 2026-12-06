@@ -194,6 +194,9 @@ class PendingWork:
         switch_to_normal_game: Leave a position (practice) game for a normal one.
         cancel_game_start: BACK arrived while a game was still being constructed,
             possibly before the managers it would tear down exist.
+        lichess_join: The Lichess game the next game start joins or seeks, stashed
+            by the lobby, the web's lichess_start, or PLAY / New Game. Taken by
+            that start, so a start that fails cannot reuse a stale game id.
         piece_events: Piece events seen before the game could handle them.
 
     """
@@ -208,6 +211,7 @@ class PendingWork:
     positions_menu_return: Slot = field(default_factory=lambda: Slot("positions_menu_return"))
     switch_to_normal_game: Slot = field(default_factory=lambda: Slot("switch_to_normal_game"))
     cancel_game_start: Slot = field(default_factory=lambda: Slot("cancel_game_start"))
+    lichess_join: Slot = field(default_factory=lambda: Slot("lichess_join"))
     piece_events: PieceEventQueue = field(default_factory=PieceEventQueue)
 
     def __post_init__(self) -> None:
@@ -215,7 +219,8 @@ class PendingWork:
 
         A request on any of them ends the loop's idle wait. The piece-event
         queue is not included: live piece events are handled on the serial
-        thread, not by this wait.
+        thread, not by this wait. Nor is the Lichess join, which the loop does
+        not act on: the game start it is stashed for takes it.
         """
         self._wake = threading.Event()
         for slot in (

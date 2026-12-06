@@ -117,6 +117,7 @@ from universalchess.players.settings import (
     AllSettings,
     default_player_name,
 )
+from universalchess.utils.holders import Cell, Lazy
 from universalchess.utils.positions import (
     load_positions_config,
 )
@@ -238,6 +239,7 @@ if TYPE_CHECKING:
 
     from universalchess.epaper.paged_dialog import PagedDialogWidget
     from universalchess.menus.board_context import BoardMenuContext
+    from universalchess.services.game_gapfill import GameGapFiller
 
 # Global state
 # Whether the board keeps running, how it stops, and the teardown guard. See
@@ -252,7 +254,6 @@ _session = Session()
 # session -- which are built together and must be discarded together. See
 # app/game_runtime.py; these were seven module flags cleared one at a time.
 _game = GameRuntime()
-_last_message = None  # Last message sent via sendMessage
 relay_mode = False  # Whether relay mode is enabled (connects to relay target)
 mainloop = None  # GLib mainloop for BLE
 rfcomm_manager = None  # RfcommManager for RFCOMM pairing
@@ -270,11 +271,6 @@ _menu_manager: MenuManager | None = None  # Initialized in main()
 # Each of these was a bare module flag whose test-and-clear could drop a request
 # that arrived between the two statements; see app/pending_work.py.
 _pending = PendingWork()
-# Lobby Ongoing/Challenge stashes join ids here for the next _start_game_mode.
-# PLAY and New Game stash mode NEW (explicit seek). Piece lift, client connect,
-# and boot resume leave it None (ATTACH, no seek). Consumed at start so a
-# failed start cannot reuse a stale game id.
-_lichess_join: dict | None = None
 # Cursor memory for the Positions menu. The menu writes the category and position
 # the user chose back through these lists, so they are held here for the life of
 # the process rather than rebuilt per call: a list rebuilt at the call site would
@@ -386,7 +382,8 @@ def _report_menu_action_failure() -> None:
 
 # Bluetooth keyboard state
 bt_keyboard_manager = None  # BluetoothKeyboardManager, started in main()
-_active_passkey_widget = None  # Modal passkey widget shown during keyboard pairing
+# The passkey widget on screen while a keyboard pairs, or None.
+_active_passkey_widget = Cell(None)
 
 # Incoming-pairing confirmation state. The modal overlay (see _modals) shows the
 # numeric code and Pair/Reject options when a phone/app pairs to the board; the
@@ -419,7 +416,6 @@ def _on_display_passkey(passkey) -> None:
     is a defect; it is logged with its traceback and not propagated, so it
     cannot break the pairing handshake.
     """
-    global _active_passkey_widget
     # Mirror the passkey (or its clearing) to the web UI regardless of whether a
     # local display is available, so a web-initiated pairing shows the code.
     _broadcast_bt_event("bt_passkey", {"passkey": passkey})
@@ -427,18 +423,20 @@ def _on_display_passkey(passkey) -> None:
         display_mgr = getattr(board, "display_manager", None)
         if display_mgr is None:
             return
+        widget = _active_passkey_widget.get()
         if passkey is None:
-            if _active_passkey_widget is not None:
-                display_mgr.remove_widget(_active_passkey_widget)
-                _active_passkey_widget = None
+            if widget is not None:
+                display_mgr.remove_widget(widget)
+                _active_passkey_widget.set(None)
             return
         from universalchess.epaper.passkey_widget import PasskeyWidget
 
-        if _active_passkey_widget is None:
-            _active_passkey_widget = PasskeyWidget(display_mgr.update, passkey=passkey)
-            display_mgr.add_widget(_active_passkey_widget)
+        if widget is None:
+            widget = PasskeyWidget(display_mgr.update, passkey=passkey)
+            _active_passkey_widget.set(widget)
+            display_mgr.add_widget(widget)
         else:
-            _active_passkey_widget.set_passkey(passkey)
+            widget.set_passkey(passkey)
     except Exception:
         # Boundary: the BlueZ agent calls this mid-pairing; the display must never break it.
         log.exception("[App] Updating the passkey display failed")
@@ -708,9 +706,6 @@ def _persist_ticking_clock() -> None:
         manager.persist_live_clocks()
 
 
-_gap_filler = None
-
-
 def _persist_gap_fill_result(game_db_id: int, result) -> None:
     """Write one gap-fill analysis to its move row and tell the web about it.
 
@@ -748,8 +743,6 @@ def _handle_web_analyze_game(game_id) -> None:
     live game keeps playing and analysing throughout; gap-fill results are
     matched back by FEN to the game that asked for them.
     """
-    global _gap_filler
-
     if not isinstance(game_id, int) or game_id <= 0:
         log.warning(f"[GapFill] Ignoring analyze_game with invalid id: {game_id!r}")
         return
@@ -758,8 +751,6 @@ def _handle_web_analyze_game(game_id) -> None:
     from sqlalchemy.orm import sessionmaker
 
     from universalchess.db import models
-    from universalchess.services.analysis import get_analysis_service
-    from universalchess.services.game_gapfill import GameGapFiller
 
     session = sessionmaker(bind=models.engine)()
     try:
@@ -782,9 +773,18 @@ def _handle_web_analyze_game(game_id) -> None:
     finally:
         session.close()
 
-    if _gap_filler is None:
-        _gap_filler = GameGapFiller(get_analysis_service(), _persist_gap_fill_result)
-    _gap_filler.fill(game_id, rows, start_fen, chess960)
+    _gap_filler.get().fill(game_id, rows, start_fen, chess960)
+
+
+def _build_gap_filler() -> "GameGapFiller":
+    """Create the gap filler that queues a stored game's plies and persists each result."""
+    from universalchess.services.analysis import get_analysis_service
+    from universalchess.services.game_gapfill import GameGapFiller
+
+    return GameGapFiller(get_analysis_service(), _persist_gap_fill_result)
+
+
+_gap_filler: "Lazy[GameGapFiller]" = Lazy(_build_gap_filler)
 
 
 def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
@@ -861,42 +861,15 @@ PLAYER2_DEFAULTS = {
 # no hand-maintained game-defaults dict is needed here. Player 2 still needs the
 # non-dataclass defaults below (black/engine) as per-key overrides.
 
-# Global settings instance (populated from centaur.ini on startup)
-_settings: AllSettings | None = None
-
-# Cached engine data
-
 
 # ============================================================================
 # Settings Persistence
 # ============================================================================
 
 
-def _get_settings() -> AllSettings:
-    """Get the global settings instance, loading from storage if needed.
-
-    Returns:
-        The global AllSettings instance
-
-    """
-    global _settings
-    if _settings is None:
-        _settings = AllSettings.load(
-            player1_section=PLAYER1_SECTION,
-            player2_section=PLAYER2_SECTION,
-            game_section=GAME_SECTION,
-            player1_defaults=PLAYER1_DEFAULTS,
-            player2_defaults=PLAYER2_DEFAULTS,
-            log=log,
-        )
-    return _settings
-
-
-def _load_game_settings():
-    """Load game settings from centaur.ini using AllSettings."""
-    global _settings
-
-    _settings = AllSettings.load(
+def _read_settings() -> AllSettings:
+    """Read the player and game settings from centaur.ini."""
+    return AllSettings.load(
         player1_section=PLAYER1_SECTION,
         player2_section=PLAYER2_SECTION,
         game_section=GAME_SECTION,
@@ -904,7 +877,20 @@ def _load_game_settings():
         player2_defaults=PLAYER2_DEFAULTS,
         log=log,
     )
-    _settings.log_summary()
+
+
+# Read on first use; main() and every web settings change reread it.
+_settings: Lazy[AllSettings] = Lazy(_read_settings)
+
+
+def _get_settings() -> AllSettings:
+    """Return the settings, reading them from centaur.ini on first use."""
+    return _settings.get()
+
+
+def _load_game_settings():
+    """Reread the settings from centaur.ini and log what they are."""
+    _settings.replace(_read_settings()).log_summary()
 
 
 def _apply_alert_preferences():
@@ -1008,21 +994,14 @@ def _chess_sprite_preview(sheet_name: str):
     return image, mask
 
 
-# Global menu context instance (MenuContext imported from utils/settings_persistence.py)
-_menu_context: MenuContext | None = None
+_menu_context: Lazy[MenuContext] = Lazy(
+    lambda: MenuContext.load(section=MENU_STATE_SECTION, log=log)
+)
 
 
 def _get_menu_context() -> MenuContext:
-    """Get the global menu context, loading from storage if needed.
-
-    Returns:
-        The global MenuContext instance
-
-    """
-    global _menu_context
-    if _menu_context is None:
-        _menu_context = MenuContext.load(section=MENU_STATE_SECTION, log=log)
-    return _menu_context
+    """Return the menu navigation context, loading it from storage on first use."""
+    return _menu_context.get()
 
 
 def _clear_menu_state():
@@ -1037,15 +1016,14 @@ def _clear_menu_state():
 
 # Global session view-state snapshot (persists what the user was looking at so a
 # restart/shutdown restores the exact view: board, coach panel, or paused menu).
-_session_snapshot: SessionSnapshot | None = None
+_session_snapshot: Lazy[SessionSnapshot] = Lazy(
+    lambda: SessionSnapshot.load(section=SESSION_STATE_SECTION, log=log)
+)
 
 
 def _get_session_snapshot() -> SessionSnapshot:
-    """Get the global session snapshot, loading from storage on first use."""
-    global _session_snapshot
-    if _session_snapshot is None:
-        _session_snapshot = SessionSnapshot.load(section=SESSION_STATE_SECTION, log=log)
-    return _session_snapshot
+    """Return the session snapshot, loading it from storage on first use."""
+    return _session_snapshot.get()
 
 
 def _current_game_db_id() -> int:
@@ -1980,8 +1958,6 @@ def _start_game_mode(
                                       resume, where moves are replayed AFTER game mode starts.
 
     """
-    global _lichess_join
-
     log.info(f"[App] Transitioning to GAME mode (position_game={is_position_game})")
 
     from universalchess.players.lichess import (
@@ -2000,8 +1976,9 @@ def _start_game_mode(
     )
     from universalchess.players.lichess.session import LichessPlaySession
 
-    join = _lichess_join
-    _lichess_join = None
+    # Piece lift, client connect and boot resume stash nothing (ATTACH, no seek).
+    join_request = _pending.lichess_join.take()
+    join = join_request.payload if join_request is not None else None
     _pending.cancel_game_start.clear()
     settings = _get_settings()
     # A stashed join is the Lichess lobby (or its web equivalent) asking for a
@@ -2980,12 +2957,11 @@ def _schedule_lichess_after_unfinished(termination: str) -> None:
 
 def _stash_lichess_seek() -> None:
     """Mark the next ``_start_game_mode`` as a new Lichess seek."""
-    global _lichess_join
-    if _lichess_join is not None:
+    if _pending.lichess_join.requested():
         return
     from universalchess.players.lichess.lobby import explicit_lichess_seek_join
 
-    _lichess_join = explicit_lichess_seek_join()
+    _pending.lichess_join.request(explicit_lichess_seek_join())
 
 
 def _stash_explicit_lichess_seek() -> None:
@@ -3012,8 +2988,6 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
     Any piece events queued while the menu was showing are forwarded as the first
     move, and an already-connected client is switched to remote control.
     """
-    global _lichess_join
-
     if _has_suspended_game() and not _player_config_changed_since_game_start():
         _resume_game_mode()
     else:
@@ -3024,14 +2998,18 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
 
         if skip_unsolicited_lichess_start(
             is_lichess=_lichess_is_a_player(),
-            join=_lichess_join,
+            has_join=_pending.lichess_join.requested(),
             explicit_seek=explicit_lichess_seek,
         ):
             log.info("[App] Lichess start skipped; PLAY or New Game required to seek")
             _pending.piece_events.clear()
             return
-        if explicit_lichess_seek and _lichess_is_a_player() and _lichess_join is None:
-            _lichess_join = explicit_lichess_seek_join()
+        if (
+            explicit_lichess_seek
+            and _lichess_is_a_player()
+            and not _pending.lichess_join.requested()
+        ):
+            _pending.lichess_join.request(explicit_lichess_seek_join())
         # No suspended game, or the suspended game's players are stale because
         # player-defining settings changed since it began (e.g. engine changed
         # from the web). Start fresh so the new players/engine take effect rather
@@ -3285,7 +3263,6 @@ def _process_pending_board_command() -> None:
 
 def _apply_board_command(cmd: dict) -> None:
     """Dispatch one web board-control command; see ``_process_pending_board_command``."""
-    global _lichess_join
     command = cmd.get("command")
     if command == "setup_position":
         fen = cmd.get("fen")
@@ -3342,7 +3319,7 @@ def _apply_board_command(cmd: dict) -> None:
         if join is None:
             log.warning("[App] Web lichess_start ignored: invalid params")
         else:
-            _lichess_join = join
+            _pending.lichess_join.request(join)
             log.info(f"[App] Web lichess_start mode={join['mode']}")
             _abort_current_game()
             _start_game_mode()
@@ -5990,14 +5967,14 @@ def _start_lichess_game(lichess_config) -> bool:
     returns START_GAME; Settings calls ``_start_game_mode`` once the nested
     menus have exited.
     """
-    global _lichess_join
-
-    _lichess_join = {
-        "mode": lichess_config.mode,
-        "game_id": getattr(lichess_config, "game_id", "") or "",
-        "challenge_id": getattr(lichess_config, "challenge_id", "") or "",
-        "challenge_direction": getattr(lichess_config, "challenge_direction", "in") or "in",
-    }
+    _pending.lichess_join.request(
+        {
+            "mode": lichess_config.mode,
+            "game_id": getattr(lichess_config, "game_id", "") or "",
+            "challenge_id": getattr(lichess_config, "challenge_id", "") or "",
+            "challenge_direction": getattr(lichess_config, "challenge_direction", "in") or "in",
+        }
+    )
     return True
 
 
@@ -6789,10 +6766,7 @@ def sendMessage(data):
         data: Message data bytes (already formatted with messageType, length, payload)
 
     """
-    global _last_message, relay_mode, ble_manager, rfcomm_server
-
     tosend = bytearray(data)
-    _last_message = tosend
 
     # Symmetric counterpart to the "[<PROTO> RX]" log emitted by ConnectionManager
     # for inbound data. Logging here - the single outbound choke point for every
