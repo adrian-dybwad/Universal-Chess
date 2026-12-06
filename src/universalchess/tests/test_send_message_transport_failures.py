@@ -7,6 +7,7 @@ not a transport failure.
 """
 
 import importlib
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -66,11 +67,12 @@ def transports(monkeypatch):
 
 
 def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, monkeypatch, caplog):
-    """A D-Bus error on the BLE notification is an error log, not an exception.
+    """A D-Bus error on the BLE notification is one warning, not an exception.
 
     Why: guards the narrowed handler -- the client dropping mid-send is the
-    failure this path exists for. How the regression manifests: the exception
-    escapes sendMessage and the RFCOMM copy is never sent.
+    failure this path exists for, an outside condition rather than an error.
+    How the regression manifests: the exception escapes sendMessage and the
+    RFCOMM copy is never sent, or the record is logged at ERROR.
     """
     ble, rfcomm = transports
     ble.error = _dbus_exception_class(monkeypatch)("org.bluez.Error.NotConnected")
@@ -78,7 +80,8 @@ def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, monkeypatch
     board_app.sendMessage(PAYLOAD)
 
     assert rfcomm.sent == [PAYLOAD]
-    assert any("Error sending via BLE" in r.getMessage() for r in caplog.records)
+    sends = [r for r in caplog.records if "Error sending via BLE" in r.getMessage()]
+    assert [r.levelno for r in sends] == [logging.WARNING]
 
 
 def test_a_defect_on_the_ble_path_is_not_logged_as_a_send_failure(transports, monkeypatch):

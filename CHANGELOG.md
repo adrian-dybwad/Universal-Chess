@@ -2835,6 +2835,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   review page's analysis request whose game cannot be read or written, are
   now warnings instead of errors.
 
+- **A defect launching Original Centaur, or taking the panel back after it,
+  had no traceback**: the launch logged any failure as one error line, and a
+  failure to take the panel back as one warning line, so a defect in either
+  could not be traced to where it was raised. Both are logged with their
+  traceback, and the board still returns to Universal Chess. A Centaur binary
+  the system cannot start, a display shim that cannot be built, and a BLE
+  client that drops while a message is sent are warnings instead of errors;
+  a launch failure still goes to the Event Log.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

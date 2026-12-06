@@ -28,6 +28,7 @@ are asserted to show different messages.
 """
 
 import inspect
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -179,7 +180,7 @@ def test_direct_mode_takes_the_panel_back_before_painting_the_splash(direct_hand
     ]
 
 
-def test_a_failed_panel_reacquire_still_restarts_the_service(direct_handoff):
+def test_a_failed_panel_reacquire_still_restarts_the_service(direct_handoff, caplog):
     """Losing the panel must not cost the user their board.
 
     Why this test exists: the splash is cosmetic, the restart is not. Taking the
@@ -192,14 +193,21 @@ def test_a_failed_panel_reacquire_still_restarts_the_service(direct_handoff):
 
     How the regression manifests: the restart is absent from ``calls`` because
     the error propagated, so Universal Chess never comes back after Centaur.
+    Reacquiring only arms a re-init and starts the scheduler, which cannot fail
+    for an outside reason, so the failure must also be logged with its
+    traceback; it was one warning line, which the record assertions catch.
     """
     calls, fake_board = direct_handoff
-    fake_board.display_manager.reacquire_hardware.side_effect = RuntimeError("SPI busy")
+    error = RuntimeError("SPI busy")
+    fake_board.display_manager.reacquire_hardware.side_effect = error
 
     with pytest.raises(SystemExit):
         board_app._run_centaur()
 
     assert (RESTART, None) in calls
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert errors[0].exc_info[1] is error
 
 
 @pytest.mark.usefixtures("translate_handoff")

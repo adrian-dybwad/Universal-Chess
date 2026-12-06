@@ -6174,8 +6174,13 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
             result = subprocess.run(  # noqa: S603  # nosec B603 - fixed centaur argv, no shell, no user input
                 cmd, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT, check=False
             )
-    except Exception as exc:  # noqa: BLE001 - a launch failure must be logged, not crash the handoff
-        log.error("[centaur] failed to launch %s: %s", cmd, exc)
+    except OSError as exc:
+        log.warning("[centaur] failed to launch %s: %s", cmd, exc)
+        log_event("centaur", f"Original Centaur failed to launch: {exc}", level="error")
+        return -1
+    except Exception as exc:
+        # Boundary: in direct mode a raise skips the restart and leaves the board dead.
+        log.exception("[centaur] failed to launch %s", cmd)
         log_event("centaur", f"Original Centaur failed to launch: {exc}", level="error")
         return -1
 
@@ -6250,15 +6255,16 @@ def _run_centaur():
         # the restart is asked for -- it kills this process, so a splash after it
         # would never render, and the panel would otherwise sit on centaur's last
         # frame for the settle plus a full service start, which reads as a crash.
-        # Best-effort, like the panel settle in release_hardware(): re-opening SPI
-        # and the GPIO lines can fail on hardware centaur left in an odd state,
-        # and the splash is cosmetic while the restart below is not. Letting this
-        # escape would skip return_to_universal_chess and leave the unit stopped
-        # with a dead board -- the exact outcome that call exists to avoid.
+        # Reacquiring only arms a re-init and starts the scheduler thread; SPI and
+        # the GPIO lines reopen on its first refresh. The splash is cosmetic while
+        # the restart below is not: letting a failure escape would skip
+        # return_to_universal_chess and leave the unit stopped with a dead board
+        # -- the exact outcome that call exists to avoid.
         try:
             board.display_manager.reacquire_hardware()
-        except Exception as e:  # noqa: BLE001 - the board must come back regardless
-            log.warning(f"Could not reacquire the panel after centaur exited: {e}")
+        except Exception:
+            # Boundary: the restart below must run whatever went wrong here.
+            log.exception("Could not reacquire the panel after centaur exited")
         show_fullscreen_splash(board.display_manager, t("splash.returning"))
 
         # Centaur has exited; restart this service so Universal Chess comes back
@@ -6320,7 +6326,7 @@ def _run_centaur_translate():
     try:
         ensure_display_shim()
     except ShimBuildError as e:
-        log.error(f"Centaur display shim unavailable; aborting translate launch: {e}")
+        log.warning("Centaur display shim unavailable; aborting translate launch: %s", e)
         board.display_manager.clear_widgets(addStatusBar=False)
         err = board.display_manager.add_widget(
             SplashScreen(
@@ -6810,7 +6816,7 @@ def sendMessage(data):
             ble_manager.send_notification(bytes(tosend))
         except DBusException as e:
             # Emitting the notification fails when the client dropped mid-send.
-            log.error(f"[sendMessage] Error sending via BLE: {e}")
+            log.warning("[sendMessage] Error sending via BLE: %s", e)
 
     # Send via RFCOMM if connected
     if rfcomm_server is not None and rfcomm_server.connected:
