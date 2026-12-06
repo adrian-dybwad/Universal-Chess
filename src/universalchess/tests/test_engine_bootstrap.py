@@ -171,6 +171,40 @@ def test_never_raises_when_seeding_blows_up_unexpectedly(monkeypatch, store):
     assert failure.phase == PHASE_INITIALIZE
 
 
+class _SeedDefectError(Exception):
+    """A failure seeding never raises, standing in for a defect."""
+
+
+@pytest.mark.parametrize(
+    ("error", "carries_traceback"),
+    [
+        pytest.param(OSError("disk full"), False, id="unwritable-config"),
+        pytest.param(_SeedDefectError("defect"), True, id="defect"),
+    ],
+)
+def test_a_failed_seed_is_recorded_and_only_a_defect_carries_a_traceback(
+    monkeypatch, store, caplog, error, carries_traceback
+):
+    """An unwritable config is recorded like a failed probe; a defect also logs a traceback.
+
+    Why: both went through one "Unexpected error" warning with no traceback,
+    so a defect after a good install could not be told from a full card.
+
+    How a regression manifests: the call raises, nothing is recorded, an
+    ``OSError`` produces a traceback, or the defect's record lacks one.
+    """
+
+    def failing_seed(_name, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(engine_bootstrap.uci_schema, "seed_config", failing_seed)
+
+    assert engine_bootstrap.initialize_profiles(ENGINE, store=store) is False
+    assert store.get(ENGINE) is not None
+    with_traceback = [r for r in caplog.records if r.exc_info is not None]
+    assert [r.exc_info[1] for r in with_traceback] == ([error] if carries_traceback else [])
+
+
 def test_writes_an_error_event_naming_the_engine_and_the_reason(monkeypatch, store, events):
     """A failed initialize appends an error to the system event log.
 

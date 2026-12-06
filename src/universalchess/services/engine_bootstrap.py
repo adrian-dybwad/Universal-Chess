@@ -103,20 +103,22 @@ def reset_profiles(
 
 
 def _seed_recording_outcome(engine_name, *, seed, display_name, store) -> bool:
-    """Run ``seed``, clearing or recording the engine's failure record."""
+    """Run ``seed``, clearing or recording the engine's failure record.
+
+    A failed probe and a config that cannot be written are recorded. Anything
+    else is a defect: it is logged with its traceback and recorded too, because
+    the install has already completed and must not be reported as failed.
+    """
     failures = store if store is not None else STORE
     try:
         seed()
-    except uci_schema.EngineProbeError as probe_error:
-        _record(failures, engine_name, display_name, probe_error)
+    except (uci_schema.EngineProbeError, OSError) as seed_error:
+        _record(failures, engine_name, display_name, seed_error)
         return False
-    except Exception as unexpected:  # noqa: BLE001 - must not fail a good install
-        log.warning(
-            "[engine_bootstrap] Unexpected error initializing '%s': %s",
-            engine_name,
-            unexpected,
-        )
-        _record(failures, engine_name, display_name, unexpected)
+    except Exception as defect:
+        # Boundary: a secondary step after the completed install.
+        log.exception("[engine_bootstrap] Initializing '%s' failed", engine_name)
+        _record(failures, engine_name, display_name, defect)
         return False
     failures.clear(engine_name)
     return True

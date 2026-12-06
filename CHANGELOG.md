@@ -4569,6 +4569,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   that cannot be written, and (for the picker) a profile file that cannot be
   parsed still give those answers with a warning; anything else raises.
 
+- **A defect setting up an installed engine's profiles had no traceback**:
+  after an install the engine's `.uci` file is seeded from a probe of its
+  binary, and a failure is recorded as the engine not starting after install.
+  A config that could not be written and a defect were both also logged as
+  one "Unexpected error" warning. A config that cannot be written is now
+  recorded like a failed probe, and a defect is logged as an error with its
+  traceback and recorded too. The install is still reported as complete.
+
 - **An engine loaded with a strength that no longer existed said nothing about
   it**: a stored strength that matches no profile falls back to the engine-wide
   `[DEFAULT]`, which was the intended safety net but happened without a trace, so
