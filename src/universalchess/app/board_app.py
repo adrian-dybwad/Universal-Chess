@@ -530,15 +530,18 @@ def _broadcast_bt_event(event_type: str, data: dict | None = None) -> None:
     Reuses the game broadcaster's generic event channel (game.sock), which the
     web app already forwards verbatim to SSE clients. Used to mirror the board's
     pairing passkey and incoming-pair prompt to the web Connectivity page so the
-    user can see the passkey and accept a pairing from either surface. Failures
-    are swallowed: the web mirror is best-effort and must never break pairing.
+    user can see the passkey and accept a pairing from either surface. The send
+    already reports a socket failure as False, so what raises is a defect (such
+    as a value JSON cannot encode); it is logged with its traceback and not
+    raised, because the BlueZ agent calls this mid-pairing.
     """
-    try:
-        from universalchess.services.game_broadcast import get_broadcaster
+    from universalchess.services.game_broadcast import get_broadcaster
 
+    try:
         get_broadcaster().broadcast_event(event_type, data)
-    except Exception as e:  # noqa: BLE001 - web mirror is best-effort
-        log.debug(f"[App] Failed to broadcast {event_type}: {e}")
+    except Exception:
+        # Boundary: the web mirror must never break pairing.
+        log.exception("[App] Broadcasting %s failed", event_type)
 
 
 def _pair_keyboard_board_initiated(address: str) -> bool:
@@ -623,15 +626,12 @@ def _broadcast_chromecast_state() -> None:
     Registered as a ChromecastState observer and also invoked on demand for a
     'chromecast_status' command, so the web Connectivity page reflects the
     streaming state (idle/connecting/streaming/error + device) that the board
-    process owns. Best-effort; never raises into the observer notification.
+    process owns. A send failure is contained by ``_broadcast_bt_event``.
     """
-    try:
-        from universalchess.connectivity import chromecast as cast
-        from universalchess.state import get_chromecast
+    from universalchess.connectivity import chromecast as cast
+    from universalchess.state import get_chromecast
 
-        _broadcast_bt_event("chromecast_state", cast.status_payload(get_chromecast()))
-    except Exception as e:  # noqa: BLE001 - web mirror is best-effort
-        log.debug(f"[App] Failed to broadcast chromecast state: {e}")
+    _broadcast_bt_event("chromecast_state", cast.status_payload(get_chromecast()))
 
 
 def _broadcast_battery_status() -> None:
@@ -640,20 +640,18 @@ def _broadcast_battery_status() -> None:
     Registered as a SystemState battery observer and also invoked on demand for a
     'request_battery_status' pull, so the web navbar indicator reflects the level
     and charging state that only the board process can read (via the controller).
-    Best-effort; never raises into the observer notification.
+    The send reports a socket failure as False; a defect raises to the observer
+    loop or the subscriber callback, each of which logs it with its traceback.
     """
-    try:
-        from universalchess.services.game_broadcast import broadcast_battery_status
-        from universalchess.state import get_system
+    from universalchess.services.game_broadcast import broadcast_battery_status
+    from universalchess.state import get_system
 
-        state = get_system()
-        broadcast_battery_status(
-            state.battery_level,
-            state.battery_percent,
-            state.charger_connected,
-        )
-    except Exception as e:  # noqa: BLE001 - web mirror is best-effort
-        log.debug(f"[App] Failed to broadcast battery status: {e}")
+    state = get_system()
+    broadcast_battery_status(
+        state.battery_level,
+        state.battery_percent,
+        state.charger_connected,
+    )
 
 
 def _broadcast_clock_status() -> None:
@@ -662,25 +660,23 @@ def _broadcast_clock_status() -> None:
     Registered as a ChessClockState tick and state-change observer and invoked on
     demand for a 'request_clock_status' pull, so the web clock reflects the
     countdown the board process owns. The web interpolates the active side
-    locally between these events. Best-effort; never raises into the observer
-    notification (a broadcast failure must not disturb the countdown thread).
+    locally between these events. The send reports a socket failure as False; a
+    defect raises to the clock's observer loop or the subscriber callback, each
+    of which logs it with its traceback and leaves the countdown running.
     """
-    try:
-        from universalchess.services.game_broadcast import broadcast_clock_status
-        from universalchess.state import get_chess_clock
+    from universalchess.services.game_broadcast import broadcast_clock_status
+    from universalchess.state import get_chess_clock
 
-        clock = get_chess_clock()
-        broadcast_clock_status(
-            clock.white_time,
-            clock.black_time,
-            clock.active_color,
-            clock.is_running,
-            clock.is_paused,
-            clock.timed_mode,
-            kept_by_app=clock.kept_by_app,
-        )
-    except Exception as e:  # noqa: BLE001 - web mirror is best-effort
-        log.debug(f"[App] Failed to broadcast clock status: {e}")
+    clock = get_chess_clock()
+    broadcast_clock_status(
+        clock.white_time,
+        clock.black_time,
+        clock.active_color,
+        clock.is_running,
+        clock.is_paused,
+        clock.timed_mode,
+        kept_by_app=clock.kept_by_app,
+    )
 
 
 def _persist_ticking_clock() -> None:
@@ -688,15 +684,14 @@ def _persist_ticking_clock() -> None:
 
     The web and the e-paper show the live countdown. The move row does not
     change until the next move, so without this a resume restores the time at
-    the last move and the side who was thinking gets those seconds back.
+    the last move and the side who was thinking gets those seconds back. The
+    write itself runs on the game's task worker; a defect queuing it raises to
+    the clock's observer loop, which logs it and leaves the countdown running.
     """
-    try:
-        protocol = getattr(_game, "protocol", None)
-        manager = getattr(protocol, "game_manager", None) if protocol is not None else None
-        if manager is not None:
-            manager.persist_live_clocks()
-    except Exception as e:  # noqa: BLE001 - a failed save must not stop the countdown
-        log.debug(f"[App] Failed to persist the ticking clock: {e}")
+    protocol = getattr(_game, "protocol", None)
+    manager = getattr(protocol, "game_manager", None) if protocol is not None else None
+    if manager is not None:
+        manager.persist_live_clocks()
 
 
 _gap_filler = None
@@ -6556,25 +6551,28 @@ def _on_ble_data_received(data: bytes, client_type: str):
 def _record_client_link(transport: str, emulator: str | None) -> None:
     """Record a connected chess app in the live Bluetooth status, or clear it.
 
-    Best-effort: the status only feeds the board and web indicators, so a fault
-    here must not cost the user their connection. Unguarded, the exception would
-    propagate into the transport's callback thread and kill it.
+    The status only feeds the board and web indicators, so a fault here must not
+    cost the user their connection: the connect handler routes the app into a
+    game after this returns. The status state contains its own broadcast and
+    observer failures, so what raises here is a defect; it is logged with its
+    traceback and not raised.
 
     Args:
         transport: TRANSPORT_BLE or TRANSPORT_RFCOMM, or None to clear the link.
         emulator: The emulated board a BLE link is speaking as; None for RFCOMM.
 
     """
-    try:
-        from universalchess.managers import bluetooth_status_state
+    from universalchess.managers import bluetooth_status_state
 
+    try:
         state = bluetooth_status_state.get_bluetooth_status_state()
         if transport is None:
             state.client_disconnected()
         else:
             state.client_connected(transport, emulator=emulator)
-    except Exception as e:  # noqa: BLE001 - status is for display only
-        log.debug(f"[Client] Failed to record link in Bluetooth status: {e}")
+    except Exception:
+        # Boundary: the client routing that follows must still run.
+        log.exception("[Client] Recording the link in the Bluetooth status failed")
 
 
 def _on_client_connected(transport: str, *, emulator: str | None = None) -> None:
@@ -7624,36 +7622,23 @@ def main():
     # Mirror Chromecast state changes to the web Connectivity page. Observe the
     # always-present state singleton (not the lazily-created service) so the web
     # reflects start/stop/error transitions owned by the board process.
-    try:
-        from universalchess.state import get_chromecast
+    from universalchess.state import get_chess_clock, get_chromecast, get_system
 
-        get_chromecast().add_observer(_broadcast_chromecast_state)
-    except Exception as e:  # noqa: BLE001 - web mirror is optional
-        log.debug(f"[Main] Failed to register chromecast state observer: {e}")
+    get_chromecast().add_observer(_broadcast_chromecast_state)
 
     # Mirror battery level/charger changes to the web navbar indicator. The
     # SystemPollingService updates SystemState every 5s; this observer pushes
     # each change to the web over the game socket (board -> web).
-    try:
-        from universalchess.state import get_system
-
-        get_system().on_battery_change(_broadcast_battery_status)
-    except Exception as e:  # noqa: BLE001 - web mirror is optional
-        log.debug(f"[Main] Failed to register battery state observer: {e}")
+    get_system().on_battery_change(_broadcast_battery_status)
 
     # Mirror the live clock to the web LiveBoard. Broadcast on every tick (so the
     # web can re-sync its interpolation each second) and on every state change
     # (start / pause / resume / turn switch), matching the e-paper clock widget's
     # own observers (board -> web).
-    try:
-        from universalchess.state import get_chess_clock
-
-        clock_state = get_chess_clock()
-        clock_state.on_tick(_broadcast_clock_status)
-        clock_state.on_tick(_persist_ticking_clock)
-        clock_state.on_state_change(_broadcast_clock_status)
-    except Exception as e:  # noqa: BLE001 - web mirror is optional
-        log.debug(f"[Main] Failed to register clock state observer: {e}")
+    clock_state = get_chess_clock()
+    clock_state.on_tick(_broadcast_clock_status)
+    clock_state.on_tick(_persist_ticking_clock)
+    clock_state.on_state_change(_broadcast_clock_status)
 
     try:
         log.info("[Main] Initializing ConnectionManager...")

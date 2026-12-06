@@ -20,6 +20,7 @@ Every test runs for both transports. That is the point: a difference between the
 is now a failure rather than something to notice by reading two copies.
 """
 
+import logging
 from typing import NamedTuple
 
 import pytest
@@ -266,12 +267,19 @@ class TestTheLiveBluetoothStatus:
 
 @pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
 class TestABrokenStatusEngineIsNotFatal:
-    def test_a_failing_status_record_still_connects_the_client(self, board, monkeypatch, client):
+    def test_a_failing_status_record_still_connects_the_client(
+        self, board, monkeypatch, client, caplog
+    ):
         # Status is for display only. A fault there must not cost the user their
         # connection, which is what an unguarded call would do -- the exception
-        # would propagate into the transport's callback thread and kill it.
+        # would propagate into the transport's callback thread and kill it. The
+        # status state contains its own send failures, so the fault is a defect
+        # and is logged with its traceback; it was one debug line, which the
+        # error assertions catch.
+        error = RuntimeError("status engine unavailable")
+
         def explode():
-            raise RuntimeError("status engine unavailable")
+            raise error
 
         monkeypatch.setattr(
             "universalchess.managers.bluetooth_status_state.get_bluetooth_status_state",
@@ -284,3 +292,6 @@ class TestABrokenStatusEngineIsNotFatal:
         request = board._pending.ble_client.take()
         assert request is not None
         assert request.payload == client.label
+        errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+        assert len(errors) == 1
+        assert errors[0].exc_info[1] is error

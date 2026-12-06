@@ -2810,6 +2810,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   after a failing one are still notified, through the same observer
   dispatch the game and clock state use.
 
+- **A defect mirroring the board's state to the web was a debug line**: the
+  board pushes its Bluetooth pairing prompts, Chromecast, battery, and clock
+  state to the web, records a connected chess app in the Bluetooth status,
+  and saves the ticking clock with the game each second. Each caught every
+  exception and logged one debug line with no traceback. The socket send
+  already reports a missing or failed listener without raising, so what
+  reached those handlers was a defect, such as a value the web message cannot
+  carry. The pairing broadcast and the client-link record log it with its
+  traceback and go on, so pairing and the app's handover to a game still
+  complete. The battery, clock, and clock-save handlers raise it to the state
+  observer or web request that called them, which logs it with its traceback
+  and keeps the clock running.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and
