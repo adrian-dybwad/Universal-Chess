@@ -74,15 +74,12 @@ Hardware abstraction layer for interacting with the chess board.
 #### Global Variables
 | Variable | Purpose |
 |----------|---------|
-| `board_meta_properties` | Dictionary storing board metadata (serial number, firmware version, trademark) |
 | `display_manager` | Global ePaper display manager instance |
 | `INACTIVITY_TIMEOUT_DEFAULT` | Default inactivity timeout (900 seconds = 15 minutes) |
 | `INACTIVITY_WARNING_SECONDS` | Warning countdown duration (120 seconds) |
 | `MAX_INIT_RETRIES` | Maximum board initialization retry attempts (3) |
 | `INIT_TIMEOUT_SECONDS` | Timeout per initialization attempt (10 seconds) |
 | `controller` | Global SyncCentaur controller instance |
-| `eventsthreadpointer` | Reference to events monitoring thread |
-| `eventsrunning` | Flag controlling event thread execution (1=running, 0=paused) |
 
 #### Responsibilities
 - Board initialization with retry logic

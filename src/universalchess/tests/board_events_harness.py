@@ -65,7 +65,6 @@ def prepare_events_thread(monkeypatch):
     clock = Clock()
     monkeypatch.setattr(board.time, "monotonic", clock.monotonic)
     monkeypatch.setattr(board.time, "sleep", clock.sleep)
-    monkeypatch.setattr(board, "eventsrunning", 1)
     monkeypatch.setattr(
         board, "_get_system_state", lambda: SimpleNamespace(power_source=POWER_BATTERY)
     )

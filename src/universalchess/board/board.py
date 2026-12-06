@@ -149,9 +149,7 @@ def signal_web_activity() -> None:
 
 from universalchess.state import get_system as _get_system_state
 from universalchess.state.system import POWER_CHARGER, POWER_UNKNOWN
-
-# Board meta properties (extracted from DGT_SEND_TRADEMARK response)
-board_meta_properties: dict | None = None
+from universalchess.utils.holders import Lazy
 
 # Global display manager, installed by app.bootstrap. On a board whose panel
 # did not initialize it is that Manager (``initialized`` False), which paints
@@ -282,47 +280,41 @@ def init_board():
 # But the address might not be that :( Here we send an initial 0x4d to ask the board to provide its address
 
 
-def _extract_and_store_board_meta():
-    """Extract and store board meta properties when board becomes ready.
-    Sets global board_meta_properties dictionary.
+def read_board_meta() -> dict[str, str] | None:
+    """Ask the controller for its DGT_SEND_TRADEMARK reply and parse it into properties.
+
+    The first two reply lines are the trademark, stored under ``tm``; later
+    lines hold comma-separated ``key: value`` pairs, and a part with no colon
+    is a key with an empty value.
+
+    Returns:
+        The properties, or None when the controller is not ready or its reply
+        is missing or shorter than the trademark.
+
     """
-    global board_meta_properties
-
-    if board_meta_properties is not None:
-        # Already extracted
-        return
-
     if controller is None or not controller.ready:
-        log.warning(
-            "[board._extract_and_store_board_meta] Controller not ready, skipping metadata extraction"
-        )
-        return
+        log.warning("[board.read_board_meta] Controller not ready, skipping metadata extraction")
+        return None
 
     _board_meta = controller.request_response(command.DGT_SEND_TRADEMARK)
 
     if _board_meta is None:
-        log.warning("[board._extract_and_store_board_meta] Failed to get board metadata")
-        return
+        log.warning("[board.read_board_meta] Failed to get board metadata")
+        return None
 
-    log.info(
-        f"[board._extract_and_store_board_meta] Board metadata: {' '.join(f'{b:02x}' for b in _board_meta)}"
-    )
+    log.info(f"[board.read_board_meta] Board metadata: {' '.join(f'{b:02x}' for b in _board_meta)}")
 
     meta_text = _board_meta.decode("utf-8", errors="ignore")
-    log.info(f"[board._extract_and_store_board_meta] Board metadata: {meta_text}")
+    log.info(f"[board.read_board_meta] Board metadata: {meta_text}")
     # Split into lines
     lines = [line.strip() for line in meta_text.strip().split("\n") if line.strip()]
 
     # First two lines are trademark (tm)
     if len(lines) < 2:
-        log.warning("[board._extract_and_store_board_meta] Board metadata has fewer than 2 lines")
-        return
+        log.warning("[board.read_board_meta] Board metadata has fewer than 2 lines")
+        return None
 
-    # Initialize properties dictionary
-    board_meta_properties = {}
-
-    # Add first two lines as 'tm' property (join with newline)
-    board_meta_properties["tm"] = "\n".join(lines[:2])
+    properties = {"tm": "\n".join(lines[:2])}
 
     # Parse remaining lines as colon-separated key:value pairs
     # Lines can contain multiple key:value pairs separated by commas
@@ -332,14 +324,17 @@ def _extract_and_store_board_meta():
         for part in parts:
             if ":" in part:
                 key, value = part.split(":", 1)  # Split on first colon only
-                board_meta_properties[key.strip()] = value.strip()
+                properties[key.strip()] = value.strip()
             else:
                 # Part without colon - store as key with empty value
-                board_meta_properties[part] = ""
+                properties[part] = ""
 
-    log.debug(
-        f"[board._extract_and_store_board_meta] Extracted {len(board_meta_properties)} properties"
-    )
+    log.debug(f"[board.read_board_meta] Extracted {len(properties)} properties")
+    return properties
+
+
+# A failed read leaves the holder empty, so the next property request asks again.
+_board_meta: Lazy[dict[str, str] | None] = Lazy(read_board_meta)
 
 
 def cleanup(leds_off: bool = True):
@@ -877,17 +872,12 @@ def getMetaProperty(key: str):
         str: Property value or None if key not found or properties not yet extracted
 
     """
-    global board_meta_properties
-
-    # Ensure properties are extracted if not already
-    if board_meta_properties is None:
-        _extract_and_store_board_meta()
-
-    if board_meta_properties is None:
+    properties = _board_meta.get()
+    if properties is None:
         log.warning(f"[board.getMetaProperty] Board meta properties not available for key: {key}")
         return None
 
-    return board_meta_properties.get(key)
+    return properties.get(key)
 
 
 def getChessState(field=None):
@@ -981,10 +971,11 @@ def dgt_to_chess(dgt_idx):
 
 # This section is the start of a new way of working with the board functions where those functions are
 # the board returning some kind of data
-import threading
 
-eventsthreadpointer = ""
-eventsrunning = 1
+# Cleared by pauseEvents before the serial board is handed over or shut down;
+# the events thread then stops reading keys and pieces.
+_events_enabled = threading.Event()
+_events_enabled.set()
 
 
 class _InactivityCountdown:
@@ -1065,8 +1056,6 @@ def eventsThread(keycallback, fieldcallback, tout):
       changed their mind about. A full e-paper refresh is a short OK/TICK press
       during a game, handled in the app, not here.
     """
-    global eventsrunning
-
     # Get system state for charger status
     system_state = _get_system_state()
 
@@ -1075,7 +1064,6 @@ def eventsThread(keycallback, fieldcallback, tout):
     # pushed forward every loop. Seeded below from the source in force when the
     # first deadline is computed.
     deadline_power_source = system_state.power_source
-    events_paused = False
     countdown = _InactivityCountdown()
     # Set by the piece listener, which runs on the controller's callback thread;
     # the countdown and the deadline are only touched here, on the events thread.
@@ -1123,7 +1111,7 @@ def eventsThread(keycallback, fieldcallback, tout):
 
     while time.monotonic() < to:
         loopstart = time.monotonic()
-        if eventsrunning == 1:
+        if _events_enabled.is_set():
             # Switch the deadline when the power source changes. On connect the
             # board adopts the fixed 24h charger timeout; on disconnect it
             # restores the battery timeout; when the baseboard first answers, an
@@ -1138,11 +1126,6 @@ def eventsThread(keycallback, fieldcallback, tout):
                 # A power-source change moves the deadline well past the warning
                 # window, so any visible countdown is now stale - remove it.
                 countdown.cancel(f"power-source change (power_source={system_state.power_source})")
-
-            # Reset timeout on unPauseEvents
-            if events_paused:
-                restart_deadline()
-                events_paused = False
 
             # Web activity is flagged by signal_web_activity, piece activity by on_piece.
             for reason, activity in (
@@ -1253,9 +1236,9 @@ def eventsThread(keycallback, fieldcallback, tout):
                     return
                 countdown.show(int(time_remaining))
         else:
-            # If pauseEvents() hold timeout in the thread
+            # Paused for good: keep pushing the deadline out so the thread never
+            # reports an inactivity power-off while the board is handed over.
             to = time.monotonic() + 100000
-            events_paused = True
 
         if time.monotonic() - loopstart > 30:
             to = time.monotonic() + tout
@@ -1271,21 +1254,20 @@ def subscribeEvents(keycallback, fieldcallback, timeout=None):
     # If timeout is None, read from settings
     if timeout is None:
         timeout = get_inactivity_timeout()
-    eventsthreadpointer = threading.Thread(
+    events_thread = threading.Thread(
         target=eventsThread, args=(keycallback, fieldcallback, timeout)
     )
-    eventsthreadpointer.daemon = True
-    eventsthreadpointer.start()
+    events_thread.daemon = True
+    events_thread.start()
 
 
 def pauseEvents():
-    global eventsrunning
+    """Stop the events thread reading keys and pieces, for good.
+
+    Called only before the serial board is released (Centaur hand-off, shutdown),
+    so there is no resume. The half-second lets a loop already past the check
+    finish its read before the caller cleans up the controller.
+    """
     log.info("[board.pauseEvents] Pausing events")
-    eventsrunning = 0
+    _events_enabled.clear()
     time.sleep(0.5)
-
-
-def unPauseEvents():
-    global eventsrunning
-    log.info("[board.unPauseEvents] Unpausing events")
-    eventsrunning = 1
