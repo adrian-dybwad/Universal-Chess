@@ -17,7 +17,6 @@ from .waveshare.epd2in9d import EPD
 from .widget import Widget, stop_widgets
 
 log = logging.getLogger(__name__)
-# log.setLevel(logging.INFO)
 
 
 class Manager:

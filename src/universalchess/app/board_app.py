@@ -7918,7 +7918,7 @@ def main():
             # Compare with emulator if in compare mode (using RemoteController)
             if _game.controller is not None and _game.controller.remote_controller is not None:
                 remote = _game.controller.remote_controller
-                match, emulator_response = remote.compare_with_shadow(data)
+                match, _ = remote.compare_with_shadow(data)
                 if match is False:
                     log.error("[Relay] MISMATCH: Emulator response differs from shadow host")
                 elif match is True:

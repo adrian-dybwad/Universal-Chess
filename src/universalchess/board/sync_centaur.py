@@ -24,7 +24,6 @@ from types import SimpleNamespace
 import serial
 
 log = logging.getLogger(__name__)
-# log.setLevel(logging.INFO)
 
 
 from universalchess.board import time_utils
@@ -1510,7 +1509,6 @@ class SyncCentaur:
             self.ser.write(bytes([0x4D]))
             self.ser.write(bytes([0x4E]))
             self._send_command(command.DGT_BUS_SEND_87)
-            # self.sendPacket(command.DGT_RETURN_BUSADRES)
             return
 
         log.debug(f"Discovery: packet: {' '.join(f'{b:02x}' for b in packet)}")

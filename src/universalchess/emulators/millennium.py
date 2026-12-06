@@ -215,14 +215,10 @@ class PacketParser:
         if received_crc != expected_crc:
             # CRC doesn't match, but don't reset - keep accumulating
             # The next byte might be part of the actual CRC
-            # Only log if buffer is getting large (to avoid spam)
-            # if len(self.buffer) > 10:
-            #    log.debug(f"[Millennium.PacketParser] CRC check failed: received=0x{received_crc:02X}, expected=0x{expected_crc:02X}, buffer_len={len(self.buffer)}")
             return (None, None, False)
 
         # CRC matches! Packet is valid
         packet_type = payload[0] if payload else None
-        # log.info(f"[Millennium.PacketParser] Valid packet: type=0x{packet_type:02X} ({chr(packet_type) if packet_type and 32 <= packet_type < 127 else '?'}), payload_len={len(payload)}, crc=0x{received_crc:02X}")
 
         # Create a copy of payload excluding the packet_type byte
         result_payload = payload[1:].copy() if len(payload) > 1 else []
@@ -619,7 +615,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling S packet: payload={payload}")
         if self.manager is not None:
             fen = self.manager.get_fen()
             self.encode_millennium_command("s" + self.fen_to_eone(fen))
@@ -636,8 +631,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling L packet: payload={payload}")
-
         # Extract slot time from first two bytes as ASCII hex digits
         slot_time = None
         if len(payload) >= 2:
@@ -747,7 +740,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling X packet: payload={payload}")
         self._app_leds.paint(self._leds_off)
         self.encode_millennium_command("x")
 
@@ -760,9 +752,7 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling T packet: payload={payload}")
         # T command has no reply, so we don't encode a response
-        # self.encode_millennium_command("t")
 
     def handle_v(self, payload):
         """Handle packet type 'V' - firmware version.
@@ -773,7 +763,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling V packet: payload={payload}")
         version = "1234"
         self.encode_millennium_command("v" + version)
 
@@ -804,7 +793,7 @@ class Millennium:
 
         if address == 0:
             # Address 0x00 – Serial port / block CRC behaviour
-            # "Address 00 = Serial port setup … b0 = Block parity disable (0=Enabled, 1=Disabled). b7–b1 unused."
+            # The spec reads: "Address 00 = Serial port setup … b0 = Block parity disable (0=Enabled, 1=Disabled). b7–b1 unused."
             # Practical effects
             # 0x00 (all bits 0):
             # Normal mode, CRC required on every command and reply.
@@ -829,7 +818,7 @@ class Millennium:
                 )
         elif address == 1:
             # Address 0x01 – Scan time (board polling rate)
-            # "Address 01 = Scan time … time in units of 2.048 mS to do a complete scan of the board … defaults to 20 … minimum allowed 15, values <15 become 20, maximum 255."
+            # The spec reads: "Address 01 = Scan time … time in units of 2.048 mS to do a complete scan of the board … defaults to 20 … minimum allowed 15, values <15 become 20, maximum 255."
             # This sets how often the board reads the reed sensors for all 64 squares.
             # Raw value → real time
             # Each unit = 2.048 ms
@@ -889,7 +878,7 @@ class Millennium:
             # Board only replies to explicit S commands.
             # Best when you want full pull-based control from the host.
 
-            # 2 (periodic)
+            # 2 (periodic):
             # Board sends status at a period set by EEPROM 0x03, regardless of whether anything changed.
             # Good for recording / logging at fixed intervals.
 
@@ -917,7 +906,7 @@ class Millennium:
             value = 2
         elif address == 3:
             # Address 0x03 – Automatic status report period
-            # "Address 03 = Automatic status report time. This is the time between automatic status reports if enabled, in units of 4.096mS."
+            # The spec reads: "Address 03 = Automatic status report time. This is the time between automatic status reports if enabled, in units of 4.096mS."
             # This only matters when Address 0x02 mode = 010 (value 2) ("send status with time set at address 03").
 
             # Raw value → real time
@@ -942,7 +931,7 @@ class Millennium:
         elif address == 4:
             # Address 0x04 – LED brightness
 
-            # "Address 04 = LED brightness – 0 = Dim, >14 = Full brightness."
+            # The spec reads: "Address 04 = LED brightness – 0 = Dim, >14 = Full brightness."
 
             # Controls global LED intensity for all 81 LEDs.
 
@@ -995,7 +984,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling R packet: payload={payload}")
         self.encode_millennium_command("r")
         return False
 
@@ -1008,7 +996,6 @@ class Millennium:
             payload: List of ASCII character values in the payload
 
         """
-        # log.info(f"[Millennium] Handling I packet: payload={payload}")
         identity = "0055mm"
         self.encode_millennium_command("i" + identity)
         return False

@@ -720,7 +720,7 @@ def require_webdav_authentication():
         Response object with 401 status if not authenticated, None if authenticated
 
     """
-    is_authenticated, username = verify_webdav_authentication()
+    is_authenticated, _ = verify_webdav_authentication()
     if not is_authenticated:
         response = Response("Authentication required", mimetype="text/plain", status=401)
         response.headers["WWW-Authenticate"] = 'Basic realm="WebDAV"'
@@ -741,7 +741,7 @@ def requires_auth(f):
 
     @wraps(f)
     def decorated(*args, **kwargs):
-        is_authenticated, username = verify_webdav_authentication()
+        is_authenticated, _ = verify_webdav_authentication()
         if not is_authenticated:
             response = Response(
                 json.dumps({"error": "Authentication required"}),
@@ -1629,8 +1629,7 @@ def handle_preflight():
             # Create parent directories if needed
             os.makedirs(os.path.dirname(full_path), exist_ok=True)
             with open(full_path, "wb") as f:
-                # WebDAV PUT body into a path already contained by safe_under_base.
-                # nosemgrep: python.django.security.injection.request-data-write.request-data-write
+                # nosemgrep: request-data-write - full_path is contained by safe_under_base
                 f.write(request.data)
 
             # NOTE: a DGT Centaur legacy feature used to interpret an uploaded

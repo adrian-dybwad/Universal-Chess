@@ -1363,7 +1363,7 @@ class IconButtonWidget(Widget):
         pole_x = left + 4
         draw.line([(pole_x, top + 2), (pole_x, bottom - 2)], fill=line_color, width=2)
 
-        # Flag (wavy)
+        # Wavy flag
         flag_top = top + 4
         flag_bottom = y
         flag_right = x + half - 4
@@ -1609,7 +1609,7 @@ class IconButtonWidget(Widget):
             outline=line_color,
         )
 
-        # Body (trapezoid)
+        # Trapezoid body
         body_points = [
             (x - int(8 * s), base_top),
             (x - int(6 * s), y - int(4 * s)),
@@ -1723,7 +1723,7 @@ class IconButtonWidget(Widget):
             outline=line_color,
         )
 
-        # Body (tapered)
+        # Tapered body
         body_points = [
             (x - int(6 * s), base_top),
             (x - int(4 * s), y),

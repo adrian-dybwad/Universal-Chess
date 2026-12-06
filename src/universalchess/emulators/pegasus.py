@@ -441,7 +441,6 @@ class Pegasus:
 
                     # Check if this could be a length byte
                     # Length should equal: distance from length to terminator (including terminator)
-                    # So: candidate_length == (terminator_pos - i)
                     if candidate_length == (terminator_pos - i):
                         # Found a potential length byte
                         # Type should be at position i - 1

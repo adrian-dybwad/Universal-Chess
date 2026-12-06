@@ -61,8 +61,8 @@ class RaspberryPi:
         self.SPI = spidev.SpiDev()
         self.GPIO_RST_PIN = gpiozero.LED(self.RST_PIN)
         self.GPIO_DC_PIN = gpiozero.LED(self.DC_PIN)
-        # self.GPIO_CS_PIN     = gpiozero.LED(self.CS_PIN)
-        # self.GPIO_PWR_PIN    = gpiozero.LED(self.PWR_PIN)
+        # CS is driven by the SPI controller and PWR is wired to the supply, so
+        # neither line is claimed.
         # BUSY is read synchronously via digital_read (.value); no edge/hold
         # callback is ever attached. A plain InputDevice claims the line for
         # value reads only, so the lgpio alert thread (lgPthAlert) -- which
@@ -83,28 +83,17 @@ class RaspberryPi:
                 self.GPIO_DC_PIN.on()
             else:
                 self.GPIO_DC_PIN.off()
-        # elif pin == self.CS_PIN:
-        #     if value:
-        #         self.GPIO_CS_PIN.on()
-        #     else:
-        #         self.GPIO_CS_PIN.off()
-        # elif pin == self.PWR_PIN:
-        #     if value:
-        #         self.GPIO_PWR_PIN.on()
-        #     else:
-        #         self.GPIO_PWR_PIN.off()
 
     def digital_read(self, pin):
+        """Return the level of a claimed line; raise ValueError for any other pin."""
         if pin == self.BUSY_PIN:
             return self.GPIO_BUSY_PIN.value
         if pin == self.RST_PIN:
-            return self.RST_PIN.value
+            return self.GPIO_RST_PIN.value
         if pin == self.DC_PIN:
-            return self.DC_PIN.value
-        # elif pin == self.CS_PIN:
-        #     return self.CS_PIN.value
-        if pin == self.PWR_PIN:
-            return self.PWR_PIN.value
+            return self.GPIO_DC_PIN.value
+        msg = f"GPIO {pin} is not claimed by the e-paper backend"
+        raise ValueError(msg)
 
     def delay_ms(self, delaytime):
         time.sleep(delaytime / 1000.0)
@@ -137,14 +126,11 @@ class RaspberryPi:
 
         self.GPIO_RST_PIN.off()
         self.GPIO_DC_PIN.off()
-        # self.GPIO_PWR_PIN.off()
         logger.debug("close 5V, Module enters 0 power consumption ...")
 
         if cleanup:
             self.GPIO_RST_PIN.close()
             self.GPIO_DC_PIN.close()
-            # self.GPIO_CS_PIN.close()
-            # self.GPIO_PWR_PIN.close()
             self.GPIO_BUSY_PIN.close()
 
 
