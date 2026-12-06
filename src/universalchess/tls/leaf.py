@@ -83,9 +83,13 @@ def is_valid_dns_name(name: str) -> bool:
     return len(name) <= _MAX_DNS_NAME_LENGTH and _DNS_NAME_RE.fullmatch(name) is not None
 
 
+class InvalidCertificateNameError(ValueError):
+    """A name -- the hostname or a configured extra -- no certificate can carry."""
+
+
 def _require_valid_name(name: str) -> None:
     if not (is_ip_address(name) or is_valid_dns_name(name)):
-        raise ValueError(f"invalid certificate name: {name!r}")
+        raise InvalidCertificateNameError(f"invalid certificate name: {name!r}")
 
 
 def issue_self_signed_leaf(

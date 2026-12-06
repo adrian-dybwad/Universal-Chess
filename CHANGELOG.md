@@ -2298,6 +2298,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   3.9 build, and the job failed at setup. Each version now runs in the
   official `python:<version>-slim` image, as an unprivileged user.
 
+- **A defect setting up the HTTPS certificate read like a stale certificate
+  or an unwritable directory**: the certificate command run at start caught
+  every exception and printed it as one `TLS: ...` line with exit status 1,
+  and the check that the served certificate still names the board's hostname
+  caught every exception and treated the certificate as stale. A config
+  directory that cannot be written and a hostname no certificate can carry
+  are still one `TLS: ...` line on stderr and status 1, and a certificate
+  file that cannot be read, is not PEM, or has no subject alternative names
+  is still stale with one warning. Anything else raises with its traceback.
+
 - **A leftover player name no longer replaces the engine in the PGN**:
   The Name field is only shown for Human, but a name set there stayed on
   the slot after Type switched to Engine or Hand+Brain and overrode the

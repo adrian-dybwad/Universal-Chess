@@ -7,12 +7,18 @@ import sys
 from pathlib import Path
 
 from . import current_mdns_name, ensure_certificates
+from .leaf import InvalidCertificateNameError
 
 _DEFAULT_CONFIG_DIR = "/opt/universalchess/config"
 
 
 def main(argv=None) -> int:
-    """Ensure a hostname-matching TLS leaf exists for the current hostname."""
+    """Ensure a hostname-matching TLS leaf exists for the current hostname.
+
+    A config dir that cannot be written and a hostname no certificate can carry
+    are one ``TLS: ...`` line on stderr and exit status 1. Anything else is a
+    defect and raises, so the unit's journal gets the traceback.
+    """
     parser = argparse.ArgumentParser(
         prog="universalchess.tls",
         description="Ensure a hostname-matching self-signed TLS leaf exists.",
@@ -31,14 +37,13 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    logger = logging.getLogger("universalchess.tls")
 
     try:
         cert_path, _key_path, regenerated = ensure_certificates(
             Path(args.config_dir), force=args.force
         )
-    except Exception as exc:  # noqa: BLE001 -- CLI surfaces any failure to the unit
-        logger.error("TLS: %s", exc)
+    except (OSError, InvalidCertificateNameError) as exc:
+        sys.stderr.write(f"TLS: {exc}\n")
         return 1
 
     if regenerated:

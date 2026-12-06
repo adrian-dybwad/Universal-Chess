@@ -16,6 +16,8 @@ and cleanup pages.
 import logging
 from pathlib import Path
 
+from cryptography import x509
+
 from universalchess.connectivity.mdns import MDNS_SUFFIX, current_mdns_name, short_hostname
 
 from .change_request import (
@@ -125,14 +127,12 @@ def certificate_dns_names(cert_path: Path) -> set[str]:
     if not cert_path.exists():
         return set()
     try:
-        from cryptography import x509
-
         cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        return set(san.get_values_for_type(x509.DNSName))
-    except Exception:  # noqa: BLE001 -- any parse failure means treat as stale
+    except (OSError, ValueError, x509.ExtensionNotFound):
         logger.warning("TLS: could not read SAN from %s; treating as stale", cert_path)
         return set()
+    return set(san.get_values_for_type(x509.DNSName))
 
 
 def certificate_covers_current_hostname(cert_path: Path) -> bool:

@@ -10,6 +10,7 @@ These guard:
 
 import datetime
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from universalchess import tls
 from universalchess.tests.tls_fixtures import write_legacy_ca as _write_legacy_ca
+from universalchess.tls import __main__ as tls_cli
 from universalchess.tls import legacy as tls_legacy
 from universalchess.tls.leaf import issue_self_signed_leaf
 from universalchess.tls.manager import SIGNER_VERSION, CertManager
@@ -68,6 +70,109 @@ class TestCertificateDnsNames:
     def test_missing_file_returns_empty(self, tmp_path):
         """A missing cert yields no names rather than raising."""
         assert tls.certificate_dns_names(tmp_path / "nope.pem") == set()
+
+    @pytest.mark.parametrize(
+        "write_unusable_cert",
+        [
+            pytest.param(lambda path: path.write_text("not a certificate\n"), id="not-pem"),
+            pytest.param(lambda path: path.write_bytes(_cert_without_san()), id="no-san"),
+            pytest.param(lambda path: path.mkdir(), id="unreadable"),
+        ],
+    )
+    def test_an_unusable_cert_is_stale_with_one_warning(
+        self, tmp_path, caplog, write_unusable_cert
+    ):
+        """A cert that cannot be read, parsed or has no SAN reads as stale.
+
+        Why: guards each expected failure once the handler catches only
+        what reading and parsing raise, instead of every exception.
+
+        How a regression manifests: the call raises, returns names, or logs
+        anything but one warning naming the file.
+        """
+        cert = tmp_path / "server.pem"
+        write_unusable_cert(cert)
+
+        assert tls.certificate_dns_names(cert) == set()
+        warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+        assert [r.levelno for r in warnings] == [logging.WARNING]
+        assert str(cert) in warnings[0].getMessage()
+
+
+def _cert_without_san() -> bytes:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "dgtcentaur")])
+    now = _utc_now()
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now)
+        .not_valid_after(now + datetime.timedelta(days=1))
+        .sign(key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM)
+
+
+class _HostnameDefectError(Exception):
+    """A failure reading the hostname that nothing expects, standing in for a defect."""
+
+
+class TestCli:
+    """``python -m universalchess.tls``, run by ``universal-chess-tls.service``."""
+
+    def test_an_invalid_hostname_exits_1_with_one_line(self, tmp_path, monkeypatch, capsys):
+        """A hostname no certificate can carry is a one-line failure, exit 1.
+
+        Why: the CLI caught every exception into one logged line, so a defect
+        and a bad hostname looked the same; the expected failures now have
+        their own type and stderr line.
+
+        How a regression manifests: a non-1 exit, or stderr not naming the
+        hostname.
+        """
+        monkeypatch.setattr(
+            "universalchess.connectivity.mdns.socket.gethostname", lambda: "brett-ü"
+        )
+
+        assert tls_cli.main([str(tmp_path)]) == 1
+        assert capsys.readouterr().err == "TLS: invalid certificate name: 'brett-ü'\n"
+
+    @pytest.mark.usefixtures("fixed_hostname")
+    def test_an_unwritable_config_dir_exits_1_with_one_line(self, tmp_path, capsys):
+        """A config dir that cannot hold ``ssl/`` is a one-line failure, exit 1.
+
+        Why: the filesystem failure is the CLI's other expected outcome.
+
+        How a regression manifests: the call raises, exits 0, or prints
+        nothing to stderr.
+        """
+        not_a_dir = tmp_path / "config"
+        not_a_dir.write_text("")
+
+        assert tls_cli.main([str(not_a_dir)]) == 1
+        err = capsys.readouterr().err
+        assert err.startswith("TLS: ")
+        assert err.count("\n") == 1
+
+    def test_a_defect_raises_out_of_the_cli(self, tmp_path, monkeypatch):
+        """A defect is not reduced to a one-line failure.
+
+        Why: the interpreter's traceback and exit status 1 are what the unit's
+        journal needs for a defect; the catch-all printed only its message.
+
+        How a regression manifests: ``main`` returns 1 instead of raising.
+        """
+
+        def gethostname():
+            raise _HostnameDefectError
+
+        monkeypatch.setattr("universalchess.connectivity.mdns.socket.gethostname", gethostname)
+
+        with pytest.raises(_HostnameDefectError):
+            tls_cli.main([str(tmp_path)])
 
 
 class TestCoversCurrentHostname:
