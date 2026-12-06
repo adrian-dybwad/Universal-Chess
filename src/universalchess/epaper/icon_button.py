@@ -6,7 +6,7 @@ button menus on the small e-paper display.
 
 import math
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from .framework.widget import DITHER_PATTERNS, Widget, ignore_child_update
 from .text import Justify, Overflow, TextWidget
@@ -21,6 +21,15 @@ except ImportError:
 
 # Module-level knight logo cache by size, set by application at startup
 _knight_logos: dict[int, tuple[Image.Image, Image.Image]] = {}
+
+# Promotion-menu piece icons: piece letter, then w (White) or b (Black).
+_PROMOTION_ICONS = frozenset({"Qw", "Qb", "Rw", "Rb", "Bw", "Bb", "Nw", "Nb"})
+# Piece masks: ink where the piece is painted, clear for its cutouts.
+_MASK_INK = 255
+_MASK_CLEAR = 0
+# A hollow piece keeps a ring of its silhouette one pixel wide per this many
+# pixels of icon size: 2 px on the standard 36 px icon.
+_HOLLOW_RING_DIVISOR = 18
 
 
 def _filled_silhouette(mask: Image.Image) -> Image.Image:
@@ -877,14 +886,8 @@ class IconButtonWidget(Widget):
             self._draw_power_icon(draw, x, y, size, line_color)
         elif icon_name == "reboot":
             self._draw_reboot_icon(draw, x, y, size, line_color)
-        elif icon_name in ("Qw", "Qb"):
-            self._draw_queen_icon(draw, x, y, size, line_color, selected, icon_name == "Qw")
-        elif icon_name in ("Rw", "Rb"):
-            self._draw_rook_icon(draw, x, y, size, line_color, selected, icon_name == "Rw")
-        elif icon_name in ("Bw", "Bb"):
-            self._draw_bishop_icon(draw, x, y, size, line_color, selected, icon_name == "Bw")
-        elif icon_name in ("Nw", "Nb"):
-            self._draw_knight_piece_icon(draw, x, y, size, line_color, selected, icon_name == "Nw")
+        elif icon_name in _PROMOTION_ICONS:
+            self._draw_promotion_piece_icon(draw, icon_name, x, y, size, line_color)
         elif icon_name == "engine":
             self._draw_engine_icon(draw, x, y, size, line_color)
         elif icon_name == "elo":
@@ -1547,28 +1550,50 @@ class IconButtonWidget(Widget):
             fill=line_color,
         )
 
-    def _draw_queen_icon(
-        self,
-        draw: ImageDraw.Draw,
-        x: int,
-        y: int,
-        size: int,
-        line_color: int,
-        selected: bool,
-        is_white: bool,
-    ):
-        """Draw a queen chess piece icon.
+    def _draw_promotion_piece_icon(
+        self, draw: ImageDraw.Draw, icon_name: str, x: int, y: int, size: int, line_color: int
+    ) -> None:
+        """Draw a promotion-menu piece: filled for Black (``?b``), hollow for White (``?w``).
+
+        The piece is drawn once as an ink mask. Black paints the whole mask; White
+        paints only a ring at its edge, so both colours share one silhouette and
+        the button background shows through White's body. This matches the hollow
+        white and filled black kings on the colour-choice menu.
 
         Args:
             draw: ImageDraw object
+            icon_name: ``Q``, ``R``, ``B`` or ``N`` followed by ``w`` or ``b``
             x: X center position
             y: Y center position
             size: Icon size in pixels
-            line_color: Line color (0=black, 255=white)
-            selected: Whether button is selected
-            is_white: Whether to draw white piece (filled) or black piece (outline)
+            line_color: Ink color (0=black, 255=white)
 
         """
+        half = size // 2
+        # One pixel of slack on each side for shapes that touch the icon box.
+        margin = 1
+        center = half + margin
+        mask = Image.new("L", (size + 2 * margin + 1, size + 2 * margin + 1), _MASK_CLEAR)
+        mask_draw = ImageDraw.Draw(mask)
+        piece = icon_name[0]
+        if piece == "N":
+            # Drawn as on a selected button: ink 255 and cutouts 0 is the mask.
+            self._draw_knight_icon(mask_draw, center, center, size, _MASK_INK, selected=True)
+        else:
+            mask_drawers = {
+                "Q": self._draw_queen_mask,
+                "R": self._draw_rook_mask,
+                "B": self._draw_bishop_mask,
+            }
+            mask_drawers[piece](mask_draw, center, center, size)
+        if icon_name[1] == "w":
+            ring = max(1, round(size / _HOLLOW_RING_DIVISOR))
+            body = mask.filter(ImageFilter.MinFilter(2 * ring + 1))
+            mask = ImageChops.subtract(mask, body)
+        draw.bitmap((x - center, y - center), mask, fill=line_color)
+
+    def _draw_queen_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
+        """Draw a queen's ink mask centred on (x, y)."""
         half = size // 2
         s = size / 36.0  # Scale factor
 
@@ -1576,8 +1601,8 @@ class IconButtonWidget(Widget):
         base_top = y + half - int(6 * s)
         draw.rectangle(
             [x - int(10 * s), base_top, x + int(10 * s), y + half - int(2 * s)],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Trapezoid body
@@ -1587,7 +1612,7 @@ class IconButtonWidget(Widget):
             (x + int(6 * s), y - int(4 * s)),
             (x + int(8 * s), base_top),
         ]
-        draw.polygon(body_points, fill=line_color, outline=line_color)
+        draw.polygon(body_points, fill=_MASK_INK, outline=_MASK_INK)
 
         # Crown points (5 spikes)
         crown_base = y - int(4 * s)
@@ -1600,8 +1625,8 @@ class IconButtonWidget(Widget):
                     (spike_x, crown_top),
                     (spike_x + int(2 * s), crown_base),
                 ],
-                fill=line_color,
-                outline=line_color,
+                fill=_MASK_INK,
+                outline=_MASK_INK,
             )
             # Small circle on top of each spike
             draw.ellipse(
@@ -1611,21 +1636,12 @@ class IconButtonWidget(Widget):
                     spike_x + int(2 * s),
                     crown_top + int(2 * s),
                 ],
-                fill=line_color,
-                outline=line_color,
+                fill=_MASK_INK,
+                outline=_MASK_INK,
             )
 
-    def _draw_rook_icon(
-        self,
-        draw: ImageDraw.Draw,
-        x: int,
-        y: int,
-        size: int,
-        line_color: int,
-        selected: bool,
-        is_white: bool,
-    ):
-        """Draw a rook chess piece icon."""
+    def _draw_rook_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
+        """Draw a rook's ink mask centred on (x, y), with its battlement gaps clear."""
         half = size // 2
         s = size / 36.0
 
@@ -1633,15 +1649,15 @@ class IconButtonWidget(Widget):
         base_top = y + half - int(6 * s)
         draw.rectangle(
             [x - int(10 * s), base_top, x + int(10 * s), y + half - int(2 * s)],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Body
         draw.rectangle(
             [x - int(7 * s), y - int(4 * s), x + int(7 * s), base_top],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Battlements (top). The rectangle spans from the crenellation top
@@ -1653,12 +1669,11 @@ class IconButtonWidget(Widget):
         battlement_top = y - half + int(2 * s)
         draw.rectangle(
             [x - int(9 * s), battlement_top, x + int(9 * s), battlement_base],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Cut out the gaps in battlements
-        gap_color = 0 if selected else 255
         for i in [-1, 1]:
             gap_x = x + int(i * 4 * s)
             draw.rectangle(
@@ -1668,21 +1683,12 @@ class IconButtonWidget(Widget):
                     gap_x + int(2 * s),
                     battlement_top + int(4 * s),
                 ],
-                fill=gap_color,
-                outline=gap_color,
+                fill=_MASK_CLEAR,
+                outline=_MASK_CLEAR,
             )
 
-    def _draw_bishop_icon(
-        self,
-        draw: ImageDraw.Draw,
-        x: int,
-        y: int,
-        size: int,
-        line_color: int,
-        selected: bool,
-        is_white: bool,
-    ):
-        """Draw a bishop chess piece icon."""
+    def _draw_bishop_mask(self, draw: ImageDraw.Draw, x: int, y: int, size: int) -> None:
+        """Draw a bishop's ink mask centred on (x, y), with its mitre slit clear."""
         half = size // 2
         s = size / 36.0
 
@@ -1690,8 +1696,8 @@ class IconButtonWidget(Widget):
         base_top = y + half - int(6 * s)
         draw.rectangle(
             [x - int(8 * s), base_top, x + int(8 * s), y + half - int(2 * s)],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Tapered body
@@ -1702,7 +1708,7 @@ class IconButtonWidget(Widget):
             (x + int(4 * s), y),
             (x + int(6 * s), base_top),
         ]
-        draw.polygon(body_points, fill=line_color, outline=line_color)
+        draw.polygon(body_points, fill=_MASK_INK, outline=_MASK_INK)
 
         # Mitre top (pointed hat)
         draw.polygon(
@@ -1711,41 +1717,23 @@ class IconButtonWidget(Widget):
                 (x, y - half + int(2 * s)),
                 (x + int(4 * s), y - int(8 * s)),
             ],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Small ball on top
         draw.ellipse(
             [x - int(2 * s), y - half, x + int(2 * s), y - half + int(4 * s)],
-            fill=line_color,
-            outline=line_color,
+            fill=_MASK_INK,
+            outline=_MASK_INK,
         )
 
         # Diagonal slit on mitre
-        slit_color = 0 if selected else 255
         draw.line(
             [(x - int(2 * s), y - int(6 * s)), (x + int(2 * s), y - int(10 * s))],
-            fill=slit_color,
+            fill=_MASK_CLEAR,
             width=max(1, int(1.5 * s)),
         )
-
-    def _draw_knight_piece_icon(
-        self,
-        draw: ImageDraw.Draw,
-        x: int,
-        y: int,
-        size: int,
-        line_color: int,
-        selected: bool,
-        is_white: bool,
-    ):
-        """Draw a knight chess piece icon (for promotion menu).
-
-        Similar to _draw_knight_icon but designed for promotion context.
-        """
-        # Reuse the existing knight icon drawing
-        self._draw_knight_icon(draw, x, y, size, line_color, selected)
 
     def _draw_engine_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw an engine/CPU icon (circuit-like design)."""

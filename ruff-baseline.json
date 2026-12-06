@@ -95,7 +95,7 @@
   "src/universalchess/epaper/game_analysis.py": {"ANN001": 9, "ANN202": 1, "ANN204": 2, "FBT001": 2, "FBT002": 1, "G004": 1, "PLC0415": 3, "PLR0913": 2, "PLR2004": 1, "RUF046": 1},
   "src/universalchess/epaper/game_over.py": {"ANN001": 2, "ANN204": 1, "C901": 1, "D401": 1, "G004": 1, "PLC0415": 1, "PLR0913": 1},
   "src/universalchess/epaper/gray.py": {"ANN001": 1, "D401": 1},
-  "src/universalchess/epaper/icon_button.py": {"ANN001": 1, "ANN201": 1, "ANN202": 55, "ANN204": 1, "ARG002": 5, "C901": 2, "D202": 1, "D401": 1, "D417": 1, "FBT001": 28, "FBT002": 6, "FBT003": 2, "G004": 1, "PLC0415": 6, "PLR0912": 2, "PLR0913": 20, "PLR0915": 2, "PLR2004": 2, "RUF046": 6, "SLF001": 2},
+  "src/universalchess/epaper/icon_button.py": {"ANN001": 1, "ANN201": 1, "ANN202": 51, "ANN204": 1, "C901": 2, "D202": 1, "D401": 1, "D417": 1, "FBT001": 20, "FBT002": 6, "FBT003": 2, "G004": 1, "PLC0415": 6, "PLR0912": 2, "PLR0913": 17, "PLR0915": 2, "PLR2004": 2, "RUF046": 6, "SLF001": 2},
   "src/universalchess/epaper/icon_menu.py": {"ANN001": 2, "ANN202": 2, "ANN204": 1, "C901": 1, "D401": 1, "FBT001": 2, "FBT002": 2, "G004": 2, "PLC0415": 1, "PLR0911": 1, "PLR0913": 2, "PLW0603": 1},
   "src/universalchess/epaper/info_overlay.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "D417": 1, "G004": 1, "PLR0913": 1},
   "src/universalchess/epaper/install_status.py": {"ANN001": 1, "ANN204": 1, "D107": 1, "FBT001": 1, "G004": 1, "PLC0415": 3, "PLR2004": 2},

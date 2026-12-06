@@ -2107,6 +2107,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the teaser keeps only what remains, and the drawn icon is clamped to that
   band (as the trailing radio already was).
 
+- **The promotion menu drew the same filled pieces for White and Black**: the
+  queen, rook, bishop and knight drawers took the piece's colour and ignored
+  it, so the menu never showed which side was promoting, and White's pieces
+  disagreed with the hollow white king on the colour-choice menu. White's
+  promotion pieces are now hollow: the same silhouette as Black's, drawn as a
+  2 px ring with the button background showing through the body. Black's stay
+  filled.
+
 - **The analysis quality bar kept English move labels on a non-English board**:
   Blunder, Mistake, Inaccuracy, Good, and Brilliant were drawn from the
   classifier as-is, so a French device showed "Inaccuracy" instead of
