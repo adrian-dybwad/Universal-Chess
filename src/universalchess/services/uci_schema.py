@@ -31,6 +31,7 @@ import threading
 from collections.abc import Callable
 
 from universalchess.board.logging import log
+from universalchess.board.settings import CORRUPT_CONFIG_ERRORS
 from universalchess.paths import CONFIG_DIR, ENGINES_DIR, get_engine_path
 from universalchess.services import engine_profiles, profile_labels
 from universalchess.services.engine_profiles import ProfileField, ProfileGroup
@@ -872,6 +873,10 @@ def seed_config(
 
 _strength_sections: dict[str, list[dict]] = {}
 
+# What producing an engine's config raises when the engine is unavailable:
+# a missing or unlaunchable binary, or a config that cannot be written.
+_SEED_FAILURES = (EngineProbeError, OSError)
+
 # Always offered, whatever the probe returned: Default is the stored strength of
 # a freshly configured player, so a list without it cannot render the current
 # selection.
@@ -889,9 +894,10 @@ def strength_sections_for_engine(engine_name: str) -> list[dict]:
     on-device picker cannot drift from them.
 
     An engine that cannot be probed -- a missing binary, or one that will not
-    launch -- yields the Default row alone. Listing rungs the engine may not
-    support would be worse than listing the one that always resolves, and the
-    picker has to render rather than raise on the menu thread.
+    launch -- or whose config cannot be written or parsed yields the Default
+    row alone. Listing rungs the engine may not support would be worse than
+    listing the one that always resolves. Anything else is a defect and
+    raises, uncached, so it is not pinned to Default-only until the next write.
 
     Cached per engine until that engine's profiles are written, which
     :func:`forget_strength_sections` is registered to observe. The cache exists
@@ -925,10 +931,10 @@ def strength_sections_for_engine(engine_name: str) -> list[dict]:
         if not any(level["value"] == "Default" for level in levels):
             levels.insert(0, dict(_DEFAULT_SECTION))
         log.debug("[uci_schema] Engine %s levels: %s", engine_name, levels)
-    except EngineProbeError as e:
+    except _SEED_FAILURES as e:
         log.warning("[uci_schema] Cannot probe %s for levels: %s", engine_name, e)
-    except Exception as e:  # noqa: BLE001 - the picker must still render
-        log.warning("[uci_schema] Error loading levels for %s: %s", engine_name, e)
+    except CORRUPT_CONFIG_ERRORS as e:
+        log.warning("[uci_schema] Cannot read the levels for %s: %s", engine_name, e)
 
     _strength_sections[engine_name] = levels
     return levels
@@ -982,7 +988,7 @@ def strength_display_for_engine(engine_name: str, section: str) -> str:
 
     try:
         config_path = seed_config(engine_name)
-    except Exception as e:
+    except _SEED_FAILURES as e:
         log.warning("[uci_schema] Cannot resolve strength label for %s: %s", engine_name, e)
         return section
     return strength_section_display(
@@ -1010,7 +1016,7 @@ def strength_elo_for_engine(engine_name: str, section: str) -> int | None:
         return None
     try:
         config_path = seed_config(engine_name)
-    except Exception as e:  # noqa: BLE001 - an unprobeable engine is "unknown", not fatal
+    except _SEED_FAILURES as e:
         log.warning("[uci_schema] Cannot resolve strength Elo for %s: %s", engine_name, e)
         return None
     return strength_section_elo(config_path, section)

@@ -4518,6 +4518,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   to an engine's profiles now invalidates that engine's rows -- and only that
   engine's, since rebuilding another's can mean launching its binary.
 
+- **A defect resolving an engine's strengths read like an unprobeable
+  engine**: the strength picker rows, the strength shown on the game card and
+  in the PGN, and the Elo the Auto coach matches against each caught every
+  exception as a warning. A defect gave the picker Default alone -- cached
+  until the engine's profiles were next written -- the card the stored
+  profile id, and the coach no Elo. An engine that cannot be probed, a config
+  that cannot be written, and (for the picker) a profile file that cannot be
+  parsed still give those answers with a warning; anything else raises.
+
 - **An engine loaded with a strength that no longer existed said nothing about
   it**: a stored strength that matches no profile falls back to the engine-wide
   `[DEFAULT]`, which was the intended safety net but happened without a trace, so

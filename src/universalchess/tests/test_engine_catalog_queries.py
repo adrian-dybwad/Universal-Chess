@@ -6,6 +6,8 @@ cache, so neither could be asked from a test and neither was available to the
 web. They live with the engines now.
 """
 
+import logging
+
 import pytest
 
 from universalchess.managers import engine_manager
@@ -216,3 +218,88 @@ def test_an_unprobeable_engine_still_offers_default(monkeypatch):
     assert uci_schema.strength_sections_for_engine("ghost") == [
         {"value": "Default", "label": "Default"}
     ]
+
+
+DEFAULT_ROW = {"value": "Default", "label": "Default"}
+STORED_SECTION = "1400 ELO"
+
+# Each strength question, and what it answers when the engine's config cannot
+# be produced.
+STRENGTH_QUERIES = [
+    pytest.param(
+        lambda: uci_schema.strength_sections_for_engine("ghost"), [DEFAULT_ROW], id="rows"
+    ),
+    pytest.param(
+        lambda: uci_schema.strength_display_for_engine("ghost", STORED_SECTION),
+        STORED_SECTION,
+        id="display",
+    ),
+    pytest.param(
+        lambda: uci_schema.strength_elo_for_engine("ghost", STORED_SECTION), None, id="elo"
+    ),
+]
+
+
+class _SeedDefectError(Exception):
+    """A failure ``seed_config`` does not raise, standing in for a defect."""
+
+
+def _seed_config_raising(monkeypatch, error):
+    def seed(_name):
+        raise error
+
+    monkeypatch.setattr(uci_schema, "seed_config", seed)
+
+
+@pytest.mark.parametrize(("ask", "unavailable_answer"), STRENGTH_QUERIES)
+def test_a_config_that_cannot_be_written_gives_the_unavailable_answer(
+    monkeypatch, caplog, ask, unavailable_answer
+):
+    """An engine whose config cannot be written answers as an unprobeable one does.
+
+    Why: writing the seeded ``.uci`` fails on a read-only or full card, which
+    is a condition of the board, not a defect.
+
+    How a regression manifests: the question raises, invents an answer, or
+    logs anything but one warning.
+    """
+    _seed_config_raising(monkeypatch, OSError("read-only file system"))
+
+    assert ask() == unavailable_answer
+    assert [r.levelno for r in caplog.records if r.levelno >= logging.WARNING] == [logging.WARNING]
+
+
+@pytest.mark.parametrize(("ask", "_unavailable_answer"), STRENGTH_QUERIES)
+def test_a_defect_producing_the_config_raises(monkeypatch, ask, _unavailable_answer):
+    """A defect producing the config is not taken for an unprobeable engine.
+
+    Why: each question caught every exception as a warning, so a defect gave
+    Default-only rows -- cached until the profiles were next written -- the
+    stored section, or no Elo, with nothing pointing at the cause.
+
+    How a regression manifests: the question returns instead of raising.
+    """
+    _seed_config_raising(monkeypatch, _SeedDefectError())
+
+    with pytest.raises(_SeedDefectError):
+        ask()
+
+
+def test_a_corrupt_profile_file_offers_default_with_one_warning(tmp_path, monkeypatch, caplog):
+    """An unparseable ``.uci`` offers Default alone and says which engine.
+
+    Why: guards the corrupt-file case once only file and probe failures are
+    caught. The config is a real file read through the real seeding path.
+
+    How a regression manifests: the rows raise, list invented rungs, or the
+    warning does not name the engine.
+    """
+    engines_dir = tmp_path / "engines"
+    engines_dir.mkdir()
+    (engines_dir / "ghost.uci").write_text("UCI_Elo = 1400\n", encoding="utf-8")
+    monkeypatch.setattr(uci_schema, "CONFIG_DIR", str(tmp_path))
+
+    assert uci_schema.strength_sections_for_engine("ghost") == [DEFAULT_ROW]
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("ghost" in message for message in warnings)
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
