@@ -32,6 +32,7 @@ from universalchess.tests.log_records import records_carrying
 
 BLE_PATH = Path(__file__).resolve().parents[1] / "managers" / "ble.py"
 DEVICE_PATH = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"
+DEVICE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 PASSKEY = 123456
 
 
@@ -83,10 +84,10 @@ def start_manager(ble):
     """Start a BleManager with the given callbacks; each is stopped afterwards."""
     started = []
 
-    def start(**callbacks):
+    def start(status_state=None, **callbacks):
         manager = ble.BleManager(
             device_name="TEST BOARD",
-            status_state=BluetoothStatusState(broadcast=lambda *_args: None),
+            status_state=status_state or _status_state(),
             **callbacks,
         )
         started.append(manager)
@@ -96,6 +97,10 @@ def start_manager(ble):
     yield start
     for manager in started:
         manager.stop()
+
+
+def _status_state():
+    return BluetoothStatusState(broadcast=lambda *_args: None)
 
 
 def _exported(bus_modules, path):
@@ -193,6 +198,141 @@ def test_advertisements_bluez_will_not_drop_on_stop_are_warnings(bluez, start_ma
 
     assert len(records_at(caplog, "WARNING")) == len(bluez.advertisement_paths)
     assert records_at(caplog, "ERROR") == []
+
+
+def _subscribe_with(bus_modules, add_signal_receiver):
+    bus_modules["dbus"].SystemBus().add_signal_receiver = add_signal_receiver
+
+
+def test_a_refused_status_subscription_is_a_warning_and_ble_still_starts(
+    bus_modules, start_manager, caplog
+):
+    """BlueZ refusing a status signal subscription leaves BLE running, with a warning.
+
+    Why: live status tracking is optional once BLE is up; the bus refusing a
+    match rule is an expected condition.
+
+    How a regression manifests: start() failing (the fixture asserts it
+    returns True), or the refusal logged as anything but one warning.
+    """
+    refusal = DBusError("org.freedesktop.DBus.Error.LimitsExceeded")
+    _subscribe_with(bus_modules, _raising(refusal))
+
+    start_manager()
+
+    assert len(records_at(caplog, "WARNING")) == 1
+    assert records_carrying(caplog, refusal) == []
+
+
+def test_a_defect_subscribing_to_status_signals_is_logged_and_ble_still_starts(
+    bus_modules, start_manager, caplog
+):
+    """A defect subscribing to status signals is logged with its traceback; BLE stays up.
+
+    Why: the subscription caught every exception as one warning line, so a
+    defect in it read as the bus refusing a match rule.
+
+    How a regression manifests: no record carries the error, or start() fails.
+    """
+    error = SimulatorDefectError("subscription defect")
+    _subscribe_with(bus_modules, _raising(error))
+
+    start_manager()
+
+    assert len(records_carrying(caplog, error)) == 1
+
+
+def _device_connected_signal(bus_modules, start_manager, status_state):
+    """Start a manager, returning its PropertiesChanged receiver."""
+    receivers = {}
+
+    def subscribe(callback, **match):
+        receivers[match["signal_name"]] = callback
+
+    _subscribe_with(bus_modules, subscribe)
+    start_manager(status_state=status_state)
+    return receivers["PropertiesChanged"]
+
+
+def test_a_connected_device_whose_name_cannot_be_read_is_listed_by_its_address(
+    bluez, bus_modules, start_manager
+):
+    """A device whose Name read BlueZ refuses is listed under its address.
+
+    Why: the device object can be gone by the time its name is read.
+
+    How a regression manifests: the signal raising, or the device missing
+    from the status or listed without a label.
+    """
+    status_state = _status_state()
+    on_properties_changed = _device_connected_signal(bus_modules, start_manager, status_state)
+    bluez.refusal = DBusError("org.freedesktop.DBus.Error.UnknownObject")
+
+    on_properties_changed("org.bluez.Device1", {"Connected": True}, [], path=DEVICE_PATH)
+
+    assert status_state.to_dict()["devices"] == [
+        {"address": DEVICE_ADDRESS, "name": DEVICE_ADDRESS}
+    ]
+
+
+def test_a_defect_reading_a_connected_devices_name_raises(bluez, bus_modules, start_manager):
+    """A defect reading a device's name raises instead of listing it by address.
+
+    Why: every exception was read as "the device is gone".
+
+    How a regression manifests: no exception, the device listed by address.
+    """
+    on_properties_changed = _device_connected_signal(bus_modules, start_manager, _status_state())
+    bluez.Get = _raising(SimulatorDefectError("name defect"))
+
+    with pytest.raises(SimulatorDefectError):
+        on_properties_changed("org.bluez.Device1", {"Connected": True}, [], path=DEVICE_PATH)
+
+
+class _ReleaseFailingStatus(BluetoothStatusState):
+    """A status whose advert-release bookkeeping has a defect."""
+
+    def __init__(self, error):
+        super().__init__(broadcast=lambda *_args: None)
+        self._release_error = error
+
+    def advertisement_released(self):
+        raise self._release_error
+
+
+def test_an_advert_release_is_recorded_in_the_managers_status(bluez, bus_modules, start_manager):
+    """BlueZ releasing an advert lowers the registered count in the manager's status.
+
+    Why: the advert recorded its release in the process-wide status, not the
+    one the manager was given.
+
+    How a regression manifests: the manager's registered count unchanged.
+    """
+    status_state = _status_state()
+    start_manager(status_state=status_state)
+    registered = status_state.to_dict()["advertising"]["registered"]
+
+    _exported(bus_modules, bluez.advertisement_paths[0]).Release()
+
+    assert status_state.to_dict()["advertising"]["registered"] == registered - 1
+
+
+def test_a_defect_recording_an_advert_release_is_logged_with_its_traceback(
+    bluez, bus_modules, start_manager, caplog
+):
+    """A defect recording a release is logged with its traceback, not returned to BlueZ.
+
+    Why: it was logged at debug, so the defect could not be found.
+
+    How a regression manifests: no record carries the error, or it escapes
+    to BlueZ.
+    """
+    error = SimulatorDefectError("release defect")
+    start_manager(status_state=_ReleaseFailingStatus(error))
+
+    _exported(bus_modules, bluez.advertisement_paths[0]).Release()
+
+    assert len(records_carrying(caplog, error)) == 1
 
 
 def test_an_adapter_helper_that_cannot_run_is_a_warning(ble, monkeypatch, caplog):

@@ -44,6 +44,7 @@ import signal
 import subprocess  # nosec B404 - used only for fixed btmgmt management commands, never shell/untrusted input
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import dbus
 import dbus.mainloop.glib
@@ -120,6 +121,26 @@ CHESSNUT_UUIDS = {
 # Chessnut manufacturer data for advertisement
 CHESSNUT_MANUFACTURER_ID = 0x4450
 CHESSNUT_MANUFACTURER_DATA = bytes.fromhex("4353b953056400003e9751101b00")
+
+
+@dataclass(frozen=True)
+class _AdvertContent:
+    """What one advertisement broadcasts: a name, and the payload apps scan for."""
+
+    local_name: str
+    service_uuids: tuple[str, ...] = ()
+    manufacturer_data: dict[int, bytes] | None = None
+
+
+# One advertisement per emulated board, in registration (path index) order.
+_ADVERTS = (
+    _AdvertContent("DGT PEGASUS", service_uuids=(NORDIC_UUIDS["service"],)),
+    _AdvertContent(
+        "Chessnut Air",
+        manufacturer_data={CHESSNUT_MANUFACTURER_ID: CHESSNUT_MANUFACTURER_DATA},
+    ),
+    _AdvertContent("MILLENNIUM CHESS"),
+)
 
 
 # ============================================================================
@@ -580,8 +601,11 @@ class BleManager:
         # signal subscription must not fail BLE bring-up.
         try:
             self._register_status_signal_receivers()
-        except Exception as e:  # noqa: BLE001
-            log.warning(f"[BleManager] Could not register status signal receivers: {e}")
+        except dbus.exceptions.DBusException as e:
+            log.warning("[BleManager] Could not register status signal receivers: %s", e)
+        except Exception:
+            # Boundary: live status tracking is optional and BLE is already up.
+            log.exception("[BleManager] Registering status signal receivers failed")
 
         log.info("[BleManager] Started successfully")
         return True
@@ -677,9 +701,9 @@ class BleManager:
         try:
             props = dbus.Interface(self._bus.get_object(BLUEZ_SERVICE_NAME, path), DBUS_PROP_IFACE)
             name = props.Get("org.bluez.Device1", "Name")
-            return str(name)
-        except Exception:  # noqa: BLE001
+        except dbus.exceptions.DBusException:
             return self._device_address_from_path(path)
+        return str(name)
 
     def start_async(self, mainloop: GLib.MainLoop = None) -> threading.Thread:
         """Run start() and the GLib mainloop on a background daemon thread.
@@ -937,28 +961,16 @@ class BleManager:
             self._bus.get_object(BLUEZ_SERVICE_NAME, self._adapter), LE_ADVERTISING_MANAGER_IFACE
         )
 
-        # Advertisement 1: DGT PEGASUS with Nordic UUID
-        adv1 = _Advertisement(self._bus, 0, "DGT PEGASUS", service_uuids=[NORDIC_UUIDS["service"]])
-        self._advertisements.append(adv1)
-
-        # Advertisement 2: Chessnut Air with ManufacturerData
-        adv2 = _Advertisement(
-            self._bus,
-            1,
-            "Chessnut Air",
-            manufacturer_data={CHESSNUT_MANUFACTURER_ID: CHESSNUT_MANUFACTURER_DATA},
+        self._advertisements.extend(
+            _Advertisement(self._bus, index, content, self._status_state.advertisement_released)
+            for index, content in enumerate(_ADVERTS)
         )
-        self._advertisements.append(adv2)
-
-        # Advertisement 3: MILLENNIUM CHESS
-        adv3 = _Advertisement(self._bus, 2, "MILLENNIUM CHESS")
-        self._advertisements.append(adv3)
 
         # Reset counters and publish a pending baseline (failed == 0 -> ok) so a
         # reader during the brief async window does not see a stale prior result.
         self._status_state.begin_advertising(
             len(self._advertisements),
-            [adv.local_name for adv in self._advertisements],
+            [adv.content.local_name for adv in self._advertisements],
         )
 
         # Register all advertisements
@@ -1135,32 +1147,36 @@ class _PairingAgent(dbus.service.Object):
 
 
 class _Advertisement(dbus.service.Object):
-    """BLE Advertisement."""
+    """BLE Advertisement.
+
+    ``on_released`` is called when BlueZ drops the advert (``Release``).
+    """
 
     PATH_BASE = "/org/bluez/universal/advertisement"
 
-    def __init__(self, bus, index, name, service_uuids=None, manufacturer_data=None):
+    def __init__(
+        self, bus, index: int, content: _AdvertContent, on_released: Callable[[], None]
+    ) -> None:
         self.path = self.PATH_BASE + str(index)
         self.bus = bus
+        self.content = content
+        self._on_released = on_released
         self.ad_type = "peripheral"
-        self.local_name = name
-        self.service_uuids = service_uuids or []
-        self.manufacturer_data = manufacturer_data
         dbus.service.Object.__init__(self, bus, self.path)
 
     def get_properties(self):
         properties = {
             "Type": self.ad_type,
-            "LocalName": dbus.String(self.local_name),
+            "LocalName": dbus.String(self.content.local_name),
             "IncludeTxPower": dbus.Boolean(True),
         }
 
-        if self.service_uuids:
-            properties["ServiceUUIDs"] = dbus.Array(self.service_uuids, signature="s")
+        if self.content.service_uuids:
+            properties["ServiceUUIDs"] = dbus.Array(self.content.service_uuids, signature="s")
 
-        if self.manufacturer_data:
+        if self.content.manufacturer_data:
             mfr_dict = {}
-            for company_id, data in self.manufacturer_data.items():
+            for company_id, data in self.content.manufacturer_data.items():
                 mfr_dict[dbus.UInt16(company_id)] = dbus.Array(
                     [dbus.Byte(b) for b in data], signature="y"
                 )
@@ -1185,13 +1201,10 @@ class _Advertisement(dbus.service.Object):
         # BlueZ dropped this advert (e.g. controller reset); reflect it live so
         # the board/web leave the 'advertising' state without us re-registering.
         try:
-            from universalchess.managers.bluetooth_status_state import (
-                get_bluetooth_status_state,
-            )
-
-            get_bluetooth_status_state().advertisement_released()
-        except Exception as e:  # noqa: BLE001 - status reporting must not break BLE
-            log.debug(f"[BleManager] Failed to record advert release: {e}")
+            self._on_released()
+        except Exception:
+            # Boundary: BlueZ's Release call; the advert is gone either way.
+            log.exception("[BleManager] Failed to record the release of %s", self.path)
 
 
 class _Application(dbus.service.Object):

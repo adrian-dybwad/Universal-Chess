@@ -2751,6 +2751,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   in either callback is logged with its traceback while the keyboard continues
   to be read.
 
+- **Defects in BLE status tracking were logged as BlueZ refusals, or not at
+  all**: three handlers in the BLE manager caught every exception.
+  - Subscribing to BlueZ's status signals logged any failure as one warning
+    line. The bus refusing a subscription is still a warning, and BLE still
+    starts. Any other failure is logged with its traceback, and BLE still
+    starts.
+  - Reading a newly connected device's name treated any failure as the
+    device being gone and listed it under its address. Only a D-Bus error
+    does that now. Any other failure leaves the device off the status, and
+    dbus-python logs it with its traceback.
+  - Recording that BlueZ released an advertisement logged a failure at
+    debug. It is now logged as an error with its traceback.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and
