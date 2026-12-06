@@ -414,7 +414,7 @@ class _Backends:
             raise PermissionError(13, "Permission denied", "/etc/shadow")
         return SimpleNamespace(sp_pwd=self.shadow_hash)
 
-    def crypt(self, password, salt):
+    def crypt(self, _password, salt):
         return salt if self.crypt_matches else "$6$salt$other"
 
 

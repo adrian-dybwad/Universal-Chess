@@ -643,7 +643,7 @@
   "src/universalchess/tests/test_vm_serial_relay_client.py": {"EM101": 1, "FBT002": 1},
   "src/universalchess/tests/test_waveform_profiles.py": {"PT009": 56},
   "src/universalchess/tests/test_web_activity_inactivity.py": {"E402": 1, "PLC0415": 2, "PT006": 1, "SLF001": 4},
-  "src/universalchess/tests/test_web_auth_hardening.py": {"ARG002": 1, "EM101": 3, "PLC0415": 1, "PTH116": 1, "SIM118": 1, "SLF001": 11, "TRY003": 2},
+  "src/universalchess/tests/test_web_auth_hardening.py": {"EM101": 3, "PLC0415": 1, "PTH116": 1, "SIM118": 1, "SLF001": 11, "TRY003": 2},
   "src/universalchess/tests/test_web_board_app_session.py": {"PLC0415": 5, "SLF001": 12},
   "src/universalchess/tests/test_web_coach_settings_roundtrip.py": {"SLF001": 10},
   "src/universalchess/tests/test_web_move.py": {"C408": 1, "PLW0108": 5, "SLF001": 18},
