@@ -135,6 +135,58 @@ def test_libgpiod_module_init_releases_prior_request_before_claiming_again(tmp_p
     assert backend._request is second_request
 
 
+def _initialized_libgpiod_backend(tmp_path, monkeypatch):
+    """An Orange Pi backend after module_init, with its line request and gpiod.line fake."""
+    _fake_spi_gpio_sysfs(tmp_path, bus=2)
+    monkeypatch.setattr(epdconfig, "SPI_MASTER_SYSFS", str(tmp_path / "spi_master"))
+    request = MagicMock()
+    fake_gpiod = MagicMock()
+    fake_gpiod.request_lines.return_value = request
+    fake_line = MagicMock()
+    monkeypatch.setitem(sys.modules, "gpiod", fake_gpiod)
+    monkeypatch.setitem(sys.modules, "gpiod.line", fake_line)
+    backend = epdconfig.backend_for_profile(profile_for_model(MODEL_ORANGEPI))
+    backend.SPI = MagicMock()
+    assert backend.module_init() == 0
+    return backend, request, fake_line
+
+
+def test_libgpiod_module_exit_keeps_the_lines_claimed_and_drives_rst_dc_inactive(
+    tmp_path, monkeypatch
+):
+    # Why: sleep() and shutdown() call module_exit() without cleanup, which on
+    # the Pi backend closes SPI, drives RST and DC low and keeps the lines;
+    # only release_hardware() passes cleanup=True to free them. LibgpiodEpaper
+    # ignored cleanup and released the lines on every exit. How a regression
+    # manifests: request.release is called, or RST/DC are never set inactive.
+    backend, request, fake_line = _initialized_libgpiod_backend(tmp_path, monkeypatch)
+
+    backend.module_exit()
+
+    backend.SPI.close.assert_called()
+    request.release.assert_not_called()
+    inactive = fake_line.Value.INACTIVE
+    assert request.set_value.call_args_list == [
+        ((backend.RST_PIN, inactive),),
+        ((backend.DC_PIN, inactive),),
+    ]
+
+
+def test_libgpiod_module_exit_with_cleanup_releases_the_lines(tmp_path, monkeypatch):
+    # Why: cleanup=True is the caller handing the panel to another process,
+    # which can only claim the lines once this one releases them. How a
+    # regression manifests: request.release is not called, or the backend
+    # still holds the request and drives the pins.
+    backend, request, _fake_line = _initialized_libgpiod_backend(tmp_path, monkeypatch)
+
+    backend.module_exit(cleanup=True)
+
+    backend.SPI.close.assert_called()
+    request.release.assert_called_once()
+    backend.digital_write(backend.RST_PIN, 1)
+    request.set_value.assert_not_called()
+
+
 def test_libgpiod_module_init_refuses_when_spi_gpio_overlay_is_missing(tmp_path, monkeypatch):
     # Why: without spi-gpio there is no Centaur SPI master. Opening any
     # leftover spidev would hit flash. Manifests as SPI.open succeeding.

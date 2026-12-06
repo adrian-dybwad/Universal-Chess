@@ -2875,6 +2875,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   libgpiod now requests `Bias.PULL_DOWN` so a floating BUSY reads LOW and
   the UC8151D probe times out instead of succeeding.
 
+- **Orange Pi let go of the e-paper RST and DC lines whenever the panel went
+  to sleep**: `module_exit(cleanup=False)`, which panel sleep and shutdown
+  call, closes SPI, drives RST and DC low and keeps the lines claimed on the
+  Raspberry Pi; only a hand-off to another process passes `cleanup=True` to
+  free them. The libgpiod backend ignored `cleanup` and released the lines
+  on every exit, leaving RST and DC to whatever the kernel does with a freed
+  line. It now drives both inactive and keeps the claim unless `cleanup` is
+  set. A later `module_init()` releases the claim before taking it again, so
+  waking the panel is unchanged.
+
 - **An empty e-paper connector was reported as a working panel**: `init()`
   succeeded whenever BUSY was already at that driver's idle level. Neither
   controller is readable over SPI, so the wait never required the pin to

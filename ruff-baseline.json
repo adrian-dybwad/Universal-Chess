@@ -87,7 +87,7 @@
   "src/universalchess/epaper/framework/waveshare/epd2in9_ssd1685.py": {"ANN001": 12, "ANN201": 13, "ANN202": 3, "ANN204": 1, "D107": 1, "FBT001": 1, "N802": 2, "RUF005": 1},
   "src/universalchess/epaper/framework/waveshare/epd2in9d.py": {"ANN001": 28, "ANN201": 18, "ANN202": 6, "ANN204": 1, "D100": 1, "D102": 9, "D107": 1, "D401": 2, "E501": 1, "EM101": 1, "EM102": 2, "EXE001": 1, "FBT001": 4, "FBT002": 3, "N802": 5, "N818": 1, "PLR2004": 5, "RUF003": 1, "T201": 4, "TRY003": 3},
   "src/universalchess/epaper/framework/waveshare/epd_transport.py": {"ANN001": 7, "ANN201": 6, "ANN204": 1, "D102": 3, "D107": 1, "EM102": 3, "FBT002": 1, "N802": 1, "TRY003": 3},
-  "src/universalchess/epaper/framework/waveshare/epdconfig.py": {"ANN001": 26, "ANN201": 24, "ANN202": 2, "ANN204": 3, "ARG002": 1, "D100": 1, "D101": 1, "D102": 19, "D107": 3, "D401": 1, "EM101": 1, "EM102": 1, "FBT002": 3, "PLC0415": 7, "TRY003": 2},
+  "src/universalchess/epaper/framework/waveshare/epdconfig.py": {"ANN001": 26, "ANN201": 24, "ANN202": 2, "ANN204": 3, "D100": 1, "D101": 1, "D102": 18, "D107": 3, "D401": 1, "EM101": 1, "EM102": 1, "FBT002": 3, "PLC0415": 7, "TRY003": 2},
   "src/universalchess/epaper/framework/waveshare/frame_codec.py": {"ANN001": 2, "D301": 1, "D401": 2, "PLR2004": 4},
   "src/universalchess/epaper/framework/waveshare/panel_models.py": {"D301": 1, "D401": 1, "E501": 2, "FBT001": 2, "FBT002": 1, "PLR2004": 1, "RUF001": 6},
   "src/universalchess/epaper/framework/waveshare/waveform_profiles.py": {"E501": 4, "RUF005": 5},

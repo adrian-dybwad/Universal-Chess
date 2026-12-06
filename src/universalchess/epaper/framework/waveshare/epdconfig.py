@@ -323,9 +323,20 @@ class LibgpiodEpaper:
             self._request = None
 
     def module_exit(self, cleanup=False):
+        """Close SPI and drive RST/DC inactive; release the lines only on ``cleanup``.
+
+        Matches ``RaspberryPi.module_exit``: ``sleep()`` and ``shutdown()`` keep
+        the lines claimed, and a caller handing the panel to another process
+        passes ``cleanup=True``. ``module_init`` releases a held request before
+        claiming again, so waking after ``sleep()`` still works.
+        """
         with contextlib.suppress(Exception):
             self.SPI.close()
-        self._release_line_request()
+        if cleanup:
+            self._release_line_request()
+            return
+        self.digital_write(self.RST_PIN, 0)
+        self.digital_write(self.DC_PIN, 0)
 
 
 def backend_for_profile(profile):
