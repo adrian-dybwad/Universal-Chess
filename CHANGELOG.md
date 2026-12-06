@@ -268,6 +268,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   are HTTP/1.1, so a browser reuses one connection for repeated probes; an
   idle connection is closed after 30 seconds.
 
+- **A defect starting the old-root probe listener or reconciling the USB
+  gadget mode was logged without its cause**: the web app does both as it
+  starts, and caught every exception around each so the app would still
+  serve. The probe listener logged any failure as one warning line, and the
+  USB gadget reconcile as one debug line, neither with a traceback. An
+  unreadable probe certificate or key, or a port already in
+  use, is still one warning; any other failure in either step is logged with
+  its traceback, and the app still serves.
+
 - **The page reloaded before the board had switched certificates**: after
   switching to the new certificate or back, the banner reloaded the
   page as soon as `/api/tls/legacy` reported the new state. The TLS oneshot

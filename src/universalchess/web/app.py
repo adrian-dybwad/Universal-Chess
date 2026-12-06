@@ -81,6 +81,7 @@ from universalchess.paths import (
 from universalchess.services.centaur_import.events import format_bytes, log_import_event
 from universalchess.services.game_broadcast import GameState, get_subscriber
 from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
+from universalchess.services.usb_gadget_service import reconcile_desired_mode
 from universalchess.tls import (
     CertManager,
     InvalidRouterSuffixError,
@@ -88,6 +89,7 @@ from universalchess.tls import (
     parse_router_suffix,
     request_router_suffix,
     request_tls_change,
+    start_legacy_probe_server,
     suggested_router_suffix,
 )
 from universalchess.utils.safe_path import safe_under_base
@@ -96,6 +98,7 @@ from universalchess.web.credential_cache import VerifiedCredentialCache
 from universalchess.web.piece_svg import (
     get_piece_images,
 )
+from universalchess.web.start_up_steps import run_start_up_step
 
 # Conditionally import crypt (removed in Python 3.13+, may not be available)
 try:
@@ -7547,15 +7550,15 @@ def api_system_usb_gadget_get():
 # Vendor ``rpi-usb-gadget on`` leaves Shared autoconnecting; after a reboot the
 # live mode can disagree with the stored preference until something re-applies
 # it. Reconcile once at web import (same pattern as interrupted engine installs)
-# so Client stays Client without another UI click. Failures are logged and
-# ignored -- boards without the helper/sudo grant must still serve the API.
-try:
-    from universalchess.services import usb_gadget_service as _usb_gadget_service
-
-    if _usb_gadget_service.reconcile_desired_mode():
-        app.logger.info("USB gadget: reconciled desired mode to live state")
-except Exception as _usb_gadget_reconcile_exc:  # noqa: BLE001 - startup best-effort
-    app.logger.debug("USB gadget reconcile skipped: %s", _usb_gadget_reconcile_exc)
+# so Client stays Client without another UI click. The service handles a missing
+# helper or sudo grant itself, so anything it raises is a defect; it is logged
+# and the API is still served.
+if run_start_up_step(
+    reconcile_desired_mode,
+    failure_message="USB gadget mode not reconciled",
+    logger=app.logger,
+):
+    app.logger.info("USB gadget: reconciled desired mode to live state")
 
 
 @app.route("/api/system/usb-gadget", methods=["POST"])
@@ -7946,7 +7949,7 @@ def api_tls_legacy_state():
     can actually test trust; without a listener the probe proves nothing, and a
     browser that still trusts the old root is never told to remove it.
     """
-    from universalchess.tls import is_probe_listening, start_legacy_probe_server
+    from universalchess.tls import is_probe_listening
 
     manager = _tls_manager()
     if not is_probe_listening() and manager.legacy_probe_paths() is not None:
@@ -8177,15 +8180,16 @@ def api_tls_reissue() -> Response | tuple[Response, int]:
 
 
 # Start the legacy-CA probe listener when a probe certificate is on disk. Failures
-# must not block the app, but an unreadable probe key is a real misconfiguration
-# (the "remove the old certificate" warning can never show), so log a warning.
-try:
-    from universalchess.tls import CertManager as _TlsCertManager
-    from universalchess.tls import start_legacy_probe_server as _start_legacy_probe
-
-    _start_legacy_probe(_TlsCertManager(pathlib.Path(CONFIG_DIR)))
-except Exception as _legacy_probe_exc:  # noqa: BLE001 - startup best-effort
-    app.logger.warning("Legacy CA probe listener not started: %s", _legacy_probe_exc)
+# must not block the app, but an unreadable probe key or a port in use (OSError,
+# including ssl.SSLError) is a real misconfiguration -- the "remove the old
+# certificate" warning can never show -- so it is a warning; anything else is a
+# defect, logged with its traceback.
+run_start_up_step(
+    lambda: start_legacy_probe_server(_tls_manager()),
+    failure_message="Legacy CA probe listener not started",
+    logger=app.logger,
+    expected=(OSError,),
+)
 
 
 # -----------------------------------------------------------------------------
