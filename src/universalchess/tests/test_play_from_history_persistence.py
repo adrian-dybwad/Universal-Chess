@@ -22,6 +22,8 @@ tests guard:
    the new game's graph empty. Unanalysed plies stay NULL, not a fabricated 0.
 """
 
+import logging
+
 import chess
 import pytest
 
@@ -173,18 +175,33 @@ def test_non_standard_start_persists_start_fen(session):
     assert bool(game.chess960) is False
 
 
-def test_illegal_move_aborts_without_creating_game(session):
-    """An illegal move in the sequence returns None and leaves no game row.
+@pytest.mark.parametrize(
+    ("start_fen", "moves_uci", "rejected"),
+    [
+        # After e2e4 the e2 square is empty, so "e2e5" is illegal at ply 1.
+        pytest.param(STANDARD, ["e2e4", "e2e5"], "e2e5", id="illegal-move"),
+        # There is no ninth rank, so the UCI does not parse.
+        pytest.param(STANDARD, ["e2e4", "e7e9"], "e7e9", id="malformed-move"),
+        pytest.param("not a fen", ["e2e4"], "not a fen", id="invalid-start-fen"),
+    ],
+)
+def test_rejected_input_aborts_without_creating_game(
+    session, caplog, start_fen, moves_uci, rejected
+):
+    """Input that cannot replay returns None, leaves no game row, and warns once.
 
     Regression: a partially written game (rows up to the bad move) would resume to
     a wrong/truncated position. Failing atomically forces Play Game to report a
-    failure instead of corrupting history. "e2e5" is illegal from the opening
-    (a pawn cannot jump to the 5th rank), so it must abort at ply 1.
+    failure instead of corrupting history. The input comes from the web review
+    page or the board, so a rejection is an expected outcome: one warning naming
+    the input, with no traceback, which would point at this module as if it had
+    failed. How the regression manifests: a game row survives, the record is at
+    ERROR or carries a traceback, or it does not name the rejected input.
     """
     game_id = create_game_from_moves(
         session,
-        start_fen=STANDARD,
-        moves_uci=["e2e4", "e2e5"],
+        start_fen=start_fen,
+        moves_uci=moves_uci,
         game_info={},
     )
     assert game_id is None
@@ -193,6 +210,10 @@ def test_illegal_move_aborts_without_creating_game(session):
     # validation, a partial one-move game would remain and this count would be 1.
     assert session.query(session.models.Game).count() == 0
     assert session.query(session.models.GameMove).count() == 0
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in warnings] == [logging.WARNING]
+    assert warnings[0].exc_info is None
+    assert repr(rejected) in warnings[0].getMessage()
 
 
 def test_empty_move_list_returns_none(session):

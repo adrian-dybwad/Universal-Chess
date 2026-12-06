@@ -299,10 +299,12 @@ def create_game_from_moves(
     if not moves_uci:
         return None
 
+    # The sequence comes from the web review page or the board, so input that
+    # cannot replay is rejected with a warning naming it, not a traceback.
     try:
         board = chess.Board(start_fen, chess960=chess960)
     except ValueError as exc:
-        log.error(f"[PlayFromHistory] Invalid start FEN {start_fen!r}: {exc}")
+        log.warning("[PlayFromHistory] Invalid start FEN %r: %s", start_fen, exc)
         return None
 
     # First pass: validate every move and capture the (before, uci, after) chain.
@@ -313,10 +315,10 @@ def create_game_from_moves(
         try:
             move = chess.Move.from_uci(move_uci)
         except ValueError:
-            log.error(f"[PlayFromHistory] Malformed move UCI {move_uci!r}; aborting")
+            log.warning("[PlayFromHistory] Malformed move UCI %r; aborting", move_uci)
             return None
         if move not in board.legal_moves:
-            log.error(f"[PlayFromHistory] Illegal move {move_uci!r} at ply {index}; aborting")
+            log.warning("[PlayFromHistory] Illegal move %r at ply %d; aborting", move_uci, index)
             return None
         fen_before = board.fen()
         board.push(move)

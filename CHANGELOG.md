@@ -4472,6 +4472,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   rows as well: resume resets the live analysis cache and restores the graph
   from `GameMove.eval_score`, so omitting them left the new game's graph empty.
 
+- Copying a history into a new game (Play Game from here, or New game from a
+  highlighted move) logged a start position or move that cannot replay as an
+  error. That input comes from the web review page or the board, and the copy
+  is refused before anything is written, so the board's log reported a
+  rejected request as a fault. An invalid start FEN, a malformed move and an
+  illegal move are now each one warning naming the input.
+
 - `tools/sd-card-setup/enable_usb_gadget.py` prepared a Shared-mode card while
   documenting a Client one. `rpi-usb-gadget on`, which the card's `runcmd`
   invokes, does not select either mode: it creates both NetworkManager profiles,
