@@ -25,14 +25,10 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 
-# Module-level subscription system
-_subscribers: list[Callable[[dict], None]] = []
-_monitor_thread: threading.Thread | None = None
-_monitor_running = False
-_monitor_stop_event = threading.Event()
-_last_status: dict | None = None
 _hook_notification_file = "/var/run/dgtcm-wifi-hook-notify"
-_last_hook_mtime = 0.0
+MONITOR_POLL_SECONDS = 5.0
+# How long unsubscribing waits for the monitor to finish a status read.
+MONITOR_STOP_TIMEOUT_SECONDS = 3.0
 
 # The WiFi adapter's MAC address. Absent on a board with no WiFi adapter.
 WLAN_MAC_ADDRESS_PATH = pathlib.Path("/sys/class/net/wlan0/address")
@@ -276,85 +272,135 @@ def _status_changed(old: dict | None, new: dict) -> bool:
     return False
 
 
-def _notify_subscribers(status: dict) -> None:
-    """Notify all subscribers of a status change.
+class _WifiMonitor:
+    """Polls the WiFi status on a thread while anyone is subscribed.
 
-    Calls each subscriber callback with the new status.
-    Removes any subscribers that raise exceptions.
-
-    Args:
-        status: Current WiFi status dict
-
+    Each run of the thread has its own stop event. A shared event and running
+    flag let a monitor whose stop had timed out (blocked in a status read) carry
+    on beside the next one, once a new subscriber cleared the event and set the
+    flag again.
     """
-    global _subscribers
-    failed_subscribers = []
 
-    for callback in _subscribers:
+    def __init__(self) -> None:
+        """Create a monitor with no subscribers and no thread."""
+        self._lock = threading.Lock()
+        self._subscribers: list[Callable[[dict], None]] = []
+        self._stop: threading.Event | None = None
+        self._thread: threading.Thread | None = None
+        self._last_status: dict | None = None
+        self._last_hook_mtime = 0.0
+
+    @property
+    def last_status(self) -> dict | None:
+        """The status most recently notified, or None before the first."""
+        return self._last_status
+
+    def subscribe(self, callback: Callable[[dict], None]) -> None:
+        """Add ``callback`` and start the thread if it is not running."""
+        with self._lock:
+            if callback not in self._subscribers:
+                self._subscribers.append(callback)
+                log.debug("[WiFi] Subscriber added, total: %d", len(self._subscribers))
+            if self._stop is not None:
+                return
+            self._stop = threading.Event()
+            self._thread = threading.Thread(
+                target=self._run, args=(self._stop,), name="wifi-monitor", daemon=True
+            )
+            self._thread.start()
+        log.debug("[WiFi] Monitor thread started")
+
+    def unsubscribe(self, callback: Callable[[dict], None]) -> None:
+        """Remove ``callback``; stop the thread when no subscriber remains.
+
+        The join happens outside the lock, which the thread takes to read the
+        subscriber list, and is skipped when the last subscriber leaves from
+        inside its own callback, on the monitor thread itself.
+        """
+        with self._lock:
+            try:
+                self._subscribers.remove(callback)
+                log.debug("[WiFi] Subscriber removed, remaining: %d", len(self._subscribers))
+            except ValueError:
+                # Unsubscribe for a callback that was never subscribed. Not fatal, but
+                # worth a debug line since it usually means a caller lifecycle bug
+                # (double-unsubscribe, or unsubscribing something never registered).
+                log.debug("[WiFi] unsubscribe() for a callback that was not subscribed")
+            if self._subscribers or self._stop is None:
+                return
+            stop, thread = self._stop, self._thread
+            self._stop = None
+            self._thread = None
+        stop.set()
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=MONITOR_STOP_TIMEOUT_SECONDS)
+            if thread.is_alive():
+                log.warning("[WiFi] Monitor thread did not stop within timeout")
+        log.debug("[WiFi] Monitor thread stopped (no subscribers)")
+
+    def _run(self, stop: threading.Event) -> None:
+        """Poll until ``stop`` is set, notifying on a change or a dhcpcd hook."""
+        log.debug("[WiFi] Monitor thread started")
+        while not stop.is_set():
+            try:
+                hook_notified = self._hook_notified()
+                current_status = get_wifi_status()
+                if _status_changed(self._last_status, current_status) or hook_notified:
+                    log.debug(
+                        "[WiFi] Status changed: connected=%s, ssid=%s",
+                        current_status["connected"],
+                        current_status["ssid"],
+                    )
+                    self._last_status = current_status
+                    self._notify(current_status)
+            except Exception:
+                # Thread loop boundary: a defect in one poll must not stop the monitor.
+                log.exception("[WiFi] Monitor loop error")
+            stop.wait(timeout=MONITOR_POLL_SECONDS)
+        log.debug("[WiFi] Monitor thread stopped")
+
+    def _hook_notified(self) -> bool:
+        """Return whether the dhcpcd hook has touched its file since the last check."""
+        if not os.path.exists(_hook_notification_file):
+            return False
         try:
-            callback(status)
-        except Exception:
-            # Callback boundary: the other subscribers are still notified.
-            log.exception("[WiFi] Subscriber callback failed")
-            failed_subscribers.append(callback)
+            current_mtime = os.path.getmtime(_hook_notification_file)
+        except OSError as e:
+            # Removed between the exists() check and the read.
+            log.debug("[WiFi] Error checking hook notification: %s", e)
+            return False
+        if current_mtime <= self._last_hook_mtime:
+            return False
+        self._last_hook_mtime = current_mtime
+        log.debug("[WiFi] dhcpcd hook notification detected")
+        return True
 
-    # Remove failed subscribers
-    for callback in failed_subscribers:
-        try:
-            _subscribers.remove(callback)
-        except ValueError:
-            # Already gone (e.g. a concurrent unsubscribe between notify and
-            # this cleanup). Safe to ignore, but log so an unexpected double
-            # removal is visible rather than silently swallowed.
-            log.debug("[WiFi] Failed subscriber already removed before cleanup")
+    def _notify(self, status: dict) -> None:
+        """Call every current subscriber with ``status``; drop any that raise.
+
+        Iterates a copy taken under the lock, so a subscriber that unsubscribes
+        in its callback (or one added meanwhile) cannot shift the list under
+        the loop and cause the next subscriber to be skipped.
+        """
+        with self._lock:
+            subscribers = list(self._subscribers)
+        failed_subscribers = []
+        for callback in subscribers:
+            try:
+                callback(status)
+            except Exception:
+                # Callback boundary: the other subscribers are still notified.
+                log.exception("[WiFi] Subscriber callback failed")
+                failed_subscribers.append(callback)
+        if not failed_subscribers:
+            return
+        with self._lock:
+            for callback in failed_subscribers:
+                if callback in self._subscribers:
+                    self._subscribers.remove(callback)
 
 
-def _monitor_loop() -> None:
-    """Background loop that monitors WiFi status changes.
-
-    Polls every 5 seconds and also checks for dhcpcd hook notifications.
-    Notifies subscribers when connection status changes (not signal strength).
-    """
-    global _last_status, _last_hook_mtime, _monitor_running
-
-    log.debug("[WiFi] Monitor thread started")
-
-    while _monitor_running:
-        try:
-            # Check for dhcpcd hook notification (immediate update)
-            hook_notified = False
-            if os.path.exists(_hook_notification_file):
-                try:
-                    current_mtime = os.path.getmtime(_hook_notification_file)
-                    if current_mtime > _last_hook_mtime:
-                        _last_hook_mtime = current_mtime
-                        hook_notified = True
-                        log.debug("[WiFi] dhcpcd hook notification detected")
-                except OSError as e:
-                    # Removed between the exists() check and the read.
-                    log.debug("[WiFi] Error checking hook notification: %s", e)
-
-            # Get current status
-            current_status = get_wifi_status()
-
-            # Check if status changed or hook notified
-            if _status_changed(_last_status, current_status) or hook_notified:
-                log.debug(
-                    f"[WiFi] Status changed: connected={current_status['connected']}, ssid={current_status['ssid']}"
-                )
-                _last_status = current_status
-                _notify_subscribers(current_status)
-
-            # Sleep for 5 seconds, interruptible
-            _monitor_stop_event.wait(timeout=5.0)
-            _monitor_stop_event.clear()
-
-        except Exception:
-            # Thread loop boundary: a defect in one poll must not stop the monitor.
-            log.exception("[WiFi] Monitor loop error")
-            _monitor_stop_event.wait(timeout=5.0)
-            _monitor_stop_event.clear()
-
-    log.debug("[WiFi] Monitor thread stopped")
+_monitor = _WifiMonitor()
 
 
 def subscribe(callback: Callable[[dict], None]) -> None:
@@ -369,19 +415,7 @@ def subscribe(callback: Callable[[dict], None]) -> None:
         callback: Function to call with status dict when status changes
 
     """
-    global _monitor_thread, _monitor_running, _subscribers
-
-    if callback not in _subscribers:
-        _subscribers.append(callback)
-        log.debug(f"[WiFi] Subscriber added, total: {len(_subscribers)}")
-
-    # Start monitor thread if not running
-    if not _monitor_running:
-        _monitor_running = True
-        _monitor_stop_event.clear()
-        _monitor_thread = threading.Thread(target=_monitor_loop, name="wifi-monitor", daemon=True)
-        _monitor_thread.start()
-        log.debug("[WiFi] Monitor thread started")
+    _monitor.subscribe(callback)
 
 
 def unsubscribe(callback: Callable[[dict], None]) -> None:
@@ -393,27 +427,7 @@ def unsubscribe(callback: Callable[[dict], None]) -> None:
         callback: Previously subscribed callback function
 
     """
-    global _monitor_thread, _monitor_running, _subscribers
-
-    try:
-        _subscribers.remove(callback)
-        log.debug(f"[WiFi] Subscriber removed, remaining: {len(_subscribers)}")
-    except ValueError:
-        # Unsubscribe for a callback that was never subscribed. Not fatal, but
-        # worth a debug line since it usually means a caller lifecycle bug
-        # (double-unsubscribe, or unsubscribing something never registered).
-        log.debug("[WiFi] unsubscribe() for a callback that was not subscribed")
-
-    # Stop monitor thread if no subscribers
-    if len(_subscribers) == 0 and _monitor_running:
-        _monitor_running = False
-        _monitor_stop_event.set()
-        if _monitor_thread:
-            _monitor_thread.join(timeout=3.0)
-            if _monitor_thread.is_alive():
-                log.warning("[WiFi] Monitor thread did not stop within timeout")
-            _monitor_thread = None
-        log.debug("[WiFi] Monitor thread stopped (no subscribers)")
+    _monitor.unsubscribe(callback)
 
 
 def get_last_status() -> dict | None:
@@ -426,4 +440,4 @@ def get_last_status() -> dict | None:
         Last status dict, or None if not available
 
     """
-    return _last_status
+    return _monitor.last_status

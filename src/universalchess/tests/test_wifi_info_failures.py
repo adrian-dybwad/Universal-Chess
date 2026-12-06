@@ -12,6 +12,7 @@ monitor thread is real, and each test waits on what it logs.
 """
 
 import subprocess
+import threading
 import time
 import uuid
 from types import SimpleNamespace
@@ -26,6 +27,9 @@ ROUTE_OUTPUT = "default via 192.168.20.1 dev wlan0\n"
 MAC_ADDRESS = "b8:27:eb:12:34:56"
 EVENT_WAIT_SECONDS = 5.0
 POLL_SECONDS = 0.01
+# Short enough that a stop which cannot finish gives up within the test.
+STOP_TIMEOUT_SECONDS = 0.05
+MONITOR_THREAD_NAME = "wifi-monitor"
 
 
 class _Tools:
@@ -282,3 +286,68 @@ def test_a_defect_in_the_monitor_loop_is_logged_with_its_traceback(monitored, ca
     monitored(lambda _status: None, read)
 
     assert _eventually(lambda: records_carrying(caplog, error))
+
+
+def _blocking_read(status):
+    """A status read that blocks until ``release`` is set, signalling ``entered``."""
+    entered = threading.Event()
+    release = threading.Event()
+
+    def read():
+        entered.set()
+        release.wait(EVENT_WAIT_SECONDS)
+        return status
+
+    return read, entered, release
+
+
+def test_a_subscriber_leaving_during_a_notification_does_not_hide_the_next(monitored):
+    """Every subscriber present when a status arrives is notified.
+
+    Why: subscribers were notified by iterating the live list, so one that
+    unsubscribed in its callback shifted the list under the loop. The read is
+    held until both are subscribed, so both are present for the one
+    notification the status produces. How a regression manifests: the second
+    subscriber is never called.
+    """
+    read, _entered, release = _blocking_read(_unique_status())
+    received = []
+
+    def leaves(_status):
+        wifi_info.unsubscribe(leaves)
+
+    monitored(leaves, read)
+    monitored(received.append, read)
+    release.set()
+
+    assert _eventually(lambda: received)
+
+
+def _monitor_threads() -> set[threading.Thread]:
+    return {t for t in threading.enumerate() if t.name == MONITOR_THREAD_NAME and t.is_alive()}
+
+
+def test_subscribing_after_a_stop_that_timed_out_leaves_one_monitor(monitored, monkeypatch):
+    """A monitor whose stop timed out still stops once it is free to.
+
+    Why: the stop signal was one shared event and a running flag, and
+    subscribing again cleared the one and set the other, so a monitor that had
+    not finished stopping carried on beside the new one, each notifying every
+    subscriber. The first monitor is held inside its read until the second has
+    started, which is the overlap the timed-out stop leaves. How a regression
+    manifests: two monitor threads are still alive after the read is released.
+    """
+    monkeypatch.setattr(wifi_info, "MONITOR_STOP_TIMEOUT_SECONDS", STOP_TIMEOUT_SECONDS)
+    before = _monitor_threads()
+    read, entered, release = _blocking_read(_unique_status())
+
+    def first(_status):
+        return None
+
+    monitored(first, read)
+    assert entered.wait(EVENT_WAIT_SECONDS)
+    wifi_info.unsubscribe(first)
+    monitored(lambda _status: None, read)
+    release.set()
+
+    assert _eventually(lambda: len(_monitor_threads() - before) == 1)
