@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Emparejando\n{name}...",
   "bluetooth.keyboard_paired": "Teclado emparejado",
   "bluetooth.pairing_failed": "Emparejamiento fallido",
+  "bluetooth.not_responding": "No responde",
   "update.checking": "Buscando\nactualizaciones...",
   "update.available": "Actualización\ndisponible v{version}",
   "update.up_to_date": "Al día\nv{version}",

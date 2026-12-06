@@ -3981,6 +3981,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   or as one warning line; they now use the shared render wait, which waits
   out a slow panel and raises anything else.
 
+- **Bluetooth not answering closed the Devices list with "Action failed", and
+  pairing display defects had no traceback**:
+  - Opening Settings > Bluetooth > Devices, or selecting a device in it, read
+    the paired devices with nothing to catch BlueZ not answering, so the
+    whole Bluetooth menu closed on "Action failed" with a traceback for an
+    outside condition. The list now shows one "Not responding" row, and
+    selecting a device shows "Not responding" and keeps the list open; each
+    is one warning.
+  - A pairing from the web caught every failure as one warning line. An
+    invalid address or BlueZ not answering still is; any other failure is
+    logged with its traceback. The web is told the pairing failed either way.
+  - Showing a keyboard's passkey, taking down the Pair/Reject prompt, and
+    taking down a help or System Info dialog logged a failure as one error or
+    debug line. These cannot fail for an outside reason, so each failure is
+    now logged with its traceback; pairing still completes, the prompt still
+    frees the next pairing, and the menu under a dialog is still shown.
+  - The Pair/Reject prompt's beep caught every exception at debug. The beep
+    only queues a board command, so a failure there is a defect and now
+    rejects the pairing like any other failure in the prompt.
+
 - **A defect behind the Info screen or a menu's text was logged as an
   unreadable source**: each of Info's three sources (telemetry, hardware
   identity, radios) logged any failure at debug as "unavailable", and the

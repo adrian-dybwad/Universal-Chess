@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Eşleniyor\n{name}...",
   "bluetooth.keyboard_paired": "Klavye eşlendi",
   "bluetooth.pairing_failed": "Eşleşme başarısız",
+  "bluetooth.not_responding": "Yanıt vermiyor",
   "update.checking": "Güncelleme\naranıyor...",
   "update.available": "Güncelleme var\nv{version}",
   "update.up_to_date": "Güncel\nv{version}",

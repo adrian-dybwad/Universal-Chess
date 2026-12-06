@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Pairing\n{name}...",
   "bluetooth.keyboard_paired": "Keyboard paired",
   "bluetooth.pairing_failed": "Pairing failed",
+  "bluetooth.not_responding": "Not responding",
   "update.checking": "Checking\nfor updates...",
   "update.available": "Update available\nv{version}",
   "update.up_to_date": "Up to date\nv{version}",

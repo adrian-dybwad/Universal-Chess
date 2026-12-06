@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Parowanie\n{name}...",
   "bluetooth.keyboard_paired": "Klawiatura sparowana",
   "bluetooth.pairing_failed": "Błąd parowania",
+  "bluetooth.not_responding": "Nie odpowiada",
   "update.checking": "Sprawdzanie\naktualizacji...",
   "update.available": "Dostępna aktualizacja\nv{version}",
   "update.up_to_date": "Aktualne\nv{version}",

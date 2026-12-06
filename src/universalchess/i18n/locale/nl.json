@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Koppelen\n{name}...",
   "bluetooth.keyboard_paired": "Toetsenbord gekoppeld",
   "bluetooth.pairing_failed": "Koppelen mislukt",
+  "bluetooth.not_responding": "Reageert niet",
   "update.checking": "Controleren\nop updates...",
   "update.available": "Update beschikbaar\nv{version}",
   "update.up_to_date": "Bijgewerkt\nv{version}",

@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Сопряжение\n{name}...",
   "bluetooth.keyboard_paired": "Клавиатура сопряжена",
   "bluetooth.pairing_failed": "Ошибка сопряжения",
+  "bluetooth.not_responding": "Не отвечает",
   "update.checking": "Проверка\nобновлений...",
   "update.available": "Есть обновление\nv{version}",
   "update.up_to_date": "Актуально\nv{version}",

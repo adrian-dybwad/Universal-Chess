@@ -251,6 +251,7 @@
   "bluetooth.pairing": "Associazione\n{name}...",
   "bluetooth.keyboard_paired": "Tastiera associata",
   "bluetooth.pairing_failed": "Associazione fallita",
+  "bluetooth.not_responding": "Non risponde",
   "update.checking": "Cerco\naggiornamenti...",
   "update.available": "Nuova versione\nv{version}",
   "update.up_to_date": "Aggiornato\nv{version}",

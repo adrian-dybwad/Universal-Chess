@@ -27,7 +27,6 @@ from universalchess.app.board_app import (
 )
 from universalchess.state import get_chess_clock, get_chromecast, get_system
 
-LOGGER_NAME = "universalchess"
 DEVICE = "Living Room"
 
 
@@ -46,7 +45,8 @@ def _error_records(caplog) -> list[logging.LogRecord]:
 
 @pytest.fixture
 def records(caplog):
-    caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
+    # board_app logs through the root logger.
+    caplog.set_level(logging.DEBUG)
     return caplog
 
 

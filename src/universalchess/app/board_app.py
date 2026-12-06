@@ -84,6 +84,7 @@ from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_BLE,
     TRANSPORT_RFCOMM,
 )
+from universalchess.managers.bluez_pairing import BluezUnavailableError
 from universalchess.managers.game.resume_policy import choose_resume_target
 from universalchess.menus import (
     AccountView,
@@ -346,8 +347,10 @@ def _show_dialog(build: "Callable[[Callable[..., object]], PagedDialogWidget]") 
         _modals.help_dialog.hide()
         try:
             fdm.remove_widget(widget)
-        except Exception as e:  # noqa: BLE001
-            log.debug(f"[App] Error removing help dialog: {e}")
+        except Exception:
+            # Boundary: this runs inside show_menu; a raise would unwind the menu
+            # underneath, and from the root menu end the app.
+            log.exception("[App] Removing the dialog failed")
 
 
 def _bind_error_splash(widget) -> None:
@@ -407,7 +410,8 @@ def _on_display_passkey(passkey) -> None:
     Invoked by the BlueZ pairing agent (on the D-Bus/GLib thread) when a
     keyboard pairing needs a passkey displayed. ``passkey`` is the formatted
     string to show, or None to remove the display when pairing finishes or is
-    cancelled. Failures are logged but never propagated, so a display problem
+    cancelled. The display work cannot fail for an outside reason, so a failure
+    is a defect; it is logged with its traceback and not propagated, so it
     cannot break the pairing handshake.
     """
     global _active_passkey_widget
@@ -430,8 +434,9 @@ def _on_display_passkey(passkey) -> None:
             display_mgr.add_widget(_active_passkey_widget)
         else:
             _active_passkey_widget.set_passkey(passkey)
-    except Exception as e:  # noqa: BLE001 - display must never break pairing
-        log.error(f"[App] Failed to update passkey display: {e}")
+    except Exception:
+        # Boundary: the BlueZ agent calls this mid-pairing; the display must never break it.
+        log.exception("[App] Updating the passkey display failed")
 
 
 def _confirm_pairing_on_board(passkey) -> bool:
@@ -491,10 +496,7 @@ def _confirm_pairing_on_board(passkey) -> bool:
         # at low e-paper contrast (the "faded" look). Force a full refresh so the
         # modal appears crisply over whatever screen was underneath.
         display_mgr.update(full=True, immediate=True)
-        try:
-            board.beep(board.SOUND_GENERAL)
-        except Exception as e:  # noqa: BLE001 - audio is non-essential
-            log.debug(f"[App] Pairing confirm beep failed: {e}")
+        board.beep(board.SOUND_GENERAL)
 
         timer = threading.Timer(
             PAIRING_CONFIRM_TIMEOUT_SECONDS, lambda: confirm_menu.cancel_selection("TIMEOUT")
@@ -516,8 +518,10 @@ def _confirm_pairing_on_board(passkey) -> bool:
                 # Match the show path with a full refresh so the restored
                 # screen underneath redraws crisply rather than faded.
                 display_mgr.update(full=True, immediate=True)
-            except Exception as e:  # noqa: BLE001
-                log.error(f"[App] Failed to remove pairing confirm widget: {e}")
+            except Exception:
+                # Boundary: the answer stands, and the lock below must be released
+                # or every later pairing is refused.
+                log.exception("[App] Removing the pairing prompt failed")
             _modals.pairing_confirm.hide()
         # Tell the web UI the prompt is gone so it can dismiss its mirror.
         _broadcast_bt_event("bt_pair_request", {"active": False})
@@ -583,7 +587,9 @@ def _start_web_pairing(address: str) -> None:
     thread because it blocks for the duration of the BlueZ handshake. The board's
     KeyboardDisplay agent still services any passkey; ``_on_display_passkey``
     mirrors that passkey to the web. The start and final result are broadcast so
-    the web card can show progress.
+    the web card can show progress. An invalid address from the web or BlueZ not
+    answering is a warning; anything else is a defect, logged with its
+    traceback. Either way the web is told the pairing failed.
     """
     if not address:
         return
@@ -593,8 +599,11 @@ def _start_web_pairing(address: str) -> None:
         success = False
         try:
             success = _pair_keyboard_board_initiated(address)
-        except Exception as e:  # noqa: BLE001 - report failure, never crash
-            log.warning(f"[App] Web pairing of {address} failed: {e}")
+        except (ValueError, BluezUnavailableError) as e:
+            log.warning("[App] Web pairing of %s failed: %s", address, e)
+        except Exception:
+            # Boundary: top of the pairing thread; the web must still get the result.
+            log.exception("[App] Web pairing of %s failed", address)
         # Clear any lingering passkey on both surfaces, then report the outcome.
         _on_display_passkey(None)
         _broadcast_bt_event("bt_pair_result", {"address": address, "success": success})
@@ -5526,6 +5535,7 @@ def _build_bluetooth_context():
     from universalchess.connectivity import bluetooth as _bt_conn
     from universalchess.menus.bluetooth_menu import (
         _has_friendly_name,
+        bluez_not_responding_rows,
         keyboard_rows,
         paired_device_rows,
         show_splash,
@@ -5564,20 +5574,30 @@ def _build_bluetooth_context():
         device[key] = value
 
     def paired_provider():
-        return paired_device_rows(_bluez().list_paired_devices())
+        try:
+            devices = _bluez().list_paired_devices()
+        except BluezUnavailableError as e:
+            log.warning("[Bluetooth] Paired devices not listed: %s", e)
+            return bluez_not_responding_rows()
+        return paired_device_rows(devices)
 
     def device_select(address):
         """Open the detail screen for the chosen paired device.
 
         The list's non-selectable empty-state row is keyed ``__none__`` and never
         dispatches; a stale address that vanished between list builds is ignored.
+        BlueZ not answering is said on screen and keeps the list open; the menu
+        boundary's "Action failed" and traceback are for defects.
         """
         if address == "__none__":
             return None
-        chosen = next(
-            (d for d in _bluez().list_paired_devices() if d["address"] == address),
-            None,
-        )
+        try:
+            devices = _bluez().list_paired_devices()
+        except BluezUnavailableError as e:
+            log.warning("[Bluetooth] Paired device %s not opened: %s", address, e)
+            _menu_manager.show_error(t("bluetooth.not_responding"))
+            return None
+        chosen = next((d for d in devices if d["address"] == address), None)
         if chosen is None:
             return None
         device["address"] = chosen["address"]

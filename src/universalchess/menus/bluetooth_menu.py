@@ -100,6 +100,23 @@ def paired_device_rows(devices: list[dict]) -> list[MenuRow]:
     return rows
 
 
+def bluez_not_responding_rows() -> list[MenuRow]:
+    """Rows for the paired-device list when BlueZ did not answer the read.
+
+    One non-selectable row saying so, keyed ``__none__`` like the empty list, so
+    the list can still be backed out of. 'No devices' would claim nothing is
+    paired when the pairings were never read.
+    """
+    return [
+        MenuRow(
+            key="__none__",
+            label=t("bluetooth.not_responding"),
+            icon="bluetooth",
+            selectable=False,
+        )
+    ]
+
+
 def keyboard_rows(named_devices: list[dict], scanning: bool) -> list[MenuRow]:
     """Build engine rows for the keyboard-discovery list (the provider's output).
 
