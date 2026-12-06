@@ -27,6 +27,11 @@ def get_database_uri() -> str:
     2) centaur.ini [DATABASE].database_uri if set (accept any SQLAlchemy URI)
     3) sqlite database at /opt/universalchess/db/centaur.db
 
+    ``Settings.read`` recovers from a missing, unreadable or corrupt config
+    itself, so anything it raises is a defect and propagates. Falling back to
+    the default here would send a board configured for another database to
+    the default SQLite file without a word.
+
     Returns:
         SQLAlchemy-compatible database URI string
 
@@ -34,12 +39,9 @@ def get_database_uri() -> str:
     from_environment = os.environ.get(DATABASE_URI_ENV, "").strip()
     if from_environment:
         return from_environment
-    try:
-        from universalchess.board.settings import Settings
+    from universalchess.board.settings import Settings
 
-        configured = Settings.read("DATABASE", "database_uri", "").strip()
-    except Exception:
-        configured = ""
+    configured = Settings.read("DATABASE", "database_uri", "").strip()
 
     if configured:
         if "://" in configured:

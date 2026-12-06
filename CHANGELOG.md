@@ -4117,6 +4117,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   missing. The database now loads before SciPy, so that failure cannot
   prevent saving.
 
+- **A defect reading the configured database chose the default one**: the
+  database location caught every exception around reading
+  `[DATABASE] database_uri` and used the default SQLite file, so a board
+  configured for another database could save its games to the wrong one with
+  no record. The settings reader already recovers from a missing, unreadable
+  or corrupt config file, so nothing is caught around it now and a defect
+  raises.
+
 - **A defect in a Lichess game read like Lichess being unreachable, and could
   end the game**: the Lichess player caught every exception around each
   Lichess call and callback, and logged one line with no traceback.

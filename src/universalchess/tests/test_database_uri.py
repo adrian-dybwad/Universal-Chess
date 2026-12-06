@@ -15,11 +15,27 @@ How a regression manifests:
       open a file depending on which ran first.
 """
 
+import sys
+import types
+
 import pytest
 
 from universalchess.db import models, uri
+from universalchess.paths import DB_DIR, DEFAULT_DB_FILE
 
 IN_MEMORY_URI = "sqlite:///:memory:"
+SETTINGS_MODULE = "universalchess.board.settings"
+
+
+class _SettingsDefectError(Exception):
+    """A failure ``Settings.read`` does not expect, standing in for a defect."""
+
+
+def _use_settings_read(monkeypatch, read):
+    """Clear the environment override and make ``Settings.read`` answer through ``read``."""
+    monkeypatch.delenv(uri.DATABASE_URI_ENV)
+    settings = types.SimpleNamespace(Settings=types.SimpleNamespace(read=read))
+    monkeypatch.setitem(sys.modules, SETTINGS_MODULE, settings)
 
 
 @pytest.mark.parametrize(
@@ -43,3 +59,45 @@ def test_an_empty_environment_variable_is_ignored(monkeypatch):
 
 def test_the_shared_engine_is_the_in_memory_database():
     assert models.engine.url.render_as_string() == IN_MEMORY_URI
+
+
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [
+        pytest.param("postgresql://board@db.local/uc", "postgresql://board@db.local/uc", id="uri"),
+        pytest.param("games.db", f"sqlite:///{DB_DIR}/games.db", id="relative"),
+        pytest.param("  ", f"sqlite:///{DEFAULT_DB_FILE}", id="blank"),
+    ],
+)
+def test_the_settings_value_selects_the_database(monkeypatch, configured, expected):
+    """With no environment override, the settings value decides the URI.
+
+    Why: guards the settings path once nothing catches around it.
+
+    How a regression manifests: a configured URI or relative file is ignored,
+    or a blank value is used as a file name instead of the default database.
+    """
+    _use_settings_read(monkeypatch, lambda *_args: configured)
+
+    assert uri.get_database_uri() == expected
+
+
+def test_a_defect_reading_the_settings_raises_instead_of_choosing_the_default(monkeypatch):
+    """A defect reading the settings is not taken to mean "use the default database".
+
+    Why: every exception around ``Settings.read`` -- which already recovers
+    from a corrupt or missing file itself -- fell back to the default SQLite
+    file, so a board configured for another database silently wrote its games
+    to the wrong one.
+
+    How a regression manifests: the call returns the default ``sqlite:///``
+    URI instead of raising.
+    """
+
+    def read(*_args):
+        raise _SettingsDefectError
+
+    _use_settings_read(monkeypatch, read)
+
+    with pytest.raises(_SettingsDefectError):
+        uri.get_database_uri()

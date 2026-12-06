@@ -58,7 +58,7 @@
   "src/universalchess/controllers/manager.py": {"ANN001": 1, "ANN002": 1, "ANN204": 1, "FBT003": 2, "SLF001": 8},
   "src/universalchess/controllers/remote.py": {"ANN001": 8, "ANN204": 1, "C901": 3, "FBT001": 2, "FBT002": 1, "G004": 4, "PLC0415": 6, "PLR0912": 1, "SIM102": 3},
   "src/universalchess/db/models.py": {"ANN001": 1, "ANN204": 2, "D100": 1, "D101": 2, "D105": 2, "E501": 1, "INP001": 1, "PLC0415": 1, "SIM105": 1},
-  "src/universalchess/db/uri.py": {"BLE001": 1, "INP001": 1, "PLC0415": 1, "PTH117": 1, "PTH118": 1},
+  "src/universalchess/db/uri.py": {"INP001": 1, "PLC0415": 1, "PTH117": 1, "PTH118": 1},
   "src/universalchess/emulators/__init__.py": {"E402": 3, "G004": 3},
   "src/universalchess/emulators/app_leds.py": {"ANN001": 2, "ANN204": 1, "D100": 1, "D107": 1},
   "src/universalchess/emulators/chessnut.py": {"ANN001": 28, "ANN201": 7, "ANN202": 28, "ANN204": 1, "ARG002": 1, "C901": 1, "D400": 1, "D401": 1, "D415": 1, "E402": 7, "E501": 4, "FBT002": 1, "FBT003": 5, "G004": 24, "N803": 1, "PLC0415": 3, "PLR0911": 1, "PLR2004": 5, "RUF012": 1},
