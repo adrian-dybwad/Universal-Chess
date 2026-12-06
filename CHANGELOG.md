@@ -4323,6 +4323,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   On or Rated Off with a checkbox, and selecting it writes the opposite value
   and redraws, so the state is visible before the seek goes out.
 
+- **A defect resolving the board's language was only a warning**: every board
+  string looks up the UI language, and any failure there was a warning before
+  English was used. Reading the language has no expected failure -- the
+  settings reader recovers from a missing or corrupt file itself -- so a
+  failure is now an error with its traceback, and the board still renders in
+  English.
+
 - **The rest of the board was English in every language**: localizing the
   Lichess screens left every other screen that does not come from the menu
   catalog still built from English literals, so a Spanish or French board read

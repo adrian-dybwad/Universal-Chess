@@ -9,6 +9,7 @@ so no locale leaks between tests.
 Each test states the regression it guards and how it would surface.
 """
 
+import logging
 import re
 
 import pytest
@@ -35,6 +36,34 @@ def reset_i18n_state(monkeypatch):
 def _set_locale(monkeypatch, code):
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: code)
     i18n.refresh_active_language()
+
+
+class _LanguageDefectError(Exception):
+    """A failure ``get_language`` never raises, standing in for a defect."""
+
+
+def test_a_defect_resolving_the_language_is_an_error_and_renders_english(monkeypatch, caplog):
+    """A defect resolving the UI language is an error, and rendering falls back.
+
+    Why: ``get_language`` has no expected failure (the settings reader recovers
+    from bad files itself), so anything it raises is a defect; it was logged
+    as a warning. Rendering continues in English because every board string
+    goes through this lookup.
+
+    How a regression manifests: the refresh raises, does not return English,
+    or the record is not an error carrying the defect.
+    """
+    defect = _LanguageDefectError()
+
+    def get_language():
+        raise defect
+
+    monkeypatch.setattr("universalchess.services.language_service.get_language", get_language)
+
+    assert i18n.refresh_active_language() == i18n.DEFAULT_LOCALE
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert errors[0].exc_info[1] is defect
 
 
 def test_returns_english_for_known_key():

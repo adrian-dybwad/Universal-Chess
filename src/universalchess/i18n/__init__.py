@@ -66,15 +66,18 @@ def _load_bundle(locale: str) -> dict[str, str]:
 def _read_active_locale() -> str:
     """Read the device UI locale from the language service, defaulting to English.
 
-    Any failure to resolve the service degrades to :data:`DEFAULT_LOCALE` so
-    string rendering never breaks the board.
+    ``get_language`` has no expected failure -- the settings reader recovers
+    from a missing or corrupt file itself -- so anything raised is a defect. It
+    is logged as one and degrades to :data:`DEFAULT_LOCALE`, because every
+    board string is rendered through this lookup.
     """
-    try:
-        from universalchess.services.language_service import get_language
+    from universalchess.services.language_service import get_language
 
+    try:
         return get_language()
-    except Exception:  # noqa: BLE001 - locale resolution must never break rendering; fall back to English
-        log.warning("i18n could not resolve UI language; using %r", DEFAULT_LOCALE, exc_info=True)
+    except Exception:
+        # Boundary: a secondary step before rendering, which must still happen.
+        log.exception("i18n could not resolve the UI language; using %r", DEFAULT_LOCALE)
         return DEFAULT_LOCALE
 
 
