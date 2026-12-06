@@ -2741,6 +2741,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   its traceback, and the web keyboard scan request fails instead of listing no
   keyboards.
 
+- **A defect reading a Bluetooth keyboard was logged as an unreadable device,
+  or without a traceback**: the reader thread caught every exception from
+  listing, opening, querying and closing `/dev/input` nodes and logged it at
+  debug as a node it could not read, and a failure in the key handler or the
+  keyboard-connected callback was one error line. Only an `OSError` from those
+  device calls is skipped now, as a node that vanished or cannot be opened. Any
+  other failure stops the reader with its traceback in the log, and a failure
+  in either callback is logged with its traceback while the keyboard continues
+  to be read.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

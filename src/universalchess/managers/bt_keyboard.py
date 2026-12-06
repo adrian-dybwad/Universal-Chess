@@ -310,8 +310,9 @@ class BluetoothKeyboardManager:
             return
         try:
             self._on_button(self._resolve_button(action))
-        except Exception as e:  # noqa: BLE001 - log and continue reading
-            log.error(f"[BTKeyboard] Failed to inject button {action}: {e}")
+        except Exception:
+            # Boundary: the application's key handler; the reader keeps reading.
+            log.exception("[BTKeyboard] Failed to inject button %s", action)
 
     # -- Reader thread / device handling -----------------------------------
 
@@ -370,8 +371,9 @@ class BluetoothKeyboardManager:
 
                 for device in readable:
                     self._drain_device(device, ecodes, open_devices)
-        except Exception as e:  # noqa: BLE001 - never let the thread die silently
-            log.error(f"[BTKeyboard] Reader loop error: {e}", exc_info=True)
+        except Exception:
+            # Boundary: the reader thread's top level.
+            log.exception("[BTKeyboard] Reader loop failed; Bluetooth keyboard input stopped")
         finally:
             for device in open_devices.values():
                 _close_device(device)
@@ -380,8 +382,9 @@ class BluetoothKeyboardManager:
         """Open any newly-appeared keyboard devices; drop vanished ones."""
         try:
             current_paths = set(evdev.list_devices())
-        except Exception as e:  # noqa: BLE001
-            log.debug(f"[BTKeyboard] list_devices failed: {e}")
+        except OSError as e:
+            # Listing stats each node, which races with a keyboard disconnecting.
+            log.debug("[BTKeyboard] list_devices failed: %s", e)
             return
 
         # Remove devices that have disappeared (keyboard disconnected).
@@ -397,8 +400,8 @@ class BluetoothKeyboardManager:
                 continue
             try:
                 device = evdev.InputDevice(path)
-            except Exception as e:  # noqa: BLE001 - permission/transient
-                log.debug(f"[BTKeyboard] Could not open {path}: {e}")
+            except OSError as e:
+                log.debug("[BTKeyboard] Could not open %s: %s", path, e)
                 continue
             if _is_keyboard(device, ecodes):
                 open_devices[path] = device
@@ -408,8 +411,9 @@ class BluetoothKeyboardManager:
                 if self._on_keyboard_connected is not None:
                     try:
                         self._on_keyboard_connected()
-                    except Exception as e:  # noqa: BLE001
-                        log.error(f"[BTKeyboard] on_keyboard_connected failed: {e}")
+                    except Exception:
+                        # Boundary: the application's callback; the keyboard is still read.
+                        log.exception("[BTKeyboard] on_keyboard_connected failed")
             else:
                 _close_device(device)
 
@@ -429,15 +433,15 @@ class BluetoothKeyboardManager:
 
 
 def _close_device(device) -> None:
-    """Close an input device, logging instead of raising.
+    """Close an input device, logging an ``OSError`` instead of raising.
 
     Called on devices that may already be gone (keyboard unplugged or powered
-    off), where close can fail; a failure must not stop the reader thread.
+    off), where closing the fd can fail; that must not stop the reader thread.
     """
     try:
         device.close()
-    except Exception as e:  # noqa: BLE001 - closing a vanished device is best-effort
-        log.debug(f"[BTKeyboard] Closing {getattr(device, 'path', device)} failed: {e}")
+    except OSError as e:
+        log.debug("[BTKeyboard] Closing %s failed: %s", getattr(device, "path", device), e)
 
 
 def _is_keyboard(device, ecodes) -> bool:
@@ -445,11 +449,12 @@ def _is_keyboard(device, ecodes) -> bool:
 
     Filtering on letter keys avoids treating mice, touchpads or media-key-only
     HID endpoints (which a keyboard may also expose as separate nodes) as the
-    main keyboard.
+    main keyboard. A node whose capabilities ioctl fails (it went away) is not
+    one.
     """
     try:
         capabilities = device.capabilities()
-    except Exception:
+    except OSError:
         return False
     key_codes = capabilities.get(ecodes.EV_KEY, [])
     # Require a representative span of letter keys to be present.
