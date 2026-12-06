@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from universalchess.app import board_app
+from universalchess.connectivity import radio
 
 
 @pytest.fixture
@@ -108,7 +109,7 @@ def test_the_bluetooth_menu_builds_its_status_rows(monkeypatch):
         "get_adapter_identity",
         lambda **_kwargs: {"name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
     )
-    monkeypatch.setattr(bt_conn, "is_enabled", lambda _log=None: True)
+    monkeypatch.setattr(radio, "bluetooth_enabled", lambda: True)
     monkeypatch.setattr(board_app, "ble_manager", MagicMock(), raising=False)
     monkeypatch.setattr(board_app, "rfcomm_server", None, raising=False)
 

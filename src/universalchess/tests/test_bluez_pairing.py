@@ -19,15 +19,20 @@ The thin ``_dbus_*`` primitives are replaced with mocks so the orchestration is
 tested without a live bus.
 """
 
+import sys
 import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from universalchess.managers.bluez_pairing import (
     _KEYBOARD_PAIR_TIMEOUT_SECONDS,
     BluezPairingManager,
+    BluezUnavailableError,
 )
+from universalchess.tests.bluez_fakes import BlueZ, DBusError, MainLoop, dbus_modules
 
 ADDRESS = "B8:27:EB:67:A8:0E"
 # Full 128-bit form of the Bluetooth HID service (assigned number 0x1812).
@@ -800,6 +805,77 @@ class TestBusConnection(unittest.TestCase):
 
         assert first is second
         fake_dbus.SystemBus.assert_called_once_with(private=True)
+
+
+SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown"
+
+
+@pytest.fixture
+def bluez(monkeypatch):
+    """A BlueZ fake served through fake ``dbus`` modules with a real exception class.
+
+    The session-wide ``dbus`` stub is a MagicMock, which an ``except`` clause
+    cannot name, so the D-Bus failure paths need these fakes.
+    """
+    fake = BlueZ()
+    fake.SetDiscoveryFilter = lambda _filter: None
+    fake.StopDiscovery = lambda: None
+    fake.StartDiscovery = lambda: None
+    for name, module in dbus_modules(fake, MainLoop()).items():
+        monkeypatch.setitem(sys.modules, name, module)
+    return fake
+
+
+def _refusing(error):
+    def refuse(*_args, **_kwargs):
+        raise error
+
+    return refuse
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        pytest.param(lambda manager: manager.get_adapter_info(), id="adapter-info"),
+        pytest.param(lambda manager: manager.list_paired_devices(), id="paired-devices"),
+    ],
+)
+def test_bluez_refusing_the_object_read_is_reported_as_unavailable(bluez, read):
+    # Why: callers degrade when BlueZ cannot be reached (bluetoothd stopped, bus
+    # down) and must not swallow defects to do so, which needs one exception
+    # type that means "BlueZ did not answer". Manifests as the raw DBusException
+    # escaping, so the web Bluetooth card and board readout raise instead of
+    # showing the radio state without the BlueZ fields.
+    refusal = DBusError(SERVICE_UNKNOWN)
+    bluez.GetManagedObjects = _refusing(refusal)
+
+    with pytest.raises(BluezUnavailableError) as raised:
+        read(BluezPairingManager())
+
+    assert raised.value.__cause__ is refusal
+
+
+def test_an_adapter_refusing_discovery_is_reported_as_unavailable(bluez):
+    # Why: StartDiscovery fails with NotReady when the adapter is powered off,
+    # and the keyboard scan reports that as "no keyboards" rather than an
+    # error. Manifests as the raw DBusException escaping the scan, so the web
+    # scan endpoint returns a server error.
+    refusal = DBusError("org.bluez.Error.NotReady")
+    bluez.StartDiscovery = _refusing(refusal)
+
+    with pytest.raises(BluezUnavailableError) as raised:
+        BluezPairingManager().discover_keyboards(timeout=0)
+
+    assert raised.value.__cause__ is refusal
+
+
+def test_a_discovery_already_running_is_joined_not_reported(bluez):
+    # Why: an InProgress refusal means another client is already discovering,
+    # which this scan can share. Manifests as the scan failing whenever the
+    # board menu's discovery is also running.
+    bluez.StartDiscovery = _refusing(DBusError("org.bluez.Error.InProgress"))
+
+    assert BluezPairingManager().discover_keyboards(timeout=0) == []
 
 
 if __name__ == "__main__":

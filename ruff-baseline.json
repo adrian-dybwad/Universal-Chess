@@ -49,7 +49,7 @@
   "src/universalchess/board/time_utils.py": {"D301": 1, "PLR2004": 4},
   "src/universalchess/coaches/registry.py": {"ANN202": 1, "FBT001": 1, "PLC0415": 4, "PLR0913": 1, "PLW0603": 2, "PTH118": 1, "PTH120": 1},
   "src/universalchess/conftest.py": {"E402": 1, "PLC0415": 7, "SLF001": 6},
-  "src/universalchess/connectivity/bluetooth.py": {"ARG001": 4, "FBT001": 1, "G004": 6, "PLC0415": 2, "SIM105": 1, "TRY300": 2, "TRY400": 1},
+  "src/universalchess/connectivity/bluetooth.py": {"ARG001": 4, "FBT001": 1, "PLC0415": 2},
   "src/universalchess/connectivity/chromecast.py": {"ANN001": 2, "G004": 3, "PLC0415": 1},
   "src/universalchess/connectivity/radio.py": {"C901": 2, "PLR2004": 2},
   "src/universalchess/connectivity/wifi.py": {"FBT001": 1, "FBT003": 1, "G004": 11, "PLR0911": 1, "PLR2004": 2, "SIM103": 1},

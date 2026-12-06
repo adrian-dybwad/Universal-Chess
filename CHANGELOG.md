@@ -2707,6 +2707,24 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `bt-admin` toggle the web endpoint uses instead of a separate copy of it in
   the e-paper package.
 
+- **The board's Bluetooth menu and the web Bluetooth card judged the radio by a
+  different check than the status bar**: they ran their own
+  `rfkill list bluetooth`, called the radio enabled whenever "Soft blocked: no"
+  appeared, and called it disabled whenever `rfkill` could not run. A
+  hard-blocked radio read as enabled in the menu and on the card while the
+  status bar showed it off, and a board where `rfkill` failed showed Bluetooth
+  disabled in the menu while the status bar showed it on. Both now use the
+  status bar's check, which counts both block kinds and reads sysfs when
+  `rfkill` cannot answer, and the web card reads it once per request instead
+  of twice.
+  - A defect while reading the adapter identity, listing paired devices or
+    scanning for keyboards was a warning and an empty result, the same as
+    BlueZ being unreachable. Only a failed D-Bus request is treated that way
+    now, including an adapter that refuses to start discovery; a defect
+    raises. A `bt-admin` toggle that cannot be run or times out is logged as a
+    warning, not an error, and a defect in the web's request for a fresh
+    Bluetooth status raises instead of being discarded.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

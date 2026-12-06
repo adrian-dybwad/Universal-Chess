@@ -96,6 +96,16 @@ CONNECT_AUTH_FAILED = "auth_failed"
 CONNECT_FAILED = "failed"
 
 
+class BluezUnavailableError(Exception):
+    """BlueZ did not answer a D-Bus request the operation depends on.
+
+    Raised when the system bus or ``bluetoothd`` is unreachable, or the adapter
+    refuses the request (for example ``NotReady`` while powered off). The
+    ``DBusException`` is the cause. Callers that can degrade catch this alone,
+    so a defect is never mistaken for a BlueZ outage.
+    """
+
+
 class BluezPairingManager:
     """Discover and pair Bluetooth keyboards through the BlueZ D-Bus API."""
 
@@ -225,7 +235,7 @@ class BluezPairingManager:
         except dbus.exceptions.DBusException as exc:
             # An already-running discovery is fine to piggyback on.
             if "InProgress" not in str(exc):
-                raise
+                raise BluezUnavailableError(str(exc)) from exc
 
     def _stop_discovery(self) -> None:
         import dbus
@@ -238,11 +248,14 @@ class BluezPairingManager:
     def _managed_objects(self) -> dict[str, dict[str, dict[str, object]]]:
         import dbus
 
-        manager = dbus.Interface(
-            self._bus_connection().get_object(BLUEZ_SERVICE, "/"),
-            OBJECT_MANAGER_IFACE,
-        )
-        return manager.GetManagedObjects()
+        try:
+            manager = dbus.Interface(
+                self._bus_connection().get_object(BLUEZ_SERVICE, "/"),
+                OBJECT_MANAGER_IFACE,
+            )
+            return manager.GetManagedObjects()
+        except dbus.exceptions.DBusException as exc:
+            raise BluezUnavailableError(str(exc)) from exc
 
     def _is_paired(self, address: str) -> bool:
         import dbus
@@ -442,6 +455,11 @@ class BluezPairingManager:
         objects, so a slow-to-respond keyboard is still captured. Prefer
         :meth:`discover_keyboards_stream` for an interactive screen where a
         keyboard may appear at any time.
+
+        Raises:
+            BluezUnavailableError: the adapter refused discovery or BlueZ did
+                not answer an object read.
+
         """
         found: dict[str, dict[str, object]] = {}
         deadline = time.time() + timeout
@@ -587,6 +605,10 @@ class BluezPairingManager:
         Returns empty strings for any field BlueZ does not expose (or when the
         adapter object is absent), letting the caller render "unknown" without
         raising.
+
+        Raises:
+            BluezUnavailableError: BlueZ did not answer the object read.
+
         """
         props = self._managed_objects().get(self._adapter_path, {}).get(ADAPTER_IFACE)
         if not props:
@@ -606,6 +628,10 @@ class BluezPairingManager:
         the address for a nameless device), and sorts by name so the row order is
         stable between polls (the raw ObjectManager order is volatile and would
         shift rows under the user's selection).
+
+        Raises:
+            BluezUnavailableError: BlueZ did not answer the object read.
+
         """
         prefix = self._adapter_path + "/dev_"
         devices: list[dict[str, object]] = []

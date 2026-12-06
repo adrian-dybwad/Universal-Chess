@@ -1,25 +1,29 @@
 """UI-agnostic Bluetooth operations for the web app (status, scan, manage paired).
 
 These read/manage operations talk to BlueZ over the system D-Bus via
-:class:`BluezPairingManager` (already board/e-paper independent) plus ``rfkill``
-for the radio. They are safe to run from the web process: BlueZ permits multiple
-client connections, and none of these touch the board's pairing *agent* (which
-lives in the main process). Pairing a new keyboard and confirming an incoming
-pairing DO require that agent, so they are not handled here - they are routed to
-the board process over the existing command/event IPC instead.
+:class:`BluezPairingManager` (already board/e-paper independent), read the radio
+state through :func:`universalchess.connectivity.radio.bluetooth_enabled` (the
+status bar's check), and toggle it through ``bt-admin``. They are safe to run
+from the web process: BlueZ permits multiple client connections, and none of
+these touch the board's pairing *agent* (which lives in the main process).
+Pairing a new keyboard and confirming an incoming pairing DO require that agent,
+so they are not handled here - they are routed to the board process over the
+existing command/event IPC instead.
 
-Each function returns plain data and never raises for an expected failure (e.g.
-no adapter, rfkill missing); the caller decides how to surface that.
+Each function returns plain data for an expected failure (BlueZ unreachable,
+the toggle helper not runnable); the caller decides how to surface that. A
+defect raises.
 """
 
 import logging
-import subprocess  # nosec B404 - fixed, trusted argv lists (rfkill/sudo bt-admin); no shell, no user input
+import subprocess  # nosec B404 - fixed, trusted argv list (sudo bt-admin); no shell, no user input
 
-from universalchess.managers.bluez_pairing import BluezPairingManager
+from universalchess.connectivity.radio import bluetooth_enabled
+from universalchess.managers.bluez_pairing import BluezPairingManager, BluezUnavailableError
 from universalchess.paths import BT_ADMIN
 
 _DEFAULT_LOG = logging.getLogger(__name__)
-_RFKILL_TIMEOUT_SECONDS = 5
+_BT_ADMIN_TIMEOUT_SECONDS = 5
 # Match BluezPairingManager.discover_keyboards' committed scan window. Shorter
 # scans made intermittent keyboards disappear from the web UI even though the
 # board menu's discovery path found them.
@@ -32,23 +36,6 @@ def _resolve_log(log: logging.Logger | None) -> logging.Logger:
 
 def _get_manager(manager: BluezPairingManager | None) -> BluezPairingManager:
     return manager if manager is not None else BluezPairingManager()
-
-
-def is_enabled(log: logging.Logger | None = None) -> bool:
-    """Return True when the Bluetooth radio is not soft-blocked by rfkill."""
-    log = _resolve_log(log)
-    try:
-        result = subprocess.run(  # nosec B603 B607
-            ["rfkill", "list", "bluetooth"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            timeout=_RFKILL_TIMEOUT_SECONDS,
-            check=False,
-        )
-        return "Soft blocked: no" in result.stdout
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[BT] Failed to read rfkill status: {e}")
-        return False
 
 
 def set_enabled(enabled: bool, log: logging.Logger | None = None) -> bool:
@@ -67,16 +54,16 @@ def set_enabled(enabled: bool, log: logging.Logger | None = None) -> bool:
             ["sudo", "-n", BT_ADMIN, action],  # noqa: S607
             capture_output=True,
             text=True,
-            timeout=_RFKILL_TIMEOUT_SECONDS,
+            timeout=_BT_ADMIN_TIMEOUT_SECONDS,
             check=False,
         )
-        if result.returncode != 0:
-            err = (result.stderr or result.stdout or "").strip() or "unknown error"
-            log.error(f"[BT] bt-admin {action} failed: {err}")
-        return result.returncode == 0
-    except Exception as e:  # noqa: BLE001
-        log.error(f"[BT] Failed to {action} bluetooth: {e}")
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("[BT] Could not run bt-admin %s: %s", action, e)
         return False
+    if result.returncode != 0:
+        err = (result.stderr or result.stdout or "").strip() or "unknown error"
+        log.error("[BT] bt-admin %s failed: %s", action, err)
+    return result.returncode == 0
 
 
 def _live_bt_status() -> dict:
@@ -97,10 +84,7 @@ def _live_bt_status() -> dict:
     cached = get_subscriber().get_last_bt_status()
     if cached is not None:
         return cached
-    try:
-        request_bt_status_broadcast()
-    except Exception:  # noqa: BLE001, S110  # nosec B110 - best-effort resync; a failure just leaves the card on its poll fallback
-        pass
+    request_bt_status_broadcast()
     return {}
 
 
@@ -115,8 +99,8 @@ def get_adapter_identity(
     log = _resolve_log(log)
     try:
         info = _get_manager(manager).get_adapter_info()
-    except Exception as e:  # noqa: BLE001 - dbus may be absent/unreachable
-        log.warning(f"[BT] Failed to read adapter info: {e}")
+    except BluezUnavailableError as e:
+        log.warning("[BT] Failed to read adapter info: %s", e)
         return {"name": "", "address": ""}
     return {"name": info.get("name", ""), "address": info.get("address", "")}
 
@@ -127,7 +111,8 @@ def get_status(
     """Return Bluetooth status for the web Bluetooth card.
 
     Keys:
-        * ``enabled``: radio not soft-blocked by rfkill (read locally here).
+        * ``enabled``: radio neither soft- nor hard-blocked, read locally by the
+          status bar's check so the card and the status bar agree.
         * ``host_name``/``address``: the adapter's friendly name (the advertised
           ``Alias``) and MAC (read locally from BlueZ), so the card shows the
           board's Bluetooth identity the same way the board's own readout does.
@@ -158,12 +143,13 @@ def get_status(
     log = _resolve_log(log)
     paired: list[dict] = []
     identity = {"name": "", "address": ""}
-    if is_enabled(log):
+    enabled = bluetooth_enabled()
+    if enabled:
         mgr = _get_manager(manager)
         try:
             paired = mgr.list_paired_devices()
-        except Exception as e:  # noqa: BLE001 - dbus may be absent/unreachable
-            log.warning(f"[BT] Failed to list paired devices: {e}")
+        except BluezUnavailableError as e:
+            log.warning("[BT] Failed to list paired devices: %s", e)
         identity = get_adapter_identity(mgr, log)
     host_name = identity["name"]
     address = identity["address"]
@@ -171,7 +157,7 @@ def get_status(
     bt = _live_bt_status()
     advertising = bt.get("advertising") or unknown_status()
     return {
-        "enabled": is_enabled(log),
+        "enabled": enabled,
         "host_name": host_name,
         "address": address,
         "paired": paired,
@@ -202,8 +188,8 @@ def scan_keyboards(
     log = _resolve_log(log)
     try:
         return _get_manager(manager).discover_keyboards(timeout=timeout)
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[BT] Keyboard scan failed: {e}")
+    except BluezUnavailableError as e:
+        log.warning("[BT] Keyboard scan failed: %s", e)
         return []
 
 

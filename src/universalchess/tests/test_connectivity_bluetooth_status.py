@@ -9,10 +9,14 @@ so the web card mirrors the board. These tests pin that merge and the
 no-snapshot fallback (which must trigger a re-broadcast request, not crash).
 """
 
+import subprocess  # nosec B404 - only patched, never run
+from unittest.mock import MagicMock
+
 import pytest
 
 from universalchess.connectivity import bluetooth as bt
 from universalchess.managers.bluetooth_status_state import BluetoothStatusState
+from universalchess.services import game_broadcast
 
 
 class _FakeManager:
@@ -44,7 +48,7 @@ def _connected_snapshot():
 @pytest.fixture
 def patched(monkeypatch):
     """Force radio enabled and stub the game subscriber cache for get_status."""
-    monkeypatch.setattr(bt, "is_enabled", lambda _log=None: True)
+    monkeypatch.setattr(bt, "bluetooth_enabled", lambda: True)
     return monkeypatch
 
 
@@ -111,7 +115,7 @@ def test_get_status_adapter_identity_empty_when_disabled(monkeypatch):
     # Radio off: get_status must not probe the adapter (nothing to read) and must
     # return empty identity strings rather than raising, so the disabled card
     # renders cleanly.
-    monkeypatch.setattr(bt, "is_enabled", lambda _log=None: False)
+    monkeypatch.setattr(bt, "bluetooth_enabled", lambda: False)
     _set_cached_snapshot(monkeypatch, _connected_snapshot())
 
     status = bt.get_status(
@@ -165,3 +169,53 @@ def test_get_status_without_cached_snapshot_requests_rebroadcast(patched):
     assert status["adv_state"] == "unknown"
     assert status["advertising"]["ok"] is True  # unknown is not a failure
     assert status["link"]["connected"] is False
+
+
+class _RebroadcastDefectError(Exception):
+    """A defect in the re-broadcast request, such as a payload JSON cannot encode."""
+
+
+def test_a_defect_requesting_a_rebroadcast_raises(patched):
+    # Why: the request already reports an absent board or a socket failure by
+    # returning False, so anything it raises is a defect. Manifests as that
+    # defect swallowed and the card left on "unknown" with nothing in the log.
+    class _Sub:
+        def get_last_bt_status(self):
+            return None
+
+    def defect():
+        raise _RebroadcastDefectError
+
+    patched.setattr(game_broadcast, "get_subscriber", _Sub)
+    patched.setattr(game_broadcast, "request_bt_status_broadcast", defect)
+
+    with pytest.raises(_RebroadcastDefectError):
+        bt.get_status(manager=_FakeManager([]))
+
+
+HARD_BLOCKED_RFKILL = "1: hci0: Bluetooth\n\tSoft blocked: no\n\tHard blocked: yes\n"
+
+
+def test_get_status_reads_the_radio_once_and_counts_a_hard_block(monkeypatch):
+    # Why: get_status ran its own `rfkill list bluetooth`, twice per request,
+    # and called the radio enabled whenever "Soft blocked: no" appeared, so a
+    # hard-blocked radio read as on in the web card and board readout while
+    # the status bar showed it off. Manifests as enabled True, a paired list
+    # read from BlueZ, or rfkill spawned twice.
+    def which(name):
+        return f"/usr/sbin/{name}"
+
+    run = MagicMock(return_value=MagicMock(returncode=0, stdout=HARD_BLOCKED_RFKILL, stderr=""))
+    monkeypatch.setattr("shutil.which", which)
+    monkeypatch.setattr(subprocess, "run", run)
+    _set_cached_snapshot(monkeypatch, _connected_snapshot())
+
+    status = bt.get_status(
+        manager=_FakeManager([{"address": "AA:BB", "name": "Phone", "connected": True}])
+    )
+
+    assert status["enabled"] is False
+    assert status["paired"] == []
+    assert [call.args[0] for call in run.call_args_list] == [
+        ["/usr/sbin/rfkill", "list", "bluetooth"]
+    ]

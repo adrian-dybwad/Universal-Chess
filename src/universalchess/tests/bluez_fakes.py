@@ -108,7 +108,7 @@ def dbus_modules(bluez: BlueZ, mainloop: MainLoop) -> dict[str, ModuleType]:
         add_signal_receiver=lambda *_args, **_kwargs: None,
         exported={},
     )
-    dbus.SystemBus = lambda: bus
+    dbus.SystemBus = lambda **_kwargs: bus
     dbus.Interface = lambda obj, _interface: obj
     for name in ("String", "Boolean", "UInt32", "Int16", "Byte", "ObjectPath"):
         setattr(dbus, name, lambda value: value)

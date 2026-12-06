@@ -66,6 +66,7 @@ from universalchess.board import board, display_settings
 # This allows showing a splash screen while the board initializes
 from universalchess.board.logging import log
 from universalchess.board.wireless_capability import get_wireless_capability
+from universalchess.connectivity import radio as connectivity_radio
 from universalchess.epaper import (
     IconMenuEntry,
     IconMenuWidget,
@@ -5484,9 +5485,9 @@ def _bluetooth_status_rows():
     address = _bt_conn.get_adapter_identity(log=log)["address"]
     snapshot = get_bluetooth_status_state().to_dict()
     toggle_node = get_catalog().get_node("bluetooth.enabled")
-    # Radio state from the same source the toggle writes, so the footer's
-    # checkbox and Enabled/Disabled label match what selecting the row does.
-    enabled = bool(_bt_conn.is_enabled(log))
+    # Radio state from the same check as the status bar and the toggle's store,
+    # so the footer's checkbox and Enabled/Disabled label match both.
+    enabled = connectivity_radio.bluetooth_enabled()
 
     rows = bluetooth_status_menu_rows(snapshot, device_name, address)
     return [
@@ -5509,7 +5510,8 @@ def _bluetooth_status_rows():
 def _build_bluetooth_context():
     """Build the BoardMenuContext for the data-driven Bluetooth menu (``bluetooth``).
 
-    The ``bluetooth`` store exposes the radio's enabled flag (rfkill); the
+    The ``bluetooth`` store exposes the radio's enabled flag (the status bar's
+    rfkill check); the
     ``bluetooth_status`` provider yields the live readout rows; the
     ``bluetooth_enable_state`` value supplies the toggle's Enabled/Disabled label.
 
@@ -5550,7 +5552,7 @@ def _build_bluetooth_context():
 
     def bt_get(key):
         if key == "enabled":
-            return bool(_bt_conn.is_enabled(log))
+            return connectivity_radio.bluetooth_enabled()
         raise NotImplementedError(f"bluetooth store has no key {key!r}")
 
     def bt_set(key, value):
