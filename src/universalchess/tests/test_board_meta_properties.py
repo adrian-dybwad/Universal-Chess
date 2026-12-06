@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from universalchess.board import board
-from universalchess.utils.holders import Lazy
+from universalchess.utils.holders import Cell, Lazy
 
 TRADEMARK_REPLY = (
     b"Digital Game Technology\n"
@@ -48,7 +48,7 @@ def install_controller(monkeypatch: pytest.MonkeyPatch) -> Callable[[_Controller
     monkeypatch.setattr(board, "_board_meta", Lazy(board.read_board_meta))
 
     def install(controller: _Controller) -> _Controller:
-        monkeypatch.setattr(board, "controller", controller)
+        monkeypatch.setattr(board, "_controller", Cell(controller))
         return controller
 
     return install

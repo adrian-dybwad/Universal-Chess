@@ -79,10 +79,9 @@ Hardware abstraction layer for interacting with the chess board.
 | `INACTIVITY_WARNING_SECONDS` | Warning countdown duration (120 seconds) |
 | `MAX_INIT_RETRIES` | Maximum board initialization retry attempts (3) |
 | `INIT_TIMEOUT_SECONDS` | Timeout per initialization attempt (10 seconds) |
-| `controller` | Global SyncCentaur controller instance |
 
 #### Responsibilities
-- Board initialization with retry logic
+- Board initialization with retry logic; `get_controller()` returns the SyncCentaur controller (None before `init_board` or `sleep_controller` creates one)
 - LED control (ledArray, ledFromTo, led, ledFlash, ledsOff)
 - Sound/beep control with granular sound settings
 - Board state reading (getBoardState, getChessState)

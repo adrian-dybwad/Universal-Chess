@@ -688,7 +688,7 @@ def _watch_install(
                 )
             )
 
-        key = board.controller.get_next_key(timeout=0.0)
+        key = board.get_controller().get_next_key(timeout=0.0)
         if key == board.Key.BACK:
             log.info(f"[EngineManager] Leaving the {engine_name} install running")
             return False

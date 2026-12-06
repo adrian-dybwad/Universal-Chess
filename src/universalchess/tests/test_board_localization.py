@@ -29,6 +29,7 @@ from universalchess.menus.about_menu import build_system_info_fields
 from universalchess.menus.bluetooth_menu import keyboard_rows
 from universalchess.menus.catalog.loader import get_localized_catalog
 from universalchess.menus.engine_manager_menu import confirm_discard_install
+from universalchess.utils.holders import Cell
 
 COUNTDOWN_SECONDS = 3
 SHIPPED_LOCALES = ("en", "es", "fr", "de", "nl", "pl", "it", "ru", "tr")
@@ -80,7 +81,7 @@ def countdown_board(monkeypatch):
     display_manager.add_widget.return_value = Future()
     display_manager.add_widget.return_value.set_result("ok")
 
-    monkeypatch.setattr(board, "controller", MagicMock(get_next_key=lambda **_kwargs: None))
+    monkeypatch.setattr(board, "_controller", Cell(MagicMock(get_next_key=lambda **_kwargs: None)))
     monkeypatch.setattr(board, "display_manager", display_manager)
     monkeypatch.setattr(board, "beep", lambda *_a, **_k: None)
     monkeypatch.setattr(board.time, "sleep", lambda _s: None)

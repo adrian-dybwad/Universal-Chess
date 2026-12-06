@@ -27,6 +27,7 @@ import pytest
 from universalchess.board import board
 from universalchess.board.sync_centaur import Key
 from universalchess.tests.log_records import records_carrying
+from universalchess.utils.holders import Cell
 
 COUNTDOWN_SECONDS = 2
 
@@ -56,7 +57,7 @@ def countdown_env(monkeypatch):
     splash_future = Future()
     display_manager.add_widget.return_value = splash_future
 
-    monkeypatch.setattr(board, "controller", controller)
+    monkeypatch.setattr(board, "_controller", Cell(controller))
     monkeypatch.setattr(board, "display_manager", display_manager)
     monkeypatch.setattr(board, "beep", lambda *_a, **_k: None)
     monkeypatch.setattr(board.time, "sleep", lambda _s: None)

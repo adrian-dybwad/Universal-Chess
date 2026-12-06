@@ -25,6 +25,7 @@ from universalchess.board.sync_centaur import (
     Key,
     SyncCentaur,
 )
+from universalchess.utils.holders import Cell
 
 
 @pytest.fixture
@@ -152,7 +153,7 @@ def test_board_inject_key_delegates_each_name_uppercased(monkeypatch):
     from universalchess.board import board
 
     fake = _FakeController()
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     for name in board.INJECTABLE_KEYS:
         board.inject_key(name)
@@ -169,7 +170,7 @@ def test_board_inject_key_forwards_long_press(monkeypatch):
     from universalchess.board import board
 
     fake = _FakeController()
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     board.inject_key("play", long_press=True)
     assert fake.calls == [("PLAY", True)]
@@ -189,7 +190,7 @@ def test_board_inject_key_rejects_non_injectable(monkeypatch, bad):
         def inject_key(self, *_a, **_k):
             raise AssertionError("controller.inject_key must not be called for bad input")
 
-    monkeypatch.setattr(board, "controller", _Boom())
+    monkeypatch.setattr(board, "_controller", Cell(_Boom()))
 
     with pytest.raises(ValueError):
         board.inject_key(bad)
@@ -204,7 +205,7 @@ def test_board_inject_key_requires_controller(monkeypatch):
     """
     from universalchess.board import board
 
-    monkeypatch.setattr(board, "controller", None)
+    monkeypatch.setattr(board, "_controller", Cell(None))
     with pytest.raises(RuntimeError):
         board.inject_key("BACK")
 

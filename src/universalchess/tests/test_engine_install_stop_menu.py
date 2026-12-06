@@ -97,9 +97,12 @@ class _Board:
 
     def __init__(self, keys=()):
         self.display_manager = _DisplayManager()
-        self.controller = SimpleNamespace(get_next_key=self._next_key)
+        self._controller = SimpleNamespace(get_next_key=self._next_key)
         self._keys = list(keys)
         self.beeps = []
+
+    def get_controller(self):
+        return self._controller
 
     def _next_key(self, **_kwargs):
         return self._keys.pop(0) if self._keys else None

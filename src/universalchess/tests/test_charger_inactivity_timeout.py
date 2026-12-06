@@ -54,6 +54,7 @@ from universalchess.state.system import (
     POWER_UNKNOWN,
     SystemState,
 )
+from universalchess.utils.holders import Cell
 
 # A battery reading as the controller reports it: level in the low bits, charger
 # state in bits 5-7. 0x12 is level 18, charger state 0 (not charging).
@@ -295,9 +296,8 @@ class TestWhatThePollerRecords:
         from universalchess.services.system import SystemPollingService
 
         monkeypatch.setattr(
-            "universalchess.board.board.controller",
-            SimpleNamespace(request_response=lambda _command: response),
-            raising=False,
+            "universalchess.board.board._controller",
+            Cell(SimpleNamespace(request_response=lambda _command: response)),
         )
         SystemPollingService()._poll_battery()
 

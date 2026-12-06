@@ -84,7 +84,7 @@ def _raise(error):
 
 
 @pytest.fixture
-def board_stubbed(mock_controller, monkeypatch):  # noqa: ARG001 - patches board.controller
+def board_stubbed(mock_controller, monkeypatch):  # noqa: ARG001 - installs the mock board controller
     """Board calls answered by a mock controller, with the start position on the squares."""
     board = game_manager_module.board
     monkeypatch.setattr(board, "ledsOff", lambda: None)

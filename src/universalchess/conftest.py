@@ -153,7 +153,7 @@ def mock_controller():
     """
     Provide a mock SyncCentaur controller for tests.
 
-    This fixture patches board.controller with a MagicMock that has
+    This fixture installs a MagicMock as the board controller, with
     all the methods a real controller would have. Use this for tests
     that call board functions (beep, ledsOff, getBoardState, etc.)
     without requiring actual hardware.
@@ -178,11 +178,7 @@ def mock_controller():
     mock.wait_for_key_up.return_value = None
     mock.sleep.return_value = True
 
-    # Patch the global controller
-    original_controller = board.controller
-    board.controller = mock
-
+    previous = board.get_controller()
+    board.set_controller(mock)
     yield mock
-
-    # Restore original (likely None in tests)
-    board.controller = original_controller
+    board.set_controller(previous)

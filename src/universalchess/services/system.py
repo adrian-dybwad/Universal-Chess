@@ -176,10 +176,11 @@ class SystemPollingService:
         from universalchess.board import board
         from universalchess.board.sync_centaur import command
 
-        if board.controller is None:
+        controller = board.get_controller()
+        if controller is None:
             return
 
-        resp = board.controller.request_response(command.DGT_SEND_BATTERY_INFO)
+        resp = controller.request_response(command.DGT_SEND_BATTERY_INFO)
         reading = decode_battery_packet(resp)
         if reading is None:
             return

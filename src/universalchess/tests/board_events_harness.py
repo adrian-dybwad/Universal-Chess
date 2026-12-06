@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from universalchess.board import board
 from universalchess.state.system import POWER_BATTERY
+from universalchess.utils.holders import Cell
 
 TIMEOUT_SECONDS = 5
 
@@ -78,7 +79,7 @@ def prepare_events_thread(monkeypatch):
         def record(value):
             delivered.append((value, clock.now))
 
-        monkeypatch.setattr(board, "controller", ScriptedController(clock, script))
+        monkeypatch.setattr(board, "_controller", Cell(ScriptedController(clock, script)))
         monkeypatch.setattr(board, "display_manager", display)
         board.eventsThread(keycallback or record, fieldcallback or record, TIMEOUT_SECONDS)
         return delivered

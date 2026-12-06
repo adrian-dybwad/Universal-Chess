@@ -30,6 +30,7 @@ from universalchess.board.physical_orientation import orient_occupancy, orient_s
 from universalchess.emulators.pegasus import FIELD_UPDATE_RESP, Pegasus
 from universalchess.managers.events import EVENT_LIFT_PIECE
 from universalchess.tests.board_events_harness import prepare_events_thread
+from universalchess.utils.holders import Cell
 
 WHITE_NEAR = True
 BLACK_NEAR = False
@@ -176,7 +177,7 @@ def test_led_lights_the_place_the_square_stands_on(monkeypatch, white_near, expe
     correction light points at the wrong piece.
     """
     controller = _RecordingController()
-    monkeypatch.setattr(board, "controller", controller)
+    monkeypatch.setattr(board, "_controller", Cell(controller))
     board.set_white_near(white_near=white_near)
 
     board.led(chess.E2)
@@ -198,7 +199,7 @@ def test_led_from_to_lights_both_places_of_the_move(
     where White's e-pawn actually is.
     """
     controller = _RecordingController()
-    monkeypatch.setattr(board, "controller", controller)
+    monkeypatch.setattr(board, "_controller", Cell(controller))
     board.set_white_near(white_near=white_near)
 
     board.ledFromTo(chess.E2, chess.E4)
@@ -218,7 +219,7 @@ def test_led_array_lights_the_place_each_square_stands_on(monkeypatch, white_nea
     hint lights the far-side one.
     """
     controller = _RecordingController()
-    monkeypatch.setattr(board, "controller", controller)
+    monkeypatch.setattr(board, "_controller", Cell(controller))
     board.set_white_near(white_near=white_near)
 
     board.ledArray([chess.E2])
@@ -240,7 +241,7 @@ def test_board_state_reports_a_piece_on_the_square_its_place_holds(
     near-side e2 place is reported on e2 instead of d7, so a correct board
     reads as wrong and correction asks for pieces that are already in place.
     """
-    monkeypatch.setattr(board, "controller", _RecordingController([HW_E2_PLACE]))
+    monkeypatch.setattr(board, "_controller", Cell(_RecordingController([HW_E2_PLACE])))
     board.set_white_near(white_near=white_near)
 
     state = board.getChessState()
@@ -300,7 +301,7 @@ def test_pegasus_board_dump_without_a_game_reports_chess_squares(
     regression manifests: the dump forwards the controller's raw bytes, so the
     app is told White's e-pawn is on e2 while it stands on the far side.
     """
-    monkeypatch.setattr(board, "controller", _RecordingController([HW_E2_PLACE]))
+    monkeypatch.setattr(board, "_controller", Cell(_RecordingController([HW_E2_PLACE])))
     board.set_white_near(white_near=white_near)
     sent, send = _sent_packets()
 

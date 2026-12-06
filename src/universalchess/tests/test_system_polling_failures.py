@@ -17,6 +17,7 @@ from universalchess.services import system as system_service
 from universalchess.state import get_system
 from universalchess.state.system import BT_DISABLED, BT_DISCONNECTED, WIFI_DISCONNECTED
 from universalchess.tests.log_records import records_carrying
+from universalchess.utils.holders import Cell
 
 WAIT_SECONDS = 2.0
 POLL_SECONDS = 0.01
@@ -83,7 +84,7 @@ def test_a_defect_reading_the_battery_is_logged_with_its_traceback(
     board's log. How the regression manifests: no record carries the error.
     """
     error = TypeError("battery defect")
-    monkeypatch.setattr("universalchess.board.board.controller", _DefectiveController(error))
+    monkeypatch.setattr("universalchess.board.board._controller", Cell(_DefectiveController(error)))
 
     run_service(_capability(has_wifi=False, has_bluetooth=False))
 

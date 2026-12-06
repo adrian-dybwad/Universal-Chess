@@ -192,8 +192,8 @@ def interactive_mode():
         elif cmd == "controller":
             try:
                 print("\n=== Controller Info ===")
-                print(f"Controller type: {type(board.controller).__name__}")
-                print(f"Controller: {board.controller}")
+                print(f"Controller type: {type(board.get_controller()).__name__}")
+                print(f"Controller: {board.get_controller()}")
             except Exception as e:
                 print(f"Error: {e}")
         else:
@@ -224,7 +224,7 @@ def main():
     print(
         f"Board module loaded from: {board.__file__ if hasattr(board, '__file__') else 'unknown'}"
     )
-    print(f"Controller: {type(board.controller).__name__}")
+    print(f"Controller: {type(board.get_controller()).__name__}")
 
     board.printChessState()
     resp = board.sendCommand(command.DGT_BUS_SEND_SNAPSHOT_F0)

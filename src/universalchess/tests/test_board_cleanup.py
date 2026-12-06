@@ -8,6 +8,7 @@ LEDs lit had them switched off anyway.
 import pytest
 
 from universalchess.board import board
+from universalchess.utils.holders import Cell
 
 
 class _RecordingController:
@@ -26,7 +27,7 @@ def test_cleanup_forwards_leds_off_to_controller(monkeypatch, leds_off):
     # the False case records ``[True]``: the LEDs go dark for a caller that
     # asked to keep them on.
     controller = _RecordingController()
-    monkeypatch.setattr(board, "controller", controller)
+    monkeypatch.setattr(board, "_controller", Cell(controller))
 
     board.cleanup(leds_off=leds_off)
 

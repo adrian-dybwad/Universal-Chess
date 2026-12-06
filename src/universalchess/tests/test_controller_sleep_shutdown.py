@@ -23,6 +23,7 @@ from universalchess.board import board
 from universalchess.board import shutdown as shutdown_hook
 from universalchess.services import event_log
 from universalchess.tests.log_records import records_carrying
+from universalchess.utils.holders import Cell
 
 # The category the viewer already knows how to label; see EVENT_CATEGORY_LABEL_KEYS
 # in Settings.tsx, where an unmapped category renders as its raw token.
@@ -95,7 +96,7 @@ def recorded_events(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_controller_in_this_process(monkeypatch):
     """Start every test from the hook's situation: no controller initialised."""
-    monkeypatch.setattr(board, "controller", None)
+    monkeypatch.setattr(board, "_controller", Cell(None))
 
 
 @pytest.fixture
@@ -158,7 +159,7 @@ def test_sleep_controller_reuses_a_controller_this_process_already_has(
     """
     created, _ = created_controllers
     fake = _FakeController()
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     assert board.sleep_controller() is True
     assert fake.sleep_calls == 1
@@ -193,7 +194,7 @@ def test_sleep_controller_records_nothing_when_the_controller_refuses(monkeypatc
     left to try. How a regression manifests: stamp exists after a False sleep.
     """
     fake = _FakeController(sleep_result=False)
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     assert board.sleep_controller() is False
     assert fake.sleep_calls == 1
@@ -208,7 +209,7 @@ def test_a_port_that_cannot_light_the_sleep_led_still_sleeps(monkeypatch, stamp)
     escapes, or sleep is never sent.
     """
     fake = _FakeController(led_error=OSError(5, "Input/output error"))
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     assert board.sleep_controller() is True
     assert fake.sleep_calls == 1
@@ -226,7 +227,7 @@ def test_a_failing_sleep_is_logged_with_its_traceback_and_reported_as_not_slept(
     carries the exception.
     """
     error = RuntimeError("defect in the request worker")
-    monkeypatch.setattr(board, "controller", _FakeController(sleep_error=error))
+    monkeypatch.setattr(board, "_controller", Cell(_FakeController(sleep_error=error)))
 
     assert board.sleep_controller() is False
     assert not stamp.exists()
@@ -245,7 +246,7 @@ def test_sleep_still_succeeds_when_the_stamp_cannot_be_written(monkeypatch, tmp_
         board, "CONTROLLER_SLEPT_STAMP", tmp_path / "missing-dir" / "controller-slept"
     )
     fake = _FakeController()
-    monkeypatch.setattr(board, "controller", fake)
+    monkeypatch.setattr(board, "_controller", Cell(fake))
 
     assert board.sleep_controller() is True
     assert fake.sleep_calls == 1

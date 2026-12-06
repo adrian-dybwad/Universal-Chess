@@ -149,7 +149,7 @@ def signal_web_activity() -> None:
 
 from universalchess.state import get_system as _get_system_state
 from universalchess.state.system import POWER_CHARGER, POWER_UNKNOWN
-from universalchess.utils.holders import Lazy
+from universalchess.utils.holders import Cell, Lazy
 
 # Global display manager, installed by app.bootstrap. On a board whose panel
 # did not initialize it is that Manager (``initialized`` False), which paints
@@ -188,7 +188,20 @@ dev = Settings.read("system", "developer", "False")
 MAX_INIT_RETRIES = 3
 INIT_TIMEOUT_SECONDS = 10  # Shorter timeout per attempt for faster retry
 
-controller: SyncCentaur | None = None
+# Set by init_board in the main service and by sleep_controller in the shutdown
+# hook; None until then.
+_controller: Cell[SyncCentaur | None] = Cell(None)
+
+
+def get_controller() -> SyncCentaur | None:
+    """Return this process's board controller, or None before one is created."""
+    return _controller.get()
+
+
+def set_controller(controller: SyncCentaur | None) -> None:
+    """Install ``controller`` as the one every function in this module talks to."""
+    _controller.set(controller)
+
 
 # Shutdown-time sleep. Two processes can sleep the controller: the main service
 # during its own cleanup, and the universal-chess-stop-controller hook, which
@@ -215,8 +228,8 @@ def init_board():
     """Initialize the board controller with retry logic.
 
     Called explicitly during startup (from main.py). After this returns,
-    the global `controller` is guaranteed to be set and can be used directly
-    by all functions in this module.
+    the controller returned by :func:`get_controller` is set and is used by
+    every function in this module.
 
     If the board fails to initialize within the timeout, the controller is
     cleaned up and a new one is created. This handles cases where the board
@@ -233,8 +246,7 @@ def init_board():
         SyncCentaur: The initialized controller
 
     """
-    global controller
-
+    controller = _controller.get()
     for attempt in range(1, MAX_INIT_RETRIES + 1):
         log.info(f"[board] Initializing board controller (attempt {attempt}/{MAX_INIT_RETRIES})...")
 
@@ -247,6 +259,7 @@ def init_board():
         # Create new controller if needed
         if controller is None:
             controller = _create_controller()
+            set_controller(controller)
 
         # Wait for board to become ready with timeout
         ready = controller.wait_ready(timeout=INIT_TIMEOUT_SECONDS)
@@ -264,6 +277,7 @@ def init_board():
             log.info("[board] Cleaning up and retrying...")
             controller.cleanup(leds_off=False)
             controller = None
+            set_controller(None)
             time.sleep(0.5)  # Brief pause before retry
 
     # Startup attempts exhausted. The controller is deliberately left alive and
@@ -292,6 +306,7 @@ def read_board_meta() -> dict[str, str] | None:
         is missing or shorter than the trademark.
 
     """
+    controller = _controller.get()
     if controller is None or not controller.ready:
         log.warning("[board.read_board_meta] Controller not ready, skipping metadata extraction")
         return None
@@ -343,12 +358,12 @@ def cleanup(leds_off: bool = True):
     # released (e.g. the Original Centaur handoff) call
     # display_manager.release_hardware() explicitly, while normal shutdown leaves
     # the panel settled by the scheduler's idle-sleep.
-    controller.cleanup(leds_off=leds_off)
+    _controller.get().cleanup(leds_off=leds_off)
 
 
 def wait_for_key_up(timeout=None, accept=None):
     """Wait for a key up event from the board"""
-    return controller.wait_for_key_up(timeout=timeout, accept=accept)
+    return _controller.get().wait_for_key_up(timeout=timeout, accept=accept)
 
 
 # Physical buttons the web remote (interactive board control) may press. These
@@ -383,6 +398,7 @@ def inject_key(key_name: str, long_press: bool = False):
     name = (key_name or "").strip().upper()
     if name not in INJECTABLE_KEYS:
         raise ValueError(f"Unknown or non-injectable key: {key_name!r}")
+    controller = _controller.get()
     if controller is None:
         raise RuntimeError("Board controller not initialized")
     controller.inject_key(name, long_press=long_press)
@@ -427,12 +443,12 @@ def beep(beeptype, event_type: str | None = None):
 
     # Ask the centaur to make a beep sound
     log.debug(f"Beep: sending to controller, type={beeptype}")
-    controller.beep(beeptype)
+    _controller.get().beep(beeptype)
 
 
 def ledsOff():
     # Switch the LEDs off on the centaur
-    controller.ledsOff()
+    _controller.get().ledsOff()
 
 
 def _square_to_led(square: int) -> int:
@@ -446,7 +462,7 @@ def ledArray(inarray, speed=3, intensity=5, repeat=1):
     inarray.reverse()
     for i in range(len(inarray)):
         inarray[i] = _square_to_led(inarray[i])
-    controller.ledArray(inarray, speed, intensity, repeat)
+    _controller.get().ledArray(inarray, speed, intensity, repeat)
 
 
 def ledFromTo(lfrom, lto, intensity=5, speed=3, repeat=1):
@@ -466,19 +482,21 @@ def ledFromTo(lfrom, lto, intensity=5, speed=3, repeat=1):
     log.debug(
         f"[board.ledFromTo] from={lfrom} to={lto} intensity={intensity} speed={speed} repeat={repeat}"
     )
-    controller.ledFromTo(_square_to_led(lfrom), _square_to_led(lto), intensity, speed, repeat)
+    _controller.get().ledFromTo(
+        _square_to_led(lfrom), _square_to_led(lto), intensity, speed, repeat
+    )
 
 
 def led(num, intensity=5, speed=3, repeat=1):
     # Flashes a specific led
     # Note the call to this function is 0 for a1 and runs to 63 for h8
     # but the electronics runs 0x00 from a8 right and down to 0x3F for h1
-    controller.led(_square_to_led(num), intensity, speed, repeat)
+    _controller.get().led(_square_to_led(num), intensity, speed, repeat)
 
 
 def ledFlash(speed=3, repeat=1, intensity=5):
     # Flashes the last led lit by led(num) above
-    controller.ledFlash(speed, repeat, intensity)
+    _controller.get().ledFlash(speed, repeat, intensity)
 
 
 def sendCustomBeep(data: bytes):
@@ -488,7 +506,7 @@ def sendCustomBeep(data: bytes):
         data: Custom beep pattern bytes (e.g., b'\x50\x08\x00\x08\x59\x08\x00')
 
     """
-    controller.sendCommand(command.SOUND_GENERAL, data)
+    _controller.get().sendCommand(command.SOUND_GENERAL, data)
 
 
 def sendCustomLedArray(data: bytes):
@@ -498,7 +516,7 @@ def sendCustomLedArray(data: bytes):
         data: Custom LED array data bytes (e.g., b'\x05\x12\x00\x05' followed by square indices)
 
     """
-    controller.sendCommand(command.LED_CMD, data)
+    _controller.get().sendCommand(command.LED_CMD, data)
 
 
 def _play_key_up_queued() -> bool:
@@ -513,7 +531,7 @@ def _play_key_up_queued() -> bool:
     """
     released = False
     while True:
-        key = controller.get_next_key(timeout=0.0)
+        key = _controller.get().get_next_key(timeout=0.0)
         if key is None:
             return released
         if key == Key.PLAY:
@@ -671,16 +689,16 @@ def sleep_controller() -> bool:
         True if controller acknowledged sleep command, False if all attempts failed
 
     """
-    global controller
-
     log.info("Sending sleep command to DGT Centaur controller")
 
+    controller = _controller.get()
     if controller is None:
         # A controller created here is deliberately not cleaned up: every
         # SyncCentaur thread is a daemon, so the hook process exits without
         # waiting on them, and a cleanup would write LEDs to a sleeping board.
         log.info("[board] No controller in this process; initialising to sleep the board")
         controller = _create_controller()
+        set_controller(controller)
         if not controller.wait_ready(timeout=SHUTDOWN_INIT_TIMEOUT_SECONDS):
             log.error(
                 "[board] Board did not answer discovery in "
@@ -807,7 +825,7 @@ def getBoardState(max_retries=2, retry_delay=0.1):
 
     """
     for attempt in range(max_retries + 1):
-        raw_boarddata = controller.request_response(command.DGT_BUS_SEND_STATE)
+        raw_boarddata = _controller.get().request_response(command.DGT_BUS_SEND_STATE)
         if raw_boarddata is not None:
             return raw_boarddata
         # None can indicate timeout or checksum failure - retry in both cases
@@ -839,7 +857,7 @@ def getBoardStateLowPriority():
                Each byte is 1 if a piece is present, 0 if empty.
 
     """
-    return controller.request_response_low_priority(command.DGT_BUS_SEND_STATE)
+    return _controller.get().request_response_low_priority(command.DGT_BUS_SEND_STATE)
 
 
 def getChessStateLowPriority():
@@ -913,7 +931,7 @@ def getChessState(field=None):
 
 
 def sendCommand(command):
-    resp = controller.request_response(command)
+    resp = _controller.get().request_response(command)
     return resp
 
 
@@ -1140,11 +1158,11 @@ def eventsThread(keycallback, fieldcallback, tout):
             key_pressed = None
             completed_down_wait = False
 
-            if fieldcallback is not None and controller.piece_listener is None:
-                controller.piece_listener = on_piece
+            if fieldcallback is not None and _controller.get().piece_listener is None:
+                _controller.get().piece_listener = on_piece
 
             try:
-                key_pressed = controller.get_next_key(timeout=0.0)
+                key_pressed = _controller.get().get_next_key(timeout=0.0)
                 completed_down_wait = False
 
                 # All key-down events: every key acts on RELEASE, except a hold
@@ -1189,7 +1207,7 @@ def eventsThread(keycallback, fieldcallback, tout):
 
                     key_pressed = wait_for_matching_release(
                         key_down,
-                        controller.get_next_key,
+                        _controller.get().get_next_key,
                         monotonic=time.monotonic,
                         sleep=time.sleep,
                         on_threshold=on_threshold,
