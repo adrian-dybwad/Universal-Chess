@@ -227,9 +227,8 @@ class BluetoothKeyboardManager:
 
     The reader thread discovers keyboard input devices, reads their events and
     forwards each to :meth:`handle_event`, which contains the (pure) routing
-    decision. Device discovery and event reading are isolated behind
-    ``evdev_module`` / ``device_provider`` so the routing logic can be tested
-    without hardware.
+    decision and is testable without hardware. Device discovery and reading
+    use ``evdev``, imported inside the reader thread.
 
     Args:
         on_button: Callback invoked with a ``board.Key`` value for navigation
