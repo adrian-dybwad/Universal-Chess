@@ -2764,6 +2764,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - Recording that BlueZ released an advertisement logged a failure at
     debug. It is now logged as an error with its traceback.
 
+- **A failure publishing the Bluetooth status left nothing in the log**:
+  every status change is broadcast to the web and passed to in-process
+  observers (the open Bluetooth menu, which redraws on each change), and a
+  failure in either was discarded without a log line. Both are now logged
+  with their traceback. The status change still lands, and the observers
+  after a failing one are still notified, through the same observer
+  dispatch the game and clock state use.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

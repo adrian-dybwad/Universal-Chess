@@ -122,7 +122,7 @@
   "src/universalchess/managers/assistant.py": {"ANN204": 1, "D100": 1, "G004": 2},
   "src/universalchess/managers/ble.py": {"ANN001": 98, "ANN201": 7, "ANN202": 58, "ANN204": 18, "ANN205": 1, "ARG001": 1, "ARG002": 6, "C901": 2, "EM101": 2, "FBT001": 1, "FBT002": 1, "FBT003": 9, "G004": 25, "G201": 8, "N802": 28, "PLC0415": 12, "PLR0911": 1, "PLR0912": 1, "PLR0913": 1, "PLR0915": 1, "SIM105": 1, "SLF001": 9},
   "src/universalchess/managers/ble_advertising_status.py": {"E501": 1},
-  "src/universalchess/managers/bluetooth_status_state.py": {"ANN001": 1, "ANN204": 1, "FBT001": 3, "PLC0415": 1, "PLW0603": 1, "SIM105": 2},
+  "src/universalchess/managers/bluetooth_status_state.py": {"ANN001": 1, "ANN204": 1, "FBT001": 3, "PLC0415": 1, "PLW0603": 1},
   "src/universalchess/managers/bluez_pairing.py": {"ANN001": 1, "ANN202": 4, "ANN204": 1, "C901": 1, "D107": 1, "EM102": 5, "FBT003": 1, "G004": 11, "PERF102": 1, "PLC0415": 14, "TC003": 1, "TRY003": 5, "TRY300": 4},
   "src/universalchess/managers/bluez_patch_status.py": {"ANN001": 2, "FBT001": 3, "FBT002": 1, "FBT003": 1, "PTH110": 2, "PTH123": 2},
   "src/universalchess/managers/bt_keyboard.py": {"ANN001": 7, "ANN202": 1, "ANN204": 1, "D102": 1, "D107": 1, "FBT001": 2, "FBT002": 1, "G004": 3, "PLC0415": 4},

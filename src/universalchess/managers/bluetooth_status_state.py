@@ -28,6 +28,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from universalchess.board.logging import log
 from universalchess.managers.ble_advertising_status import make_status
 from universalchess.managers.bluez_patch_status import (
     heal_label,
@@ -36,6 +37,7 @@ from universalchess.managers.bluez_patch_status import (
 from universalchess.managers.bluez_patch_status import (
     unknown_status as stack_unknown_status,
 )
+from universalchess.utils.observers import notify_observers
 
 # Event type used for the board -> web broadcast (over the game socket) and the
 # SSE message the web forwards. Kept here so the publisher and both consumers
@@ -417,22 +419,20 @@ class BluetoothStatusState:
         """Emit a snapshot to the IPC sink and in-process observers.
 
         Snapshots under the lock then notifies outside it. Status reporting must
-        never break BLE bring-up, so a broadcast/observer failure is swallowed
-        (the web falls back to a request/response resync; the menu to its poll).
+        never break BLE bring-up, so a broadcast or observer failure is logged
+        with its traceback and the remaining observers still run (the web falls
+        back to a request/response resync; the menu to its poll).
         """
         payload = self.to_dict()
         if self._broadcast is not None:
             try:
                 self._broadcast(EVENT_TYPE, payload)
-            except Exception:  # noqa: BLE001, S110 # nosec B110 - reporting must not break BT
-                pass
+            except Exception:
+                # Boundary: observers follow; callers are BLE bring-up and D-Bus callbacks.
+                log.exception("[BluetoothStatusState] Broadcasting the status failed")
         with self._lock:
             observers = list(self._observers)
-        for observer in observers:
-            try:
-                observer()
-            except Exception:  # noqa: BLE001, S110 # nosec B110 - an observer must not break BT
-                pass
+        notify_observers(observers, context="bt_status")
 
 
 # -----------------------------------------------------------------------------

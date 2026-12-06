@@ -30,6 +30,7 @@ from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_RFCOMM,
     BluetoothStatusState,
 )
+from universalchess.tests.log_records import records_carrying
 
 
 class _Recorder:
@@ -369,3 +370,56 @@ def test_no_broadcast_when_no_sink():
     engine.begin_advertising(1, ["DGT PEGASUS"])
     engine.advertisement_registered()
     assert engine.to_dict()["adv_state"] == ADV_ADVERTISING
+
+
+class _DefectError(Exception):
+    """A defect in a broadcast sink or observer, not an expected condition."""
+
+
+def _raising(error):
+    def fail(*_args):
+        raise error
+
+    return fail
+
+
+def test_a_defect_broadcasting_is_logged_with_its_traceback_and_observers_still_run(caplog):
+    """A failing broadcast is logged with its traceback; the change still lands.
+
+    Why: the broadcast was wrapped in a silent catch-all, so a defect in the
+    sink (an unencodable snapshot raises TypeError) left no trace in the log.
+
+    How a regression manifests: no record carries the error, the mutation
+    raises, or the observer is not notified.
+    """
+    error = _DefectError("broadcast defect")
+    engine = BluetoothStatusState(broadcast=_raising(error))
+    notified = []
+    engine.add_observer(lambda: notified.append(True))
+
+    engine.set_powered(False)
+
+    assert len(records_carrying(caplog, error)) == 1
+    assert engine.to_dict()["powered"] is False
+    assert notified == [True]
+
+
+def test_a_failing_observer_is_logged_with_its_traceback_and_the_next_still_runs(caplog):
+    """A failing observer is logged with its traceback; later observers are notified.
+
+    Why: observer failures were swallowed silently, hiding defects in the
+    board Bluetooth menu and status widget that observe this state.
+
+    How a regression manifests: no record carries the error, the mutation
+    raises, or the observer after the failing one is not notified.
+    """
+    error = _DefectError("observer defect")
+    engine = BluetoothStatusState(broadcast=None)
+    notified = []
+    engine.add_observer(_raising(error))
+    engine.add_observer(lambda: notified.append(True))
+
+    engine.set_powered(False)
+
+    assert len(records_carrying(caplog, error)) == 1
+    assert notified == [True]
