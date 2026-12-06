@@ -363,7 +363,7 @@ class Widget:
             f"{self.__class__.__name__} must implement render() or override draw_on()"
         )
 
-    def render_red(self, sprite: Image.Image) -> None:
+    def render_red(self, _sprite: Image.Image) -> None:
         """Render this widget's RED overlay onto the sprite (three-color mode).
 
         The sprite is a 1-bit mask, pre-sized to the widget and pre-filled white
@@ -377,7 +377,7 @@ class Widget:
         unrelated content.
 
         Args:
-            sprite: The widget's red-mask sprite (0,0 is top-left of widget).
+            _sprite: The widget's red-mask sprite (0,0 is top-left of widget).
 
         """
         return
@@ -474,3 +474,20 @@ def stop_widgets(widgets: list[Widget], during: str) -> None:
         except Exception:
             # Callback boundary: the failure belongs to the widget, not the teardown.
             log.exception("Stopping %s during %s failed", widget.__class__.__name__, during)
+
+
+def ignore_child_update(*_refresh_request: object) -> None:
+    """Update callback for a render-only child widget: drop its refresh request.
+
+    A render-only child (a TextWidget whose ``set_text()`` is called only from its
+    owner's ``render()``) is not autonomous: the owner's render already draws the
+    new content. ``set_text()`` calls ``request_update()`` on a change, and
+    forwarding that to the Manager fired a re-entrant second display refresh (the
+    Manager defers and replays it) on every owner repaint. A menu redraw doubled
+    its refreshes, and every clock tick became two full-screen refreshes, which
+    saturated the panel and made the once-per-second clock beat. Returning None
+    keeps ``set_text()``'s cache invalidation, so the child re-renders on its next
+    ``draw_on``, while the owner drives its own single refresh.
+
+    Accepts the ``(full, immediate)`` pair ``request_update()`` passes positionally.
+    """

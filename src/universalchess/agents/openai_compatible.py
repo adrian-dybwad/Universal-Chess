@@ -76,7 +76,7 @@ class OpenAICompatibleAgent(Agent):
         body.update(self.completion_limit_params(config, max_tokens))
         return url, headers, body
 
-    def completion_limit_params(self, config: AgentConfig, max_tokens: int) -> dict:
+    def completion_limit_params(self, _config: AgentConfig, max_tokens: int) -> dict:
         """Body keys that cap the completion length, merged into the chat request.
 
         The default is the legacy ``max_tokens``, which is the most widely accepted

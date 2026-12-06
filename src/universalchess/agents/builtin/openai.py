@@ -71,7 +71,7 @@ class OpenAIAgent(OpenAICompatibleAgent):
     fallback_models = OPENAI_FALLBACK_MODELS
     requires_base_url = False
 
-    def chat_base_url(self, config: AgentConfig) -> str:
+    def chat_base_url(self, _config: AgentConfig) -> str:
         """OpenAI uses its fixed public base URL, ignoring any configured value."""
         return OPENAI_DEFAULT_BASE_URL
 

@@ -8,7 +8,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from .framework.widget import DITHER_PATTERNS, Widget
+from .framework.widget import DITHER_PATTERNS, Widget, ignore_child_update
 from .text import Justify, Overflow, TextWidget
 
 try:
@@ -168,20 +168,6 @@ class IconButtonWidget(Widget):
         # Text content is set dynamically via set_text()
         self._text_widgets_cache = {}
 
-    def _handle_child_update(self, full: bool = False, immediate: bool = False):
-        """No-op update callback for the render-only cached text widgets.
-
-        The cached TextWidgets are not autonomous: their set_text() is called only
-        from _render_text_line() during this button's own render(), which then
-        draws the text. TextWidget.set_text() calls request_update() on a change;
-        forwarding that to the Manager fired a re-entrant second display refresh
-        (Manager defers and replays it) on every button repaint -- so a single
-        menu redraw could double its refreshes. Returning None keeps set_text()'s
-        cache invalidation while suppressing the redundant refresh; selection and
-        other real changes drive refreshes via the owning menu, not these helpers.
-        """
-        return
-
     def _get_cached_text_widget(
         self,
         width: int,
@@ -220,7 +206,7 @@ class IconButtonWidget(Widget):
                 0,
                 width,
                 height,
-                self._handle_child_update,
+                ignore_child_update,
                 text="",
                 font_size=font_size,
                 justify=Justify.CENTER if centered else Justify.LEFT,

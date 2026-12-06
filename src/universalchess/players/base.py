@@ -271,7 +271,7 @@ class Player(ABC):
         that class.
         """
 
-    def help_key_result(self, board: chess.Board) -> HelpKeyResult | None:
+    def help_key_result(self, _board: chess.Board) -> HelpKeyResult | None:
         """Outcome of the ? key for this side.
 
         None: this player does not own ?; the standard analysis hint runs.
@@ -514,7 +514,7 @@ class Player(ABC):
         """
         return False
 
-    def _do_request_move(self, board: chess.Board) -> None:
+    def _do_request_move(self, _board: chess.Board) -> None:
         """Subclass-specific move request handling.
 
         Called by request_move() after state validation passes.
@@ -523,12 +523,12 @@ class Player(ABC):
         Default implementation resets lifted squares for piece event tracking.
 
         Args:
-            board: Current chess position.
+            _board: Current chess position.
 
         """
         self._lifted_squares = []
 
-    def on_piece_event(self, event_type: str, square: int, board: chess.Board) -> None:
+    def on_piece_event(self, event_type: str, square: int, _board: chess.Board) -> None:
         """Handle a piece event from the physical board.
 
         Called when a piece is lifted or placed on the board.
@@ -550,7 +550,7 @@ class Player(ABC):
         Args:
             event_type: "lift" or "place"
             square: The square index (0-63) where the event occurred
-            board: Current chess position (before the move)
+            _board: Current chess position (before the move)
 
         """
         if event_type == "lift":
@@ -706,7 +706,7 @@ class Player(ABC):
         implementation does nothing.
         """
 
-    def consider_draw_offer(self, board: chess.Board) -> bool:
+    def consider_draw_offer(self, _board: chess.Board) -> bool:
         """Decide whether this player accepts a draw offer from the opponent.
 
         Called synchronously when the human at the physical board offers a draw,
@@ -718,7 +718,7 @@ class Player(ABC):
         the position and decline when they are clearly winning.
 
         Args:
-            board: Current position at the time of the offer.
+            _board: Current position at the time of the offer.
 
         Returns:
             True to accept the draw, False to decline and keep playing.

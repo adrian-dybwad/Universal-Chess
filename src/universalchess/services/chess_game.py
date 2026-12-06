@@ -393,7 +393,7 @@ class ChessGameService:
         # Broadcast to web clients
         self.broadcast_state()
 
-    def _on_game_over(self, result: str, termination: str) -> None:
+    def _on_game_over(self, _result: str, _termination: str) -> None:
         """Called when the game ends; re-broadcast so the web reflects game over.
 
         The position does not change when a game ends by a claimed draw or an

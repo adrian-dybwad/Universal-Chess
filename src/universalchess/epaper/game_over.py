@@ -20,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw
 from universalchess.clock_format import format_clock_time
 from universalchess.i18n import t
 
-from .framework.widget import Widget
+from .framework.widget import Widget, ignore_child_update
 from .text import Justify, Overflow, TextWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
@@ -116,7 +116,7 @@ class GameOverWidget(Widget):
             0,
             width,
             winner_line * 2,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=winner_font,
             justify=Justify.CENTER,
@@ -129,7 +129,7 @@ class GameOverWidget(Widget):
             0,
             width,
             term_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=term_font,
             justify=Justify.CENTER,
@@ -142,7 +142,7 @@ class GameOverWidget(Widget):
             0,
             width,
             small_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=small_font,
             justify=Justify.CENTER,
@@ -155,7 +155,7 @@ class GameOverWidget(Widget):
             0,
             width,
             small_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=small_font,
             justify=Justify.CENTER,
@@ -168,7 +168,7 @@ class GameOverWidget(Widget):
             0,
             width,
             small_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=small_font,
             justify=Justify.CENTER,
@@ -240,20 +240,6 @@ class GameOverWidget(Widget):
             self.move_count = 0
             self.white_time = None
             self.black_time = None
-
-    def _handle_child_update(self, full: bool = False, immediate: bool = False):
-        """No-op update callback for the render-only result text widgets.
-
-        The winner/termination/moves/times TextWidgets are not autonomous: their
-        set_text() is called only from within this widget's own render(), which
-        already draws the new text. TextWidget.set_text() calls request_update()
-        on a change; forwarding that to the Manager fired a re-entrant second
-        display refresh (Manager defers and replays it) each time the game-over
-        panel was populated. Returning None keeps set_text()'s cache invalidation
-        while suppressing the redundant refresh; this widget drives its own single
-        refresh from set_result().
-        """
-        return
 
     def set_result(
         self,

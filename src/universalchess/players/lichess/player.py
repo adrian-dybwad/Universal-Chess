@@ -678,14 +678,14 @@ class LichessPlayer(Player):
         self._close_http_session()
         return True
 
-    def _do_request_move(self, board: chess.Board) -> None:
+    def _do_request_move(self, _board: chess.Board) -> None:
         """Request a move from this player.
 
         If a pending move exists (received from server), displays LEDs.
         Resets piece event tracking for the new turn.
 
         Args:
-            board: Current chess position.
+            _board: Current chess position.
 
         """
         self._lifted_squares = []
@@ -762,7 +762,7 @@ class LichessPlayer(Player):
             # Last move was ours (remote player's) - came from server, don't echo
             log.debug(f"[LichessPlayer] Our move executed: {move.uci()}")
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred.
 
         Clear any pending move since the position has changed and the
@@ -878,7 +878,7 @@ class LichessPlayer(Player):
             return False
         return True
 
-    def on_resign(self, color: chess.Color) -> None:
+    def on_resign(self, _color: chess.Color) -> None:
         """Resign the current game."""
         if self._state != PlayerState.READY:
             log.info(f"[LichessPlayer] Cannot resign - state is {self._state}")

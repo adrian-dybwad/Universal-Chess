@@ -110,7 +110,7 @@ class PolicyEnginePlayer(EnginePlayer):
         log.error("[PolicyEnginePlayer] Stockfish not found; cannot back policy engine")
         return None
 
-    def _configure_handle(self, handle: EngineHandle) -> None:
+    def _configure_handle(self, _handle: EngineHandle) -> None:
         """Do not push options to the shared Stockfish.
 
         Randomness/AvoidCaptures are policy inputs, not Stockfish options, and

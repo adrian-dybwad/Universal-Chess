@@ -538,7 +538,7 @@ class EnginePlayer(Player):
         self._lifted_squares = []
         # Don't report error - let the board state check handle it
 
-    def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
+    def on_move_made(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that a move was made.
 
         Clears the consumed pending move. This is a normal move completion, not
@@ -579,7 +579,7 @@ class EnginePlayer(Player):
             self.start()
         # The chess.engine library handles ucinewgame automatically
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred.
 
         Clear any pending move since the position has changed and the

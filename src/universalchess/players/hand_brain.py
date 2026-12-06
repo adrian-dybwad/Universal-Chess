@@ -1286,7 +1286,7 @@ class HandBrainPlayer(Player):
     # Game Event Handlers
     # =========================================================================
 
-    def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
+    def on_move_made(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that a move was made.
 
         This is called for EVERY move (both this player's and opponent's).
@@ -1417,7 +1417,7 @@ class HandBrainPlayer(Player):
                 piece_name = chess.piece_name(self._selected_piece_type).capitalize()
                 self._report_status(f"Move {piece_name}: {self._pending_move.uci()}")
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred."""
         log.debug("[HandBrain] Takeback - resetting phase")
         self._pending_move = None

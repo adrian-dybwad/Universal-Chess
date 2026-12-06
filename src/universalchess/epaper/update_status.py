@@ -89,7 +89,7 @@ class UpdateStatusWidget(Widget):
             # here must leave the icon hidden rather than stop the screen drawing.
             log.exception("[UpdateStatusWidget] Could not register with update service")
 
-    def _on_update_event(self, event, message: str) -> None:
+    def _on_update_event(self, event, _message: str) -> None:
         """Handle update service events."""
         from universalchess.services.update_service import UpdateEvent
 

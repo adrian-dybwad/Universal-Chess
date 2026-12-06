@@ -98,24 +98,24 @@ class HumanPlayer(Player):
         log.debug("[HumanPlayer] Stopping")
         self._set_state(PlayerState.STOPPED)
 
-    def _do_request_move(self, board: chess.Board) -> None:
+    def _do_request_move(self, _board: chess.Board) -> None:
         """Called when it's this player's turn.
 
         Resets state to prepare for receiving piece events.
 
         Args:
-            board: Current chess position.
+            _board: Current chess position.
 
         """
         self._lifted_squares = []
         log.debug("[HumanPlayer] Turn started, waiting for piece events")
 
-    def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
+    def on_move_made(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that a move was made.
 
         Args:
             move: The move that was made.
-            board: Board state after the move.
+            _board: Board state after the move.
 
         """
         log.debug(f"[HumanPlayer] Move made: {move.uci()}")

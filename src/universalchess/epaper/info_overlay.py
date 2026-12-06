@@ -10,7 +10,7 @@ import threading
 
 from PIL import Image, ImageDraw
 
-from .framework.widget import Widget
+from .framework.widget import Widget, ignore_child_update
 from .text import Justify, Overflow, TextWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
@@ -60,7 +60,7 @@ class InfoOverlayWidget(Widget):
             0,
             width,
             height,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=scale_font(16, normalize_text_size(text_size)),
             justify=Justify.CENTER,
@@ -68,19 +68,6 @@ class InfoOverlayWidget(Widget):
             min_font_size=10,
             transparent=True,
         )
-
-    def _handle_child_update(self, full: bool = False, immediate: bool = False):
-        """No-op update callback for the render-only message text widget.
-
-        The message TextWidget is not autonomous: its set_text() is called only
-        from within this widget's own render(), which already draws the new text.
-        TextWidget.set_text() calls request_update() on a change; forwarding that
-        to the Manager fired a re-entrant second display refresh (Manager defers
-        and replays it) each time the overlay message was set. Returning None
-        keeps set_text()'s cache invalidation while suppressing the redundant
-        refresh; this widget drives its own single refresh from show_message().
-        """
-        return
 
     def show_message(self, message: str, duration_seconds: float = 0) -> None:
         """Show a message, optionally auto-hiding after a duration.

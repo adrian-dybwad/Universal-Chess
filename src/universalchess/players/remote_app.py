@@ -104,7 +104,7 @@ class RemoteAppPlayer(Player):
         )
         self._report_error("move_mismatch")
 
-    def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
+    def on_move_made(self, _move: chess.Move, board: chess.Board) -> None:
         """Drop the pending move once this seat is no longer to move.
 
         The app lights its reply as soon as it hears the user's move, which can
@@ -121,7 +121,7 @@ class RemoteAppPlayer(Player):
         """A new game has no move pending."""
         self.clear_pending_move()
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """A takeback changes the position the pending move was lit for."""
         self.clear_pending_move()
 

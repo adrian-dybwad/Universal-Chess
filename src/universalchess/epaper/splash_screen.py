@@ -350,7 +350,7 @@ class SplashScreen(Widget):
             self._battery_percent_text.text = "--%" if percent is None else f"{percent}%"
             self._battery_percent_text.draw_on(sprite, 0, self._battery_percent_y)
 
-    def handle_key(self, key_id: object) -> bool:
+    def handle_key(self, _key_id: object) -> bool:
         """Dismiss on any key when this splash is waiting for the user.
 
         Returns True so the key does not reach a menu underneath. A

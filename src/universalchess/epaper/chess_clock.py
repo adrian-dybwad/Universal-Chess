@@ -14,7 +14,7 @@ from collections.abc import Callable
 from PIL import Image, ImageDraw
 
 from . import clock_digits
-from .framework.widget import Widget
+from .framework.widget import Widget, ignore_child_update
 from .text import Justify, Overflow, TextWidget
 from .text_scale import DEFAULT_TEXT_SIZE, normalize_text_size, scale_font
 
@@ -191,7 +191,7 @@ class ChessClockWidget(Widget):
             0,
             40,
             label_font + 6,
-            self._handle_child_update,
+            ignore_child_update,
             text=t("chess.color.white"),
             font_size=label_font,
             justify=Justify.LEFT,
@@ -205,7 +205,7 @@ class ChessClockWidget(Widget):
             0,
             identity_w,
             name_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=name_font,
             justify=Justify.LEFT,
@@ -219,7 +219,7 @@ class ChessClockWidget(Widget):
             0,
             identity_w,
             name_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=name_font,
             justify=Justify.LEFT,
@@ -233,7 +233,7 @@ class ChessClockWidget(Widget):
             0,
             64,
             time_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="00:00",
             font_size=time_font,
             justify=Justify.RIGHT,
@@ -247,7 +247,7 @@ class ChessClockWidget(Widget):
             0,
             40,
             label_font + 6,
-            self._handle_child_update,
+            ignore_child_update,
             text=t("chess.color.black"),
             font_size=label_font,
             justify=Justify.LEFT,
@@ -261,7 +261,7 @@ class ChessClockWidget(Widget):
             0,
             identity_w,
             name_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=name_font,
             justify=Justify.LEFT,
@@ -275,7 +275,7 @@ class ChessClockWidget(Widget):
             0,
             identity_w,
             name_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=name_font,
             justify=Justify.LEFT,
@@ -289,7 +289,7 @@ class ChessClockWidget(Widget):
             0,
             64,
             time_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="00:00",
             font_size=time_font,
             justify=Justify.RIGHT,
@@ -305,7 +305,7 @@ class ChessClockWidget(Widget):
             0,
             64,
             annot_font + 2,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=annot_font,
             justify=Justify.RIGHT,
@@ -318,7 +318,7 @@ class ChessClockWidget(Widget):
             0,
             64,
             annot_font + 2,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=annot_font,
             justify=Justify.RIGHT,
@@ -334,7 +334,7 @@ class ChessClockWidget(Widget):
             0,
             width,
             turn_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text=t("clock.turn_white"),
             font_size=turn_font,
             justify=Justify.CENTER,
@@ -348,7 +348,7 @@ class ChessClockWidget(Widget):
             0,
             width,
             turn_name_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=turn_name_font,
             justify=Justify.CENTER,
@@ -374,7 +374,7 @@ class ChessClockWidget(Widget):
             0,
             20,
             hint_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=hint_font,
             justify=Justify.CENTER,
@@ -387,7 +387,7 @@ class ChessClockWidget(Widget):
             0,
             20,
             hint_font + 4,
-            self._handle_child_update,
+            ignore_child_update,
             text="",
             font_size=hint_font,
             justify=Justify.CENTER,
@@ -395,23 +395,6 @@ class ChessClockWidget(Widget):
             overflow=Overflow.SHRINK,
             min_font_size=10,
         )
-
-    def _handle_child_update(self, full: bool = False, immediate: bool = False):
-        """No-op update callback for the clock's render-only child text widgets.
-
-        The label/name/time/brain-hint TextWidgets are not autonomous: their
-        set_text() is called only from within this widget's own render(), which
-        already draws the new text into the clock sprite. TextWidget.set_text()
-        calls request_update() on a change; forwarding that to the Manager fired a
-        re-entrant second display refresh per clock tick (Manager defers the
-        re-entrant update and replays it), so on the slow e-paper panel every tick
-        produced two full-screen refreshes -- saturating the panel and making the
-        once-per-second clock drift/beat (the erratic cadence). Returning None
-        keeps set_text()'s cache invalidation (so the child re-renders with the
-        new text on the next draw_on) while suppressing the redundant refresh. The
-        clock drives its own single refresh from its tick/state/game observers.
-        """
-        return
 
     def _on_clock_state_change(self) -> None:
         """Called when ChessClockState changes (times, running state)."""
@@ -463,12 +446,12 @@ class ChessClockWidget(Widget):
         log.debug(f"[ChessClockWidget] Game over ({result}, {termination}) - hiding clock")
         self.hide()
 
-    def _on_player_names_change(self, white_name: str, black_name: str) -> None:
+    def _on_player_names_change(self, _white_name: str, _black_name: str) -> None:
         """Called when PlayersState names change (player swap).
 
         Args:
-            white_name: New white player name.
-            black_name: New black player name.
+            _white_name: New white player name.
+            _black_name: New black player name.
 
         """
         self.invalidate_and_update()

@@ -225,7 +225,7 @@ class Chessnut:
         # position. Anchored to the hardware on entry, then maintained by events.
         self._physical_occupied = None
 
-    def handle_manager_event(self, event, piece_event, field, time_in_seconds):
+    def handle_manager_event(self, event, piece_event, field, _time_in_seconds):
         """Handle game events from the manager.
 
         Generates FEN notifications when pieces are moved.
@@ -234,7 +234,7 @@ class Chessnut:
             event: Event constant (EVENT_NEW_GAME, EVENT_WHITE_TURN, EVENT_LIFT_PIECE, EVENT_PLACE_PIECE, etc.)
             piece_event: Raw board piece event (0=LIFT, 1=PLACE)
             field: Chess field index (0-63)
-            time_in_seconds: Time in seconds since the start of the game
+            _time_in_seconds: Time in seconds since the start of the game
 
         """
         try:
