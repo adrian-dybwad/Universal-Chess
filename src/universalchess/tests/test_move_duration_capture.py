@@ -316,12 +316,9 @@ def test_duration_is_read_when_the_move_is_confirmed_not_when_the_row_is_written
 
 
 @pytest.fixture
-def session(private_db_session, monkeypatch):
-    """A private database, with its models bound into move_persistence."""
-    import universalchess.managers.game.move_persistence as mp
+def session(private_db_session):
+    """A private database session carrying the models module."""
     from universalchess.db import models
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
 
     private_db_session.models = models
     return private_db_session

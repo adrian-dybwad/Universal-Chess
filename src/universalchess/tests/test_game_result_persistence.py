@@ -25,7 +25,7 @@ from universalchess.managers.game.database import (
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session holding a single in-progress game.
 
     Binds a fresh in-memory engine so the helpers are exercised in isolation.
@@ -40,14 +40,6 @@ def session(monkeypatch):
     Session = sessionmaker(bind=engine)
     session = Session()
     session.models = models
-
-    # The helpers resolve the ORM models lazily via the game-manager deferred
-    # import (_get_models), whose module-level state depends on background import
-    # timing and can be None/stale under the full suite. Pin it to this fixture's
-    # models so the helpers operate on the same mapped classes as the session.
-    import universalchess.managers.game.database as db_module
-
-    monkeypatch.setattr(db_module, "_get_models", lambda: models)
 
     game = models.Game(source="test")
     session.add(game)

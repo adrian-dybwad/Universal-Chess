@@ -36,7 +36,7 @@ CUSTOM_START = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session, mirroring test_custom_start_persistence's pattern."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -48,13 +48,6 @@ def session(monkeypatch):
     Session = sessionmaker(bind=engine)
     session = Session()
     session.models = models
-
-    # create_game_from_moves -> persist_move_and_maybe_create_game resolves models
-    # via the module-global `_get_models`; patch it to this fixture's models (the
-    # real deferred import waits on a background thread that never completes here).
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
     yield session
     session.close()
 

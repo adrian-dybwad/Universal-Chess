@@ -61,9 +61,6 @@ def seeded(monkeypatch):
     models.Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
 
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
     monkeypatch.setattr(webapp, "get_db_session", lambda: Session())
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
     configure_for_testing(webapp)

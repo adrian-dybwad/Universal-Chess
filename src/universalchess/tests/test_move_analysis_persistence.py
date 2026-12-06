@@ -43,7 +43,7 @@ FEN_AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session with one game: initial position plus two plies."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -60,15 +60,6 @@ def session(monkeypatch):
     session.add(game)
     session.flush()
     gid = game.id
-
-    # move_persistence resolves the ORM models through its own module-global
-    # `_get_models` (bound at import from deferred_imports). Patch that binding,
-    # not deferred_imports, so it returns this fixture's models; the real
-    # deferred import waits on a background thread that never completes under
-    # the test harness and would hang the call.
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
 
     session.add(models.GameMove(gameid=gid, move="", fen=chess.STARTING_FEN))
     session.add(models.GameMove(gameid=gid, move="e2e4", fen=FEN_AFTER_E4))

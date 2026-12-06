@@ -39,7 +39,7 @@ CUSTOM_MOVE_UCI = "e1e2"
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session, mirroring test_chess960_persistence's pattern."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -51,13 +51,6 @@ def session(monkeypatch):
     Session = sessionmaker(bind=engine)
     session = Session()
     session.models = models
-
-    # persist_move_and_maybe_create_game resolves models via its module-global
-    # `_get_models`; patch that binding so it returns this fixture's models (the
-    # real deferred import waits on a background thread that never completes here).
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
     yield session
     session.close()
 

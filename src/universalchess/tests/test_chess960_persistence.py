@@ -35,7 +35,7 @@ FRC_START = chess960_fen(0)
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session, mirroring test_game_result_persistence's pattern."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -47,15 +47,6 @@ def session(monkeypatch):
     Session = sessionmaker(bind=engine)
     session = Session()
     session.models = models
-
-    # persist_move_and_maybe_create_game resolves the ORM models via its own
-    # module-global `_get_models` (bound at import from deferred_imports). Patch
-    # that binding -- not deferred_imports -- so it returns this fixture's models;
-    # the real deferred import waits on a background thread that never completes
-    # under the test harness and would hang the call.
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
     yield session
     session.close()
 

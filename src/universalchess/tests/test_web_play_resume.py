@@ -20,7 +20,7 @@ from universalchess.managers.game.move_persistence import (
 
 
 @pytest.fixture
-def session(monkeypatch):
+def session():
     """In-memory DB session, same isolation as the Chess960 persistence tests."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -32,10 +32,6 @@ def session(monkeypatch):
     Session = sessionmaker(bind=engine)
     db = Session()
     db.models = models
-
-    import universalchess.managers.game.move_persistence as mp
-
-    monkeypatch.setattr(mp, "_get_models", lambda: models)
     yield db
     db.close()
 
