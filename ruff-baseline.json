@@ -61,7 +61,7 @@
   "src/universalchess/emulators/__init__.py": {"E402": 3, "G004": 3},
   "src/universalchess/emulators/app_leds.py": {"ANN001": 2, "ANN204": 1, "D100": 1, "D107": 1},
   "src/universalchess/emulators/chessnut.py": {"ANN001": 28, "ANN201": 7, "ANN202": 28, "ANN204": 1, "C901": 1, "D400": 1, "D401": 1, "D415": 1, "E402": 7, "E501": 4, "FBT002": 1, "FBT003": 5, "G004": 24, "N803": 1, "PLC0415": 3, "PLR0911": 1, "PLR2004": 5, "RUF012": 1},
-  "src/universalchess/emulators/millennium.py": {"ANN001": 30, "ANN201": 18, "ANN202": 8, "ANN204": 2, "ARG002": 5, "C901": 1, "D100": 1, "D205": 1, "E402": 7, "E501": 33, "EM101": 2, "EM102": 5, "G004": 37, "N802": 1, "N803": 1, "PLR0911": 1, "PLR1714": 1, "PLR2004": 38, "RUF002": 11, "RUF003": 26, "SIM109": 1, "T201": 5, "TRY003": 7},
+  "src/universalchess/emulators/millennium.py": {"ANN001": 30, "ANN201": 18, "ANN202": 8, "ANN204": 2, "ARG002": 1, "C901": 1, "D100": 1, "D205": 1, "E402": 7, "E501": 33, "EM101": 2, "EM102": 5, "G004": 37, "N802": 1, "N803": 1, "PLR0911": 1, "PLR1714": 1, "PLR2004": 38, "RUF002": 11, "RUF003": 26, "SIM109": 1, "T201": 5, "TRY003": 7},
   "src/universalchess/emulators/pegasus.py": {"ANN001": 18, "ANN201": 13, "ANN204": 1, "C416": 1, "C901": 2, "D100": 1, "D101": 1, "D401": 1, "E501": 8, "G004": 20, "N803": 1, "PERF401": 1, "PLC0415": 1, "PLR0911": 1, "PLR0912": 1, "PLR1714": 1, "PLR2004": 3, "SIM102": 2, "SIM109": 1},
   "src/universalchess/epaper/__init__.py": {"ANN401": 1, "EM102": 1, "TRY003": 1},
   "src/universalchess/epaper/alert_widget.py": {"ANN001": 1, "ANN202": 1, "ANN204": 1, "D401": 1, "E501": 2, "FBT001": 7, "FBT002": 3, "G004": 3, "PLC0415": 3, "PLR0913": 1},

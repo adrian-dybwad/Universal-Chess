@@ -606,13 +606,13 @@ class Millennium:
         # Print file labels at bottom
         print(file_header)
 
-    def handle_s(self, payload):
+    def handle_s(self, _payload):
         """Handle packet type 'S' - full board status.
 
         S / s – full board status (64 chars)
 
         Args:
-            payload: List of ASCII character values in the payload
+            _payload: Unused; this command carries no payload.
 
         """
         if self.manager is not None:
@@ -731,13 +731,13 @@ class Millennium:
         from_square, to_square = pairs.pop()
         self.manager.indicate_app_move({from_square, to_square})
 
-    def handle_x(self, payload):
+    def handle_x(self, _payload):
         """Handle packet type 'X' - all LEDs off.
 
         X / x – all LEDs off
 
         Args:
-            payload: List of ASCII character values in the payload
+            _payload: Unused; this command carries no payload.
 
         """
         self._app_leds.paint(self._leds_off)
@@ -754,13 +754,13 @@ class Millennium:
         """
         # T command has no reply, so we don't encode a response
 
-    def handle_v(self, payload):
+    def handle_v(self, _payload):
         """Handle packet type 'V' - firmware version.
 
         V / v – firmware version
 
         Args:
-            payload: List of ASCII character values in the payload
+            _payload: Unused; this command carries no payload.
 
         """
         version = "1234"
@@ -987,13 +987,13 @@ class Millennium:
         self.encode_millennium_command("r")
         return False
 
-    def handle_i(self, payload):
+    def handle_i(self, _payload):
         """Handle packet type 'I' - identity.
 
         I / i – identity
 
         Args:
-            payload: List of ASCII character values in the payload
+            _payload: Unused; this command carries no payload.
 
         """
         identity = "0055mm"
