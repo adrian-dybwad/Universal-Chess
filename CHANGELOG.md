@@ -2013,11 +2013,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called
   chess board, analysis and game-over widget methods that no longer exist.
-  Any failure was printed and the script exited 0. It now runs as
-  `python -m universalchess.epaper_demo`, drives the board and evaluation
-  through its own game and analysis state, lets the panel manager add the
-  status bar, and raises on failure, so a broken widget exits non-zero with
-  its traceback.
+  Any failure was printed and the script exited 0. It also drove the panel
+  through the UC8151D driver whatever glass the board has, so on V1 glass the
+  init timed out on BUSY. It now runs as `python -m universalchess.epaper_demo`,
+  brings the panel up through the same controller probe and replacement-panel
+  setting as the board's boot, drives the board and evaluation through its
+  own game and analysis state, lets the panel manager add the status bar, and
+  raises on failure, so a broken widget or a panel that did not initialize
+  exits non-zero with its traceback.
 
 - **The VM serial relay client stops when it cannot link `/dev/serial0`, and
   puts it back on exit**: it reported the symlink as created whatever

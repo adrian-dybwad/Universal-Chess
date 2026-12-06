@@ -20,7 +20,7 @@ import pytest
 
 from universalchess.epaper.framework.manager import Manager
 from universalchess.epaper.framework.waveshare.panel_models import PanelDriver
-from universalchess.epaper_demo import EPaperDemo, run
+from universalchess.epaper_demo import EPaperDemo, PanelNotInitializedError, main, run
 
 INIT_FAILED = -1
 START_SECONDS = 1000.0
@@ -133,3 +133,34 @@ def test_run_stops_when_asked_and_raises_a_failure(headless):
     with pytest.raises(RuntimeError) as raised:
         run(EPaperDemo(manager), clock=lambda: START_SECONDS, sleep=failing_sleep)
     assert raised.value is error
+
+
+class _UninitializedDisplay:
+    """What the boot bring-up returns when no controller drove the panel."""
+
+    initialized = False
+
+    def __init__(self):
+        self.shutdowns = 0
+
+    def shutdown(self):
+        self.shutdowns += 1
+
+
+def test_main_uses_the_boot_bring_up_and_refuses_a_panel_that_did_not_initialize():
+    """The demo takes its panel from the boot bring-up, and stops when it found none.
+
+    Why: the demo built a Manager on the default UC8151D driver, so on a board
+    with V1 (SSD1680) glass the init timed out on BUSY, though the board's own
+    boot drives that panel. The bring-up probes both controllers and honours a
+    replacement panel. It returns a manager with no panel instead of raising,
+    so the demo must check. How the regression manifests: main ignores the
+    bring-up (a TypeError, or a hardware init), runs the demo on no panel, or
+    leaves the manager running.
+    """
+    display = _UninitializedDisplay()
+
+    with pytest.raises(PanelNotInitializedError):
+        main(bring_up=lambda: (display, None))
+
+    assert display.shutdowns == 1

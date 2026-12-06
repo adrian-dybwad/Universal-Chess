@@ -11,6 +11,7 @@ import signal
 import time
 from collections.abc import Callable
 
+from universalchess.app.display_boot import init_display
 from universalchess.epaper import (
     BallWidget,
     CheckerboardWidget,
@@ -58,6 +59,14 @@ WRAPPED_TEXT = (
     "displaying longer descriptions, instructions, or other multi-line content "
     "on the e-paper display."
 )
+
+
+class PanelNotInitializedError(RuntimeError):
+    """No controller drove the panel, so there is nothing to show the demo on."""
+
+    def __init__(self) -> None:
+        """Name the failure; the bring-up has already logged its cause."""
+        super().__init__("The e-paper panel did not initialize; the log names the cause")
 
 
 class EPaperDemo:
@@ -259,21 +268,30 @@ def run(
         demo.step(clock())
 
 
-def main() -> None:
-    """Initialize the panel, run the demo until Ctrl+C or SIGTERM, then shut the panel down."""
+def main(
+    bring_up: Callable[[], tuple[Manager, SplashScreen | None]] = init_display,
+) -> None:
+    """Bring the panel up as the board does, run the demo until Ctrl+C or SIGTERM, then shut down.
+
+    ``bring_up`` is the boot's own panel selection, so the demo drives whichever
+    controller or replacement panel the board uses. It returns a manager with
+    no panel instead of raising, having logged why.
+    """
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         datefmt="%H:%M:%S",
     )
-    display = Manager()
-    display.initialize()
-    demo = EPaperDemo(display)
-    signal.signal(signal.SIGTERM, lambda _signum, _frame: demo.stop())
+    display, _splash = bring_up()
     try:
-        run(demo)
-    except KeyboardInterrupt:
-        log.info("Interrupted")
+        if not display.initialized:
+            raise PanelNotInitializedError
+        demo = EPaperDemo(display)
+        signal.signal(signal.SIGTERM, lambda _signum, _frame: demo.stop())
+        try:
+            run(demo)
+        except KeyboardInterrupt:
+            log.info("Interrupted")
     finally:
         display.shutdown()
 
