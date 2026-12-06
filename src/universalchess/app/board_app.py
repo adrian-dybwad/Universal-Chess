@@ -725,7 +725,7 @@ def _persist_gap_fill_result(game_db_id: int, result) -> None:
     try:
         updated = update_move_analysis(session, game_db_id=game_db_id, result=result)
     except SQLAlchemyError as e:
-        log.error(f"[GapFill] Failed to persist analysis for game {game_db_id}: {e}")
+        log.warning("[GapFill] Failed to persist analysis for game %s: %s", game_db_id, e)
         session.rollback()
         return
     finally:
@@ -772,7 +772,7 @@ def _handle_web_analyze_game(game_id) -> None:
         chess960 = bool(getattr(game, "chess960", False))
         start_fen = getattr(game, "start_fen", None) or chess.STARTING_FEN
     except SQLAlchemyError as e:
-        log.error(f"[GapFill] Failed to read game {game_id}: {e}")
+        log.warning("[GapFill] Failed to read game %s: %s", game_id, e)
         return
     finally:
         session.close()
@@ -788,13 +788,11 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
     start/stop drive the board's ChromecastService singleton (which owns the
     active stream and the e-paper snapshots it serves); status just re-broadcasts
     the current state for a page that just loaded. Runs off the main loop because
-    the service manages its own threads.
+    the service manages its own threads. A missing pychromecast is handled by
+    the service; a defect raises to the settings subscriber, which logs it with
+    its traceback.
     """
-    try:
-        from universalchess.services import get_chromecast_service
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[App] Chromecast service unavailable: {e}")
-        return
+    from universalchess.services import get_chromecast_service
 
     if command == "chromecast_start":
         device = parsed.get("device")
@@ -1698,7 +1696,7 @@ def _start_from_position(
         try:
             test_board = chess.Board(fen, chess960=chess960)
         except ValueError as e:
-            log.error(f"[Positions] Invalid FEN: {e}")
+            log.warning("[Positions] Invalid FEN: %s", e)
             return False
 
         # Validate hint move if provided
@@ -3069,7 +3067,8 @@ def _abort_current_game() -> None:
     A timed Lichess game is left on the server (abort, or resign if abort is
     no longer allowed) so the opponent is not stranded. Correspondence is
     disconnected only, so it can be resumed later. No-op when no resumable
-    game is in progress.
+    game is in progress. The abandon's database write contains its own
+    failures, so anything raised here is a defect and reaches the caller.
     """
     if _game.protocol is None:
         return
@@ -3079,10 +3078,7 @@ def _abort_current_game() -> None:
         player_manager.leave_remote_games()
     if game_manager is None:
         return
-    try:
-        game_manager.abandon_current_game()
-    except Exception as e:  # noqa: BLE001
-        log.warning(f"[App] Error aborting current game: {e}")
+    game_manager.abandon_current_game()
 
 
 def _on_board_command(parsed: dict) -> None:
@@ -3265,13 +3261,26 @@ def _process_pending_board_command() -> None:
     the web and on-board behavior are identical. Runs only from the main loop so
     display widgets, game managers and in-memory settings are mutated on the main
     thread.
+
+    The main loop ends the app on any exception, so a defect in one command is
+    logged with its traceback here instead, as the menu boundary does for the
+    same actions on the board. Shutdown, reboot and the Centaur handoff end the
+    process with ``SystemExit``, which passes through.
     """
-    global _lichess_join
     requested = _pending.board_command.take()
     if requested is None:
         return
     cmd = requested.payload
+    try:
+        _apply_board_command(cmd)
+    except Exception:
+        # Boundary: an exception leaving here reaches the main loop, which ends the app.
+        log.exception("[App] Web %s command failed", cmd.get("command"))
 
+
+def _apply_board_command(cmd: dict) -> None:
+    """Dispatch one web board-control command; see ``_process_pending_board_command``."""
+    global _lichess_join
     command = cmd.get("command")
     if command == "setup_position":
         fen = cmd.get("fen")

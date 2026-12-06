@@ -2823,6 +2823,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   observer or web request that called them, which logs it with its traceback
   and keeps the clock running.
 
+- **A defect in one web board command restarted the board**: commands from
+  the web (set up a position, abort, new game, a web move, resume, reset
+  settings, ...) are applied on the main loop, which ends the app on any
+  exception, so the service restarted and the game in memory was lost. A
+  defect in a command is now logged with its traceback and the board stays
+  where it was, as the board's own menu does for the same actions. Aborting
+  the running game before a web command no longer reduces a defect to a
+  warning and starts the next game over it; the abandon's database write
+  already logs its own failures. A web position with an invalid FEN, and a
+  review page's analysis request whose game cannot be read or written, are
+  now warnings instead of errors.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and
