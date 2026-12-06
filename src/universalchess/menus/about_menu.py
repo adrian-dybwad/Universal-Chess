@@ -190,12 +190,12 @@ def _status(statuses: dict[str, tuple[str, bool]], state: str, detail: str) -> s
     return f"{word}\n{detail}" if alarming and detail else word
 
 
-def read_system_info_safely(log: logging.Logger | None = None) -> SystemInfo | None:
+def read_system_info_safely(log: logging.Logger) -> SystemInfo | None:
     """Collect telemetry, or ``None`` when psutil or a sensor read fails."""
     return _read_safely(system_info.get_system_info, "System telemetry", log)
 
 
-def read_hardware_info_safely(log: logging.Logger | None = None) -> HardwareInfo | None:
+def read_hardware_info_safely(log: logging.Logger) -> HardwareInfo | None:
     """Collect hardware identity, or ``None`` when any of its OS reads fails.
 
     The record is assembled from dpkg, the kernel log, os-release and a status
@@ -206,7 +206,7 @@ def read_hardware_info_safely(log: logging.Logger | None = None) -> HardwareInfo
 
 
 def read_wireless_capability_safely(
-    log: logging.Logger | None = None,
+    log: logging.Logger,
 ) -> WirelessCapability | None:
     """Probe which radios are fitted, or ``None`` when the probe fails.
 
@@ -216,17 +216,21 @@ def read_wireless_capability_safely(
     return _read_safely(wireless_capability.get_wireless_capability, "Radio capability", log)
 
 
-def _read_safely(read: Callable[[], T], what: str, log: logging.Logger | None) -> T | None:
-    """Run one OS read for Info, degrading any failure to ``None``.
+def _read_safely(read: Callable[[], T], what: str, log: logging.Logger) -> T | None:
+    """Run one OS read for Info, degrading a failure to ``None``.
 
-    Info must never take down the menu loop because one source is unreadable, so
-    every exception is caught: the readers span psutil, subprocesses, sysfs and
-    files, and a narrower list would let an unforeseen one escape. The cause is
-    logged at debug so it stays discoverable without an error on screen.
+    An unreadable source (``OSError`` from psutil, /proc or sysfs) is logged at
+    debug: Info shows fewer fields and nothing is wrong with the software. The
+    hardware and radio readers handle their own ``OSError`` cases, so anything
+    else is a defect, logged with its traceback; the source still degrades to
+    ``None`` so the other fields are shown.
     """
     try:
         return read()
-    except Exception as e:  # noqa: BLE001 - see docstring: any failure means "field unavailable"
-        if log is not None:
-            log.debug("%s unavailable: %s", what, e)
+    except OSError as e:
+        log.debug("%s unavailable: %s", what, e)
+        return None
+    except Exception:
+        # Boundary: one source's defect must not blank the rest of the Info screen.
+        log.exception("%s read failed", what)
         return None

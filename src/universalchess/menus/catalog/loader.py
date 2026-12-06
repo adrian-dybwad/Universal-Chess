@@ -92,8 +92,10 @@ def fill_option_runtime_placeholders(
             from universalchess.board.wireless_capability import get_wireless_capability
 
             wifi = get_wireless_capability().has_wifi
-        except Exception as exc:  # noqa: BLE001 - probe must not break menus
-            log.debug("catalog placeholders: wireless capability unread (%s)", exc)
+        except Exception:
+            # Boundary: the probe handles unreadable sysfs itself; a defect must not
+            # stop menus rendering, and an unknown capability keeps the Wi-Fi clause.
+            log.exception("catalog placeholders: reading the wireless capability failed")
             wifi = None
 
     filled: list[dict] = []
@@ -763,15 +765,17 @@ def _read_active_locale() -> str:
 
     Isolated so :func:`get_catalog` reads the setting at most once per process
     (cached in ``_active_locale``) rather than hitting the ini on every menu row,
-    and so a refresh has a single source. Any failure to resolve the service
-    degrades to the source locale rather than breaking menu rendering.
+    and so a refresh has a single source. ``get_language`` resolves an
+    unsupported value and an unreadable config itself, so a failure here is a
+    defect: it is logged with its traceback and menus render in the source locale.
     """
     try:
         from universalchess.services.language_service import get_language
 
         return get_language()
-    except Exception:  # noqa: BLE001 - locale resolution must never break the menu; fall back to English
-        log.warning("could not resolve UI language; using %r", _SOURCE_LOCALE, exc_info=True)
+    except Exception:
+        # Boundary: every menu render reads the locale; English keeps the board usable.
+        log.exception("could not resolve UI language; using %r", _SOURCE_LOCALE)
         return _SOURCE_LOCALE
 
 

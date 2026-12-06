@@ -305,7 +305,7 @@
   "src/universalchess/state/time_control.py": {"ANN001": 2, "D401": 3, "FBT001": 1},
   "src/universalchess/tests/app_source.py": {"EM102": 1, "TRY003": 1},
   "src/universalchess/tests/centaur_translate_fixture.py": {"FBT001": 1, "PLC0415": 2},
-  "src/universalchess/tests/test_about_menu.py": {"EM101": 1, "EXE001": 1, "PLC0415": 1, "TRY003": 1},
+  "src/universalchess/tests/test_about_menu.py": {"EXE001": 1, "PLC0415": 1},
   "src/universalchess/tests/test_account_store.py": {"PLC0415": 2, "PT018": 5, "PTH123": 1},
   "src/universalchess/tests/test_accounts_menu.py": {"ERA001": 1, "PLC0415": 1, "PLW0108": 3, "RUF034": 1, "SLF001": 4},
   "src/universalchess/tests/test_accuracy.py": {"PT006": 1, "PT018": 2},

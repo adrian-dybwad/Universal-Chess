@@ -3858,6 +3858,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   or as one warning line; they now use the shared render wait, which waits
   out a slow panel and raises anything else.
 
+- **A defect behind the Info screen or a menu's text was logged as an
+  unreadable source**: each of Info's three sources (telemetry, hardware
+  identity, radios) logged any failure at debug as "unavailable", and the
+  menu catalog did the same when reading the radios for its Wi-Fi wording,
+  so a defect in one of them left no traceback. An unreadable OS source
+  (`OSError`) is still logged at debug and its fields are left out. Any
+  other failure is now logged with its traceback, and the other fields still
+  show; the menu text keeps its Wi-Fi wording. A failure resolving the UI
+  language, which falls back to English, is now logged as an error instead
+  of a warning.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so

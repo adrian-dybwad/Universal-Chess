@@ -20,6 +20,8 @@ from universalchess.menus.catalog.loader import (
     load_overlay,
     localize_catalog,
 )
+from universalchess.services import language_service
+from universalchess.tests.log_records import records_carrying
 
 
 @pytest.fixture
@@ -161,6 +163,65 @@ def test_fill_runtime_placeholders_wifi_reach_clause_gated_on_has_wifi():
     assert fill_runtime_placeholders(template, has_wifi=False) == "USB Ethernet is off."
     # Unknown capability fails open (keep the clause).
     assert "Wi-Fi" in fill_runtime_placeholders(template, has_wifi=None)
+
+
+WIFI_REACH_TEMPLATE = (
+    "USB Ethernet is off."
+    "{wifi_or_ethernet_reach: Reach the chess board only over Wi-Fi or Ethernet.}"
+)
+
+
+class _ProbeDefectError(Exception):
+    """A defect in a probe the catalog reads, not an expected condition."""
+
+
+def _raising(error):
+    def fail(*_args, **_kwargs):
+        raise error
+
+    return fail
+
+
+def test_a_defect_reading_the_radios_is_logged_and_the_wifi_clause_is_kept(monkeypatch, caplog):
+    """A defect in the wireless probe is logged with its traceback; the clause fails open.
+
+    Why: the probe already handles an unreadable sysfs itself, so what reached
+    the catalog's catch-all was a defect, and it was logged at debug with no
+    traceback.
+
+    How a regression manifests: no record carries the error, the fill raises,
+    or the Wi-Fi reach clause is dropped.
+    """
+    error = _ProbeDefectError("probe defect")
+    monkeypatch.setattr(
+        "universalchess.board.wireless_capability.get_wireless_capability", _raising(error)
+    )
+
+    (option,) = loader.fill_option_runtime_placeholders([{"description": WIFI_REACH_TEMPLATE}])
+
+    assert "Wi-Fi" in option["description"]
+    assert len(records_carrying(caplog, error)) == 1
+
+
+def test_a_defect_reading_the_ui_language_is_an_error_and_menus_fall_back_to_english(
+    monkeypatch, caplog
+):
+    """A defect resolving the UI language is logged as an error; menus render in English.
+
+    Why: ``get_language`` resolves bad stored values and an unreadable config
+    itself, so a failure reaching the loader is a defect, and it was logged
+    as a warning.
+
+    How a regression manifests: the refresh raises (no menu renders), the
+    locale is not English, or the record is not an error carrying the error.
+    """
+    error = _ProbeDefectError("language defect")
+    monkeypatch.setattr(language_service, "get_language", _raising(error))
+
+    assert loader.refresh_active_language() == "en"
+
+    (record,) = records_carrying(caplog, error)
+    assert record.levelname == "ERROR"
 
 
 def test_overlay_translates_section_labels(base_menu):

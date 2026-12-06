@@ -14,6 +14,8 @@ Why these tests exist:
   a sensor read failed.
 """
 
+import logging
+
 import pytest
 
 from universalchess.board import boot_report
@@ -25,6 +27,7 @@ from universalchess.epaper.info_dialog import InfoDialogWidget
 from universalchess.managers import bluez_patch_status
 from universalchess.menus import about_menu
 from universalchess.menus.catalog.loader import load_catalog
+from universalchess.tests.log_records import records_carrying
 
 GIB = 1024**3
 EM_DASH = "\u2014"
@@ -318,40 +321,73 @@ class TestBuildSystemInfoText:
         assert damaged[1:] == clean
 
 
+SAFE_READERS = [
+    pytest.param(
+        about_menu.read_system_info_safely,
+        "universalchess.board.system_info.get_system_info",
+        id="telemetry",
+    ),
+    pytest.param(
+        about_menu.read_hardware_info_safely,
+        "universalchess.board.hardware_info.get_hardware_info",
+        id="hardware",
+    ),
+    pytest.param(
+        about_menu.read_wireless_capability_safely,
+        "universalchess.board.wireless_capability.get_wireless_capability",
+        id="radios",
+    ),
+]
+
+READ_LOG = logging.getLogger("test_about_menu")
+
+
+class _ReaderDefectError(Exception):
+    """A defect in an Info reader, not an unreadable OS source."""
+
+
+def _raising(error):
+    def fail(*_args, **_kwargs):
+        raise error
+
+    return fail
+
+
 class TestSafeReads:
-    @pytest.mark.parametrize(
-        ("reader", "module_path", "function_name"),
-        [
-            (
-                about_menu.read_system_info_safely,
-                "universalchess.board.system_info",
-                "get_system_info",
-            ),
-            (
-                about_menu.read_hardware_info_safely,
-                "universalchess.board.hardware_info",
-                "get_hardware_info",
-            ),
-            (
-                about_menu.read_wireless_capability_safely,
-                "universalchess.board.wireless_capability",
-                "get_wireless_capability",
-            ),
-        ],
-    )
-    def test_a_failing_read_degrades_to_none(self, monkeypatch, reader, module_path, function_name):
-        """Each OS read returns None on failure instead of propagating.
+    @pytest.mark.parametrize(("reader", "target"), SAFE_READERS)
+    def test_an_unreadable_source_degrades_to_none_without_a_traceback(
+        self, monkeypatch, caplog, reader, target
+    ):
+        """An OS source that cannot be read leaves its fields out of Info.
 
-        Regression manifestation: opening Info on a board with a transient
-        sensor, dpkg or sysfs error crashes the menu loop instead of the screen
-        simply showing fewer fields.
+        Why: a transient sensor, /proc or sysfs error must only shorten the
+        screen; it is an expected condition, not a defect.
+
+        How a regression manifests: the read raises (Info fails to open), or a
+        record carries a traceback for an ordinary unreadable file.
         """
+        monkeypatch.setattr(target, _raising(OSError(5, "Input/output error")))
 
-        def _boom(*_a, **_k):
-            raise RuntimeError("read failed")
+        assert reader(READ_LOG) is None
+        assert [r for r in caplog.records if r.exc_info] == []
 
-        monkeypatch.setattr(f"{module_path}.{function_name}", _boom)
-        assert reader(log=None) is None
+    @pytest.mark.parametrize(("reader", "target"), SAFE_READERS)
+    def test_a_defect_in_a_source_is_logged_with_its_traceback_and_degrades_to_none(
+        self, monkeypatch, caplog, reader, target
+    ):
+        """A defect in one Info reader is logged with its traceback; the other fields stay.
+
+        Why: every exception was logged at debug as "unavailable", so a defect
+        in a reader read as an unreadable file and left nothing to find.
+
+        How a regression manifests: no record carries the error, or the read
+        raises and blanks the whole Info screen.
+        """
+        error = _ReaderDefectError("reader defect")
+        monkeypatch.setattr(target, _raising(error))
+
+        assert reader(READ_LOG) is None
+        assert len(records_carrying(caplog, error)) == 1
 
 
 def test_selecting_info_shows_the_fields_in_an_info_dialog(monkeypatch):
