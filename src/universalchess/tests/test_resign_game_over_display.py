@@ -56,7 +56,6 @@ class _DisplayManagerTestBase(unittest.TestCase):
         with (
             patch.object(DisplayManager, "_init_widgets"),
             patch.object(display_module, "get_chess_game", return_value=self.game_state),
-            patch.object(display_module, "_load_widgets"),
             patch.object(display_module, "get_chess_clock_service", return_value=MagicMock()),
         ):
             self.dm = DisplayManager()

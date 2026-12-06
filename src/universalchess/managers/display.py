@@ -26,7 +26,17 @@ import chess.engine
 from universalchess.board import board
 from universalchess.board.logging import log
 from universalchess.epaper import chess_board as chess_board_module
+from universalchess.epaper.alert_widget import AlertWidget
+from universalchess.epaper.chess_board import ChessBoardWidget
+from universalchess.epaper.chess_clock import ChessClockWidget
+from universalchess.epaper.coach_text import CoachTextWidget
 from universalchess.epaper.framework.render_wait import wait_for_render
+from universalchess.epaper.game_analysis import GameAnalysisWidget
+from universalchess.epaper.game_over import GameOverWidget
+from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
+from universalchess.epaper.move_list import MoveListWidget
+from universalchess.epaper.setup_status import SetupStatusWidget
+from universalchess.epaper.splash_screen import SplashScreen
 from universalchess.epaper.text_scale import DEFAULT_TEXT_SIZE, read_text_size
 from universalchess.i18n import t
 from universalchess.managers.game_layout import (
@@ -42,61 +52,6 @@ from universalchess.utils.chess_notation import format_move
 
 if TYPE_CHECKING:
     from PIL import Image
-
-    from universalchess.epaper import IconMenuWidget
-
-# Lazy imports for widgets to avoid loading all epaper modules at startup
-_widgets_loaded = False
-_ChessBoardWidget = None
-_GameAnalysisWidget = None
-_MoveListWidget = None
-_ChessClockWidget = None
-_IconMenuWidget = None
-_IconMenuEntry = None
-_SplashScreen = None
-_GameOverWidget = None
-_AlertWidget = None
-_SetupStatusWidget = None
-_CoachTextWidget = None
-
-
-def _load_widgets():
-    """Lazily load widget classes."""
-    global _widgets_loaded, _ChessBoardWidget, _GameAnalysisWidget, _MoveListWidget
-    global _ChessClockWidget
-    global _IconMenuWidget, _IconMenuEntry, _SplashScreen
-    global _GameOverWidget, _AlertWidget, _SetupStatusWidget, _CoachTextWidget
-
-    if _widgets_loaded:
-        return
-
-    from universalchess.epaper import (
-        AlertWidget,
-        ChessBoardWidget,
-        ChessClockWidget,
-        GameAnalysisWidget,
-        IconMenuEntry,
-        IconMenuWidget,
-        MoveListWidget,
-        SetupStatusWidget,
-        SplashScreen,
-    )
-    from universalchess.epaper.coach_text import CoachTextWidget
-    from universalchess.epaper.game_over import GameOverWidget
-
-    _ChessBoardWidget = ChessBoardWidget
-    _GameAnalysisWidget = GameAnalysisWidget
-    _MoveListWidget = MoveListWidget
-    _ChessClockWidget = ChessClockWidget
-    _IconMenuWidget = IconMenuWidget
-    _IconMenuEntry = IconMenuEntry
-    _SplashScreen = SplashScreen
-    _GameOverWidget = GameOverWidget
-    _AlertWidget = AlertWidget
-    _SetupStatusWidget = SetupStatusWidget
-    _CoachTextWidget = CoachTextWidget
-    _widgets_loaded = True
-
 
 # Promotion menu rows: the piece letter the menu returns, and its label key.
 _PROMOTION_CHOICES = (
@@ -214,8 +169,6 @@ class DisplayManager:
               Hand-brain hints are set per-player via set_brain_hint().
 
         """
-        _load_widgets()
-
         self._led_from_to_hint = led_from_to_hint_callback
         self._led_off = led_off_callback
 
@@ -490,7 +443,7 @@ class DisplayManager:
 
         # Create chess board widget at y=16 (below status bar)
         # Widget subscribes to game_state and updates automatically
-        self.chess_board_widget = _ChessBoardWidget(
+        self.chess_board_widget = ChessBoardWidget(
             0, 16, board.display_manager.update, game_state=self._game_state, flip=self._flip_board
         )
 
@@ -561,7 +514,7 @@ class DisplayManager:
         # refreshes on a steady once-per-second cadence while a timed game runs;
         # other widgets' routine changes are deferred by the Manager and fold
         # into this refresh instead of preempting it.
-        self.clock_widget = _ChessClockWidget(
+        self.clock_widget = ChessClockWidget(
             0,
             clock_y,
             128,
@@ -593,7 +546,7 @@ class DisplayManager:
         # AnalysisService handles running analysis and updating AnalysisState
         if self._analysis_mode:
             bottom_color = "black" if self.chess_board_widget.flip else "white"
-            self.analysis_widget = _GameAnalysisWidget(
+            self.analysis_widget = GameAnalysisWidget(
                 0,
                 analysis_y,
                 128,
@@ -619,7 +572,7 @@ class DisplayManager:
         # Occupies the same slot as analysis when that panel is shown; compact
         # layout repositions it into the space reclaimed from the clock.
         move_list_height = analysis_height if analysis_height > 0 else 80
-        self.move_list_widget = _MoveListWidget(
+        self.move_list_widget = MoveListWidget(
             0,
             analysis_y,
             128,
@@ -635,7 +588,7 @@ class DisplayManager:
         # Coach-text widget occupies the board area; shown while a move is
         # selected (board hidden) and hidden on the home/board view. Always
         # created with the move list so review works with analysis off.
-        self.coach_text_widget = _CoachTextWidget(
+        self.coach_text_widget = CoachTextWidget(
             0,
             16,
             128,
@@ -654,7 +607,7 @@ class DisplayManager:
 
         # Create alert widget for CHECK/QUEEN warnings (y=144, overlays clock widget)
         # Alert widget is hidden by default and shown when check or queen threat occurs
-        self.alert_widget = _AlertWidget(
+        self.alert_widget = AlertWidget(
             0,
             144,
             128,
@@ -674,7 +627,7 @@ class DisplayManager:
         # - Shows on game_over event (checkmate, stalemate, resignation, etc.)
         # - Hides on position_change when game is no longer over (new game started)
         # ChessClockWidget also observes game_over and manages its own visibility.
-        self.game_over_widget = _GameOverWidget(
+        self.game_over_widget = GameOverWidget(
             0,
             144,
             128,
@@ -1378,7 +1331,7 @@ class DisplayManager:
         # Hide the turn indicator while setup suspends normal play.
         if self.clock_widget:
             self.clock_widget.hide()
-        self.setup_status_widget = _SetupStatusWidget(
+        self.setup_status_widget = SetupStatusWidget(
             0,
             144,
             128,
@@ -1478,7 +1431,7 @@ class DisplayManager:
                 else chess_board_module.compose_piece_tile(sheet, piece, on_dark_square=True)
             )
             entries.append(
-                _IconMenuEntry(
+                IconMenuEntry(
                     key=key,
                     label=t(label_key),
                     icon_name="promotion",
@@ -1513,7 +1466,7 @@ class DisplayManager:
             selection_event.set()
 
         # Create and display menu
-        promotion_menu = _IconMenuWidget(
+        promotion_menu = IconMenuWidget(
             0,
             0,
             128,
@@ -1638,7 +1591,7 @@ class DisplayManager:
             self._menu_result_callback(result)
 
     def _finish_menu_when_selected(
-        self, menu: "IconMenuWidget", *, shutdown_result: str, description: str
+        self, menu: IconMenuWidget, *, shutdown_result: str, description: str
     ) -> None:
         """Finish ``menu`` on a worker thread once the user selects an entry.
 
@@ -1710,32 +1663,32 @@ class DisplayManager:
             # White flag (white fill, black border) for white resigns
             # Black flag (black fill, white border) for black resigns
             entries = [
-                _IconMenuEntry(
+                IconMenuEntry(
                     key="resign_white", label=t("game.resign_white"), icon_name="resign_white"
                 ),
-                _IconMenuEntry(
+                IconMenuEntry(
                     key="resign_black", label=t("game.resign_black"), icon_name="resign_black"
                 ),
-                _IconMenuEntry(key="draw", label=t("game.draw"), icon_name="draw"),
-                _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
+                IconMenuEntry(key="draw", label=t("game.draw"), icon_name="draw"),
+                IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
             ]
         else:
             entries = [
-                _IconMenuEntry(key="resign", label=t("game.resign"), icon_name="resign"),
-                _IconMenuEntry(key="draw", label=t("game.draw"), icon_name="draw"),
-                _IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
+                IconMenuEntry(key="resign", label=t("game.resign"), icon_name="resign"),
+                IconMenuEntry(key="draw", label=t("game.draw"), icon_name="draw"),
+                IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel"),
             ]
             if allow_leave:
                 entries.insert(
-                    0, _IconMenuEntry(key="leave", label=t("game.leave"), icon_name="exit")
+                    0, IconMenuEntry(key="leave", label=t("game.leave"), icon_name="exit")
                 )
             if allow_abort:
                 entries.insert(
-                    0, _IconMenuEntry(key="abort", label=t("game.abort"), icon_name="cancel")
+                    0, IconMenuEntry(key="abort", label=t("game.abort"), icon_name="cancel")
                 )
 
         # Create menu - default to Cancel (last item)
-        back_menu = _IconMenuWidget(
+        back_menu = IconMenuWidget(
             0,
             0,
             128,
@@ -1797,14 +1750,14 @@ class DisplayManager:
         self._pause_clock_for_menu()
 
         entries = [
-            _IconMenuEntry(
+            IconMenuEntry(
                 key="resign", label=t("game.resign_color", color=color_label), icon_name=icon_name
             ),
-            _IconMenuEntry(key="cancel", label=t("common.no"), icon_name="cancel"),
+            IconMenuEntry(key="cancel", label=t("common.no"), icon_name="cancel"),
         ]
 
         # Create menu - default to No (cancel)
-        resign_menu = _IconMenuWidget(
+        resign_menu = IconMenuWidget(
             0,
             0,
             128,
@@ -1861,8 +1814,6 @@ class DisplayManager:
         )
 
         self._pause_clock_for_menu()
-        _load_widgets()
-
         entries = build_move_list_action_entries(takeback_enabled=takeback_enabled)
         selected_index = 0
         for index, entry in enumerate(entries):
@@ -1870,7 +1821,7 @@ class DisplayManager:
                 selected_index = index
                 break
 
-        action_menu = _IconMenuWidget(
+        action_menu = IconMenuWidget(
             0,
             0,
             128,
@@ -1934,7 +1885,7 @@ class DisplayManager:
                 board.display_manager.clear_widgets(addStatusBar=False)
                 # Fill the whole screen (no status-bar gap); the status bar was
                 # not added above, so the splash covers the full 296px height.
-                splash = _SplashScreen(
+                splash = SplashScreen(
                     board.display_manager.update,
                     message=message,
                     leave_room_for_status_bar=False,

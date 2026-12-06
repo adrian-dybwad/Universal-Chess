@@ -69,7 +69,6 @@ def build_display_manager(
     clock = MagicMock()
     panel = MagicMock()
     monkeypatch.setattr(display_module, "get_chess_game", reset_chess_game)
-    monkeypatch.setattr(display_module, "_load_widgets", lambda: None)
     monkeypatch.setattr(display_module, "get_chess_clock_service", lambda: clock)
     monkeypatch.setattr(display_module, "get_engine_registry", lambda: registry)
     monkeypatch.setattr(analysis_module, "get_analysis_service", MagicMock)

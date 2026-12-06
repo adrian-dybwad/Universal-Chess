@@ -136,8 +136,8 @@ def menus(monkeypatch):
         opened.opened.append(menu)
         return menu
 
-    monkeypatch.setattr(display_module, "_IconMenuWidget", open_menu)
-    monkeypatch.setattr(display_module, "_IconMenuEntry", SimpleNamespace)
+    monkeypatch.setattr(display_module, "IconMenuWidget", open_menu)
+    monkeypatch.setattr(display_module, "IconMenuEntry", SimpleNamespace)
     monkeypatch.setattr(display_module.board, "beep", lambda *_args: None)
     return opened
 

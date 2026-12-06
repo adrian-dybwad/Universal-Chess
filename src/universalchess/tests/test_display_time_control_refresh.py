@@ -38,8 +38,8 @@ def display_manager_with_real_clock():
     Yields ``(dm, service)``. The clock service reads the freshly reset singleton
     clock state, so seeded times and the active time control are observable after
     ``reset_clock()``. ``get_chess_game`` is stubbed to a minimal game state (the
-    manager only needs ``on_alert_clear`` and a position) and ``_init_widgets`` /
-    ``_load_widgets`` are patched so no display panel is required.
+    manager only needs ``on_alert_clear`` and a position) and ``_init_widgets``
+    is patched so no display panel is required.
     """
     reset_chess_clock()
     service = ChessClockService()
@@ -54,7 +54,6 @@ def display_manager_with_real_clock():
 
     with (
         patch.object(DisplayManager, "_init_widgets"),
-        patch.object(display_module, "_load_widgets"),
         patch.object(display_module, "get_chess_game", return_value=fake_game),
         patch.object(display_module, "get_chess_clock_service", return_value=service),
     ):

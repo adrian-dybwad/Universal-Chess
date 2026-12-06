@@ -168,15 +168,6 @@ High-level managers that coordinate game logic, display, and communication.
 #### Global Variables
 | Variable | Purpose |
 |----------|---------|
-| `_widgets_loaded` | Flag for lazy widget loading |
-| `_ChessBoardWidget` | Lazy-loaded ChessBoardWidget class |
-| `_GameAnalysisWidget` | Lazy-loaded GameAnalysisWidget class |
-| `_ChessClockWidget` | Lazy-loaded ChessClockWidget class |
-| `_IconMenuWidget` | Lazy-loaded IconMenuWidget class |
-| `_IconMenuEntry` | Lazy-loaded IconMenuEntry class |
-| `_SplashScreen` | Lazy-loaded SplashScreen class |
-| `_GameOverWidget` | Lazy-loaded GameOverWidget class |
-| `_AlertWidget` | Lazy-loaded AlertWidget class |
 | `STARTING_FEN` | Starting position FEN string |
 
 #### Responsibilities

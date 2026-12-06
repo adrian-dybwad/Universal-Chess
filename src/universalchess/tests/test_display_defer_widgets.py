@@ -38,7 +38,6 @@ def display_manager_factory():
 
     patches = [
         patch.object(DisplayManager, "_init_widgets"),
-        patch.object(display_module, "_load_widgets"),
         patch.object(display_module, "get_chess_game", return_value=fake_game),
         patch.object(display_module, "get_chess_clock_service", return_value=service),
     ]

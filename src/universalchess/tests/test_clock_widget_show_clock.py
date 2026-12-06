@@ -45,28 +45,27 @@ def painted_display(*, timed: bool, show_clock: bool):
     from universalchess.managers.display import DisplayManager
 
     with ExitStack() as stack:
-        stack.enter_context(patch.object(display_module, "_load_widgets"))
         stack.enter_context(patch.object(display_module, "get_chess_game", return_value=fake_game))
         stack.enter_context(
             patch.object(display_module, "get_chess_clock_service", return_value=service)
         )
         stack.enter_context(patch.object(display_module.board, "display_manager", panel))
         stack.enter_context(
-            patch.object(display_module, "_ChessBoardWidget", return_value=MagicMock())
+            patch.object(display_module, "ChessBoardWidget", return_value=MagicMock())
         )
-        stack.enter_context(patch.object(display_module, "_ChessClockWidget", return_value=clock))
+        stack.enter_context(patch.object(display_module, "ChessClockWidget", return_value=clock))
         stack.enter_context(
-            patch.object(display_module, "_GameAnalysisWidget", return_value=MagicMock())
-        )
-        stack.enter_context(
-            patch.object(display_module, "_MoveListWidget", return_value=MagicMock())
+            patch.object(display_module, "GameAnalysisWidget", return_value=MagicMock())
         )
         stack.enter_context(
-            patch.object(display_module, "_CoachTextWidget", return_value=MagicMock())
+            patch.object(display_module, "MoveListWidget", return_value=MagicMock())
         )
-        stack.enter_context(patch.object(display_module, "_AlertWidget", return_value=MagicMock()))
         stack.enter_context(
-            patch.object(display_module, "_GameOverWidget", return_value=MagicMock())
+            patch.object(display_module, "CoachTextWidget", return_value=MagicMock())
+        )
+        stack.enter_context(patch.object(display_module, "AlertWidget", return_value=MagicMock()))
+        stack.enter_context(
+            patch.object(display_module, "GameOverWidget", return_value=MagicMock())
         )
         stack.enter_context(patch.object(DisplayManager, "_reload_display_settings"))
         stack.enter_context(patch.object(DisplayManager, "_reload_chess_sprites"))

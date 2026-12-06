@@ -161,7 +161,6 @@ def open_promotion_menu(monkeypatch):
     """
     manager = build_display_manager(monkeypatch).manager
     monkeypatch.setattr(Settings, "read", staticmethod(_read_selected_sheet))
-    monkeypatch.setattr(display_module, "_IconMenuEntry", IconMenuEntry)
 
     def open_menu(*_args, entries, on_select, **_kwargs):
         opened.append(entries)
@@ -171,7 +170,7 @@ def open_promotion_menu(monkeypatch):
             handle_key=lambda _key: None,
         )
 
-    monkeypatch.setattr(display_module, "_IconMenuWidget", open_menu)
+    monkeypatch.setattr(display_module, "IconMenuWidget", open_menu)
     opened: list[list[IconMenuEntry]] = []
 
     def show(loader, *, is_white: bool) -> list[IconMenuEntry]:
