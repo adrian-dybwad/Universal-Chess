@@ -119,7 +119,7 @@ class EPD(SpiPanel):
         self.height = LOGICAL_HEIGHT
         self.buffer = [0xFF] * (LOGICAL_WIDTH * LOGICAL_HEIGHT // 8)
 
-    def apply_three_color(self, enabled: bool) -> None:
+    def apply_three_color(self, _enabled: bool) -> None:
         """Ignored. This glass has no red channel in the published sequence."""
         self.three_color = False
 
@@ -181,7 +181,7 @@ class EPD(SpiPanel):
         self.ReadBusy(REFRESH_TIMEOUT_SECONDS)
         self.buffer = list(image)
 
-    def display_color(self, bw_buf, red_buf, should_abort=None):
+    def display_color(self, bw_buf, _red_buf, should_abort=None):
         """No red channel. Draws the black/white plane as a full refresh."""
         self.display(bw_buf, should_abort=should_abort)
 

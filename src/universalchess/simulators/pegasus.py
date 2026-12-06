@@ -173,7 +173,7 @@ class NoInputNoOutputAgent(dbus.service.Object):
         return dbus.UInt32(0)
 
     @dbus.service.method(AGENT_IFACE, in_signature="ouq", out_signature="")
-    def DisplayPasskey(self, device, passkey, entered):
+    def DisplayPasskey(self, device, passkey, _entered):
         logger.info(f"DisplayPasskey: {device} passkey={passkey}")
 
     @dbus.service.method(AGENT_IFACE, in_signature="os", out_signature="")
@@ -324,12 +324,12 @@ class Characteristic(dbus.service.Object):
         return self.get_properties()[GATT_CHRC_IFACE]
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info(f"ReadValue called on {self.uuid}")
         return []
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, _value, _options):
         logger.info(f"WriteValue called on {self.uuid}")
 
     @dbus.service.method(GATT_CHRC_IFACE)
@@ -367,7 +367,7 @@ class NordicTXCharacteristic(Characteristic):
         NordicTXCharacteristic.tx_instance = self
         logger.info(f"Nordic TX Characteristic created: {NORDIC_TX_UUID}")
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info(f"TX ReadValue: {self.value.hex()}")
         return dbus.Array([dbus.Byte(b) for b in self.value], signature="y")
 
@@ -403,7 +403,7 @@ class NordicRXCharacteristic(Characteristic):
         )
         logger.info(f"Nordic RX Characteristic created: {NORDIC_RX_UUID}")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         try:
             bytes_data = bytearray([int(b) for b in value])
             hex_str = " ".join(f"{b:02x}" for b in bytes_data)

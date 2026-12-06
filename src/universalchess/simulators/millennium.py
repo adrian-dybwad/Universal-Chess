@@ -411,7 +411,7 @@ class NoInputNoOutputAgent(dbus.service.Object):
         return dbus.UInt32(0)
 
     @dbus.service.method(AGENT_IFACE, in_signature="ouq", out_signature="")
-    def DisplayPasskey(self, device, passkey, entered):
+    def DisplayPasskey(self, device, passkey, _entered):
         logger.info(f"DisplayPasskey: {device} passkey={passkey}")
 
     @dbus.service.method(AGENT_IFACE, in_signature="os", out_signature="")
@@ -571,12 +571,12 @@ class Characteristic(dbus.service.Object):
         return self.get_properties()[GATT_CHRC_IFACE]
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info(f"ReadValue called on {self.uuid}")
         return []
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, _value, _options):
         logger.info(f"WriteValue called on {self.uuid}")
 
     @dbus.service.method(GATT_CHRC_IFACE)
@@ -607,7 +607,7 @@ class ReadOnlyCharacteristic(Characteristic):
         else:
             self.value = [dbus.Byte(b) for b in value]
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         return dbus.Array(self.value, signature="y")
 
 
@@ -675,11 +675,11 @@ class ConfigCharacteristic(Characteristic):
         self.value = bytes.fromhex("00240024000000F401")
         logger.info(f"Config Characteristic created: {MILLENNIUM_CONFIG_UUID}")
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info(f"Config ReadValue: {self.value.hex()}")
         return dbus.Array([dbus.Byte(b) for b in self.value], signature="y")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         self.value = bytes([int(b) for b in value])
         logger.info(f"Config WriteValue: {self.value.hex()}")
 
@@ -694,7 +694,7 @@ class Notify1Characteristic(Characteristic):
         self.notifying = False
         logger.info(f"Notify1 Characteristic created: {MILLENNIUM_NOTIFY1_UUID}")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         data = bytes([int(b) for b in value])
         logger.info(f"Notify1 WriteValue: {data.hex()}")
 
@@ -731,11 +731,11 @@ class TXCharacteristic(Characteristic):
         logger.info(f"TX Characteristic created: {MILLENNIUM_TX_UUID}")
         logger.info("  Flags: ['read', 'write', 'write-without-response', 'notify']")
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info(f"TX ReadValue: {self.value.hex()}")
         return dbus.Array([dbus.Byte(b) for b in self.value], signature="y")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         data = bytes([int(b) for b in value])
         logger.info(f"TX WriteValue: {data.hex()}")
 
@@ -765,7 +765,7 @@ class RXCharacteristic(Characteristic):
         logger.info(f"RX Characteristic created: {MILLENNIUM_RX_UUID}")
         logger.info("  Flags: ['write', 'write-without-response']")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         try:
             bytes_data = bytearray([int(b) for b in value])
             hex_str = " ".join(f"{b:02x}" for b in bytes_data)
@@ -883,7 +883,7 @@ class Notify2Characteristic(Characteristic):
         self.notifying = False
         logger.info(f"Notify2 Characteristic created: {MILLENNIUM_NOTIFY2_UUID}")
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         data = bytes([int(b) for b in value])
         logger.info(f"Notify2 WriteValue: {data.hex()}")
 

@@ -1089,12 +1089,12 @@ class _PairingAgent(dbus.service.Object):
         log.info(f"[BleManager] AuthorizeService: {device} -> {uuid}")
 
     @dbus.service.method(AGENT_IFACE, in_signature="o", out_signature="s")
-    def RequestPinCode(self, device):
+    def RequestPinCode(self, _device):
         # Legacy pairing: no PIN required.
         return ""
 
     @dbus.service.method(AGENT_IFACE, in_signature="o", out_signature="u")
-    def RequestPasskey(self, device):
+    def RequestPasskey(self, _device):
         # Only reached if the peer expects us to *input* a passkey, which does
         # not apply to a keyboard peer (it inputs, we display). Return 0.
         return dbus.UInt32(0)
@@ -1300,7 +1300,7 @@ class _Characteristic(dbus.service.Object):
         return self.get_properties()[GATT_CHRC_IFACE]
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         return []
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
@@ -1337,7 +1337,7 @@ class _ReadOnlyCharacteristic(_Characteristic):
         else:
             self.value = [dbus.Byte(b) for b in value]
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         return dbus.Array(self.value, signature="y")
 
 
@@ -1401,7 +1401,7 @@ class _AppWriteCharacteristic(_Characteristic):
         )
         self._manager = manager
 
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         try:
             bytes_data = bytes([int(b) for b in value])
 
@@ -1451,7 +1451,7 @@ class _MillenniumTXCharacteristic(_Characteristic):
         self._manager = manager
         self._cached_value = bytearray([0])
 
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         if not self._manager.connected:
             self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
         return dbus.Array([dbus.Byte(b) for b in self._cached_value], signature="y")

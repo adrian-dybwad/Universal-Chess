@@ -251,8 +251,11 @@ class EPD(SpiPanel):
         self.display(image)
 
     def Clear(self, color=0xFF):
-        """Full-refresh to white (every 2-bit pixel ``01``, byte ``0x55``)."""
-        blank = [0xFF] * (LOGICAL_WIDTH * LOGICAL_HEIGHT // 8)
+        """Full-refresh every pixel to the 1-bit ``color`` byte.
+
+        The default ``0xFF`` is white, sent as 2-bit ``01`` pixels (byte ``0x55``).
+        """
+        blank = [color] * (LOGICAL_WIDTH * LOGICAL_HEIGHT // 8)
         self.display(blank)
 
     def _power_off_and_sleep(self):

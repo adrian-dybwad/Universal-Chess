@@ -204,7 +204,7 @@ class Characteristic(dbus.service.Object):
         return dbus.ObjectPath(self.path)
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         return []
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
@@ -542,7 +542,7 @@ class OperationTXCharacteristic(Characteristic):
         self.op_rx_char = op_rx_char
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         """Handle write from client."""
         try:
             bytes_data = bytearray([int(b) for b in value])
@@ -692,7 +692,7 @@ class UnknownTXCharacteristic(Characteristic):
         )
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         bytes_data = bytearray([int(b) for b in value])
         hex_str = " ".join(f"{b:02x}" for b in bytes_data)
         logger.info(f"RX [UNK TX] ({len(bytes_data)} bytes): {hex_str}")
@@ -732,7 +732,7 @@ class OTAChar1(Characteristic):
         )
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         bytes_data = bytearray([int(b) for b in value])
         hex_str = " ".join(f"{b:02x}" for b in bytes_data)
         logger.info(f"RX [OTA1] ({len(bytes_data)} bytes): {hex_str}")
@@ -753,7 +753,7 @@ class OTAChar2(Characteristic):
         Characteristic.__init__(self, bus, index, CHESSNUT_OTA_CHAR2_UUID, ["write"], service)
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="aya{sv}")
-    def WriteValue(self, value, options):
+    def WriteValue(self, value, _options):
         bytes_data = bytearray([int(b) for b in value])
         hex_str = " ".join(f"{b:02x}" for b in bytes_data)
         logger.info(f"RX [OTA2] ({len(bytes_data)} bytes): {hex_str}")
@@ -766,7 +766,7 @@ class OTAChar3(Characteristic):
         Characteristic.__init__(self, bus, index, CHESSNUT_OTA_CHAR3_UUID, ["read"], service)
 
     @dbus.service.method(GATT_CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
-    def ReadValue(self, options):
+    def ReadValue(self, _options):
         logger.info("RX [OTA3] Read request")
         return dbus.Array([0x00], signature="y")
 
@@ -872,7 +872,7 @@ class NoInputNoOutputAgent(dbus.service.Object):
         return dbus.UInt32(0)
 
     @dbus.service.method(AGENT_IFACE, in_signature="ouq", out_signature="")
-    def DisplayPasskey(self, device, passkey, entered):
+    def DisplayPasskey(self, device, passkey, _entered):
         logger.info(f"DisplayPasskey: {device} passkey={passkey}")
 
     @dbus.service.method(AGENT_IFACE, in_signature="os", out_signature="")

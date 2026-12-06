@@ -421,23 +421,33 @@ class Jd7966xTests(unittest.TestCase):
         self.assertEqual(tres, (0x00, 128, 0x01, 40))  # 296 = 0x0128
         self.assertEqual(jd.f52_spec().refresh_pairs, ((0x12, (0x00,)),))
 
+    @staticmethod
+    def _plane_sent(action):
+        """The 2-bit 0x10 plane an F52 driver sends while ``action(epd)`` runs."""
+        epd = jd.EPD(jd.f52_spec())
+        epd.ReadBusy = MagicMock()
+        payloads = _payloads_of(epd, lambda: action(epd))
+        return payloads[-1]
+
     def test_f52_display_sends_white_as_0x55(self):
         # A logical all-white frame must hit RAM 0x10 as 0x55 bytes. Sending
         # the 1-bit buffer (0xFF) would paint the panel solid red.
-        epd = jd.EPD(jd.f52_spec())
-        sent = {}
+        sent = self._plane_sent(lambda epd: epd.display([0xFF] * LOGICAL_BYTES))
+        self.assertEqual(sent, [0x55] * (128 * 296 // 4))
 
-        def send_data2(data):
-            sent["data"] = list(data)
+    def test_clear_fills_the_panel_with_the_requested_color(self):
+        # Clear(color) is the shared driver contract (the SSD1680 and SSD1685
+        # drivers fill with it). If this driver ignores color, Clear(0x00)
+        # still sends white 0x55 bytes instead of black 0x00.
+        for color, expected_byte in ((0xFF, 0x55), (0x00, 0x00)):
+            with self.subTest(color=color):
+                sent = self._plane_sent(lambda epd, color=color: epd.Clear(color))
+                self.assertEqual(sent, [expected_byte] * (128 * 296 // 4))
 
-        epd.send_command = MagicMock()
-        epd.send_data = MagicMock()
-        epd.send_data2 = send_data2
-        epd.ReadBusy = MagicMock()
-        epd.display([0xFF] * LOGICAL_BYTES)
-        self.assertTrue(sent["data"])
-        self.assertTrue(all(byte == 0x55 for byte in sent["data"]))
-        self.assertEqual(len(sent["data"]), 128 * 296 // 4)
+    def test_clear_defaults_to_white(self):
+        # The scheduler calls Clear() with no argument to blank the panel; a
+        # changed default would paint the panel another color.
+        self.assertEqual(self._plane_sent(lambda epd: epd.Clear()), [0x55] * (128 * 296 // 4))
 
 
 def test_explicit_panel_does_not_probe_centaur_controllers():

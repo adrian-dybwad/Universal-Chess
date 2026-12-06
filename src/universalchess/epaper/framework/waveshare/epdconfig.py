@@ -161,26 +161,26 @@ class UnconfiguredEpaper:
             f"(profile {self.profile.id}); refusing gpiozero BCM pins"
         )
 
-    def digital_write(self, pin, value):
+    def digital_write(self, _pin, _value):
         self._refuse()
 
-    def digital_read(self, pin):
+    def digital_read(self, _pin):
         self._refuse()
 
     def delay_ms(self, delaytime):
         time.sleep(delaytime / 1000.0)
 
-    def spi_writebyte(self, data):
+    def spi_writebyte(self, _data):
         self._refuse()
 
-    def spi_writebyte2(self, data):
+    def spi_writebyte2(self, _data):
         self._refuse()
 
     def module_init(self):
         self._refuse()
 
     def module_exit(self, cleanup=False):
-        return None
+        """Release nothing: module_init refuses, so no SPI or GPIO was claimed."""
 
 
 SPI_MASTER_SYSFS = "/sys/class/spi_master"
