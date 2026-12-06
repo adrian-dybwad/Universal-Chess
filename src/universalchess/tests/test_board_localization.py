@@ -44,13 +44,13 @@ def _with_locale(monkeypatch, locale, read):
     from universalchess import i18n
 
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: locale)
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
     i18n.refresh_active_language()
     try:
         return read(i18n)
     finally:
-        i18n._active_locale = None
+        i18n._active_locale.clear()
         i18n._bundles.clear()
 
 

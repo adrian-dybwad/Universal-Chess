@@ -13,6 +13,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from universalchess.utils.holders import Lazy
+
 try:
     from universalchess.board.logging import log
 except ImportError:
@@ -264,24 +266,26 @@ def sample_live_status(schedule: LiveStatusSchedule | None = None) -> dict:
     return schedule.snapshot()
 
 
-_default: LiveStatusSchedule | None = None
+def _build_default_schedule() -> LiveStatusSchedule:
+    """Build the schedule over this process's real readers."""
+    return LiveStatusSchedule(
+        read_activity=_read_activity,
+        read_engine=_read_engine,
+        read_syzygy=_read_syzygy,
+        read_engine_defaults=_read_engine_defaults,
+        read_wifi=_read_wifi,
+        read_bluetooth=_read_bluetooth,
+        read_updates=_read_updates,
+        read_web_build=_read_web_build,
+        read_capability=_read_capability,
+    )
+
+
+_default: Lazy[LiveStatusSchedule] = Lazy(_build_default_schedule)
 
 
 def _default_schedule() -> LiveStatusSchedule:
-    global _default
-    if _default is None:
-        _default = LiveStatusSchedule(
-            read_activity=_read_activity,
-            read_engine=_read_engine,
-            read_syzygy=_read_syzygy,
-            read_engine_defaults=_read_engine_defaults,
-            read_wifi=_read_wifi,
-            read_bluetooth=_read_bluetooth,
-            read_updates=_read_updates,
-            read_web_build=_read_web_build,
-            read_capability=_read_capability,
-        )
-    return _default
+    return _default.get()
 
 
 def _read_activity() -> dict:

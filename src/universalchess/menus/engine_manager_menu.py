@@ -31,6 +31,7 @@ from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
 from universalchess.services import install_resume
 from universalchess.services.install_control import get_install_control
+from universalchess.utils.holders import Lazy
 
 # Poll interval for the install progress screen. Paces the e-paper refresh and
 # bounds how long a key press waits to be noticed.
@@ -48,7 +49,6 @@ _SPLASH_RENDER_TIMEOUT_SECONDS = 2.0
 
 # Resume points for paused installs, read by the engine detail screen. Bound to
 # the real engine build directory; injectable so tests stay out of /opt.
-_RESUME_STORE = None
 
 # Heading shown above each strength group. The panel has no colour or badges to
 # carry a grouping, so the group is stated in a row of its own; without it a
@@ -507,18 +507,23 @@ def _status_line(row) -> str:
     return row.summary or ""
 
 
-def _resume_store():
-    """Return the shared resume-point store, built on first use.
+def _build_resume_store() -> install_resume.ResumePointStore:
+    """Build the resume-point store over the engine build directory.
 
     Deferred because importing the engine manager at module import time would pull
     the whole install stack into every menu import.
     """
-    global _RESUME_STORE
-    if _RESUME_STORE is None:
-        from universalchess.managers.engine_manager import BUILD_TMP
+    from universalchess.managers.engine_manager import BUILD_TMP
 
-        _RESUME_STORE = install_resume.ResumePointStore(build_root=BUILD_TMP)
-    return _RESUME_STORE
+    return install_resume.ResumePointStore(build_root=BUILD_TMP)
+
+
+_resume_stores: Lazy[install_resume.ResumePointStore] = Lazy(_build_resume_store)
+
+
+def _resume_store() -> install_resume.ResumePointStore:
+    """Return the shared resume-point store, built on first use."""
+    return _resume_stores.get()
 
 
 def read_install_status() -> dict:

@@ -35,7 +35,7 @@ def _with_locale(monkeypatch, locale):
     from universalchess import i18n
 
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: locale)
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
     i18n.refresh_active_language()
     return i18n
@@ -44,7 +44,7 @@ def _with_locale(monkeypatch, locale):
 def _reset_i18n():
     from universalchess import i18n
 
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
 
 

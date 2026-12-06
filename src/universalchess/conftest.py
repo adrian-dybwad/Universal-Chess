@@ -123,15 +123,13 @@ def spanish_board(monkeypatch):
     from universalchess.menus.catalog import loader
 
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "es")
-    i18n._active_locale = None
     i18n._bundles.clear()
-    loader._active_locale = None
     i18n.refresh_active_language()
     loader.refresh_active_language()
     yield i18n
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
-    loader._active_locale = None
+    loader._active_locale.clear()
 
 
 @pytest.fixture

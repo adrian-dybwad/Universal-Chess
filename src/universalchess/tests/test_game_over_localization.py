@@ -19,11 +19,11 @@ from universalchess.epaper.game_over import GameOverWidget
 @pytest.fixture(autouse=True)
 def reset_i18n(monkeypatch):
     """Reset the i18n locale cache around each test and default to English."""
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
 
 

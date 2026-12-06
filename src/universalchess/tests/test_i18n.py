@@ -25,11 +25,11 @@ def reset_i18n_state(monkeypatch):
     a locale chosen by one test would leak into the next. Default the language
     to English unless a test overrides it, so lookups are deterministic offline.
     """
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
     yield
-    i18n._active_locale = None
+    i18n._active_locale.clear()
     i18n._bundles.clear()
 
 

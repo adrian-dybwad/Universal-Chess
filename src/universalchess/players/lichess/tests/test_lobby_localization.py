@@ -353,9 +353,7 @@ def test_english_still_reads_as_it_did_before(monkeypatch):
     returns).
     """
     monkeypatch.setattr("universalchess.services.language_service.get_language", lambda: "en")
-    i18n._active_locale = None
     i18n._bundles.clear()
-    loader._active_locale = None
     i18n.refresh_active_language()
     loader.refresh_active_language()
 

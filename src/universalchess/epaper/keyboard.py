@@ -10,8 +10,10 @@ Usage:
     result = keyboard.wait_for_input()  # Returns password string or None
 """
 
+import functools
 import threading
 from collections.abc import Callable
+from types import ModuleType
 
 from PIL import Image, ImageDraw
 
@@ -20,30 +22,28 @@ from universalchess.resources import get_font
 
 from .framework.widget import Widget
 
-# Cached, optional handle to the board hardware module. The board package pulls
-# in the serial/hardware stack and is absent off-board (e.g. unit tests import
-# this widget), so it is resolved lazily and treated as optional.
-_board = None
-_board_unavailable = False
+
+@functools.cache
+def _board_module() -> ModuleType | None:
+    """Return the board hardware module, or None when it cannot be imported.
+
+    The board package pulls in the serial/hardware stack and is absent off-board
+    (e.g. unit tests import this widget), so it is resolved lazily and treated as
+    optional. The outcome, a failed import included, is cached: a failing import
+    searches the path again on every attempt, and this runs on every keypress.
+    """
+    try:
+        from universalchess.board import board
+    except ImportError:
+        return None
+    return board
 
 
 def _beep() -> None:
-    """Emit the general UI beep, if the board hardware module is available.
-
-    The board module is resolved once and cached, so this is a plain attribute
-    lookup on every keypress after the first call (no repeated import work).
-    When the board package cannot be imported (off-board), the beep is skipped.
-    """
-    global _board, _board_unavailable
-    if _board is None and not _board_unavailable:
-        try:
-            from universalchess.board import board as resolved_board
-        except ImportError:
-            _board_unavailable = True
-        else:
-            _board = resolved_board
-    if _board is not None:
-        _board.beep(_board.SOUND_GENERAL)
+    """Emit the general UI beep, if the board hardware module is available."""
+    board = _board_module()
+    if board is not None:
+        board.beep(board.SOUND_GENERAL)
 
 
 # Display dimensions

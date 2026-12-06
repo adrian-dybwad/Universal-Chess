@@ -29,22 +29,17 @@ if TYPE_CHECKING:
 
     from PIL import Image
 
-_board_module: ModuleType | None = None
-
 
 def _get_board() -> ModuleType:
-    """Lazily import and return the board module (for its Key constants).
+    """Import and return the board module (for its Key constants).
 
-    Deferred and cached exactly as ``icon_menu`` does it: importing the board at
-    module import would pull in the serial stack, which this widget does not need
-    to be constructed or rendered.
+    Deferred as ``icon_menu`` does it: importing the board at module import would
+    pull in the serial stack, which this widget does not need to be constructed or
+    rendered. After the first call the import is a ``sys.modules`` lookup.
     """
-    global _board_module  # noqa: PLW0603 - one-time cache of the lazily imported module
-    if _board_module is None:
-        from universalchess.board import board  # noqa: PLC0415 - deferred, see above
+    from universalchess.board import board  # noqa: PLC0415 - deferred, see above
 
-        _board_module = board
-    return _board_module
+    return board
 
 
 class PagedBody(Protocol):

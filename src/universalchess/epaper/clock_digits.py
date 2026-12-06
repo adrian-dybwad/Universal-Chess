@@ -12,6 +12,8 @@ TrueType via the clock widget's TextWidget fallback.
 
 from PIL import Image
 
+from universalchess.utils.holders import Lazy
+
 CELL_WIDTH = 16
 CELL_HEIGHT = 24
 GLYPH_WIDTH = 12
@@ -24,7 +26,6 @@ _CHAR_TO_INDEX = {str(d): d for d in range(10)}
 _CHAR_TO_INDEX[":"] = 10
 
 # Cached sheet from ResourceLoader (installed once at first use).
-_sheet: Image.Image | None = None
 
 
 def is_digit_clock_string(text: str) -> bool:
@@ -103,15 +104,8 @@ def draw(
     return measure(text, height=height)
 
 
-def load_sheet() -> Image.Image | None:
-    """Load and cache ``clock_digits.bmp`` via the app ResourceLoader.
-
-    Returns None when no loader is registered or the file is missing (tests
-    without bundled resources, early startup). Callers fall back to TrueType.
-    """
-    global _sheet
-    if _sheet is not None:
-        return _sheet
+def _read_sheet() -> Image.Image | None:
+    """Read ``clock_digits.bmp`` through the app ResourceLoader, as 1-bit."""
     from universalchess.resources import get_resource_loader
 
     loader = get_resource_loader()
@@ -120,11 +114,22 @@ def load_sheet() -> Image.Image | None:
     image = loader.get_image("clock_digits.bmp")
     if image is None:
         return None
-    _sheet = image.convert("1")
-    return _sheet
+    return image.convert("1")
+
+
+_sheet: Lazy[Image.Image | None] = Lazy(_read_sheet)
+
+
+def load_sheet() -> Image.Image | None:
+    """Load and cache ``clock_digits.bmp`` via the app ResourceLoader.
+
+    Returns None when no loader is registered or the file is missing (tests
+    without bundled resources, early startup); a None is not kept, so a later
+    call retries once the loader is registered. Callers fall back to TrueType.
+    """
+    return _sheet.get()
 
 
 def reset_sheet_cache() -> None:
     """Drop the cached sheet (tests that swap ResourceLoader)."""
-    global _sheet
-    _sheet = None
+    _sheet.clear()

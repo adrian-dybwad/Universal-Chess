@@ -26,6 +26,8 @@ import json
 import logging
 from pathlib import Path
 
+from universalchess.utils.holders import Lazy
+
 log = logging.getLogger(__name__)
 
 _LOCALE_DIR = Path(__file__).parent / "locale"
@@ -36,7 +38,6 @@ _LOCALE_DIR = Path(__file__).parent / "locale"
 DEFAULT_LOCALE = "en"
 
 _bundles: dict[str, dict[str, str]] = {}
-_active_locale: str | None = None
 
 
 def _load_bundle(locale: str) -> dict[str, str]:
@@ -81,23 +82,21 @@ def _read_active_locale() -> str:
         return DEFAULT_LOCALE
 
 
+_active_locale: Lazy[str] = Lazy(_read_active_locale)
+
+
 def refresh_active_language() -> str:
     """Re-read and cache the device UI locale; return it.
 
     Called after a language change (board settings hot-reload / the Language
     menu) so the next :func:`t` uses the new locale without a restart.
     """
-    global _active_locale
-    _active_locale = _read_active_locale()
-    return _active_locale
+    return _active_locale.replace(_read_active_locale())
 
 
 def _current_locale() -> str:
     """Return the active locale, resolving and caching it on first use."""
-    global _active_locale
-    if _active_locale is None:
-        _active_locale = _read_active_locale()
-    return _active_locale
+    return _active_locale.get()
 
 
 def t(key: str, /, **kwargs: object) -> str:

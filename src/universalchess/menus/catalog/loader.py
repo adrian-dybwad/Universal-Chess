@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 
 from universalchess.connectivity.mdns import current_mdns_name, mdns_web_url
+from universalchess.utils.holders import Lazy
 
 log = logging.getLogger(__name__)
 
@@ -727,17 +728,13 @@ def localize_catalog(menu_data: dict, locale: str, *, overlay: dict | None = Non
     return localized
 
 
-_base_catalog: MenuCatalog | None = None
+_base_catalog: Lazy[MenuCatalog] = Lazy(load_catalog)
 _localized_catalogs: dict[str, MenuCatalog] = {}
-_active_locale: str | None = None
 
 
 def _base() -> MenuCatalog:
     """Return the validated English base catalog, loading it once."""
-    global _base_catalog
-    if _base_catalog is None:
-        _base_catalog = load_catalog()
-    return _base_catalog
+    return _base_catalog.get()
 
 
 def get_localized_catalog(locale: str) -> MenuCatalog:
@@ -764,7 +761,7 @@ def _read_active_locale() -> str:
     """Read the device UI locale from the language service, defaulting to English.
 
     Isolated so :func:`get_catalog` reads the setting at most once per process
-    (cached in ``_active_locale``) rather than hitting the ini on every menu row,
+    (held in ``_active_locale``) rather than hitting the ini on every menu row,
     and so a refresh has a single source. ``get_language`` resolves an
     unsupported value and an unreadable config itself, so a failure here is a
     defect: it is logged with its traceback and menus render in the source locale.
@@ -779,6 +776,9 @@ def _read_active_locale() -> str:
         return _SOURCE_LOCALE
 
 
+_active_locale: Lazy[str] = Lazy(_read_active_locale)
+
+
 def refresh_active_language() -> str:
     """Re-read the device UI locale and return it (call after a language change).
 
@@ -786,9 +786,7 @@ def refresh_active_language() -> str:
     :func:`get_catalog` (and thus the next menu render) picks up the new locale
     without restarting the process.
     """
-    global _active_locale
-    _active_locale = _read_active_locale()
-    return _active_locale
+    return _active_locale.replace(_read_active_locale())
 
 
 def get_catalog() -> MenuCatalog:
@@ -800,7 +798,4 @@ def get_catalog() -> MenuCatalog:
     shared across locales. Tests that need a fresh/overridden catalog should call
     :func:`load_catalog` directly rather than this cached accessor.
     """
-    global _active_locale
-    if _active_locale is None:
-        _active_locale = _read_active_locale()
-    return get_localized_catalog(_active_locale)
+    return get_localized_catalog(_active_locale.get())

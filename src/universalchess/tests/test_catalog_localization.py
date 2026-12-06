@@ -39,9 +39,9 @@ def reset_active_locale():
     other endpoint tests that expect English). Reset before and after so each
     test starts from an unresolved state and the default (English) is restored.
     """
-    loader._active_locale = None
+    loader._active_locale.clear()
     yield
-    loader._active_locale = None
+    loader._active_locale.clear()
 
 
 # -- localize_catalog: overlay merge -----------------------------------------

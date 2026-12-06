@@ -37,6 +37,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from universalchess.utils.holders import Lazy
+
 try:
     from universalchess.board.logging import log
 except ImportError:
@@ -550,24 +552,18 @@ class GameSubscriber(_DatagramSubscriber):
 # Singleton instances
 # -----------------------------------------------------------------------------
 
-_broadcaster: GameBroadcaster | None = None
-_subscriber: GameSubscriber | None = None
+_broadcaster: Lazy[GameBroadcaster] = Lazy(GameBroadcaster)
+_subscriber: Lazy[GameSubscriber] = Lazy(GameSubscriber)
 
 
 def get_broadcaster() -> GameBroadcaster:
     """Get the singleton GameBroadcaster instance."""
-    global _broadcaster
-    if _broadcaster is None:
-        _broadcaster = GameBroadcaster()
-    return _broadcaster
+    return _broadcaster.get()
 
 
 def get_subscriber() -> GameSubscriber:
     """Get the singleton GameSubscriber instance."""
-    global _subscriber
-    if _subscriber is None:
-        _subscriber = GameSubscriber()
-    return _subscriber
+    return _subscriber.get()
 
 
 # Global pending move state - shared between broadcast functions
@@ -934,24 +930,18 @@ class SettingsSubscriber(_DatagramSubscriber):
 
 
 # Singleton instances for settings notification
-_settings_publisher: SettingsPublisher | None = None
-_settings_subscriber: SettingsSubscriber | None = None
+_settings_publisher: Lazy[SettingsPublisher] = Lazy(SettingsPublisher)
+_settings_subscriber: Lazy[SettingsSubscriber] = Lazy(SettingsSubscriber)
 
 
 def get_settings_publisher() -> SettingsPublisher:
     """Get the singleton SettingsPublisher instance."""
-    global _settings_publisher
-    if _settings_publisher is None:
-        _settings_publisher = SettingsPublisher()
-    return _settings_publisher
+    return _settings_publisher.get()
 
 
 def get_settings_subscriber() -> SettingsSubscriber:
     """Get the singleton SettingsSubscriber instance."""
-    global _settings_subscriber
-    if _settings_subscriber is None:
-        _settings_subscriber = SettingsSubscriber()
-    return _settings_subscriber
+    return _settings_subscriber.get()
 
 
 def notify_main_process_settings_changed() -> bool:

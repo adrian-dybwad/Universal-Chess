@@ -22,18 +22,15 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 
-# Lazy import of board module to avoid circular imports and premature hardware initialization
-_board_module = None
-
-
 def _get_board():
-    """Lazily import and return the board module."""
-    global _board_module
-    if _board_module is None:
-        from universalchess.board import board
+    """Import and return the board module.
 
-        _board_module = board
-    return _board_module
+    Deferred to avoid a circular import and premature hardware initialization;
+    after the first call the import is a ``sys.modules`` lookup.
+    """
+    from universalchess.board import board
+
+    return board
 
 
 @dataclass
