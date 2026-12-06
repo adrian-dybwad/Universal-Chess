@@ -4178,6 +4178,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   through the countdown; other keys are still discarded so they cannot
   dispatch afterwards.
 
+- **A splash that failed to show left only a debug line**: the full-screen
+  splash shown before a shutdown, power-off or restart, and the splash that
+  reports an error from a menu, caught every exception and logged its message
+  at debug, so a defect left no trace in the board's log, and a panel that
+  never confirmed the frame read the same as one. A panel that does not
+  confirm the frame in time is a warning; any other failure is logged with
+  its traceback. Both splashes still return instead of raising, so the
+  shutdown or the menu goes on, and a failure taking the error splash down is
+  logged with its traceback too.
+
 - **Localized e-paper headlines no longer run off the 128px panel**: French
   "Les blancs gagnent" is 135px at the game-over winner's 16px font, and
   Spanish "Ganan las blancas" is 129px, so centered drawing started at a

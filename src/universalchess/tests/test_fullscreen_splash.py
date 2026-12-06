@@ -19,10 +19,17 @@ The splash is the real widget; what it was built with is checked by comparing
 what it draws with a splash built from the expected options.
 """
 
+import logging
 from unittest.mock import MagicMock
 
 from universalchess.epaper.splash_screen import SplashScreen, show_fullscreen_splash
+from universalchess.tests.log_records import records_carrying
 from universalchess.tests.splash_rendering import draws_like_splash
+
+
+def _records_naming(caplog, message: str) -> list:
+    """Warnings and above whose text includes the splash ``message``."""
+    return [r for r in caplog.records if r.levelno >= logging.WARNING and message in r.getMessage()]
 
 
 def _make_manager():
@@ -157,19 +164,44 @@ def test_render_without_promise_does_not_wait():
     manager.add_widget.assert_called_once()
 
 
-def test_returns_false_on_render_error():
-    """A failure during rendering is swallowed and reported as False, not raised.
+def test_returns_false_on_render_error(caplog):
+    """A defect while showing the splash is logged with its traceback and returns False.
 
-    Why: shutdown must proceed even if the panel errors (e.g. SPI fault) - a splash
+    Why: shutdown must proceed even if showing the splash fails - a splash
     failure must never block poweroff. The boolean lets callers know it did not
-    render without having to handle exceptions.
+    render without having to handle exceptions, and the traceback is the only
+    way to find the code that raised.
 
     How a regression manifests: if the try/except is removed the raised exception
-    propagates and this test errors instead of seeing False.
+    propagates and this test errors instead of seeing False; if the failure is
+    logged without its traceback, no record carries the error.
     """
     manager, _ = _make_manager()
-    manager.clear_widgets.side_effect = RuntimeError("SPI fault")
+    error = RuntimeError("defect clearing the panel")
+    manager.clear_widgets.side_effect = error
 
     rendered = show_fullscreen_splash(manager, "Shutting down")
 
     assert rendered is False
+    assert [r.levelname for r in records_carrying(caplog, error)] == ["ERROR"]
+
+
+def test_a_render_that_times_out_is_a_warning(caplog):
+    """A panel that does not confirm the frame in time is a warning, not a defect.
+
+    Why: the refresh future reports every panel outcome as a result, so the
+    wait timing out is the one expected failure; it means the panel is slow or
+    stuck, and its traceback would only point at the wait.
+
+    How a regression manifests: the timeout is logged with its traceback as a
+    defect, or not logged above debug, so the record list is not one warning.
+    """
+    manager, promise = _make_manager()
+    error = TimeoutError()
+    promise.result.side_effect = error
+
+    rendered = show_fullscreen_splash(manager, "Shutting down", timeout=3.0)
+
+    assert rendered is False
+    assert records_carrying(caplog, error) == []
+    assert [r.levelname for r in _records_naming(caplog, "Shutting down")] == ["WARNING"]

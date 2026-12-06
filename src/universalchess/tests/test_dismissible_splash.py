@@ -9,9 +9,11 @@ and blocks until any key or the idle timeout, then removes itself so the menu
 underneath returns.
 """
 
+import logging
 from unittest.mock import MagicMock
 
 from universalchess.epaper.splash_screen import SplashScreen, show_dismissible_splash
+from universalchess.tests.log_records import records_carrying
 from universalchess.tests.splash_rendering import draws_like_splash
 
 
@@ -83,14 +85,20 @@ def test_overlays_without_clearing_and_removes_after_dismiss():
     assert binder.bound == [splash, None]
 
 
-def test_bind_keys_none_is_cleared_even_when_render_fails():
+def test_bind_keys_none_is_cleared_even_when_render_fails(caplog):
     """A render failure must still unbind keys so later presses reach the menu.
 
+    Why: the splash reports an error, usually from a handler already dealing
+    with one, so a defect showing it is logged with its traceback and returns
+    False rather than raising a second error.
+
     How a regression manifests: bind_keys is called with the widget and never
-    with None, so every later key is swallowed by a splash that is not on screen.
+    with None, so every later key is swallowed by a splash that is not on screen;
+    or no record carries the error, because it was logged without its traceback.
     """
     manager, _ = _make_manager()
-    manager.add_widget.side_effect = RuntimeError("SPI fault")
+    error = RuntimeError("defect adding the splash")
+    manager.add_widget.side_effect = error
     binder = _KeyPressingBinder()
 
     shown = show_dismissible_splash(manager, "Start failed", bind_keys=binder)
@@ -99,3 +107,55 @@ def test_bind_keys_none_is_cleared_even_when_render_fails():
     assert len(binder.bound) == 2
     assert isinstance(binder.bound[0], SplashScreen)
     assert binder.bound[-1] is None
+    assert [r.levelname for r in records_carrying(caplog, error)] == ["ERROR"]
+
+
+def test_a_render_that_times_out_is_a_warning(caplog):
+    """A panel that does not confirm the frame in time is a warning, not a defect.
+
+    Why: the refresh future reports every panel outcome as a result, so the
+    wait timing out is the one expected failure, and its traceback would only
+    point at the wait. The splash is still removed and the keys unbound.
+
+    How a regression manifests: the timeout is logged with its traceback, or not
+    logged above debug, so the record list is not one warning; or the splash is
+    left on the panel.
+    """
+    manager, promise = _make_manager()
+    error = TimeoutError()
+    promise.result.side_effect = error
+    binder = _KeyPressingBinder()
+
+    shown = show_dismissible_splash(manager, "Start failed", bind_keys=binder)
+
+    assert shown is False
+    assert records_carrying(caplog, error) == []
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelno >= logging.WARNING and "Start failed" in r.getMessage()
+    ]
+    assert [r.levelname for r in warnings] == ["WARNING"]
+    (splash,) = manager.add_widget.call_args.args
+    manager.remove_widget.assert_called_once_with(splash)
+    assert binder.bound[-1] is None
+
+
+def test_a_defect_removing_the_splash_is_logged_and_the_wait_still_counts(caplog):
+    """A failure taking the splash down is logged with its traceback, not raised.
+
+    Why: the removal runs in a ``finally``, where raising would replace the
+    function's result, or an exception already in flight, with this one.
+
+    How a regression manifests: the call raises the removal's error instead of
+    returning True, or no record carries the error, because it was logged
+    without its traceback.
+    """
+    manager, _ = _make_manager()
+    error = RuntimeError("defect removing the splash")
+    manager.remove_widget.side_effect = error
+
+    shown = show_dismissible_splash(manager, "Start failed", bind_keys=_KeyPressingBinder())
+
+    assert shown is True
+    assert [r.levelname for r in records_carrying(caplog, error)] == ["ERROR"]

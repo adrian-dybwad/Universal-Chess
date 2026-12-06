@@ -20,6 +20,8 @@ except ImportError:
 
     log = logging.getLogger(__name__)
 
+# How long show_dismissible_splash waits for the panel to confirm the frame.
+DISMISSIBLE_RENDER_TIMEOUT_SECONDS = 5.0
 
 # Module-level knight logo and mask, set by application at startup
 _knight_logo: tuple[Image.Image, Image.Image] | None = None
@@ -430,8 +432,13 @@ def show_fullscreen_splash(
         if promise:
             promise.result(timeout=timeout)
         return True
-    except Exception as e:
-        log.debug(f"[Splash] Failed to show splash '{message}': {e}")
+    except TimeoutError:
+        log.warning("[Splash] '%s' was not drawn within %s s", message, timeout)
+        return False
+    except Exception:
+        # Boundary: callers go on to shut down, power off or restart, which must
+        # happen whether or not the splash was drawn.
+        log.exception("[Splash] Failed to show splash '%s'", message)
         return False
 
 
@@ -478,11 +485,20 @@ def show_dismissible_splash(
             bind_keys(widget)
         promise = manager.add_widget(widget)
         if promise:
-            promise.result(timeout=5.0)
+            promise.result(timeout=DISMISSIBLE_RENDER_TIMEOUT_SECONDS)
         widget.wait_for_dismiss(timeout=timeout)
         return True
-    except Exception as e:
-        log.debug(f"[Splash] Failed to show dismissible splash '{message}': {e}")
+    except TimeoutError:
+        log.warning(
+            "[Splash] Dismissible splash '%s' was not drawn within %s s",
+            message,
+            DISMISSIBLE_RENDER_TIMEOUT_SECONDS,
+        )
+        return False
+    except Exception:
+        # Boundary: the splash reports an error, usually from a handler already
+        # dealing with one, and must not raise a second.
+        log.exception("[Splash] Failed to show dismissible splash '%s'", message)
         return False
     finally:
         if bind_keys is not None:
@@ -490,5 +506,7 @@ def show_dismissible_splash(
         if widget is not None:
             try:
                 manager.remove_widget(widget)
-            except Exception as e:
-                log.debug(f"[Splash] Failed to remove dismissible splash: {e}")
+            except Exception:
+                # Teardown boundary: raising here would replace the result, or
+                # the exception already in flight.
+                log.exception("[Splash] Failed to remove dismissible splash")
