@@ -185,8 +185,11 @@ def log_event(
         if event_logger is None:
             return
         event_logger.info(json.dumps(record, ensure_ascii=False))
-    except Exception as exc:  # noqa: BLE001 - audit logging must never crash callers
-        log.warning("event_log: failed to record %s/%s (%s)", category, message, exc)
+    except Exception:
+        # Boundary: a secondary step beside the operation it records. An
+        # unwritable file is handled by _get_event_logger and the handler, so
+        # anything here is a defect at the call site (an unserializable field).
+        log.exception("event_log: failed to record a %s event", category)
 
 
 @contextmanager

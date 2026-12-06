@@ -8,6 +8,7 @@ that the root-run self-heal uses to emit its completion event.
 """
 
 import json
+import logging
 import subprocess
 import sys
 
@@ -104,6 +105,26 @@ def test_log_event_never_raises_on_unwritable_path(tmp_path):
 
     event_log.log_event("system", "should not raise", path=bad_path)  # no exception
     assert event_log.read_events(path=bad_path) == []
+
+
+def test_a_defect_recording_an_event_is_logged_with_its_traceback(tmp_path, caplog):
+    """A caller passing a message that cannot be serialized is logged as a defect.
+
+    Why: the recording caught every exception as a one-line warning, so a
+    defect at a call site read like a disk problem. The call still returns,
+    because the audit line must not fail the operation it reports on.
+
+    How a regression manifests: the call raises, or the error record is
+    missing or lacks the ``TypeError``'s traceback.
+    """
+    path = tmp_path / "events.jsonl"
+
+    event_log.log_event("system", object(), path=path)
+
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert isinstance(errors[0].exc_info[1], TypeError)
+    assert event_log.read_events(path=path) == []
 
 
 def test_timed_event_logs_duration_and_reraises(tmp_path):

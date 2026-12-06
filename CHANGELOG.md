@@ -3212,6 +3212,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     made logging setup raise. Colors now follow the stream the console
     handler writes to.
 
+- **A defect recording a Settings event-log entry was a one-line warning**:
+  recording an entry caught every exception and logged one warning with the
+  entry's category and message. An event-log file that cannot be opened or
+  written is already handled where it is opened and by its handler, so a
+  failure at that point is a defect at the caller, such as a field that
+  cannot be serialized to JSON. It is now an error with its traceback naming
+  the category, and the operation being recorded still continues.
+
 - **A failing controller sleep hook, or splash status line, was logged
   without its traceback**: the shutdown hook that sleeps the controller when
   the board service is not running logged a failure as one error line, and so
