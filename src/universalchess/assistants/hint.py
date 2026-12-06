@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import chess
 
 from universalchess.board.logging import log
+from universalchess.services.engine_registry import ENGINE_CALL_ERRORS
 
 from .base import Assistant, AssistantConfig, Suggestion
 
@@ -151,6 +152,9 @@ class HintAssistant(Assistant):
 
         The callback should return the current best move from analysis.
         Signature: callback(board: chess.Board) -> Optional[chess.Move]
+        It may raise ``ENGINE_CALL_ERRORS`` when the analysis engine fails, which
+        leaves the player without a hint; anything else it raises is a defect
+        and reaches the caller of :meth:`get_suggestion`.
 
         Args:
             callback: Function to get best move from analysis.
@@ -201,21 +205,15 @@ class HintAssistant(Assistant):
 
         # Try predefined hint first
         if self._predefined_from_sq is not None and self._predefined_to_sq is not None:
-            try:
-                # Construct move from squares
-                from_sq = self._predefined_from_sq
-                to_sq = self._predefined_to_sq
+            from_sq = self._predefined_from_sq
+            to_sq = self._predefined_to_sq
+            for move in board.legal_moves:
+                if move.from_square == from_sq and move.to_square == to_sq:
+                    self._current_hint = move
+                    log.info(f"[HintAssistant] Predefined hint: {move.uci()}")
+                    return Suggestion.hint_move(move)
 
-                # Check if it's a valid move
-                for move in board.legal_moves:
-                    if move.from_square == from_sq and move.to_square == to_sq:
-                        self._current_hint = move
-                        log.info(f"[HintAssistant] Predefined hint: {move.uci()}")
-                        return Suggestion.hint_move(move)
-
-                log.warning(f"[HintAssistant] Predefined hint not legal: {from_sq} -> {to_sq}")
-            except Exception as e:
-                log.warning(f"[HintAssistant] Error with predefined hint: {e}")
+            log.warning(f"[HintAssistant] Predefined hint not legal: {from_sq} -> {to_sq}")
 
         # Try predefined move
         if self._predefined_hint is not None:
@@ -233,8 +231,8 @@ class HintAssistant(Assistant):
                     self._current_hint = hint_move
                     log.info(f"[HintAssistant] Analysis hint: {hint_move.uci()}")
                     return Suggestion.hint_move(hint_move)
-            except Exception as e:
-                log.warning(f"[HintAssistant] Error getting analysis hint: {e}")
+            except ENGINE_CALL_ERRORS as e:
+                log.warning("[HintAssistant] Analysis hint unavailable: %s", e)
 
         log.info("[HintAssistant] No hint available")
         return None

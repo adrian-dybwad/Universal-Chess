@@ -30,7 +30,10 @@ Keep this file limited to **actionable, still-pending work**. Historical notes a
   - **Design point**: an assistant by definition never moves (`assistants/README.md`), but REVERSE Hand+Brain has the engine play the move, so that half remains a `Player`. Decide whether NORMAL's piece suggestion moves to `HandBrainAssistant` while `HandBrainPlayer` keeps REVERSE.
   - **Cleanup to fold in**:
     - `HandBrainAssistant._resolve_uci_file_path` duplicates `EnginePlayer._resolve_uci_file_path`; share one implementation.
-    - The blind `except Exception` handlers in `assistants/hand_brain.py` (analysis thread, UCI seeding) and `assistants/hint.py` (predefined hint, analysis callback) were left out of the BLE001 cleanup for this task.
+  - **Investigate this code's role before wiring it in**: the package and `AssistantManager` are kept, with their failure handling brought in line with the rest of the app (engine failures warn, defects carry a traceback or raise), but they were never run against the live game, so whether each piece fits the design above is unverified.
+    - `HandBrainAssistant` overlaps NORMAL `HandBrainPlayer` and has none of its recovery or board cues; decide whether it absorbs that behaviour or is deleted.
+    - `HintAssistant`'s analysis callback and predefined hints duplicate `DisplayManager.request_hint` and the positions-menu hint; decide whether the hint path moves onto it or it is deleted.
+    - If neither moves, delete `assistants/`, `managers/assistant.py`, the assistant branches in `controllers/local.py` and `ProtocolManager`, and `tests/test_assistants.py` and `tests/test_assistant_failures.py`.
 
 ## Future / Backlog
 

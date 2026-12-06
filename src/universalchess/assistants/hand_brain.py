@@ -21,7 +21,7 @@ import chess.engine
 
 from universalchess.board.logging import log
 from universalchess.services import engine_profiles
-from universalchess.services.engine_registry import get_engine_registry
+from universalchess.services.engine_registry import ENGINE_CALL_ERRORS, get_engine_registry
 
 from .base import Assistant, AssistantConfig, Suggestion
 
@@ -270,11 +270,12 @@ class HandBrainAssistant(Assistant):
                         suggestion = Suggestion.piece(piece_symbol, squares_with_piece)
                         self._report_suggestion(suggestion)
 
-            except Exception as e:
-                log.error(f"[HandBrain] Error analyzing: {e}")
-                import traceback
-
-                traceback.print_exc()
+            except ENGINE_CALL_ERRORS as e:
+                log.warning("[HandBrain] Analysis failed: %s", e)
+            except Exception:
+                # Thread boundary: the app installs no threading.excepthook, so an
+                # uncaught defect here would reach stderr and never the log.
+                log.exception("[HandBrain] Analysis failed")
             finally:
                 self._thinking = False
 
@@ -377,16 +378,22 @@ class HandBrainAssistant(Assistant):
         if prod_path.exists():
             return str(prod_path)
 
-        try:
-            from universalchess.services import uci_schema
+        from universalchess.services import uci_schema
 
+        try:
             seeded = uci_schema.seed_config(engine_name)
-            if os.path.exists(seeded):
-                return seeded
-        except Exception as e:
-            # Best-effort: a probe failure must not block the game; the engine
-            # then runs at its defaults rather than a selected section.
-            log.debug(f"[HandBrain] Could not seed UCI config for {engine_name}: {e}")
+        except (uci_schema.EngineProbeError, OSError) as e:
+            # A probe or write failure must not block the game, but the engine
+            # then plays at its defaults instead of the selected strength.
+            log.warning(
+                "[HandBrain] Could not generate strength settings for %s; "
+                "it plays at its defaults: %s",
+                engine_name,
+                e,
+            )
+            return None
+        if os.path.exists(seeded):
+            return seeded
 
         log.debug(f"[HandBrain] No UCI config resolved for {engine_name}")
         return None
