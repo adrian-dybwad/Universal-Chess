@@ -16,6 +16,7 @@ from universalchess.emulators import millennium as millennium_module
 from universalchess.emulators.millennium import Millennium
 from universalchess.managers.events import EVENT_PLACE_PIECE
 from universalchess.tests.log_records import records_carrying
+from universalchess.tests.millennium_wire import reply, send
 
 AFTER_E4_FEN = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 LED_INTENSITY = 5
@@ -73,29 +74,6 @@ def emulator(manager):
     return built
 
 
-def _wire_bytes(text):
-    """``text`` framed as the app sends it: XOR checksum, odd parity on every byte."""
-    checksum = 0
-    for char in text:
-        checksum ^= ord(char)
-    framed = []
-    for char in text + f"{checksum:02X}":
-        value = ord(char)
-        framed.append(value if value.bit_count() % 2 else value | 0x80)
-    return framed
-
-
-def _send(emulator, text):
-    """Deliver one Millennium command byte by byte, as a transport does.
-
-    Returns whether the command was handled. The parser checks for a checksum
-    at every byte, so the command must complete only on its last byte.
-    """
-    handled = [emulator.parse_byte(byte) for byte in _wire_bytes(text)]
-    assert not any(handled[:-1]), "the command was framed before its last byte"
-    return handled[-1]
-
-
 def _lights(emulator, squares):
     """An L command lighting all four corners of each of ``squares``."""
     codes = [0] * LED_COUNT
@@ -106,9 +84,8 @@ def _lights(emulator, squares):
 
 
 def _acknowledgement(command):
-    """The emulator's one-letter reply to ``command``: no parity, its code as checksum."""
-    reply = command.lower()
-    return bytearray(f"{reply}{ord(reply):02X}".encode("ascii"))
+    """The emulator's one-letter reply to ``command``."""
+    return reply(command.lower())
 
 
 LED_COMMANDS = [
@@ -131,7 +108,7 @@ def test_a_port_failure_lighting_the_app_leds_is_a_warning(emulator, board_stub,
     error = OSError(5, "Input/output error")
     board_stub.error = error
 
-    assert _send(emulator, text) is True
+    assert send(emulator, text) is True
 
     assert emulator.sent == [_acknowledgement(text[0])]
     warnings = [r for r in caplog.records if r.levelname == "WARNING"]
@@ -152,7 +129,7 @@ def test_a_defect_lighting_the_app_leds_is_raised(emulator, board_stub, command)
     board_stub.error = EmulatorDefectError("defect lighting the LEDs")
 
     with pytest.raises(EmulatorDefectError):
-        _send(emulator, text)
+        send(emulator, text)
     assert emulator.sent == []
 
 
@@ -166,7 +143,7 @@ def test_a_manager_that_cannot_give_its_position_raises_and_nothing_is_sent(emul
     manager.get_fen.side_effect = EmulatorDefectError("defect reading the game's FEN")
 
     with pytest.raises(EmulatorDefectError):
-        _send(emulator, "S")
+        send(emulator, "S")
     assert emulator.sent == []
 
 

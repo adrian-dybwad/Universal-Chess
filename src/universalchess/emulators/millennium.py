@@ -45,6 +45,8 @@ from universalchess.utils.led import (
 )
 
 _EMULATOR = "Millennium"
+# ASCII hex digits that encode one byte (an E²ROM address or value) on the wire.
+_HEX_DIGITS_PER_BYTE = 2
 
 # LED commands -> Patterns seen from Android chess with an original millennium:
 # AA = slow flash - used to indicate the start of a game on two bottom corner LEDS.
@@ -254,6 +256,8 @@ class Millennium:
         self.packet_parser = PacketParser()
         self.sendMessage = sendMessage_callback
         self.manager = manager
+        # E²ROM address -> the value the last W to it acknowledged; read back by R.
+        self._eeprom: dict[int, int] = {}
         self._app_leds = AppLedPainter(
             lambda: manager_guides_board(self.manager),
             lambda: manager_guidance_count(self.manager),
@@ -973,18 +977,27 @@ class Millennium:
         )
         log.info(f"[Millennium] W packet: command={command}")
 
+        self._eeprom[address] = value
         self.encode_millennium_command(command)
 
     def handle_r(self, payload):
         """Handle packet type 'R' - E²ROM config read.
 
-        R / r – E²ROM config
+        R / r – E²ROM config. The reply is ``r`` + the address + the value the
+        last ``W`` to that address acknowledged, or ``00`` when there was none.
+        A read without a valid address is dropped, as a malformed ``W`` is.
 
         Args:
-            payload: List of ASCII character values in the payload
+            payload: ASCII character values; the first two are the hex address.
 
         """
-        self.encode_millennium_command("r")
+        digits = payload[:_HEX_DIGITS_PER_BYTE]
+        address = self._extract_hex_byte(*digits) if len(digits) == _HEX_DIGITS_PER_BYTE else None
+        if address is None:
+            log.warning("[Millennium] R packet: no valid hex address in payload=%s", payload)
+            return False
+        value = self._eeprom.get(address, 0x00)
+        self.encode_millennium_command(f"r{address:02X}{value:02X}")
         return False
 
     def handle_i(self, _payload):

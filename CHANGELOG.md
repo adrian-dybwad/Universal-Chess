@@ -4063,6 +4063,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     It is logged with its traceback and nothing is sent; a board that cannot be
     read still reports the game's position, as before.
 
+- **A Millennium app reading the board's E²ROM got a reply with no address or
+  value**: `R` carries the address to read, and a ChessLink board answers `r`
+  followed by that address and its stored value. The emulator dropped the
+  address and answered a bare `r`, and it kept none of the app's `W` writes to
+  read back. It now remembers the value each `W` acknowledged and answers
+  `r` + address + that value, or `00` for an address never written. A read
+  without a valid hex address is dropped, as a malformed write already was.
+
 - **The Pegasus emulator hid its defects behind a failed serial port**: it
   caught every exception lighting the app's LEDs and logged it at info, and
   caught every exception parsing the app's bytes, logging an error with the
