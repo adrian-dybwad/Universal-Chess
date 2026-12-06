@@ -283,7 +283,7 @@ class HandBrainAssistant(Assistant):
 
         return None  # Suggestion delivered via callback
 
-    def on_player_move(self, move: chess.Move, board: chess.Board) -> None:
+    def on_player_move(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that the player made a move.
 
         Clears the current suggestion since the move is complete.
@@ -291,7 +291,7 @@ class HandBrainAssistant(Assistant):
         log.debug(f"[HandBrain] Player moved: {move.uci()}")
         self._clear_current_suggestion()
 
-    def on_opponent_move(self, move: chess.Move, board: chess.Board) -> None:
+    def on_opponent_move(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that the opponent made a move.
 
         Triggers analysis for the player's response.
@@ -304,7 +304,7 @@ class HandBrainAssistant(Assistant):
         log.info("[HandBrain] New game")
         self._clear_current_suggestion()
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred."""
         log.debug("[HandBrain] Takeback - clearing suggestion")
         self._clear_current_suggestion()

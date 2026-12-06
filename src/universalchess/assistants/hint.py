@@ -181,7 +181,7 @@ class HintAssistant(Assistant):
         self._active = False
         self._current_hint = None
 
-    def get_suggestion(self, board: chess.Board, for_color: chess.Color) -> Suggestion | None:
+    def get_suggestion(self, board: chess.Board, _for_color: chess.Color) -> Suggestion | None:
         """Get a hint for the current position.
 
         Priority:
@@ -190,8 +190,7 @@ class HintAssistant(Assistant):
 
         Args:
             board: Current chess position.
-            for_color: Which color to provide hints for (used for context,
-                      hints are provided for the side to move).
+            _for_color: Unused; hints are always for the side to move.
 
         Returns:
             Suggestion with the hint move, or None if no hint available.
@@ -237,7 +236,7 @@ class HintAssistant(Assistant):
         log.info("[HintAssistant] No hint available")
         return None
 
-    def on_player_move(self, move: chess.Move, board: chess.Board) -> None:
+    def on_player_move(self, _move: chess.Move, _board: chess.Board) -> None:
         """Notification that the player made a move.
 
         Clears the current hint.
@@ -254,7 +253,7 @@ class HintAssistant(Assistant):
         self.clear_predefined_hint()
         self._pending_hint = None
 
-    def on_takeback(self, board: chess.Board) -> None:
+    def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred."""
         self._current_hint = None
 
