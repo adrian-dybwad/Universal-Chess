@@ -3,18 +3,20 @@
 Background / why these tests exist
 ----------------------------------
 execute_complete_move has three exits: the normal success path (which calls
-move_state.reset()), a game-over guard, and a push-failure guard. Originally
+move_state.reset()), a game-over guard, and an illegal-move guard. Originally
 only the success path reset move_state, so the two guard exits could leave stale
 in-progress lift tracking (source_square, legal_destination_squares, capture
 events). The next physical event reads that stale state and can mis-attribute a
 place to the wrong source.
 
-push_move raises only on an illegal move, and both live callers prove legality
-on the same board immediately before pushing, so these guards are defensive and
-not reachable in normal operation. These tests pin the defensive contract so the
-branch cannot silently become a real bug: every rejected attempt must (a) reset
+The illegal-move guard checks legality before the push. A pending move from a
+player can be stale by the time it executes; on_player_move proves legality
+itself. These tests pin the contract: every rejected attempt must (a) reset
 move_state and (b) recover via correction mode + guidance, mirroring the
-illegal-move handling in on_player_move.
+illegal-move handling in on_player_move. A failure inside the push of a legal
+move (an observer of the position change) is a defect and raises: the board has
+already taken the move, so treating it as a rejection would correct the pieces
+against a position the game has left.
 
 The game-over guard reads the authoritative ChessGameState.is_game_over (board
 terminal OR external result such as a time forfeit / resignation / draw
@@ -23,7 +25,10 @@ playable (legal moves still exist), so a board-only check would let moves and
 engine replies continue after the flag fell -- the exact bug these tests guard.
 """
 
+import logging
+
 import chess
+import pytest
 
 from universalchess.managers.game.player_moves import (
     PlayerMoveContext,
@@ -63,19 +68,29 @@ class _RecordingMoveState:
         self.reset_count += 1
 
 
-class _RaisingGameState:
-    """game_state (game not over) whose push_move always raises.
-
-    Used to force the push-failure guard: is_game_over is False so the game-over
-    guard is passed and the push is attempted.
-    """
+class _InProgressGameState:
+    """game_state for a game in progress, recording every push."""
 
     is_game_over = False
     result = None
     termination = None
 
+    def __init__(self):
+        self.pushed = []
+
     def push_move(self, move):
-        raise ValueError(f"forced push failure for {move.uci()}")
+        self.pushed.append(move)
+
+
+class _FailingPushGameState(_InProgressGameState):
+    """game_state whose push_move raises ``error``, as a failing observer would."""
+
+    def __init__(self, error: BaseException):
+        super().__init__()
+        self._error = error
+
+    def push_move(self, _move):
+        raise self._error
 
 
 class _EndedGameState:
@@ -141,28 +156,31 @@ def _fresh_recorder():
     }
 
 
-def test_push_failure_resets_move_state_and_enters_correction():
-    """A push failure must clean up and recover, not just beep-and-return.
+def test_illegal_move_is_rejected_before_the_push_and_enters_correction(caplog):
+    """An illegal move must clean up and recover, not just beep-and-return.
 
-    Why: the failure leaves a piece on a square the logical board never accepted
+    Why: the move leaves a piece on a square the logical board never accepted
     and leaves in-progress lift tracking populated. Without reset() the next
     physical event mis-reads source_square; without correction mode the player
-    gets no guidance to restore the board.
+    gets no guidance to restore the board. A stale move is an expected outcome,
+    so it is one warning naming the move, without a traceback.
 
-    How the regression manifests: if the failure branch reverts to beep+return,
-    reset_count stays 0 and correction_entered stays empty, so the next move
-    starts from corrupted move_state with no recovery prompt.
+    How the regression manifests: if the guard reverts to beep+return,
+    reset_count stays 0 and correction_entered stays empty; if legality is left
+    to push_move, the move reaches it (pushed is non-empty); a record at ERROR,
+    or with a traceback, reports a rejection as a fault.
     """
-    game_state = _RaisingGameState()
+    game_state = _InProgressGameState()
     fake_board = _FakeBoard()
     move_state = _RecordingMoveState()
     recorder = _fresh_recorder()
-    # Legal starting position so the game-over guard is passed and the push guard
-    # is the exit under test.
+    # From the opening, the e2 pawn cannot reach e5, so the game-over guard is
+    # passed and the illegal-move guard is the exit under test.
     ctx = _context(chess.Board(), game_state, fake_board, move_state, recorder)
 
-    execute_complete_move(ctx, chess.Move.from_uci("e2e4"))
+    execute_complete_move(ctx, chess.Move.from_uci("e2e5"))
 
+    assert game_state.pushed == []
     assert move_state.reset_count == 1
     assert recorder["correction_entered"] == [True]
     assert recorder["guidance"] == [([0] * 64, [0] * 64)]
@@ -170,6 +188,33 @@ def test_push_failure_resets_move_state_and_enters_correction():
     # The attempt was rejected: no turn switch, no post-move tasks enqueued.
     assert recorder["turn_switched"] == []
     assert recorder["post_move"] == []
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in warnings] == [logging.WARNING]
+    assert warnings[0].exc_info is None
+    assert "e2e5" in warnings[0].getMessage()
+
+
+def test_a_failure_inside_the_push_of_a_legal_move_raises():
+    """An error raised by push_move for a legal move reaches the caller untouched.
+
+    Why: push_move notifies observers after the board has taken the move, so an
+    error there is a defect, not a rejection. Handling it as a rejection logged
+    one line without a traceback and ran correction mode against the position
+    the game had left. How the regression manifests: the error is swallowed and
+    correction mode is entered.
+    """
+    defect = ValueError("observer defect")
+    game_state = _FailingPushGameState(defect)
+    move_state = _RecordingMoveState()
+    recorder = _fresh_recorder()
+    ctx = _context(chess.Board(), game_state, _FakeBoard(), move_state, recorder)
+
+    with pytest.raises(ValueError, match="observer defect") as raised:
+        execute_complete_move(ctx, chess.Move.from_uci("e2e4"))
+
+    assert raised.value is defect
+    assert recorder["correction_entered"] == []
+    assert move_state.reset_count == 0
 
 
 def test_game_over_guard_resets_move_state_and_enters_correction():

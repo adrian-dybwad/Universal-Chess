@@ -3937,6 +3937,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect while setting the clock from a remote snapshot, reading the time
     control, lighting a pending move, or resetting to the start position was
     caught and logged at debug or as one line. It now raises to the caller.
+  - Executing a player's move caught any `ValueError` or `AssertionError`
+    from applying it as an illegal move. Applying a move also notifies the
+    position's observers after the board has taken it, so a defect in one of
+    them was logged as an error with no traceback and the board was sent into
+    correction mode against a position the game had already left. Legality
+    is now checked before the move is applied: an illegal move is a warning
+    naming it, followed by correction mode as before, and any failure while
+    applying a legal move raises with its traceback.
 
 - **A database that failed to load at start was logged without its cause,
   and every start warned about SciPy**: the game manager loads the database

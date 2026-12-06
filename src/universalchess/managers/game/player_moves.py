@@ -169,14 +169,14 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
     # push so the rook physically following the king is recognised as completion.
     rook_follow = _castling_rook_move(ctx.chess_board, move)
 
-    try:
-        ctx.game_state.push_move(move)
-    except (ValueError, AssertionError) as e:
-        log.error(
-            f"[GameManager._execute_complete_move] Chess engine push failed: {move_uci}. Error: {e}"
-        )
+    # Checked here, not by catching push_move's ValueError: push_move notifies
+    # observers after the board has taken the move, so an error from one of them
+    # is a defect that must raise, not a rejection to correct the pieces against.
+    if move not in ctx.chess_board.legal_moves:
+        log.warning("[GameManager._execute_complete_move] Rejected illegal move %s", move_uci)
         _abort_move_attempt(ctx)
         return
+    ctx.game_state.push_move(move)
 
     ctx.led.off()
     # Move/place confirmation beep: fires with the place-confirmation flash on the
