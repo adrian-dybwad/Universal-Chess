@@ -18,7 +18,10 @@ import logging
 import ssl
 import threading
 from collections.abc import Iterable
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from universalchess.utils.holders import Cell
 
 from .hosts import covered_https_url
 from .manager import CertManager
@@ -34,10 +37,17 @@ HANDSHAKE_TIMEOUT_SECONDS = 10
 # How long an idle kept-alive connection holds its thread before it is closed.
 IDLE_CONNECTION_TIMEOUT_SECONDS = 30
 
+
+@dataclass(frozen=True)
+class _RunningProbe:
+    """The listener and the thread serving it, present only while it runs."""
+
+    server: ThreadingHTTPServer
+    thread: threading.Thread
+
+
 _lock = threading.Lock()
-_server: ThreadingHTTPServer | None = None
-_thread: threading.Thread | None = None
-_listening = False
+_running: Cell[_RunningProbe | None] = Cell(None)
 
 
 def probe_allowed_origins(
@@ -94,7 +104,8 @@ def probe_url_for(
 
 
 def is_probe_listening() -> bool:
-    return _listening
+    """Return whether the probe listener is running."""
+    return _running.get() is not None
 
 
 class _PerConnectionTlsServer(ThreadingHTTPServer):
@@ -133,9 +144,8 @@ def start_legacy_probe_server(
 
     Returns True when the listener is running after this call.
     """
-    global _server, _thread, _listening
     with _lock:
-        if _listening:
+        if _running.get() is not None:
             return True
         paths = manager.legacy_probe_paths()
         if paths is None:
@@ -175,23 +185,18 @@ def start_legacy_probe_server(
             daemon=True,
         )
         thread.start()
-        _server = httpd
-        _thread = thread
-        _listening = True
+        _running.set(_RunningProbe(server=httpd, thread=thread))
         logger.info("TLS: legacy CA probe listening on %s:%s", bind_host, port)
         return True
 
 
 def stop_legacy_probe_server() -> None:
     """Stop the probe listener if it is running."""
-    global _server, _thread, _listening
     with _lock:
-        if _server is None:
+        running = _running.get()
+        if running is None:
             return
-        _server.shutdown()
-        _server.server_close()
-        if _thread is not None:
-            _thread.join(timeout=5)
-        _server = None
-        _thread = None
-        _listening = False
+        running.server.shutdown()
+        running.server.server_close()
+        running.thread.join(timeout=5)
+        _running.set(None)
