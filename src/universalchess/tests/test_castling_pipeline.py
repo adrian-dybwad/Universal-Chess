@@ -169,7 +169,7 @@ class _Game:
             handle_piece_event_without_player_fn=lambda *_a, **_k: None,
             on_piece_event_fn=lambda et, sq, b: self.player.on_piece_event(et, sq, b),
             on_player_move_fn=self._on_player_move,
-            handle_king_lift_resign_fn=lambda _field, _color: None,
+            handle_king_lift_resign_fn=lambda _field: None,
             execute_pending_move_fn=lambda _m: None,
             check_takeback_fn=lambda: False,
             get_kings_in_center_menu_active_fn=lambda: False,

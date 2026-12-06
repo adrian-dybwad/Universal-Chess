@@ -405,7 +405,7 @@ class InterruptRefreshTests(unittest.TestCase):
         sched, epd = _make_scheduler(three_color=False)
         self._queue_newer_item(sched)
         future = Future()
-        sched._execute_full_refresh_single(True, future, _bw_image())
+        sched._execute_full_refresh_single(future, _bw_image())
         self.assertEqual(future.result(), "interrupted")
         self.assertTrue(sched._force_reinit)
 
@@ -435,7 +435,7 @@ class InterruptRefreshTests(unittest.TestCase):
         sched, epd = _make_scheduler(three_color=False)
         self._queue_newer_item(sched)
         future = Future()
-        sched._execute_full_refresh_single(True, future, _bw_image())
+        sched._execute_full_refresh_single(future, _bw_image())
         self.assertEqual(future.result(), "interrupted")
         sched._queue.get_nowait()  # drain
         epd.calls.clear()

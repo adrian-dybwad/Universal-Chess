@@ -251,7 +251,6 @@ def gm(monkeypatch):
 def _post_move(manager, move_uci="e2e4", is_first_move=False):
     """Enqueue post-move tasks for a move, as execute_complete_move does."""
     manager._enqueue_post_move_tasks(
-        target_square=chess.E4,
         move_uci=move_uci,
         fen_before_move=chess.STARTING_FEN,
         fen_after_move=FEN_AFTER_E4,

@@ -114,11 +114,11 @@ class FieldEventContext:
     event_callback: Callable | None
     enter_correction_mode_fn: Callable[[], None]
     provide_correction_guidance_fn: Callable[[object, object], None]
-    handle_field_event_in_correction_mode_fn: Callable[[int, int, float], None]
+    handle_field_event_in_correction_mode_fn: Callable[[int], None]
     handle_piece_event_without_player_fn: Callable[[int], None]
     on_piece_event_fn: Callable[[str, int, chess.Board], None]
     on_player_move_fn: Callable[[chess.Move], bool]
-    handle_king_lift_resign_fn: Callable[[int, object], None]
+    handle_king_lift_resign_fn: Callable[[int], None]
     execute_pending_move_fn: Callable[[chess.Move], None]
     check_takeback_fn: Callable[[], bool]
 
@@ -305,7 +305,7 @@ def process_field_event(
     # ===========================================================================
     if is_lift:
         # Check if a king was lifted - triggers resign timer
-        ctx.handle_king_lift_resign_fn(field, piece_color)
+        ctx.handle_king_lift_resign_fn(field)
     # Cancel king-lift resign timer on any piece placement
     elif ctx.move_state.king_lift_timer is not None:
         ctx.move_state._cancel_king_lift_timer()
@@ -357,7 +357,7 @@ def process_field_event(
             if ctx.correction_mode.is_active:
                 # The opponent's reply arrived before the rook moved and found
                 # it out of place; the placed rook may be all correction awaits.
-                ctx.handle_field_event_in_correction_mode_fn(piece_event, field, time_in_seconds)
+                ctx.handle_field_event_in_correction_mode_fn(piece_event)
                 return
             ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
             ctx.led.off()
@@ -610,7 +610,7 @@ def process_field_event(
                     ctx.move_state.source_square = INVALID_SQUARE
                 return
 
-        ctx.handle_field_event_in_correction_mode_fn(piece_event, field, time_in_seconds)
+        ctx.handle_field_event_in_correction_mode_fn(piece_event)
         return
 
     # If no PlayerManager, handle piece events directly

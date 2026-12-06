@@ -158,7 +158,6 @@ def test_post_move_validation_skipped_while_remote_session_on(gm, monkeypatch):
     monkeypatch.setattr(gm._task_worker, "submit", lambda fn: fn())
 
     task_kwargs = dict(
-        target_square=chess.E4,
         move_uci="e2e4",
         fen_before_move=chess.STARTING_FEN,
         fen_after_move=chess.STARTING_FEN,

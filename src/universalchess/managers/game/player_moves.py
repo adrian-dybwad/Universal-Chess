@@ -210,7 +210,6 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
         ctx.switch_turn_with_event_fn()
 
     ctx.enqueue_post_move_tasks_fn(
-        target_square=target_square,
         move_uci=move_uci,
         fen_before_move=fen_before_move,
         fen_after_move=fen_after_move,

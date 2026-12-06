@@ -320,7 +320,7 @@ def test_cold_start_partial_clears_to_establish_baseline():
     sched._in_partial_mode = False
     future = Future()
 
-    sched._execute_partial_refresh_single(False, future, image=MagicMock())
+    sched._execute_partial_refresh_single(future, image=MagicMock())
 
     epd.init.assert_called()
     epd.Clear.assert_called_once()
@@ -345,7 +345,7 @@ def test_partial_refresh_wakes_from_deep_sleep_without_clear():
     sched._in_partial_mode = False
     future = Future()
 
-    sched._execute_partial_refresh_single(False, future, image=MagicMock())
+    sched._execute_partial_refresh_single(future, image=MagicMock())
 
     epd.init.assert_called()
     epd.Clear.assert_not_called()
@@ -366,7 +366,7 @@ def test_full_refresh_wakes_from_deep_sleep():
     sched._in_partial_mode = False
     future = Future()
 
-    sched._execute_full_refresh_single(True, future, image=MagicMock())
+    sched._execute_full_refresh_single(future, image=MagicMock())
 
     epd.init.assert_called()
     epd.display.assert_called_once()
@@ -387,7 +387,7 @@ def test_normal_partial_does_not_reinit_when_already_partial():
     sched._in_partial_mode = True
     future = Future()
 
-    sched._execute_partial_refresh_single(False, future, image=MagicMock())
+    sched._execute_partial_refresh_single(future, image=MagicMock())
 
     epd.init.assert_not_called()
     epd.Clear.assert_not_called()
@@ -408,7 +408,7 @@ def test_refresh_marks_activity_for_idle_tracking():
     sched._in_partial_mode = True
     future = Future()
 
-    sched._execute_partial_refresh_single(False, future, image=MagicMock())
+    sched._execute_partial_refresh_single(future, image=MagicMock())
 
     assert isinstance(sched._last_activity, float)
 

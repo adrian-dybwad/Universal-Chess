@@ -876,9 +876,7 @@ class GameManager:
             on_kings_in_center_detected=_on_kings_in_center_detected,
         )
 
-    def _handle_field_event_in_correction_mode(
-        self, piece_event: int, field: int, time_in_seconds: float
-    ):
+    def _handle_field_event_in_correction_mode(self, piece_event: int):
         """Handle field events during correction mode.
 
         Validates physical board against logical board (self.chess_board).
@@ -900,7 +898,7 @@ class GameManager:
             allow_matching_continue=self._matching_start_is_remote_catch_up(),
         )
 
-    def _handle_king_lift_resign(self, field: int, piece_color):
+    def _handle_king_lift_resign(self, field: int):
         """Handle king-lift resign detection.
 
         If a player's king is lifted, starts a 3-second timer. If the king is held
@@ -910,7 +908,6 @@ class GameManager:
 
         Args:
             field: The square where a piece was lifted.
-            piece_color: The color of the piece (True=White, False=Black, None=empty).
 
         """
         piece_at_field = self.chess_board.piece_at(field)
@@ -947,7 +944,6 @@ class GameManager:
 
     def _enqueue_post_move_tasks(
         self,
-        target_square: int,
         move_uci: str,
         fen_before_move: str,
         fen_after_move: str,

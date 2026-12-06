@@ -496,8 +496,6 @@ class IconButtonWidget(Widget):
                 content_top,
                 content_width,
                 icon_label_height,
-                lines,
-                line_height,
                 text_color,
             )
         else:
@@ -506,11 +504,8 @@ class IconButtonWidget(Widget):
                 sprite,
                 draw,
                 inside_left,
-                inside_top,
                 content_top,
                 icon_label_height,
-                lines,
-                line_height,
                 text_color,
             )
 
@@ -595,8 +590,6 @@ class IconButtonWidget(Widget):
         content_top: int,
         content_width: int,
         content_height: int,
-        lines: list,
-        line_height: int,
         text_color: int,
     ):
         """Render button with icon on top, text below (both centered).
@@ -640,11 +633,8 @@ class IconButtonWidget(Widget):
         sprite: Image.Image,
         draw: ImageDraw.Draw,
         inside_left: int,
-        inside_top: int,
         content_top: int,
         content_height: int,
-        lines: list,
-        line_height: int,
         text_color: int,
     ):
         """Render button with icon on left, text on right.
@@ -656,11 +646,8 @@ class IconButtonWidget(Widget):
             sprite: Sprite image to draw onto
             draw: ImageDraw object
             inside_left: Left edge inside border
-            inside_top: Top edge inside border
             content_top: Top of content area (with padding)
             content_height: Height of content area
-            lines: Text lines to render
-            line_height: Height of each text line
             text_color: Color for text (0 or 255)
 
         """
@@ -889,9 +876,9 @@ class IconButtonWidget(Widget):
         elif icon_name == "resign":
             self._draw_resign_icon(draw, x, y, size, line_color)
         elif icon_name == "resign_white":
-            self._draw_resign_flag_icon(draw, x, y, size, line_color, selected, is_white_flag=True)
+            self._draw_resign_flag_icon(draw, x, y, size, line_color, is_white_flag=True)
         elif icon_name == "resign_black":
-            self._draw_resign_flag_icon(draw, x, y, size, line_color, selected, is_white_flag=False)
+            self._draw_resign_flag_icon(draw, x, y, size, line_color, is_white_flag=False)
         elif icon_name == "draw":
             self._draw_draw_icon(draw, x, y, size, line_color)
         elif icon_name == "cancel":
@@ -1386,7 +1373,6 @@ class IconButtonWidget(Widget):
         y: int,
         size: int,
         line_color: int,
-        selected: bool,
         is_white_flag: bool,
     ):
         """Draw a colored flag (resign) icon for white/black resignation.
@@ -1397,7 +1383,6 @@ class IconButtonWidget(Widget):
             y: Y position (center of icon)
             size: Icon size in pixels
             line_color: Color for the pole (based on selected state)
-            selected: Whether this icon is in a selected button
             is_white_flag: If True, draw white flag with black border;
                           if False, draw black flag with white border
 

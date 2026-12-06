@@ -409,7 +409,7 @@ class Scheduler:
             if getattr(self._epd, "three_color", False):
                 self._process_three_color(True, future, image, red_image)
             else:
-                self._execute_full_refresh_single(True, future, image)
+                self._execute_full_refresh_single(future, image)
             return
 
         # Three-color mode: COALESCE the batch to its final composite frame. Each
@@ -474,9 +474,9 @@ class Scheduler:
             self._pending_full_after_interrupt = False
             full_refresh = full or periodic_full or force_full
             if full_refresh:
-                self._execute_full_refresh_single(full or force_full, future, image)
+                self._execute_full_refresh_single(future, image)
             else:
-                self._execute_partial_refresh_single(full, future, image)
+                self._execute_partial_refresh_single(future, image)
 
     def _no_red_buffer(self) -> list:
         """All-no-red buffer in getbuffer_red mask space (every byte 0xFF)."""
@@ -575,7 +575,7 @@ class Scheduler:
                 self._last_red_buffer = None
                 return
         else:
-            self._execute_partial_refresh_single(False, future, image)
+            self._execute_partial_refresh_single(future, image)
 
         self._last_red_buffer = red_buf
 
@@ -646,9 +646,7 @@ class Scheduler:
         _resolve(future, "color")
         return True
 
-    def _execute_full_refresh_single(
-        self, full: bool, future: Future, image: Image.Image | None
-    ) -> None:
+    def _execute_full_refresh_single(self, future: Future, image: Image.Image | None) -> None:
         """Execute a full screen refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():
@@ -708,9 +706,7 @@ class Scheduler:
 
         _resolve(future, "full")
 
-    def _execute_partial_refresh_single(
-        self, full: bool, future: Future, image: Image.Image | None
-    ) -> None:
+    def _execute_partial_refresh_single(self, future: Future, image: Image.Image | None) -> None:
         """Execute partial refresh for a single request."""
         # Check if shutdown was requested before using hardware
         if self._stop_event.is_set():

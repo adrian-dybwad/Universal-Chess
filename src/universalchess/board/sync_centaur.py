@@ -441,7 +441,7 @@ class SyncCentaur:
             init_thread = threading.Thread(target=self.run_background, daemon=True)
             init_thread.start()
 
-    def run_background(self, start_key_polling=False):
+    def run_background(self):
         """Initialize in background thread"""
         self._closed = False
         self.listener_running = True
@@ -891,7 +891,7 @@ class SyncCentaur:
                 self._discard_stale_keys = False
             return
 
-        self._draw_key_event_from_payload(payload, idx, code_val, is_down)
+        self._draw_key_event_from_payload(code_val, is_down)
 
         # Discard ALL stale key events (both key-down and key-up) until flag is cleared
         if self._discard_stale_keys:
@@ -1123,8 +1123,6 @@ class SyncCentaur:
         command_name: str,
         data: bytes | None = None,
         timeout=2.0,
-        callback=None,
-        raw_len: int | None = None,
         retries=0,
         retry_delay=0.1,
     ):
@@ -1134,8 +1132,6 @@ class SyncCentaur:
             command_name: command name to send
             data: optional payload bytes
             timeout: seconds to wait for response
-            callback: Ignored (async_centaur API compatibility)
-            raw_len: Ignored (async_centaur API compatibility)
             retries: number of retry attempts on timeout (default 0 = no retries)
             retry_delay: delay in seconds between retries (default 0.1)
 
@@ -1780,9 +1776,7 @@ class SyncCentaur:
                 break
         return (None, None, None)
 
-    def _draw_key_event_from_payload(
-        self, payload: bytes, code_index: int, code_val: int, is_down: bool
-    ):
+    def _draw_key_event_from_payload(self, code_val: int, is_down: bool):
         """Print a single-line key event indicator"""
         base_name = DGT_BUTTON_CODES.get(code_val, f"0x{code_val:02x}")
         prefix = f"[P{self.packet_count:03d}] "

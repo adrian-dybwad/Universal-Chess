@@ -393,10 +393,6 @@ def inject_key(key_name: str, long_press: bool = False):
     controller.inject_key(name, long_press=long_press)
 
 
-def run_background(start_key_polling=False):
-    controller.run_background(start_key_polling=start_key_polling)
-
-
 #
 # Board control - functions related to making the board do something
 #

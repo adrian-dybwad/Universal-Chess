@@ -794,15 +794,6 @@ class Manager:
             red = red.rotate(-rotation, expand=False)
         return self._present(frame, red)
 
-    def cleanup(self, for_shutdown: bool = False) -> None:
-        """Clean up display resources.
-
-        Args:
-            for_shutdown: If True, also puts display to sleep.
-
-        """
-        self.shutdown()
-
     def shutdown(self) -> None:
         """Shutdown the display."""
         if self._shutting_down:
