@@ -907,7 +907,6 @@ class Millennium:
             log.info(
                 f"[Millennium] W packet: address is 2, Automatic status report mode, NOT setting value to {value}"
             )
-            value = 2
         elif address == 3:
             # Address 0x03 – Automatic status report period
             # The spec reads: "Address 03 = Automatic status report time. This is the time between automatic status reports if enabled, in units of 4.096mS."
@@ -931,7 +930,6 @@ class Millennium:
             log.info(
                 f"[Millennium] W packet: address is 3, Automatic status report period, NOT setting value to {value}"
             )
-            value = 3
         elif address == 4:
             # Address 0x04 – LED brightness
 

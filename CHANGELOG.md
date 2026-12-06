@@ -4097,6 +4097,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `r` + address + that value, or `00` for an address never written. A read
   without a valid hex address is dropped, as a malformed write already was.
 
+- **A Millennium app's report-mode and report-period writes were acknowledged
+  with a different value**: a ChessLink board echoes a `W` with the address and
+  value it was sent, but the emulator replaced the value with `02` for address
+  `02` (automatic report mode) and `03` for address `03` (report period) before
+  echoing it. Both now echo, and read back, the value written. The emulator
+  still applies neither setting to the board.
+
 - **The Pegasus emulator hid its defects behind a failed serial port**: it
   caught every exception lighting the app's LEDs and logged it at info, and
   caught every exception parsing the app's bytes, logging an error with the

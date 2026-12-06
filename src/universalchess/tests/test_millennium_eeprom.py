@@ -3,9 +3,8 @@
 ``W`` + address + value (two hex digits each) writes a configuration byte and is
 echoed back as ``w`` + address + value. ``R`` + address reads one back as
 ``r`` + address + value. The emulator applies none of the settings to the board,
-but it must answer a read with the address asked for and the value its echo of
-the last write there reported. The tests write to addresses 01 and 04, whose
-echo carries the written value unchanged.
+but it must echo each write as sent and answer a read with the address asked
+for and the last value written there.
 """
 
 import pytest
@@ -68,6 +67,24 @@ def test_a_write_is_still_echoed_with_its_address_and_value(emulator):
     send(emulator, "W0114")
 
     assert emulator.sent == [reply("w0114")]
+
+
+@pytest.mark.parametrize(
+    ("address", "value"),
+    [pytest.param("02", "03", id="report-mode"), pytest.param("03", "3C", id="report-period")],
+)
+def test_a_report_setting_is_echoed_and_read_back_as_written(emulator, address, value):
+    """The report mode and period echo and read back the value the app wrote.
+
+    Why: the write handler replaced the value with 2 for address 02 and 3 for
+    address 03 before echoing it, so the app's acknowledgement named a setting
+    it never asked for. On regression the echo and the read carry 02 or 03 in
+    place of the value written.
+    """
+    send(emulator, "W" + address + value)
+    send(emulator, "R" + address)
+
+    assert emulator.sent == [reply("w" + address + value), reply("r" + address + value)]
 
 
 @pytest.mark.parametrize(
