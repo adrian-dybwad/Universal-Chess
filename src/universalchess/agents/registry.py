@@ -28,9 +28,8 @@ AI features.
 import os
 
 from universalchess.agents.base import Agent
+from universalchess.utils.holders import Lazy
 from universalchess.utils.plugin_discovery import PluginKind, discover_plugins
-
-_cache: dict[str, Agent] | None = None
 
 
 def _log():
@@ -82,18 +81,17 @@ def discover_agents(*, user_dir: str | None = None, include_user: bool = True) -
     return discover_plugins(kind, user_dir=user_dir if include_user else None, log=_log())
 
 
+_cache: Lazy[dict[str, Agent]] = Lazy(discover_agents)
+
+
 def get_registry() -> dict[str, Agent]:
     """Return the cached registry, discovering it on first use."""
-    global _cache
-    if _cache is None:
-        _cache = discover_agents()
-    return _cache
+    return _cache.get()
 
 
 def refresh() -> None:
     """Drop the cached registry so the next access re-discovers (tests/new files)."""
-    global _cache
-    _cache = None
+    _cache.clear()
 
 
 def list_agents() -> list[dict[str, object]]:

@@ -98,6 +98,7 @@ from universalchess.services.github_tag_cache import (
     GitHubTagCacheStore,
 )
 from universalchess.services.profile_labels import ProfileLabel
+from universalchess.utils.holders import Lazy
 from universalchess.utils.safe_path import safe_under_base
 
 # Engine installation directory
@@ -4249,13 +4250,9 @@ class EngineManager:
         log.info("[EngineManager] Queue worker: Stopped")
 
 
-# Module-level singleton
-_engine_manager: EngineManager | None = None
+_engine_manager: Lazy[EngineManager] = Lazy(EngineManager)
 
 
 def get_engine_manager() -> EngineManager:
     """Get the engine manager singleton."""
-    global _engine_manager
-    if _engine_manager is None:
-        _engine_manager = EngineManager()
-    return _engine_manager
+    return _engine_manager.get()

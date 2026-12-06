@@ -25,6 +25,7 @@ from pathlib import Path
 from zoneinfo import available_timezones
 
 from universalchess.board.settings import Settings
+from universalchess.utils.holders import Lazy
 
 log = logging.getLogger(__name__)
 
@@ -48,15 +49,12 @@ CommandRunner = Callable[[Sequence[str], float], "subprocess.CompletedProcess"]
 # available_timezones() stats every file under the zoneinfo tree. That walk is
 # the slow part of building the System-tab selector; the set does not change
 # for the life of the process, so it is kept after the first read.
-_zone_names: frozenset[str] | None = None
+_zone_names: Lazy[frozenset[str]] = Lazy(lambda: frozenset(available_timezones()))
 
 
 def _zone_name_set() -> frozenset[str]:
     """IANA names from the stdlib zoneinfo database, loaded once per process."""
-    global _zone_names
-    if _zone_names is None:
-        _zone_names = frozenset(available_timezones())
-    return _zone_names
+    return _zone_names.get()
 
 
 def _default_runner(args: Sequence[str], timeout: float) -> "subprocess.CompletedProcess":

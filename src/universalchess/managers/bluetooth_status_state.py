@@ -37,6 +37,7 @@ from universalchess.managers.bluez_patch_status import (
 from universalchess.managers.bluez_patch_status import (
     unknown_status as stack_unknown_status,
 )
+from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
 
 # Event type used for the board -> web broadcast (over the game socket) and the
@@ -439,8 +440,6 @@ class BluetoothStatusState:
 # Singleton
 # -----------------------------------------------------------------------------
 
-_state: BluetoothStatusState | None = None
-
 
 def _default_broadcast(event_type: str, payload: dict) -> None:
     """Broadcast via the game broadcaster (board -> web over the game socket).
@@ -453,9 +452,11 @@ def _default_broadcast(event_type: str, payload: dict) -> None:
     get_broadcaster().broadcast_event(event_type, payload)
 
 
+_state: Lazy[BluetoothStatusState] = Lazy(
+    lambda: BluetoothStatusState(broadcast=_default_broadcast)
+)
+
+
 def get_bluetooth_status_state() -> BluetoothStatusState:
     """Return the process-wide engine, wired to the game broadcaster on first use."""
-    global _state
-    if _state is None:
-        _state = BluetoothStatusState(broadcast=_default_broadcast)
-    return _state
+    return _state.get()

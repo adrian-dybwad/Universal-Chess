@@ -33,6 +33,7 @@ import os
 from collections.abc import Callable, Mapping
 
 from universalchess.coaches.base import Coach, CoachingSituation, MoveContext
+from universalchess.utils.holders import Lazy
 from universalchess.utils.plugin_discovery import PluginKind, discover_plugins
 
 # Setting value selecting automatic, Elo-matched coach choice.
@@ -48,8 +49,6 @@ OFF = "off"
 # non-numeric (e.g. "Default"). A mid-range value so the coach is neither the
 # most basic nor the most advanced when strength cannot be determined.
 DEFAULT_TARGET_ELO = 1200
-
-_cache: dict[str, Coach] | None = None
 
 
 def _log():
@@ -97,18 +96,17 @@ def discover_coaches(*, user_dir: str | None = None, include_user: bool = True) 
     return discover_plugins(kind, user_dir=user_dir if include_user else None, log=_log())
 
 
+_cache: Lazy[dict[str, Coach]] = Lazy(discover_coaches)
+
+
 def get_registry() -> dict[str, Coach]:
     """Return the cached registry, discovering it on first use."""
-    global _cache
-    if _cache is None:
-        _cache = discover_coaches()
-    return _cache
+    return _cache.get()
 
 
 def refresh() -> None:
     """Drop the cached registry so the next access re-discovers (tests/new files)."""
-    global _cache
-    _cache = None
+    _cache.clear()
 
 
 def list_coaches() -> list[dict[str, object]]:
