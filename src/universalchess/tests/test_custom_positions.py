@@ -16,6 +16,8 @@ import pathlib
 import tempfile
 import unittest
 
+import pytest
+
 from universalchess.utils.positions import (
     add_custom_position,
     load_positions_config,
@@ -186,6 +188,52 @@ class TestLoadMergesOverlay(unittest.TestCase):
 
         self.assertFalse(self.overlay.exists())
         self.assertIn("game_over", merged)
+
+
+def _corrupt_overlay(path: pathlib.Path) -> None:
+    path.write_text("my_study = " + START_FEN + "\n", encoding="utf-8")
+
+
+def _undecodable_overlay(path: pathlib.Path) -> None:
+    path.write_bytes(b"[custom]\nname = \xff\xfe\n")
+
+
+def _directory_overlay(path: pathlib.Path) -> None:
+    path.mkdir()
+
+
+UNUSABLE_OVERLAYS = [
+    pytest.param(_corrupt_overlay, id="no-section-header"),
+    pytest.param(_undecodable_overlay, id="not-utf8"),
+    pytest.param(_directory_overlay, id="unreadable"),
+]
+
+
+@pytest.mark.parametrize("make_overlay", UNUSABLE_OVERLAYS)
+def test_an_unusable_overlay_is_one_warning_and_the_defaults_still_load(
+    tmp_path, caplog, make_overlay
+):
+    """An overlay that cannot be read or parsed is one warning naming it; the base loads.
+
+    Why: a parse failure was logged as an error, an overlay that exists but
+    cannot be opened was skipped by ``ConfigParser.read`` without any record,
+    and a caller that passes no logger (the board's Positions menu) logged
+    nothing at all.
+
+    How a regression manifests: the load raises, the packaged categories go
+    missing, an error record, or no warning naming the overlay.
+    """
+    overlay = tmp_path / "positions.custom.ini"
+    make_overlay(overlay)
+
+    merged = load_positions_config(overlay_path=str(overlay))
+
+    assert "game_over" in merged
+    assert "custom" not in merged or not merged["custom"].get("my_study")
+    assert [r for r in caplog.records if r.levelname == "ERROR"] == []
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert overlay.name in warnings[0]
 
 
 if __name__ == "__main__":

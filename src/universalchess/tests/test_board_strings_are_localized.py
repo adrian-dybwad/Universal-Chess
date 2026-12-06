@@ -65,6 +65,7 @@ UI_TEXT_ARGUMENT = {
     "_show_update_splash": (1,),
     "make_entry": (1,),
     "_show_splash": (1,),
+    "_show_message": (1,),
 }
 
 # Keywords that carry panel text on a UI constructor.

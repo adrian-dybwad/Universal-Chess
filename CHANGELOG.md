@@ -4048,6 +4048,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     the user the outcome. Each is a warning, like the other Wi-Fi tool
     failures.
 
+- **A defect drawing a board Wi-Fi screen read like a slow panel**: the
+  Scanning, Connecting, failure and password-keyboard screens each waited for
+  their frame and logged any exception at debug as "continuing". They use the
+  shared render wait now, which continues only when the frame is late; a
+  defect raises to the menu, which logs it with its traceback. The password
+  keyboard's wait moved inside the step that releases the keyboard, so a
+  defect there no longer leaves key presses routed to a keyboard nothing
+  reads.
+
 - **A defect handling a BLE app's write, or showing a pairing code, was logged
   as one line**: the BLE manager's Millennium, Pegasus and Chessnut write
   characteristics and its pairing agent caught every exception and logged one
@@ -4285,6 +4294,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   came from the string bundle. Categories and packaged names now come from
   that bundle on the board and the web; a custom overlay entry still
   title-cases because that name is the user's.
+
+- **An unreadable saved-positions file was dropped without a word**: the
+  positions loader caught every exception around `positions.ini` and the
+  user's `positions.custom.ini` and logged an error only when the caller
+  passed a logger, which the board's Positions menu does not. A file that
+  exists but cannot be opened was skipped by the INI reader with no record at
+  all. A file that cannot be opened, is not UTF-8, or is not valid INI is now
+  one warning naming it, logged to the application log when no logger is
+  passed, and the other file still loads; a defect raises.
 
 - **The board's Lichess screens were English in every language**: Players and
   its menus translate, but the lobby they open was built from English literals

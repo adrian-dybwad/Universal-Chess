@@ -12,9 +12,11 @@ overlay over the base, so the board and the web UI share one catalog.
 """
 
 import configparser
+import logging
 import pathlib
 import re
 
+from universalchess.board.logging import log as _app_log
 from universalchess.paths import CONFIG_DIR
 
 # The section user-entered positions are written to. It matches the placeholder
@@ -108,7 +110,7 @@ def _default_base_paths() -> list[pathlib.Path]:
 def _merge_positions_file(
     positions: dict[str, dict[str, tuple[str, str | None]]],
     config_file: pathlib.Path,
-    log=None,
+    log,
 ) -> None:
     """Merge one positions INI file into ``positions`` in place.
 
@@ -117,9 +119,19 @@ def _merge_positions_file(
     add entries to a default category, or override a default entry by name.
     Interpolation is disabled because FENs are literal (a stray '%' must not be
     treated as configparser interpolation syntax).
+
+    Opened explicitly rather than through ``ConfigParser.read``, which skips a
+    file it cannot open without a word.
+
+    Raises:
+        OSError: The file exists but cannot be opened.
+        UnicodeDecodeError: The file is not UTF-8.
+        configparser.Error: The file is not a valid INI file.
+
     """
     config = configparser.ConfigParser(interpolation=None)
-    config.read(str(config_file))
+    with config_file.open(encoding="utf-8") as handle:
+        config.read_file(handle)
 
     for section in config.sections():
         entries = positions.setdefault(section, {})
@@ -127,7 +139,7 @@ def _merge_positions_file(
             fen, hint_move = parse_position_entry(value)
             if len(fen.split()) == 6:
                 entries[name] = (fen, hint_move)
-            elif log:
+            else:
                 log.warning(f"[Positions] Invalid FEN for {section}/{name}: {fen}")
 
 
@@ -144,8 +156,11 @@ def load_positions_config(
     holds user-entered positions and is merged on top, so its entries appear
     alongside the defaults instead of replacing them.
 
+    A file that cannot be opened, decoded or parsed is a warning naming it, and
+    the other file still loads.
+
     Args:
-        log: Optional logger for debug/error output.
+        log: Logger for the load's output; the application log when omitted.
         base_paths: Override the base candidate paths (used by tests).
         overlay_path: Override the user overlay path (used by tests).
 
@@ -155,36 +170,39 @@ def load_positions_config(
         Example: {'test': {'en_passant': ('fen...', 'e5d6')}, 'puzzles': {...}}
 
     """
+    log = log if log is not None else _app_log
     positions: dict[str, dict[str, tuple[str, str | None]]] = {}
 
     candidates = base_paths if base_paths is not None else _default_base_paths()
     base_file = next((path for path in candidates if path.exists()), None)
 
     if base_file is None:
-        if log:
-            log.warning("[Positions] positions.ini not found")
+        log.warning("[Positions] positions.ini not found")
     else:
-        try:
-            _merge_positions_file(positions, base_file, log)
-        except Exception as e:
-            if log:
-                log.error(f"[Positions] Error loading positions.ini: {e}")
+        _merge_positions_file_or_warn(positions, base_file, log)
 
     overlay = pathlib.Path(overlay_path) if overlay_path else CUSTOM_OVERLAY_PATH
     if overlay.exists():
-        try:
-            _merge_positions_file(positions, overlay, log)
-        except Exception as e:
-            if log:
-                log.error(f"[Positions] Error loading {overlay.name}: {e}")
+        _merge_positions_file_or_warn(positions, overlay, log)
 
-    if log:
-        log.info(
-            f"[Positions] Loaded {sum(len(v) for v in positions.values())} "
-            f"positions from {len(positions)} categories"
-        )
+    log.info(
+        f"[Positions] Loaded {sum(len(v) for v in positions.values())} "
+        f"positions from {len(positions)} categories"
+    )
 
     return positions
+
+
+def _merge_positions_file_or_warn(
+    positions: dict[str, dict[str, tuple[str, str | None]]],
+    config_file: pathlib.Path,
+    log: logging.Logger,
+) -> None:
+    """Merge ``config_file``, or log a warning naming it when it cannot be read."""
+    try:
+        _merge_positions_file(positions, config_file, log)
+    except (OSError, UnicodeDecodeError, configparser.Error) as e:
+        log.warning("[Positions] Could not load %s: %s", config_file.name, e)
 
 
 def validate_custom_position(
