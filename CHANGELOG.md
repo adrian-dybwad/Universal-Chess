@@ -3253,6 +3253,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   names the app ("Millennium connected", or "Bluetooth app connected" for an app
   that names no emulated board), and the focus still starts on Cancel.
 
+- **A chess app that connected during a game on a board without a display was
+  ignored**: the connect handler leaves a running game to the confirmation
+  dialog, which is drawn on the game display. With no display the dialog was
+  skipped and nothing took its place, so the board was never put in remote
+  mode and the app session never started: the app stayed connected to a board
+  that ignored it. With no display to ask on, the board now takes Cancel's
+  outcome: the game is kept and the app gets the board.
+
 - **A classic Bluetooth app that disconnected left the board in remote mode**:
   the RFCOMM server's reader cleared its connected flag when the client closed
   the link or the link failed, and then read that same flag to decide whether

@@ -27,6 +27,7 @@ from typing import NamedTuple
 
 import pytest
 
+from universalchess.app.board_app import _on_client_connected
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import Session
 from universalchess.i18n import t
@@ -151,7 +152,8 @@ def board(monkeypatch):
     protocol = FakeProtocol()
     status = BluetoothStatusState(broadcast=lambda *_a, **_k: None)
 
-    monkeypatch.setattr(board_app, "_session", Session())
+    session = Session()
+    monkeypatch.setattr(board_app, "_session", session)
     monkeypatch.setattr(board_app, "_pending", PendingWork())
     monkeypatch.setattr(board_app, "_menu_manager", FakeMenuManager())
     monkeypatch.setattr(board_app._game, "controller", controller)
@@ -164,6 +166,7 @@ def board(monkeypatch):
     board_app.controller = controller
     board_app.protocol = protocol
     board_app.status = status
+    board_app.session = session
     return board_app
 
 
@@ -239,6 +242,25 @@ class TestAClientConnectingDuringAGame:
         board._on_client_connected(client.transport, emulator=client.emulator)
 
         assert not board.controller.remote_activated
+
+    def test_with_no_display_the_app_gets_the_board_and_the_game_is_kept(
+        self, board, monkeypatch, client
+    ):
+        # The confirmation is drawn on the game display. With no display there is
+        # no one to ask, and the dialog was skipped with nothing in its place, so
+        # the app was never handed the board. Cancel's outcome is the one taken:
+        # the game is kept and the app drives it. How a regression manifests: the
+        # controller and protocol are never told, or the game is torn down.
+        monkeypatch.setattr("universalchess.app.board_app._game.display", None)
+        torn_down = []
+        monkeypatch.setattr(board, "_cleanup_game", lambda: torn_down.append(True))
+        board.session.enter_game()
+
+        _on_client_connected(client.transport, emulator=client.emulator)
+
+        assert board.controller.remote_activated
+        assert board.protocol.app_connected
+        assert torn_down == []
 
 
 @pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)

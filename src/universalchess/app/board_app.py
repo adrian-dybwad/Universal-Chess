@@ -6662,6 +6662,15 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
 
     # Case 4: the game screen is up but its protocol does not exist yet. Hand the
     # board over now, or it goes on driving itself and ignores the connected app.
+    _hand_board_to_app()
+
+
+def _hand_board_to_app() -> None:
+    """Put the game under the connected app: remote moves on, app session started.
+
+    Without it the board goes on driving itself, and the app sees a board that
+    ignores it.
+    """
     if _game.controller:
         _game.controller.activate_remote()
     if _game.protocol:
@@ -6704,7 +6713,10 @@ def _show_ble_connection_confirm(emulator: str | None):
     """Ask whether a chess app that connected during a game may end it.
 
     The header names the app and the focus starts on Cancel; see
-    ``menus.client_connected_confirm``.
+    ``menus.client_connected_confirm``. Either answer hands the board to the app.
+    With no game display there is no one to ask, so Cancel's outcome is taken:
+    the game is kept and the app gets the board. Returning without it left the
+    app connected to a board that ignored it.
 
     Args:
         emulator: The board the app is speaking as, or None when it names none
@@ -6716,55 +6728,49 @@ def _show_ble_connection_confirm(emulator: str | None):
         """Handle confirmation dialog result."""
         if result == NEW_GAME_KEY:
             log.info("[BLE] User chose to abandon game and start new one")
-            # Clean up current game and start new one
             _cleanup_game()
             _start_game_mode()
-            if _game.controller:
-                _game.controller.activate_remote()
-            if _game.protocol:
-                _game.protocol.on_app_connected()
         else:
-            # Cancel - keep current game
             log.info("[BLE] User cancelled - keeping current game")
-            if _game.controller:
-                _game.controller.activate_remote()
-            if _game.protocol:
-                _game.protocol.on_app_connected()
+        _hand_board_to_app()
 
-    # Show confirmation menu on the game display
-    if _game.display is not None:
-        from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
+    if _game.display is None:
+        log.info("[BLE] No display to ask on - keeping the game for the app")
+        _hand_board_to_app()
+        return
 
-        entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
-        focus_index = cancel_index(entries)
+    from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
 
-        confirm_menu = _IconMenuWidget(
-            0,
-            0,
-            128,
-            296,
-            board.display_manager.update,
-            entries=entries,
-            selected_index=focus_index,
-            text_size=read_text_size(),
-        )
+    entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
+    focus_index = cancel_index(entries)
 
-        _game.display._menu_result_callback = _on_confirm_result
-        _game.display._current_menu = confirm_menu
-        _game.display._menu_active = True
+    confirm_menu = _IconMenuWidget(
+        0,
+        0,
+        128,
+        296,
+        board.display_manager.update,
+        entries=entries,
+        selected_index=focus_index,
+        text_size=read_text_size(),
+    )
 
-        # Wait for selection in a background thread
-        def _wait_for_selection():
-            result = confirm_menu.wait_for_selection(initial_index=focus_index)
-            _game.display._menu_active = False
-            _game.display._current_menu = None
-            if _game.display._menu_result_callback:
-                _game.display._menu_result_callback(result)
+    _game.display._menu_result_callback = _on_confirm_result
+    _game.display._current_menu = confirm_menu
+    _game.display._menu_active = True
 
-        import threading
+    # Wait for selection in a background thread
+    def _wait_for_selection():
+        result = confirm_menu.wait_for_selection(initial_index=focus_index)
+        _game.display._menu_active = False
+        _game.display._current_menu = None
+        if _game.display._menu_result_callback:
+            _game.display._menu_result_callback(result)
 
-        wait_thread = threading.Thread(target=_wait_for_selection, daemon=True)
-        wait_thread.start()
+    import threading
+
+    wait_thread = threading.Thread(target=_wait_for_selection, daemon=True)
+    wait_thread.start()
 
 
 # ============================================================================
