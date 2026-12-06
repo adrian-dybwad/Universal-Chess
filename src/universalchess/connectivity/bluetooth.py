@@ -196,7 +196,6 @@ def scan_keyboards(
 def connect_device(
     address: str,
     manager: BluezPairingManager | None = None,
-    log: logging.Logger | None = None,
 ) -> bool:
     """Connect an already-paired device. Returns success."""
     return _get_manager(manager).connect_device(address)
@@ -205,7 +204,6 @@ def connect_device(
 def connect_device_status(
     address: str,
     manager: BluezPairingManager | None = None,
-    log: logging.Logger | None = None,
 ) -> str:
     """Connect an already-paired device and return ok/auth_failed/failed."""
     manager = _get_manager(manager)
@@ -217,7 +215,6 @@ def connect_device_status(
 def disconnect_device(
     address: str,
     manager: BluezPairingManager | None = None,
-    log: logging.Logger | None = None,
 ) -> bool:
     """Disconnect a connected device. Returns success."""
     return _get_manager(manager).disconnect_device(address)
@@ -226,7 +223,6 @@ def disconnect_device(
 def forget_device(
     address: str,
     manager: BluezPairingManager | None = None,
-    log: logging.Logger | None = None,
 ) -> bool:
     """Remove a device's bond and BlueZ object ('forget'). Returns success."""
     return _get_manager(manager).forget_device(address)

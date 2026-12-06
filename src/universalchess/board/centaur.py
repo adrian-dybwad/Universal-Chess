@@ -114,10 +114,6 @@ def set_lichess_range(newrange):
     return Settings.write("lichess", "range", newrange)
 
 
-def set_sound(onoff):
-    return Settings.write("sound", "sound", "on")
-
-
 def set_menuEngines(val):
     return Settings.write("menu", "showEngines", val)
 

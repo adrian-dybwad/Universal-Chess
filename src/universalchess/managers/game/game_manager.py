@@ -867,7 +867,6 @@ class GameManager:
             self.on_kings_in_center()
 
         provide_correction_guidance(
-            board_module=board,
             led=self.led,
             chess_board=self.chess_board,
             current_state=current_state,
@@ -892,7 +891,6 @@ class GameManager:
             piece_event=piece_event,
             board_module=board,
             board_size=BOARD_SIZE,
-            expected_logical_state=None,
             chess_board=self.chess_board,
             chess_board_to_state_fn=self._chess_board_to_state,
             reset_game_fn=self._reset_game,

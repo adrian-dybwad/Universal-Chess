@@ -52,7 +52,6 @@ def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board():
     menu = _ScriptedMenu()
     handle_engine_defaults_menu(
         menu,
-        log=None,
         read_status=lambda: {
             "hash": 64,
             "threads": 1,
@@ -69,7 +68,6 @@ def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board():
     quiet = _ScriptedMenu()
     handle_engine_defaults_menu(
         quiet,
-        log=None,
         read_status=lambda: {
             "hash": 16,
             "threads": 1,

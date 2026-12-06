@@ -829,7 +829,6 @@ def seed_config(
     engine_path: str | None = None,
     config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
-    threads: int = 1,
 ) -> str:
     """Generate the writable config for ``engine_name`` if it does not exist.
 
@@ -1054,7 +1053,6 @@ def reset_config(
     engine_path: str | None = None,
     config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
-    threads: int = 1,
 ) -> str:
     """Delete any existing writable config and seed a fresh one from a probe.
 
@@ -1083,7 +1081,6 @@ def reset_config(
         engine_path=engine_path,
         config_path=path,
         engines_dir=engines_dir,
-        threads=threads,
     )
 
 
@@ -1112,7 +1109,6 @@ def reconcile_config(
     engine_path: str | None = None,
     config_path: str | None = None,
     engines_dir: str = ENGINES_DIR,
-    threads: int = 1,
 ) -> str:
     """Add any missing strength sections/keys to the config, preserving edits.
 
@@ -1159,7 +1155,6 @@ def reconcile_config(
             engine_path=engine_path,
             config_path=path,
             engines_dir=engines_dir,
-            threads=threads,
         )
 
     binary = engine_path or get_engine_path(engine_name)

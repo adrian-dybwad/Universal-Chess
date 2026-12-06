@@ -324,9 +324,7 @@ class _Descent:
         self.focus_index = focus_index
 
 
-def _auto_descend_restore(
-    nav, container_id, state, build_entries, handle_selection
-) -> _Descent | None:
+def _auto_descend_restore(nav, state, build_entries, handle_selection) -> _Descent | None:
     """Dispatch the row leading to the next saved container, if any.
 
     Peeks the saved path one level below this container. When a child row leads
@@ -483,7 +481,7 @@ def run_engine_menu(
     focus_index = nav.enter_menu(container_id, initial_index)
     result: MenuSelection | None = None
     try:
-        descended = _auto_descend_restore(nav, container_id, state, build_entries, handle_selection)
+        descended = _auto_descend_restore(nav, state, build_entries, handle_selection)
         if descended is not None:
             if descended.result is not None and descended.result.is_break:
                 result = descended.result

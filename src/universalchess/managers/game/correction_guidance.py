@@ -114,7 +114,6 @@ def choose_guidance_pair(
 
 def provide_correction_guidance(
     *,
-    board_module,
     led: LedCallbacks,
     chess_board: chess.Board,
     current_state: Sequence[int],

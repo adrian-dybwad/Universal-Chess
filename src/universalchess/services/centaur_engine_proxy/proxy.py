@@ -279,7 +279,7 @@ def _resolve_engine_command(config) -> list | None:
     return None
 
 
-def main(argv: list | None = None) -> int:
+def main() -> int:
     """Entry point invoked at the ``engines/stockfish_pi`` path Centaur execs.
 
     Loads the proxy config, starts the engine subprocess, and runs the proxy

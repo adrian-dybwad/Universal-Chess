@@ -663,7 +663,7 @@ class NordicUARTService(Service):
         logger.info(f"Nordic UART Service created: {NORDIC_SERVICE_UUID}")
 
 
-def signal_handler(signum, frame):
+def signal_handler(signum, _frame):
     global mainloop
     logger.info(f"Received signal {signum}, exiting...")
     if mainloop:

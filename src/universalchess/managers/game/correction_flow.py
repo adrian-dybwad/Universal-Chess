@@ -19,7 +19,6 @@ def handle_field_event_in_correction_mode(
     piece_event: int,
     board_module,
     board_size: int,
-    expected_logical_state: Sequence[int] | None,
     chess_board,
     chess_board_to_state_fn: Callable,
     reset_game_fn: Callable[[], None],
@@ -44,9 +43,8 @@ def handle_field_event_in_correction_mode(
 
     Args:
         piece_event: 0=LIFT, 1=PLACE
-        board_module: DGTCentaurMods.board.board module (or compatible stub)
+        board_module: universalchess.board.board module (or compatible stub)
         board_size: Expected board size (64)
-        expected_logical_state: Unused (kept for signature parity / future expansion)
         chess_board: Current authoritative chess.Board
         chess_board_to_state_fn: Function to compute expected state from chess board
         reset_game_fn: Callback to reset/abandon current game

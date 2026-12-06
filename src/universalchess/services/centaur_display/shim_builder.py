@@ -221,7 +221,7 @@ def ensure_display_shim(
     return True
 
 
-def main(argv: list[str] | None = None) -> int:
+def main() -> int:
     """CLI entry: ``python -m universalchess.services.centaur_display.shim_builder``.
 
     Builds the shim into the default location for the *current user's* home (the

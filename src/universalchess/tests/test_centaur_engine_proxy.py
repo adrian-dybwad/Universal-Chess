@@ -1462,7 +1462,7 @@ def test_the_proxy_process_logs_to_stderr_only(monkeypatch, restored_root_loggin
     """
     monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: None)
 
-    assert proxy_main([]) == 1
+    assert proxy_main() == 1
 
     handlers = restored_root_logging.handlers
     assert handlers

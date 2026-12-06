@@ -302,10 +302,10 @@ def ensure_factory_marker(app_dir=CENTAUR_HOME) -> bool:
 
 
 @lru_cache(maxsize=4)
-def _binary_references(binary: Path, size: int, mtime_ns: int, needle: bytes) -> bool:
+def _binary_references(binary: Path, _size: int, _mtime_ns: int, needle: bytes) -> bool:
     """True when ``needle`` occurs in ``binary``, read in bounded chunks.
 
-    ``size`` and ``mtime_ns`` are part of the cache key only, so a re-import
+    ``_size`` and ``_mtime_ns`` are part of the cache key only, so a re-import
     is scanned afresh while Settings requests for the same file are not. Each
     read keeps the last ``len(needle) - 1`` bytes of the previous one, so a
     name split by a chunk boundary is still found.

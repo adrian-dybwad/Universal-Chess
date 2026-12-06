@@ -1101,7 +1101,7 @@ Examples:
     )
 
     # Set up signal handlers
-    def signal_handler(sig, frame):
+    def signal_handler(_sig, _frame):
         logger.info("Shutting down...")
         mainloop.quit()
 

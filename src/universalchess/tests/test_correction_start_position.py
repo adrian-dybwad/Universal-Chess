@@ -45,7 +45,6 @@ def _run(
         piece_event=1,
         board_module=board_module,
         board_size=64,
-        expected_logical_state=None,
         chess_board=chess_board,
         chess_board_to_state_fn=_occupancy,
         reset_game_fn=reset,

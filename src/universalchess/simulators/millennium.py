@@ -912,7 +912,7 @@ class MillenniumService(Service):
         logger.info(f"Millennium Service created: {MILLENNIUM_SERVICE_UUID}")
 
 
-def signal_handler(signum, frame):
+def signal_handler(signum, _frame):
     global mainloop
     logger.info(f"Received signal {signum}, exiting...")
     if mainloop:

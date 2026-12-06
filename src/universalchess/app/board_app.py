@@ -4658,7 +4658,6 @@ def _run_engine_manager_menu():
     """Run the (dynamic) Engine Manager menu; return its break/None result."""
     return handle_engine_manager_menu(
         menu_manager=_menu_manager,
-        board=board,
         log=log,
         handle_detail_menu=lambda engine: handle_engine_detail_menu(
             engine=engine,
@@ -5116,7 +5115,7 @@ def _build_updates_context():
         download_update_interactive(board, log)
 
     def do_install_pending():
-        install_pending_interactive(board, log)
+        install_pending_interactive(board)
 
     def do_install_local():
         """Discover a local .deb, then open the data-driven confirm container.
@@ -6664,7 +6663,7 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
         _game.protocol.on_app_connected()
 
 
-def _on_remote_app_session(active: bool) -> None:
+def _on_remote_app_session(_active: bool) -> None:
     """Bring the panel's refresh mode in line after a chess-app session changes.
 
     GameManager.set_remote_app_session has already paused or resumed the
@@ -7007,7 +7006,7 @@ def cleanup_and_exit(
     sys.exit(exit_code)
 
 
-def signal_handler(signum, frame):
+def signal_handler(signum, _frame):
     """Handle termination signals"""
     cleanup_and_exit(f"Received signal {signum}")
 

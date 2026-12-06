@@ -100,7 +100,7 @@ def validate_app_dir(app_dir) -> ValidationResult:
     return ValidationResult(ok=not missing, missing=tuple(missing), app_dir=str(app_dir))
 
 
-def ignore_cruft(directory: str, names) -> set:
+def ignore_cruft(_directory: str, names) -> set:
     """``shutil.copytree`` ignore callback: select debug cruft to skip.
 
     Matches the ``shutil.copytree(ignore=...)`` contract (called per directory

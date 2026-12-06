@@ -627,7 +627,7 @@ class BleManager:
         ``DBusGMainLoop``), so callbacks fire on the BLE thread.
         """
 
-        def _on_properties_changed(interface, changed, invalidated, path=None):
+        def _on_properties_changed(interface, changed, _invalidated, path=None):
             if interface == "org.bluez.Adapter1" and "Powered" in changed:
                 self._status_state.set_powered(bool(changed["Powered"]))
             elif interface == LE_ADVERTISING_MANAGER_IFACE and "ActiveInstances" in changed:

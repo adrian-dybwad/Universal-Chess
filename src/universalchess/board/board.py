@@ -348,7 +348,7 @@ def cleanup(leds_off: bool = True):
     # released (e.g. the Original Centaur handoff) call
     # display_manager.release_hardware() explicitly, while normal shutdown leaves
     # the panel settled by the scheduler's idle-sleep.
-    controller.cleanup(leds_off=True)
+    controller.cleanup(leds_off=leds_off)
 
 
 def wait_for_key_up(timeout=None, accept=None):
@@ -1293,9 +1293,3 @@ def unPauseEvents():
     global eventsrunning
     log.info("[board.unPauseEvents] Unpausing events")
     eventsrunning = 1
-
-
-def unsubscribeEvents(keycallback=None, fieldcallback=None):
-    """Stop receiving events. Resume via unPauseEvents()."""
-    log.info("[board.unsubscribeEvents] Unsubscribing from events")
-    pauseEvents()

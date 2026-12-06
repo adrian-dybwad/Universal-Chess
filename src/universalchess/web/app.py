@@ -1154,12 +1154,11 @@ def parse_fen_to_board_string(fen):
     return board
 
 
-def paste_chess_piece(image, piece_char, piece_image, x_offset, y_offset, col, row, sqsize):
-    """Pastes a chess piece image onto the board if the piece character matches.
+def paste_chess_piece(image, piece_image, x_offset, y_offset, col, row, sqsize):
+    """Paste ``piece_image`` into the square at ``col``/``row`` of ``image``.
 
     Args:
         image: PIL Image to paste onto
-        piece_char: Character representing the piece ('r', 'b', 'n', 'q', 'k', 'p', or uppercase)
         piece_image: PIL Image of the piece to paste
         x_offset: X offset for board position
         y_offset: Y offset for board position
@@ -1223,7 +1222,7 @@ def render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
     for r in range(64):
         item = curfen[r]
         if item in piece_images:
-            paste_chess_piece(image, item, piece_images[item], x_offset, y_offset, col, row, sqsize)
+            paste_chess_piece(image, piece_images[item], x_offset, y_offset, col, row, sqsize)
         col = col + 1
         if col == 8:
             col = 0
@@ -5200,12 +5199,12 @@ def api_bt_scan():
     return jsonify({"devices": bt.scan_keyboards(log=app.logger)})
 
 
-def _bt_device_action(action_name):
-    """Run a connect/disconnect/forget action keyed by a request body address.
+def _bt_device_action(action):
+    """Run ``action(bt, address)`` for the address in the request body.
 
-    Shared by the three management endpoints: validates the address (the manager
-    raises ValueError on a malformed MAC -> 400) and maps the boolean result to a
-    JSON response. Keeps the three routes free of duplicated parsing/error code.
+    Shared by the disconnect and forget endpoints: validates the address (the
+    manager raises ValueError on a malformed MAC -> 400) and maps the boolean
+    result to a JSON response.
     """
     from universalchess.connectivity import bluetooth as bt
 
@@ -5214,7 +5213,7 @@ def _bt_device_action(action_name):
     if not address:
         return jsonify({"success": False, "error": "No address provided"}), 400
     try:
-        ok = action_name(bt, address, app.logger)
+        ok = action(bt, address)
     except ValueError:
         return jsonify({"success": False, "error": "Invalid address"}), 400
     return jsonify({"success": ok})
@@ -5231,7 +5230,7 @@ def api_bt_connect():
     if not address:
         return jsonify({"success": False, "error": "No address provided"}), 400
     try:
-        status = bt.connect_device_status(address, log=app.logger)
+        status = bt.connect_device_status(address)
     except ValueError:
         return jsonify({"success": False, "error": "Invalid address"}), 400
     if status == "ok":
@@ -5256,14 +5255,14 @@ def api_bt_connect():
 @requires_auth
 def api_bt_disconnect():
     """Disconnect a connected Bluetooth device. Body: {"address": str}."""
-    return _bt_device_action(lambda bt, addr, lg: bt.disconnect_device(addr, log=lg))
+    return _bt_device_action(lambda bt, addr: bt.disconnect_device(addr))
 
 
 @app.route("/api/connectivity/bluetooth/forget", methods=["POST"])
 @requires_auth
 def api_bt_forget():
     """Forget (unpair) a Bluetooth device. Body: {"address": str}."""
-    return _bt_device_action(lambda bt, addr, lg: bt.forget_device(addr, log=lg))
+    return _bt_device_action(lambda bt, addr: bt.forget_device(addr))
 
 
 @app.route("/api/connectivity/bluetooth/pair", methods=["POST"])

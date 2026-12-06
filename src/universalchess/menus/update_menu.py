@@ -100,7 +100,7 @@ def download_update_interactive(board, _log) -> None:
         time.sleep(2)
 
 
-def install_pending_interactive(board, log) -> None:
+def install_pending_interactive(board) -> None:
     """Install the downloaded (pending) update.
 
     Backs the Updates menu's "Install Pending Update" action. The install runs in

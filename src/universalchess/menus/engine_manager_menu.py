@@ -110,7 +110,6 @@ def engine_defaults_list_entry(snapshot: dict[str, Any] | None = None) -> IconMe
 
 def handle_engine_defaults_menu(
     menu_manager,
-    log,
     *,
     read_status: Callable[[], dict[str, Any]] | None = None,
     set_values: Callable[[dict[str, Any]], bool] | None = None,
@@ -786,7 +785,6 @@ def _report_ending(
         _offer_discard(
             engine_name,
             display_name,
-            board,
             log,
             menu_manager=menu_manager,
             control=control,
@@ -809,7 +807,7 @@ def _report_ending(
     return False
 
 
-def _offer_discard(engine_name, display_name, board, log, *, menu_manager, control, splash) -> None:
+def _offer_discard(engine_name, display_name, log, *, menu_manager, control, splash) -> None:
     """Offer to reclaim the stopped install's tree, defaulting to keeping it.
 
     Offered here because this is the moment the user knows whether they want the
@@ -1157,7 +1155,6 @@ def handle_engine_detail_menu(
 
 def handle_engine_manager_menu(
     menu_manager,
-    board,
     log,
     handle_detail_menu: Callable[[Any], MenuSelection | None],
     read_rows: Callable[[], list[Any]] | None = None,
@@ -1169,7 +1166,6 @@ def handle_engine_manager_menu(
 
     Args:
         menu_manager: Menu manager instance
-        board: Board module
         log: Logger instance
         handle_detail_menu: Callback to handle engine detail menu
         read_rows: Source of the shared engine rows; defaults to reading this
@@ -1190,7 +1186,7 @@ def handle_engine_manager_menu(
 
     def handle_selection(result: MenuSelection):
         if result.key == ENGINE_DEFAULTS_MENU_KEY:
-            sub_result = handle_engine_defaults_menu(menu_manager, log)
+            sub_result = handle_engine_defaults_menu(menu_manager)
             if is_break_result(sub_result):
                 return sub_result
             return None
