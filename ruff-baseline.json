@@ -190,7 +190,7 @@
   "src/universalchess/players/lichess/clock.py": {"ANN001": 2, "D401": 1},
   "src/universalchess/players/lichess/hosts.py": {"EM102": 1, "TRY003": 1},
   "src/universalchess/players/lichess/http_session.py": {"ANN001": 2, "ANN002": 2, "ANN003": 2, "ANN201": 2, "ANN202": 1, "ANN204": 1, "D107": 1, "D401": 1, "D403": 1, "PLC0415": 1},
-  "src/universalchess/players/lichess/lobby.py": {"ANN001": 40, "ANN201": 16, "ANN202": 6, "ARG001": 1, "C901": 3, "D401": 5, "D417": 1, "FBT001": 3, "FBT002": 2, "FBT003": 2, "G004": 7, "G201": 1, "PLC0415": 35, "PLR0911": 2, "PLR0912": 1, "PLR0913": 1, "PLR0915": 1, "PLR2004": 2, "SIM102": 1, "SLF001": 1},
+  "src/universalchess/players/lichess/lobby.py": {"ANN001": 40, "ANN201": 16, "ANN202": 6, "C901": 3, "D401": 5, "D417": 1, "FBT001": 2, "FBT002": 1, "G004": 7, "G201": 1, "PLC0415": 34, "PLR0911": 2, "PLR0912": 1, "PLR0913": 1, "PLR0915": 1, "PLR2004": 2, "SIM102": 1, "SLF001": 1},
   "src/universalchess/players/lichess/match.py": {"ANN001": 11, "ANN201": 2, "ANN202": 1, "ANN204": 1, "D107": 1, "D401": 2, "D403": 2, "EM101": 2, "FBT001": 1, "PLC0415": 5, "PLR0911": 1, "PLR1714": 1, "SIM108": 1},
   "src/universalchess/players/lichess/player.py": {"ANN001": 13, "ANN201": 3, "ANN202": 14, "ANN204": 1, "ARG002": 3, "C901": 2, "D100": 1, "D205": 1, "D401": 6, "E501": 2, "FBT001": 1, "FBT002": 1, "G004": 55, "PLC0415": 7, "PLR0911": 2, "PLR0913": 1, "SIM102": 2, "TID252": 4},
   "src/universalchess/players/lichess/session.py": {"ANN001": 17, "ANN201": 3, "ANN202": 1, "ANN204": 1, "D107": 1, "G004": 1, "PLC0415": 4, "PLR0913": 1, "SLF001": 5, "TC003": 1},

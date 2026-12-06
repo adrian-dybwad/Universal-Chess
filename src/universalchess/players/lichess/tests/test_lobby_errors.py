@@ -18,13 +18,18 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
 pytest.importorskip("berserk.exceptions")
 
 from universalchess.i18n import t
+from universalchess.managers.menu import MenuSelection
 from universalchess.players.lichess.lobby import (
+    ACCOUNTS_MENU_KEY,
+    build_lichess_account_picker_entries,
+    handle_lichess_menu,
     show_lichess_challenges,
     show_lichess_error,
     show_lichess_ongoing_games,
@@ -215,3 +220,172 @@ def test_lichess_error_without_a_panel_falls_back_to_a_dismissible_row():
     assert [(e.key, e.label, e.selectable) for e in entries] == [
         ("BACK", "Token needs\nchallenge:read", True)
     ]
+
+
+TOKEN_ERRORS = [
+    pytest.param("no_token", "lichess.error.no_token", id="no-token"),
+    pytest.param("invalid_token", "lichess.error.invalid_token", id="invalid-token"),
+]
+NO_CONNECTION_ERRORS = [
+    pytest.param("no_berserk", "lichess.error.no_berserk", id="no-berserk"),
+    pytest.param("unreachable", "lichess.error.unreachable", id="unreachable"),
+]
+ACCOUNTS_ROW_LABEL = build_lichess_account_picker_entries([])[-1].label
+
+
+class _FakeConnection:
+    """Menu connection stand-in; the lobby closes it on the way out."""
+
+    def __init__(self):
+        self.client = MagicMock()
+        self.closes = 0
+
+    def close(self):
+        self.closes += 1
+
+
+class _ScriptedLobbyMenu:
+    """Menu manager fake answering each ``show_menu`` with the next scripted key.
+
+    Records every menu with its initial focus, every error splash, and whether
+    the lobby itself (``run_menu_loop``) opened.
+    """
+
+    def __init__(self, answers):
+        self._answers = list(answers)
+        self.menus: list = []
+        self.errors: list[str] = []
+        self.lobby_opened = 0
+
+    def show_menu(self, entries, initial_index=0, **_kwargs):
+        self.menus.append((entries, initial_index))
+        return MenuSelection.from_key(self._answers.pop(0))
+
+    def show_error(self, message: str) -> bool:
+        self.errors.append(message)
+        return True
+
+    def run_menu_loop(self, *_args, **_kwargs):
+        self.lobby_opened += 1
+
+
+def _open_lobby(menu, connections):
+    """Open Lichess Settings with ``connections`` answering each connection fetch."""
+    fetches = list(connections)
+    accounts_opened = []
+    result = handle_lichess_menu(
+        get_lichess_connection_fn=lambda: fetches.pop(0),
+        menu_manager=menu,
+        start_lichess_game_fn=lambda _config: False,
+        handle_accounts_menu_fn=lambda: accounts_opened.append(True),
+        log=LOG,
+    )
+    return result, len(accounts_opened), fetches
+
+
+@pytest.mark.parametrize(("error", "message_key"), TOKEN_ERRORS)
+def test_a_token_error_offers_accounts_and_opens_the_lobby_once_fixed(error, message_key):
+    """A missing or rejected token offers Accounts, then opens the lobby with the new token.
+
+    Why: the lobby asked for an Accounts button on these errors and routed its
+    answer to the Accounts menu, but the error never offered one, so the one
+    screen that can fix the token was a navigation away. How a regression
+    manifests: no menu is shown (only a splash), the Accounts row is missing or
+    not focused, the Accounts menu is not opened, or the lobby does not open
+    after the token is fixed.
+    """
+    menu = _ScriptedLobbyMenu([ACCOUNTS_MENU_KEY])
+
+    result, accounts_opened, unused_fetches = _open_lobby(
+        menu, [(None, None, error), (_FakeConnection(), "alice", None)]
+    )
+
+    assert result is None
+    assert accounts_opened == 1
+    assert unused_fetches == []
+    assert menu.errors == []
+    [(entries, initial_index)] = menu.menus
+    assert [(e.key, e.label, e.selectable) for e in entries] == [
+        ("message", t(message_key), False),
+        (ACCOUNTS_MENU_KEY, ACCOUNTS_ROW_LABEL, True),
+    ]
+    assert initial_index == 1
+    assert menu.lobby_opened == 1
+
+
+@pytest.mark.parametrize(("error", "message_key"), TOKEN_ERRORS)
+def test_back_on_a_token_error_leaves_without_opening_accounts(error, message_key):
+    """BACK dismisses the token error; neither Accounts nor the lobby opens.
+
+    How a regression manifests: BACK is treated as Accounts (the Accounts menu
+    opens), or the connection is fetched again and the error loops.
+    """
+    menu = _ScriptedLobbyMenu(["BACK"])
+
+    result, accounts_opened, unused_fetches = _open_lobby(menu, [(None, None, error)])
+
+    assert result is None
+    assert accounts_opened == 0
+    assert unused_fetches == []
+    assert [entries[0].label for entries, _ in menu.menus] == [t(message_key)]
+    assert menu.lobby_opened == 0
+
+
+def test_a_token_still_missing_after_accounts_shows_the_error_again():
+    """Leaving Accounts without a working token shows the error again, not the lobby.
+
+    How a regression manifests: the lobby opens with no connection, or the
+    second error is skipped so the user is dropped back without being told.
+    """
+    menu = _ScriptedLobbyMenu([ACCOUNTS_MENU_KEY, "BACK"])
+
+    result, accounts_opened, unused_fetches = _open_lobby(
+        menu, [(None, None, "no_token"), (None, None, "invalid_token")]
+    )
+
+    assert result is None
+    assert accounts_opened == 1
+    assert unused_fetches == []
+    assert [entries[0].label for entries, _ in menu.menus] == [
+        t("lichess.error.no_token"),
+        t("lichess.error.invalid_token"),
+    ]
+    assert menu.lobby_opened == 0
+
+
+@pytest.mark.parametrize("break_key", ["PLAY", "CLIENT_CONNECTED", "PIECE_MOVED"])
+def test_a_break_on_a_token_error_unwinds_the_menus(break_key):
+    """A break (PLAY, an app connecting, a piece moved) on the token error is returned.
+
+    How a regression manifests: the result is None, so the nested menus stay on
+    screen when a game should start or a connected app should take over.
+    """
+    menu = _ScriptedLobbyMenu([break_key])
+
+    result, accounts_opened, _ = _open_lobby(menu, [(None, None, "no_token")])
+
+    assert isinstance(result, MenuSelection)
+    assert result.key == break_key
+    assert result.is_break
+    assert accounts_opened == 0
+    assert menu.lobby_opened == 0
+
+
+@pytest.mark.parametrize(("error", "message_key"), NO_CONNECTION_ERRORS)
+def test_an_error_accounts_cannot_fix_is_a_splash_without_accounts(error, message_key):
+    """A missing library or an unreachable Lichess is a dismissible splash only.
+
+    Guards the split from the token errors: Accounts cannot fix these, so
+    offering it would send the user somewhere useless. How a regression
+    manifests: a menu with an Accounts row is shown, or no splash is shown.
+    """
+    menu = _ScriptedLobbyMenu([])
+
+    result, accounts_opened, unused_fetches = _open_lobby(menu, [(None, None, error)])
+
+    assert result is None
+    assert accounts_opened == 0
+    assert unused_fetches == []
+    assert menu.errors == [t(message_key)]
+    assert menu.menus == []
+    assert menu.lobby_opened == 0

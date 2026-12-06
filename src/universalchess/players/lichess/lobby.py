@@ -9,7 +9,12 @@ from contextlib import ExitStack
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
-from universalchess.managers.menu import MenuManager, is_break_result, is_play_start
+from universalchess.managers.menu import (
+    MenuManager,
+    MenuSelection,
+    is_break_result,
+    is_play_start,
+)
 
 from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 from .match import has_lichess_slot, lichess_account_id
@@ -288,14 +293,17 @@ def build_lichess_account_picker_entries(choices):
                 trailing_icon_name="radio_checked" if selected else "radio_empty",
             )
         )
-    entries.append(
-        IconMenuEntry(
-            key=ACCOUNTS_MENU_KEY,
-            label=_row("players.accounts", "label"),
-            icon_name="account",
-        )
-    )
+    entries.append(_accounts_entry())
     return entries
+
+
+def _accounts_entry() -> IconMenuEntry:
+    """Return the row that opens the credential manager (Accounts)."""
+    return IconMenuEntry(
+        key=ACCOUNTS_MENU_KEY,
+        label=_row("players.accounts", "label"),
+        icon_name="account",
+    )
 
 
 def show_lichess_account_picker(menu_manager, choices):
@@ -493,7 +501,42 @@ def show_lichess_started_splash(panel_manager, human_is_white: bool) -> bool:
     return show_fullscreen_splash(panel_manager, message)
 
 
-def show_lichess_error(menu_manager, title: str, message: str, show_accounts_button: bool = False):
+def show_lichess_token_error(menu_manager: MenuManager, message: str) -> str | MenuSelection | None:
+    """Show a token error over an Accounts row; return the Accounts key, a break, or None.
+
+    Accounts is the only screen that can fix a missing or rejected token, so it
+    is offered here and focused; the BACK key dismisses. Break results are
+    returned unchanged so the nested menus unwind.
+    """
+    entries = [
+        IconMenuEntry(
+            key="message",
+            label=message,
+            icon_name="cancel",
+            enabled=True,
+            selectable=False,
+            font_size=12,
+        ),
+        _accounts_entry(),
+    ]
+    result = menu_manager.show_menu(entries, initial_index=1)
+    if result.is_break:
+        return result
+    if result.key == ACCOUNTS_MENU_KEY:
+        return ACCOUNTS_MENU_KEY
+    return None
+
+
+def _accounts_fixable_message(error: str | None) -> str | None:
+    """Return the copy for a sign-in error that Accounts can fix, or None."""
+    if error == "no_token":
+        return t("lichess.error.no_token")
+    if error == "invalid_token":
+        return t("lichess.error.invalid_token")
+    return None
+
+
+def show_lichess_error(menu_manager, title: str, message: str):
     """Show a blocking error splash; any key dismisses it.
 
     ``message`` is the e-paper copy (pairing/clock/token). ``title`` is logged
@@ -1074,8 +1117,6 @@ def handle_lichess_menu(
         None otherwise.
 
     """
-    from universalchess.managers.menu import MenuSelection
-
     from .player import LichessGameMode
     from .player import LichessPlayerConfig as LichessConfig
 
@@ -1085,23 +1126,17 @@ def handle_lichess_menu(
         return str(player1_color_fn() or "white")
 
     connection, username, error = get_lichess_connection_fn()
+    while connection is None and (message := _accounts_fixable_message(error)) is not None:
+        picked = show_lichess_token_error(menu_manager, message)
+        if picked != ACCOUNTS_MENU_KEY:
+            return picked
+        handle_accounts_menu_fn()
+        connection, username, error = get_lichess_connection_fn()
     if connection is None:
-        if error == "no_token":
-            result = show_lichess_error(
-                menu_manager, "No API Token", t("lichess.error.no_token"), True
-            )
-        elif error == "invalid_token":
-            result = show_lichess_error(
-                menu_manager, "Invalid Token", t("lichess.error.invalid_token"), True
-            )
-        elif error == "no_berserk":
+        if error == "no_berserk":
             show_lichess_error(menu_manager, "Missing Library", t("lichess.error.no_berserk"))
-            result = None
         else:
             show_lichess_error(menu_manager, "Connection Error", t("lichess.error.unreachable"))
-            result = None
-        if result == "accounts":
-            handle_accounts_menu_fn()
         return None
 
     # Track if game was started successfully

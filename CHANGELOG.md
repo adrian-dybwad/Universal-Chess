@@ -4348,6 +4348,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A defect while signing in was reported as one of these failures. It now
     raises, after closing the connection the sign-in opened.
 
+- **The board's No API Token and Invalid Token screens offered no way into
+  Accounts**: the lobby asked for an Accounts button on these two errors and
+  opened the Accounts menu when it was chosen, but the error splash ignored the
+  request, so any key only dismissed it and the player had to find System >
+  Accounts alone. The error now sits above a focused Accounts row, and BACK
+  dismisses it. After Accounts the lobby signs in again: it opens if the token
+  now works, and shows the error again if it does not. A chess app connecting,
+  PLAY, or a piece moved while the error is up now unwinds the menus instead
+  of being dropped. A missing library and an unreachable Lichess, which
+  Accounts cannot fix, stay a dismissible splash.
+
 - **The Lichess lobby's Ongoing and Challenges lists chose their error panel
   from words in the error's text**: a "401" or "403" anywhere in it showed the
   token-permission panel, so a Cloudflare challenge's 403 asked for token
