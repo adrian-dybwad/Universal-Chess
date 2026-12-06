@@ -3158,6 +3158,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   and the remaining probes still run. Any other failure is logged with its
   traceback and ends the audit, and the board still boots.
 
+- **A debug log that could not be opened left no trace**: when `~/debug.log`
+  (or the web service's `~/debug-web.log`) could not be opened -- a missing
+  directory, no permission, a read-only filesystem -- the failure was
+  discarded, and the process ran with console logging only and nothing said
+  why. It is now a warning on the console naming the file and the error. A
+  stdout that refuses line buffering is also a console warning instead of
+  being discarded.
+  - Console colors were decided from stdout even when the console handler
+    writes to stderr, as the engine subprocess's does, and a closed stdout
+    made logging setup raise. Colors now follow the stream the console
+    handler writes to.
+
 - **The WiFi, Bluetooth and Chromecast menus could not open**: three of the
   board's menus reached their status modules through a hand-written
   `__import__("DGTCentaurMods.epaper.wifi_info", ...)`, naming the package as it

@@ -26,29 +26,13 @@ from pathlib import Path
 DEBUG_LOG_MAX_BYTES = 5_000_000
 DEBUG_LOG_BACKUP_COUNT = 3
 
-# Force line-buffered stdout to prevent interleaved output from multiple threads
-# This is particularly important on 64-bit systems where buffer behavior differs
-if hasattr(sys.stdout, "reconfigure"):
-    # Python 3.7+ - reconfigure to line-buffered mode
-    try:
-        sys.stdout.reconfigure(line_buffering=True)
-    except Exception:  # noqa: S110  # nosec B110 - best-effort stdout reconfigure; failure is non-fatal and intentionally ignored
-        pass
-elif not isinstance(sys.stdout, io.TextIOWrapper):
-    # Fallback for older Python - wrap stdout with line buffering
-    try:
-        sys.stdout = io.TextIOWrapper(
-            sys.stdout.buffer,
-            encoding=sys.stdout.encoding,
-            errors=sys.stdout.errors,
-            line_buffering=True,
-        )
-    except Exception:  # noqa: S110  # nosec B110 - best-effort stdout wrap; failure is non-fatal and intentionally ignored
-        pass
-
 
 class ColoredFormatter(logging.Formatter):
-    """Formatter that adds colors to log levels for console output."""
+    """Formatter that adds colors to log levels for console output.
+
+    ``use_colors`` is decided by the caller from the stream the handler writes
+    to, which is not always stdout.
+    """
 
     # ANSI color codes
     COLORS = {
@@ -60,9 +44,9 @@ class ColoredFormatter(logging.Formatter):
     }
     RESET = "\033[0m"
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, use_colors: bool, **kwargs):
         super().__init__(*args, **kwargs)
-        self.use_colors = sys.stdout.isatty()
+        self.use_colors = use_colors
 
     def format(self, record):
         if self.use_colors:
@@ -124,28 +108,8 @@ def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=No
     if log_file_path is None:
         log_file_path = _default_log_path()
 
-    # File handler with plain formatter
-    _fmt = logging.Formatter(
-        "%(asctime)s.%(msecs)03d %(levelname)-8s [%(filename)s:%(lineno)d] %(message)s",
-        "%Y-%m-%d %H:%M:%S",
-    )
-
-    if log_file_path:
-        try:
-            # Append + rotate (not mode="w"): the log survives restarts and is
-            # capped at (DEBUG_LOG_BACKUP_COUNT + 1) * DEBUG_LOG_MAX_BYTES.
-            _fh = RotatingFileHandler(
-                log_file_path,
-                maxBytes=DEBUG_LOG_MAX_BYTES,
-                backupCount=DEBUG_LOG_BACKUP_COUNT,
-            )
-            _fh.setLevel(log_level)
-            _fh.setFormatter(_fmt)
-            log.addHandler(_fh)
-        except Exception:  # noqa: S110  # nosec B110 - best-effort file logging; a log-file failure must not prevent startup
-            pass
-
-    # Console handler with colored formatter
+    # Console handler with colored formatter, attached first so a failure
+    # opening the log file below has somewhere to be reported.
     # Use '\r\n' terminator to ensure cursor returns to column 0 on all terminals.
     # Plain '\n' can cause staircase output when D-Bus/GLib callbacks log from
     # their mainloop thread, as some terminals only interpret '\n' as line feed
@@ -157,11 +121,58 @@ def setup_logging(log_file_path=None, log_level=logging.DEBUG, console_stream=No
         ColoredFormatter(
             "%(asctime)s.%(msecs)03d %(levelname)s [%(filename)s:%(lineno)d] %(message)s",
             "%Y-%m-%d %H:%M:%S",
+            use_colors=console_stream.isatty(),
         )
     )
     log.addHandler(_ch)
 
+    if log_file_path:
+        _add_file_handler(log, log_file_path, log_level)
+
+    _line_buffer_stdout(log)
+
     return log
+
+
+def _add_file_handler(log: logging.Logger, log_file_path: str, log_level: int) -> None:
+    """Attach the rotating debug-log file handler.
+
+    A file that cannot be opened (missing directory, no permission, read-only
+    filesystem) is a warning on the console: the board must still start.
+    """
+    try:
+        # Append + rotate (not mode="w"): the log survives restarts and is
+        # capped at (DEBUG_LOG_BACKUP_COUNT + 1) * DEBUG_LOG_MAX_BYTES.
+        file_handler = RotatingFileHandler(
+            log_file_path,
+            maxBytes=DEBUG_LOG_MAX_BYTES,
+            backupCount=DEBUG_LOG_BACKUP_COUNT,
+        )
+    except OSError as e:
+        log.warning("[Logging] Could not open the debug log %s: %s", log_file_path, e)
+        return
+    file_handler.setLevel(log_level)
+    file_handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s.%(msecs)03d %(levelname)-8s [%(filename)s:%(lineno)d] %(message)s",
+            "%Y-%m-%d %H:%M:%S",
+        )
+    )
+    log.addHandler(file_handler)
+
+
+def _line_buffer_stdout(log: logging.Logger) -> None:
+    """Make stdout line-buffered so lines printed by several threads do not interleave.
+
+    A closed stdout (``ValueError``) or one whose flush fails (``OSError``) is
+    a warning: the console handler may write elsewhere, and output still works.
+    """
+    if not isinstance(sys.stdout, io.TextIOWrapper):
+        return
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (OSError, ValueError) as e:
+        log.warning("[Logging] Could not line-buffer stdout: %s", e)
 
 
 # Automatically configure and export log on module import

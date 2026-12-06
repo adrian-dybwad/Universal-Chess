@@ -38,7 +38,7 @@
   "src/universalchess/board/display_settings.py": {"FBT001": 1, "FBT002": 1, "PLC0415": 4},
   "src/universalchess/board/hardware_info.py": {"D401": 1, "FBT001": 2, "FBT002": 1, "PLR0911": 2, "PLR2004": 1, "RUF003": 2},
   "src/universalchess/board/init_callback.py": {"ANN001": 1, "ANN201": 2, "G004": 1, "PLW0603": 1},
-  "src/universalchess/board/logging.py": {"ANN001": 4, "ANN002": 1, "ANN003": 1, "ANN201": 2, "ANN202": 1, "ANN204": 1, "BLE001": 3, "D100": 1, "D102": 1, "D107": 1, "RUF012": 1, "SIM105": 2},
+  "src/universalchess/board/logging.py": {"ANN001": 4, "ANN002": 1, "ANN003": 1, "ANN201": 2, "ANN202": 1, "ANN204": 1, "D100": 1, "D102": 1, "D107": 1, "RUF012": 1},
   "src/universalchess/board/network.py": {"ANN201": 1, "D100": 1},
   "src/universalchess/board/settings.py": {"ANN001": 20, "ANN205": 10, "ARG004": 1, "D102": 2, "D400": 2, "D401": 1, "D415": 2, "G004": 2, "LOG015": 8, "PTH103": 1, "PTH105": 1, "PTH108": 1, "PTH110": 2, "PTH120": 3, "PTH123": 1, "RUF012": 1, "SIM102": 1, "TRY300": 1},
   "src/universalchess/board/setup_mode.py": {"ANN201": 1, "PLR2004": 1},
