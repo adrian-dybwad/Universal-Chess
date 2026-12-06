@@ -29,6 +29,10 @@ per-unit config.
 import logging
 import re
 
+from universalchess.managers.bluez_pairing import BluezPairingManager, BluezUnavailableError
+
+_DEFAULT_LOG = logging.getLogger(__name__)
+
 # Branded prefix for the adapter alias.
 ALIAS_PREFIX = "Universal Chess "
 
@@ -78,17 +82,19 @@ def resolve_adapter_alias(manager=None, log: logging.Logger | None = None) -> st
     Returns:
         The branded alias, or ``None`` when the MAC cannot be read or is
         malformed -- letting callers keep their prior identity. Never raises:
-        alias branding must not break Bluetooth bring-up.
+        alias branding must not break Bluetooth bring-up. BlueZ not answering
+        is a warning; any other failure is a defect, logged with its traceback.
 
     """
+    log = log if log is not None else _DEFAULT_LOG
+    manager = manager if manager is not None else BluezPairingManager()
     try:
-        if manager is None:
-            from universalchess.managers.bluez_pairing import BluezPairingManager
-
-            manager = BluezPairingManager()
         address = manager.get_adapter_info().get("address", "")
-        return derive_adapter_alias(address)
-    except Exception as e:  # noqa: BLE001 - alias resolution must not break BT bring-up
-        if log:
-            log.warning(f"[AdapterAlias] Could not resolve adapter alias: {e}")
+    except BluezUnavailableError as e:
+        log.warning("[AdapterAlias] Could not read the adapter MAC: %s", e)
         return None
+    except Exception:
+        # Boundary: Bluetooth bring-up follows, with the device name as the alias.
+        log.exception("[AdapterAlias] Reading the adapter MAC failed")
+        return None
+    return derive_adapter_alias(address)

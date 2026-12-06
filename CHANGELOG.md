@@ -2725,6 +2725,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     warning, not an error, and a defect in the web's request for a fresh
     Bluetooth status raises instead of being discarded.
 
+- **A defect deriving the board's Bluetooth name at boot was indistinguishable
+  from BlueZ not answering**: reading the adapter MAC for the
+  `Universal Chess <tail>` alias caught every exception as one warning line,
+  and logged nothing when no logger was passed. BlueZ not answering is still
+  a warning; any other failure is logged with its traceback. Both still fall
+  back to the device name so Bluetooth comes up.
+
 - **Turning Wi-Fi off did not survive a reboot**: the Connectivity switch
   ran `rfkill block wifi`, a kernel soft-block held only in RAM. On
   Raspberry Pi OS, NetworkManager keeps its own `WirelessEnabled=true` and

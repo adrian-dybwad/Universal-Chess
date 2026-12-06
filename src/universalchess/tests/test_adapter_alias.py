@@ -14,12 +14,17 @@ callers fall back to their prior identity) rather than a fabricated, meaningless
 name.
 """
 
+import logging
 import unittest
 
 from universalchess.managers.adapter_alias import (
     derive_adapter_alias,
     resolve_adapter_alias,
 )
+from universalchess.managers.bluez_pairing import BluezUnavailableError
+from universalchess.tests.log_records import records_carrying
+
+_LOG = logging.getLogger("test_adapter_alias")
 
 
 class TestDeriveAdapterAlias(unittest.TestCase):
@@ -80,14 +85,45 @@ class TestResolveAdapterAlias(unittest.TestCase):
         # so the caller keeps its prior identity rather than crashing.
         assert resolve_adapter_alias(manager=_FakeManager({"address": ""})) is None
 
-    def test_swallows_manager_errors_and_returns_none(self):
-        # Alias branding must never break BT bring-up: a manager that raises
-        # while reading the adapter must be caught and yield None, not propagate.
-        class _Boom:
-            def get_adapter_info(self):
-                raise RuntimeError("dbus down")
 
-        assert resolve_adapter_alias(manager=_Boom()) is None
+class _RaisingManager:
+    """Stand-in whose adapter read raises ``error``."""
+
+    def __init__(self, error):
+        self._error = error
+
+    def get_adapter_info(self):
+        raise self._error
+
+
+class _AliasDefectError(Exception):
+    """A defect in the adapter read, distinct from BlueZ not answering."""
+
+
+def test_unreachable_bluez_falls_back_with_a_warning_and_no_traceback(caplog):
+    # Why: at boot bluetoothd may not answer yet, an expected condition; the
+    # board keeps its device name as the alias. Manifests as None not returned
+    # (bring-up stops), or the outage logged with a traceback as if a defect.
+    error = BluezUnavailableError("org.freedesktop.DBus.Error.ServiceUnknown")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_adapter_alias(manager=_RaisingManager(error), log=_LOG) is None
+
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert records_carrying(caplog, error) == []
+
+
+def test_a_defect_reading_the_adapter_falls_back_and_is_logged_with_its_traceback(caplog):
+    # Why: Bluetooth bring-up follows, so a defect here must not stop it, but it
+    # is a bug and must be findable. It was one warning line like an outage,
+    # and nothing at all when no logger was passed. Manifests as the defect
+    # raising out of startup, or no record carrying its traceback.
+    error = _AliasDefectError("bug")
+
+    with caplog.at_level(logging.WARNING):
+        assert resolve_adapter_alias(manager=_RaisingManager(error)) is None
+
+    assert len(records_carrying(caplog, error)) == 1
 
 
 if __name__ == "__main__":
