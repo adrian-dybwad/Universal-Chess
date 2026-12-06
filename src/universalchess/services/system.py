@@ -39,6 +39,7 @@ from universalchess.state.system import (
     WIFI_DISABLED,
     WIFI_DISCONNECTED,
 )
+from universalchess.utils.holders import Lazy
 
 # Polling intervals in seconds
 BATTERY_POLL_INTERVAL = 5
@@ -340,8 +341,7 @@ class SystemPollingService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: SystemPollingService | None = None
-_lock = threading.Lock()
+_instance: Lazy[SystemPollingService] = Lazy(SystemPollingService)
 
 
 def get_system_service() -> SystemPollingService:
@@ -351,11 +351,4 @@ def get_system_service() -> SystemPollingService:
         The global SystemPollingService instance.
 
     """
-    global _instance
-
-    if _instance is None:
-        with _lock:
-            if _instance is None:
-                _instance = SystemPollingService()
-
-    return _instance
+    return _instance.get()

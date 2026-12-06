@@ -19,6 +19,7 @@ except ImportError:
 
 from universalchess.state import get_chess_clock as get_clock_state
 from universalchess.state.time_control import TimeControl
+from universalchess.utils.holders import Lazy
 
 # How often the countdown thread re-checks for the clock resuming while it is
 # stopped/paused. Short enough that a resume starts counting promptly, long
@@ -677,8 +678,7 @@ class ChessClockService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChessClockService | None = None
-_lock = threading.Lock()
+_instance: Lazy[ChessClockService] = Lazy(ChessClockService)
 
 
 def get_chess_clock_service() -> ChessClockService:
@@ -688,11 +688,4 @@ def get_chess_clock_service() -> ChessClockService:
         The global ChessClockService instance.
 
     """
-    global _instance
-
-    if _instance is None:
-        with _lock:
-            if _instance is None:
-                _instance = ChessClockService()
-
-    return _instance
+    return _instance.get()

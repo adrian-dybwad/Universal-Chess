@@ -15,6 +15,8 @@ more than one (the web UI and the board's Chromecast menu).
 import logging
 from collections.abc import Callable
 
+from universalchess.utils.holders import Lazy
+
 log = logging.getLogger(__name__)
 
 
@@ -205,19 +207,14 @@ class ChromecastState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChromecastState | None = None
+_instance: Lazy[ChromecastState] = Lazy(ChromecastState)
 
 
 def get_chromecast() -> ChromecastState:
     """Get the singleton ChromecastState instance."""
-    global _instance
-    if _instance is None:
-        _instance = ChromecastState()
-    return _instance
+    return _instance.get()
 
 
 def reset_chromecast() -> ChromecastState:
     """Reset the singleton to a fresh instance (primarily for testing)."""
-    global _instance
-    _instance = ChromecastState()
-    return _instance
+    return _instance.replace(ChromecastState())

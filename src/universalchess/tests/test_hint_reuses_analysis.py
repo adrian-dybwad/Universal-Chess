@@ -28,7 +28,7 @@ import chess.engine
 import pytest
 
 from universalchess.managers.display import DisplayManager
-from universalchess.services.analysis import AnalysisService, PositionAnalysis
+from universalchess.services.analysis import PositionAnalysis, reset_analysis_service
 from universalchess.state.analysis import reset_analysis
 from universalchess.state.chess_game import reset_chess_game
 
@@ -51,7 +51,7 @@ class RecordingHandle:
 
 
 @pytest.fixture
-def hint_setup(monkeypatch):
+def hint_setup():
     """A DisplayManager wired to a fresh AnalysisService and a recording handle.
 
     DisplayManager's constructor drives e-paper hardware, so the instance is
@@ -61,11 +61,7 @@ def hint_setup(monkeypatch):
     """
     reset_chess_game()
     reset_analysis()
-
-    from universalchess.services import analysis as analysis_module
-
-    service = AnalysisService()
-    monkeypatch.setattr(analysis_module, "_instance", service)
+    service = reset_analysis_service()
 
     manager = DisplayManager.__new__(DisplayManager)
     handle = RecordingHandle()

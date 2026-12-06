@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 
 from universalchess.state.time_control import DelayMode, TimeControl
+from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
 
 
@@ -476,7 +477,17 @@ class ChessClockState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChessClockState | None = None
+
+def _clock_following_the_game() -> ChessClockState:
+    """Build a clock wired to the game state, which it asks for the side to move."""
+    from universalchess.state.chess_game import get_chess_game
+
+    clock = ChessClockState()
+    clock.set_game_state(get_chess_game())
+    return clock
+
+
+_instance: Lazy[ChessClockState] = Lazy(_clock_following_the_game)
 
 
 def get_chess_clock() -> ChessClockState:
@@ -488,14 +499,7 @@ def get_chess_clock() -> ChessClockState:
         The global ChessClockState instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = ChessClockState()
-        # Wire up game state reference for active player lookup
-        from universalchess.state.chess_game import get_chess_game
-
-        _instance.set_game_state(get_chess_game())
-    return _instance
+    return _instance.get()
 
 
 def reset_chess_clock() -> ChessClockState:
@@ -507,12 +511,7 @@ def reset_chess_clock() -> ChessClockState:
         The new ChessClockState instance.
 
     """
-    global _instance
-    if _instance is not None:
-        _instance.set_game_state(None)
-    _instance = ChessClockState()
-    # Wire up game state reference for active player lookup
-    from universalchess.state.chess_game import get_chess_game
-
-    _instance.set_game_state(get_chess_game())
-    return _instance
+    previous = _instance.current()
+    if previous is not None:
+        previous.set_game_state(None)
+    return _instance.replace(_clock_following_the_game())

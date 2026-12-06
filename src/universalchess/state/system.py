@@ -9,6 +9,8 @@ Widgets observe this state to display status indicators in the status bar.
 import logging
 from collections.abc import Callable
 
+from universalchess.utils.holders import Lazy
+
 log = logging.getLogger(__name__)
 
 
@@ -330,7 +332,7 @@ class SystemState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: SystemState | None = None
+_instance: Lazy[SystemState] = Lazy(SystemState)
 
 
 def get_system() -> SystemState:
@@ -340,10 +342,7 @@ def get_system() -> SystemState:
         The global SystemState instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = SystemState()
-    return _instance
+    return _instance.get()
 
 
 def reset_system() -> SystemState:
@@ -355,6 +354,4 @@ def reset_system() -> SystemState:
         The new SystemState instance.
 
     """
-    global _instance
-    _instance = SystemState()
-    return _instance
+    return _instance.replace(SystemState())

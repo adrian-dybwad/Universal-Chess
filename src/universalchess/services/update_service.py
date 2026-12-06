@@ -37,6 +37,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 from universalchess.services.event_log import log_event
+from universalchess.utils.holders import Lazy
 from universalchess.utils.timeutils import utcnow_iso
 
 # Configuration
@@ -1261,12 +1262,9 @@ class UpdateService:
 
 
 # Module singleton
-_update_service: UpdateService | None = None
+_update_service: Lazy[UpdateService] = Lazy(UpdateService)
 
 
 def get_update_service() -> UpdateService:
     """Get the update service singleton."""
-    global _update_service
-    if _update_service is None:
-        _update_service = UpdateService()
-    return _update_service
+    return _update_service.get()

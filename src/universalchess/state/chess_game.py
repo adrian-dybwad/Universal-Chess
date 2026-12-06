@@ -16,6 +16,7 @@ from collections.abc import Callable
 import chess
 
 from universalchess.state import alerts
+from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
 
 
@@ -834,7 +835,7 @@ class ChessGameState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChessGameState | None = None
+_instance: Lazy[ChessGameState] = Lazy(ChessGameState)
 
 
 def get_chess_game() -> ChessGameState:
@@ -844,10 +845,7 @@ def get_chess_game() -> ChessGameState:
         The global ChessGameState instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = ChessGameState()
-    return _instance
+    return _instance.get()
 
 
 def reset_chess_game() -> ChessGameState:
@@ -859,6 +857,4 @@ def reset_chess_game() -> ChessGameState:
         The new ChessGameState instance.
 
     """
-    global _instance
-    _instance = ChessGameState()
-    return _instance
+    return _instance.replace(ChessGameState())

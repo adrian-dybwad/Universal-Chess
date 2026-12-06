@@ -10,6 +10,7 @@ import logging
 from collections.abc import Callable
 
 from universalchess.utils.accuracy import AccuracySummary, summarize
+from universalchess.utils.holders import Lazy
 
 log = logging.getLogger(__name__)
 
@@ -380,7 +381,7 @@ class AnalysisState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: AnalysisState | None = None
+_instance: Lazy[AnalysisState] = Lazy(AnalysisState)
 
 
 def get_analysis() -> AnalysisState:
@@ -390,10 +391,7 @@ def get_analysis() -> AnalysisState:
         The global AnalysisState instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = AnalysisState()
-    return _instance
+    return _instance.get()
 
 
 def reset_analysis() -> AnalysisState:
@@ -405,6 +403,4 @@ def reset_analysis() -> AnalysisState:
         The new AnalysisState instance.
 
     """
-    global _instance
-    _instance = AnalysisState()
-    return _instance
+    return _instance.replace(AnalysisState())

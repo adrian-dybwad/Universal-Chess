@@ -35,6 +35,8 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from universalchess.utils.holders import Lazy
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -201,12 +203,9 @@ def _broadcast_request(event_type: str, data: dict) -> bool:
     return get_broadcaster().broadcast_event(event_type, data)
 
 
-_CLIENT: InstallControlClient | None = None
+_CLIENT: Lazy[InstallControlClient] = Lazy(InstallControlClient)
 
 
 def get_install_control() -> InstallControlClient:
     """Return the board's shared install-control client."""
-    global _CLIENT
-    if _CLIENT is None:
-        _CLIENT = InstallControlClient()
-    return _CLIENT
+    return _CLIENT.get()

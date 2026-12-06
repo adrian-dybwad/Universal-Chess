@@ -37,6 +37,7 @@ from universalchess.state import get_chess_game as get_game_state
 from universalchess.state import get_players_state
 from universalchess.state.chess_game import ChessGameState
 from universalchess.state.players import PlayersState, format_player_label
+from universalchess.utils.holders import Lazy
 
 
 @dataclass(frozen=True)
@@ -535,7 +536,7 @@ class ChessGameService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChessGameService | None = None
+_instance: Lazy[ChessGameService] = Lazy(ChessGameService)
 
 
 def get_chess_game_service() -> ChessGameService:
@@ -545,7 +546,4 @@ def get_chess_game_service() -> ChessGameService:
         The global ChessGameService instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = ChessGameService()
-    return _instance
+    return _instance.get()

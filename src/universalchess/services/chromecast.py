@@ -35,6 +35,7 @@ except ImportError:
 # Path for e-paper static JPEG (used by web and Chromecast streaming)
 from universalchess.paths import EPAPER_STATIC_JPG
 from universalchess.state import get_chromecast as get_chromecast_state
+from universalchess.utils.holders import Lazy
 
 # Connection tuning (seconds). Bounded so a single misbehaving device cannot
 # wedge its stream thread.
@@ -549,15 +550,9 @@ class ChromecastService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: ChromecastService | None = None
-_lock = threading.Lock()
+_instance: Lazy[ChromecastService] = Lazy(ChromecastService)
 
 
 def get_chromecast_service() -> ChromecastService:
     """Get the global Chromecast service instance."""
-    global _instance
-
-    with _lock:
-        if _instance is None:
-            _instance = ChromecastService()
-        return _instance
+    return _instance.get()

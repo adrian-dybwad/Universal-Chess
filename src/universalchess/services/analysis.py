@@ -30,6 +30,7 @@ except ImportError:
 from universalchess.state import get_chess_game
 from universalchess.state.analysis import AnalysisState, get_analysis
 from universalchess.state.chess_game import ChessGameState
+from universalchess.utils.holders import Lazy
 
 if TYPE_CHECKING:
     from universalchess.services.engine_registry import EngineHandle
@@ -675,7 +676,7 @@ class AnalysisService:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: AnalysisService | None = None
+_instance: Lazy[AnalysisService] = Lazy(AnalysisService)
 
 
 def get_analysis_service() -> AnalysisService:
@@ -685,10 +686,7 @@ def get_analysis_service() -> AnalysisService:
         The global AnalysisService instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = AnalysisService()
-    return _instance
+    return _instance.get()
 
 
 def reset_analysis_service() -> AnalysisService:
@@ -700,8 +698,7 @@ def reset_analysis_service() -> AnalysisService:
         The new AnalysisService instance.
 
     """
-    global _instance
-    if _instance is not None:
-        _instance.stop()
-    _instance = AnalysisService()
-    return _instance
+    previous = _instance.current()
+    if previous is not None:
+        previous.stop()
+    return _instance.replace(AnalysisService())

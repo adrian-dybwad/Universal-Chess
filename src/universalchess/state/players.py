@@ -10,6 +10,8 @@ this state object provides an observable interface for the UI layer.
 import logging
 from collections.abc import Callable
 
+from universalchess.utils.holders import Lazy
+
 log = logging.getLogger(__name__)
 
 
@@ -203,7 +205,7 @@ class PlayersState:
 # Singleton instance
 # -----------------------------------------------------------------------------
 
-_instance: PlayersState | None = None
+_instance: Lazy[PlayersState] = Lazy(PlayersState)
 
 
 def get_players_state() -> PlayersState:
@@ -213,10 +215,7 @@ def get_players_state() -> PlayersState:
         The global PlayersState instance.
 
     """
-    global _instance
-    if _instance is None:
-        _instance = PlayersState()
-    return _instance
+    return _instance.get()
 
 
 def reset_players_state() -> PlayersState:
@@ -228,6 +227,4 @@ def reset_players_state() -> PlayersState:
         The new PlayersState instance.
 
     """
-    global _instance
-    _instance = PlayersState()
-    return _instance
+    return _instance.replace(PlayersState())
