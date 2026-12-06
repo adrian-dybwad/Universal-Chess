@@ -177,5 +177,10 @@ def test_strength_settings_that_cannot_be_generated_are_a_warning(caplog, tmp_pa
     player = start_engine_player(object(), tmp_path)
 
     assert player.state == PlayerState.READY
-    warnings = [r for r in _engine_player_problems(caplog) if MOCK_ENGINE_NAME in r.getMessage()]
+    # The shared resolver in uci_schema logs it, so the record has no [EnginePlayer] prefix.
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelno >= logging.WARNING and MOCK_ENGINE_NAME in r.getMessage()
+    ]
     assert [r.levelname for r in warnings] == ["WARNING"]

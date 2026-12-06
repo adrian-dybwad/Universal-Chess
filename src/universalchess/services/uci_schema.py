@@ -877,6 +877,32 @@ _strength_sections: dict[str, list[dict]] = {}
 # a missing or unlaunchable binary, or a config that cannot be written.
 _SEED_FAILURES = (EngineProbeError, OSError)
 
+
+def seeded_config_path(engine_name: str) -> str | None:
+    """Return the config an engine-backed player reads at game start, seeding it first.
+
+    The one resolver for every player and assistant that runs an engine. The
+    config must be generated here rather than only read: the packaged Stockfish
+    is never installed through the app, so on a fresh install nothing else may
+    have written it, and a player that only read it started its engine with no
+    options -- neither the selected strength nor the shared Hash/Threads/Syzygy
+    settings merged into it.
+
+    Returns None, logging a warning, when the config cannot be generated; the
+    engine then plays at its built-in defaults.
+    """
+    try:
+        return seed_config(engine_name)
+    except _SEED_FAILURES as e:
+        log.warning(
+            "[uci_schema] Could not generate strength settings for %s; "
+            "it plays at its defaults: %s",
+            engine_name,
+            e,
+        )
+        return None
+
+
 # Always offered, whatever the probe returned: Default is the stored strength of
 # a freshly configured player, so a list without it cannot render the current
 # selection.

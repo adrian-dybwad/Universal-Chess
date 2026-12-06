@@ -28,7 +28,7 @@ import chess.engine
 
 from universalchess.board.logging import log
 from universalchess.board.settings import Settings
-from universalchess.services import engine_profiles
+from universalchess.services import engine_profiles, uci_schema
 from universalchess.services.engine_registry import (
     ENGINE_CALL_ERRORS,
     EngineHandle,
@@ -1476,26 +1476,9 @@ class HandBrainPlayer(Player):
         log.error(f"[HandBrain] Engine not found: {self._hb_config.engine_name}")
         return None
 
-    def _resolve_uci_file_path(self):
-        """Find the UCI configuration file for this engine."""
-        import pathlib
-
-        engine_name = self._hb_config.engine_name
-
-        # Check production location
-        prod_path = pathlib.Path(f"/opt/universalchess/config/engines/{engine_name}.uci")
-        if prod_path.exists():
-            return str(prod_path)
-
-        # Check development location
-        dev_path = (
-            pathlib.Path(__file__).parent.parent / "defaults" / "engines" / f"{engine_name}.uci"
-        )
-        if dev_path.exists():
-            return str(dev_path)
-
-        log.debug(f"[HandBrain] No UCI config found for {engine_name}")
-        return None
+    def _resolve_uci_file_path(self) -> str | None:
+        """Return the strength config; see ``uci_schema.seeded_config_path``."""
+        return uci_schema.seeded_config_path(self._hb_config.engine_name)
 
     def _load_uci_options(self, uci_file_path: str) -> None:
         """Load the UCI options for the configured strength profile.

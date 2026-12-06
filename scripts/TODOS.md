@@ -28,8 +28,6 @@ Keep this file limited to **actionable, still-pending work**. Historical notes a
     - REVERSE: the human picks the piece type by lifting a piece, the engine compares the candidate moves (`root_moves` with per-engine compatibility statistics, falling back to evaluating each candidate), an invalid selection flashes, and the human can reselect.
     - An engine failure (`ENGINE_CALL_ERRORS`) recovers the turn with a warning; a defect is logged with its traceback and also recovers the turn.
   - **Design point**: an assistant by definition never moves (`assistants/README.md`), but REVERSE Hand+Brain has the engine play the move, so that half remains a `Player`. Decide whether NORMAL's piece suggestion moves to `HandBrainAssistant` while `HandBrainPlayer` keeps REVERSE.
-  - **Cleanup to fold in**:
-    - `HandBrainAssistant._resolve_uci_file_path` duplicates `EnginePlayer._resolve_uci_file_path`; share one implementation.
   - **Investigate this code's role before wiring it in**: the package and `AssistantManager` are kept, with their failure handling brought in line with the rest of the app (engine failures warn, defects carry a traceback or raise), but they were never run against the live game, so whether each piece fits the design above is unverified.
     - `HandBrainAssistant` overlaps NORMAL `HandBrainPlayer` and has none of its recovery or board cues; decide whether it absorbs that behaviour or is deleted.
     - `HintAssistant`'s analysis callback and predefined hints duplicate `DisplayManager.request_hint` and the positions-menu hint; decide whether the hint path moves onto it or it is deleted.

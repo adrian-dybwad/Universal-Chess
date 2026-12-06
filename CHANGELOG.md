@@ -4710,6 +4710,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   profiles gained generated identities is resolved by its old name or by a
   profile's own name before the fallback is reached.
 
+- **A Hand+Brain game on a fresh install ran the brain's engine with no
+  settings**: an engine's strength file is generated the first time it plays,
+  but only the engine player generated it; the Hand+Brain player read a file
+  that already existed and otherwise configured nothing. The packaged
+  Stockfish is never installed through the app, so until an engine game or a
+  strength picker had generated its file, the brain ran without its Default
+  strength and without the shared Hash and Threads settings. Every
+  engine-backed player now resolves the file through one function that
+  generates it when absent.
+
 - **Saving an Elo profile asked whether to rename it, every time**: changing
   `UCI_Elo` on a rung named for a different Elo raised a confirmation dialog from
   inside the save, so adjusting the strength of `1000 ELO` could not be saved
