@@ -3838,6 +3838,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   that dialog was one warning line with no traceback. It is now logged with
   its traceback; the menu is shown again as before.
 
+- **Reset Settings reported success when nothing had been reset**: clearing a
+  section of `centaur.ini` reports a write that failed by returning false, and
+  the reset ignored the result. A reset that changed nothing on disk was
+  logged as done, the settings reloaded with their old values, and the
+  on-board menu played its success beep. The reset now checks every section:
+  when any write fails it logs a warning and the board plays the error tone,
+  and the menu plays the success beep only when the reset reached disk. The
+  settings are reloaded either way, so the board shows what the file holds. A
+  defect in the reset is no longer swallowed as a failed reset; it is logged
+  with its traceback by the menu.
+
+- **A failing pairing prompt was logged without its traceback, and a defect
+  waiting for a splash was hidden**: when the on-board Pair/Reject prompt
+  raised, the pairing was rejected and the failure logged as one error line;
+  it is now logged with its traceback, and the pairing is still rejected. The
+  Bluetooth and engine install/uninstall splashes waited for the panel with
+  their own handlers that caught every exception, logging a defect at debug
+  or as one warning line; they now use the shared render wait, which waits
+  out a slow panel and raises anything else.
+
 - **A Chessnut app was told the board was at the starting position when the
   game's position could not be read**: the Chessnut emulator caught every
   exception around its position readers and returned the starting position, so

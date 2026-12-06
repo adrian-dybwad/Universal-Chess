@@ -113,8 +113,9 @@ def run_pairing_confirmation(
         return
     try:
         accepted = bool(on_confirm(passkey))
-    except Exception as exc:  # noqa: BLE001 - any failure must deny, not crash
-        log.error(f"[Pairing] Confirmation prompt failed; rejecting: {exc}")
+    except Exception:
+        # Boundary: application UI callback on a security gate; any failure must deny.
+        log.exception("[Pairing] Confirmation prompt failed; rejecting")
         reject()
         return
     if accepted:

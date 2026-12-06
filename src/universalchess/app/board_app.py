@@ -5154,17 +5154,19 @@ def _reset_settings_confirmed() -> str:
 
     Backs the Reset-confirm "Reset All Settings?" action. Runs the shared
     ``reset_all_settings`` (also used by the web Reset control) and returns BACK
-    so the confirmation submenu closes and the System menu redraws.
+    so the confirmation submenu closes and the System menu redraws. The success
+    beep plays only when the reset reached disk; a failed one has beeped the
+    error tone.
     """
-    reset_all_settings(
+    if reset_all_settings(
         _load_game_settings,
         log,
         board,
         GAME_SECTION,
         PLAYER1_SECTION,
         PLAYER2_SECTION,
-    )
-    board.beep(board.SOUND_GENERAL)
+    ):
+        board.beep(board.SOUND_GENERAL)
     return "BACK"
 
 

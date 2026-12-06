@@ -19,25 +19,34 @@ def reset_all_settings(
     settings_section: str,
     player1_section: str,
     player2_section: str,
-) -> None:
+) -> bool:
     """Clear the game/player settings sections and reload defaults.
 
     The single reset code path shared by the e-paper Reset Settings menu (after
     its confirmation) and the web Reset control (which confirms in the browser).
     Clears the three sections in ``centaur.ini`` then reloads, so the in-memory
-    settings drop back to defaults without a restart. On failure the board beeps
-    the error tone (matching the on-board behavior) and the exception is
-    swallowed so a partial reset does not crash the caller.
+    settings drop back to defaults without a restart.
+
+    ``clear_section`` reports a write that failed by returning False, having
+    logged the error. Every section is still attempted and the settings are
+    reloaded either way, so memory matches the file; the board then beeps the
+    error tone and the reset reports failure. A defect raises to the caller's
+    boundary.
+
+    Returns:
+        Whether every section was cleared on disk.
+
     """
-    try:
-        for section in [settings_section, player1_section, player2_section]:
-            clear_section(section)
-        log.info("[Settings] Cleared all game/player settings from centaur.ini")
+    cleared = [
+        clear_section(section) for section in (settings_section, player1_section, player2_section)
+    ]
 
-        # Reload from file (will use defaults since sections are empty)
-        load_game_settings()
+    # Reload from file (defaults for every section that was cleared)
+    load_game_settings()
 
-        log.info("[Settings] Settings reset to defaults")
-    except Exception as e:
-        log.error(f"[Settings] Error resetting settings: {e}")
+    if not all(cleared):
+        log.warning("[Settings] Could not clear every settings section; settings were not reset")
         board.beep(board.SOUND_WRONG_MOVE, event_type="error")
+        return False
+    log.info("[Settings] Settings reset to defaults")
+    return True

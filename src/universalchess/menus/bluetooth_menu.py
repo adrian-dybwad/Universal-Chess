@@ -14,10 +14,12 @@ Pair action.
 
 import time
 
-from universalchess.board.logging import log
 from universalchess.epaper import SplashScreen
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.i18n import t
 from universalchess.menus.engine import MenuRow
+
+_SPLASH_RENDER_TIMEOUT_SECONDS = 2.0
 
 
 def _has_friendly_name(device: dict) -> bool:
@@ -51,14 +53,13 @@ def show_splash(board, message: str, hold_seconds: float = 0.0) -> None:
     board.display_manager.add_widget(
         SplashScreen(board.display_manager.update, message=message, leave_room_for_status_bar=False)
     )
-    promise = board.display_manager.update(full=True, immediate=True)
-    if promise:
-        try:
-            promise.result(timeout=2.0)
-        except Exception as e:
-            # The caller's next step does not depend on this refresh; the wait
-            # only keeps the status readable before it moves on.
-            log.debug("[Bluetooth] Splash refresh wait failed (continuing): %s", e)
+    # The caller's next step does not depend on this refresh; the wait only
+    # keeps the status readable before it moves on.
+    wait_for_render(
+        board.display_manager.update(full=True, immediate=True),
+        _SPLASH_RENDER_TIMEOUT_SECONDS,
+        "[Bluetooth] Splash",
+    )
     if hold_seconds > 0:
         time.sleep(hold_seconds)
 

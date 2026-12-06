@@ -64,7 +64,7 @@ UI_TEXT_ARGUMENT = {
     "show_dismissible_splash": (1,),
     "_show_update_splash": (1,),
     "make_entry": (1,),
-    "_show_splash": (2,),
+    "_show_splash": (1,),
 }
 
 # Keywords that carry panel text on a UI constructor.

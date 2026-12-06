@@ -22,10 +22,10 @@ compiler still holds open races the build instead of reclaiming finished work.
 import os
 import time
 from collections.abc import Callable
-from concurrent.futures import TimeoutError as RenderTimeoutError
 from typing import Any
 
 from universalchess.epaper import SplashScreen
+from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
@@ -508,28 +508,6 @@ def _status_line(row) -> str:
     return row.summary or ""
 
 
-def _wait_for_splash(promise, log, what: str) -> None:
-    """Wait briefly for a splash to reach the panel, then continue regardless.
-
-    The wait exists only so the user sees the screen before the work behind it
-    starts; the work itself does not depend on the render. A slow, cancelled, or
-    failed panel update is therefore logged and not raised -- aborting an install
-    or uninstall the user asked for because a display refresh stalled would be
-    the worse outcome. ``promise`` is None on displays that render synchronously.
-    """
-    if promise is None:
-        return
-    try:
-        promise.result(timeout=_SPLASH_RENDER_TIMEOUT_SECONDS)
-    except RenderTimeoutError:
-        log.debug(
-            f"[EngineManager] {what} splash not rendered within "
-            f"{_SPLASH_RENDER_TIMEOUT_SECONDS}s; continuing"
-        )
-    except Exception as e:
-        log.warning(f"[EngineManager] {what} splash failed to render: {e}")
-
-
 def _resume_store():
     """Return the shared resume-point store, built on first use.
 
@@ -556,15 +534,24 @@ def read_install_status() -> dict:
     return STORE.observed_status_dict()
 
 
-def _show_splash(board, log, message: str, what: str):
-    """Take over the screen with a message, returning the splash to update."""
+def _show_splash(board, message: str, what: str):
+    """Take over the screen with a message, returning the splash to update.
+
+    The wait exists only so the user sees the screen before the work behind it
+    starts; the work itself does not depend on the render, so a slow panel is
+    waited out and the work goes on.
+    """
     board.display_manager.clear_widgets(addStatusBar=False)
     splash = SplashScreen(
         board.display_manager.update,
         message=message,
         leave_room_for_status_bar=False,
     )
-    _wait_for_splash(board.display_manager.add_widget(splash), log, what)
+    wait_for_render(
+        board.display_manager.add_widget(splash),
+        _SPLASH_RENDER_TIMEOUT_SECONDS,
+        f"[EngineManager] {what} splash",
+    )
     return splash
 
 
@@ -623,7 +610,6 @@ def show_engine_install_progress(
         board.beep(board.SOUND_GENERAL, event_type="error")
         _show_splash(
             board,
-            log,
             t("engine.cannot_install", engine=display_name, error=result.message),
             f"{display_name} refusal",
         )
@@ -677,7 +663,6 @@ def _watch_install(
     """Render the shared install state until the install ends or the user leaves."""
     progress_splash = _show_splash(
         board,
-        log,
         t("engine.installing_estimate", engine=display_name, minutes=estimated_minutes),
         f"{display_name} install",
     )
@@ -1140,7 +1125,6 @@ def handle_engine_detail_menu(
                 board.beep(board.SOUND_GENERAL, event_type="error")
                 _show_splash(
                     board,
-                    log,
                     t("engine.could_not_discard", error=discarded.message),
                     f"{display_name} discard",
                 )
@@ -1151,7 +1135,6 @@ def handle_engine_detail_menu(
             log.info(f"[EngineManager] Uninstalling {engine_name}")
             uninstall_splash = _show_splash(
                 board,
-                log,
                 t("engine.uninstalling", engine=display_name),
                 f"{display_name} uninstall",
             )

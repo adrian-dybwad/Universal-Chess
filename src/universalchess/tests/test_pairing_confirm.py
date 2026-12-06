@@ -10,6 +10,7 @@ Why these tests exist:
   unknown device.
 """
 
+import logging
 import unittest
 from unittest.mock import MagicMock
 
@@ -140,6 +141,26 @@ class TestRunPairingConfirmation(unittest.TestCase):
 
         reject.assert_called_once_with()
         accept.assert_not_called()
+
+    def test_confirm_callback_exception_is_logged_with_its_traceback(self):
+        """A confirm UI that raises is logged with its traceback while the pairing is refused.
+
+        Why: the failure was one error line, so a defect in the on-board prompt
+        could not be located from the log.
+
+        How a regression manifests: no record carries the error.
+        """
+        error = RuntimeError("display failure")
+        log = logging.getLogger("test_pairing_confirm")
+
+        def boom(_passkey):
+            raise error
+
+        with self.assertLogs(log, level="ERROR") as captured:
+            run_pairing_confirmation(boom, "001234", MagicMock(), MagicMock(), log)
+
+        carrying = [r for r in captured.records if r.exc_info and r.exc_info[1] is error]
+        assert len(carrying) == 1
 
     def test_auto_accept_pairs_without_prompting(self):
         """A board-initiated keyboard pair auto-accepts without an on-board prompt.
