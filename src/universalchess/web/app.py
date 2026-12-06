@@ -40,6 +40,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING
 from xml.sax.saxutils import (  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
     escape,  # nosec B406  # saxutils.escape performs output encoding (escaping), not XML parsing
 )
@@ -92,12 +93,16 @@ from universalchess.tls import (
     start_legacy_probe_server,
     suggested_router_suffix,
 )
+from universalchess.utils.holders import Cell, Lazy
 from universalchess.utils.safe_path import safe_under_base
 from universalchess.utils.timeutils import to_utc_iso
 from universalchess.web.credential_cache import VerifiedCredentialCache
 from universalchess.web.piece_svg import (
     get_piece_images,
 )
+
+if TYPE_CHECKING:
+    from universalchess.managers.engine_manager import EngineManager
 from universalchess.web.start_up_steps import run_start_up_step
 
 # Conditionally import crypt (removed in Python 3.13+, may not be available)
@@ -318,13 +323,12 @@ def build_content_security_policy(
 # response, so the setting cannot be re-parsed each time; keying the cache on the
 # file's mtime keeps it correct no matter which process wrote the change (the
 # board's menus write the same file).
-_deep_analysis_cache = (None, False)
+_deep_analysis_cache: Cell[tuple[float | None, bool]] = Cell((None, False))
 
 
 def reset_deep_analysis_cache() -> None:
     """Discard the cached deep-analysis flag, forcing a re-read."""
-    global _deep_analysis_cache
-    _deep_analysis_cache = (None, False)
+    _deep_analysis_cache.set((None, False))
 
 
 def deep_analysis_enabled() -> bool:
@@ -333,7 +337,6 @@ def deep_analysis_enabled() -> bool:
     Fails closed: an unreadable or malformed config yields False, so a broken
     centaur.ini cannot quietly hand every install the widened policy.
     """
-    global _deep_analysis_cache
     import configparser
     import os
 
@@ -344,7 +347,7 @@ def deep_analysis_enabled() -> bool:
     except OSError:
         return False
 
-    cached_mtime, cached_value = _deep_analysis_cache
+    cached_mtime, cached_value = _deep_analysis_cache.get()
     if cached_mtime == mtime:
         return cached_value
 
@@ -355,7 +358,7 @@ def deep_analysis_enabled() -> bool:
     except configparser.Error:
         return False
 
-    _deep_analysis_cache = (mtime, value)
+    _deep_analysis_cache.set((mtime, value))
     return value
 
 
@@ -2135,7 +2138,7 @@ def logo_image():
 
 # Piece images are generated from SVGs on-demand (lazy-loaded and cached)
 # The size matches the original PNG pieces for video frame generation
-_piece_images: dict[str, Image.Image] | None = None
+_piece_images: Lazy[dict[str, Image.Image]] = Lazy(lambda: get_piece_images(size=120))
 
 
 def _get_piece_images() -> dict[str, Image.Image]:
@@ -2145,24 +2148,49 @@ def _get_piece_images() -> dict[str, Image.Image]:
         Dictionary mapping FEN piece characters to PIL Images.
 
     """
-    global _piece_images
-    if _piece_images is None:
-        _piece_images = get_piece_images(size=120)
-    return _piece_images
+    return _piece_images.get()
 
 
 logo = Image.open(str(pathlib.Path(__file__).parent.resolve()) + "/../web/static/logo_mods_web.png")
 
-# Classic-Chromecast snapshot cache, populated lazily by
-# _render_classic_cast_frame. Deliberately NOT primed here: the board rewrites
-# EPAPER_STATIC_JPG in place on every panel refresh, so decoding it at import
-# could observe a half-written file and raise UnidentifiedImageError -- which at
-# module scope kills the web process before it binds its port (seen on a board,
-# recovered only by systemd's Restart=always). The renderer already reloads on an
-# mtime change or a None cache and handles a failed decode, so priming added a
-# startup crash vector and nothing else. Guarded by test_web_app_import_safety.
-moddate = -1
-sc = None
+
+class EpaperSnapshotCache:
+    """The e-paper snapshot the classic Chromecast frame shows, decoded on demand.
+
+    Deliberately NOT primed at import: the board rewrites EPAPER_STATIC_JPG in
+    place on every panel refresh, so decoding it at import could observe a
+    half-written file and raise UnidentifiedImageError -- which at module scope
+    kills the web process before it binds its port (seen on a board, recovered
+    only by systemd's Restart=always). :meth:`current` reloads on an mtime change
+    or an empty cache and handles a failed decode. Guarded by
+    test_web_app_import_safety.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty cache; nothing is read until the first frame."""
+        self._mtime = -1
+        self._image: Image.Image | None = None
+
+    def current(self) -> Image.Image:
+        """Return the snapshot, reloaded if the file changed since the last frame.
+
+        A snapshot that cannot be read keeps the last one decoded, or a blank
+        frame when none has been.
+        """
+        try:
+            mtime = os.stat(EPAPER_STATIC_JPG)[8]
+            if mtime != self._mtime or self._image is None:
+                with Image.open(EPAPER_STATIC_JPG) as snapshot:
+                    self._image = snapshot.convert("RGB").copy()
+                self._mtime = mtime
+        except (OSError, UnidentifiedImageError) as e:
+            app.logger.warning("Could not load e-paper snapshot for Chromecast classic mode: %s", e)
+            if self._image is None:
+                self._image = Image.new(mode="RGB", size=(400, 360), color=(255, 255, 255))
+        return self._image
+
+
+_epaper_snapshot = EpaperSnapshotCache()
 
 # /video frame production is change-driven, not clock-driven. A 1920x1080 JPEG
 # render takes longer than a frame interval on the board's single ARMv6 core, so
@@ -2249,7 +2277,7 @@ class _VideoFrameCache:
     and stores the encoded bytes under the lock; the rest reuse it. CPU cost
     therefore tracks how often the board changes, not how many clients are
     connected. Rendering runs under the lock because the classic layout also
-    reads/writes the snapshot globals (sc/moddate); serializing renders on a
+    reads/writes the e-paper snapshot cache; serializing renders on a
     single-core board is no loss and removes that latent data race.
     """
 
@@ -2363,7 +2391,6 @@ def _render_classic_cast_frame(curfen, piece_images):
     are pasted with their own alpha masks, and the e-paper snapshot has no alpha,
     so the full-image RGBA->RGB convert is unnecessary.
     """
-    global logo, sc, moddate
     x_offset = 345
     y_offset = 16
     sqsize = 130.9
@@ -2387,17 +2414,7 @@ def _render_classic_cast_frame(curfen, piece_images):
     draw_chess_board(draw, x_offset, 0, sqsize)
     render_chess_pieces(image, curfen, piece_images, x_offset, y_offset, sqsize)
 
-    try:
-        newmoddate = os.stat(EPAPER_STATIC_JPG)[8]
-        if newmoddate != moddate or sc is None:
-            with Image.open(EPAPER_STATIC_JPG) as snapshot:
-                sc = snapshot.convert("RGB").copy()
-            moddate = newmoddate
-    except (OSError, UnidentifiedImageError) as e:
-        app.logger.warning("Could not load e-paper snapshot for Chromecast classic mode: %s", e)
-        if sc is None:
-            sc = Image.new(mode="RGB", size=(400, 360), color=(255, 255, 255))
-    image.paste(sc, (x_offset + 1216 - 130, 635))
+    image.paste(_epaper_snapshot.current(), (x_offset + 1216 - 130, 635))
     image.paste(logo, (x_offset + 1216 - 130, 0), logo)
     return image
 
@@ -2611,7 +2628,6 @@ def api_board_move():
 
 
 def fenToImage(fen):
-    global logo
     piece_images = _get_piece_images()
     curfen = parse_fen_to_board_string(fen)
     image = Image.new(mode="RGBA", size=(1200, 1080), color=(255, 255, 255))
@@ -6160,7 +6176,7 @@ _engine_resume_store = install_resume.ResumePointStore(build_root=_ENGINE_BUILD_
 # The EngineManager running the install in flight, so a stop request reaches the
 # instance actually doing the work. A handler that built its own EngineManager
 # would set a cancellation flag nothing is watching.
-_active_install_manager = None
+_active_install_manager: Cell[EngineManager | None] = Cell(None)
 
 
 def _record_resume_point(state, reason: str) -> None:
@@ -6478,7 +6494,6 @@ def _run_engine_install(
     ``finish(success=False)`` would show the user an install error for something
     they asked for.
     """
-    global _active_install_manager
     from universalchess.managers.engine_manager import EngineManager
 
     def on_stage(stage, message, fraction, **measurements):
@@ -6488,7 +6503,7 @@ def _run_engine_install(
         _engine_install_store.update(stage, message, fraction, **measurements)
 
     engine_manager = EngineManager()
-    _active_install_manager = engine_manager
+    _active_install_manager.set(engine_manager)
     try:
         success = engine_manager.install_engine(
             engine_name,
@@ -6512,7 +6527,7 @@ def _run_engine_install(
         _engine_install_store.finish(success=False, error="Installation failed")
         _tell_board_install_status(engine_name, "failed", "Installation failed")
     finally:
-        _active_install_manager = None
+        _active_install_manager.set(None)
 
 
 def _start_engine_install(
@@ -7107,7 +7122,7 @@ def _install_action(engine_name: str | None, ref: str | None = None) -> InstallA
 def _stop_action() -> InstallAction:
     """Ask the running install to stop, leaving its build tree in place."""
     status = _engine_install_store.status_dict()
-    manager = _active_install_manager
+    manager = _active_install_manager.get()
     if not status["active"] or manager is None:
         # No install, or it finished between the status read and here. Either way
         # there is nothing to stop and no error to report.

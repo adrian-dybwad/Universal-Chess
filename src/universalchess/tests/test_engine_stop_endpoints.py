@@ -116,9 +116,9 @@ def resume_store(tmp_path):
 @pytest.fixture(autouse=True)
 def no_active_manager():
     """Clear the reference to the running install between tests."""
-    webapp._active_install_manager = None
+    webapp._active_install_manager.set(None)
     yield
-    webapp._active_install_manager = None
+    webapp._active_install_manager.set(None)
 
 
 def _pause(store: ResumePointStore, engine: str, ref: str, percent: int = 61) -> ResumePoint:
@@ -160,7 +160,7 @@ class TestStop:
         """
         install_store.start(ENGINE, "Reckless", estimated_seconds=3600.0, ref=ENGINE_REF)
         manager = _FakeManager()
-        webapp._active_install_manager = manager
+        webapp._active_install_manager.set(manager)
 
         resp = _post(client, "/api/engines/stop")
 
@@ -601,7 +601,7 @@ class TestRequestsFromTheBoard:
         """
         install_store.start(ENGINE, "Reckless", estimated_seconds=3600.0, ref=ENGINE_REF)
         manager = _FakeManager()
-        webapp._active_install_manager = manager
+        webapp._active_install_manager.set(manager)
 
         self._request("stop")
 

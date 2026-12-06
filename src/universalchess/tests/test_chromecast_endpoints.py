@@ -261,9 +261,8 @@ def test_classic_video_survives_unreadable_epaper_snapshot(client, monkeypatch):
     # for the whole interpreter (including pytest's own pathlib/linecache use
     # while formatting tracebacks). The stub must therefore be a faithful
     # os.stat: keep the real signature, return a real os.stat_result, and only
-    # fake the epaper snapshot (st_mtime=1 so it differs from moddate=0 and
-    # forces the Image.open reload path under test); everything else delegates
-    # to the real os.stat.
+    # fake the epaper snapshot (an empty cache forces the Image.open reload
+    # path under test); everything else delegates to the real os.stat.
     real_stat = webapp.os.stat
 
     def fake_stat(path, *args, **kwargs):
@@ -277,8 +276,7 @@ def test_classic_video_survives_unreadable_epaper_snapshot(client, monkeypatch):
         raise webapp.UnidentifiedImageError("partial snapshot")
 
     monkeypatch.setattr(webapp.Image, "open", fail_open)
-    monkeypatch.setattr(webapp, "sc", None)
-    monkeypatch.setattr(webapp, "moddate", 0)
+    monkeypatch.setattr(webapp, "_epaper_snapshot", webapp.EpaperSnapshotCache())
 
     response = client.get("/video?source=classic", buffered=False)
     chunk = next(response.response)

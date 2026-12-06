@@ -10,8 +10,8 @@ Why these tests exist:
     ``Restart=always`` brought the web interface back.
 
     The import-time read was also redundant. ``_render_classic_cast_frame`` is
-    the sole consumer of the ``sc``/``moddate`` globals and already reloads the
-    snapshot whenever its mtime changed or ``sc`` is None, catching
+    the sole consumer of the snapshot cache, which already reloads the
+    snapshot whenever its mtime changed or nothing is cached, catching
     ``UnidentifiedImageError``/``OSError`` and falling back to a blank frame.
     Every other reader of the snapshot (``_read_epaper_snapshot_bytes``) carried
     a partial-write guard; the import-time read was the only unguarded one.

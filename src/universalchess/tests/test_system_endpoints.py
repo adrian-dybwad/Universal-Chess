@@ -16,6 +16,7 @@ import types
 import pytest
 
 from universalchess.tests.webapp_fixture import configure_for_testing
+from universalchess.utils.holders import Cell
 
 pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
@@ -215,7 +216,7 @@ def running_install(monkeypatch):
     store = _InstallStore(INSTALLING_ENGINE)
     manager = _InstallManager(store)
     monkeypatch.setattr(webapp, "_engine_install_store", store)
-    monkeypatch.setattr(webapp, "_active_install_manager", manager)
+    monkeypatch.setattr(webapp, "_active_install_manager", Cell(manager))
     return manager
 
 
