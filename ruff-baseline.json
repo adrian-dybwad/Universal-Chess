@@ -286,7 +286,7 @@
   "src/universalchess/services/profile_references.py": {"PLC0415": 2, "PLR0913": 1},
   "src/universalchess/services/system.py": {"ANN204": 1, "PLC0415": 2, "PLR2004": 3, "PLW0603": 1},
   "src/universalchess/services/system_time_service.py": {"EM101": 1, "EM102": 2, "FBT001": 2, "PLW0603": 2, "TRY003": 3},
-  "src/universalchess/services/syzygy.py": {"ANN401": 1, "BLE001": 1, "D401": 3, "EM101": 1, "EM102": 3, "FBT001": 1, "FBT003": 1, "PLR2004": 1, "PLW0603": 1, "PTH105": 1, "PTH112": 2, "PTH120": 1, "PTH123": 2, "PTH204": 1, "PTH208": 1, "RUF001": 2, "RUF002": 6, "RUF003": 1, "TRY003": 4, "TRY300": 1, "TRY301": 2},
+  "src/universalchess/services/syzygy.py": {"ANN401": 1, "D401": 3, "EM101": 1, "EM102": 3, "FBT001": 1, "FBT003": 1, "PLR2004": 1, "PLW0603": 1, "PTH105": 1, "PTH112": 2, "PTH120": 1, "PTH123": 2, "PTH204": 1, "PTH208": 1, "RUF001": 2, "RUF002": 6, "RUF003": 1, "TRY003": 4, "TRY300": 1, "TRY301": 2},
   "src/universalchess/services/timezone_service.py": {"EM102": 1, "PLW0603": 1, "PTH115": 1, "TRY003": 1},
   "src/universalchess/services/uci_schema.py": {"A002": 1, "ANN001": 4, "ANN202": 1, "ANN204": 1, "ARG001": 1, "BLE001": 1, "C901": 1, "D107": 1, "E402": 1, "EM102": 6, "PERF401": 2, "PLC0415": 5, "PLR0911": 1, "PTH107": 1, "PTH110": 4, "PTH113": 1, "PTH116": 1, "PTH118": 3, "PTH119": 2, "PTH120": 1, "PTH207": 1, "PTH208": 1, "RUF001": 1, "TRY003": 6},
   "src/universalchess/services/update_service.py": {"ANN001": 2, "ANN202": 1, "ANN204": 1, "C901": 1, "D107": 1, "D401": 2, "E501": 1, "EM101": 3, "FBT001": 1, "G004": 28, "PLR0911": 1, "PLR2004": 2, "PLW0603": 1, "PTH119": 3, "PTH123": 3, "SIM108": 1, "TRY003": 3, "TRY300": 3, "TRY301": 1},

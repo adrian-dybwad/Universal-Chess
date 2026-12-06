@@ -2223,6 +2223,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   service user, and a folder that is still unwritable is refused with
   that reason instead of accepting the job.
 
+- **A defect in the tablebase download read like a network failure**: the
+  download thread caught every exception as a one-line warning. A network
+  failure, a timeout or a full disk still is one; anything else is logged
+  with its traceback. Either way the download ends as "Download failed."
+
 - **The coach remark stays on screen while analysing on a phone**: the
   web review and live-board layouts nested the coach inside the Analysis
   box in the right-hand column. On a narrow viewport that column stacks

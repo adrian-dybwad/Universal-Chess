@@ -449,36 +449,50 @@ def start_download(directory: str | None = None) -> tuple[bool, str]:
             {"active": True, "percent": 0, "message": "Starting…", "error": None}
         )
 
-    def run() -> None:
-        try:
-
-            def on_progress(done: int, total: int, filename: str) -> None:
-                percent = int(done * 100 / total) if total else 100
-                _set_download_state(percent=percent, message=filename)
-
-            complete = download_tables(
-                directory=folder,
-                should_stop=_download_stop.is_set,
-                on_progress=on_progress,
-            )
-            if _download_stop.is_set() and not complete:
-                _set_download_state(message="Stopped", percent=_download_state["percent"])
-            elif complete:
-                _set_download_state(percent=100, message="Installed")
-            else:
-                _set_download_state(error="Download did not finish.", message="Failed")
-        except PermissionError:
-            log.warning("Syzygy download cannot write to %s", folder)
-            _set_download_state(error=WRITE_REFUSED, message="Failed")
-        except Exception as exc:
-            log.warning("Syzygy download failed: %s", exc)
-            _set_download_state(error="Download failed.", message="Failed")
-        finally:
-            _set_download_state(active=False)
-
-    worker = threading.Thread(target=run, name="syzygy-download", daemon=True)
+    worker = threading.Thread(
+        target=_run_download, args=(folder,), name="syzygy-download", daemon=True
+    )
     worker.start()
     return True, "Downloading 3–5-piece tablebases."
+
+
+def _record_download_progress(done: int, total: int, filename: str) -> None:
+    percent = int(done * 100 / total) if total else 100
+    _set_download_state(percent=percent, message=filename)
+
+
+def _run_download(folder: str) -> None:
+    """Download into ``folder`` on the worker thread, recording the outcome.
+
+    A folder that cannot be written, a network failure and a full disk are
+    warnings; anything else is a defect, logged with its traceback. Each ends
+    the download as Failed.
+    """
+    try:
+        complete = download_tables(
+            directory=folder,
+            should_stop=_download_stop.is_set,
+            on_progress=_record_download_progress,
+        )
+        if _download_stop.is_set() and not complete:
+            _set_download_state(message="Stopped")
+        elif complete:
+            _set_download_state(percent=100, message="Installed")
+        else:
+            _set_download_state(error="Download did not finish.", message="Failed")
+    except PermissionError:
+        log.warning("Syzygy download cannot write to %s", folder)
+        _set_download_state(error=WRITE_REFUSED, message="Failed")
+    except OSError as exc:
+        # urllib's URLError and HTTPError, a timeout, a full disk.
+        log.warning("Syzygy download failed: %s", exc)
+        _set_download_state(error="Download failed.", message="Failed")
+    except Exception:
+        # Boundary: the download thread's top level.
+        log.exception("Syzygy download failed")
+        _set_download_state(error="Download failed.", message="Failed")
+    finally:
+        _set_download_state(active=False)
 
 
 def cancel_download() -> None:

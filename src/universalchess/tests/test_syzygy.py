@@ -18,6 +18,9 @@ How a regression manifests
 - Download proceeding when free space is below the 3–5-piece footprint.
 """
 
+import logging
+import time
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -289,6 +292,59 @@ def test_start_download_refuses_when_folder_is_not_writable(tmp_path):
     assert accepted is False
     assert message == syzygy.WRITE_REFUSED
     assert syzygy.status(str(tmp_path / "syzygy"))["downloading"] is False
+
+
+class _DownloadDefectError(Exception):
+    """A failure no download step expects, standing in for a defect."""
+
+
+DOWNLOAD_FINISH_TIMEOUT_SECONDS = 5.0
+
+
+def _run_download_where_urlopen_raises(tmp_path, monkeypatch, error):
+    """Start a download whose first request raises ``error``; wait for it to end."""
+
+    def urlopen(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(syzygy, "_free_bytes", lambda _directory: syzygy.MIN_FREE_BYTES)
+    monkeypatch.setattr(syzygy.urllib.request, "urlopen", urlopen)
+    accepted, _message = syzygy.start_download(str(tmp_path))
+    assert accepted is True
+    deadline = time.monotonic() + DOWNLOAD_FINISH_TIMEOUT_SECONDS
+    while syzygy.download_active():
+        assert time.monotonic() < deadline, "download worker did not finish"
+        time.sleep(0.01)
+    return syzygy.status(str(tmp_path))
+
+
+@pytest.mark.parametrize(
+    ("error", "level"),
+    [
+        pytest.param(urllib.error.URLError("offline"), logging.WARNING, id="network"),
+        pytest.param(_DownloadDefectError("defect"), logging.ERROR, id="defect"),
+    ],
+)
+def test_a_failed_download_reports_failure_and_logs_a_defect_with_its_traceback(
+    tmp_path, monkeypatch, caplog, error, level
+):
+    """A network failure is a warning; a defect is an error with its traceback.
+
+    Why: the download thread caught every exception as a one-line warning, so
+    a defect in the download read like the board being offline.
+
+    How a regression manifests: the status does not show "Download failed.",
+    the record is at the wrong level, or the defect's record lacks its
+    traceback (a network failure's has none).
+    """
+    status = _run_download_where_urlopen_raises(tmp_path, monkeypatch, error)
+
+    assert status["error"] == "Download failed."
+    assert status["downloading"] is False
+    records = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [r.levelno for r in records] == [level]
+    expected_exc_info = error if level == logging.ERROR else None
+    assert (records[0].exc_info[1] if records[0].exc_info else None) is expected_exc_info
 
 
 def test_delete_removes_only_expected_stems(tmp_path):
