@@ -24,9 +24,24 @@ except ImportError:
 _knight_logos: dict[int, tuple[Image.Image, Image.Image]] = {}
 
 
-def _white_halo(silhouette: Image.Image) -> Image.Image:
-    """``silhouette`` grown by one pixel: where to matte white on a dithered fill."""
-    return silhouette.convert("L").filter(ImageFilter.MaxFilter(3)).convert("1")
+def _paste_scaled(
+    target: Image.Image,
+    image: Image.Image,
+    mask: Image.Image | None,
+    center: tuple[int, int],
+    size: int,
+) -> None:
+    """Composite ``image`` at ``size`` centered on ``center``, through ``mask`` when given.
+
+    Scales the image and its mask with nearest-neighbour to keep pixel art
+    crisp, so the menu background shows around a masked figure.
+    """
+    if image.size != (size, size):
+        image = image.resize((size, size), Image.NEAREST)
+        if mask is not None:
+            mask = mask.resize((size, size), Image.NEAREST)
+    x, y = center
+    target.paste(image, (x - size // 2, y - size // 2), mask)
 
 
 def set_knight_logo(size: int, logo: Image.Image, mask: Image.Image) -> None:
@@ -89,6 +104,7 @@ class IconButtonWidget(Widget):
         description_font_size: int = 11,
         icon_image: Image.Image = None,
         icon_mask: Image.Image = None,
+        selected_icon_image: Image.Image | None = None,
         trailing_icon_name: str | None = None,
     ):
         """Initialize icon button widget.
@@ -126,6 +142,11 @@ class IconButtonWidget(Widget):
                        of a drawn icon_name (composited via icon_mask)
             icon_mask: Optional transparency mask for icon_image (opaque where the
                        image should show)
+            selected_icon_image: Optional opaque image shown as the main icon
+                       while selected. When set it is the only mark of
+                       selection: the button keeps its white background and
+                       black text, so a label stays readable (the promotion
+                       menu shows the piece on its dark square).
             trailing_icon_name: Optional icon drawn at the right edge (e.g. a
                        radio indicator) in addition to the main icon
 
@@ -136,6 +157,7 @@ class IconButtonWidget(Widget):
         self.icon_name = icon_name
         self.icon_image = icon_image
         self.icon_mask = icon_mask
+        self.selected_icon_image = selected_icon_image
         self.trailing_icon_name = trailing_icon_name
         self.selected = selected
         self.enabled = enabled
@@ -254,6 +276,11 @@ class IconButtonWidget(Widget):
             self.selected = selected
             self.invalidate_cache()
 
+    @property
+    def _fills_selection(self) -> bool:
+        """Whether the button is drawn dark: selected, with no selected_icon_image."""
+        return self.selected and self.selected_icon_image is None
+
     def _apply_dither_pattern(self, img: Image.Image, shade: int) -> None:
         """Apply a dither pattern to an image.
 
@@ -355,7 +382,7 @@ class IconButtonWidget(Widget):
         # Draw button background (only inside border area, not margin).
         # border_width 0 is a frameless cell: no stroke, so content can use the
         # inner area. Selected still dithers so focus is visible without a box.
-        if self.selected:
+        if self._fills_selection:
             # Selected: dark grey background inside the border. On GDEW029I6FD
             # that shade is a flat gray; every other panel dithers it.
             from universalchess.epaper.gray import draws_gray, shade_luma
@@ -389,7 +416,7 @@ class IconButtonWidget(Widget):
                 width=self.border_width,
             )
 
-        text_color = 255 if self.selected else 0
+        text_color = 255 if self._fills_selection else 0
         lines = self.label.split("\n")
         line_height = self.font_size + 2  # Add small spacing between lines
 
@@ -666,7 +693,7 @@ class IconButtonWidget(Widget):
                 trailing_cx,
                 trailing_cy,
                 trailing_size,
-                self.selected,
+                self._fills_selection,
             )
             trailing_reserved = trailing_size + 2 * self.icon_margin
 
@@ -718,7 +745,7 @@ class IconButtonWidget(Widget):
             start_x + icon_size // 2,
             center_y,
             icon_size,
-            self.selected,
+            self._fills_selection,
         )
 
         text_x = start_x + icon_size + gap
@@ -756,46 +783,28 @@ class IconButtonWidget(Widget):
     def _draw_main_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, selected: bool):
         """Draw the button's main icon: a preview image if set, else a named icon.
 
-        When icon_image is provided it is composited (through icon_mask) so it
-        sits on the menu background; otherwise the drawn icon_name is used.
+        A selected button with a selected_icon_image pastes that image as is.
+        Otherwise an icon_image is composited (through icon_mask) so it sits on
+        the menu background, inverted on the dark selected fill, and without
+        one the drawn icon_name is used.
 
         Args:
             draw: ImageDraw object whose backing image receives the paste
             x: X center position
             y: Y center position
             size: Icon size in pixels
-            selected: Whether the button is selected (inverts the preview)
+            selected: Whether the button is selected
 
         """
-        if self.icon_image is not None:
-            self._draw_image_icon(draw, x, y, size, selected)
+        if selected and self.selected_icon_image is not None:
+            image, mask = self.selected_icon_image, None
+        elif self.icon_image is not None:
+            image = Image.eval(self.icon_image, lambda p: 255 - p) if selected else self.icon_image
+            mask = self.icon_mask
         else:
             self._draw_icon(draw, self.icon_name, x, y, size, selected)
-
-    def _draw_image_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, selected: bool):
-        """Composite a preview image (icon_image) centered at (x, y).
-
-        Scales the image and its mask to ``size`` with nearest-neighbour to keep
-        pixel art crisp. An image without a mask is an opaque tile (a sheet's
-        king on its square): it is inverted when the button is selected so it
-        reads on the dark selected background. An image with a mask is a cut-out
-        figure (a promotion piece) whose colours carry meaning, so selection
-        keeps them and mattes a 1px white halo around the mask to hold the
-        dithered fill off its outline, as for the PLAY knight.
-        """
-        img = self.icon_image
-        mask = self.icon_mask
-        if img.size != (size, size):
-            img = img.resize((size, size), Image.NEAREST)
-            if mask is not None:
-                mask = mask.resize((size, size), Image.NEAREST)
-        target_img = draw._image
-        origin = (x - size // 2, y - size // 2)
-        if selected and mask is None:
-            img = Image.eval(img, lambda p: 255 - p)
-        elif selected:
-            target_img.paste(255, origin, _white_halo(mask))
-        target_img.paste(img, origin, mask)
+            return
+        _paste_scaled(draw._image, image, mask, (x, y), size)
 
     def _draw_radio_icon(
         self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int, checked: bool
@@ -1246,7 +1255,10 @@ class IconButtonWidget(Widget):
             # Matte white under the filled silhouette (ink plus enclosed
             # face/neck) dilated 1px so the dither cannot fill the horse or
             # meet its profile. Inverting the bitmap made a white blob.
-            target_img.paste(255, (paste_x, paste_y), _white_halo(filled_silhouette(mask)))
+            halo = (
+                filled_silhouette(mask).convert("L").filter(ImageFilter.MaxFilter(3)).convert("1")
+            )
+            target_img.paste(255, (paste_x, paste_y), halo)
 
         target_img.paste(logo, (paste_x, paste_y), mask)
 

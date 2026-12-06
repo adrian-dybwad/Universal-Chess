@@ -2114,9 +2114,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   neither matched the pieces on the board. Each button now shows the
   promoting side's piece from the sheet the board draws with, cut out of its
   square at twice the 16 px sprite size so every sprite pixel stays square.
-  A selected button keeps the piece's colours and rings it with a 1 px white
-  halo on the dithered fill instead of inverting it, so a White piece does not
-  turn into a Black one under the cursor. The vector piece drawings are
+  The selected button no longer darkens: the whole-button dither put white
+  text on about 75% black and inverted the piece, so a White piece turned
+  into a Black one under the cursor. Selection is shown by the piece on its
+  dark square, drawn as the board draws it, while the button keeps its white
+  background and black label. The vector piece drawings are
   removed. Without any sprite sheet the menu still opens, offering the pieces
   by name, and the missing sheet is logged as an error.
 

@@ -1457,7 +1457,9 @@ class DisplayManager:
 
         Each icon is the promoting side's piece cut out of its square, shown at
         twice the 16 px sprite tile so nearest-neighbour scaling keeps every
-        sprite pixel square. Without a sheet the board cannot draw its pieces
+        sprite pixel square. The selected button shows the piece on its dark
+        square instead of darkening the whole button, so the label stays black
+        on white. Without a sheet the board cannot draw its pieces
         either; that is a broken install, logged as an error, and the entries
         are offered by name under the generic promotion icon so the game is not
         left waiting on a menu that cannot open.
@@ -1470,6 +1472,11 @@ class DisplayManager:
             piece = key.upper() if is_white else key
             cutout = None if sheet is None else chess_board_module.piece_cutout(sheet, piece)
             image, mask = cutout if cutout is not None else (None, None)
+            on_dark_square = (
+                None
+                if image is None
+                else chess_board_module.compose_piece_tile(sheet, piece, on_dark_square=True)
+            )
             entries.append(
                 _IconMenuEntry(
                     key=key,
@@ -1478,6 +1485,7 @@ class DisplayManager:
                     icon_size=2 * chess_board_module.TILE,
                     icon_image=image,
                     icon_mask=mask,
+                    selected_icon_image=on_dark_square,
                 )
             )
         return entries

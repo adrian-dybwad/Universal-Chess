@@ -276,29 +276,29 @@ def test_selected_universal_logo_keeps_black_ink_and_white_halo():
     assert sprite.getpixel(ring) in _WHITE, "dither meets the silhouette; white halo missing"
 
 
-def test_selected_masked_image_keeps_its_ink_with_a_white_halo():
-    """A cut-out image on a selected button keeps its colours and is ringed in white.
+def test_selected_icon_image_marks_selection_without_darkening_the_button():
+    """A button given a selected_icon_image shows selection by that image alone.
 
-    Why this test exists: the promotion menu shows sprite pieces cut out by
-    a mask, and which side is promoting is told by the piece's colours.
-    Inverting the image on selection swapped a white piece for a black one,
-    and without a halo the dithered fill meets the outline.
+    Why this test exists: on the promotion menu the dithered selected fill put
+    white text on about 75% black, which was hard to read. The selected piece
+    is shown on a dark square instead, and the button keeps its white
+    background and black label.
 
-    How a regression manifests: the outline is white or the enclosed body is
-    black (inverted), or the pixel just outside the silhouette is black
-    (dither touching the piece).
+    How a regression manifests: the band above the icon is dithered (the
+    whole-button fill is back), the label area has no black pixels (white
+    text on white), or the icon box is not the selected image at 2x (the
+    unselected image or an inverted one is drawn).
     """
-    tile, ring_low, ring_high = 16, 4, 11
-    piece = Image.new("1", (tile, tile), 1)
-    mask = Image.new("1", (tile, tile), 0)
-    for y in range(ring_low, ring_high + 1):
-        for x in range(ring_low, ring_high + 1):
-            mask.putpixel((x, y), 255)
-            if ring_low in (x, y) or ring_high in (x, y):
-                piece.putpixel((x, y), 0)
-
-    width = height = 80
+    tile = 16
     size = 2 * tile
+    unselected = Image.new("1", (tile, tile), 1)
+    selected_tile = Image.new("1", (tile, tile), 1)
+    for y in range(tile):
+        for x in range(tile):
+            if (x + y) % 2:
+                selected_tile.putpixel((x, y), 0)
+
+    width, height = 128, 64
     widget = IconButtonWidget(
         0,
         0,
@@ -306,37 +306,33 @@ def test_selected_masked_image_keeps_its_ink_with_a_white_halo():
         height,
         update_callback=lambda *_a, **_k: None,
         key="q",
-        label="",
+        label="Queen",
         icon_name="promotion",
         selected=True,
         icon_size=size,
-        icon_image=piece,
-        icon_mask=mask,
-        layout="vertical",
+        icon_image=unselected,
+        icon_mask=Image.new("1", (tile, tile), 255),
+        selected_icon_image=selected_tile,
     )
     sprite = Image.new("1", (width, height), 1)
     widget.render(sprite)
 
-    inset = widget.margin + widget.border_width + widget.padding
-    paste = inset + (width - 2 * inset) // 2 - size // 2
-    scale = size // tile
-    low = paste + ring_low * scale
-    high = paste + (ring_high + 1) * scale - 1
+    icon_left = widget.margin + widget.border_width + widget.icon_margin
+    content_top = widget.margin + widget.border_width + widget.padding
+    content_height = height - 2 * content_top
+    icon_top = content_top + content_height // 2 - size // 2
+    icon_box = sprite.crop((icon_left, icon_top, icon_left + size, icon_top + size))
+    expected = selected_tile.resize((size, size), Image.NEAREST)
+    assert list(icon_box.getdata()) == list(expected.getdata()), "icon is not the selected tile"
 
-    def frame(near, far):
-        span = range(near, far + 1)
-        return {(x, y) for x in span for y in span if near in (x, y) or far in (x, y)}
+    inside = widget.margin + widget.border_width
+    band = sprite.crop((inside, inside, width - inside, icon_top))
+    assert all(pixel in _WHITE for pixel in band.getdata()), "selected fill darkened the button"
 
-    outline = frame(low, high) | frame(low + scale - 1, high - scale + 1)
-    body = {
-        (x, y)
-        for x in range(low + scale, high - scale + 1)
-        for y in range(low + scale, high - scale + 1)
-    }
-    halo = frame(low - 1, high + 1)
-    assert all(sprite.getpixel(p) == 0 for p in outline), "selected piece outline was inverted"
-    assert all(sprite.getpixel(p) in _WHITE for p in body), "selected piece body was inverted"
-    assert all(sprite.getpixel(p) in _WHITE for p in halo), "dither meets the outline; no halo"
+    label_area = sprite.crop(
+        (icon_left + size + widget.icon_margin, icon_top, width - inside, icon_top + size)
+    )
+    assert 0 in set(label_area.getdata()), "label is not drawn in black"
 
 
 def test_horizontal_checkbox_with_description_stays_inside_border():

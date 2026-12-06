@@ -72,6 +72,9 @@ class IconMenuEntry:
         icon_mask: Optional transparency mask for icon_image (opaque where the
                     image should show); required to composite onto the menu
                     background rather than painting a solid box.
+        selected_icon_image: Optional opaque image shown as the icon while the
+                    entry is selected, in place of darkening the whole button
+                    (see IconButtonWidget).
         trailing_icon_name: Optional icon drawn at the right edge of the button
                     (e.g. "radio_checked"/"radio_empty" to mark a radio selection).
         row: Optional id. Consecutive entries with the same non-empty row share
@@ -100,6 +103,7 @@ class IconMenuEntry:
     description_font_size: int = 11
     icon_image: Image.Image | None = None
     icon_mask: Image.Image | None = None
+    selected_icon_image: Image.Image | None = None
     trailing_icon_name: str | None = None
     scale_with_text_size: bool = True
     row: str | None = None
@@ -401,6 +405,7 @@ class IconMenuWidget(Widget):
             description_font_size=description_font_size,
             icon_image=entry.icon_image,
             icon_mask=entry.icon_mask,
+            selected_icon_image=entry.selected_icon_image,
             trailing_icon_name=entry.trailing_icon_name,
         )
 

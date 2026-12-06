@@ -5,12 +5,15 @@ pieces offered for promotion did not match the pieces on the board once a
 different sheet was chosen under Display > Board > Sprites. Each button now
 carries the piece cut out of the sheet the board draws with: the ink as the
 icon, and a mask over the piece's body (outline and enclosed interior) so the
-button shows around it.
+button shows around it. The selected button shows the piece on its dark
+square instead of darkening the whole button, so the label stays black on
+white.
 
 The synthetic sheets draw each promotion piece as an 8 px square at its own
 offset: a ring for White (white body, black outline) and a solid square for
 Black. The same art is laid out in each of the three sheet formats the board
-reads (LEGACY, SPLIT, COLORWAY).
+reads (LEGACY, SPLIT, COLORWAY); LEGACY bakes the dark square into row 1 as a
+checkerboard, and the other two have the board draw it.
 """
 
 import logging
@@ -58,18 +61,41 @@ def _expected_ink(piece: str) -> set[tuple[int, int]]:
     return _ring(piece) if piece.isupper() else _square(piece)
 
 
+def _far_from_square(piece: str) -> set[tuple[int, int]]:
+    """Tile pixels at least two pixels from the piece's square.
+
+    The COLORWAY board matte grows the silhouette by one pixel, so only pixels
+    beyond that ring are certain to show the dark square.
+    """
+    square = _square(piece)
+    low = min(x for x, _ in square) - 1
+    high = max(x for x, _ in square) + 1
+    return {
+        (x, y)
+        for x in range(TILE)
+        for y in range(TILE)
+        if not (low <= x <= high and low <= y <= high)
+    }
+
+
 def _promotion_pieces() -> str:
     return PROMOTION_PIECES + PROMOTION_PIECES.lower()
 
 
 def _legacy_sheet(*, with_pieces: bool) -> Image.Image:
-    """13x2 sheet; row 0 is each piece baked onto a white light square."""
+    """13x2 sheet; each piece baked onto a light square (row 0) and a dark one (row 1)."""
     sheet = Image.new("1", (13 * TILE, 2 * TILE), PAPER)
     if with_pieces:
         for piece in _promotion_pieces():
             left = (FEN_ORDER.index(piece) + 1) * TILE
-            for x, y in _expected_ink(piece):
-                sheet.putpixel((left + x, y), INK)
+            body = _square(piece)
+            ink = _expected_ink(piece)
+            for y in range(TILE):
+                for x in range(TILE):
+                    if (x, y) in ink:
+                        sheet.putpixel((left + x, y), INK)
+                    if (x, y) in ink or ((x, y) not in body and (x + y) % 2):
+                        sheet.putpixel((left + x, TILE + y), INK)
     return sheet
 
 
@@ -189,8 +215,9 @@ def test_the_promotion_menu_shows_the_selected_sheets_pieces(open_promotion_menu
     square for White or a ring for Black (wrong colour); the square sits at
     another piece's offset (wrong piece); the mask misses the white body or
     reaches past the outline (the button shows through the piece, or a box is
-    drawn around it); or the icon is not twice the 16 px tile, so nearest
-    scaling makes uneven pixels.
+    drawn around it); the icon is not twice the 16 px tile, so nearest
+    scaling makes uneven pixels; or the selected icon is not the piece on a
+    dark square (no ink away from the piece, or the piece drawn wrongly on it).
     """
     entries = open_promotion_menu(_Loader(SHEET_BUILDERS[layout]), is_white=is_white)
 
@@ -201,6 +228,12 @@ def test_the_promotion_menu_shows_the_selected_sheets_pieces(open_promotion_menu
         assert entry.icon_size == PROMOTION_ICON_SIZE
         assert _ink_pixels(entry.icon_image) == _expected_ink(piece)
         assert _opaque_pixels(entry.icon_mask) == _square(piece)
+        selected = entry.selected_icon_image
+        assert selected is not None, f"{piece} has no selected icon"
+        assert selected.width == selected.height
+        selected_ink = _ink_pixels(selected)
+        assert selected_ink & _square(piece) == _expected_ink(piece)
+        assert selected_ink & _far_from_square(piece), f"{piece} is not on a dark square"
 
 
 def test_the_promotion_menu_without_a_sprite_sheet_still_offers_every_piece(
@@ -219,6 +252,7 @@ def test_the_promotion_menu_without_a_sprite_sheet_still_offers_every_piece(
 
     assert [entry.key for entry in entries] == MENU_KEYS
     assert all(entry.icon_image is None for entry in entries)
+    assert all(entry.selected_icon_image is None for entry in entries)
     assert any(
         record.levelno == logging.ERROR and "sprite" in record.getMessage().lower()
         for record in caplog.records
