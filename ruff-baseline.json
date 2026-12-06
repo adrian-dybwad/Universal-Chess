@@ -150,7 +150,7 @@
   "src/universalchess/managers/game/move_persistence.py": {"ANN001": 9, "G004": 3, "PLR0913": 2, "TC003": 1},
   "src/universalchess/managers/game/move_state.py": {"ANN201": 2, "ANN202": 1, "ANN204": 1, "D107": 1, "FBT001": 1, "FBT002": 1, "PLC0415": 1, "TC003": 1},
   "src/universalchess/managers/game/player_moves.py": {"ANN202": 1, "C901": 1, "D101": 1, "E501": 5, "G004": 13, "PLR0912": 1, "PLR2004": 2},
-  "src/universalchess/managers/game/post_move.py": {"ANN001": 3, "BLE001": 1, "E501": 1, "G004": 2, "PLR0913": 1},
+  "src/universalchess/managers/game/post_move.py": {"ANN001": 3, "PLR0913": 1},
   "src/universalchess/managers/game/resume_policy.py": {"D401": 1},
   "src/universalchess/managers/game/starting_position.py": {"PLR0913": 1},
   "src/universalchess/managers/game/task_worker.py": {"ANN202": 1, "ANN204": 1, "D107": 1},

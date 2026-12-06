@@ -26,7 +26,8 @@ def validate_physical_board_after_move(
     """Validate that physical board matches logical board after a move.
 
     Uses low-priority board polling to avoid delaying piece event detection.
-    If the board is busy with polling, validation may be skipped (None response).
+    If the board is busy with polling, or the serial port failed, the read
+    returns None and validation is skipped, so anything raised here is a defect.
     """
     try:
         current_physical_state = board_module.getChessStateLowPriority()
@@ -39,12 +40,15 @@ def validate_physical_board_after_move(
 
         if not ChessGameState.states_match(current_physical_state, expected_logical_state):
             log.warning(
-                f"[GameManager.async] Physical board mismatch after {move_uci}, entering correction mode"
+                "[GameManager.async] Physical board mismatch after %s, entering correction mode",
+                move_uci,
             )
             enter_correction_mode_fn()
             provide_correction_guidance_fn(current_physical_state, expected_logical_state)
-    except Exception as e:
-        log.debug(f"[GameManager.async] Error validating physical board: {e}")
+    except Exception:
+        # Boundary: game-end handling, which saves the result, runs next in the
+        # same post-move task, so a failed check must not stop it.
+        log.exception("[GameManager.async] Validating the physical board after %s failed", move_uci)
 
 
 def handle_game_end(

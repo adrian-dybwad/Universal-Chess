@@ -3945,6 +3945,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     is now checked before the move is applied: an illegal move is a warning
     naming it, followed by correction mode as before, and any failure while
     applying a legal move raises with its traceback.
+  - A failure while checking the physical board after a move was logged at
+    debug with no traceback. The board read reports every serial failure as
+    no reading, so such a failure is a defect, typically in correction mode
+    or its guidance. It is now logged with its traceback, and the game-end
+    handling that follows, which saves the result, still runs.
 
 - **A database that failed to load at start was logged without its cause,
   and every start warned about SciPy**: the game manager loads the database
