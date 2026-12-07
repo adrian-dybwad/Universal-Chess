@@ -1142,7 +1142,7 @@ def test_centaur_engine_post_resolves_level_and_persists_engine_level_options(cl
     strength.
     """
     saved = {}
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d) or True)
     # Avoid probing a real binary: seeding is a no-op and the profiles are fixed,
     # so the resolver reads a known "1500 ELO" section.
     monkeypatch.setattr(webapp.uci_schema, "seed_config", lambda *_a, **_k: None)
@@ -1181,7 +1181,7 @@ def test_centaur_engine_post_rejects_non_string_level(client, monkeypatch):
     never match a profile and would silently persist empty options.
     """
     saved = {}
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d, **_k: saved.update(d) or True)
 
     resp = client.post(
         "/api/system/centaur-engine",

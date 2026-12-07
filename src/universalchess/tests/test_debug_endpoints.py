@@ -78,7 +78,7 @@ def test_set_debug_serial_persists_boolean(client, monkeypatch):
     echo the requested state.
     """
     saved = []
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/debug-serial",
@@ -102,7 +102,7 @@ def test_set_debug_serial_defaults_missing_enabled_to_false(client, monkeypatch)
     a truthy value.
     """
     saved = []
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/debug-serial", data=json.dumps({}), content_type="application/json"
@@ -329,7 +329,7 @@ def test_set_display_tuning_persists_profile_when_no_panel(client, monkeypatch):
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(
         webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_t5d"
     )
@@ -369,7 +369,7 @@ def test_set_display_tuning_persists_and_applies_live(client, monkeypatch):
     # Active panel is the V2 UC8151D, so a UC8151D profile key validates and is
     # what the resolved-selection helper returns.
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(
         webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_t5d"
     )
@@ -414,7 +414,7 @@ def test_set_display_tuning_persists_batch_updates(client, monkeypatch):
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(
         webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_waveshare"
     )
@@ -447,7 +447,7 @@ def test_set_display_tuning_persists_partial_only(client, monkeypatch):
     saved = []
     panel = {"key": "auto"}
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(
         webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_waveshare"
     )
@@ -492,7 +492,7 @@ def test_set_display_tuning_pins_i6fd_waveform(client, monkeypatch):
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(
         webapp, "_read_selected_profile_key", lambda _controller=None: "uc8151d_gdew029i6fd"
     )
@@ -528,7 +528,7 @@ def test_set_display_tuning_rejects_unknown_panel(client, monkeypatch):
     How a regression manifests: status 200, or a saved panel key.
     """
     saved = []
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -552,7 +552,7 @@ def test_set_display_tuning_rejects_unknown_profile(client, monkeypatch):
     How a regression manifests: a bogus key is persisted and returns 200.
     """
     saved = []
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -578,7 +578,7 @@ def test_set_display_tuning_rejects_profile_for_other_controller(client, monkeyp
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/display-tuning",
@@ -603,7 +603,7 @@ def test_display_tuning_offers_a_replacement_recipe_only_on_its_panel(client, mo
     saved = []
     panel = {"key": "auto"}
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "ssd16xx")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: panel["key"])
     monkeypatch.setattr(display_settings, "read_waveform_profile_key", lambda: "gdem029t94")
@@ -651,7 +651,7 @@ def test_display_tuning_offers_the_ssd1680_waveforms_on_gdey029z95(client, monke
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(display_settings, "read_flag", lambda _name, default=False: default)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: "gdey029z95")
     monkeypatch.setattr(display_settings, "read_waveform_profile_key", lambda: "gdey029z95")
@@ -688,7 +688,7 @@ def test_set_display_tuning_rejects_a_waveform_for_a_panel_without_one(client, m
     """
     saved = []
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: "gdew029i6fd")
 
     resp = client.post(
@@ -715,7 +715,7 @@ def test_three_color_is_offered_and_accepted_only_for_red_ink(client, monkeypatc
     saved = []
     panel = {"key": "auto"}
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: None)
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
     monkeypatch.setattr(display_settings, "read_panel_key", lambda: panel["key"])
     monkeypatch.setattr(
         display_settings,
@@ -794,7 +794,7 @@ def test_set_display_tuning_rejects_a_body_with_no_known_field(client, monkeypat
     written back to the settings file.
     """
     saved = []
-    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d))
+    monkeypatch.setattr(webapp, "save_all_settings", lambda d: saved.append(d) or True)
 
     resp = client.post(
         "/api/system/display-tuning",

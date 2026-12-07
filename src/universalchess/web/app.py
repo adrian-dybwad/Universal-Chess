@@ -70,6 +70,8 @@ from werkzeug.utils import secure_filename
 
 from universalchess.board import display_settings
 from universalchess.db import models
+from universalchess.epaper.framework.waveshare import panel_models
+from universalchess.epaper.framework.waveshare import waveform_profiles as wp
 from universalchess.paths import (
     CONFIG_DIR,
     EPAPER_STATIC_JPG,
@@ -2871,13 +2873,18 @@ def _translate_game_coach_writes(config, values):
     return result
 
 
-def save_all_settings(settings_dict, *, broadcast: bool = True):
+def save_all_settings(settings_dict, *, broadcast: bool = True) -> bool:
     """Save all settings to centaur.ini from a nested dictionary.
 
     Args:
         settings_dict: Nested dict of settings to save.
         broadcast: If True, broadcast settings_changed event to SSE clients
                    and notify the main process to reload settings.
+
+    Returns:
+        Whether centaur.ini was written. A refused write broadcasts nothing:
+        the listeners would reload the values still on disk and the change
+        would look applied.
 
     """
     import configparser
@@ -2913,10 +2920,17 @@ def save_all_settings(settings_dict, *, broadcast: bool = True):
                 value = "True" if value else "False"
             config.set(section, key, str(value))
 
-    Settings.write_config(config)
+    if not Settings.write_config(config):
+        return False
 
     if broadcast:
         _broadcast_settings_changed()
+    return True
+
+
+def _save_refused_response() -> tuple[Response, int]:
+    """Answer a save whose centaur.ini write was refused with a 500 the page reports."""
+    return jsonify({"success": False, "error": "Could not save the setting."}), 500
 
 
 @app.route("/api/settings", methods=["GET"])
@@ -2934,7 +2948,8 @@ def api_save_settings():
     if not settings:
         return jsonify({"success": False, "error": "No settings provided"}), 400
 
-    save_all_settings(settings)
+    if not save_all_settings(settings):
+        return _save_refused_response()
     return jsonify({"success": True})
 
 
@@ -4119,7 +4134,8 @@ def api_set_debug_serial():
     """
     body = request.get_json(silent=True) or {}
     enabled = bool(body.get("enabled"))
-    save_all_settings({"system": {"debug_serial": enabled}})
+    if not save_all_settings({"system": {"debug_serial": enabled}}):
+        return _save_refused_response()
     return jsonify({"success": True, "enabled": enabled})
 
 
@@ -4134,7 +4150,6 @@ def _active_waveform_controller():
     panel has no profile family.
     """
     from universalchess.board import hardware_info
-    from universalchess.epaper.framework.waveshare import panel_models
 
     status = hardware_info.read_display_status()
     if not status or not status.get("initialized"):
@@ -4151,8 +4166,6 @@ def _read_selected_profile_key(controller=None) -> str:
     stored key -- or one belonging to the other controller or to a replacement
     panel -- resolves to that family's verified default.
     """
-    from universalchess.epaper.framework.waveshare import panel_models
-
     panel = panel_models.get_model(display_settings.read_panel_key())
     profile = panel_models.waveform_for(
         panel,
@@ -4197,9 +4210,6 @@ def api_get_display_tuning():
     be persisted for the next boot. ``available`` is always True: the card is
     the recovery path when the panel is down, so it must not be hidden.
     """
-    from universalchess.epaper.framework.waveshare import panel_models
-    from universalchess.epaper.framework.waveshare import waveform_profiles as wp
-
     controller = _active_waveform_controller()
     panel = panel_models.get_model(display_settings.read_panel_key())
     # An explicit panel lists its own family and recipes even before the
@@ -4236,6 +4246,59 @@ def api_get_display_tuning():
     )
 
 
+def _display_tuning_updates(body: dict, controller: str | None) -> tuple[dict, str | None]:
+    """Turn a display-tuning request body into the [display] fields to save.
+
+    Returns the updates and None, or no updates and the reason the body is
+    rejected: an unknown panel or profile, a profile for a panel with no
+    waveform choice or for another controller, red ink on a panel without it,
+    or no known field at all.
+    """
+    updates = {}
+    target_panel = panel_models.get_model(display_settings.read_panel_key())
+    if "panel" in body:
+        panel_key = str(body["panel"]).strip()
+        if not panel_models.is_known_panel(panel_key):
+            return {}, "unknown panel"
+        updates["panel"] = panel_key
+        target_panel = panel_models.get_model(panel_key)
+        # Pin the manufacturer waveform when the glass is chosen. A later
+        # waveform edit is a separate request and is not overwritten.
+        if target_panel.pinned_profile:
+            updates["waveform_profile"] = target_panel.pinned_profile
+    if "profile" in body:
+        key = str(body["profile"]).strip()
+        # Validate against the panel the key will run on: a replacement
+        # panel's own family and recipes, or under Automatic the Centaur
+        # controller's family (any Centaur recipe when none has reported).
+        # A panel without a dropdown runs its manufacturer recipe only.
+        if target_panel.explicit and not target_panel.waveform_applicable:
+            return {}, f"panel {target_panel.key} has no waveform choice"
+        if target_panel.explicit:
+            known = wp.is_known_profile(
+                key,
+                target_panel.waveform_controller,
+                panel=target_panel.key,
+            )
+        else:
+            known = wp.is_known_profile(key, controller)
+        if not known:
+            return {}, f"unknown profile: {key}"
+        updates["waveform_profile"] = key
+    if "three_color" in body:
+        three_color = bool(body["three_color"])
+        if three_color and not target_panel.three_color_supported:
+            return {}, f"panel {target_panel.key} has no red ink"
+        updates["three_color"] = three_color
+    if "batch_updates" in body:
+        updates["batch_updates"] = bool(body["batch_updates"])
+    if "partial_only" in body:
+        updates["partial_only"] = bool(body["partial_only"])
+    if not updates:
+        return {}, "no profile, panel, three_color, batch_updates or partial_only given"
+    return updates, None
+
+
 @app.route("/api/system/display-tuning", methods=["POST"])
 @requires_auth
 def api_set_display_tuning():
@@ -4251,70 +4314,13 @@ def api_set_display_tuning():
     removed, and a page cached from before still posts it. It is ignored, so a
     body with no other field is rejected like any body with no known field.
     """
-    from universalchess.epaper.framework.waveshare import panel_models
-    from universalchess.epaper.framework.waveshare import waveform_profiles as wp
-
     controller = _active_waveform_controller()
-    body = request.get_json(silent=True) or {}
-    updates = {}
-    target_panel = panel_models.get_model(display_settings.read_panel_key())
-    if "panel" in body:
-        panel_key = str(body["panel"]).strip()
-        if not panel_models.is_known_panel(panel_key):
-            return jsonify({"success": False, "error": "unknown panel"}), 400
-        updates["panel"] = panel_key
-        target_panel = panel_models.get_model(panel_key)
-        # Pin the manufacturer waveform when the glass is chosen. A later
-        # waveform edit is a separate request and is not overwritten.
-        if target_panel.pinned_profile:
-            updates["waveform_profile"] = target_panel.pinned_profile
-    if "profile" in body:
-        key = str(body["profile"]).strip()
-        # Validate against the panel the key will run on: a replacement
-        # panel's own family and recipes, or under Automatic the Centaur
-        # controller's family (any Centaur recipe when none has reported).
-        # A panel without a dropdown runs its manufacturer recipe only.
-        if target_panel.explicit and not target_panel.waveform_applicable:
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"panel {target_panel.key} has no waveform choice",
-                }
-            ), 400
-        if target_panel.explicit:
-            known = wp.is_known_profile(
-                key,
-                target_panel.waveform_controller,
-                panel=target_panel.key,
-            )
-        else:
-            known = wp.is_known_profile(key, controller)
-        if not known:
-            return jsonify({"success": False, "error": f"unknown profile: {key}"}), 400
-        updates["waveform_profile"] = key
-    if "three_color" in body:
-        three_color = bool(body["three_color"])
-        if three_color and not target_panel.three_color_supported:
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"panel {target_panel.key} has no red ink",
-                }
-            ), 400
-        updates["three_color"] = three_color
-    if "batch_updates" in body:
-        updates["batch_updates"] = bool(body["batch_updates"])
-    if "partial_only" in body:
-        updates["partial_only"] = bool(body["partial_only"])
-    if not updates:
-        return jsonify(
-            {
-                "success": False,
-                "error": "no profile, panel, three_color, batch_updates or partial_only given",
-            }
-        ), 400
+    updates, rejection = _display_tuning_updates(request.get_json(silent=True) or {}, controller)
+    if rejection is not None:
+        return jsonify({"success": False, "error": rejection}), 400
 
-    save_all_settings({"display": updates})
+    if not save_all_settings({"display": updates}):
+        return _save_refused_response()
 
     # Apply live (no reboot): the board process re-inits the panel and forces
     # a full refresh. Best-effort -- if the board is not running, the change
@@ -4673,7 +4679,8 @@ def api_set_centaur_mode():
     """
     body = request.get_json(silent=True) or {}
     direct_mode = bool(body.get("direct_mode"))
-    save_all_settings({"centaur": {"direct_mode": direct_mode}})
+    if not save_all_settings({"centaur": {"direct_mode": direct_mode}}):
+        return _save_refused_response()
     return jsonify({"success": True, "direct_mode": direct_mode})
 
 
@@ -4755,7 +4762,7 @@ def api_set_centaur_engine():
         return jsonify({"success": False, "error": "level must be a string"}), 400
     level = level.strip() or DEFAULT_LEVEL
     options = _resolve_centaur_engine_options(engine, level)
-    save_all_settings(
+    saved = save_all_settings(
         {
             CONFIG_SECTION: {
                 ENGINE_KEY: engine,
@@ -4764,6 +4771,8 @@ def api_set_centaur_engine():
             },
         }
     )
+    if not saved:
+        return _save_refused_response()
     return jsonify({"success": True, "engine": engine, "level": level, "options": options})
 
 

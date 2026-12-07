@@ -4096,6 +4096,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   defect in the reset is no longer swallowed as a failed reset; it is logged
   with its traceback by the menu.
 
+- **The web app reported a settings save as successful when `centaur.ini` was
+  not written**: the Settings page, the debug-serial switch, the display-tuning
+  card and the Centaur mode and engine controls all saved through one helper
+  that ignored the write's result. A write refused on a full or read-only card
+  answered success, the page showed the change as saved, the board and the
+  other open tabs were told to reload settings that had not changed, and a
+  display-tuning change was applied live to the panel anyway. A refused write
+  now answers HTTP 500 with "Could not save the setting.", which each page
+  shows as a failed save, and nothing is told to reload or applied live.
+
 - **A failing pairing prompt was logged without its traceback, and a defect
   waiting for a splash was hidden**: when the on-board Pair/Reject prompt
   raised, the pairing was rejected and the failure logged as one error line;

@@ -46,7 +46,7 @@ def capture_notifications(monkeypatch, tmp_path):
     config_path = tmp_path / "centaur.ini"
     config_path.write_text("")
     monkeypatch.setattr(Settings, "configfile", str(config_path))
-    monkeypatch.setattr(Settings, "write_config", staticmethod(lambda _cfg: None))
+    monkeypatch.setattr(Settings, "write_config", staticmethod(lambda _cfg: True))
 
     recorded = {"sse_events": [], "main_notifications": 0}
     monkeypatch.setattr(
