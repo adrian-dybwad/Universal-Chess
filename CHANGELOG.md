@@ -1932,6 +1932,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   (`{id}_local_{event}.pgn`) already reduced the path to `local`, so they
   read the same; games stored earlier keep their path.
 
+- **Each move-time command in an exported game is a comment of its own**:
+  The board's python-chess moves from 1.11.2 to 2.0.0, which keeps a move's
+  comments as a list instead of one string. An exported move that read
+  `{ [%clk 0:03:05] [%emt 0:00:05] }` now reads
+  `{ [%clk 0:03:05] } { [%emt 0:00:05] }`, and stored text on the move stays
+  in a comment before them instead of sharing one. PGN permits consecutive
+  comments, and the values read back unchanged.
+
 ### Removed
 
 - **Cancel on the Lichess next-game prompt**: After a board-reset or a

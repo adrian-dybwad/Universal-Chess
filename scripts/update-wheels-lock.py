@@ -57,10 +57,11 @@ WHEELS_LOCK = SETUP_DIR / "pinned" / "requirements.txt"
 HEADER = """\
 # Python wheels vendored into the .deb. GENERATED -- do not edit by hand.
 #
-# Regenerate with ./scripts/update-wheels-lock.py after changing requirements.txt
-# or system-provided.txt. Editing a single pin here by hand, or letting a bot do
-# it, leaves that distribution's transitives at their old versions and hashes,
-# which fails a --require-hashes install; only a full re-resolve is coherent.
+# Regenerate with ./scripts/update-wheels-lock.py, in Debian trixie, after
+# changing requirements.txt, system-provided.txt or the Depends. Editing a single
+# pin here by hand, or letting a bot do it, leaves that distribution's
+# transitives at their old versions and hashes, which fails a --require-hashes
+# install; only a full re-resolve is coherent.
 #
 # The name and location are load-bearing. GitHub's dependency graph matches pip
 # manifests by the exact filename "requirements.txt" and skips directories named
@@ -73,8 +74,9 @@ HEADER = """\
 # index that served a different artifact for the same version would fail the
 # build rather than reach a board.
 #
-# This is the closure of requirements.txt minus the distributions in
-# system-provided.txt, which Debian supplies through the package's Depends.
+# This is the closure of requirements.txt minus what trixie supplies through the
+# package's Depends: the distributions in system-provided.txt, and whatever
+# those packages and the others in Depends bring with them.
 """
 
 

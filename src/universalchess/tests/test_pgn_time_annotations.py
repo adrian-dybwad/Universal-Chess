@@ -25,12 +25,12 @@ from universalchess.services.pgn_time import (
 from universalchess.state.time_control import Stage, TimeControl
 
 
-def _node_comment(clock_seconds=None, duration_ms=None):
-    """Annotate a single-move game and return the resulting node comment."""
+def _node_comments(clock_seconds=None, duration_ms=None):
+    """Annotate a single-move game and return the resulting node's comments."""
     game = chess.pgn.Game()
     node = game.add_variation(chess.Move.from_uci("e2e4"))
     annotate_node_times(node, clock_seconds=clock_seconds, duration_ms=duration_ms)
-    return node.comment
+    return node.comments
 
 
 # ---------------------------------------------------------------------------
@@ -170,14 +170,14 @@ def test_clock_and_duration_emit_both_embedded_commands():
     """A timed move carries both the remaining clock and the elapsed move time.
 
     Why: [%clk] and [%emt] answer different questions (how much is left vs how
-    long this move took) and the supplement allows several commands in one
-    comment. How a regression manifests: only one of the two appears, so either
-    the clock cannot be replayed or per-move duration is lost.
+    long this move took); python-chess 2 writes each as a comment of its own.
+    How a regression manifests: only one of the two appears, so either the clock
+    cannot be replayed or per-move duration is lost.
     """
-    comment = _node_comment(clock_seconds=185, duration_ms=5000)
-
-    assert "[%clk 0:03:05]" in comment
-    assert "[%emt 0:00:05]" in comment
+    assert _node_comments(clock_seconds=185, duration_ms=5000) == [
+        "[%clk 0:03:05]",
+        "[%emt 0:00:05]",
+    ]
 
 
 def test_duration_alone_emits_only_elapsed_move_time():
@@ -187,10 +187,7 @@ def test_duration_alone_emits_only_elapsed_move_time():
     it. How a regression manifests: every move of a casual game exports as
     "[%clk 0:00:00]", which reads as both players having flagged.
     """
-    comment = _node_comment(clock_seconds=None, duration_ms=42000)
-
-    assert "[%emt 0:00:42]" in comment
-    assert "%clk" not in comment
+    assert _node_comments(clock_seconds=None, duration_ms=42000) == ["[%emt 0:00:42]"]
 
 
 def test_absent_values_produce_no_comment_at_all():
@@ -201,7 +198,7 @@ def test_absent_values_produce_no_comment_at_all():
     How a regression manifests: "[%emt 0:00:00]" is written for historical
     games, fabricating an instantaneous move that never happened.
     """
-    assert _node_comment(clock_seconds=None, duration_ms=None) == ""
+    assert _node_comments(clock_seconds=None, duration_ms=None) == []
 
 
 def test_zero_duration_is_recorded_rather_than_treated_as_absent():
@@ -215,7 +212,7 @@ def test_zero_duration_is_recorded_rather_than_treated_as_absent():
     explicit ``is not None`` drops the annotation, so a genuinely instant move is
     indistinguishable from an unmeasured one.
     """
-    assert "[%emt 0:00:00]" in _node_comment(duration_ms=0)
+    assert _node_comments(duration_ms=0) == ["[%emt 0:00:00]"]
 
 
 @pytest.mark.parametrize(
@@ -249,7 +246,7 @@ def test_duration_is_reported_to_tenths_of_a_second(duration_ms, expected):
     length; emitting raw milliseconds writes "0:00:04.649", claiming a resolution
     the board's move detection does not have.
     """
-    assert expected in _node_comment(duration_ms=duration_ms)
+    assert _node_comments(duration_ms=duration_ms) == [expected]
 
 
 def test_annotations_survive_export_and_reparse():
@@ -277,7 +274,7 @@ def test_annotations_survive_export_and_reparse():
 
 
 def test_annotation_preserves_an_existing_text_comment():
-    """Time commands are appended to, not substituted for, an existing comment.
+    """Time commands are added beside, not substituted for, an existing comment.
 
     Why: the supplement puts embedded commands inside ordinary comments, and this
     codebase already stores coach statements per move. How a regression
@@ -286,9 +283,12 @@ def test_annotation_preserves_an_existing_text_comment():
     """
     game = chess.pgn.Game()
     node = game.add_variation(chess.Move.from_uci("e2e4"))
-    node.comment = "A principled opening choice."
+    node.comments = ["A principled opening choice."]
 
     annotate_node_times(node, clock_seconds=185, duration_ms=5000)
 
-    assert "A principled opening choice." in node.comment
-    assert "[%clk 0:03:05]" in node.comment
+    assert node.comments == [
+        "A principled opening choice.",
+        "[%clk 0:03:05]",
+        "[%emt 0:00:05]",
+    ]

@@ -151,7 +151,8 @@ def annotate_node_times(
     measured" and must not be rendered as a zero: a zero is a real measurement,
     and a fabricated one is indistinguishable from a game that was genuinely
     played instantly. Any existing comment text (a stored coach statement, for
-    instance) is preserved -- python-chess appends the commands to it.
+    instance) is preserved -- python-chess keeps it and adds each command as a
+    comment of its own, ``{ text } { [%clk 0:03:05] } { [%emt 0:00:05] }``.
 
     Args:
         node: The game node for the move being annotated.

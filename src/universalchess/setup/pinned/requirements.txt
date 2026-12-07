@@ -1,9 +1,10 @@
 # Python wheels vendored into the .deb. GENERATED -- do not edit by hand.
 #
-# Regenerate with ./scripts/update-wheels-lock.py after changing requirements.txt
-# or system-provided.txt. Editing a single pin here by hand, or letting a bot do
-# it, leaves that distribution's transitives at their old versions and hashes,
-# which fails a --require-hashes install; only a full re-resolve is coherent.
+# Regenerate with ./scripts/update-wheels-lock.py, in Debian trixie, after
+# changing requirements.txt, system-provided.txt or the Depends. Editing a single
+# pin here by hand, or letting a bot do it, leaves that distribution's
+# transitives at their old versions and hashes, which fails a --require-hashes
+# install; only a full re-resolve is coherent.
 #
 # The name and location are load-bearing. GitHub's dependency graph matches pip
 # manifests by the exact filename "requirements.txt" and skips directories named
@@ -16,8 +17,9 @@
 # index that served a different artifact for the same version would fail the
 # build rather than reach a board.
 #
-# This is the closure of requirements.txt minus the distributions in
-# system-provided.txt, which Debian supplies through the package's Depends.
+# This is the closure of requirements.txt minus what trixie supplies through the
+# package's Depends: the distributions in system-provided.txt, and whatever
+# those packages and the others in Depends bring with them.
 
 berserk==0.14.0 \
     --hash=sha256:d4f4fe51f13e6b57ac017160af7b62483408006fa5dcf455cd2bccf6432948e0
@@ -25,14 +27,12 @@ cairocffi==1.7.1 \
     --hash=sha256:9803a0e11f6c962f3b0ae2ec8ba6ae45e957a146a004697a1ac1bbf16b073b3f
 cairosvg==2.9.1 \
     --hash=sha256:f91c5628e834be024a0ed4544d76261cd84016a4c73bcdf26c386495825c05a1
-chess==1.11.2 \
-    --hash=sha256:a8b43e5678fdb3000695bdaa573117ad683761e5ca38e591c4826eba6d25bb39
+chess==2.0.0 \
+    --hash=sha256:9380ec671a1a3234cbbded1605381f5e7ff3a975fdf276b28bff1faa73c65033
 cssselect2==0.10.1 \
     --hash=sha256:25cc4494d55985d6a6da359be48da6ce98c28dcbafa2314c383ace3fc32ec868
 defusedxml==0.7.1 \
     --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
-deprecated==1.3.1 \
-    --hash=sha256:597bfef186b6f60181535a29fbe44865ce137a5079f295b479886c82729d5f3f
 ndjson==0.3.1 \
     --hash=sha256:839c22275e6baa3040077b83c005ac24199b94973309a8a1809be962c753a410
 python-dateutil==4.0.0 \
