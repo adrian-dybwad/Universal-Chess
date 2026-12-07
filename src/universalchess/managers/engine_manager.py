@@ -1508,9 +1508,8 @@ ENGINES = {
         git_ref="v0.9.0",
         build_commands=[
             # Reckless is a Rust engine (edition 2024) requiring Rust >= 1.88, but
-            # Debian Bookworm's apt rustc is 1.63 -- far too old (the compile aborts
-            # with "feature `edition2024` is required") -- so the toolchain cannot
-            # come from `dependencies`. Bootstrap a pinned rustup toolchain instead.
+            # Debian Trixie's apt rustc is 1.85, so the toolchain cannot come from
+            # `dependencies`. Bootstrap a pinned rustup toolchain instead.
             #
             # The bootstrap, the cargo-env source, and the build MUST share one
             # shell: each build_commands entry runs in its own subprocess (see
