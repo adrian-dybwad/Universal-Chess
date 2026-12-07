@@ -30,9 +30,9 @@ finally:
 
 
 # gamedata tuple layout consumed by build_gameitem_from_gamedata:
-# (created_at, source, event, site, round, white, black, result, id)
+# (created_at, source, event, site, round, white, black, result, id, practice)
 def _gamedata(created_at):
-    return (created_at, "local.py", "Casual", "Board", "1", "White", "Black", "1-0", 42)
+    return (created_at, "local.py", "Casual", "Board", "1", "White", "Black", "1-0", 42, False)
 
 
 def test_gameitem_created_at_is_utc_iso():

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import is_break_result
+from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 
 # Overlay / user-authored positions live in this INI section. Their names are
 # the user's, so they are never looked up in the bundle.
@@ -170,22 +171,6 @@ def build_position_entries(
     return entries
 
 
-def _confirm_end_running_game(
-    show_menu: Callable[[list[IconMenuEntry], int], str],
-):
-    """Ask the player to confirm ending the in-progress game.
-
-    Returns the raw menu result so the caller can both detect confirmation
-    (``"confirm"``) and propagate break/shutdown results unchanged. The cursor
-    defaults to Cancel so an accidental confirm cannot silently discard a game.
-    """
-    entries = [
-        IconMenuEntry(key="confirm", label=t("positions.end_game"), icon_name="exit", enabled=True),
-        IconMenuEntry(key="cancel", label=t("common.cancel"), icon_name="cancel", enabled=True),
-    ]
-    return show_menu(entries, initial_index=1)
-
-
 def handle_positions_menu(
     load_positions_config: Callable[[], dict[str, dict[str, tuple[str, str]]]],
     start_from_position: Callable[[str, str, str | None], bool],
@@ -198,20 +183,19 @@ def handle_positions_menu(
     last_position_category_ref: list[str | None],
     return_to_last_position: bool = False,
     is_game_in_progress: Callable[[], bool] | None = None,
-    abort_game: Callable[[], None] | None = None,
     lichess_as_player: Callable[[], bool] | None = None,
     show_alert: Callable[[str], None] | None = None,
 ) -> bool | None:
     """Handle the Positions submenu.
 
     When ``is_game_in_progress`` reports a resumable game, selecting a position
-    first asks for confirmation (setting up a position discards that game). On
-    confirm the running game is recorded as aborted via ``abort_game`` (DB
-    result = "*") before the new position is set up; on cancel the running game
-    is left untouched and the menu stays open.
+    first warns that the game will be paused: the position replaces it on the
+    board, and it stays in progress in the database, resumed from Games. On
+    confirm the position is set up; on cancel nothing changes and the menu
+    stays open. The game is never abandoned here.
 
     When ``lichess_as_player`` is true, selecting a position shows
-    :func:`position_unavailable_message` and does not start or abort.
+    :func:`position_unavailable_message` and does not start.
     """
     positions = load_positions_config()
     if not positions:
@@ -272,14 +256,12 @@ def handle_positions_menu(
                 continue
 
             if is_game_in_progress is not None and is_game_in_progress():
-                confirm_result = _confirm_end_running_game(show_menu)
+                confirm_result = confirm_pausing_running_game(show_menu)
                 if is_break_result(confirm_result):
                     return confirm_result
-                if confirm_result != "confirm":
+                if confirm_result != PAUSE_CONFIRM_KEY:
                     # Player declined; keep the running game and stay in the menu.
                     continue
-                if abort_game is not None:
-                    abort_game()
 
             if start_from_position(fen, display_name, hint_move):
                 return True

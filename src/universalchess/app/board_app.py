@@ -87,6 +87,7 @@ from universalchess.managers.bluetooth_status_state import (
 )
 from universalchess.managers.bluez_pairing import BluezUnavailableError
 from universalchess.managers.game.resume_policy import choose_resume_target
+from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 from universalchess.menus import (
     AccountView,
     _get_players_summary,
@@ -1100,7 +1101,8 @@ def _build_resume_data(models, session, game) -> dict | None:
 
     Returns:
         Resume dict (id, source, fen, moves, white, black, clocks, eval_scores,
-        result, termination) or None when the game has no played moves.
+        result, termination, practice, ...) or None when the game has no played
+        moves.
 
     """
     moves = (
@@ -1188,6 +1190,7 @@ def _build_resume_data(models, session, game) -> dict | None:
         "start_fen": start_fen,
         "web_play": web_play,
         "site": getattr(game, "site", None),
+        "practice": bool(getattr(game, "practice", False)),
     }
 
 
@@ -1196,8 +1199,8 @@ def _get_incomplete_game() -> dict | None:
 
     An incomplete game is one where result is NULL (not completed, not abandoned).
     Games marked with '*' are explicitly abandoned and should not be resumed.
-    Used as the legacy fallback when the session snapshot does not identify a
-    specific game (fresh device, or the recorded id is missing).
+    Used as the fallback when the session never recorded a view (a fresh device,
+    or one upgraded from before the session snapshot).
 
     Returns:
         Dictionary with game data if found, None otherwise.
@@ -1285,13 +1288,12 @@ def _get_game_by_id(game_id: int) -> dict | None:
 def _resolve_resume_target(snapshot) -> dict | None:
     """Pick the game to resume for a session snapshot, or None.
 
-    Prefers the exact game the snapshot recorded (which may be finished, so it
-    can be restored to its game-over state), but a *newer* in-progress game wins:
-    see :func:`choose_resume_target`. That guards the case where a fresh game was
-    started in place on the board after one finished -- the snapshot still points
-    at the finished game, yet the live game is the one to resume. Falls back to
-    the most-recent-incomplete-game lookup when the snapshot has no usable id
-    (fresh/upgraded devices, or the window before a new game's id is recorded).
+    Resumes the exact game the snapshot recorded (which may be finished, so it
+    can be restored to its game-over state). A recorded session that names no
+    game resumes nothing: an in-progress game it does not name was paused and
+    left, and is resumed from Games. Only a session that never recorded a view
+    falls back to the most recent incomplete game; see
+    :func:`choose_resume_target`.
 
     Args:
         snapshot: The loaded :class:`SessionSnapshot`.
@@ -1301,8 +1303,9 @@ def _resolve_resume_target(snapshot) -> dict | None:
 
     """
     recorded = _get_game_by_id(snapshot.game_db_id) if snapshot.game_db_id > 0 else None
-    incomplete = _get_incomplete_game()
-    return choose_resume_target(recorded, incomplete)
+    return choose_resume_target(
+        recorded, _get_incomplete_game(), view_recorded=snapshot.app_view != VIEW_NONE
+    )
 
 
 def resume_assumes_saved_position(web_play: bool) -> bool:
@@ -1317,9 +1320,10 @@ def resume_assumes_saved_position(web_play: bool) -> bool:
 
 
 def _resume_game(game_data: dict) -> bool:
-    """Resume an incomplete game.
+    """Resume a stored game.
 
-    Sets up the GameManager with the saved game state and starts game mode.
+    Sets up the GameManager with the saved game state and starts game mode. A
+    practice game resumes as a practice game (BACK returns to Positions).
     Checks if physical board matches the resumed position and enters correction
     mode if not. If it's the engine's turn, triggers the engine to move.
 
@@ -1342,7 +1346,10 @@ def _resume_game(game_data: dict) -> bool:
         # Suppress initial move requests until the saved move list has been replayed.
         # Without this, LocalController may request a move on an incomplete board state,
         # which can produce illegal Hand+Brain suggestions (e.g., moves onto own pieces).
-        _start_game_mode(suppress_initial_move_request=True)
+        _start_game_mode(
+            suppress_initial_move_request=True,
+            is_position_game=bool(game_data.get("practice")),
+        )
 
         if _game.protocol is None or _game.protocol.game_manager is None:
             log.error("[Resume] Failed to start game mode")
@@ -1516,8 +1523,8 @@ def _resume_game_by_id(game_id: int) -> bool:
     which deliberately skip abandoned games (see :func:`_get_game_by_id`) -- this
     resumes both in-progress (NULL result) and abandoned ("*") games, because the
     user explicitly asked to continue that specific game. Any game currently
-    running is first recorded as abandoned via :func:`_abort_current_game` so it
-    stays resumable later; the requested game is then reactivated (its "*" result
+    running is paused via :func:`_pause_current_game`, so it stays in progress
+    and resumable later; the requested game is then reactivated (its "*" result
     cleared to NULL by :func:`reactivate_game_for_resume`) and replayed through
     :func:`_resume_game`, which starts game mode (setting ``app_state`` to GAME)
     and records the session view. Finished games are rejected as review-only.
@@ -1533,7 +1540,7 @@ def _resume_game_by_id(game_id: int) -> bool:
     if game_id <= 0:
         return False
 
-    # Already the live game: nothing to abandon or reload.
+    # Already the live game: nothing to pause or reload.
     if (
         _game.protocol is not None
         and getattr(_game.protocol, "game_manager", None) is not None
@@ -1577,9 +1584,8 @@ def _resume_game_by_id(game_id: int) -> bool:
     # it as continued play rather than reproducing a finished-game review state.
     game_data["result"] = None
 
-    # Abandon any running game only now that the target is confirmed resumable.
-    # It is recorded as "*", so it remains resumable later ("come back to it").
-    _abort_current_game()
+    # Pause any running game only now that the target is confirmed resumable.
+    _pause_current_game()
     return _resume_game(game_data)
 
 
@@ -1631,11 +1637,12 @@ def _start_from_position(
     this board from the remote opponent. Callers that need an on-screen alert
     show it before invoking this.
 
-    By default the game is practice/testing: it is NOT saved to the database and
-    the back button returns directly to the menu without a resign prompt. When
-    ``record`` is True the game is a normal recorded game instead (saved to
-    history, resign prompt on back). This is used by "Play Game from here" on the
-    web review page, where the user plays a real game from a reviewed position.
+    By default the game is practice: it is saved to the database marked as
+    practice (listed and resumable in Games like any game), and the back button
+    returns to the Positions menu without a resign prompt. When ``record`` is
+    True the game is a normal recorded game instead (resign prompt on back).
+    This is used by "Play Game from here" on the web review page, where the user
+    plays a real game from a reviewed position.
     Recording a non-standard start relies on the start FEN being persisted (see
     ``move_persistence.persist_move_and_maybe_create_game``) so the game resumes
     from that position after a restart rather than the standard opening.
@@ -1644,8 +1651,7 @@ def _start_from_position(
         fen: FEN string of the position to load
         position_name: Display name of the position (for logging)
         hint_move: Optional UCI move string (e.g., 'e2e4') to show as LED hint
-        record: When True, save the game to the database (recorded game) instead
-            of treating it as an unsaved practice position.
+        record: When True, start a recorded game instead of a practice game.
         chess960: When True, parse and play the FEN as Chess960 so non-standard
             castling rights on a forked mid-game position stay legal.
 
@@ -1692,9 +1698,10 @@ def _start_from_position(
                 hint_from_sq = None
                 hint_to_sq = None
 
-        # Start game mode. A practice position disables DB saving and changes the
-        # back behavior; a recorded "play from here" game (record=True) is a normal
-        # game whose non-standard start FEN is persisted so it resumes correctly.
+        # Start game mode. A practice position is stored marked as practice and
+        # changes the back behavior; a recorded "play from here" game
+        # (record=True) is a normal game. Either way the non-standard start FEN
+        # is persisted so the game resumes from it.
         _start_game_mode(starting_fen=fen, is_position_game=not record)
 
         if _game.protocol is None or _game.protocol.game_manager is None:
@@ -1800,7 +1807,6 @@ def _play_from_history(
     black: str | None,
     chess960: bool = False,
     *,
-    abandon_current: bool = True,
     source_file: str = "web-play-from-here",
     analysis_for_fen=None,
 ) -> bool:
@@ -1818,7 +1824,8 @@ def _play_from_history(
     (:func:`_resume_game`) exactly as an interrupted game would be -- replaying the
     history, restoring the position, and prompting the player to correct the
     physical board and continue. The new game is created BEFORE the current game
-    is torn down so a failure to build it leaves the running game untouched.
+    is paused so a failure to build it leaves the running game untouched. The
+    current game stays in progress, resumable from Games.
 
     Args:
         start_fen: FEN the transferred sequence starts from.
@@ -1827,9 +1834,6 @@ def _play_from_history(
         black: Black player name for the new record.
         chess960: True to build/persist the game as Chess960 so king-onto-rook
             castling UCIs replay correctly.
-        abandon_current: When True (web Play from here), mark the running game
-            abandoned before resuming the new one. When False (board overlay),
-            leave it in progress so it can be resumed later from Games.
         source_file: Stored on the new game record's ``source`` column.
         analysis_for_fen: Optional FEN -> analysis lookup copied onto the new
             move rows. Resume resets the live analysis cache and restores the
@@ -1866,11 +1870,7 @@ def _play_from_history(
         log.warning("[PlayFromHistory] Could not persist transferred history")
         return False
 
-    # Only now discard the running game when this is a replacement (web Play
-    # from here). The board overlay forks instead: the original stays in
-    # progress so Games can resume it.
-    if abandon_current:
-        _abort_current_game()
+    _pause_current_game()
     game_data = _get_game_by_id(game_id)
     if game_data is None:
         log.warning(f"[PlayFromHistory] New game id={game_id} not resumable")
@@ -1941,8 +1941,8 @@ def _start_game_mode(
     Args:
         starting_fen: FEN string for initial position. If None, uses standard starting position.
         is_position_game: If True, this is a practice position game:
-                         - Database saving is disabled
-                         - Back button returns directly to menu (no resign prompt)
+                         - Stored marked as practice
+                         - Back button returns to the Positions menu (no resign prompt)
         suppress_initial_move_request: If True, suppresses the LocalController's initial
                                       move request when players become ready. Used for
                                       resume, where moves are replayed AFTER game mode starts.
@@ -2008,20 +2008,17 @@ def _start_game_mode(
     _game.is_position_game = is_position_game
     _session.enter_game()
 
-    # Record the game view for cross-restart restoration. Position (practice)
-    # games are not persisted to the database and so are not resumable; recording
-    # them would make a restart try to resume a game that was never saved, so the
-    # snapshot is only updated for real games. game_db_id is reset to 0 here (the
-    # row does not exist until the first move) and the coach selection to 0 (a
-    # fresh game opens on the board); the real id is recorded once known.
-    if not is_position_game:
-        _record_session_view(VIEW_GAME, game_db_id=0, analysis_selection=0)
+    # Record the game view for cross-restart restoration. game_db_id is reset to
+    # 0 here (the row does not exist until the first move) and the coach
+    # selection to 0 (a fresh game opens on the board); the GameManager reports
+    # the real id once the first move stores it (see _record_live_game_id).
+    _record_session_view(VIEW_GAME, game_db_id=0, analysis_selection=0)
 
     from universalchess.managers.game.resume_policy import should_persist_game
 
-    # Position games are practice and should not be saved. Lichess games are
-    # continued from the lobby, not as a local Human vs Engine row.
-    save_to_database = should_persist_game(is_position_game=is_position_game, is_remote=is_lichess)
+    # Every local game is saved, practice included. Lichess games are continued
+    # from the lobby, not as a local Human vs Engine row.
+    save_to_database = should_persist_game(is_remote=is_lichess)
 
     # Get player settings. The lobby pairing is derived again from the settings
     # read here, so a reload during teardown cannot leave the game built from
@@ -2301,7 +2298,8 @@ def _start_game_mode(
     # Create GameManager and set LED callbacks
     from universalchess.managers.game import GameManager
 
-    game_manager = GameManager(save_to_database=save_to_database)
+    game_manager = GameManager(save_to_database=save_to_database, practice=is_position_game)
+    game_manager.on_game_id_changed = _record_live_game_id
     game_manager.on_time_control = _game.display.set_time_control_spec
     game_manager.on_clock_started = _game.display.start_clock
     # Apply the Chess960 start now that the GameManager constructor has reset the
@@ -2586,12 +2584,10 @@ def _start_game_mode(
             # A new game started in place on the board (reset / setup-position)
             # does NOT go through _start_game_mode, so mirror its session reset
             # here: clear the recorded game id (and coach selection) so a restart
-            # before this game is suspended or finished falls back to the live
-            # in-progress lookup instead of resuming the PREVIOUS (now finished)
-            # game whose id would otherwise linger in the snapshot. Position games
-            # are not persisted, so exclude them (as _start_game_mode does).
-            if not _game.is_position_game:
-                _record_session_view(VIEW_GAME, game_db_id=0, analysis_selection=0)
+            # before the new game's first move resumes nothing rather than the
+            # game it replaced, which stays paused in Games. The id the first
+            # move stores is recorded by _record_live_game_id.
+            _record_session_view(VIEW_GAME, game_db_id=0, analysis_selection=0)
             # A board-reset / setup-position new game restarts play in place,
             # reusing this DisplayManager whose time-control spec was captured at
             # game start. Re-resolve it from the current settings so a control
@@ -2690,8 +2686,7 @@ def _start_game_mode(
             # A finished game keeps a non-NULL result, so it is no longer found
             # by the incomplete-game lookup; record its id so a restart resumes
             # this exact game to its game-over state for review/takebacks.
-            if not _game.is_position_game:
-                _record_session_view(VIEW_GAME, game_db_id=_current_game_db_id())
+            _record_session_view(VIEW_GAME, game_db_id=_current_game_db_id())
 
     local_controller.set_external_event_callback(_on_game_event)
 
@@ -2839,10 +2834,10 @@ def _on_move_list_action(result: str, ply: int) -> None:
     """Apply take-back or new-game from the highlighted move-list ply.
 
     Takeback truncates the live game so ``ply`` is the last remaining move.
-    New game copies the moves through that ply into a fresh recorded game
-    (the same path as web "Play Game from here"); the current game is left
-    in the database in progress so it can be resumed from Games later.
-    Cancel is a no-op (the overlay already restored the board).
+    New game first warns that the current game will be paused (a second
+    overlay, answered on the display's thread); once confirmed,
+    :func:`_start_new_game_from_ply` starts it. Cancel is a no-op (the overlay
+    already restored the board).
     """
     if result == "takeback":
         if _game.protocol is not None and _game.protocol.game_manager is not None:
@@ -2852,9 +2847,22 @@ def _on_move_list_action(result: str, ply: int) -> None:
             _record_session_view(VIEW_GAME, analysis_selection=0)
         return
 
-    if result != "new_game":
+    if result != "new_game" or _game.display is None:
         return
 
+    def on_pause_warning_answered(answer: str) -> None:
+        if answer == "new_game":
+            _start_new_game_from_ply(ply)
+
+    _game.display.show_new_game_pause_warning(on_pause_warning_answered)
+
+
+def _start_new_game_from_ply(ply: int) -> None:
+    """Start a recorded game from the moves through ``ply`` of the game on the board.
+
+    The same path as web "Play Game from here". The current game is paused: it
+    stays in the database in progress, resumable from Games.
+    """
     from universalchess.menus.move_list_menu import (
         history_to_transfer,
         snapshot_analyses_for_positions,
@@ -2909,7 +2917,6 @@ def _on_move_list_action(result: str, ply: int) -> None:
         white,
         black,
         chess960,
-        abandon_current=False,
         source_file="board-move-list",
         analysis_for_fen=snapshot.get,
     ):
@@ -3003,13 +3010,13 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
         # No suspended game, or the suspended game's players are stale because
         # player-defining settings changed since it began (e.g. engine changed
         # from the web). Start fresh so the new players/engine take effect rather
-        # than resuming the old game. _start_game_mode tears down any stale game.
+        # than resuming the old game, once the player agrees to pause it.
         if _has_suspended_game():
             log.info(
                 "[App] Player settings changed since the suspended game began - starting a new game"
             )
-        _get_menu_context().clear()
-        _start_game_mode()
+        if not _start_new_game_from_menu():
+            return
 
     # Forward piece events queued while the menu was showing (e.g. the lift that
     # triggered entry) so they are processed as the first move. The queue may
@@ -3030,25 +3037,71 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
             _game.protocol.on_app_connected()
 
 
-def _abort_current_game() -> None:
-    """Record any in-progress game as abandoned (DB result = "*").
+def _start_new_game_from_menu() -> bool:
+    """Start a new game from a menu, first warning that a suspended game will be paused.
 
-    Called before a web-initiated action that ends the running game (setting up
-    a position or aborting). Marks the live game abandoned via the existing
-    abandonment path so the history reflects the abort, then leaves teardown to
-    the caller (``_start_from_position`` / ``_return_to_menu`` clean up managers).
-    A timed Lichess game is left on the server (abort, or resign if abort is
-    no longer allowed) so the opponent is not stranded. Correspondence is
-    disconnected only, so it can be resumed later. No-op when no resumable
-    game is in progress. The abandon's database write contains its own
-    failures, so anything raised here is a defect and reaches the caller.
+    Every menu start that replaces a game suspended behind the menu comes
+    through here: PLAY after the players changed, Players > Start Game, and a
+    Lichess lobby start. The suspended game stays in progress, resumable from
+    Games. Any answer but confirm -- Cancel, or a break such as an app
+    connecting -- starts nothing and drops what was queued for the new game (a
+    stashed Lichess join, the piece lift that asked for it), so it does not
+    start the next game instead.
+
+    Returns:
+        True when a game was started.
+
+    """
+    if _has_suspended_game() and confirm_pausing_running_game(_show_menu) != PAUSE_CONFIRM_KEY:
+        log.info("[App] New game declined; the suspended game stays suspended")
+        _pending.lichess_join.clear()
+        _pending.piece_events.clear()
+        return False
+    _get_menu_context().clear()
+    _start_game_mode()
+    return True
+
+
+def _record_live_game_id(game_db_id: int) -> None:
+    """Record the running game's database id in the session snapshot, keeping the view.
+
+    The GameManager reports every change: the id its first move stores, and -1
+    when it leaves its game for a new one in place (the pieces set back to the
+    start). Recording each change is what lets a restart resume the game being
+    played and nothing else; -1 is recorded as 0, no game.
+    """
+    _record_session_view(_get_session_snapshot().app_view, game_db_id=max(game_db_id, 0))
+
+
+def _pause_current_game() -> None:
+    """Leave the running game in progress before an action replaces it.
+
+    The game's row keeps its NULL result, so it stays resumable from Games; the
+    caller tears down its managers. A timed Lichess game is left on the server
+    (abort, or resign if abort is no longer allowed) so the opponent is not
+    stranded; correspondence is disconnected only, so it can be resumed later.
+    No-op when no game is running.
     """
     if _game.protocol is None:
         return
-    game_manager = getattr(_game.protocol, "game_manager", None)
     player_manager = getattr(_game.protocol, "player_manager", None)
     if player_manager is not None:
         player_manager.leave_remote_games()
+
+
+def _abort_current_game() -> None:
+    """Record any in-progress game as abandoned (DB result = "*").
+
+    Called before the web Abort, the one action that ends the running game
+    rather than replacing it (replacing actions use :func:`_pause_current_game`).
+    Leaves remote games as pausing does, then marks the live game abandoned so
+    the history reflects the abort, and leaves teardown to the caller
+    (``_return_to_menu`` cleans up managers). No-op when no game is running.
+    The abandon's database write contains its own failures, so anything raised
+    here is a defect and reaches the caller.
+    """
+    _pause_current_game()
+    game_manager = getattr(_game.protocol, "game_manager", None)
     if game_manager is None:
         return
     game_manager.abandon_current_game()
@@ -3227,7 +3280,7 @@ def _process_pending_board_command() -> None:
     """Apply a pending web board-control command on the main thread.
 
     Handles 'setup_position' (abort any running game, then set up the position),
-    'abort_game' (abort and return to the menu), 'new_game' (abort and start a
+    'abort_game' (abort and return to the menu), 'new_game' (pause and start a
     fresh game), 'lichess_start' (lobby New Game / Ongoing / Challenge from the
     web), 'reset_settings', 'shutdown', 'reboot' and 'run_centaur'. Each
     runs the same board-side code path as the corresponding e-paper menu action so
@@ -3282,7 +3335,7 @@ def _apply_board_command(cmd: dict) -> None:
             log.info(f"[App] Web setup_position: {name} (record={record})")
             if _refuse_position_start_if_lichess():
                 return
-            _abort_current_game()
+            _pause_current_game()
             if not _start_from_position(fen, name, hint, record=record):
                 log.warning(f"[App] Web setup_position failed for {name}")
     elif command == "abort_game":
@@ -3293,11 +3346,12 @@ def _apply_board_command(cmd: dict) -> None:
     elif command == "new_game":
         # Start a fresh game with the current player settings -- the same outcome
         # as PLAY / "New Game" in the on-board players menu. Any running game is
-        # first recorded as abandoned (DB result "*") so history reflects it; then
+        # paused (it stays in progress, resumable from Games); then
         # _start_game_mode tears down the prior game and starts a standard game.
+        # The web page has already warned the player.
         log.info("[App] Web new_game")
         _stash_explicit_lichess_seek()
-        _abort_current_game()
+        _pause_current_game()
         _start_game_mode()
     elif command == "lichess_start":
         # Same join stash as the board lobby (New Game / Ongoing / Challenge),
@@ -3311,7 +3365,7 @@ def _apply_board_command(cmd: dict) -> None:
         else:
             _pending.lichess_join.request(join)
             log.info(f"[App] Web lichess_start mode={join['mode']}")
-            _abort_current_game()
+            _pause_current_game()
             _start_game_mode()
     elif command == "make_move":
         # Move played from the web Control page. Applied through the active
@@ -3329,8 +3383,8 @@ def _apply_board_command(cmd: dict) -> None:
             log.warning("[App] Web make_move ignored: no active game")
     elif command == "resume_game":
         # Resume a stored game (abandoned "*" or in-progress NULL) back onto the
-        # live board. Any running game is first recorded as abandoned so it stays
-        # resumable, then the requested game is reactivated and replayed.
+        # live board. Any running game is first paused so it stays resumable,
+        # then the requested game is reactivated and replayed.
         # _resume_game_by_id -> _resume_game -> _start_game_mode sets app_state to
         # GAME, so the main loop transitions into gameplay on the next iteration.
         game_id = cmd.get("game_id")
@@ -3423,7 +3477,7 @@ def _rebuild_players_for_new_game(lichess_reason: str | None) -> None:
         if is_break_result(lobby_result):
             _enter_game(explicit_lichess_seek=_is_play_start(lobby_result))
         elif signal_from(lobby_result) == "START_GAME":
-            _start_game_mode()
+            _start_new_game_from_menu()
         return
 
     if action == "seek":
@@ -3546,7 +3600,6 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
             last_position_category_ref=_positions_category_ref,
             return_to_last_position=return_to_last_position,
             is_game_in_progress=_has_suspended_game,
-            abort_game=_abort_current_game,
             lichess_as_player=_lichess_is_a_player,
             show_alert=_alert_position_unavailable_with_lichess,
         )
@@ -3648,12 +3701,13 @@ def _handle_settings(initial_selection: str | None = None):
                 _session.show_menu()
                 return players_result
             if players_result == "START_GAME":
-                # Player configuration complete, start game
-                ctx.clear()
+                # Player configuration complete, start game. Declining the pause
+                # warning keeps the suspended game and stays in Settings.
                 _session.show_menu()
                 _stash_explicit_lichess_seek()
-                _start_game_mode()
-                return None
+                if _start_new_game_from_menu():
+                    return None
+                continue
 
         elif result == "Display":
             display_result = _handle_display_menu()
@@ -6600,7 +6654,7 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     log.info(f"[Client] Connected over {transport} ({label})")
     _record_client_link(transport, emulator)
 
-    # Case 1: a game is already running - ask before abandoning it. The controller
+    # Case 1: a game is already running - ask before pausing it. The controller
     # handover waits for the answer, so it is not done here.
     if _session.in_game and _game.protocol is not None:
         log.info("[Client] Connected while in game - showing confirmation dialog")
@@ -6690,7 +6744,7 @@ def _show_ble_connection_confirm(emulator: str | None):
     def _on_confirm_result(result: str):
         """Handle confirmation dialog result."""
         if result == NEW_GAME_KEY:
-            log.info("[BLE] User chose to abandon game and start new one")
+            log.info("[BLE] User chose to pause the game and start a new one")
             _cleanup_game()
             _start_game_mode()
         else:
@@ -8140,7 +8194,7 @@ def main():
                         if is_break_result(lobby_result):
                             _enter_game(explicit_lichess_seek=_is_play_start(lobby_result))
                         elif signal_from(lobby_result) == "START_GAME":
-                            _start_game_mode()
+                            _start_new_game_from_menu()
 
                     elif result in ("Universal", "PLAY", "CLIENT_CONNECTED", "PIECE_MOVED"):
                         # Start a new game or resume the suspended one. _enter_game()

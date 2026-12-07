@@ -43,6 +43,7 @@ from universalchess.managers.game_layout import (
     clock_widget_visible,
     compute_clock_analysis_layout,
 )
+from universalchess.managers.pause_warning import CANCEL_INDEX, pause_warning_entries
 from universalchess.services import get_chess_clock_service
 from universalchess.services.engine_registry import EngineHandle, get_engine_registry
 from universalchess.state import get_chess_clock as get_clock_state
@@ -1580,11 +1581,13 @@ class DisplayManager:
 
         # Resume a clock paused for this overlay only when returning to live
         # play on the same game. Resign/draw end the game (their handlers stop
-        # the clock), exit powers off, and new_game tears these managers down,
-        # so those outcomes clear the guard flag without resuming.
+        # the clock) and exit powers off, so those outcomes clear the guard
+        # flag without resuming. new_game keeps it: the pause warning follows,
+        # and either the new game tears these managers down or Cancel returns
+        # to this game and resumes the clock the move list paused.
         if result in ("cancel", "takeback"):
             self._resume_clock_after_menu()
-        else:
+        elif result != "new_game":
             self._clock_paused_for_menu = False
 
         if self._menu_result_callback:
@@ -1850,6 +1853,51 @@ class DisplayManager:
         # it must dismiss, not power off.
         self._finish_menu_when_selected(
             action_menu, shutdown_result="cancel", description="move-list action menu"
+        )
+
+    def show_new_game_pause_warning(self, on_result: Callable[[str], None]) -> None:
+        """Warn that a new game pauses this one, after "New game" on the move list.
+
+        Non-blocking -- calls on_result when the user answers. The clock stays
+        paused from the move-list overlay until then.
+
+        Args:
+            on_result: Callback(result: str) with 'new_game' (confirmed) or
+                'cancel'.
+
+        """
+        log.info("[DisplayManager] Showing new-game pause warning")
+
+        self._pause_clock_for_menu()
+        warning_menu = IconMenuWidget(
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
+            entries=pause_warning_entries(confirm_key="new_game"),
+            selected_index=CANCEL_INDEX,
+            text_size=self._text_size,
+        )
+
+        self._menu_result_callback = on_result
+        self._current_menu = warning_menu
+        self._menu_active = True
+
+        if board.display_manager:
+            board.display_manager.clear_widgets(addStatusBar=False)
+            wait_for_render(
+                board.display_manager.add_widget(warning_menu),
+                2.0,
+                "[DisplayManager] New-game pause warning",
+            )
+
+        warning_menu.activate()
+
+        # LONG_PLAY is handled globally as shutdown; if it reached this overlay
+        # it must dismiss, not power off.
+        self._finish_menu_when_selected(
+            warning_menu, shutdown_result="cancel", description="new-game pause warning"
         )
 
     def handle_key(self, key):

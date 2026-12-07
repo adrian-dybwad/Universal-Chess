@@ -20,6 +20,7 @@ const julyA: GameRecord = {
   black: 'JulyBlackA',
   result: '1-0',
   status: 'finished',
+  practice: false,
   created_at: '2026-07-15T12:00:00Z',
   source: 'test',
 };
@@ -30,6 +31,7 @@ const julyB: GameRecord = {
   black: 'JulyBlackB',
   result: '0-1',
   status: 'finished',
+  practice: false,
   created_at: '2026-07-10T12:00:00Z',
   source: 'test',
 };
@@ -40,6 +42,7 @@ const juneOnly: GameRecord = {
   black: 'JuneBlack',
   result: '1/2-1/2',
   status: 'finished',
+  practice: false,
   created_at: '2026-06-05T12:00:00Z',
   source: 'test',
 };

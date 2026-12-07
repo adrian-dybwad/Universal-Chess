@@ -3,7 +3,7 @@
 Why these tests exist
 ---------------------
 A Lichess seek can connect while the pieces are still unset. Completing the
-starting setup then ran the same abandon path as a mid-game board-reset:
+starting setup then ran the same new-game path as a mid-game board-reset:
 EVENT_NEW_GAME rebuilt the players and started a local game in place of the
 remote one. When the live occupancy is already start on a remote game, the
 physical start is the board catching up.
@@ -31,9 +31,9 @@ def _occupancy(board: chess.Board) -> bytearray:
 
 
 def test_physical_start_continues_a_remote_game_already_at_start():
-    """Remote catch-up at ply 0 must not abandon.
+    """Remote catch-up at ply 0 must not start a new game.
 
-    How the regression manifests: interpret_physical_start returns abandon, so
+    How the regression manifests: interpret_physical_start returns new_game, so
     EVENT_NEW_GAME tears down the Lichess game.
     """
     assert (
@@ -48,7 +48,7 @@ def test_physical_start_continues_a_remote_game_already_at_start():
     )
 
 
-def test_physical_start_abandons_a_local_game_already_at_start():
+def test_physical_start_is_a_new_game_for_a_local_game_already_at_start():
     """Home-rank on a local opening must reset even when occupancy already matches.
 
     Why: takeback to ply 0 (or never moving) left the clock running at start.
@@ -65,11 +65,11 @@ def test_physical_start_abandons_a_local_game_already_at_start():
             game_is_over=False,
             allow_matching_continue=False,
         )
-        == "abandon"
+        == "new_game"
     )
 
 
-def test_physical_start_abandons_when_the_finished_game_is_already_at_start():
+def test_physical_start_is_a_new_game_when_the_finished_game_is_already_at_start():
     """Home-rank after a flag/resign at the opening must clear the ended game.
 
     Why: takeback to ply 0 left the clock running; White flagged with the board
@@ -86,15 +86,15 @@ def test_physical_start_abandons_when_the_finished_game_is_already_at_start():
             game_is_over=True,
             allow_matching_continue=True,
         )
-        == "abandon"
+        == "new_game"
     )
 
 
-def test_physical_start_abandons_a_game_that_has_left_start():
+def test_physical_start_is_a_new_game_for_a_game_that_has_left_start():
     """Start on the board while the live game has moved is still a new-game gesture.
 
     How the regression manifests: midgame occupancy also returns continue, so a
-    real board-reset never abandons.
+    real board-reset never starts a new game.
     """
     board = chess.Board()
     board.push_san("e4")
@@ -104,14 +104,14 @@ def test_physical_start_abandons_a_game_that_has_left_start():
             board_size=BOARD_SIZE,
             expected_logical_state=_occupancy(board),
         )
-        == "abandon"
+        == "new_game"
     )
 
 
 def test_non_start_is_not_a_start_gesture():
-    """An incomplete setup must not look like start-position abandon or continue.
+    """An incomplete setup must not look like a start-position new game or continue.
 
-    How the regression manifests: empty occupancy returns abandon and cancels
+    How the regression manifests: empty occupancy returns new_game and replaces
     the live game while the player is still arranging pieces.
     """
     assert (
@@ -124,7 +124,7 @@ def test_non_start_is_not_a_start_gesture():
     )
 
 
-def test_physical_start_abandon_clears_a_leftover_custom_start():
+def test_physical_start_new_game_clears_a_leftover_custom_start():
     """Confirming the standard start must open a standard local game.
 
     Why: a correspondence catch-up persisted its live FEN as start_fen. After

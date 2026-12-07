@@ -685,7 +685,7 @@ def resumable_board_app(gm, physical_board, monkeypatch):  # noqa: ARG001 - occu
     monkeypatch.setattr(
         board_app,
         "_start_game_mode",
-        lambda suppress_initial_move_request=False: local.set_suppress_move_requests(
+        lambda suppress_initial_move_request=False, **_options: local.set_suppress_move_requests(
             suppress_initial_move_request
         ),
     )

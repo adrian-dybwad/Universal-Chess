@@ -3,11 +3,14 @@
 The replaced boundaries are the e-paper panel and widget painting
 (``_init_widgets``), the clock service, the analysis service, and the engine
 registry, which hands over the analysis engine handle at once instead of
-loading an engine.
+loading an engine. ``answerable_menus`` replaces the in-game menu widget with
+one the test answers.
 """
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import universalchess.managers.display as display_module
@@ -77,3 +80,53 @@ def build_display_manager(
     monkeypatch.setattr(DisplayManager, "sync_clock_refresh_mode", lambda _self: None)
     manager = DisplayManager(analysis_engine_path=ANALYSIS_ENGINE_PATH, defer_widgets=True)
     return Built(manager, clock, registry, panel)
+
+
+class AnswerableMenu:
+    """A menu widget the test answers with :meth:`select`; ``entries`` are the rows shown."""
+
+    def __init__(self, entries):
+        self.entries = entries
+        self._selection_event = threading.Event()
+        self._selection_result = None
+
+    def select(self, result: str) -> None:
+        self._selection_result = result
+        self._selection_event.set()
+
+    def activate(self):
+        pass
+
+    def deactivate(self):
+        pass
+
+    def handle_key(self, _key):
+        pass
+
+
+@dataclass
+class AnswerableMenus:
+    """The menus the manager opened, and the results it reported."""
+
+    opened: list = field(default_factory=list)
+    results: list = field(default_factory=list)
+    answered: threading.Event = field(default_factory=threading.Event)
+
+    def on_result(self, result: str) -> None:
+        self.results.append(result)
+        self.answered.set()
+
+
+def answerable_menus(monkeypatch) -> AnswerableMenus:
+    """Replace the in-game menu widget with an :class:`AnswerableMenu` per menu opened."""
+    menus = AnswerableMenus()
+
+    def open_menu(*_args, entries=None, **_kwargs):
+        menu = AnswerableMenu(entries)
+        menus.opened.append(menu)
+        return menu
+
+    monkeypatch.setattr(display_module, "IconMenuWidget", open_menu)
+    monkeypatch.setattr(display_module, "IconMenuEntry", SimpleNamespace)
+    monkeypatch.setattr(display_module.board, "beep", lambda *_args: None)
+    return menus

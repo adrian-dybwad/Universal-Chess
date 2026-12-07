@@ -1,11 +1,11 @@
 """Starting position detection helpers.
 
 Multiple GameManager flows treat the physical board being in the standard starting
-position as a signal to abandon/reset the current game.
+position as a signal to start a new game in place, pausing the current one.
 
 A remote game can already be at that start (a Lichess seek that connected before
 the pieces were set). Completing the starting setup then is the board catching
-up, not a new game -- abandoning it cancelled the remote game and started a
+up, not a new game -- starting one cancelled the remote game and started a
 local one. That catch-up path is opt-in via ``allow_matching_continue`` (wired
 from ``requires_rebuild_on_new_game``). A local game that is already at start
 (takeback to ply 0, or never moved) must still treat home-rank as a new game.
@@ -13,8 +13,8 @@ from ``requires_rebuild_on_new_game``). A local game that is already at start
 When the live game has already ended (flag, resign, agreement) while occupancy
 is still start -- for example takeback to ply 0 then a clock flag -- matching
 start is never catch-up: home-rank setup must run the new-game reset so
-``is_game_over`` clears. ``abandon_current_game`` only writes ``*`` when the
-database row has no result yet, so a finished forfeit/resign stays recorded.
+``is_game_over`` clears. The reset leaves the stored row as it is, so a finished
+forfeit/resign stays recorded.
 """
 
 from collections.abc import Callable, Sequence
@@ -45,21 +45,21 @@ def interpret_physical_start(
 
     Returns ``continue`` only when the live occupancy is already start, the game
     is still in progress, and ``allow_matching_continue`` is True (remote catch-up).
-    Returns ``abandon`` when start disagrees with the live position, the live game
+    Returns ``new_game`` when start disagrees with the live position, the live game
     has ended, or matching start is a local new-game gesture. Returns ``None``
     when the physical board is not at start.
     """
     if not is_starting_position_state(current_state=current_state, board_size=board_size):
         return None
     if game_is_over:
-        return "abandon"
+        return "new_game"
     if (
         allow_matching_continue
         and expected_logical_state is not None
         and ChessGameState.states_match(current_state, expected_logical_state)
     ):
         return "continue"
-    return "abandon"
+    return "new_game"
 
 
 def reset_game_if_starting_position(
@@ -89,7 +89,7 @@ def reset_game_if_starting_position(
             game_is_over=game_is_over,
             allow_matching_continue=allow_matching_continue,
         )
-        != "abandon"
+        != "new_game"
     ):
         return False
 

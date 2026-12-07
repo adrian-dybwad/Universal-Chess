@@ -45,14 +45,17 @@ class _Entry(NamedTuple):
 def test_the_header_names_the_connected_app_above_the_two_choices(emulator, expected_title):
     """The non-selectable header names the app; New Game and Cancel follow it.
 
+    New Game says the current game is paused: the new game replaces it and it
+    stays in progress, resumable from Games. It used to say "abandon".
+
     How a regression manifests: the header row is missing (the old two-row
-    dialog), shows the raw emulator id, or is selectable so the focus can rest
-    on text that does nothing.
+    dialog), shows the raw emulator id, is selectable so the focus can rest
+    on text that does nothing, or New Game still says the game is abandoned.
     """
     entries = build_client_connected_confirm_entries(emulator, _Entry)
 
     assert [(e.key, e.label, e.selectable) for e in entries] == [
         (INFO_KEY, expected_title, False),
-        (NEW_GAME_KEY, t("game.new_game_abandon"), True),
+        (NEW_GAME_KEY, t("game.new_game_pause"), True),
         (CANCEL_KEY, t("common.cancel"), True),
     ]

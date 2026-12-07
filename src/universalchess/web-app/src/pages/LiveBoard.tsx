@@ -40,7 +40,7 @@ export function LiveBoard() {
 
   // New Game: starts a fresh game on the board (same as the on-board players
   // menu). Requires authentication, so 401 opens the shared login dialog and
-  // replays after login. Abandoning an in-progress game is confirmed first.
+  // replays after login. Pausing an in-progress game is confirmed first.
   const { dialog: newGameLoginDialog, onUnauthorized } = useAuthedAction();
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [newGameBusy, setNewGameBusy] = useState(false);
@@ -63,7 +63,7 @@ export function LiveBoard() {
   }, [onUnauthorized]);
 
   const onNewGameClick = useCallback(() => {
-    // Confirm before abandoning a game that is still in progress; a finished game
+    // Confirm before pausing a game that is still in progress; a finished game
     // (or no game) starts immediately.
     if (gameState?.fen && !gameState.game_over) {
       setConfirmNewGame(true);

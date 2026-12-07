@@ -6,20 +6,18 @@ This mirrors why the web "Resume" DB policy lives in
 :mod:`universalchess.managers.game.database` rather than in ``main.py``.
 """
 
-# Non-NULL, non-"*" result tokens: a game carrying one of these has genuinely
-# finished and is review-only, never a live in-progress game.
-FINISHED_RESULTS = frozenset({"1-0", "0-1", "1/2-1/2"})
 ABANDONED_RESULT = "*"
 
 
-def should_persist_game(*, is_position_game: bool, is_remote: bool) -> bool:
+def should_persist_game(*, is_remote: bool) -> bool:
     """Whether a running game should be written to the local games database.
 
-    Practice positions are not saved. Lichess games are continued from the
-    lobby (Ongoing Games), not as a local Human vs Engine row: catch-up used
-    to persist the live FEN as start_fen, and a restart resumed that leftover.
+    Every local game is saved, practice positions included, so a restart can
+    resume it. Lichess games are continued from the lobby (Ongoing Games), not
+    as a local Human vs Engine row: catch-up used to persist the live FEN as
+    start_fen, and a restart resumed that leftover.
     """
-    return not is_position_game and not is_remote
+    return not is_remote
 
 
 def _is_lichess_originated(game: dict) -> bool:
@@ -56,7 +54,9 @@ def _incomplete_for_startup(incomplete: dict | None) -> dict | None:
     return incomplete
 
 
-def choose_resume_target(recorded: dict | None, incomplete: dict | None) -> dict | None:
+def choose_resume_target(
+    recorded: dict | None, incomplete: dict | None, *, view_recorded: bool
+) -> dict | None:
     """Pick which game a restart should resume.
 
     Args:
@@ -66,20 +66,21 @@ def choose_resume_target(recorded: dict | None, incomplete: dict | None) -> dict
             is gone. Must carry ``id`` and ``result`` keys when present.
         incomplete: Resume payload for the newest in-progress (NULL-result) game,
             or None when there is none. Must carry ``id`` when present.
+        view_recorded: Whether the session snapshot recorded a view at all. False
+            only on a fresh device or one upgraded from before the snapshot.
 
     Returns:
         The resume payload to load, or None when neither is resumable.
 
-    A newer in-progress game supersedes a recorded *finished* game. The session
-    snapshot records the last-viewed game id but is only reset to "no game" on
-    some new-game paths; when a fresh game is started in place on the board right
-    after one finished, the snapshot still points at the finished game. Blindly
-    honouring it would reload that finished game's game-over screen and strand
-    the real, live game (the reported bug: an in-progress game did not load after
-    a restart -- the previous drawn game did). A NULL-result game that is *newer*
-    (higher id) than a recorded finished game can only be that live game, so it
-    wins. A recorded in-progress game, or a finished game with no newer live game,
-    is honoured as-is so reviewing a finished position still works.
+    The recorded game is resumed, finished or not. Every game's id is recorded
+    as soon as its first move is stored, so a session that recorded a view names
+    the game on screen, or names none. An in-progress game it does not name is
+    one the player paused by leaving it for another game: it stays paused, to be
+    resumed from Games. The newest in-progress game was once honoured over a
+    recorded finished game, because a new game started in place did not record
+    its id until it was suspended or ended; with pausing, that rule put a game
+    the player had left back on the board. The newest in-progress game is now
+    only a fallback for a session that never recorded a view.
 
     Abandoned rows (``*``) and Lichess-originated in-progress rows are not
     auto-resumed. Home-rank confirm marks the leftover correspondence game
@@ -88,20 +89,15 @@ def choose_resume_target(recorded: dict | None, incomplete: dict | None) -> dict
 
     """
     recorded = _recorded_for_startup(recorded)
-    incomplete = _incomplete_for_startup(incomplete)
-    if recorded is None:
-        return incomplete
-    if incomplete is None:
+    if recorded is not None:
         return recorded
-    recorded_finished = recorded.get("result") in FINISHED_RESULTS
-    if recorded_finished and incomplete["id"] > recorded["id"]:
-        return incomplete
-    return recorded
+    if view_recorded:
+        return None
+    return _incomplete_for_startup(incomplete)
 
 
 __all__ = [
     "ABANDONED_RESULT",
-    "FINISHED_RESULTS",
     "choose_resume_target",
     "should_persist_game",
 ]

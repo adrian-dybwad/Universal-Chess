@@ -43,6 +43,7 @@ def _manager(moves_uci):
     mgr.move_state = MoveState()
     mgr.correction_mode = CorrectionMode()
     mgr.database_session = object()
+    mgr.on_game_id_changed = None
     mgr.game_db_id = 7
     mgr.cached_result = "1-0"
     mgr._led = Mock()

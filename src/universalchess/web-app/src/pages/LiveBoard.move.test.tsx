@@ -327,9 +327,9 @@ describe('LiveBoard interactive move', () => {
 });
 
 describe('LiveBoard new game', () => {
-  it('confirms before abandoning an in-progress game, then posts to /api/board/new-game', async () => {
-    // Starting a new game abandons the running game, so a confirm must gate it.
-    // If the confirm were skipped, clicking would abandon a live game with no
+  it('confirms before pausing an in-progress game, then posts to /api/board/new-game', async () => {
+    // Starting a new game pauses the running game, so a confirm must gate it.
+    // If the confirm were skipped, clicking would replace a live game with no
     // warning; if the endpoint or method were wrong the board would not start a
     // new game. The default mockGameState has game_over=false (a live game).
     render(<LiveBoard />);
@@ -347,7 +347,7 @@ describe('LiveBoard new game', () => {
   });
 
   it('starts a new game immediately (no confirm) when the game is already over', async () => {
-    // A finished game has nothing to abandon, so the confirm step must be skipped
+    // A finished game has nothing to pause, so the confirm step must be skipped
     // and the request posted directly. If the confirm gate fired unconditionally,
     // the confirm button would appear and no request would be sent on click.
     mockGameState!.game_over = true;

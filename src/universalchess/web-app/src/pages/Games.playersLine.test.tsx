@@ -25,6 +25,7 @@ const game: GameRecord = {
   black: BLACK_NAME,
   result: '1-0',
   status: 'finished',
+  practice: false,
   created_at: '2026-07-15T12:00:00Z',
   source: 'test',
 };

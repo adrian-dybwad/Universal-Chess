@@ -46,15 +46,16 @@ def client(monkeypatch):
     monkeypatch.setattr(webapp, "get_db_session", lambda: Session())
     configure_for_testing(webapp)
 
-    def add_game(*, white, black, result, source="test", created_at=None):
+    def add_game(*, white, black, result, created_at=None, practice=None):
         session = Session()
         try:
             game = models.Game(
                 white=white,
                 black=black,
                 result=result,
-                source=source,
+                source="test",
                 created_at=created_at or datetime.datetime(2026, 7, 10, 1, 0, 0),
+                practice=practice,
             )
             session.add(game)
             session.commit()
@@ -140,3 +141,37 @@ def test_null_result_serialized_as_json_null(client):
     game = test_client.get("/api/games").get_json()["games"][0]
     assert game["result"] is None
     assert game["status"] == "in_progress"
+
+
+def _api_games_practice(test_client) -> dict[int, bool]:
+    return {g["id"]: g["practice"] for g in test_client.get("/api/games").get_json()["games"]}
+
+
+def _getgames_practice(test_client) -> dict[int, bool]:
+    return {g["id"]: g["practice"] for g in test_client.get("/getgames/1").get_json().values()}
+
+
+@pytest.mark.parametrize(
+    "listed_practice",
+    [
+        pytest.param(_api_games_practice, id="api-games"),
+        pytest.param(_getgames_practice, id="getgames"),
+    ],
+)
+def test_every_game_is_listed_with_its_practice_mark(client, listed_practice):
+    # Why: a practice game is a game like any other -- listed, resumable and
+    # deletable from Games -- marked as practice so the page can label it. A game
+    # stored before the column existed (practice NULL) is a recorded game.
+    # How a regression manifests: the practice game is missing from the list,
+    # the "practice" key is absent (KeyError), or a recorded or legacy game is
+    # marked as practice (or the practice game is not).
+    test_client, add_game = client
+    legacy_id = add_game(white="W", black="B", result="1-0", practice=None)
+    recorded_id = add_game(white="W", black="B", result=None, practice=False)
+    practice_id = add_game(white="W", black="B", result=None, practice=True)
+
+    assert listed_practice(test_client) == {
+        practice_id: True,
+        recorded_id: False,
+        legacy_id: False,
+    }

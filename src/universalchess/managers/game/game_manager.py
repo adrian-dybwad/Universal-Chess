@@ -111,6 +111,7 @@ class GameManager:
         self,
         save_to_database: bool = True,
         *,
+        practice: bool = False,
         task_worker: GameTaskWorker | None = None,
         clock_service: ChessClockService | None = None,
     ):
@@ -118,7 +119,9 @@ class GameManager:
 
         Args:
             save_to_database: If True, game moves are saved to the database.
-                             If False, database operations are disabled (for position games).
+                             If False, database operations are disabled.
+            practice: True for a practice game started from a position; the
+                game is stored with its practice flag set.
             task_worker: Runs post-move work in order. Defaults to a
                 GameTaskWorker thread; it is started here either way.
             clock_service: The game clock. Defaults to the process-wide service.
@@ -180,6 +183,7 @@ class GameManager:
 
         # Database control
         self.save_to_database = save_to_database
+        self._practice = practice
 
         # Callbacks
         self.event_callback = None
@@ -188,6 +192,10 @@ class GameManager:
         self.takeback_callback = None
         self.on_time_control = None
         self.on_clock_started = None
+        # on_game_id_changed(game_db_id): the stored game this manager plays has
+        # changed -- created by the first move, or left (-1) by a new game in
+        # place. Each value is reported once.
+        self.on_game_id_changed = None
         self.on_remote_app_session = None
         # on_web_piece_event(piece_event, field): the lift/place events a physical
         # board would have reported for a move played on the web board.
@@ -503,10 +511,15 @@ class GameManager:
         board's game id correct through every lifecycle transition -- creation on
         first move, reset, and abandonment -- from one place, so the live coach
         panel always addresses the game actually in view. A negative id (no active
-        game) is broadcast as None.
+        game) is broadcast as None. A changed id is also reported to
+        ``on_game_id_changed``; every move re-assigns the same id, and those
+        assignments are not reported.
         """
+        changed = getattr(self, "_game_db_id", None) != value
         self._game_db_id = value
         set_current_game_id(value if value is not None and value >= 0 else None)
+        if changed and self.on_game_id_changed is not None:
+            self.on_game_id_changed(value)
 
     def _broadcast_game_state(self) -> None:
         """Broadcast current game state to web clients.
@@ -1007,6 +1020,7 @@ class GameManager:
                         analysis=analysis,
                         chess960=self._game_state.chess960,
                         web_play=web_play,
+                        practice=self._practice,
                     )
                     self.game_db_id = new_game_db_id
 
@@ -1201,7 +1215,7 @@ class GameManager:
         expected_state = self._chess_board_to_state(self.chess_board)
 
         # Board catching up to a live start (Lichess connected before the pieces
-        # were set) must not look like a new-game abandon.
+        # were set) must not look like a new game.
         start_action = interpret_physical_start(
             current_state=current_state,
             board_size=BOARD_SIZE,
@@ -1216,7 +1230,7 @@ class GameManager:
             )
             self.led.off()
             return
-        if start_action == "abandon":
+        if start_action == "new_game":
             log.info("[GameManager._handle_piece_event_without_player] Starting position detected")
             self._reset_game()
             return
@@ -1753,7 +1767,7 @@ class GameManager:
                 log.info("[GameManager._on_player_error] Starting setup matches the live game")
                 self.led.off()
                 return
-            if start_action == "abandon":
+            if start_action == "new_game":
                 log.info(
                     "[GameManager._on_player_error] Starting position detected - resetting game"
                 )
@@ -2021,15 +2035,17 @@ class GameManager:
         return False
 
     def _reset_game(self):
-        """Abandon current game and reset to starting position.
+        """Pause the current game and reset to the starting position.
 
         When a player sets up pieces in the starting position, this indicates
-        they want to abandon the current game. All state from the previous game
-        must be cleaned up. A new game will be created in the database only when
-        the first move is made.
+        they want a new game. The game being played is paused, not abandoned:
+        its row keeps a NULL result so it stays resumable from Games, as every
+        game replaced by another one does. All in-memory state from that game
+        is cleaned up. A new game is created in the database only when the
+        first move is made.
         """
         log.warning(
-            "[GameManager._reset_game] Starting position detected - abandoning current game and cleaning up state"
+            "[GameManager._reset_game] Starting position detected - pausing current game and cleaning up state"
         )
 
         # Step 1: Exit correction mode if active (clean up any correction state)
@@ -2049,10 +2065,7 @@ class GameManager:
                 self.database_session.rollback()
                 log.debug("[GameManager._reset_game] Rolled back pending database transactions")
 
-        # Step 3: Mark previous game as abandoned if it was in progress
-        self.abandon_current_game()
-
-        # Step 4: Reset all game state
+        # Step 3: Reset all game state
         self.move_state.reset()  # Clear move state (source square, legal moves, forced moves, etc.)
         self._set_engine_wait(waiting=False)
         # Home-rank confirm starts a new local opening, except Chess960
@@ -2086,13 +2099,13 @@ class GameManager:
         if self.event_callback is not None:
             self.event_callback(EVENT_NEW_GAME)
 
-        # Step 11: Audio/visual feedback for game abandonment
+        # Step 11: Audio/visual feedback for the new game
         board.beep(board.SOUND_GENERAL, event_type="game_event")
         time.sleep(0.3)
         board.beep(board.SOUND_GENERAL, event_type="game_event")
 
         log.info(
-            "[GameManager._reset_game] Game abandoned and reset complete - ready for new game (will be created on first move)"
+            "[GameManager._reset_game] Game paused and reset complete - ready for new game (will be created on first move)"
         )
 
     def _game_thread(self, event_callback, move_callback, key_callback, takeback_callback):

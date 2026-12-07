@@ -59,6 +59,7 @@ def _manager_with(session, game_db_id):
     """Build a GameManager without running __init__, wiring only what's used."""
     mgr = GameManager.__new__(GameManager)
     mgr.database_session = session
+    mgr.on_game_id_changed = None
     mgr.game_db_id = game_db_id
     return mgr
 

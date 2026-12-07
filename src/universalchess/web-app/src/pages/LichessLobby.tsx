@@ -314,7 +314,7 @@ export function LichessLobbyCard({
                         label={`${prefix}: ${row.name} (${row.rating})`}
                         busy={busyKey === key}
                         confirm={confirmKey === key}
-                        confirmLabel={t('settingsPage.lichessLobby.confirmAbandon')}
+                        confirmLabel={t('settingsPage.lichessLobby.confirmPause')}
                         onClick={() =>
                           requestStart(
                             {
@@ -372,7 +372,7 @@ export function LichessLobbyCard({
               label={catalogLabel(catalog, 'lichess.seek')}
               busy={busyKey === 'new'}
               confirm={confirmKey === 'new'}
-              confirmLabel={t('settingsPage.lichessLobby.confirmAbandon')}
+              confirmLabel={t('settingsPage.lichessLobby.confirmPause')}
               primary
               onClick={requestSeek}
               onConfirm={() => void startJoin({ mode: 'new' }, 'new')}
@@ -434,7 +434,7 @@ function OngoingGameCard({
         label={t('settingsPage.lichessLobby.joinGame')}
         busy={busyKey === key}
         confirm={confirmKey === key}
-        confirmLabel={t('settingsPage.lichessLobby.confirmAbandon')}
+        confirmLabel={t('settingsPage.lichessLobby.confirmPause')}
         onClick={onJoin}
         onConfirm={onConfirmJoin}
         onCancel={onCancel}

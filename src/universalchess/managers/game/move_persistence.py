@@ -89,6 +89,7 @@ def persist_move_and_maybe_create_game(
     analysis: PositionAnalysis | None = None,
     chess960: bool = False,
     web_play: bool = False,
+    practice: bool = False,
 ) -> tuple[int, bool]:
     """Persist a move, creating the game record if needed.
 
@@ -127,6 +128,8 @@ def persist_move_and_maybe_create_game(
         web_play: True when this move was played from the website board. Stored
             on the game and updated on later moves, so resume can assume the
             saved position instead of correcting the physical pieces.
+        practice: True for a practice game started from a position. Stored on
+            the game record when it is created.
 
     Returns:
         Tuple of (new_game_db_id, committed) where:
@@ -162,6 +165,7 @@ def persist_move_and_maybe_create_game(
             start_fen=fen_before_move if non_standard_start else None,
             time_control=time_control,
             web_play=web_play,
+            practice=practice,
         )
         session.add(game)
         session.flush()

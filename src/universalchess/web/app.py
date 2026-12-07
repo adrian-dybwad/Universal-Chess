@@ -62,7 +62,7 @@ from flask import (
     url_for,
 )
 from PIL import Image, ImageDraw, UnidentifiedImageError
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import sessionmaker
 from werkzeug.exceptions import InternalServerError, NotFound
 from werkzeug.utils import secure_filename
@@ -993,6 +993,26 @@ def build_multistatus_xml(responses):
     return "\n".join(xml)
 
 
+def _select_game_summaries() -> Select:
+    """Select the columns of a game summary, in the order build_gameitem_from_gamedata reads.
+
+    One select for every summary listing (Games API, /getgames, WebDAV) so a
+    column added to the summary reaches all of them.
+    """
+    return select(
+        models.Game.created_at,
+        models.Game.source,
+        models.Game.event,
+        models.Game.site,
+        models.Game.round,
+        models.Game.white,
+        models.Game.black,
+        models.Game.result,
+        models.Game.id,
+        models.Game.practice,
+    )
+
+
 def get_game_data_from_session(session, game_id):
     """Retrieves game data from the database session.
 
@@ -1004,20 +1024,7 @@ def get_game_data_from_session(session, game_id):
         Tuple of game data or None if not found
 
     """
-    gamedata = session.execute(
-        select(
-            models.Game.created_at,
-            models.Game.source,
-            models.Game.event,
-            models.Game.site,
-            models.Game.round,
-            models.Game.white,
-            models.Game.black,
-            models.Game.result,
-            models.Game.id,
-        ).where(models.Game.id == game_id)
-    ).first()
-    return gamedata
+    return session.execute(_select_game_summaries().where(models.Game.id == game_id)).first()
 
 
 def _game_status_from_result(result):
@@ -1039,7 +1046,7 @@ def build_gameitem_from_gamedata(gamedata):
     """Builds a gameitem dictionary from database gamedata tuple.
 
     Args:
-        gamedata: Tuple from database query
+        gamedata: Row from :func:`_select_game_summaries`
 
     Returns:
         Dictionary with game item data
@@ -1068,6 +1075,8 @@ def build_gameitem_from_gamedata(gamedata):
     raw_result = gamedata[7]
     gameitem["result"] = None if raw_result is None else str(raw_result)
     gameitem["status"] = _game_status_from_result(raw_result)
+    # NULL for games stored before the practice column existed: none were practice.
+    gameitem["practice"] = bool(gamedata[9])
     return gameitem
 
 
@@ -1497,17 +1506,7 @@ def handle_preflight():
                 session = get_db_session()
                 try:
                     gamedata = session.execute(
-                        select(
-                            models.Game.created_at,
-                            models.Game.source,
-                            models.Game.event,
-                            models.Game.site,
-                            models.Game.round,
-                            models.Game.white,
-                            models.Game.black,
-                            models.Game.result,
-                            models.Game.id,
-                        ).order_by(models.Game.id.desc())
+                        _select_game_summaries().order_by(models.Game.id.desc())
                     ).all()
 
                     for x in range(min(100, len(gamedata))):
@@ -1920,19 +1919,7 @@ def getGames(page):
     page = _whole_number_or_404(page)
     session = get_db_session()
     try:
-        gamedata = session.execute(
-            select(
-                models.Game.created_at,
-                models.Game.source,
-                models.Game.event,
-                models.Game.site,
-                models.Game.round,
-                models.Game.white,
-                models.Game.black,
-                models.Game.result,
-                models.Game.id,
-            ).order_by(models.Game.id.desc())
-        ).all()
+        gamedata = session.execute(_select_game_summaries().order_by(models.Game.id.desc())).all()
         t = (page * 10) - 10
         games = {}
         for x in range(10):
@@ -1953,23 +1940,11 @@ def api_games_list():
     array so the client can bucket them. Read-only and unauthenticated like the
     existing /getgames; a game summary contains no secrets. Shape:
         {"games": [{"id", "created_at", "source", "event", "site", "round",
-                     "white", "black", "result"}, ...]}
+                     "white", "black", "result", "status", "practice"}, ...]}
     """
     session = get_db_session()
     try:
-        gamedata = session.execute(
-            select(
-                models.Game.created_at,
-                models.Game.source,
-                models.Game.event,
-                models.Game.site,
-                models.Game.round,
-                models.Game.white,
-                models.Game.black,
-                models.Game.result,
-                models.Game.id,
-            ).order_by(models.Game.id.desc())
-        ).all()
+        gamedata = session.execute(_select_game_summaries().order_by(models.Game.id.desc())).all()
         games = [build_gameitem_from_gamedata(row) for row in gamedata]
         return jsonify({"games": games})
     finally:

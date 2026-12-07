@@ -110,6 +110,8 @@ export interface GameRecord {
    * Resume only for in-progress and abandoned games.
    */
   status?: 'in_progress' | 'abandoned' | 'finished';
+  /** A practice position game; listed and resumed like any other game. */
+  practice: boolean;
   created_at: string;
   source: string | null;
 }

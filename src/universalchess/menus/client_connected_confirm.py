@@ -1,8 +1,8 @@
 """On-board confirmation when a chess app connects during a game.
 
-The app cannot take over without ending the game on the board, so the board asks
-first. The header names the app: the question alone -- abandon the game? -- gives
-the player no hint that anything connected.
+The app cannot take over without a new game on the board, so the board asks
+first; the game being played is paused, resumable from Games. The header names
+the app: the question alone gives the player no hint that anything connected.
 
 This module holds the rows so they can be unit-tested without the e-paper stack;
 the dialog in ``app.board_app`` is a thin adapter over them.
@@ -64,7 +64,7 @@ def build_client_connected_confirm_entries(
             selectable=False,
         ),
         make_entry(
-            key=NEW_GAME_KEY, label=t("game.new_game_abandon"), icon_name="play", selectable=True
+            key=NEW_GAME_KEY, label=t("game.new_game_pause"), icon_name="play", selectable=True
         ),
         make_entry(key=CANCEL_KEY, label=t("common.cancel"), icon_name="cancel", selectable=True),
     ]

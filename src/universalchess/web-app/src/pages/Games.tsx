@@ -234,7 +234,7 @@ export function Games() {
   };
 
   // Resuming loads a stored game back onto the live board. It mutates board
-  // state (and abandons any game currently in progress -- recoverable later, so
+  // state (and pauses any game currently in progress -- resumable later, so
   // the confirm warns rather than blocks), so it is auth-gated with the same
   // 401 -> LoginDialog -> retry flow as deletion. On success the browser goes to
   // the live board so the user can immediately watch/play the resumed game.
@@ -283,6 +283,7 @@ export function Games() {
           {game.status === 'finished' && game.result && <Badge>{game.result}</Badge>}
           {game.status === 'abandoned' && <Badge>{t('games.statusAbandoned')}</Badge>}
           {game.status === 'in_progress' && <Badge>{t('games.statusInProgress')}</Badge>}
+          {game.practice && <Badge>{t('games.practice')}</Badge>}
         </div>
 
         <div className="game-meta">

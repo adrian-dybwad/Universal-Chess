@@ -8,7 +8,7 @@ import '@testing-library/jest-dom/vitest';
  * surfaced in the analysis view). Resume must:
  *  - appear only for an unfinished game (PGN Result "*"), not a finished one,
  *  - POST /api/games/:id/resume and navigate to the live board, and
- *  - confirm first when a game is already in progress (it would be abandoned).
+ *  - confirm first when a game is already in progress (it would be paused).
  */
 
 const VIEWED_FEN = '4k3/8/8/8/8/8/8/4K3 w - - 0 1';
@@ -117,7 +117,7 @@ describe('Analyze Resume', () => {
   });
 
   it('confirms before resuming when a game is in progress, then posts on confirm', async () => {
-    // Why: resuming abandons the live in-progress game, so a confirm must gate it.
+    // Why: resuming pauses the live in-progress game, so a confirm must gate it.
     // Nothing is posted until the user confirms in the dialog.
     liveGameState = { game_over: false, pgn: '1. e4', move_number: 1 };
     render(<Analyze />);

@@ -9,16 +9,16 @@ The manager is built by ``display_manager_harness``, with its boundaries
 replaced.
 """
 
-import threading
-from dataclasses import dataclass, field
-from types import SimpleNamespace
-
 import chess
 import chess.engine
 import pytest
 
-import universalchess.managers.display as display_module
-from universalchess.tests.display_manager_harness import Handle, build_display_manager
+from universalchess.tests.display_manager_harness import (
+    AnswerableMenus,
+    Handle,
+    answerable_menus,
+    build_display_manager,
+)
 from universalchess.tests.log_records import records_carrying
 
 MENU_RESULT_WAIT_SECONDS = 5.0
@@ -92,54 +92,10 @@ def test_a_failing_resume_callback_is_logged_with_its_traceback(build, caplog):
     assert len(records_carrying(caplog, error)) == 1
 
 
-class _FakeMenuWidget:
-    """A menu widget the test answers with :meth:`select`."""
-
-    def __init__(self):
-        self._selection_event = threading.Event()
-        self._selection_result = None
-
-    def select(self, result: str) -> None:
-        self._selection_result = result
-        self._selection_event.set()
-
-    def activate(self):
-        pass
-
-    def deactivate(self):
-        pass
-
-    def handle_key(self, _key):
-        pass
-
-
-@dataclass
-class _Menus:
-    """The menus the manager opened, and the results it reported."""
-
-    opened: list = field(default_factory=list)
-    results: list = field(default_factory=list)
-    answered: threading.Event = field(default_factory=threading.Event)
-
-    def on_result(self, result: str) -> None:
-        self.results.append(result)
-        self.answered.set()
-
-
 @pytest.fixture
-def menus(monkeypatch):
+def menus(monkeypatch) -> AnswerableMenus:
     """Replace the menu widget with one the test answers."""
-    opened = _Menus()
-
-    def open_menu(*_args, **_kwargs):
-        menu = _FakeMenuWidget()
-        opened.opened.append(menu)
-        return menu
-
-    monkeypatch.setattr(display_module, "IconMenuWidget", open_menu)
-    monkeypatch.setattr(display_module, "IconMenuEntry", SimpleNamespace)
-    monkeypatch.setattr(display_module.board, "beep", lambda *_args: None)
-    return opened
+    return answerable_menus(monkeypatch)
 
 
 def test_a_failing_draw_offer_resolver_accepts_the_draw_and_logs_its_traceback(

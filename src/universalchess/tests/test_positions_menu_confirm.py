@@ -1,14 +1,16 @@
-"""Tests for the Positions submenu game-in-progress confirmation.
+"""Tests for the Positions submenu game-in-progress warning.
 
-Setting up a board position discards any resumable game in progress. The menu
-must confirm first and, only on confirm, record the running game as aborted
-(via the injected abort_game callback) before setting up the new position. These
-tests drive handle_positions_menu with a scripted show_menu so the confirm/cancel
-branches and break propagation are covered without the e-paper or a real game.
+Setting up a board position replaces the game in progress, which is paused: it
+stays in progress in the database and is resumed from Games like any other
+paused game. The menu warns first that the game will be paused and starts the
+position only on confirm; nothing is abandoned either way. These tests drive
+handle_positions_menu with a scripted show_menu so the confirm/cancel branches
+and break propagation are covered without the e-paper or a real game.
 """
 
 import pytest
 
+from universalchess.i18n import t
 from universalchess.menus.positions_menu import (
     handle_positions_menu,
     position_unavailable_message,
@@ -27,10 +29,10 @@ class _ScriptedShowMenu:
 
     def __init__(self, results):
         self._results = list(results)
-        self.calls = 0
+        self.menus = []
 
-    def __call__(self, _entries, **_kwargs):
-        self.calls += 1
+    def __call__(self, entries, **kwargs):
+        self.menus.append(([e.label for e in entries], kwargs.get("initial_index")))
         return self._results.pop(0)
 
 
@@ -48,25 +50,16 @@ def _find_index(entries, key):
     return 0
 
 
-def _run(
-    results,
-    *,
-    in_progress,
-    started,
-    aborted_calls,
-    started_calls,
-    lichess_as_player=False,
-    alerts=None,
-):
-    """Drive the menu with scripted results and record callback invocations."""
-    show_menu = _ScriptedShowMenu(results)
+PAUSE_WARNING_MENU = ([t("game.pause_running_game"), t("common.cancel")], 1)
+START_POS = (POSITIONS["test"]["start_pos"][0], "Start Pos", None)
+
+
+def _run(show_menu, *, in_progress, started_calls, lichess_as_player=False, alerts=None):
+    """Drive the menu with a scripted show_menu and record callback invocations."""
 
     def start_from_position(fen, name, hint):
         started_calls.append((fen, name, hint))
-        return started
-
-    def abort_game():
-        aborted_calls.append(True)
+        return True
 
     def show_alert(message):
         if alerts is not None:
@@ -83,104 +76,90 @@ def _run(
         last_position_index_ref=[0],
         last_position_category_ref=[None],
         is_game_in_progress=lambda: in_progress,
-        abort_game=abort_game,
         lichess_as_player=lambda: lichess_as_player,
         show_alert=show_alert,
     )
 
 
-def test_confirm_aborts_then_sets_up_position():
-    """Confirming must abort the running game once, then set up the position.
+def test_a_game_in_progress_is_warned_about_then_the_position_starts():
+    """With a game in progress, the warning says it will be paused; confirming starts the position.
 
-    Guards the core requirement: the in-progress game is recorded as aborted
-    (abort_game called) and the chosen position is then set up. A regression
-    that set up the position without aborting (or aborted twice) is caught by
-    the exact call counts.
+    Why: setting up a position replaces the game in progress. It used to ask
+    "End game?" and record the game as abandoned; now the game is paused, and
+    the warning must say so, with Cancel highlighted so a stray press keeps the
+    player in the game.
+
+    How the regression manifests: the third menu is not the pause warning (or
+    does not default to Cancel), or the position does not start exactly once.
     """
-    aborted, started = [], []
-    # category -> position -> confirm
-    result = _run(
-        ["test", "start_pos", "confirm"],
-        in_progress=True,
-        started=True,
-        aborted_calls=aborted,
-        started_calls=started,
-    )
+    started = []
+    show_menu = _ScriptedShowMenu(["test", "start_pos", "confirm"])
+    result = _run(show_menu, in_progress=True, started_calls=started)
 
     assert result is True
-    assert len(aborted) == 1
-    assert started == [(POSITIONS["test"]["start_pos"][0], "Start Pos", None)]
+    assert show_menu.menus[2] == PAUSE_WARNING_MENU
+    assert len(show_menu.menus) == len(["category", "position", "warning"])
+    assert started == [START_POS]
 
 
 def test_cancel_keeps_running_game_and_does_not_set_up():
-    """Cancelling must not abort the game nor set up the position.
+    """Cancelling the warning must not set up the position.
 
-    The player backed out, so the running game must survive untouched. The
-    decline returns to the category loop; we then back out (BACK) to end the
-    menu. Asserts neither callback fired, which a regression treating cancel as
-    confirm would violate.
+    The player backed out, so the running game must stay as it is. The decline
+    returns to the category loop; BACK then ends the menu. A regression treating
+    cancel as confirm starts the position.
     """
-    aborted, started = [], []
+    started = []
     # category -> position -> cancel -> (loop) category BACK
     result = _run(
-        ["test", "start_pos", "cancel", "BACK"],
+        _ScriptedShowMenu(["test", "start_pos", "cancel", "BACK"]),
         in_progress=True,
-        started=True,
-        aborted_calls=aborted,
         started_calls=started,
     )
 
     assert result is False
-    assert aborted == []
     assert started == []
 
 
-def test_no_confirmation_when_no_game_in_progress():
-    """With no game in progress, selecting a position must skip confirmation.
+def test_no_warning_when_no_game_in_progress():
+    """With no game in progress, selecting a position must skip the warning.
 
-    A spurious confirm prompt would be a UX regression. Only two menus (category,
-    position) should be shown and abort_game must never be called. The scripted
-    show_menu has no confirm entry, so an unexpected extra show_menu call would
-    raise IndexError here.
+    A spurious prompt would be a UX regression. Only two menus (category,
+    position) should be shown. The scripted show_menu has no warning answer, so
+    an unexpected extra show_menu call would raise IndexError here.
     """
-    aborted, started = [], []
+    started = []
     result = _run(
-        ["test", "start_pos"],
+        _ScriptedShowMenu(["test", "start_pos"]),
         in_progress=False,
-        started=True,
-        aborted_calls=aborted,
         started_calls=started,
     )
 
     assert result is True
-    assert aborted == []
-    assert started == [(POSITIONS["test"]["start_pos"][0], "Start Pos", None)]
+    assert started == [START_POS]
 
 
-def test_break_result_in_confirm_propagates_without_aborting():
-    """A break result (e.g. client connect) during confirm must propagate.
+def test_break_result_in_warning_propagates_without_starting():
+    """A break result (e.g. client connect) during the warning must propagate.
 
-    If a client connects (or PLAY is pressed) while the confirm dialog is up,
-    the menu must return that break result so the caller can start/resume play,
-    and must NOT abort the running game. Asserts the break result is returned
-    and abort_game never fired.
+    If a client connects (or PLAY is pressed) while the warning is up, the menu
+    must return that break result so the caller can start/resume play, and must
+    NOT start the position. Asserts the break result is returned and nothing
+    started.
     """
-    aborted, started = [], []
+    started = []
     result = _run(
-        ["test", "start_pos", "CLIENT_CONNECTED"],
+        _ScriptedShowMenu(["test", "start_pos", "CLIENT_CONNECTED"]),
         in_progress=True,
-        started=True,
-        aborted_calls=aborted,
         started_calls=started,
     )
 
     assert result == "CLIENT_CONNECTED"
-    assert aborted == []
     assert started == []
 
 
 @pytest.mark.parametrize(
-    "p1, p2, blocked",
+    ("p1", "p2", "blocked"),
     [
         ("human", "engine", False),
         ("human", "human", False),
@@ -205,14 +184,13 @@ def test_lichess_player_shows_alert_and_does_not_start():
 
     Why: the Positions menu would otherwise call start_from_position, which
     still builds a Lichess seek. How a regression manifests: start_from_position
-    runs, abort_game runs (if a game is in progress), or the alert copy changes.
+    runs, the pause warning is shown (the scripted BACK answers it instead of the
+    category menu), or the alert copy changes.
     """
-    aborted, started, alerts = [], [], []
+    started, alerts = [], []
     result = _run(
-        ["test", "start_pos", "BACK"],
+        _ScriptedShowMenu(["test", "start_pos", "BACK"]),
         in_progress=True,
-        started=True,
-        aborted_calls=aborted,
         started_calls=started,
         lichess_as_player=True,
         alerts=alerts,
@@ -220,5 +198,4 @@ def test_lichess_player_shows_alert_and_does_not_start():
 
     assert result is False
     assert alerts == [position_unavailable_message()]
-    assert aborted == []
     assert started == []

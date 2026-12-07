@@ -34,7 +34,8 @@ def handle_field_event_in_correction_mode(
     - Reads current physical state.
     - If starting position is detected and the live game has left start, the
       live game has already ended while still at start, or matching start is a
-      local new-game gesture, abandons/resets. Physical start that already
+      local new-game gesture, starts a new game in place (the current one is
+      paused). Physical start that already
       matches an in-progress remote game (``allow_matching_continue``, a Lichess
       seek that connected before the pieces were set) exits correction instead.
     - Recomputes expected logical state from the authoritative chess board.
@@ -47,7 +48,7 @@ def handle_field_event_in_correction_mode(
         board_size: Expected board size (64)
         chess_board: Current authoritative chess.Board
         chess_board_to_state_fn: Function to compute expected state from chess board
-        reset_game_fn: Callback to reset/abandon current game
+        reset_game_fn: Callback that pauses the current game and starts a new one
         exit_correction_mode_fn: Callback to exit correction mode
         provide_correction_guidance_fn: Callback to update LEDs for correction guidance
         game_is_over: When True, matching start is a new-game reset (clear finished
@@ -79,10 +80,10 @@ def handle_field_event_in_correction_mode(
         game_is_over=game_is_over,
         allow_matching_continue=allow_matching_continue,
     )
-    if start_action == "abandon":
+    if start_action == "new_game":
         log.warning(
             "[GameManager._handle_field_event_in_correction_mode] Starting position detected during "
-            "correction mode - abandoning current game and starting new game"
+            "correction mode - pausing current game and starting new game"
         )
         reset_game_fn()
         return

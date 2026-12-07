@@ -139,8 +139,8 @@ function PositionPreview({ fen, hint }: { fen: string; hint: string | null }) {
  * so the pane is never empty.
  * Selecting a position sets it up on the physical board (POST
  * /api/board/setup-position). When a game is in progress a confirmation is shown
- * first because setting up a position ends that game (recorded as abandoned on
- * the board). Auth failures reuse the same LoginDialog flow as Settings.
+ * first because setting up a position pauses that game (it stays in progress,
+ * resumable from Games). Auth failures reuse the same LoginDialog flow as Settings.
  *
  * The Custom category additionally shows a form that persists a user-entered
  * position (POST /api/positions) into the board's custom overlay, so it then
@@ -419,7 +419,7 @@ export function Positions() {
                   {t('common.cancel')}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={onConfirm}>
-                  {t('positions.endGameSetup')}
+                  {t('positions.pauseGameSetup')}
                 </button>
               </div>
             </div>

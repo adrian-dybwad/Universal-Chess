@@ -76,6 +76,11 @@ class Game(Base):
     # mode to make the scan match. Cleared when a later move is played on the
     # board. Nullable for games created before this column.
     web_play = Column(Boolean, nullable=True, default=False)
+    # True for a practice game started from a position (Positions menu, or the
+    # web's Set up position). Stored, listed and resumed like any other game;
+    # the flag marks it in the Games list and resumes it as a practice game.
+    # NULL for games stored before this column, which are all recorded games.
+    practice = Column(Boolean, nullable=True, default=False)
     # Remaining time while a side is thinking, updated as the clock ticks.
     # The per-move clock columns are the time after that move (PGN [%clk]).
     # The side about to move keeps counting after that snapshot, and a resume
@@ -170,6 +175,7 @@ _ADDED_COLUMNS = (
     ("game", "web_play", "BOOLEAN"),
     ("game", "live_white_clock", "INTEGER"),
     ("game", "live_black_clock", "INTEGER"),
+    ("game", "practice", "BOOLEAN"),
 )
 
 
