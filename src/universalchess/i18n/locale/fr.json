@@ -15,6 +15,7 @@
   "common.next": "Suivant",
   "common.page_of": "Page {current} sur {total}",
   "common.action_failed": "Une erreur\ns'est produite",
+  "common.save_failed": "Réglage non\nenregistré",
   "chess.color.white": "Blancs",
   "chess.color.black": "Noirs",
   "chess.color.white_initial": "B",

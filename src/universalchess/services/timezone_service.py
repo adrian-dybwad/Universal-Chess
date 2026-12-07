@@ -165,8 +165,9 @@ def set_timezone(
     canonical = _canonical_zone(tz)
     if canonical is None:
         raise ValueError(f"unknown timezone: {tz!r}")
-    # Persist first so the choice survives even if the privileged apply fails.
-    Settings.write(_SECTION, _KEY, canonical, DEFAULT_TIMEZONE)
+    # Persist first so the choice survives even if the privileged apply fails,
+    # and a zone that could not be saved (SettingsWriteError) is never applied.
+    Settings.write(_SECTION, _KEY, canonical)
     return _apply(run, helper_path, canonical)
 
 

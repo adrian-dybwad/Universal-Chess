@@ -15,6 +15,7 @@
   "common.next": "Далее",
   "common.page_of": "Стр. {current} из {total}",
   "common.action_failed": "Что-то пошло\nне так",
+  "common.save_failed": "Настройка не\nсохранена",
   "chess.color.white": "Белые",
   "chess.color.black": "Чёрные",
   "chess.color.white_initial": "Б",

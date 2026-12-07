@@ -19,10 +19,13 @@ not share a player name (case-insensitively), which is the rule the Add Account
 flow surfaces to the user.
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from universalchess.board.settings import Settings
+from universalchess.board.settings import Settings, SettingsWriteError
+
+log = logging.getLogger(__name__)
 
 # INI section prefix marking a stored account. The delimiter is ':' because
 # account type ids and normalized ids (Lichess usernames are [A-Za-z0-9_-]) never
@@ -314,14 +317,21 @@ def ensure_lichess_migrated(resolver: Resolver | None = None) -> Account | None:
     Lichess account type from the catalog and runs :func:`migrate_legacy_lichess`.
     A no-op (returns None) when the catalog declares no Lichess type or there is
     nothing to migrate. Idempotent, so callers may invoke it freely.
+
+    A migration whose write is refused is logged and returns None: callers run
+    this on the way to reading the accounts, which must still work, and the
+    legacy credential stays in place for the next attempt.
     """
     from universalchess.menus.catalog import get_catalog
+    from universalchess.players.lichess.accounts import migrate_lichess_layout
 
     catalog = get_catalog()
     if not catalog.has_account_type("lichess"):
         return None
-    account = migrate_legacy_lichess(catalog.account_type("lichess"), resolver=resolver)
-    from universalchess.players.lichess.accounts import migrate_lichess_layout
-
-    migrate_lichess_layout()
+    try:
+        account = migrate_legacy_lichess(catalog.account_type("lichess"), resolver=resolver)
+        migrate_lichess_layout()
+    except SettingsWriteError as exc:
+        log.warning("Lichess account migration not saved; it runs again next time: %s", exc)
+        return None
     return account

@@ -17,7 +17,6 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -27,7 +26,6 @@ import chess
 import chess.engine
 
 from universalchess.board.logging import log
-from universalchess.board.settings import Settings
 from universalchess.services import engine_profiles, uci_schema
 from universalchess.services.engine_registry import (
     ENGINE_CALL_ERRORS,
@@ -36,78 +34,8 @@ from universalchess.services.engine_registry import (
     get_engine_registry,
 )
 
+from . import root_moves_stats
 from .base import HelpKeyResult, Player, PlayerConfig, PlayerState, PlayerType
-
-# Settings section and key for root_moves compatibility statistics
-_ROOT_MOVES_STATS_SECTION = "engine_stats"
-_ROOT_MOVES_STATS_KEY = "root_moves_compat"
-
-
-def _load_root_moves_stats() -> dict[str, dict[str, int]]:
-    """Load root_moves compatibility statistics from settings.
-
-    Returns:
-        Dict mapping engine name to {success: int, total: int}
-
-    """
-    try:
-        raw = Settings.read(_ROOT_MOVES_STATS_SECTION, _ROOT_MOVES_STATS_KEY, "{}")
-        return json.loads(raw)
-    except (json.JSONDecodeError, TypeError):
-        return {}
-
-
-def _save_root_moves_stats(stats: dict[str, dict[str, int]]) -> None:
-    """Save root_moves compatibility statistics to settings.
-
-    Args:
-        stats: Dict mapping engine name to {success: int, total: int}
-
-    """
-    Settings.write(_ROOT_MOVES_STATS_SECTION, _ROOT_MOVES_STATS_KEY, json.dumps(stats))
-
-
-def _record_root_moves_result(engine_name: str, success: bool) -> None:
-    """Record a root_moves test result for an engine.
-
-    Args:
-        engine_name: Name of the engine
-        success: Whether root_moves was respected
-
-    """
-    stats = _load_root_moves_stats()
-    if engine_name not in stats:
-        stats[engine_name] = {"success": 0, "total": 0}
-    stats[engine_name]["total"] += 1
-    if success:
-        stats[engine_name]["success"] += 1
-    _save_root_moves_stats(stats)
-
-    # Log the updated stats at info level so they always appear
-    s = stats[engine_name]
-    pct = (s["success"] / s["total"] * 100) if s["total"] > 0 else 0
-    log.info(
-        f"[HandBrain] root_moves stats for {engine_name}: {s['success']}/{s['total']} ({pct:.0f}%)"
-    )
-
-
-def get_root_moves_compatibility(engine_name: str) -> float | None:
-    """Get the root_moves compatibility percentage for an engine.
-
-    Args:
-        engine_name: Name of the engine
-
-    Returns:
-        Percentage (0-100) of successful root_moves constraints, or None if no data.
-
-    """
-    stats = _load_root_moves_stats()
-    if engine_name not in stats:
-        return None
-    s = stats[engine_name]
-    if s["total"] == 0:
-        return None
-    return (s["success"] / s["total"]) * 100
 
 
 class HandBrainMode(Enum):
@@ -913,7 +841,7 @@ class HandBrainPlayer(Player):
                 # Validate the result
                 if move and move in legal_moves:
                     # Engine respected root_moves - record success and use the move
-                    _record_root_moves_result(engine_name, success=True)
+                    root_moves_stats.record(engine_name, success=True)
                     log.info(f"[HandBrain] Best {piece_name} move (root_moves): {move.uci()}")
                     if (
                         compute_generation == self._compute_generation
@@ -929,7 +857,7 @@ class HandBrainPlayer(Player):
                     )
                 else:
                     log.warning("[HandBrain] Engine returned no move")
-                _record_root_moves_result(engine_name, success=False)
+                root_moves_stats.record(engine_name, success=False)
 
                 # Step 2: Fall back to per-move analysis
                 log.info(

@@ -112,7 +112,7 @@ def handle_engine_defaults_menu(
     menu_manager,
     *,
     read_status: Callable[[], dict[str, Any]] | None = None,
-    set_values: Callable[[dict[str, Any]], bool] | None = None,
+    set_values: Callable[[dict[str, Any]], None] | None = None,
 ) -> MenuSelection | None:
     """Detail screen: Hash, Threads, Move Overhead. Probe knobs live under Tablebases."""
     from universalchess.services import engine_defaults
@@ -256,7 +256,7 @@ def handle_syzygy_menu(
     log,
     *,
     read_status: Callable[[], dict[str, Any]] | None = None,
-    set_enabled: Callable[[bool], bool] | None = None,
+    set_enabled: Callable[[bool], None] | None = None,
     start_download: Callable[[], tuple[bool, str]] | None = None,
     cancel_download: Callable[[], None] | None = None,
     delete_tables: Callable[[], int] | None = None,

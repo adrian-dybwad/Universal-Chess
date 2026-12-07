@@ -362,7 +362,7 @@ def test_set_values_rejects_threads_above_the_slider_cap(monkeypatch):
         return True
 
     monkeypatch.setattr(ed, "save_setting", fake_save)
-    assert ed.set_values({"threads": 64, "move_overhead": 5000}) is True
+    ed.set_values({"threads": 64, "move_overhead": 5000})
     assert stored["threads"] == ed.THREADS_SLIDER_MAX
     assert stored["move_overhead"] == ed.MOVE_OVERHEAD_SLIDER_MAX_MS
 

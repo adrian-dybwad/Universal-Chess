@@ -3,12 +3,12 @@
 Why these tests exist
 ---------------------
 Each failure below loses the user's settings or leaves the board without its
-shipped defaults, and the settings layer is the only place it is reported:
-most callers of a save ignore its result. Each was logged as one error line
-carrying the exception's message and no traceback, so the log did not say
-which call failed -- creating the temporary file, replacing the config,
-creating the directory, opening the defaults -- or where the parser stopped.
-Each is now logged at error with its traceback.
+shipped defaults while a read carries on, so the log is the only place it is
+reported. Each was logged as one error line carrying the exception's message
+and no traceback, so the log did not say which call failed -- creating the
+directory, opening the defaults, writing the restored file -- or where the
+parser stopped. Each is now logged at error with its traceback. A save that
+cannot be written raises instead, and is covered by test_settings_writes.
 """
 
 import errno
@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from universalchess.board import settings as settings_module
-from universalchess.board.settings import CORRUPT_CONFIG_ERRORS, Settings
+from universalchess.board.settings import CORRUPT_CONFIG_ERRORS, Settings, SettingsWriteError
 
 VALID_DEFAULTS = "[sound]\nsound = on\n"
 # A live config with a section but none of the keys the scenarios read, so a
@@ -73,14 +73,10 @@ def _config_directory_refused(paths: _Paths, monkeypatch) -> None:
     Settings.get_config()
 
 
-def _temporary_file_refused(_paths: _Paths, monkeypatch) -> None:
-    monkeypatch.setattr(settings_module.tempfile, "mkstemp", _refuse(errno.ENOSPC))
-    assert Settings.write("sound", "sound", "off") is False
-
-
-def _replace_refused(_paths: _Paths, monkeypatch) -> None:
+def _restore_write_refused(paths: _Paths, monkeypatch) -> None:
+    paths.live.write_bytes(NULL_CORRUPTION)
     monkeypatch.setattr(settings_module.os, "replace", _refuse(errno.EIO))
-    assert Settings.write("sound", "sound", "off") is False
+    Settings.get_config()
 
 
 # Each scenario, and the exception each error record must carry, in order.
@@ -100,8 +96,13 @@ SCENARIOS = [
         [CORRUPT_CONFIG_ERRORS, OSError, CORRUPT_CONFIG_ERRORS],
         id="directory-refused",
     ),
-    pytest.param(_temporary_file_refused, [OSError], id="temporary-file-refused"),
-    pytest.param(_replace_refused, [OSError], id="replace-refused"),
+    # A read must not raise, so the refused restore is logged and the re-read
+    # meets the same corruption.
+    pytest.param(
+        _restore_write_refused,
+        [CORRUPT_CONFIG_ERRORS, SettingsWriteError, CORRUPT_CONFIG_ERRORS],
+        id="restore-write-refused",
+    ),
 ]
 
 

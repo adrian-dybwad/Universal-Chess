@@ -237,8 +237,16 @@ _STORED_TO_UCI = {
 }
 
 
-def set_values(payload: Mapping[str, object]) -> bool:
-    """Persist whichever shared keys ``payload`` names. Unknown keys are ignored."""
+def set_values(payload: Mapping[str, object]) -> None:
+    """Persist whichever shared keys ``payload`` names. Unknown keys are ignored.
+
+    Every value is parsed before any is saved, so a bad value saves nothing.
+
+    Raises:
+        ValueError: a numeric knob's value is not a whole number.
+        SettingsWriteError: centaur.ini could not be written.
+
+    """
     mapping = {
         "hash": ("hash", int),
         "threads": ("threads", int),
@@ -247,23 +255,22 @@ def set_values(payload: Mapping[str, object]) -> bool:
         "syzygy_probe_depth": ("syzygy_probe_depth", int),
         "syzygy_50_move_rule": ("syzygy_50_move_rule", bool),
     }
-    ok = True
+    values = {}
     for key, (stored, kind) in mapping.items():
         if key not in payload:
             continue
         raw = payload[key]
         if kind is bool:
-            value = raw is True or (isinstance(raw, str) and raw.lower() in ("true", "1"))
-        else:
-            try:
-                value = int(raw)  # type: ignore[arg-type]
-            except (TypeError, ValueError):
-                ok = False
-                continue
-            value = clamp_shared_int(_STORED_TO_UCI[stored], value)
-        if not save_setting(SETTING_SECTION, stored, value):
-            ok = False
-    return ok
+            values[stored] = raw is True or (isinstance(raw, str) and raw.lower() in ("true", "1"))
+            continue
+        try:
+            number = int(raw)  # type: ignore[arg-type]
+        except (TypeError, ValueError) as exc:
+            message = f"{key} must be a whole number"
+            raise ValueError(message) from exc
+        values[stored] = clamp_shared_int(_STORED_TO_UCI[stored], number)
+    for stored, value in values.items():
+        save_setting(SETTING_SECTION, stored, value)
 
 
 def _folded(name: str) -> str:

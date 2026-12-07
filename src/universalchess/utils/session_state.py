@@ -32,14 +32,18 @@ view-state and falls back to the shipped default (a resumed game comes up on the
 plain board; otherwise the menu), which is a known-good state.
 """
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from universalchess.board.settings import SettingsWriteError
 from universalchess.utils.settings_persistence import (
     load_int,
     load_str,
     save_setting,
 )
+
+log = logging.getLogger(__name__)
 
 SESSION_STATE_SECTION = "SessionState"
 
@@ -111,11 +115,21 @@ class SessionSnapshot:
         Broadcast is suppressed: this is internal boot/session bookkeeping, not a
         user-facing setting, so it must not spam web clients with
         ``settings_changed`` on every menu step or coach selection.
+
+        A refused write is logged and the session carries on: this is called
+        from the main loop, and losing the snapshot costs only what the next
+        launch restores.
         """
-        save_setting(self._section, "app_view", self.app_view, broadcast=False)
-        save_setting(self._section, "game_db_id", self.game_db_id, broadcast=False)
-        save_setting(self._section, "analysis_selection", self.analysis_selection, broadcast=False)
-        save_setting(self._section, "restore_attempts", self.restore_attempts, broadcast=False)
+        try:
+            save_setting(self._section, "app_view", self.app_view, broadcast=False)
+            save_setting(self._section, "game_db_id", self.game_db_id, broadcast=False)
+            save_setting(
+                self._section, "analysis_selection", self.analysis_selection, broadcast=False
+            )
+            save_setting(self._section, "restore_attempts", self.restore_attempts, broadcast=False)
+        except SettingsWriteError as exc:
+            log.warning("[SessionSnapshot] Session state not saved: %s", exc)
+            return
         if self._log:
             self._log.debug(
                 f"[SessionSnapshot] Saved: app_view={self.app_view}, "

@@ -137,7 +137,7 @@ def test_set_valid_timezone_persists_and_invokes_helper(captured_writes):
     applied = tzs.set_timezone("Europe/Oslo", helper_path="/x/uc-set-timezone", run=run)
 
     assert applied is True
-    assert captured_writes == [("system", "timezone", "Europe/Oslo", "UTC")]
+    assert captured_writes == [("system", "timezone", "Europe/Oslo")]
     assert run.calls[0][0] == ["sudo", "-n", "/x/uc-set-timezone", "Europe/Oslo"]
 
 
@@ -210,7 +210,7 @@ def test_apply_failure_still_persists_and_returns_false(captured_writes):
     applied = tzs.set_timezone("Europe/Oslo", helper_path="/x/uc-set-timezone", run=run)
 
     assert applied is False
-    assert captured_writes == [("system", "timezone", "Europe/Oslo", "UTC")]
+    assert captured_writes == [("system", "timezone", "Europe/Oslo")]
 
 
 def test_apply_swallows_runner_exception(captured_writes):
@@ -225,4 +225,4 @@ def test_apply_swallows_runner_exception(captured_writes):
 
     applied = tzs.set_timezone("Europe/Oslo", helper_path="/x/uc-set-timezone", run=run)
     assert applied is False
-    assert captured_writes == [("system", "timezone", "Europe/Oslo", "UTC")]
+    assert captured_writes == [("system", "timezone", "Europe/Oslo")]

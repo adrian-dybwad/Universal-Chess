@@ -18,6 +18,7 @@ import json
 
 import pytest
 
+from universalchess.services import engine_defaults as ed
 from universalchess.tests.webapp_fixture import configure_for_testing, load_webapp
 
 pytest.importorskip("flask")
@@ -70,8 +71,6 @@ def test_post_engine_defaults_persists_hash(client, monkeypatch):
 
     Why: the card auto-saves. How a regression manifests: GET still reports 16.
     """
-    from universalchess.services import engine_defaults as ed
-
     stored = {}
 
     def fake_save(section, key, value, **_kwargs):
@@ -89,3 +88,29 @@ def test_post_engine_defaults_persists_hash(client, monkeypatch):
     assert resp.status_code == 200
     assert stored.get("hash") == 32
     assert stored.get("threads") == 2
+
+
+def test_post_engine_defaults_rejects_a_value_that_is_not_a_number_and_saves_nothing(
+    client, monkeypatch
+):
+    """A non-numeric knob is a 400 and the rest of the payload is not saved.
+
+    Why: an unparseable value was skipped while the other keys were saved, and
+    the endpoint answered 500 "Could not save the setting." -- a write failure
+    -- for bad input, after half of the change had been written. How a
+    regression manifests: a status other than 400, or Threads stored.
+    """
+    stored = {}
+
+    def fake_save(section, key, value, **_kwargs):
+        stored[(section, key)] = value
+
+    monkeypatch.setattr(ed, "save_setting", fake_save)
+    resp = client.post(
+        "/api/engine-defaults",
+        data=json.dumps({"hash": "lots", "threads": 2}),
+        content_type="application/json",
+    )
+    assert resp.status_code == 400
+    assert resp.get_json() == {"success": False, "error": "Every value must be a whole number."}
+    assert stored == {}

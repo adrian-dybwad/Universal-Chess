@@ -4096,15 +4096,33 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   defect in the reset is no longer swallowed as a failed reset; it is logged
   with its traceback by the menu.
 
-- **The web app reported a settings save as successful when `centaur.ini` was
-  not written**: the Settings page, the debug-serial switch, the display-tuning
-  card and the Centaur mode and engine controls all saved through one helper
-  that ignored the write's result. A write refused on a full or read-only card
-  answered success, the page showed the change as saved, the board and the
-  other open tabs were told to reload settings that had not changed, and a
-  display-tuning change was applied live to the panel anyway. A refused write
-  now answers HTTP 500 with "Could not save the setting.", which each page
-  shows as a failed save, and nothing is told to reload or applied live.
+- **A settings save that `centaur.ini` refused was reported as done**: a write
+  refused on a full or read-only card returned false, and 17 of the 33 places
+  that saved settings ignored it. On the web, the Settings page, the
+  debug-serial switch, the display-tuning card, the Centaur mode and engine
+  controls, the language, timezone and Chromecast source pickers, account
+  deletion and the coach-key Clear button all answered success: the page
+  showed the change as saved, the board and the other open tabs were told to
+  reload settings that had not changed, a display-tuning change was applied
+  live to the panel, a new timezone was applied to the system clock without
+  being saved, and a deleted account or cleared coach key stayed on disk with
+  its token or key. On the board, a toggle in a menu looked changed until the
+  next restart. A refused write now raises an error instead of returning
+  false. Every web save answers HTTP 500 with "Could not save the setting.",
+  which the page shows as a failed save, and nothing is told to reload or
+  applied. The board shows "Setting not saved" and stays in the menu, or
+  returns to the main menu from the Lichess lobby or the engine manager. The
+  menu position, the session snapshot used to resume after a restart and the
+  Hand+Brain root_moves statistics log the refusal and carry on, and listing
+  accounts still works when the old single Lichess credential cannot be moved
+  into an account; it is moved on the next attempt.
+
+- **The shared engine defaults reported bad input as a failed save, after
+  saving part of it**: `POST /api/engine-defaults` skipped a value that was not
+  a whole number, saved the rest of the payload, and answered 500 "Could not
+  save the setting.". Every value is now checked before any is saved, and a
+  bad one answers 400 "Every value must be a whole number." with nothing
+  saved.
 
 - **A failing pairing prompt was logged without its traceback, and a defect
   waiting for a splash was hidden**: when the on-board Pair/Reject prompt

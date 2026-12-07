@@ -71,7 +71,6 @@ def handle_chromecast_menu(
             "chromecast",
             "use_live_board",
             "True" if value else "False",
-            "True",
         )
 
     def splash(message: str, hold: float = 0.0) -> None:

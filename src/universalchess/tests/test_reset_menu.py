@@ -12,6 +12,7 @@ import logging
 
 import pytest
 
+from universalchess.board.settings import SettingsWriteError
 from universalchess.menus import reset_menu
 from universalchess.menus.reset_menu import reset_all_settings
 
@@ -49,7 +50,8 @@ def _reset(board, events):
 def _clear_recording(events, failing_section=None):
     def clear(section):
         events.append(("clear", section))
-        return section != failing_section
+        if section == failing_section:
+            raise SettingsWriteError(section, "Read-only file system")
 
     return clear
 
@@ -80,14 +82,14 @@ def test_reset_all_settings_clears_three_sections_then_reloads(monkeypatch):
 def test_a_settings_write_that_fails_is_reported_and_beeps_the_error_tone(monkeypatch, caplog):
     """A section that could not be written makes the reset report failure.
 
-    Why this test exists: ``clear_section`` reports a failed write by returning
-    False (the write error is logged where it happens), and the result was
-    ignored, so a reset that changed nothing on disk was logged as done and the
-    menu played its success beep after the reload brought the old values back.
+    Why this test exists: a reset that changed nothing on disk was logged as
+    done and the menu played its success beep after the reload brought the old
+    values back. ``clear_section`` raises for a refused write; the reset still
+    clears the other sections and reloads, so memory matches the file.
 
-    How a regression manifests: the reset returns True, no error beep, no
-    warning, a later section skipped, or the reload not run (leaving memory out
-    of step with the file).
+    How a regression manifests: the reset returns True or raises, no error
+    beep, no warning, a later section skipped, or the reload not run (leaving
+    memory out of step with the file).
     """
     events = []
     monkeypatch.setattr(reset_menu, "clear_section", _clear_recording(events, FAILING_SECTION))

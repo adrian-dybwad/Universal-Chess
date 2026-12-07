@@ -4,8 +4,13 @@ Generic helpers for loading and saving settings to/from centaur.ini.
 Does not contain any knowledge of specific setting names or structures.
 """
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
+
+from universalchess.board.settings import SettingsWriteError
+
+log = logging.getLogger(__name__)
 
 
 def _get_settings_module():
@@ -138,8 +143,11 @@ def load_section(section: str, defaults: dict[str, Any]) -> dict[str, Any]:
     return {key: _coerce(raw[key], default) for key, default in defaults.items()}
 
 
-def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) -> bool:
+def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) -> None:
     """Save a single setting to centaur.ini.
+
+    Web clients are told only about a saved change, and a broadcast nobody
+    receives does not make the save fail.
 
     Args:
         section: Section name in config file
@@ -147,41 +155,37 @@ def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) 
         value: Setting value (string, bool, or int)
         broadcast: If True, broadcast settings_changed event to web clients
 
-    Returns:
-        True if the value reached the disk; a failed write is logged by Settings.
-        Web clients are told only about a saved change, and a broadcast nobody
-        receives does not make the save fail.
+    Raises:
+        SettingsWriteError: centaur.ini could not be written.
 
     """
     Settings = _get_settings_module()
     str_value = ("true" if value else "false") if isinstance(value, bool) else str(value)
-    if not Settings.write(section, key, str_value):
-        return False
+    Settings.write(section, key, str_value)
 
     if broadcast:
         from universalchess.services.game_broadcast import broadcast_settings_changed
 
         broadcast_settings_changed()
-    return True
 
 
-def clear_section(section: str) -> bool:
+def clear_section(section: str) -> None:
     """Clear all settings in a section.
 
     Args:
         section: Section name in config file
 
-    Returns:
-        True if the section is empty on disk; a failed write is logged by Settings.
+    Raises:
+        SettingsWriteError: centaur.ini could not be written.
 
     """
     Settings = _get_settings_module()
     config = Settings.get_config()
     if not config.has_section(section):
-        return True
+        return
     for key in list(config.options(section)):
         config.remove_option(section, key)
-    return Settings.write_config(config)
+    Settings.write_config(config)
 
 
 @dataclass
@@ -325,22 +329,24 @@ class MenuContext:
 
         Suppressed after :meth:`freeze` so the shutdown teardown unwind cannot
         overwrite the deep restore path already on disk (see ``freeze``).
+
+        A refused write is logged and the navigation carries on: this runs on
+        every menu step from the main loop, and losing the position costs only
+        where the next launch opens.
         """
         if self._frozen:
             return
         path = self.path_str()
-        indices = self.indices_str()
+        indices = self.indices_str() if path else "0"
 
-        if not path:
-            save_setting(self._section, "path", "")
-            save_setting(self._section, "indices", "0")
-            if self._log:
-                self._log.debug("[MenuContext] Cleared menu state")
-        else:
+        try:
             save_setting(self._section, "path", path)
             save_setting(self._section, "indices", indices)
-            if self._log:
-                self._log.debug("[MenuContext] Saved: path=%s, indices=%s", path, indices)
+        except SettingsWriteError as exc:
+            log.warning("[MenuContext] Menu position not saved: %s", exc)
+            return
+        if self._log:
+            self._log.debug("[MenuContext] Saved: path=%s, indices=%s", path, indices)
 
     @classmethod
     def load(cls, section: str = "MenuState", log=None) -> "MenuContext":

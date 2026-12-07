@@ -45,9 +45,9 @@ def engine_picker_label(engine_name: str, is_selected: bool, show_compat: bool =
     label = f"* {engine_name}" if is_selected else engine_name
 
     if show_compat:
-        from universalchess.players import hand_brain
+        from universalchess.players import root_moves_stats
 
-        compat = hand_brain.get_root_moves_compatibility(engine_name)
+        compat = root_moves_stats.compatibility(engine_name)
         if compat is not None:
             label = f"{label} ({compat:.0f}%)"
 

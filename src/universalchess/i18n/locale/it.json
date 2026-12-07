@@ -15,6 +15,7 @@
   "common.next": "Avanti",
   "common.page_of": "Pagina {current} di {total}",
   "common.action_failed": "Qualcosa è\nandato storto",
+  "common.save_failed": "Impostazione\nnon salvata",
   "chess.color.white": "Bianchi",
   "chess.color.black": "Neri",
   "chess.color.white_initial": "B",

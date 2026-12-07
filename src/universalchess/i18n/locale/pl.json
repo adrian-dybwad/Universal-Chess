@@ -15,6 +15,7 @@
   "common.next": "Dalej",
   "common.page_of": "Strona {current} z {total}",
   "common.action_failed": "Coś poszło\nnie tak",
+  "common.save_failed": "Nie zapisano\nustawienia",
   "chess.color.white": "Białe",
   "chess.color.black": "Czarne",
   "chess.color.white_initial": "B",

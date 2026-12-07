@@ -1,20 +1,23 @@
 """Saving settings to centaur.ini, and reporting a save that did not happen.
 
-``save_setting`` and ``clear_section`` return whether the change reached the
-disk, and callers act on that answer. They caught every exception and returned
-False, while the write path below them logged a failed write and returned
-nothing, so a save that never reached the disk was reported as done. A value
-containing ``%`` could not be saved at all: configparser's interpolation
-rejected it, and the catch-all turned that into a silent False.
+A save that cannot reach the disk raises ``SettingsWriteError``. It used to
+return False, and 17 of the 33 places that wrote settings dropped that answer,
+so a save the card refused was reported as done -- an account deletion among
+them, leaving the Lichess token on disk. A value containing ``%`` could not
+be saved at all: configparser's interpolation rejected it, and a catch-all
+turned that into a silent False.
 """
 
 import errno
+import logging
 import os
 
 import pytest
 
 from universalchess.board import settings as settings_module
-from universalchess.board.settings import Settings
+from universalchess.board.settings import Settings, SettingsWriteError
+from universalchess.players import root_moves_stats
+from universalchess.utils.session_state import SessionSnapshot
 from universalchess.utils.settings_persistence import (
     MenuContext,
     clear_section,
@@ -46,12 +49,12 @@ def test_a_value_with_a_percent_sign_is_saved_and_read_back(config_dir):
 
     Why: configparser's interpolation rejected % on write, and save_setting
     turned the ValueError into False, so a player name like this was never
-    saved. How the regression manifests: save_setting returns False, or the
-    value read back differs.
+    saved. How the regression manifests: save_setting raises, or the value
+    read back differs.
     """
     del config_dir
 
-    assert save_setting(SECTION, KEY, PERCENT_VALUE, broadcast=False) is True
+    save_setting(SECTION, KEY, PERCENT_VALUE, broadcast=False)
     assert load_str(SECTION, KEY) == PERCENT_VALUE
 
 
@@ -86,6 +89,13 @@ def _refuse_replace(_directory, monkeypatch):
     monkeypatch.setattr(settings_module.os, "replace", refuse)
 
 
+def _refuse_temporary_file(_directory, monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(settings_module.tempfile, "mkstemp", refuse)
+
+
 @pytest.fixture
 def break_writes(config_dir, monkeypatch, request):
     """Make writes to the config fail as ``request.param`` says, and undo it after."""
@@ -96,25 +106,46 @@ def break_writes(config_dir, monkeypatch, request):
         config_dir.chmod(WRITABLE_DIRECTORY_MODE)
 
 
-@pytest.mark.parametrize(
-    "break_writes",
-    [_remove_directory, _make_read_only, _refuse_replace],
-    ids=["missing", "read-only", "replace-refused"],
-    indirect=True,
-)
-def test_a_save_that_cannot_reach_the_disk_is_reported(break_writes, caplog):
-    """A save the filesystem refuses returns False and logs an error.
+# How each refusal reaches the writer: a missing directory is found before any
+# write is attempted, so it has no OSError behind it.
+REFUSALS = [
+    pytest.param(_remove_directory, type(None), id="missing"),
+    pytest.param(_make_read_only, OSError, id="read-only"),
+    pytest.param(_refuse_replace, OSError, id="replace-refused"),
+    pytest.param(_refuse_temporary_file, OSError, id="temporary-file-refused"),
+]
 
-    Why: a missing directory and a refused replace were logged while
-    save_setting still returned True, and the temporary-file creation sat
-    outside the write's error handling. How the regression manifests: True is
-    returned, an error escapes, or no error is logged.
+
+def _files_beside_the_config(config_dir):
+    return sorted(p.name for p in config_dir.iterdir()) if config_dir.exists() else []
+
+
+@pytest.mark.parametrize(("break_writes", "cause"), REFUSALS, indirect=["break_writes"])
+@pytest.mark.parametrize(
+    "save",
+    [
+        pytest.param(
+            lambda: save_setting(SECTION, KEY, "Bobby", broadcast=False), id="save_setting"
+        ),
+        pytest.param(lambda: Settings.write(SECTION, KEY, "Bobby"), id="Settings.write"),
+    ],
+)
+def test_a_save_that_cannot_reach_the_disk_raises(config_dir, break_writes, cause, save):
+    """A save the filesystem refuses raises SettingsWriteError and leaves nothing behind.
+
+    Why: the refusal was a False return that most callers dropped, so the
+    save was reported as done. How the regression manifests: no exception, a
+    different exception, the OSError missing as the cause, the value on disk,
+    or a temporary file left in the config directory.
     """
     break_writes()
 
-    assert save_setting(SECTION, KEY, "Bobby", broadcast=False) is False
-    assert Settings.write(SECTION, KEY, "Bobby") is False
-    assert any(r.levelname == "ERROR" for r in caplog.records)
+    with pytest.raises(SettingsWriteError) as refused:
+        save()
+
+    assert isinstance(refused.value.__cause__, cause)
+    assert load_str(SECTION, KEY) == ""
+    assert _files_beside_the_config(config_dir) == []
 
 
 @pytest.mark.parametrize(
@@ -123,16 +154,19 @@ def test_a_save_that_cannot_reach_the_disk_is_reported(break_writes, caplog):
     ids=["read-only", "replace-refused"],
     indirect=True,
 )
-def test_a_clear_that_cannot_reach_the_disk_is_reported(break_writes):
-    """Clearing a saved section whose config cannot be written returns False.
+def test_a_clear_that_cannot_reach_the_disk_raises(break_writes):
+    """Clearing a saved section whose config cannot be written raises and keeps the value.
 
-    Why: clear_section ignored the write's outcome and returned True. How the
-    regression manifests: True is returned, or an error escapes.
+    Why: clear_section reported the refusal as False, which its caller had
+    to remember to check. How the regression manifests: no exception, or the
+    saved value is gone from the file.
     """
-    assert save_setting(SECTION, KEY, "Bobby", broadcast=False) is True
+    save_setting(SECTION, KEY, "Bobby", broadcast=False)
     break_writes()
 
-    assert clear_section(SECTION) is False
+    with pytest.raises(SettingsWriteError):
+        clear_section(SECTION)
+    assert load_str(SECTION, KEY) == "Bobby"
 
 
 def test_clearing_a_section_of_a_corrupt_config_recovers_it(config_dir):
@@ -140,10 +174,46 @@ def test_clearing_a_section_of_a_corrupt_config_recovers_it(config_dir):
 
     Why: clear_section parsed the file itself, without the recovery every
     other settings read uses, so a corrupt file raised and was reported as a
-    failed clear. How the regression manifests: False is returned, or the
-    file is left unparseable.
+    failed clear. How the regression manifests: the clear raises, or the file
+    is left unparseable.
     """
     (config_dir / "centaur.ini").write_bytes(_NULL_CORRUPTION)
 
-    assert clear_section(SECTION) is True
+    clear_section(SECTION)
     assert Settings.get_config().has_option(SECTION, KEY) is False
+
+
+@pytest.mark.parametrize(
+    "break_writes",
+    [_remove_directory, _refuse_replace],
+    ids=["missing", "replace-refused"],
+    indirect=True,
+)
+@pytest.mark.parametrize(
+    "write",
+    [
+        pytest.param(lambda: MenuContext().push("Settings", 1), id="menu-position"),
+        pytest.param(lambda: SessionSnapshot().save(), id="session-snapshot"),
+        pytest.param(
+            lambda: root_moves_stats.record("stockfish", success=True),
+            id="hand-brain-statistics",
+        ),
+    ],
+)
+def test_a_best_effort_write_that_is_refused_is_logged_and_does_not_raise(
+    break_writes, caplog, write
+):
+    """The menu position, session snapshot and Hand+Brain statistics survive a refused write.
+
+    Why: each is bookkeeping written from the main loop or the engine thread,
+    where a SettingsWriteError would end the app or abandon a hint. How the
+    regression manifests: the error escapes, or the refusal is logged other
+    than once at warning.
+    """
+    break_writes()
+
+    with caplog.at_level(logging.WARNING):
+        write()
+
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1, [r.getMessage() for r in caplog.records]

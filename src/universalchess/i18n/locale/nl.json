@@ -15,6 +15,7 @@
   "common.next": "Volgende",
   "common.page_of": "Pagina {current} van {total}",
   "common.action_failed": "Er ging iets\nmis",
+  "common.save_failed": "Instelling niet\nopgeslagen",
   "chess.color.white": "Wit",
   "chess.color.black": "Zwart",
   "chess.color.white_initial": "W",

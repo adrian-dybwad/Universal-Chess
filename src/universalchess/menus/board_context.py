@@ -19,6 +19,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from universalchess.board.settings import SettingsWriteError
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_index
 from universalchess.menus.catalog.entry_builder import node_to_entry
@@ -64,7 +65,9 @@ class BoardMenuContext:
     override them.
 
     ``report_action_failure`` is called after an action raises, so the user is
-    told the action did not complete; ``None`` only logs the failure.
+    told the action did not complete; ``report_save_refused`` is called instead
+    when a store setter or an action raised ``SettingsWriteError``, so the user
+    is told the setting was not saved. ``None`` only logs the failure.
     """
 
     def __init__(
@@ -72,6 +75,7 @@ class BoardMenuContext:
         option_set_fn: Callable[[str], list[dict]] | None = None,
         *,
         report_action_failure: Callable[[], None] | None = None,
+        report_save_refused: Callable[[], None] | None = None,
     ):
         self._stores: dict[str, _Store] = {}
         self._providers: dict[str, Callable[[], list[MenuRow]]] = {}
@@ -79,6 +83,7 @@ class BoardMenuContext:
         self._values: dict[str, Callable[[dict], str]] = {}
         self._option_set_fn = option_set_fn or (lambda name: get_catalog().option_set(name))
         self._report_action_failure = report_action_failure
+        self._report_save_refused = report_save_refused
 
     def register_store(
         self, name: str, getter: Callable[[str], Any], setter: Callable[[str, Any], None]
@@ -113,7 +118,18 @@ class BoardMenuContext:
         return self._stores[store].get(key)
 
     def set(self, store: str, key: str, value: Any) -> None:
-        self._stores[store].set(key, value)
+        """Write ``value`` through the store's setter.
+
+        A refused settings write is logged and reported, and the menu redraws
+        with the value still on disk; an exception leaving here would reach the
+        main loop, which ends the app. Any other exception is a defect and
+        propagates.
+        """
+        try:
+            self._stores[store].set(key, value)
+        except SettingsWriteError:
+            log.exception("[Menu] Saving %s.%s was refused", store, key)
+            self._report(self._report_save_refused)
 
     def options(self, name: str) -> list[dict]:
         return self._option_set_fn(name)
@@ -129,20 +145,29 @@ class BoardMenuContext:
         pass no argument, so their zero-arg handlers keep working unchanged.
 
         An action that raises ``Exception`` (or is not registered) is logged with
-        its traceback and reported, and None keeps the menu open. Interrupts
-        that unwind menus on purpose, such as ``WebCommandInterrupt``, extend
+        its traceback and reported, and None keeps the menu open; a refused
+        settings write is reported as an unsaved setting. Interrupts that unwind
+        menus on purpose, such as ``WebCommandInterrupt``, extend
         ``BaseException`` and pass through.
         """
         try:
             handler = self._actions[name]
             return handler(arg) if arg is not None else handler()
+        except SettingsWriteError:
+            log.exception("[Menu] The %s action could not save a setting", name)
+            self._report(self._report_save_refused)
+            return None
         except Exception:
             # Menu boundary: an exception leaving here reaches the main loop,
             # which ends the app.
             log.exception("[Menu] The %s action failed", name)
-            if self._report_action_failure is not None:
-                self._report_action_failure()
+            self._report(self._report_action_failure)
             return None
+
+    @staticmethod
+    def _report(reporter: Callable[[], None] | None) -> None:
+        if reporter is not None:
+            reporter()
 
     def compute(self, name: str, node: dict) -> str:
         return self._values[name](node)

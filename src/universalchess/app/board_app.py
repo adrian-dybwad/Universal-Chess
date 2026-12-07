@@ -66,6 +66,7 @@ from universalchess.board import board, display_settings
 # Initialize display FIRST, before board module is imported
 # This allows showing a splash screen while the board initializes
 from universalchess.board.logging import log
+from universalchess.board.settings import SettingsWriteError
 from universalchess.board.wireless_capability import get_wireless_capability
 from universalchess.connectivity import radio as connectivity_radio
 from universalchess.epaper import (
@@ -359,16 +360,25 @@ def _bind_error_splash(widget) -> None:
 
 
 def _new_menu_context() -> "BoardMenuContext":
-    """Build a menu context that reports a failing action on a dismissible error splash."""
+    """Build a menu context that reports a failing action or refused save on an error splash."""
     from universalchess.menus.board_context import BoardMenuContext
 
-    return BoardMenuContext(report_action_failure=_report_menu_action_failure)
+    return BoardMenuContext(
+        report_action_failure=_report_menu_action_failure,
+        report_save_refused=_report_menu_save_refused,
+    )
 
 
 def _report_menu_action_failure() -> None:
     """Tell the user the selected action did not complete; the log has its traceback."""
     if _services.menu_manager is not None:
         _services.menu_manager.show_error(t("common.action_failed"))
+
+
+def _report_menu_save_refused() -> None:
+    """Tell the user a setting was not saved; the log names the file and the cause."""
+    if _services.menu_manager is not None:
+        _services.menu_manager.show_error(t("common.save_failed"))
 
 
 # The passkey widget on screen while a keyboard pairs, or None.
@@ -804,7 +814,6 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
                     "chromecast",
                     "use_live_board",
                     "True" if source == "live_board" else "False",
-                    "True",
                 )
             get_chromecast_service().start_streaming(device)
     elif command == "chromecast_stop":
@@ -8123,16 +8132,6 @@ def main():
                     main_menu_index = ctx.current_index() if ctx.depth() == 0 else 0
                     result = _show_menu(entries, initial_index=main_menu_index)
 
-                    # Update context with current selection (at root level, we just track the index)
-                    selected_index = find_entry_index(entries, result)
-                    if ctx.depth() == 0:
-                        # At root level - save main menu selection directly
-                        # We don't push "Main" since it's the root
-                        from universalchess.board.settings import Settings
-
-                        Settings.write(MENU_STATE_SECTION, "path", "")
-                        Settings.write(MENU_STATE_SECTION, "indices", str(selected_index))
-
                     log.info(f"[App] Main menu selection: {result}")
 
                     if result == "BACK":
@@ -8240,6 +8239,17 @@ def main():
                     # The interrupt unwound out of the Settings submenu loop; drop
                     # its navigation state and show the main menu so the board is
                     # usable again for non-exiting commands.
+                    _get_menu_context().clear()
+                    _session.show_menu()
+                continue
+            except SettingsWriteError:
+                # A menu that saves outside the menu context's boundary (the
+                # Lichess lobby, the engine manager) raised a refused write up
+                # the stack. Tell the user it was not saved and go back to the
+                # main menu, instead of ending the app below.
+                log.exception("[App] A setting could not be saved")
+                _report_menu_save_refused()
+                if _session.in_settings:
                     _get_menu_context().clear()
                     _session.show_menu()
                 continue

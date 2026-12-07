@@ -163,13 +163,14 @@ class PlayerSettings:
         Args:
             key: Setting key to save (must be an attribute name)
 
+        Raises:
+            SettingsWriteError: centaur.ini could not be written.
+
         """
         value = getattr(self, key)
-        if save_setting(self.section, key, value):
-            if self._log:
-                self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
-        elif self._log:
-            self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
+        save_setting(self.section, key, value)
+        if self._log:
+            self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
 
     def set(self, key: str, value: Any) -> None:
         """Set a setting value and save to config file.
@@ -447,13 +448,14 @@ class GameSettings:
         Args:
             key: Setting key to save (must be an attribute name)
 
+        Raises:
+            SettingsWriteError: centaur.ini could not be written.
+
         """
         value = getattr(self, key)
-        if save_setting(self.section, key, value):
-            if self._log:
-                self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
-        elif self._log:
-            self._log.warning(f"[Settings] Error saving {self.section}.{key}={value}")
+        save_setting(self.section, key, value)
+        if self._log:
+            self._log.debug(f"[Settings] Saved {self.section}.{key}={value}")
 
     def set(self, key: str, value: Any) -> None:
         """Set a setting value and save to config file.

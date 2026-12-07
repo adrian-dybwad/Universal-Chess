@@ -97,51 +97,6 @@ def get_sound():
     return Settings.read("sound", "sound", "on")
 
 
-def set_lichess_api(key):
-    # A different token may belong to a different account, so drop the cached
-    # username; it is repopulated on the next successful authentication.
-    if key != get_lichess_api():
-        Settings.write("lichess", "username", "")
-    return Settings.write("lichess", "api_token", key)
-
-
-def set_lichess_username(username):
-    """Cache the authenticated Lichess username for the stored token."""
-    return Settings.write("lichess", "username", username or "")
-
-
-def set_lichess_range(newrange):
-    return Settings.write("lichess", "range", newrange)
-
-
-def set_menuEngines(val):
-    return Settings.write("menu", "showEngines", val)
-
-
-def set_menuHandBrain(val):
-    return Settings.write("menu", "showHandBrain", val)
-
-
-def set_menu1v1Analysis(val):
-    return Settings.write("menu", "show1v1Analysis", val)
-
-
-def set_menuEmulateEB(val):
-    return Settings.write("menu", "showEmulateEB", val)
-
-
-def set_menuCast(val):
-    return Settings.write("menu", "showCast", val)
-
-
-def set_menuSettings(val):
-    return Settings.write("menu", "showSettings", val)
-
-
-def set_menuAbout(val):
-    return Settings.write("menu", "showAbout", val)
-
-
 def dgtcm_path():
     return str(pathlib.Path(__file__).parent.resolve()) + "/.."
 

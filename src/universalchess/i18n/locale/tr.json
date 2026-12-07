@@ -15,6 +15,7 @@
   "common.next": "İleri",
   "common.page_of": "Sayfa {current} / {total}",
   "common.action_failed": "Bir şeyler\nters gitti",
+  "common.save_failed": "Ayar\nkaydedilmedi",
   "chess.color.white": "Beyaz",
   "chess.color.black": "Siyah",
   "chess.color.white_initial": "B",

@@ -179,4 +179,4 @@ def set_language(code: str) -> None:
     """
     if code not in SUPPORTED:
         raise ValueError(f"unsupported language: {code!r}")
-    Settings.write(_SECTION, _KEY, code, DEFAULT)
+    Settings.write(_SECTION, _KEY, code)

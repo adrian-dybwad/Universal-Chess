@@ -15,6 +15,7 @@
   "common.next": "Next",
   "common.page_of": "Page {current} of {total}",
   "common.action_failed": "Something went\nwrong",
+  "common.save_failed": "Setting not\nsaved",
   "chess.color.white": "White",
   "chess.color.black": "Black",
   "chess.color.white_initial": "W",

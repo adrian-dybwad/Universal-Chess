@@ -88,7 +88,10 @@ def set_sound_setting(key: str, *, enabled: bool) -> bool:
         enabled: True to enable, False to disable
 
     Returns:
-        True if the setting reached the disk; a failed write is logged by Settings.
+        False for an unknown key or when Settings cannot be imported, else True.
+
+    Raises:
+        SettingsWriteError: centaur.ini could not be written.
 
     """
     if key not in SOUND_SETTINGS:
@@ -102,8 +105,7 @@ def set_sound_setting(key: str, *, enabled: bool) -> bool:
         log.warning("[SoundSettings] Settings module not available, cannot save")
         return False
 
-    if not Settings.write(section, option, value):
-        return False
+    Settings.write(section, option, value)
     log.info(f"[SoundSettings] {key} = {value}")
     return True
 

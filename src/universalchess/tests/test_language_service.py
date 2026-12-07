@@ -150,7 +150,7 @@ def test_set_valid_language_persists(captured_writes):
     non-default locale so a regression writing "en" is caught.
     """
     ls.set_language("de")
-    assert captured_writes == [("system", "ui_language", "de", "en")]
+    assert captured_writes == [("system", "ui_language", "de")]
 
 
 def test_set_invalid_language_raises_and_does_not_persist(captured_writes):

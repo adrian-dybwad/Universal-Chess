@@ -20,7 +20,7 @@ import os
 
 import pytest
 
-from universalchess.board.settings import Settings
+from universalchess.board.settings import Settings, SettingsWriteError
 
 _VALID_DEFAULTS = (
     "[system]\ninactivity_timeout = 900\n\n[sound]\nsound = on\n\n[update]\nchannel = stable\n"
@@ -183,7 +183,7 @@ class TestAtomicWrite:
 
     def test_failed_replace_leaves_original_intact(self, cfg_paths, monkeypatch):
         """If the atomic replace fails mid-write, the original file is left
-        intact (never truncated/zero-filled) and no exception propagates.
+        intact (never truncated/zero-filled) and the save raises SettingsWriteError.
 
         Regression manifestation: a plain in-place open(...,'w') truncates the
         target before writing, so an interrupted write leaves a zero-length or
@@ -200,7 +200,8 @@ class TestAtomicWrite:
             raise OSError("simulated interrupted replace")
 
         monkeypatch.setattr(os, "replace", _boom)
-        Settings.write("sound", "sound", "off")  # must not raise
+        with pytest.raises(SettingsWriteError):
+            Settings.write("sound", "sound", "off")
 
         # The live file still holds the pre-write content, fully parseable.
         assert live.read_text(encoding="utf-8") == original

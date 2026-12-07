@@ -9,6 +9,7 @@ in this module.
 
 from collections.abc import Callable
 
+from universalchess.board.settings import SettingsWriteError
 from universalchess.utils.settings_persistence import clear_section
 
 
@@ -27,24 +28,27 @@ def reset_all_settings(
     Clears the three sections in ``centaur.ini`` then reloads, so the in-memory
     settings drop back to defaults without a restart.
 
-    ``clear_section`` reports a write that failed by returning False, having
-    logged the error. Every section is still attempted and the settings are
-    reloaded either way, so memory matches the file; the board then beeps the
-    error tone and the reset reports failure. A defect raises to the caller's
-    boundary.
+    A section whose write is refused is logged; every section is still
+    attempted and the settings are reloaded either way, so memory matches the
+    file; the board then beeps the error tone and the reset reports failure. A
+    defect raises to the caller's boundary.
 
     Returns:
         Whether every section was cleared on disk.
 
     """
-    cleared = [
-        clear_section(section) for section in (settings_section, player1_section, player2_section)
-    ]
+    all_cleared = True
+    for section in (settings_section, player1_section, player2_section):
+        try:
+            clear_section(section)
+        except SettingsWriteError:
+            log.exception("[Settings] Could not clear the %s section", section)
+            all_cleared = False
 
     # Reload from file (defaults for every section that was cleared)
     load_game_settings()
 
-    if not all(cleared):
+    if not all_cleared:
         log.warning("[Settings] Could not clear every settings section; settings were not reset")
         board.beep(board.SOUND_WRONG_MOVE, event_type="error")
         return False

@@ -145,9 +145,9 @@ def is_enabled() -> bool:
     return load_bool(SETTING_SECTION, SETTING_KEY, False)
 
 
-def set_enabled(enabled: bool) -> bool:
-    """Persist the probing toggle. Returns whether the write succeeded."""
-    return save_setting(SETTING_SECTION, SETTING_KEY, bool(enabled))
+def set_enabled(enabled: bool) -> None:
+    """Persist the probing toggle; a refused write raises SettingsWriteError."""
+    save_setting(SETTING_SECTION, SETTING_KEY, bool(enabled))
 
 
 def _usable_file(path: Path) -> bool:

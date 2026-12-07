@@ -33,6 +33,20 @@ import tempfile
 CORRUPT_CONFIG_ERRORS = (configparser.Error, UnicodeDecodeError)
 
 
+class SettingsWriteError(Exception):
+    """centaur.ini could not be written, so the change it carried is not saved.
+
+    Raised rather than returned: a False result was dropped by most of the code
+    that saved settings, which then reported the save as done. The message
+    names the file; an ``OSError`` behind the refusal is the ``__cause__``.
+    """
+
+    def __init__(self, path: str, reason: str) -> None:
+        """Name the file that could not be written and why."""
+        super().__init__(f"Cannot write {path}: {reason}")
+        self.path = path
+
+
 def _new_parser() -> configparser.ConfigParser:
     """Return a parser that stores values verbatim.
 
@@ -139,18 +153,18 @@ class Settings:
         return cached
 
     @staticmethod
-    def write(section, key, value, default=""):
+    def write(section, key, value) -> None:
         """Write a value to the key in the section.
 
-        Returns:
-            Whether the value reached the disk; a failure is logged by write_config.
+        Raises:
+            SettingsWriteError: centaur.ini could not be written.
 
         """
         config = Settings._safe_read()
         if not config.has_section(section):
             config.add_section(section)
         config.set(section, key, str(value))
-        return Settings.write_config(config)
+        Settings.write_config(config)
 
     @staticmethod
     def delete(section, key):
@@ -250,34 +264,33 @@ class Settings:
                     contents = src.read()
             except (OSError, UnicodeDecodeError):
                 logging.exception("Cannot read defaults %s", Settings.defconfigfile)
-        Settings._atomic_write_text(contents)
+        # A read must not raise, so a restore that cannot be written is logged
+        # and the caller's re-read meets the same corruption.
+        try:
+            Settings._atomic_write_text(contents)
+        except SettingsWriteError:
+            logging.exception("Could not restore %s from defaults", Settings.configfile)
 
     @staticmethod
-    def write_config(config) -> bool:
-        """Writes the config.ini file.
+    def write_config(config) -> None:
+        """Write ``config`` to centaur.ini.
 
-        Logs an error if the config directory doesn't exist, indicating
-        an installation problem.
-
-        Returns:
-            Whether the file was written.
+        Raises:
+            SettingsWriteError: the config directory is missing (an incomplete
+                installation) or the file could not be written.
 
         """
         config_dir = os.path.dirname(Settings.configfile)
         if not os.path.exists(config_dir):
-            logging.error(
-                f"Config directory does not exist: {config_dir}. "
-                "This indicates an incomplete installation. "
-                "Please reinstall DGTCentaurMods or create the directory manually."
-            )
-            return False
+            reason = f"the config directory {config_dir} does not exist (incomplete installation)"
+            raise SettingsWriteError(Settings.configfile, reason)
         buffer = io.StringIO()
         config.write(buffer)
-        return Settings._atomic_write_text(buffer.getvalue())
+        Settings._atomic_write_text(buffer.getvalue())
 
     @staticmethod
-    def _atomic_write_text(text) -> bool:
-        """Write text to the config file atomically, returning whether it was written.
+    def _atomic_write_text(text) -> None:
+        """Write text to the config file atomically.
 
         Writes to a temp file in the same directory, flushes + fsyncs it, then
         os.replace()s it over the target. os.replace is atomic on POSIX, so a
@@ -285,6 +298,10 @@ class Settings:
         complete new one - never the truncated/zero-filled file a plain in-place
         open(...,'w') leaves when interrupted mid-write. That truncation was the
         root cause of the boot-loop corruption this guards against.
+
+        Raises:
+            SettingsWriteError: the write failed; the ``OSError`` is its cause.
+
         """
         config_dir = os.path.dirname(Settings.configfile)
         tmp_path = None
@@ -295,8 +312,7 @@ class Settings:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp_path, Settings.configfile)
-        except OSError:
-            logging.exception("Atomic write to %s failed", Settings.configfile)
+        except OSError as exc:
             # The partial temp file must not be left behind: it sits in the
             # config directory under a random name, so every failed write would
             # add another invisible file nothing later cleans up. A failure to
@@ -312,5 +328,4 @@ class Settings:
                         f"Could not remove temporary file {tmp_path} after a failed "
                         f"write: {cleanup_exc}"
                     )
-            return False
-        return True
+            raise SettingsWriteError(Settings.configfile, str(exc)) from exc

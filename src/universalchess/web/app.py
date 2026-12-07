@@ -69,6 +69,7 @@ from werkzeug.exceptions import InternalServerError, NotFound
 from werkzeug.utils import secure_filename
 
 from universalchess.board import display_settings
+from universalchess.board.settings import SettingsWriteError
 from universalchess.db import models
 from universalchess.epaper.framework.waveshare import panel_models
 from universalchess.epaper.framework.waveshare import waveform_profiles as wp
@@ -532,6 +533,19 @@ ENGINES_DIR = "/opt/universalchess/engines"
 
 # WebDAV security constants
 WEBDAV_BASE_PATH = str(pathlib.Path.home())
+
+
+@app.errorhandler(SettingsWriteError)
+def api_settings_write_refused(error: SettingsWriteError) -> tuple[Response, int]:
+    """Answer a save whose centaur.ini write was refused with a fixed JSON 500.
+
+    Routes let the error propagate, so a refused save never reaches the code
+    after it -- the settings_changed broadcast, a live apply, the OS timezone
+    call -- and the page, which treats any non-2xx as a failed save, says so.
+    The message names the file, so it is logged and not sent (CWE-209).
+    """
+    app.logger.error("A save on %s was refused", request.path, exc_info=error)
+    return jsonify({"success": False, "error": "Could not save the setting."}), 500
 
 
 @app.errorhandler(InternalServerError)
@@ -2311,7 +2325,6 @@ def set_chromecast_use_live_board(use_live_board: bool) -> None:
         "chromecast",
         "use_live_board",
         "True" if use_live_board else "False",
-        "True",
     )
 
 
@@ -2827,10 +2840,8 @@ def _drop_stale_lichess_username(config, values):
 
     The username (surfaced as the default human player-name placeholder) belongs
     to the account the previous token authenticated as; a changed token may be a
-    different account, so a stale name must not linger. The board's
-    ``set_lichess_api`` clears it for on-device edits; the web writes the
-    ``lichess`` section directly, so this mirrors that behaviour. A save that does
-    not include ``api_token`` leaves the username untouched.
+    different account, so a stale name must not linger. A save that does not
+    include ``api_token`` leaves the username untouched.
 
     Returns a new mapping; the input is not mutated.
     """
@@ -2873,7 +2884,7 @@ def _translate_game_coach_writes(config, values):
     return result
 
 
-def save_all_settings(settings_dict, *, broadcast: bool = True) -> bool:
+def save_all_settings(settings_dict, *, broadcast: bool = True) -> None:
     """Save all settings to centaur.ini from a nested dictionary.
 
     Args:
@@ -2881,10 +2892,10 @@ def save_all_settings(settings_dict, *, broadcast: bool = True) -> bool:
         broadcast: If True, broadcast settings_changed event to SSE clients
                    and notify the main process to reload settings.
 
-    Returns:
-        Whether centaur.ini was written. A refused write broadcasts nothing:
-        the listeners would reload the values still on disk and the change
-        would look applied.
+    Raises:
+        SettingsWriteError: centaur.ini could not be written. Nothing is
+            broadcast: the listeners would reload the values still on disk and
+            the change would look applied.
 
     """
     import configparser
@@ -2920,17 +2931,10 @@ def save_all_settings(settings_dict, *, broadcast: bool = True) -> bool:
                 value = "True" if value else "False"
             config.set(section, key, str(value))
 
-    if not Settings.write_config(config):
-        return False
+    Settings.write_config(config)
 
     if broadcast:
         _broadcast_settings_changed()
-    return True
-
-
-def _save_refused_response() -> tuple[Response, int]:
-    """Answer a save whose centaur.ini write was refused with a 500 the page reports."""
-    return jsonify({"success": False, "error": "Could not save the setting."}), 500
 
 
 @app.route("/api/settings", methods=["GET"])
@@ -2948,8 +2952,7 @@ def api_save_settings():
     if not settings:
         return jsonify({"success": False, "error": "No settings provided"}), 400
 
-    if not save_all_settings(settings):
-        return _save_refused_response()
+    save_all_settings(settings)
     return jsonify({"success": True})
 
 
@@ -4134,8 +4137,7 @@ def api_set_debug_serial():
     """
     body = request.get_json(silent=True) or {}
     enabled = bool(body.get("enabled"))
-    if not save_all_settings({"system": {"debug_serial": enabled}}):
-        return _save_refused_response()
+    save_all_settings({"system": {"debug_serial": enabled}})
     return jsonify({"success": True, "enabled": enabled})
 
 
@@ -4319,8 +4321,7 @@ def api_set_display_tuning():
     if rejection is not None:
         return jsonify({"success": False, "error": rejection}), 400
 
-    if not save_all_settings({"display": updates}):
-        return _save_refused_response()
+    save_all_settings({"display": updates})
 
     # Apply live (no reboot): the board process re-inits the panel and forces
     # a full refresh. Best-effort -- if the board is not running, the change
@@ -4679,8 +4680,7 @@ def api_set_centaur_mode():
     """
     body = request.get_json(silent=True) or {}
     direct_mode = bool(body.get("direct_mode"))
-    if not save_all_settings({"centaur": {"direct_mode": direct_mode}}):
-        return _save_refused_response()
+    save_all_settings({"centaur": {"direct_mode": direct_mode}})
     return jsonify({"success": True, "direct_mode": direct_mode})
 
 
@@ -4762,7 +4762,7 @@ def api_set_centaur_engine():
         return jsonify({"success": False, "error": "level must be a string"}), 400
     level = level.strip() or DEFAULT_LEVEL
     options = _resolve_centaur_engine_options(engine, level)
-    saved = save_all_settings(
+    save_all_settings(
         {
             CONFIG_SECTION: {
                 ENGINE_KEY: engine,
@@ -4771,8 +4771,6 @@ def api_set_centaur_engine():
             },
         }
     )
-    if not saved:
-        return _save_refused_response()
     return jsonify({"success": True, "engine": engine, "level": level, "options": options})
 
 
@@ -6865,11 +6863,9 @@ def api_syzygy_update():
     body = request.get_json(silent=True) or {}
     action = body.get("action")
     if action == "enable":
-        if not syzygy.set_enabled(True):
-            return jsonify({"success": False, "error": "Could not save the setting."}), 500
+        syzygy.set_enabled(True)
     elif action == "disable":
-        if not syzygy.set_enabled(False):
-            return jsonify({"success": False, "error": "Could not save the setting."}), 500
+        syzygy.set_enabled(False)
     elif action == "download":
         accepted, message = syzygy.start_download()
         if not accepted:
@@ -6910,8 +6906,10 @@ def api_engine_defaults_update():
     from universalchess.services import engine_defaults
 
     body = request.get_json(silent=True) or {}
-    if not engine_defaults.set_values(body):
-        return jsonify({"success": False, "error": "Could not save the setting."}), 500
+    try:
+        engine_defaults.set_values(body)
+    except ValueError:
+        return jsonify({"success": False, "error": "Every value must be a whole number."}), 400
     return jsonify({"success": True, **engine_defaults.status()})
 
 

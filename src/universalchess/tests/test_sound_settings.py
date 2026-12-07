@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from universalchess.board.settings import Settings
+from universalchess.board.settings import Settings, SettingsWriteError
 from universalchess.epaper import sound_settings
 
 SECTION = "sound"
@@ -71,13 +71,15 @@ def test_a_saved_sound_setting_is_read_back(config_dir):
     assert sound_settings.get_sound_setting("piece_event") is True
 
 
-def test_a_sound_setting_the_filesystem_refuses_is_reported_as_not_saved(config_dir):
-    """A save that cannot reach the disk returns False and leaves the setting unchanged.
+def test_a_sound_setting_the_filesystem_refuses_raises(config_dir):
+    """A save that cannot reach the disk raises and leaves the setting unchanged.
 
-    Why: the write's result was ignored, so the save reported success. How
-    the regression manifests: True is returned.
+    Why: the board's sound menu ignored the False this returned, so a refused
+    save showed the toggle as changed. How the regression manifests: no
+    SettingsWriteError, or the new value is read back.
     """
     config_dir.rmdir()
 
-    assert sound_settings.set_sound_setting("piece_event", enabled=True) is False
+    with pytest.raises(SettingsWriteError):
+        sound_settings.set_sound_setting("piece_event", enabled=True)
     assert sound_settings.get_sound_setting("piece_event") is False

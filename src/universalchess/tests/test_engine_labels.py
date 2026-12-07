@@ -14,9 +14,9 @@ from universalchess.services import uci_schema
 @pytest.fixture
 def no_compatibility_data(monkeypatch):
     """No engine has a recorded Reverse Hand+Brain compatibility score."""
-    from universalchess.players import hand_brain
+    from universalchess.players import root_moves_stats
 
-    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda _name: None)
+    monkeypatch.setattr(root_moves_stats, "compatibility", lambda _name: None)
 
 
 @pytest.mark.usefixtures("no_compatibility_data")
@@ -41,9 +41,9 @@ def test_reverse_hand_brain_shows_the_compatibility_score(monkeypatch):
     the percentage disappears from the Reverse picker, or leaks into the
     ordinary engine picker where it is noise.
     """
-    from universalchess.players import hand_brain
+    from universalchess.players import root_moves_stats
 
-    monkeypatch.setattr(hand_brain, "get_root_moves_compatibility", lambda _name: 87.4)
+    monkeypatch.setattr(root_moves_stats, "compatibility", lambda _name: 87.4)
 
     assert (
         engine_picker_label("stockfish", is_selected=False, show_compat=True) == "stockfish (87%)"
