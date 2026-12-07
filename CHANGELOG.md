@@ -4328,6 +4328,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `build-maia.sh --weights-only`, and assembles Maia outside the archive's
   directory so a failed step ships no `maia/` at all.
 
+- **An engine archive with a Maia directory but no lc0 installed Maia anyway**:
+  the prebuilt install copied whatever directory the archive held for the
+  engine and recorded it installed, so an archive from the workflow above --
+  Maia's weights without `lc0` -- would have left a Maia that could not start.
+  A directory without its engine's binary is now passed over, and the engine
+  is built from source as when no prebuilt exists.
+
 - **An engine player that could not load its engine lost the reason**: the
   engine registry's background loader passed the player a new, unclassified
   error in place of the classified load failure, and turned a defect while

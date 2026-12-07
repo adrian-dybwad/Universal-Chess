@@ -2675,6 +2675,16 @@ class EngineManager:
             # For maia: arch/maia/ (directory with lc0 + maia_weights/)
             source_path = extract_dir / arch / engine.name
 
+            if source_path.is_dir() and not (source_path / engine.binary_path).is_file():
+                # An archive may carry an engine's files without its binary
+                # (Maia's weights without lc0). Installing that would record
+                # an engine with nothing to run.
+                log.warning(
+                    "[EngineManager] _try_install_prebuilt: %s has no %s; building from source",
+                    source_path,
+                    engine.binary_path,
+                )
+                return False
             if source_path.is_dir():
                 # Engine is a directory (e.g., maia with lc0 + weights)
                 dest_path = Path(self.engines_dir) / engine.name
