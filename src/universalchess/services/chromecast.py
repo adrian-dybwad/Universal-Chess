@@ -33,6 +33,7 @@ except ImportError:
     log = logging.getLogger(__name__)
 
 # Path for e-paper static JPEG (used by web and Chromecast streaming)
+from universalchess.board.settings import Settings
 from universalchess.paths import EPAPER_STATIC_JPG
 from universalchess.state import get_chromecast as get_chromecast_state
 from universalchess.utils.holders import Lazy
@@ -135,24 +136,57 @@ def media_state_action(player_state: str | None) -> str:
     return "keep"
 
 
-def stream_path_for_source(use_live_board: bool) -> str:
-    """Return the /video path for the selected Chromecast display source.
+# The /video feeds a cast can show, named in the start command and the URL.
+SOURCE_LIVE_BOARD = "live_board"
+SOURCE_CLASSIC = "classic"
+CAST_SOURCES = (SOURCE_LIVE_BOARD, SOURCE_CLASSIC)
 
-    The Chromecast receiver caches a media URL for the running stream. Carrying
-    the source in the URL keeps a stream started from either UI tied to the
-    selected layout instead of depending on later config reads.
-    """
-    source = "live_board" if use_live_board else "classic"
-    return f"/video?source={source}"
+# The cast source setting, shared by the board's Chromecast menu, the web's
+# Connectivity page and the stream thread.
+_SOURCE_SECTION = "chromecast"
+_SOURCE_KEY = "use_live_board"
 
 
-def _config_bool(value: str, default: bool = True) -> bool:
+def parse_config_bool(value: str | None, *, default: bool = True) -> bool:
+    """Parse a config boolean written as True/False, on/off, yes/no, or 1/0."""
+    if value is None:
+        return default
     normalized = str(value).strip().lower()
     if normalized in ("true", "on", "1", "yes"):
         return True
     if normalized in ("false", "off", "0", "no"):
         return False
     return default
+
+
+def read_use_live_board() -> bool:
+    """Return whether casts show the Live Board feed; True until a choice is saved."""
+    return parse_config_bool(Settings.read(_SOURCE_SECTION, _SOURCE_KEY, "True"), default=True)
+
+
+def write_use_live_board(use_live_board: bool) -> None:
+    """Save the cast source.
+
+    Raises:
+        SettingsWriteError: centaur.ini could not be written.
+
+    """
+    Settings.write(_SOURCE_SECTION, _SOURCE_KEY, "True" if use_live_board else "False")
+
+
+def read_cast_source() -> str:
+    """Return the name of the feed the cast source setting selects."""
+    return SOURCE_LIVE_BOARD if read_use_live_board() else SOURCE_CLASSIC
+
+
+def stream_path(source: str) -> str:
+    """Return the /video path for a cast showing ``source``.
+
+    The Chromecast receiver caches a media URL for the running stream. Carrying
+    the source in the URL keeps a stream started from either UI tied to the
+    selected layout instead of depending on later config reads.
+    """
+    return f"/video?source={source}"
 
 
 def compose_epaper_rgb(bw_image, red_image):
@@ -352,12 +386,7 @@ class _DeviceStream:
                     continue
 
                 mc = cc.media_controller
-                from universalchess.board.settings import Settings
-
-                use_live_board = _config_bool(
-                    Settings.read("chromecast", "use_live_board", "True"), default=True
-                )
-                stream_url = f"http://{ip}{stream_path_for_source(use_live_board)}&t={time.time()}"
+                stream_url = f"http://{ip}{stream_path(read_cast_source())}&t={time.time()}"
                 log.info(f"[ChromecastService] {self.name}: streaming {stream_url}")
                 mc.play_media(stream_url, _CAST_CONTENT_TYPE, stream_type="LIVE", autoplay=True)
                 mc.block_until_active(timeout=_MEDIA_ACTIVE_TIMEOUT)

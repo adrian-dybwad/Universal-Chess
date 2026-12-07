@@ -10,32 +10,92 @@ Each test documents the regression it guards and how a failure manifests.
 
 import pytest
 
+from universalchess.board.settings import Settings
 from universalchess.services.chromecast import (
     ChromecastService,
     media_state_action,
-    stream_path_for_source,
+    read_cast_source,
+    read_use_live_board,
+    stream_path,
+    write_use_live_board,
 )
 from universalchess.state.chromecast import reset_chromecast
 
 
-def test_stream_path_uses_live_board_source_when_enabled():
-    """Live Board mode must be explicit in the Chromecast stream URL.
+@pytest.fixture
+def cast_config(tmp_path, monkeypatch):
+    """Point Settings at an empty live config with no defaults file."""
+    config_file = tmp_path / "centaur.ini"
+    monkeypatch.setattr(Settings, "configfile", str(config_file))
+    monkeypatch.setattr(Settings, "defconfigfile", str(tmp_path / "no-defaults.ini"))
+    return config_file
 
-    Regression manifestation: the Chromecast keeps loading the unqualified
-    /video endpoint and cannot distinguish the refreshed Live Board layout from
-    Classic mode when the user toggles the setting.
+
+@pytest.mark.parametrize("use_live_board", [True, False])
+def test_the_cast_source_saved_by_one_surface_is_the_one_every_surface_reads(
+    cast_config, use_live_board
+):
+    """The board menu, the web page and the stream thread share one cast source.
+
+    Why: each of them parsed and wrote the setting with its own copy of the
+    section, key and spelling, so a change to one copy would leave a source
+    saved on the board that the web reads differently. How the regression
+    manifests: the value read back differs from the one saved.
     """
-    assert stream_path_for_source(True) == "/video?source=live_board"
+    del cast_config
+    write_use_live_board(use_live_board)
+    assert read_use_live_board() is use_live_board
 
 
-def test_stream_path_uses_classic_source_when_disabled():
-    """Classic mode must be preserved for the e-paper side-by-side layout.
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        ("False", False),
+        ("off", False),
+        ("0", False),
+        ("no", False),
+        ("True", True),
+        ("on", True),
+        ("not a boolean", True),
+    ],
+)
+def test_a_cast_source_saved_in_any_boolean_spelling_is_read(cast_config, stored, expected):
+    """A hand-edited centaur.ini may spell the cast source in any boolean form.
 
-    Regression manifestation: unchecking the web/e-paper option still streams
-    the Live Board layout, removing the only way to see the e-paper image beside
-    the board.
+    Why: the three parsers this read replaced each accepted True/False, on/off,
+    1/0 and yes/no, and fell back to Live Board for anything else. How the
+    regression manifests: a Classic choice spelled off, 0 or no reads as Live
+    Board, or an unreadable value reads as Classic.
     """
-    assert stream_path_for_source(False) == "/video?source=classic"
+    cast_config.write_text(f"[chromecast]\nuse_live_board = {stored}\n")
+    assert read_use_live_board() is expected
+
+
+def test_the_cast_source_is_live_board_until_one_is_chosen(cast_config):
+    """With nothing saved, casts show the Live Board feed.
+
+    How the regression manifests: a fresh board casts the Classic feed.
+    """
+    del cast_config
+    assert read_use_live_board() is True
+
+
+@pytest.mark.parametrize(
+    ("use_live_board", "expected_path"),
+    [(True, "/video?source=live_board"), (False, "/video?source=classic")],
+    ids=["live board", "classic"],
+)
+def test_the_stream_url_names_the_saved_cast_source(cast_config, use_live_board, expected_path):
+    """The stream URL names the feed the saved cast source selects.
+
+    Why: the receiver caches the media URL, so the source must be explicit in
+    it; Classic is the only way to see the e-paper image beside the board.
+    How the regression manifests: the path is the bare /video, or names the
+    other feed than the one saved.
+    """
+    del cast_config
+    write_use_live_board(use_live_board)
+    assert stream_path(read_cast_source()) == expected_path
 
 
 @pytest.mark.parametrize(

@@ -802,19 +802,18 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
     its traceback.
     """
     from universalchess.services import get_chromecast_service
+    from universalchess.services.chromecast import (
+        CAST_SOURCES,
+        SOURCE_LIVE_BOARD,
+        write_use_live_board,
+    )
 
     if command == "chromecast_start":
         device = parsed.get("device")
         if device:
             source = parsed.get("source")
-            if source in ("live_board", "classic"):
-                from universalchess.board.settings import Settings
-
-                Settings.write(
-                    "chromecast",
-                    "use_live_board",
-                    "True" if source == "live_board" else "False",
-                )
+            if source in CAST_SOURCES:
+                write_use_live_board(source == SOURCE_LIVE_BOARD)
             get_chromecast_service().start_streaming(device)
     elif command == "chromecast_stop":
         # Optional device: stop a single cast, or all when omitted ("Stop all").

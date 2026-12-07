@@ -84,6 +84,14 @@ from universalchess.paths import (
 # Shared with the import service so the upload endpoint, the background worker
 # and the installer all stamp the same Event Log category (Settings > System).
 from universalchess.services.centaur_import.events import format_bytes, log_import_event
+from universalchess.services.chromecast import (
+    CAST_SOURCES,
+    SOURCE_CLASSIC,
+    parse_config_bool,
+    read_cast_source,
+    read_use_live_board,
+    write_use_live_board,
+)
 from universalchess.services.game_broadcast import GameState, get_subscriber
 from universalchess.services.pgn_time import annotate_node_times, pgn_time_control_headers
 from universalchess.services.usb_gadget_service import reconcile_desired_mode
@@ -2287,39 +2295,6 @@ class _VideoFrameCache:
 _video_frame_cache = _VideoFrameCache()
 
 
-def _parse_config_bool(value: str, default: bool = True) -> bool:
-    """Parse board config booleans written as True/False, on/off, yes/no, or 1/0."""
-    if value is None:
-        return default
-    normalized = str(value).strip().lower()
-    if normalized in ("true", "on", "1", "yes"):
-        return True
-    if normalized in ("false", "off", "0", "no"):
-        return False
-    return default
-
-
-def get_chromecast_use_live_board() -> bool:
-    """Return whether Chromecast /video should default to Live Board mode."""
-    from universalchess.board.settings import Settings
-
-    return _parse_config_bool(
-        Settings.read("chromecast", "use_live_board", "True"),
-        default=True,
-    )
-
-
-def set_chromecast_use_live_board(use_live_board: bool) -> None:
-    """Persist the Chromecast source mode shared by web and e-paper menus."""
-    from universalchess.board.settings import Settings
-
-    Settings.write(
-        "chromecast",
-        "use_live_board",
-        "True" if use_live_board else "False",
-    )
-
-
 def _selected_chromecast_video_source() -> str:
     """Resolve the requested /video source.
 
@@ -2327,9 +2302,9 @@ def _selected_chromecast_video_source() -> str:
     applied by Chromecast starts through an explicit source query parameter.
     """
     source = (request.args.get("source") or "").strip().lower()
-    if source in ("live_board", "classic"):
+    if source in CAST_SOURCES:
         return source
-    return "classic"
+    return SOURCE_CLASSIC
 
 
 def _render_live_board_frame(curfen, piece_images):
@@ -5319,7 +5294,7 @@ def api_cast_start():
     device = (body.get("device") or "").strip()
     if not device:
         return jsonify({"success": False, "error": "No device provided"}), 400
-    source = "live_board" if get_chromecast_use_live_board() else "classic"
+    source = read_cast_source()
     sent = send_board_command(
         "chromecast_start",
         {"device": device, "source": source},
@@ -5332,7 +5307,7 @@ def api_cast_start():
 @app.route("/api/connectivity/chromecast/source", methods=["GET"])
 def api_cast_source_get():
     """Return the selected Chromecast display source."""
-    return jsonify({"useLiveBoard": get_chromecast_use_live_board()})
+    return jsonify({"useLiveBoard": read_use_live_board()})
 
 
 @app.route("/api/connectivity/chromecast/source", methods=["POST"])
@@ -5342,9 +5317,9 @@ def api_cast_source_set():
     body = request.get_json(silent=True) or {}
     raw_value = body.get("useLiveBoard", True)
     use_live_board = (
-        raw_value if isinstance(raw_value, bool) else _parse_config_bool(raw_value, default=True)
+        raw_value if isinstance(raw_value, bool) else parse_config_bool(raw_value, default=True)
     )
-    set_chromecast_use_live_board(use_live_board)
+    write_use_live_board(use_live_board)
     broadcast_sse_event("settings_changed")
     return jsonify({"success": True, "useLiveBoard": use_live_board})
 

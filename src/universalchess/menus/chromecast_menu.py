@@ -14,7 +14,12 @@ from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
-from universalchess.services.chromecast import CastBackend, load_cast_backend
+from universalchess.services.chromecast import (
+    CastBackend,
+    load_cast_backend,
+    read_use_live_board,
+    write_use_live_board,
+)
 
 # Key prefix for a per-device Stop entry; the device name follows the colon.
 _STOP_PREFIX = "STOP:"
@@ -23,15 +28,6 @@ _STOP_ALL = "STOPALL"
 _SOURCE = "SOURCE"
 # Navigation/control keys that mean "leave this menu".
 _EXIT_KEYS = ("BACK", "SHUTDOWN", "HELP")
-
-
-def _config_bool(value: str, default: bool = True) -> bool:
-    normalized = str(value).strip().lower()
-    if normalized in ("true", "on", "1", "yes"):
-        return True
-    if normalized in ("false", "off", "0", "no"):
-        return False
-    return default
 
 
 def _truncate(name: str, width: int = 16) -> str:
@@ -43,8 +39,8 @@ def handle_chromecast_menu(
     board,
     log,
     get_chromecast_service,
-    get_use_live_board: Callable[[], bool] | None = None,
-    set_use_live_board: Callable[[bool], None] | None = None,
+    get_use_live_board: Callable[[], bool] = read_use_live_board,
+    set_use_live_board: Callable[[bool], None] = write_use_live_board,
     load_backend: Callable[[], CastBackend] = load_cast_backend,
     sleep: Callable[[float], None] = time.sleep,
 ) -> MenuSelection | None:
@@ -58,20 +54,6 @@ def handle_chromecast_menu(
     a splash, because an exception leaving a menu action ends the main loop.
     """
     cc_service = get_chromecast_service()
-    if get_use_live_board is None:
-        from universalchess.board.settings import Settings
-
-        get_use_live_board = lambda: _config_bool(
-            Settings.read("chromecast", "use_live_board", "True"), default=True
-        )
-    if set_use_live_board is None:
-        from universalchess.board.settings import Settings
-
-        set_use_live_board = lambda value: Settings.write(
-            "chromecast",
-            "use_live_board",
-            "True" if value else "False",
-        )
 
     def splash(message: str, hold: float = 0.0) -> None:
         board.display_manager.clear_widgets()

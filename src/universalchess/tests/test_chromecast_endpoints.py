@@ -13,6 +13,7 @@ import sys
 
 import pytest
 
+from universalchess.services import chromecast as chromecast_service
 from universalchess.tests.webapp_fixture import configure_for_testing
 
 pytest.importorskip("flask")
@@ -91,37 +92,8 @@ def test_start_requires_device(client, monkeypatch):
     assert called == []
 
 
-def test_start_forwards_device(client, monkeypatch):
-    """Start forwards a chromecast_start command with device and source.
-
-    A dropped device, source, or wrong command name would silently never start
-    the selected stream layout.
-    """
-    sent = {}
-    monkeypatch.setattr(webapp, "get_chromecast_use_live_board", lambda: True)
-    monkeypatch.setattr(
-        _broadcast_module(),
-        "send_board_command",
-        lambda command, params=None: (
-            sent.update({"command": command, "params": params})
-            if command != "reset_inactivity"
-            else None,
-            True,
-        )[1],
-    )
-    resp = client.post(
-        "/api/connectivity/chromecast/start",
-        data=json.dumps({"device": "Living Room"}),
-        content_type="application/json",
-    )
-    assert resp.status_code == 200
-    assert sent == {
-        "command": "chromecast_start",
-        "params": {"device": "Living Room", "source": "live_board"},
-    }
-
-
-def test_start_forwards_selected_live_board_source(client, monkeypatch):
+@pytest.mark.parametrize("source", chromecast_service.CAST_SOURCES)
+def test_start_forwards_selected_live_board_source(client, monkeypatch, source):
     """Start forwards the selected Chromecast source with the device name.
 
     The Chromecast receiver loads /video from the web process, but the board
@@ -132,11 +104,7 @@ def test_start_forwards_selected_live_board_source(client, monkeypatch):
     whatever source was previously active instead of the checkbox state.
     """
     sent = {}
-    monkeypatch.setattr(
-        webapp,
-        "get_chromecast_use_live_board",
-        lambda: True,
-    )
+    monkeypatch.setattr(webapp, "read_cast_source", lambda: source)
     monkeypatch.setattr(
         _broadcast_module(),
         "send_board_command",
@@ -156,7 +124,7 @@ def test_start_forwards_selected_live_board_source(client, monkeypatch):
     assert resp.status_code == 200
     assert sent == {
         "command": "chromecast_start",
-        "params": {"device": "Living Room", "source": "live_board"},
+        "params": {"device": "Living Room", "source": source},
     }
 
 
@@ -181,7 +149,7 @@ def test_chromecast_source_defaults_to_live_board(monkeypatch):
 
     monkeypatch.setattr(Settings, "read", staticmethod(fake_read))
 
-    assert webapp.get_chromecast_use_live_board() is True
+    assert chromecast_service.read_use_live_board() is True
 
 
 def test_chromecast_source_endpoint_persists_checkbox(client, monkeypatch):
@@ -195,12 +163,10 @@ def test_chromecast_source_endpoint_persists_checkbox(client, monkeypatch):
     def fake_set(value):
         saved.append(value)
 
-    monkeypatch.setattr(webapp, "set_chromecast_use_live_board", fake_set)
+    monkeypatch.setattr(webapp, "write_use_live_board", fake_set)
     # The endpoint now reads back via the getter after persisting rather than
     # echoing the parsed input, so mock the getter to return what was set.
-    monkeypatch.setattr(
-        webapp, "get_chromecast_use_live_board", lambda: saved[-1] if saved else True
-    )
+    monkeypatch.setattr(webapp, "read_use_live_board", lambda: saved[-1] if saved else True)
 
     resp = client.post(
         "/api/connectivity/chromecast/source",
@@ -220,7 +186,7 @@ def test_video_without_source_preserves_classic_feed_default(monkeypatch):
     an explicit source query parameter. If /video itself follows that setting,
     old bookmarks and manual browser checks unexpectedly change layout.
     """
-    monkeypatch.setattr(webapp, "get_chromecast_use_live_board", lambda: True)
+    monkeypatch.setattr(webapp, "read_use_live_board", lambda: True)
 
     with webapp.app.test_request_context("/video"):
         assert webapp._selected_chromecast_video_source() == "classic"
