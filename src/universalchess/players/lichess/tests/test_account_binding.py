@@ -2,9 +2,9 @@
 
 With multiple accounts, a Lichess player must use the credential of the account
 bound to its slot, not a single global token. These tests drive the real account
-resolver against a temp config, covering the bound account, the unbound default,
-a missing bound account, and the legacy single-token fallback for a board that
-has not migrated.
+resolver (``resolve_lichess_access``) against a temp config, covering the bound
+account, the unbound default, a missing bound account, the legacy single-token
+fallback for a board that has not migrated, and the lobby's use of it.
 """
 
 import configparser
@@ -12,10 +12,18 @@ import configparser
 import pytest
 
 from universalchess.menus.catalog import load_catalog
-from universalchess.players.lichess import LichessPlayer, LichessPlayerConfig
+from universalchess.players.lichess import lobby
+from universalchess.players.lichess.accounts import (
+    LichessAccess,
+    add_lichess_credential,
+    resolve_lichess_access,
+)
+from universalchess.players.lichess.hosts import HOST_DEV, HOST_ORG
 from universalchess.services.account_store import ResolvedIdentity, add_account
 
 LICHESS_TYPE = load_catalog().account_type("lichess")
+DELETED_ACCOUNT_ACCESS = None
+NO_TOKEN_ERROR = "no_token"
 
 
 def _resolver(username):
@@ -23,19 +31,25 @@ def _resolver(username):
 
 
 def _seed_two_accounts():
-    add_account(
-        LICHESS_TYPE, {"api_token": "lip_alice", "range": "800-1200"}, resolver=_resolver("Alice")
+    """Alice and Bob on lichess.org, saved the way the Add Account flow saves them."""
+    add_lichess_credential(
+        {"host": HOST_ORG, "api_token": "lip_alice", "range": "800-1200"},
+        resolver=_resolver("Alice"),
     )
-    add_account(
-        LICHESS_TYPE, {"api_token": "lip_bob", "range": "1500-2000"}, resolver=_resolver("Bob")
+    add_lichess_credential(
+        {"host": HOST_ORG, "api_token": "lip_bob", "range": "1500-2000"},
+        resolver=_resolver("Bob"),
     )
 
 
-def _seed_legacy(cfg, token):
+def _seed_legacy(cfg, token, *, use_dev=False):
     parser = configparser.ConfigParser()
     parser.read(str(cfg))
     parser.add_section("lichess")
     parser.set("lichess", "api_token", token)
+    if use_dev:
+        parser.add_section("game")
+        parser.set("game", "lichess_use_dev", "1")
     with open(cfg, "w", encoding="utf-8") as handle:
         parser.write(handle)
 
@@ -49,10 +63,7 @@ def test_resolve_prefers_bound_account():
     (ignoring the binding, using the default) yields Alice's credential here.
     """
     _seed_two_accounts()
-    player = LichessPlayer(LichessPlayerConfig(account_id="bob"))
-    token, rating_range = player._resolve_account()
-    assert token == "lip_bob"
-    assert rating_range == "1500-2000"
+    assert resolve_lichess_access("bob") == LichessAccess("lip_bob", HOST_ORG, "1500-2000")
 
 
 @pytest.mark.usefixtures("config_files")
@@ -64,9 +75,8 @@ def test_resolve_falls_back_to_default_when_unbound():
     when accounts exist.
     """
     _seed_two_accounts()
-    player = LichessPlayer(LichessPlayerConfig(account_id=""))
-    token, _ = player._resolve_account()
-    assert token == "lip_alice"  # default_account is first by sorted id
+    # default_account is first by sorted id
+    assert resolve_lichess_access("") == LichessAccess("lip_alice", HOST_ORG, "800-1200")
 
 
 @pytest.mark.usefixtures("config_files")
@@ -77,10 +87,7 @@ def test_resolve_bound_missing_on_active_host_is_unbound():
     not silently authenticate as a different user. Failure: ghost yields Alice.
     """
     _seed_two_accounts()
-    player = LichessPlayer(LichessPlayerConfig(account_id="ghost"))
-    token, rating_range = player._resolve_account()
-    assert token == ""
-    assert rating_range == ""
+    assert resolve_lichess_access("ghost") is DELETED_ACCOUNT_ACCESS
 
 
 @pytest.mark.usefixtures("config_files")
@@ -91,24 +98,72 @@ def test_resolve_dev_credential_does_not_read_org_accounts():
     when the slot is bound to dev:bob.
     """
     _seed_two_accounts()
-    player = LichessPlayer(LichessPlayerConfig(account_id="dev:bob"))
-    token, rating_range = player._resolve_account()
-    assert token == ""
-    assert rating_range == ""
+    assert resolve_lichess_access("dev:bob") is DELETED_ACCOUNT_ACCESS
 
 
-def test_resolve_falls_back_to_legacy_token_when_no_accounts(config_files):
-    """With no saved accounts, resolution uses the legacy [lichess] token.
+@pytest.mark.parametrize(
+    ("use_dev", "expected_host"),
+    [
+        pytest.param(False, HOST_ORG, id="legacy-org"),
+        pytest.param(True, HOST_DEV, id="legacy-dev"),
+    ],
+)
+def test_resolve_falls_back_to_legacy_token_when_no_accounts(config_files, use_dev, expected_host):
+    """With no saved accounts, resolution uses the legacy [lichess] token on its host.
 
     Guards a board that has a legacy token but has not migrated to accounts yet:
-    play must still work off the old single token. A regression shows as an empty
-    token when only the legacy credential exists.
+    play must still work off the old single token, against the server named by
+    ``game.lichess_use_dev``. A regression shows as an empty token when only the
+    legacy credential exists, or the dev token sent to lichess.org.
     """
     cfg, _ = config_files
-    _seed_legacy(cfg, "lip_legacy")
-    player = LichessPlayer(LichessPlayerConfig(account_id=""))
-    token, _ = player._resolve_account()
-    assert token == "lip_legacy"
+    _seed_legacy(cfg, "lip_legacy", use_dev=use_dev)
+    assert resolve_lichess_access("") == LichessAccess("lip_legacy", expected_host, "")
+
+
+@pytest.mark.usefixtures("config_files")
+def test_the_lobby_connects_with_the_resolved_token_and_host(monkeypatch):
+    """The lobby lists authenticate as the lobby's account on that account's host.
+
+    Why: the lobby resolved the account by building a player and reading its
+    host from private state; the token and host must still reach the
+    connection together.
+
+    How the regression manifests: the connection receives another account's
+    token or host.
+    """
+    _seed_two_accounts()
+    connections = []
+    monkeypatch.setattr(
+        lobby,
+        "get_lichess_connection",
+        lambda token, _log, host_id: connections.append((token, host_id)) or "connection",
+    )
+
+    assert lobby.lichess_connection_for_account("bob", log=None) == "connection"
+    assert connections == [("lip_bob", HOST_ORG)]
+
+
+@pytest.mark.usefixtures("config_files")
+def test_the_lobby_reports_no_token_for_a_deleted_account(monkeypatch):
+    """A lobby bound to a deleted account reports no token and does not connect.
+
+    Why: falling back to the default account would list another account's
+    games; the lobby shows the no-token error instead.
+
+    How the regression manifests: a connection is attempted, or another
+    error code comes back.
+    """
+    _seed_two_accounts()
+    connections = []
+    monkeypatch.setattr(
+        lobby,
+        "get_lichess_connection",
+        lambda token, _log, host_id: connections.append((token, host_id)),
+    )
+
+    assert lobby.lichess_connection_for_account("ghost", log=None) == (None, None, NO_TOKEN_ERROR)
+    assert connections == []
 
 
 def test_get_lichess_api_prefers_account_then_legacy(config_files):

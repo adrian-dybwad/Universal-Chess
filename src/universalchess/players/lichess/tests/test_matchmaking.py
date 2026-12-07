@@ -17,6 +17,7 @@ seek is still blocking; a second attach is ignored.
 from unittest.mock import MagicMock
 
 from universalchess.players.lichess import LichessGameMode, LichessPlayer, LichessPlayerConfig
+from universalchess.players.lichess.accounts import LichessAccess
 from universalchess.players.lichess.http_session import LichessConnection
 from universalchess.players.lichess.player import ongoing_game_id
 
@@ -320,7 +321,10 @@ def test_start_does_not_seek_if_stopped_before_client_exists(monkeypatch):
     How the regression manifests: _start_new_game runs after _should_stop.
     """
     player = LichessPlayer(LichessPlayerConfig(mode=LichessGameMode.NEW))
-    player._resolve_account = MagicMock(return_value=("tok", ""))
+    monkeypatch.setattr(
+        "universalchess.players.lichess.player.resolve_lichess_access",
+        lambda _account_id: LichessAccess(token="tok", host_id="org", rating_range=""),
+    )
     player._start_new_game = MagicMock(return_value=True)
     created = []
 

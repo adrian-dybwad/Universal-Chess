@@ -18,11 +18,11 @@ from typing import TYPE_CHECKING, Any
 
 import chess
 
-from universalchess.board import centaur
 from universalchess.board.logging import log
 from universalchess.i18n import t
 
 from ..base import Player, PlayerConfig, PlayerState, PlayerType
+from .accounts import resolve_lichess_access
 from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 
 if TYPE_CHECKING:
@@ -508,44 +508,19 @@ class LichessPlayer(Player):
         """
         self._info_message_callback = callback
 
-    def _resolve_account(self):
-        """Resolve the bound account's token and rating range for this slot.
+    def _adopt_account_access(self) -> bool:
+        """Take the bound account's token, host, and rating range for this game.
 
-        Resolution order (each a deliberate fallback):
-        1. the account bound to this slot (``config.account_id``);
-        2. the default (first) account, used when the slot is unbound or its
-           bound account was deleted -- keeps a saved setup playable rather than
-           failing on a stale id;
-        3. the legacy single ``[lichess]`` token (via ``centaur.get_lichess_api``)
-           for a board that has a token but no migrated accounts yet.
-
-        Returns:
-            A ``(token, rating_range)`` tuple; ``rating_range`` is '' when the
-            account has none (matchmaking then uses the config/global default).
-
+        Returns False, adopting nothing, when the bound account was deleted or
+        the token is empty or the install placeholder.
         """
-        from .accounts import (
-            default_lichess_credential,
-            get_lichess_credential,
-            host_id_of,
-            legacy_lichess_host_id,
-        )
-
-        if self._lichess_config.account_id:
-            account = get_lichess_credential(self._lichess_config.account_id)
-            if account is None:
-                log.warning(
-                    f"[LichessPlayer] Bound account '{self._lichess_config.account_id}' not found"
-                )
-                self._host_id = ""
-                return "", ""
-        else:
-            account = default_lichess_credential()
-        if account is not None:
-            self._host_id = host_id_of(account)
-            return account.get("api_token", ""), account.get("range", "")
-        self._host_id = legacy_lichess_host_id()
-        return centaur.get_lichess_api(), ""
+        access = resolve_lichess_access(self._lichess_config.account_id)
+        if access is None or not access.token or access.token == "tokenhere":  # noqa: S105 # nosec B105 - placeholder sentinel, not a secret
+            return False
+        self._token = access.token
+        self._host_id = access.host_id
+        self._account_range = access.rating_range
+        return True
 
     def start(self) -> bool:
         """Start the Lichess connection and game.
@@ -563,9 +538,7 @@ class LichessPlayer(Player):
         self._set_state(PlayerState.INITIALIZING)
         self._report_status(t("lichess.status.connecting"))
 
-        # Resolve the API token (and rating range) from the bound account.
-        self._token, self._account_range = self._resolve_account()
-        if not self._token or self._token == "tokenhere":  # noqa: S105 # nosec B105 - placeholder sentinel, not a secret
+        if not self._adopt_account_access():
             log.error("[LichessPlayer] No valid API token configured")
             self._set_state(PlayerState.ERROR, t("lichess.error.no_token_configured"))
             return False

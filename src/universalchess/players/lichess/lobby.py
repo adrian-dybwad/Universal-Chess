@@ -752,12 +752,12 @@ def lichess_connection_for_account(account_id: str, log):
 
     Returns ``(connection, username, error)``; the caller closes the connection.
     """
-    from .player import LichessPlayer, LichessPlayerConfig
+    from .accounts import resolve_lichess_access
 
-    player = LichessPlayer(LichessPlayerConfig(account_id=account_id))
-    token, _range = player._resolve_account()
-    host_id = getattr(player, "_host_id", "")
-    return get_lichess_connection(token, log, host_id=host_id)
+    access = resolve_lichess_access(account_id)
+    if access is None:
+        return None, None, "no_token"
+    return get_lichess_connection(access.token, log, host_id=access.host_id)
 
 
 def ongoing_game_summaries(raw_games) -> list:

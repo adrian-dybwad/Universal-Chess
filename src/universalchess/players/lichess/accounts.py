@@ -8,6 +8,10 @@ Identity is resolved against the credential's host (the token is fetched from
 that server). Org Alice and .dev Alice are two rows.
 """
 
+from dataclasses import dataclass
+
+from universalchess.board import centaur
+from universalchess.board.logging import log
 from universalchess.board.settings import Settings
 from universalchess.i18n import t
 from universalchess.players.settings import PLAYER1_SECTION, PLAYER2_SECTION
@@ -115,6 +119,51 @@ def default_lichess_credential(*, config=None) -> Account | None:
     """First credential in :func:`list_lichess_credentials` order (org before dev)."""
     accounts = list_lichess_credentials(config=config)
     return accounts[0] if accounts else None
+
+
+@dataclass(frozen=True)
+class LichessAccess:
+    """What authenticating as a Lichess account needs.
+
+    ``rating_range`` is '' when the account has none (matchmaking then uses
+    the config/global default).
+    """
+
+    token: str
+    host_id: str
+    rating_range: str
+
+
+def resolve_lichess_access(account_id: str) -> LichessAccess | None:
+    """Resolve the token, host, and rating range to authenticate with.
+
+    Resolution order (each a deliberate fallback):
+    1. the account bound to the game or lobby (``account_id``);
+    2. the default (first) account, when nothing is bound;
+    3. the legacy single ``[lichess]`` token (via ``centaur.get_lichess_api``)
+       for a board that has a token but no migrated accounts yet.
+
+    Returns None when ``account_id`` names an account that was deleted. It does
+    not fall back to the default account: the game or lobby reports that no
+    token is configured instead of playing as an account the user did not
+    choose.
+    """
+    if account_id:
+        account = get_lichess_credential(account_id)
+        if account is None:
+            log.warning("[LichessAccounts] Bound account '%s' not found", account_id)
+            return None
+    else:
+        account = default_lichess_credential()
+    if account is not None:
+        return LichessAccess(
+            token=account.get("api_token", ""),
+            host_id=host_id_of(account),
+            rating_range=account.get("range", ""),
+        )
+    return LichessAccess(
+        token=centaur.get_lichess_api(), host_id=legacy_lichess_host_id(), rating_range=""
+    )
 
 
 def get_lichess_credential(account_id: str, *, config=None) -> Account | None:
