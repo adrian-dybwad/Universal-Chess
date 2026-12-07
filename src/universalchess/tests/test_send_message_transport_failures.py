@@ -6,38 +6,20 @@ away mid-send -- and the RFCOMM copy must still go out. A defect in the code is
 not a transport failure.
 """
 
-import importlib
 import logging
 from types import SimpleNamespace
 
 import pytest
+from dbus.exceptions import DBusException
 
 from universalchess.app import board_app
 from universalchess.app.app_services import AppServices
 
 PAYLOAD = b"\x01\x02\x03"
 
-# The module object sendMessage imports from. ``import dbus.exceptions`` would
-# reach it through the parent package, which off a Pi is a MagicMock whose
-# ``exceptions`` attribute is a different object from this sys.modules entry.
-DBUS_EXCEPTIONS = importlib.import_module("dbus.exceptions")
-
 
 class TransportDefectError(TypeError):
     """Stands in for a programming error on the BLE send path."""
-
-
-def _dbus_exception_class(monkeypatch):
-    """The real DBusException, or an exception class on conftest's dbus stub.
-
-    Off a Pi, conftest stubs ``dbus.exceptions`` with a MagicMock, whose
-    attributes are not exception classes and so cannot be raised or caught.
-    """
-    if not isinstance(DBUS_EXCEPTIONS.DBusException, type):
-        monkeypatch.setattr(
-            DBUS_EXCEPTIONS, "DBusException", type("DBusException", (Exception,), {})
-        )
-    return DBUS_EXCEPTIONS.DBusException
 
 
 class _Rfcomm:
@@ -65,7 +47,7 @@ def transports(monkeypatch):
     return ble, rfcomm
 
 
-def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, monkeypatch, caplog):
+def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, caplog):
     """A D-Bus error on the BLE notification is one warning, not an exception.
 
     Why: guards the narrowed handler -- the client dropping mid-send is the
@@ -74,7 +56,7 @@ def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, monkeypatch
     RFCOMM copy is never sent, or the record is logged at ERROR.
     """
     ble, rfcomm = transports
-    ble.error = _dbus_exception_class(monkeypatch)("org.bluez.Error.NotConnected")
+    ble.error = DBusException("org.bluez.Error.NotConnected")
 
     board_app.sendMessage(PAYLOAD)
 
@@ -83,7 +65,7 @@ def test_a_dbus_failure_is_logged_and_rfcomm_still_sends(transports, monkeypatch
     assert [r.levelno for r in sends] == [logging.WARNING]
 
 
-def test_a_defect_on_the_ble_path_is_not_logged_as_a_send_failure(transports, monkeypatch):
+def test_a_defect_on_the_ble_path_is_not_logged_as_a_send_failure(transports):
     """Anything other than a D-Bus error propagates.
 
     Why: the handler caught every exception as "Error sending via BLE", so a
@@ -91,7 +73,6 @@ def test_a_defect_on_the_ble_path_is_not_logged_as_a_send_failure(transports, mo
     regression manifests: sendMessage returns normally.
     """
     ble, _rfcomm = transports
-    _dbus_exception_class(monkeypatch)
     ble.error = TransportDefectError()
 
     with pytest.raises(TransportDefectError):

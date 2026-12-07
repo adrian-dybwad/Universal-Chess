@@ -73,6 +73,25 @@ for module_name in _hardware_modules:
             mock_module.repository = MagicMock()
         sys.modules[module_name] = mock_module
 
+
+class StubDBusError(Exception):
+    """dbus-python's ``DBusException`` while ``dbus`` is stubbed.
+
+    A MagicMock attribute is not an exception class: ``except
+    dbus.exceptions.DBusException`` raises TypeError once anything is thrown
+    through it, and nothing can raise one. Patching a class onto the mock per
+    test does not work either, because pytest 9.2 undoes the patch by deleting
+    the attribute, and a MagicMock then raises AttributeError for it.
+    """
+
+
+if isinstance(sys.modules["dbus"], MagicMock):
+    sys.modules["dbus.exceptions"].DBusException = StubDBusError
+    # ``import dbus`` reaches the exceptions through the package attribute;
+    # without this it would be a separate MagicMock child.
+    sys.modules["dbus"].exceptions = sys.modules["dbus.exceptions"]
+    sys.modules["dbus"].DBusException = StubDBusError
+
 import pytest
 
 
