@@ -83,10 +83,14 @@ def build_display_manager(
 
 
 class AnswerableMenu:
-    """A menu widget the test answers with :meth:`select`; ``entries`` are the rows shown."""
+    """A menu widget the test answers with :meth:`select`.
 
-    def __init__(self, entries):
+    ``entries`` are the rows shown and ``selected_index`` the row focused first.
+    """
+
+    def __init__(self, entries, selected_index=None):
         self.entries = entries
+        self.selected_index = selected_index
         self._selection_event = threading.Event()
         self._selection_result = None
 
@@ -125,8 +129,8 @@ def answerable_menus(monkeypatch) -> AnswerableMenus:
     """Replace the in-game menu widget with an :class:`AnswerableMenu` per menu opened."""
     menus = AnswerableMenus()
 
-    def open_menu(*_args, entries=None, **_kwargs):
-        menu = AnswerableMenu(entries)
+    def open_menu(*_args, entries=None, selected_index=None, **_kwargs):
+        menu = AnswerableMenu(entries, selected_index)
         menus.opened.append(menu)
         return menu
 

@@ -44,6 +44,10 @@ from universalchess.managers.game_layout import (
     compute_clock_analysis_layout,
 )
 from universalchess.managers.pause_warning import CANCEL_INDEX, pause_warning_entries
+from universalchess.menus.client_connected_confirm import (
+    build_client_connected_confirm_entries,
+    cancel_index,
+)
 from universalchess.services import get_chess_clock_service
 from universalchess.services.engine_registry import EngineHandle, get_engine_registry
 from universalchess.state import get_chess_clock as get_clock_state
@@ -1703,19 +1707,7 @@ class DisplayManager:
             text_size=self._text_size,
         )
 
-        self._menu_result_callback = on_result
-        self._current_menu = back_menu
-        self._menu_active = True
-
-        # Clear display and show menu
-        if board.display_manager:
-            board.display_manager.clear_widgets(addStatusBar=False)
-            wait_for_render(
-                board.display_manager.add_widget(back_menu), 2.0, "[DisplayManager] Back menu"
-            )
-
-        # Activate menu
-        back_menu.activate()
+        self._open_overlay_menu(back_menu, on_result, "Back menu")
 
         # SHUTDOWN powers the device off from the BACK menu.
         self._finish_menu_when_selected(back_menu, shutdown_result="exit", description="back menu")
@@ -1772,22 +1764,10 @@ class DisplayManager:
             text_size=self._text_size,
         )
 
-        self._menu_result_callback = on_result
-        self._current_menu = resign_menu
-        self._menu_active = True
-
-        # Clear display and show menu
-        if board.display_manager:
-            board.display_manager.clear_widgets(addStatusBar=False)
-            wait_for_render(
-                board.display_manager.add_widget(resign_menu), 2.0, "[DisplayManager] Resign menu"
-            )
+        self._open_overlay_menu(resign_menu, on_result, "Resign menu")
 
         # Play a beep to indicate the gesture was recognized
         board.beep(board.SOUND_GENERAL)
-
-        # Activate menu
-        resign_menu.activate()
 
         # This menu must never power the device off, so SHUTDOWN is treated as
         # cancel rather than exit.
@@ -1836,19 +1816,7 @@ class DisplayManager:
             text_size=self._text_size,
         )
 
-        self._menu_result_callback = on_result
-        self._current_menu = action_menu
-        self._menu_active = True
-
-        if board.display_manager:
-            board.display_manager.clear_widgets(addStatusBar=False)
-            wait_for_render(
-                board.display_manager.add_widget(action_menu),
-                2.0,
-                "[DisplayManager] Move-list menu",
-            )
-
-        action_menu.activate()
+        self._open_overlay_menu(action_menu, on_result, "Move-list menu")
 
         # LONG_PLAY is handled globally as shutdown; if it reached this overlay
         # it must dismiss, not power off.
@@ -1881,25 +1849,78 @@ class DisplayManager:
             text_size=self._text_size,
         )
 
-        self._menu_result_callback = on_result
-        self._current_menu = warning_menu
-        self._menu_active = True
-
-        if board.display_manager:
-            board.display_manager.clear_widgets(addStatusBar=False)
-            wait_for_render(
-                board.display_manager.add_widget(warning_menu),
-                2.0,
-                "[DisplayManager] New-game pause warning",
-            )
-
-        warning_menu.activate()
+        self._open_overlay_menu(warning_menu, on_result, "New-game pause warning")
 
         # LONG_PLAY is handled globally as shutdown; if it reached this overlay
         # it must dismiss, not power off.
         self._finish_menu_when_selected(
             warning_menu, shutdown_result="cancel", description="new-game pause warning"
         )
+
+    def show_client_connected_confirm(
+        self, emulator: str | None, on_result: Callable[[str], None]
+    ) -> None:
+        """Ask whether a chess app that connected during this game may replace it.
+
+        Non-blocking -- calls on_result when the user answers. The header names
+        the app and the focus starts on Cancel, since New Game pauses the game
+        being played (see ``menus.client_connected_confirm``). The clock is
+        paused while the question is up.
+
+        Args:
+            emulator: The board the app is speaking as, or None when it names
+                none (RFCOMM).
+            on_result: Callback(result: str) with 'new_game' or 'cancel'.
+
+        """
+        log.info("[DisplayManager] Showing client-connected confirmation (emulator=%s)", emulator)
+
+        self._pause_clock_for_menu()
+        entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
+        confirm_menu = IconMenuWidget(
+            0,
+            0,
+            128,
+            296,
+            board.display_manager.update,
+            entries=entries,
+            selected_index=cancel_index(entries),
+            text_size=self._text_size,
+        )
+
+        self._open_overlay_menu(confirm_menu, on_result, "Client-connected confirmation")
+
+        # LONG_PLAY is handled globally as shutdown; if it reached this overlay
+        # it must dismiss, not power off.
+        self._finish_menu_when_selected(
+            confirm_menu, shutdown_result="cancel", description="client-connected confirmation"
+        )
+
+    def _open_overlay_menu(
+        self, menu: IconMenuWidget, on_result: Callable[[str], None], description: str
+    ) -> None:
+        """Show ``menu`` in place of the game screen and route keys to it.
+
+        The panel draws only the widgets added to it, so a menu that is routed
+        keys without being added takes input while the board stays on screen.
+
+        Args:
+            menu: The menu widget to show.
+            on_result: Callback the menu's selection is reported to.
+            description: Names the menu in the render-wait log.
+
+        """
+        self._menu_result_callback = on_result
+        self._current_menu = menu
+        self._menu_active = True
+
+        if board.display_manager:
+            board.display_manager.clear_widgets(addStatusBar=False)
+            wait_for_render(
+                board.display_manager.add_widget(menu), 2.0, f"[DisplayManager] {description}"
+            )
+
+        menu.activate()
 
     def handle_key(self, key):
         """Route key events to active menu or external callback.

@@ -3285,6 +3285,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   that ignored it. With no display to ask on, the board now takes Cancel's
   outcome: the game is kept and the app gets the board.
 
+- **The question asked when a chess app connects during a game was never
+  drawn**: the application built the menu and routed every key to it, but
+  never added it to the e-paper panel, which draws only the widgets added to
+  it. The board stayed on screen while the keys answered a question the player
+  could not see, and the clock went on charging the player on move. The
+  question now opens on the game display like the resign and move-list menus:
+  it replaces the board, the clock is paused until it is answered, and Cancel
+  brings the board back and restarts the clock.
+
 - **A classic Bluetooth app that disconnected left the board in remote mode**:
   the RFCOMM server's reader cleared its connected flag when the client closed
   the link or the link failed, and then read that same flag to decide whether

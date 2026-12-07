@@ -108,8 +108,6 @@ from universalchess.menus import (
 )
 from universalchess.menus.client_connected_confirm import (
     NEW_GAME_KEY,
-    build_client_connected_confirm_entries,
-    cancel_index,
 )
 from universalchess.menus.time_control_presets import preset_label, time_control_label
 from universalchess.players.settings import (
@@ -6756,38 +6754,7 @@ def _show_ble_connection_confirm(emulator: str | None):
         _hand_board_to_app()
         return
 
-    from universalchess.epaper.icon_menu import IconMenuWidget as _IconMenuWidget
-
-    entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
-    focus_index = cancel_index(entries)
-
-    confirm_menu = _IconMenuWidget(
-        0,
-        0,
-        128,
-        296,
-        board.display_manager.update,
-        entries=entries,
-        selected_index=focus_index,
-        text_size=read_text_size(),
-    )
-
-    _game.display._menu_result_callback = _on_confirm_result
-    _game.display._current_menu = confirm_menu
-    _game.display._menu_active = True
-
-    # Wait for selection in a background thread
-    def _wait_for_selection():
-        result = confirm_menu.wait_for_selection(initial_index=focus_index)
-        _game.display._menu_active = False
-        _game.display._current_menu = None
-        if _game.display._menu_result_callback:
-            _game.display._menu_result_callback(result)
-
-    import threading
-
-    wait_thread = threading.Thread(target=_wait_for_selection, daemon=True)
-    wait_thread.start()
+    _game.display.show_client_connected_confirm(emulator, _on_confirm_result)
 
 
 # ============================================================================

@@ -5,7 +5,8 @@ first; the game being played is paused, resumable from Games. The header names
 the app: the question alone gives the player no hint that anything connected.
 
 This module holds the rows so they can be unit-tested without the e-paper stack;
-the dialog in ``app.board_app`` is a thin adapter over them.
+the dialog, ``DisplayManager.show_client_connected_confirm``, is a thin
+adapter over them.
 """
 
 from collections.abc import Callable

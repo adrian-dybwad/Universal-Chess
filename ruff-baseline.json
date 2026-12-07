@@ -16,7 +16,7 @@
   "src/universalchess/agents/builtin/openai.py": {"D401": 1},
   "src/universalchess/agents/openai_compatible.py": {"ANN001": 4, "ANN201": 1, "D102": 3, "EM101": 2, "TRY003": 2},
   "src/universalchess/agents/registry.py": {"ANN202": 1, "PLC0415": 4, "PTH118": 1, "PTH120": 1},
-  "src/universalchess/app/board_app.py": {"ANN001": 100, "ANN201": 6, "ANN202": 168, "ARG005": 13, "C901": 17, "D205": 1, "D400": 2, "D401": 13, "D415": 2, "E402": 2, "E501": 14, "E711": 1, "EM102": 17, "FBT001": 15, "FBT002": 12, "FBT003": 1, "G004": 153, "G201": 15, "N802": 1, "N806": 4, "PERF401": 1, "PLC0415": 264, "PLR0911": 4, "PLR0912": 7, "PLR0913": 1, "PLR0915": 10, "PLR1714": 1, "PLR2004": 2, "PLW0108": 3, "PTH101": 2, "PTH119": 1, "PTH120": 2, "PTH123": 1, "RET503": 2, "SIM102": 4, "SIM109": 1, "SLF001": 11, "TRY003": 6, "TRY300": 2},
+  "src/universalchess/app/board_app.py": {"ANN001": 100, "ANN201": 6, "ANN202": 167, "ARG005": 13, "C901": 17, "D205": 1, "D400": 2, "D401": 13, "D415": 2, "E402": 2, "E501": 14, "E711": 1, "EM102": 17, "FBT001": 15, "FBT002": 12, "FBT003": 1, "G004": 153, "G201": 15, "N802": 1, "N806": 4, "PERF401": 1, "PLC0415": 262, "PLR0911": 4, "PLR0912": 7, "PLR0913": 1, "PLR0915": 10, "PLR1714": 1, "PLR2004": 2, "PLW0108": 3, "PTH101": 2, "PTH119": 1, "PTH120": 2, "PTH123": 1, "RET503": 2, "SIM102": 4, "SIM109": 1, "SLF001": 4, "TRY003": 6, "TRY300": 2},
   "src/universalchess/app/bootstrap.py": {"G004": 2, "G201": 1, "PLC0415": 10},
   "src/universalchess/app/display_boot.py": {"ANN001": 8, "ANN201": 4, "ANN202": 2, "EM102": 1, "FBT001": 7, "FBT002": 2, "G004": 5, "PLC0415": 24, "PTH116": 1, "TRY003": 1},
   "src/universalchess/app/menu_step.py": {"ANN401": 3, "D401": 1, "PLR0911": 1},
