@@ -329,19 +329,6 @@ class TestWritesStillPersist:
 
         assert Settings.read("game", "notation", "unset") == "algebraic"
 
-    @pytest.mark.usefixtures("cfg_paths")
-    def test_delete_removes_key_and_read_falls_back(self):
-        """Deleting a live key falls back down the resolution chain.
-
-        `notation` exists in both the live and defaults files, so deleting the
-        live copy must expose the defaults-file value. Regression manifestation:
-        the deleted key is immediately re-materialized (the old
-        ensure_key_exists behavior) and the live value appears to persist.
-        """
-        Settings.delete("game", "notation")
-
-        assert Settings.read("game", "notation", "unset") == "algebraic"
-
 
 if __name__ == "__main__":
     import sys

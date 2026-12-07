@@ -81,12 +81,9 @@ class Settings:
         Falls back to default config file, then to provided default if config
         directory is missing or key doesn't exist.
 
-        Reading never writes. An earlier version called ensure_key_exists() here
-        to materialize the key with its default, which made every first-touch
-        read perform an fsync'd atomic write and cost a second full parse of the
-        file. That call could not change the value returned -- the fallback chain
-        below already resolves it -- so it was pure cost. Use ensure_key_exists()
-        explicitly if a key genuinely needs to be persisted.
+        Reading never writes. The fallback chain already resolves a missing
+        key, so saving its default on first touch would cost an fsync'd write
+        and a second parse without changing the value returned.
         """
         config = Settings._safe_read()
         return Settings._resolve(config, section, key, default)
@@ -187,44 +184,6 @@ class Settings:
         Settings.write_config(config)
 
     @staticmethod
-    def delete(section, key):
-        config = Settings._safe_read()
-        if not config.has_section(section):
-            # Nothing persisted, so nothing to delete. Keep behavior non-fatal.
-            return
-        config.remove_option(section, key)
-        Settings.write_config(config)
-
-    @staticmethod
-    def ensure_key_exists(section, key, default=""):
-        """Materialize a key into the live config, writing it if absent.
-
-        An explicit migration/repair step, deliberately NOT called by read() or
-        write(): both resolve or set the key themselves, so calling this from
-        them only added a parse and (on first touch) an fsync'd write to every
-        operation. Call it directly when a key must be present on disk, e.g.
-        rebuilding a section after the live config was restored from defaults.
-        """
-        config = Settings._safe_read()
-        # First make sure the section is there
-        if not config.has_section(section):
-            config.add_section(section)
-            Settings.write_config(config)
-        # Then check if it has the key
-        if not config.has_option(section, key):
-            # If not then we want to get the value from defaults if we can
-            defconfig = Settings._read_defaults()
-            value = ""
-            if defconfig.has_section(section):
-                if defconfig.has_option(section, key):
-                    value = defconfig[section][key]
-            # If there's no default given then take the default in the parameter
-            if value == "":
-                value = default
-            config.set(section, key, value)
-            Settings.write_config(config)
-
-    @staticmethod
     def get_config():
         return Settings._safe_read()
 
@@ -239,8 +198,8 @@ class Settings:
         time, letting that error propagate crash-loops the whole app on boot
         (blank screen). Instead the corrupt file is replaced from the bundled
         defaults (best effort) and re-read; if defaults are also unavailable an
-        empty config is returned so the app still boots and ensure_key_exists()
-        can rebuild keys from there.
+        empty config is returned so the app still boots on the callers'
+        defaults.
 
         read() silently ignores a missing file, so a first-run absent config is
         not treated as corruption.
@@ -268,7 +227,7 @@ class Settings:
 
         Recovery path for a corrupt live file. If the defaults are missing or
         unreadable, the live file is reset to empty (still parseable) so the next
-        read succeeds and ensure_key_exists() repopulates it. Writes atomically
+        read succeeds and resolves to the caller's default. Writes atomically
         so the recovery itself cannot leave another partial file.
         """
         config_dir = os.path.dirname(Settings.configfile)

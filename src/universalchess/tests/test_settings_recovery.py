@@ -103,26 +103,6 @@ class TestCorruptConfigRecovery:
 
         assert Settings.read("system", "inactivity_timeout", "900") == "900"
 
-    @pytest.mark.parametrize("corruption", CORRUPTIONS)
-    def test_ensure_key_exists_with_corrupt_defaults_writes_the_callers_default(
-        self, cfg_paths, corruption
-    ):
-        """Materializing a key whose defaults are corrupt stores the caller's default.
-
-        Regression manifestation: ensure_key_exists parsed the defaults with no
-        handler at all, so both corruptions raised out of it and the key was
-        never written.
-        """
-        live, defaults = cfg_paths
-        live.write_text("[sound]\nsound = on\n", encoding="utf-8")
-        defaults.write_bytes(corruption)
-
-        Settings.ensure_key_exists("system", "inactivity_timeout", "900")
-
-        reparsed = configparser.ConfigParser()
-        reparsed.read(str(live))
-        assert reparsed["system"]["inactivity_timeout"] == "900"
-
     def test_recovery_with_defaults_that_are_not_text_starts_empty(self, cfg_paths):
         """A corrupt live config whose defaults are not UTF-8 is reset to empty.
 
@@ -141,8 +121,8 @@ class TestCorruptConfigRecovery:
 
     def test_recovery_without_defaults_starts_empty(self, tmp_path, monkeypatch):
         """If the defaults file is also unavailable, a corrupt live config is
-        reset to an empty (parseable) file so the app still boots and keys can
-        be rebuilt by ensure_key_exists.
+        reset to an empty (parseable) file so the app still boots and reads
+        resolve to the callers' defaults.
 
         Regression manifestation: a corrupt live config plus missing defaults
         would otherwise leave read() raising forever with no escape.
@@ -158,8 +138,6 @@ class TestCorruptConfigRecovery:
         # The corrupt bytes are gone: re-reading the file parses cleanly.
         reparsed = configparser.ConfigParser()
         reparsed.read(str(live))  # must not raise
-        # ensure_key_exists can now rebuild a section from the (empty) defaults.
-        Settings.ensure_key_exists("system", "inactivity_timeout", "900")
         assert Settings.read("system", "inactivity_timeout", "900") == "900"
 
 
