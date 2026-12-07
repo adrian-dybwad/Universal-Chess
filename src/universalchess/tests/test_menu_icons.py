@@ -8,7 +8,7 @@ placeholder, and specifically cover the three ids added for the catalog
 (play/update/undo).
 """
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from universalchess.epaper.icon_button import IconButtonWidget
 from universalchess.menus.catalog import load_catalog
@@ -20,7 +20,6 @@ _CANVAS = 48
 def _render(icon_name: str):
     """Render an icon onto a white canvas and return its pixel tuple."""
     img = Image.new("L", (_CANVAS, _CANVAS), 255)
-    draw = ImageDraw.Draw(img)
     btn = IconButtonWidget(
         0,
         0,
@@ -31,7 +30,7 @@ def _render(icon_name: str):
         label="",
         icon_name=icon_name,
     )
-    btn._draw_icon(draw, icon_name, _CANVAS // 2, _CANVAS // 2, _ICON_SIZE, selected=False)
+    btn._draw_icon(img, icon_name, _CANVAS // 2, _CANVAS // 2, _ICON_SIZE, selected=False)
     return tuple(img.getdata())
 
 

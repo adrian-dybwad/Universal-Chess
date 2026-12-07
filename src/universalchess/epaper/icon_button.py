@@ -492,7 +492,6 @@ class IconButtonWidget(Widget):
             # Vertical layout: icon centered on top, text centered below
             self._render_vertical_layout(
                 sprite,
-                draw,
                 content_left,
                 content_top,
                 content_width,
@@ -503,7 +502,6 @@ class IconButtonWidget(Widget):
             # Horizontal layout: icon on left, text on right (default)
             self._render_horizontal_layout(
                 sprite,
-                draw,
                 inside_left,
                 content_top,
                 icon_label_height,
@@ -586,7 +584,6 @@ class IconButtonWidget(Widget):
     def _render_vertical_layout(
         self,
         sprite: Image.Image,
-        draw: ImageDraw.Draw,
         content_left: int,
         content_top: int,
         content_width: int,
@@ -609,7 +606,7 @@ class IconButtonWidget(Widget):
         if not self._has_visible_label():
             icon_x = content_left + content_width // 2
             icon_y = content_top + content_height // 2
-            self._draw_main_icon(draw, icon_x, icon_y, draw_size, self.selected)
+            self._draw_main_icon(sprite, icon_x, icon_y, draw_size, self.selected)
             return
 
         icon_text_gap = 4
@@ -624,7 +621,7 @@ class IconButtonWidget(Widget):
 
         icon_x = content_left + content_width // 2
         icon_y = start_y + draw_size // 2
-        self._draw_main_icon(draw, icon_x, icon_y, draw_size, self.selected)
+        self._draw_main_icon(sprite, icon_x, icon_y, draw_size, self.selected)
 
         text_start_y = start_y + draw_size + icon_text_gap
         text_widget.draw_on(sprite, content_left, text_start_y, text_color=text_color)
@@ -632,7 +629,6 @@ class IconButtonWidget(Widget):
     def _render_horizontal_layout(
         self,
         sprite: Image.Image,
-        draw: ImageDraw.Draw,
         inside_left: int,
         content_top: int,
         content_height: int,
@@ -645,7 +641,6 @@ class IconButtonWidget(Widget):
 
         Args:
             sprite: Sprite image to draw onto
-            draw: ImageDraw object
             inside_left: Left edge inside border
             content_top: Top of content area (with padding)
             content_height: Height of content area
@@ -660,7 +655,7 @@ class IconButtonWidget(Widget):
             content_width = self.width - 2 * (self.margin + self.border_width + self.padding)
             icon_x = content_left + content_width // 2
             icon_y = content_top + content_height // 2
-            self._draw_main_icon(draw, icon_x, icon_y, draw_size, self.selected)
+            self._draw_main_icon(sprite, icon_x, icon_y, draw_size, self.selected)
             return
 
         # Draw icon on the left, centered vertically in content area
@@ -668,7 +663,7 @@ class IconButtonWidget(Widget):
         icon_x = icon_left + draw_size // 2
         # Center icon vertically in content area
         icon_y = content_top + content_height // 2
-        self._draw_main_icon(draw, icon_x, icon_y, draw_size, self.selected)
+        self._draw_main_icon(sprite, icon_x, icon_y, draw_size, self.selected)
 
         # Icon right edge (including icon_margin on right side)
         icon_right = icon_left + draw_size + self.icon_margin
@@ -688,7 +683,7 @@ class IconButtonWidget(Widget):
             )
             trailing_cy = content_top + content_height // 2
             self._draw_icon(
-                draw,
+                sprite,
                 self.trailing_icon_name,
                 trailing_cx,
                 trailing_cy,
@@ -740,7 +735,7 @@ class IconButtonWidget(Widget):
         center_y = footer_top + footer_height // 2
 
         self._draw_icon(
-            draw,
+            sprite,
             self.trailing_icon_name,
             start_x + icon_size // 2,
             center_y,
@@ -780,7 +775,7 @@ class IconButtonWidget(Widget):
 
         return mask
 
-    def _draw_main_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, selected: bool):
+    def _draw_main_icon(self, sprite: Image.Image, x: int, y: int, size: int, selected: bool):
         """Draw the button's main icon: a preview image if set, else a named icon.
 
         A selected button with a selected_icon_image pastes that image as is.
@@ -789,7 +784,7 @@ class IconButtonWidget(Widget):
         one the drawn icon_name is used.
 
         Args:
-            draw: ImageDraw object whose backing image receives the paste
+            sprite: Image the icon is drawn or pasted onto
             x: X center position
             y: Y center position
             size: Icon size in pixels
@@ -802,9 +797,9 @@ class IconButtonWidget(Widget):
             image = Image.eval(self.icon_image, lambda p: 255 - p) if selected else self.icon_image
             mask = self.icon_mask
         else:
-            self._draw_icon(draw, self.icon_name, x, y, size, selected)
+            self._draw_icon(sprite, self.icon_name, x, y, size, selected)
             return
-        _paste_scaled(draw._image, image, mask, (x, y), size)
+        _paste_scaled(sprite, image, mask, (x, y), size)
 
     def _draw_radio_icon(
         self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int, checked: bool
@@ -829,7 +824,7 @@ class IconButtonWidget(Widget):
             draw.ellipse([x - ir, y - ir, x + ir, y + ir], fill=line_color, outline=line_color)
 
     def _draw_icon(
-        self, draw: ImageDraw.Draw, icon_name: str, x: int, y: int, size: int, selected: bool
+        self, sprite: Image.Image, icon_name: str, x: int, y: int, size: int, selected: bool
     ):
         """Draw an icon at the specified position.
 
@@ -837,7 +832,7 @@ class IconButtonWidget(Widget):
         compatibility and file independence.
 
         Args:
-            draw: ImageDraw object
+            sprite: Image the icon is drawn onto
             icon_name: Icon identifier
             x: X position (center of icon)
             y: Y position (center of icon)
@@ -845,6 +840,7 @@ class IconButtonWidget(Widget):
             selected: Whether this icon is in a selected button
 
         """
+        draw = ImageDraw.Draw(sprite)
         half = size // 2
         left = x - half
         top = y - half
@@ -859,7 +855,7 @@ class IconButtonWidget(Widget):
         elif icon_name == "universal":
             self._draw_universal_icon(draw, x, y, size, line_color, selected)
         elif icon_name == "universal_logo":
-            self._draw_universal_logo(draw, x, y, size, line_color, selected)
+            self._draw_universal_logo(sprite, draw, x, y, size, line_color, selected)
         elif icon_name == "settings":
             self._draw_gear_icon(draw, x, y, size, line_color)
         elif icon_name == "resign":
@@ -1219,7 +1215,14 @@ class IconButtonWidget(Widget):
         self._draw_knight_icon(draw, x, y, size, line_color, selected)
 
     def _draw_universal_logo(
-        self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int, selected: bool
+        self,
+        sprite: Image.Image,
+        draw: ImageDraw.Draw,
+        x: int,
+        y: int,
+        size: int,
+        line_color: int,
+        selected: bool,
     ):
         """Draw the Universal/PLAY logo using pre-rendered knight bitmap.
 
@@ -1230,7 +1233,8 @@ class IconButtonWidget(Widget):
         touching the profile.
 
         Args:
-            draw: ImageDraw object
+            sprite: Image the bitmap is pasted onto
+            draw: ImageDraw over ``sprite``, for the fallback knight
             x: Center X position
             y: Center Y position
             size: Icon size (width/height)
@@ -1249,7 +1253,6 @@ class IconButtonWidget(Widget):
         logo, mask = _knight_logos[size]
         paste_x = x - size // 2
         paste_y = y - size // 2
-        target_img = draw._image
 
         if selected:
             # Matte white under the filled silhouette (ink plus enclosed
@@ -1258,9 +1261,9 @@ class IconButtonWidget(Widget):
             halo = (
                 filled_silhouette(mask).convert("L").filter(ImageFilter.MaxFilter(3)).convert("1")
             )
-            target_img.paste(255, (paste_x, paste_y), halo)
+            sprite.paste(255, (paste_x, paste_y), halo)
 
-        target_img.paste(logo, (paste_x, paste_y), mask)
+        sprite.paste(logo, (paste_x, paste_y), mask)
 
     def _draw_gear_icon(self, draw: ImageDraw.Draw, x: int, y: int, size: int, line_color: int):
         """Draw a gear/cog icon.
