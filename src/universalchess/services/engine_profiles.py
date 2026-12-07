@@ -358,7 +358,7 @@ def reconcile_case_duplicate(
     """
     if not isinstance(keep, str) or not keep:
         raise ProfileValidationError("keep name is required")
-    parser = _load(uci_path, defaults_path)
+    parser = load_engine_config(uci_path, defaults_path)
     sections = list(parser.sections())
     if keep not in sections:
         raise ProfileValidationError(f"profile '{keep}' not found")
@@ -591,7 +591,7 @@ def _new_parser() -> configparser.ConfigParser:
     return parser
 
 
-def _load(uci_path: str, defaults_path: str | None) -> configparser.ConfigParser:
+def load_engine_config(uci_path: str, defaults_path: str | None) -> configparser.ConfigParser:
     """Load the engine's config, seeding from ``defaults_path`` when absent.
 
     On a fresh install the writable config file may not exist yet; seeding from
@@ -710,7 +710,7 @@ def uci_options_for_section(uci_path: str, section: str | None) -> dict[str, str
         return {}
     from universalchess.services import engine_defaults
 
-    parser = _load(uci_path, None)
+    parser = load_engine_config(uci_path, None)
     resolved = resolve_section(uci_path, section)
     if resolved is None:
         log.warning(
@@ -1043,7 +1043,7 @@ def write_profile(
     shared = RESOURCE_NAMES | SYZYGY_NAMES
     coerced = {key: value for key, value in coerced.items() if key.casefold() not in shared}
 
-    parser = _load(uci_path, defaults_path)
+    parser = load_engine_config(uci_path, defaults_path)
     sections = list(parser.sections())
     # Prefer exact spelling; sole casefold match remaps "1200 elo" -> "1200 ELO".
     # Ambiguous case twins refuse the write so the operator reconciles first
@@ -1105,7 +1105,7 @@ def delete_profile(
     if blocked is not None:
         raise ProfileValidationError(blocked)
 
-    parser = _load(uci_path, defaults_path)
+    parser = load_engine_config(uci_path, defaults_path)
     sections = list(parser.sections())
     # Prefer exact spelling so deleting [attacker] does not remove [Attacker]
     # when both exist. Sole casefold match still deletes the remapped name.

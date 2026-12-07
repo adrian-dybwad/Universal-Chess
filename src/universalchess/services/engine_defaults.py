@@ -370,7 +370,7 @@ def set_use_shared(uci_path: str, group: str, enabled: bool) -> None:
 
     if group not in {GROUP_RESOURCES, GROUP_SYZYGY}:
         raise ValueError(f"unknown shared group {group!r}")
-    parser = ep._load(uci_path, None)
+    parser = ep.load_engine_config(uci_path, None)
     if "DEFAULT" not in parser:
         parser["DEFAULT"] = {}
     section = dict(parser["DEFAULT"])
@@ -393,7 +393,7 @@ def set_engine_group_values(uci_path: str, group: str, payload: Mapping[str, obj
     from universalchess.services import engine_profiles as ep
 
     names = RESOURCE_NAMES if group == GROUP_RESOURCES else (SYZYGY_NAMES - {"syzygypath"})
-    parser = ep._load(uci_path, None)
+    parser = ep.load_engine_config(uci_path, None)
     if "DEFAULT" not in parser:
         parser["DEFAULT"] = {}
     section = dict(parser["DEFAULT"])

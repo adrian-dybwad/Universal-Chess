@@ -131,7 +131,7 @@ class CoachConfig:
     base_url: str = ""
     enabled: bool = True
 
-    def _agent_config(self) -> AgentConfig:
+    def agent_config(self) -> AgentConfig:
         """The connection config passed to the resolved agent."""
         return AgentConfig(api_key=self.api_key, model=self.model, base_url=self.base_url)
 
@@ -148,7 +148,7 @@ class CoachConfig:
         agent = agents.get_agent(self.provider)
         if agent is None:
             return False
-        return agent.is_configured(self._agent_config())
+        return agent.is_configured(self.agent_config())
 
     def resolved_model(self) -> str:
         """The model id to use, applying the agent default when unset.
@@ -159,7 +159,7 @@ class CoachConfig:
         agent = agents.get_agent(self.provider)
         if agent is None:
             return ""
-        return agent.resolved_model(self._agent_config())
+        return agent.resolved_model(self.agent_config())
 
 
 @dataclass
@@ -457,7 +457,7 @@ def list_models(
         raise CoachError("Agent does not support model listing")
 
     try:
-        url, headers = agent.build_models_request(config._agent_config())
+        url, headers = agent.build_models_request(config.agent_config())
     except AgentError as exc:
         raise CoachError(str(exc)) from exc
 
@@ -529,7 +529,7 @@ def generate_coach_statement(
     user_prompt = build_user_prompt(request)
     try:
         url, headers, body = agent.build_chat_request(
-            config._agent_config(), system_prompt, user_prompt, _MAX_TOKENS
+            config.agent_config(), system_prompt, user_prompt, _MAX_TOKENS
         )
     except AgentError as exc:
         raise CoachError(str(exc)) from exc
