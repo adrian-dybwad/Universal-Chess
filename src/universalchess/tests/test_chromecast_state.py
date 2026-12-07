@@ -164,3 +164,20 @@ def test_redundant_stop_all_does_not_notify():
     state.set_idle()
     state.set_idle("nonexistent")
     assert calls == []
+
+
+def test_an_observer_removing_itself_does_not_hide_the_change_from_the_next():
+    # An observer may unsubscribe when it hears a change, as a widget stopping
+    # itself does. Regression: dispatch iterating the live list shifts the next
+    # observer into the removed slot, so it misses the change and calls stays
+    # empty.
+    state = ChromecastState()
+    calls = []
+
+    def self_removing():
+        state.remove_observer(self_removing)
+
+    state.add_observer(self_removing)
+    state.add_observer(lambda: calls.append(1))
+    state.set_connecting("A")
+    assert calls == [1]

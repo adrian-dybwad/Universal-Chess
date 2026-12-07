@@ -99,6 +99,7 @@ from universalchess.services.github_tag_cache import (
 )
 from universalchess.services.profile_labels import ProfileLabel
 from universalchess.utils.holders import Lazy
+from universalchess.utils.observers import notify_observers
 from universalchess.utils.safe_path import safe_under_base
 
 # Engine installation directory
@@ -3892,13 +3893,14 @@ class EngineManager:
             )
 
     def _notify_progress(self, engine_name: str, status: str, message: str) -> None:
-        """Notify all listeners of progress."""
-        for callback in self._progress_callbacks:
-            try:
-                callback(engine_name, status, message)
-            except Exception:
-                # Callback boundary: the other listeners still hear the event.
-                log.exception("[EngineManager] Progress callback error")
+        """Notify all listeners of progress; see :func:`notify_observers` for failure handling."""
+        notify_observers(
+            self._progress_callbacks,
+            engine_name,
+            status,
+            message,
+            context="EngineManager progress",
+        )
 
     def notify_install_activity(self, engine_name: str, status: str, message: str) -> None:
         """Report install activity observed elsewhere to this process's listeners.

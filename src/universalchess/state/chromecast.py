@@ -12,13 +12,10 @@ while ``snapshot()`` exposes the full per-device list for callers that can show
 more than one (the web UI and the board's Chromecast menu).
 """
 
-import logging
 from collections.abc import Callable
 
 from universalchess.utils.holders import Lazy
-
-log = logging.getLogger(__name__)
-
+from universalchess.utils.observers import notify_observers
 
 # Streaming states
 STATE_IDLE = 0
@@ -150,17 +147,8 @@ class ChromecastState:
             self._observers.remove(callback)
 
     def _notify(self) -> None:
-        """Notify all observers.
-
-        A failing observer is logged and skipped so one bad observer cannot
-        break notification of the others (previously the error was swallowed
-        silently, hiding observer bugs).
-        """
-        for callback in self._observers:
-            try:
-                callback()
-            except Exception:
-                log.exception("Chromecast observer callback failed")
+        """Notify all observers; see :func:`notify_observers` for failure handling."""
+        notify_observers(self._observers, context="ChromecastState")
 
     # -------------------------------------------------------------------------
     # State mutations (called by the chromecast service, per device)

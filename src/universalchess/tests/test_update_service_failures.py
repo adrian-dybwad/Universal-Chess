@@ -113,6 +113,29 @@ def test_a_listener_defect_is_logged_with_its_traceback_and_others_still_hear(
     assert _records_with_traceback(caplog, RuntimeError) == [error] * len(heard)
 
 
+def test_a_listener_removing_itself_does_not_hide_the_event_from_the_next(service, curl):
+    """A listener that unsubscribes on an event leaves the others hearing it.
+
+    Why: the e-paper update status removes its listener when it stops, which
+    can happen in response to an event. How a regression manifests: dispatch
+    iterating the live list shifts the next listener into the removed slot, so
+    it misses CHECKING and heard starts at ERROR.
+    """
+    heard = []
+
+    def self_removing(_event, _message):
+        service.remove_listener(self_removing)
+
+    service.add_listener(self_removing)
+    service.add_listener(lambda event, _message: heard.append(event))
+    curl["stdout"] = "[]"
+
+    with pytest.raises(UpdateCheckError):
+        service.check_for_updates()
+
+    assert heard == [UpdateEvent.CHECKING, UpdateEvent.ERROR]
+
+
 @pytest.mark.parametrize(
     ("stdout", "error"),
     [

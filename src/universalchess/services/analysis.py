@@ -31,6 +31,7 @@ from universalchess.state import get_chess_game
 from universalchess.state.analysis import AnalysisState, get_analysis
 from universalchess.state.chess_game import ChessGameState
 from universalchess.utils.holders import Lazy
+from universalchess.utils.observers import notify_observers
 
 if TYPE_CHECKING:
     from universalchess.services.engine_registry import EngineHandle
@@ -631,11 +632,9 @@ class AnalysisService:
             while len(self._position_results) > self.MAX_POSITION_RESULTS:
                 self._position_results.popitem(last=False)
 
-        for callback in list(self._position_listeners):
-            try:
-                callback(result)
-            except Exception:
-                log.exception("[AnalysisService] Position result listener failed")
+        notify_observers(
+            self._position_listeners, result, context="AnalysisService position result"
+        )
 
     def _update_state_from_analysis(
         self,

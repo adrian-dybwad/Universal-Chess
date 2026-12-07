@@ -38,6 +38,7 @@ except ImportError:
 
 from universalchess.services.event_log import log_event
 from universalchess.utils.holders import Lazy
+from universalchess.utils.observers import notify_observers
 from universalchess.utils.timeutils import utcnow_iso
 
 # Configuration
@@ -387,13 +388,8 @@ class UpdateService:
             self._listeners.remove(callback)
 
     def _notify(self, event: UpdateEvent, message: str) -> None:
-        """Notify all listeners."""
-        for listener in self._listeners:
-            try:
-                listener(event, message)
-            except Exception:
-                # Callback boundary: the other listeners still hear the event.
-                log.exception("[UpdateService] Listener failed on %s", event.value)
+        """Notify all listeners; see :func:`notify_observers` for failure handling."""
+        notify_observers(self._listeners, event, message, context=f"UpdateService {event.value}")
 
     # =========================================================================
     # Version Information

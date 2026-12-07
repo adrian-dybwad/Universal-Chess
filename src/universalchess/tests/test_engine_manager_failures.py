@@ -189,6 +189,26 @@ def test_a_defect_in_a_progress_listener_is_logged_and_the_others_still_hear(man
     assert heard == [(BUNDLED_ENGINE, "installing", "Starting installation...")]
 
 
+def test_a_progress_listener_removing_itself_does_not_hide_the_event_from_the_next(manager):
+    """A listener that unsubscribes on an event leaves the others hearing it.
+
+    Why: the status-bar install indicator removes its listener when it stops.
+    How the regression manifests: dispatch iterating the live list shifts the
+    next listener into the removed slot, so heard stays empty.
+    """
+    heard = []
+
+    def self_removing(*_event):
+        manager.remove_progress_listener(self_removing)
+
+    manager.add_progress_listener(self_removing)
+    manager.add_progress_listener(lambda *event: heard.append(event))
+
+    manager.notify_install_activity(BUNDLED_ENGINE, "installing", "Starting installation...")
+
+    assert heard == [(BUNDLED_ENGINE, "installing", "Starting installation...")]
+
+
 def test_an_uninstall_that_cannot_remove_the_binary_reports_failure(
     manager, record_store, monkeypatch, caplog, tmp_path
 ):

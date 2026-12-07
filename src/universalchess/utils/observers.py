@@ -5,8 +5,10 @@ a single failing observer cannot prevent the others from running, but failures
 are logged (with traceback) rather than silently swallowed - silent swallowing
 hides real bugs in observing widgets/services.
 
-Shared by the state layer (chess_game, chess_clock) so the dispatch behaviour is
-consistent everywhere.
+Shared by the state layer and the services' listener lists so the dispatch
+behaviour is consistent everywhere. A dispatcher that must also drop a failing
+callback (epaper/wifi_info) keeps its own loop, since this helper reports nothing
+back.
 """
 
 from collections.abc import Callable, Iterable
