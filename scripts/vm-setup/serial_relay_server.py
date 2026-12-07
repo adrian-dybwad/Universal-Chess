@@ -10,6 +10,7 @@ import socket
 import sys
 import threading
 import time
+from types import FrameType
 
 import serial
 
@@ -52,135 +53,139 @@ def _primary_lan_ip() -> str:
 BIND_ADDRESS = os.environ.get("RELAY_BIND_ADDRESS") or _primary_lan_ip()
 BAUDRATE = 1000000
 
-running = True
-client_socket = None
-serial_conn = None
 
+class RelayServer:
+    """One run of the relay: the running flag, the VM client's socket, and the serial port.
 
-def signal_handler(sig, frame):
-    """Handle shutdown signals"""
-    global running
-    print("\nShutting down serial relay server...")
-    running = False
-    if client_socket:
-        with contextlib.suppress(OSError):
-            client_socket.close()
-    if serial_conn:
-        with contextlib.suppress(OSError):
-            serial_conn.close()
-    sys.exit(0)
+    The signal handler, the relay threads and the main loop all read this
+    state, so it lives on one object that ``main`` creates.
+    """
 
+    def __init__(self) -> None:
+        """Start running, with no client connected and the serial port not yet open."""
+        self.running = True
+        self.client_socket = None
+        self.serial_conn = None
 
-def relay_serial_to_client(ser, sock):
-    """Relay data from hardware serial to VM client"""
-    global running
-    while running:
+    def handle_signal(self, _sig: int, _frame: FrameType | None) -> None:
+        """Close the connections and exit.
+
+        Exits from the handler because the main thread may be blocked in
+        ``accept``, where ``running`` is never checked.
+        """
+        print("\nShutting down serial relay server...")
+        self.running = False
+        if self.client_socket:
+            with contextlib.suppress(OSError):
+                self.client_socket.close()
+        if self.serial_conn:
+            with contextlib.suppress(OSError):
+                self.serial_conn.close()
+        sys.exit(0)
+
+    def relay_serial_to_client(self) -> None:
+        """Relay data from hardware serial to VM client"""
+        while self.running:
+            try:
+                data = self.serial_conn.read(1000)
+                if data and self.client_socket:
+                    try:
+                        self.client_socket.sendall(data)
+                    except Exception as e:
+                        print(f"Error sending to client: {e}")
+                        break
+                time.sleep(0.001)
+            except Exception as e:
+                if self.running:
+                    print(f"Error reading from serial: {e}")
+                break
+
+    def relay_client_to_serial(self) -> None:
+        """Relay data from VM client to hardware serial"""
+        while self.running:
+            try:
+                if self.client_socket:
+                    data = self.client_socket.recv(1000)
+                    if data:
+                        self.serial_conn.write(data)
+                        self.serial_conn.flush()
+                time.sleep(0.001)
+            except Exception as e:
+                if self.running:
+                    print(f"Error receiving from client: {e}")
+                break
+
+    def run(self) -> int:
+        """Accept one VM client and relay until it leaves or a signal arrives."""
+        # Open hardware serial port
         try:
-            data = ser.read(1000)
-            if data and sock:
-                try:
-                    sock.sendall(data)
-                except Exception as e:
-                    print(f"Error sending to client: {e}")
-                    break
-            time.sleep(0.001)
+            self.serial_conn = serial.Serial(REAL_SERIAL_PORT, baudrate=BAUDRATE, timeout=0.2)
+            print(f"Opened {REAL_SERIAL_PORT} at {BAUDRATE} baud")
         except Exception as e:
-            if running:
-                print(f"Error reading from serial: {e}")
-            break
+            print(f"Failed to open serial port: {e}")
+            return 1
 
+        # Create TCP server socket
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 
-def relay_client_to_serial(sock, ser):
-    """Relay data from VM client to hardware serial"""
-    global running
-    while running:
         try:
-            if sock:
-                data = sock.recv(1000)
-                if data:
-                    ser.write(data)
-                    ser.flush()
-            time.sleep(0.001)
+            server_socket.bind((BIND_ADDRESS, RELAY_PORT))
+            server_socket.listen(1)
+            print(f"Serial relay server listening on port {RELAY_PORT}")
+            print("Waiting for VM client to connect...")
         except Exception as e:
-            if running:
-                print(f"Error receiving from client: {e}")
-            break
+            print(f"Failed to bind server socket: {e}")
+            self.serial_conn.close()
+            return 1
 
+        # Accept client connection
+        try:
+            self.client_socket, client_addr = server_socket.accept()
+            print(f"VM client connected from {client_addr}")
+        except Exception as e:
+            print(f"Failed to accept client: {e}")
+            self.serial_conn.close()
+            server_socket.close()
+            return 1
 
-def main():
-    global running, client_socket, serial_conn
+        # Start relay threads
+        threading.Thread(target=self.relay_serial_to_client, daemon=True).start()
+        threading.Thread(target=self.relay_client_to_serial, daemon=True).start()
 
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
+        print("Serial relay active. Press Ctrl+C to stop.")
 
-    # Open hardware serial port
-    try:
-        serial_conn = serial.Serial(REAL_SERIAL_PORT, baudrate=BAUDRATE, timeout=0.2)
-        print(f"Opened {REAL_SERIAL_PORT} at {BAUDRATE} baud")
-    except Exception as e:
-        print(f"Failed to open serial port: {e}")
-        return 1
+        # Keep running until interrupted
+        try:
+            while self.running:
+                time.sleep(0.1)
+                # Check if client is still connected
+                if self.client_socket:
+                    try:
+                        self.client_socket.send(b"")  # Test connection
+                    except OSError:
+                        print("Client disconnected")
+                        break
+        except KeyboardInterrupt:
+            print("Interrupted; shutting down.")
 
-    # Create TCP server socket
-    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-
-    try:
-        server_socket.bind((BIND_ADDRESS, RELAY_PORT))
-        server_socket.listen(1)
-        print(f"Serial relay server listening on port {RELAY_PORT}")
-        print("Waiting for VM client to connect...")
-    except Exception as e:
-        print(f"Failed to bind server socket: {e}")
-        serial_conn.close()
-        return 1
-
-    # Accept client connection
-    try:
-        client_socket, client_addr = server_socket.accept()
-        print(f"VM client connected from {client_addr}")
-    except Exception as e:
-        print(f"Failed to accept client: {e}")
-        serial_conn.close()
+        # Cleanup
+        self.running = False
+        if self.client_socket:
+            self.client_socket.close()
+        if self.serial_conn:
+            self.serial_conn.close()
         server_socket.close()
-        return 1
 
-    # Start relay threads
-    thread1 = threading.Thread(
-        target=relay_serial_to_client, args=(serial_conn, client_socket), daemon=True
-    )
-    thread2 = threading.Thread(
-        target=relay_client_to_serial, args=(client_socket, serial_conn), daemon=True
-    )
-    thread1.start()
-    thread2.start()
+        print("Serial relay server stopped.")
+        return 0
 
-    print("Serial relay active. Press Ctrl+C to stop.")
 
-    # Keep running until interrupted
-    try:
-        while running:
-            time.sleep(0.1)
-            # Check if client is still connected
-            if client_socket:
-                try:
-                    client_socket.send(b"")  # Test connection
-                except OSError:
-                    print("Client disconnected")
-                    break
-    except KeyboardInterrupt:
-        print("Interrupted; shutting down.")
-
-    # Cleanup
-    running = False
-    if client_socket:
-        client_socket.close()
-    if serial_conn:
-        serial_conn.close()
-    server_socket.close()
-
-    print("Serial relay server stopped.")
-    return 0
+def main() -> int:
+    relay = RelayServer()
+    signal.signal(signal.SIGINT, relay.handle_signal)
+    signal.signal(signal.SIGTERM, relay.handle_signal)
+    return relay.run()
 
 
 if __name__ == "__main__":

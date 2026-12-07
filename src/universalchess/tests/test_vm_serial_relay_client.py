@@ -135,11 +135,11 @@ def test_signal_handler_stops_the_loop_instead_of_exiting(client):
 
     How a regression manifests: SystemExit is raised, or ``running`` stays True.
     """
-    client.running = True
+    relay = client.RelayClient()
 
-    client.signal_handler(signal.SIGINT, None)
+    relay.handle_signal(signal.SIGINT, None)
 
-    assert client.running is False
+    assert relay.running is False
 
 
 class _FakeSocat:
@@ -174,14 +174,16 @@ def test_shutdown_stops_its_own_socat_and_restores_serial0(client):
     back.
     """
     socat = _FakeSocat()
-    client.socat_process = socat
-    client.serial0_touched = True
+    relay = client.RelayClient()
+    relay.socat_process = socat
+    relay.serial0_touched = True
     client.present_paths.add(BACKUP)
     run = _FakeRun()
 
-    client.shutdown(VIRTUAL_PORT, run=run)
+    relay.shutdown(VIRTUAL_PORT, run=run)
 
     assert socat.calls == ["terminate", "wait"]
+    assert relay.socat_process is None
     assert run.commands == [["sudo", "mv", "-f", BACKUP, SERIAL0]]
 
 
@@ -213,7 +215,8 @@ def test_setup_stops_socat_when_the_port_never_appears(client, monkeypatch):
     monkeypatch.setattr(client.subprocess, "run", _FakeRun())
     monkeypatch.setattr(client.time, "sleep", lambda _seconds: None)
     monkeypatch.setattr(client.os.path, "exists", lambda _path: False)
+    relay = client.RelayClient()
 
-    assert client.setup_virtual_serial() is None
+    assert relay.setup_virtual_serial() is None
     assert socat.calls == ["terminate", "wait"]
-    assert client.socat_process is None
+    assert relay.socat_process is None

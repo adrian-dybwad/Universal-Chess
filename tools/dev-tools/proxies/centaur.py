@@ -53,16 +53,12 @@ import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from types import FrameType
 
 import serial
 
 DEV = "/dev/ttyS0"
 REAL = f"{DEV}.real"
-keep_running = True
-master_fd = None
-slave_fd = None
-real_ser = None
-real_permissions = None
 
 
 def run_command(cmd, ignore_errors=False, capture_output=False):
@@ -110,49 +106,6 @@ def log_message(direction, data, timestamp=None):
     print(log_line)
 
 
-def relay_pty_to_real(master_fd, real_ser):
-    """Relay data from PTY master to real device (client -> hardware)."""
-    global keep_running
-    while keep_running:
-        try:
-            # Read from PTY master file descriptor
-            data = os.read(master_fd, 4096)
-            if data:
-                log_message("CLIENT->REAL", data)
-                real_ser.write(data)
-                real_ser.flush()
-            time.sleep(0.001)  # Small delay to prevent CPU spinning
-        except BlockingIOError:
-            # No data available, continue
-            time.sleep(0.001)
-            continue
-        except OSError as e:
-            # EOF or connection closed
-            if keep_running and e.errno != 5:  # Ignore "Input/output error" on close
-                print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
-            break
-        except Exception as e:
-            if keep_running:
-                print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
-            break
-
-
-def relay_real_to_pty(master_fd, real_ser):
-    """Relay data from real device to PTY master (hardware -> client)."""
-    global keep_running
-    while keep_running:
-        try:
-            data = real_ser.read(1000)
-            if data:
-                log_message("REAL->CLIENT", data)
-                os.write(master_fd, data)
-            time.sleep(0.001)
-        except Exception as e:
-            if keep_running:
-                print(f"Error in REAL->CLIENT relay: {e}", file=sys.stderr)
-            break
-
-
 @dataclass(frozen=True)
 class DevicePermissions:
     """Owner, group and permission bits of a device node."""
@@ -182,124 +135,169 @@ def return_device(path, original):
     run_command(["sudo", "chmod", f"{original.mode:o}", path], ignore_errors=True)
 
 
-def cleanup():
-    """Cleanup function to restore device on exit."""
-    global keep_running, real_ser, master_fd, slave_fd
-    keep_running = False
+class SerialProxy:
+    """One run of the proxy: the PTY pair, the real UART, and the permissions it had.
 
-    # Close serial connection
-    if real_ser is not None:
-        with contextlib.suppress(Exception):
-            real_ser.close()
+    The signal handler, the relay threads and ``cleanup`` all read this state,
+    so it lives on one object that ``main`` creates.
+    """
 
-    # Close file descriptors
-    if master_fd is not None:
-        with contextlib.suppress(Exception):
-            os.close(master_fd)
+    def __init__(self) -> None:
+        """Start running, with no PTY, no open device and no permissions recorded."""
+        self.keep_running = True
+        self.master_fd = None
+        self.slave_fd = None
+        self.real_ser = None
+        self.real_permissions = None
 
-    if slave_fd is not None:
-        with contextlib.suppress(Exception):
-            os.close(slave_fd)
+    def relay_pty_to_real(self) -> None:
+        """Relay data from PTY master to real device (client -> hardware)."""
+        while self.keep_running:
+            try:
+                # Read from PTY master file descriptor
+                data = os.read(self.master_fd, 4096)
+                if data:
+                    log_message("CLIENT->REAL", data)
+                    self.real_ser.write(data)
+                    self.real_ser.flush()
+                time.sleep(0.001)  # Small delay to prevent CPU spinning
+            except BlockingIOError:
+                # No data available, continue
+                time.sleep(0.001)
+                continue
+            except OSError as e:
+                # EOF or connection closed
+                if self.keep_running and e.errno != 5:  # Ignore "Input/output error" on close
+                    print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
+                break
+            except Exception as e:
+                if self.keep_running:
+                    print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
+                break
 
-    # Remove symlink if it exists
-    if os.path.islink(DEV):
-        run_command(["sudo", "rm", "-f", DEV], ignore_errors=True)
+    def relay_real_to_pty(self) -> None:
+        """Relay data from real device to PTY master (hardware -> client)."""
+        while self.keep_running:
+            try:
+                data = self.real_ser.read(1000)
+                if data:
+                    log_message("REAL->CLIENT", data)
+                    os.write(self.master_fd, data)
+                time.sleep(0.001)
+            except Exception as e:
+                if self.keep_running:
+                    print(f"Error in REAL->CLIENT relay: {e}", file=sys.stderr)
+                break
 
-    # Restore real device if it exists
-    if os.path.exists(REAL):
-        run_command(["sudo", "mv", REAL, DEV], ignore_errors=True)
-    if real_permissions is not None:
-        return_device(DEV, real_permissions)
+    def cleanup(self) -> None:
+        """Stop the relay, close everything, and put ``/dev/ttyS0`` back as it was."""
+        self.keep_running = False
 
+        # Close serial connection
+        if self.real_ser is not None:
+            with contextlib.suppress(Exception):
+                self.real_ser.close()
 
-def signal_handler(signum, frame):
-    """Handle shutdown signals."""
-    print("\nShutting down...", file=sys.stderr)
-    cleanup()
-    sys.exit(0)
+        # Close file descriptors
+        if self.master_fd is not None:
+            with contextlib.suppress(Exception):
+                os.close(self.master_fd)
 
+        if self.slave_fd is not None:
+            with contextlib.suppress(Exception):
+                os.close(self.slave_fd)
 
-def main():
-    """Main function."""
-    global keep_running, real_permissions
+        # Remove symlink if it exists
+        if os.path.islink(DEV):
+            run_command(["sudo", "rm", "-f", DEV], ignore_errors=True)
 
-    # Set up signal handlers
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
+        # Restore real device if it exists
+        if os.path.exists(REAL):
+            run_command(["sudo", "mv", REAL, DEV], ignore_errors=True)
+        if self.real_permissions is not None:
+            return_device(DEV, self.real_permissions)
 
-    # Stop getty (ignore errors if already stopped)
-    dev_basename = os.path.basename(DEV)
-    service_name = f"serial-getty@{dev_basename}.service"
-    run_command(["sudo", "systemctl", "stop", service_name], ignore_errors=True)
+    def handle_signal(self, _signum: int, _frame: FrameType | None) -> None:
+        """Handle shutdown signals."""
+        print("\nShutting down...", file=sys.stderr)
+        self.cleanup()
+        sys.exit(0)
 
-    # Kill any processes using the device
-    run_command(["sudo", "fuser", "-k", DEV], ignore_errors=True)
-    run_command(["sudo", "fuser", "-k", REAL], ignore_errors=True)
-    time.sleep(0.5)
+    def run(self) -> None:
+        """Take the UART, relay through the PTY until stopped, then clean up."""
+        # Stop getty (ignore errors if already stopped)
+        dev_basename = os.path.basename(DEV)
+        service_name = f"serial-getty@{dev_basename}.service"
+        run_command(["sudo", "systemctl", "stop", service_name], ignore_errors=True)
 
-    # If the "real" device doesn't exist yet, move the real one aside
-    if not os.path.exists(REAL):
-        result = run_command(["sudo", "mv", DEV, REAL], ignore_errors=False)
-        if result is None or result.returncode != 0:
-            print(f"Error moving {DEV} to {REAL}", file=sys.stderr)
-            sys.exit(1)
+        # Kill any processes using the device
+        run_command(["sudo", "fuser", "-k", DEV], ignore_errors=True)
+        run_command(["sudo", "fuser", "-k", REAL], ignore_errors=True)
+        time.sleep(0.5)
 
-    real_permissions = take_device(REAL)
+        # If the "real" device doesn't exist yet, move the real one aside
+        if not os.path.exists(REAL):
+            result = run_command(["sudo", "mv", DEV, REAL], ignore_errors=False)
+            if result is None or result.returncode != 0:
+                print(f"Error moving {DEV} to {REAL}", file=sys.stderr)
+                sys.exit(1)
 
-    # Set baud rate explicitly to 1000000 (device requirement)
-    run_command(["sudo", "stty", "-F", REAL, "1000000"], ignore_errors=True)
+        self.real_permissions = take_device(REAL)
 
-    global master_fd, slave_fd, real_ser
+        # Set baud rate explicitly to 1000000 (device requirement)
+        run_command(["sudo", "stty", "-F", REAL, "1000000"], ignore_errors=True)
 
-    try:
-        # Create PTY pair
-        master_fd, slave_fd = pty.openpty()
-        slave_name = os.ttyname(slave_fd)
-        print(f"Created PTY: master_fd={master_fd}, slave={slave_name}")
-
-        # Set master to non-blocking mode
-        flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
-        fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
-
-        # Create symlink from /dev/ttyS0 to slave PTY
-        run_command(["sudo", "ln", "-sf", slave_name, DEV], ignore_errors=False)
-        print(f"Symlinked {DEV} -> {slave_name}")
-
-        # Open real device
-        real_ser = serial.Serial(REAL, baudrate=1000000, timeout=0.2)
-        print(f"Opened real device: {REAL}")
-
-        # Start relay threads
-        print("\nStarting relay threads...")
-        thread1 = threading.Thread(
-            target=relay_pty_to_real, args=(master_fd, real_ser), daemon=True
-        )
-        thread2 = threading.Thread(
-            target=relay_real_to_pty, args=(master_fd, real_ser), daemon=True
-        )
-        thread1.start()
-        thread2.start()
-
-        print(f"Proxy running. Forwarding between PTY slave (clients open {DEV}) and {REAL}")
-        print("Logs will appear here with timestamps. Ctrl-C to stop and restore device node.")
-        print("=" * 60)
-
-        # Keep main thread alive
         try:
-            while keep_running:
-                time.sleep(0.1)
-        except KeyboardInterrupt:
-            print("\nInterrupted by user")
+            # Create PTY pair
+            self.master_fd, self.slave_fd = pty.openpty()
+            slave_name = os.ttyname(self.slave_fd)
+            print(f"Created PTY: master_fd={self.master_fd}, slave={slave_name}")
 
-    except KeyboardInterrupt:  # noqa: S110  # Ctrl-C is how the proxy is stopped
-        pass
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        import traceback
+            # Set master to non-blocking mode
+            flags = fcntl.fcntl(self.master_fd, fcntl.F_GETFL)
+            fcntl.fcntl(self.master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
 
-        traceback.print_exc()
-    finally:
-        cleanup()
+            # Create symlink from /dev/ttyS0 to slave PTY
+            run_command(["sudo", "ln", "-sf", slave_name, DEV], ignore_errors=False)
+            print(f"Symlinked {DEV} -> {slave_name}")
+
+            # Open real device
+            self.real_ser = serial.Serial(REAL, baudrate=1000000, timeout=0.2)
+            print(f"Opened real device: {REAL}")
+
+            # Start relay threads
+            print("\nStarting relay threads...")
+            threading.Thread(target=self.relay_pty_to_real, daemon=True).start()
+            threading.Thread(target=self.relay_real_to_pty, daemon=True).start()
+
+            print(f"Proxy running. Forwarding between PTY slave (clients open {DEV}) and {REAL}")
+            print("Logs will appear here with timestamps. Ctrl-C to stop and restore device node.")
+            print("=" * 60)
+
+            # Keep main thread alive
+            try:
+                while self.keep_running:
+                    time.sleep(0.1)
+            except KeyboardInterrupt:
+                print("\nInterrupted by user")
+
+        except KeyboardInterrupt:  # noqa: S110  # Ctrl-C is how the proxy is stopped
+            pass
+        except Exception as e:
+            print(f"Error: {e}", file=sys.stderr)
+            import traceback
+
+            traceback.print_exc()
+        finally:
+            self.cleanup()
+
+
+def main() -> None:
+    """Main function."""
+    serial_proxy = SerialProxy()
+    signal.signal(signal.SIGINT, serial_proxy.handle_signal)
+    signal.signal(signal.SIGTERM, serial_proxy.handle_signal)
+    serial_proxy.run()
 
 
 if __name__ == "__main__":

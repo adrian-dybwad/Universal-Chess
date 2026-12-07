@@ -91,3 +91,32 @@ def test_return_device_restores_the_original_owner_and_mode(proxy):
         ["sudo", "chown", f"{ORIGINAL_UID}:{ORIGINAL_GID}", "/dev/ttyS0"],
         ["sudo", "chmod", "620", "/dev/ttyS0"],
     ]
+
+
+def test_cleanup_puts_the_device_node_back_with_its_original_permissions(proxy, monkeypatch):
+    """Cleanup stops the relay, removes the PTY link, and returns the real UART.
+
+    Why this test exists: cleanup is the only step that undoes the proxy's
+    changes to ``/dev/ttyS0``; the Centaur software cannot open the UART until
+    it has run.
+
+    How a regression manifests: the link is left in place, ``ttyS0.real`` is
+    not moved back, the owner and mode are not restored, or ``keep_running``
+    stays True so the relay threads keep reading the closed device.
+    """
+    serial_proxy = proxy.SerialProxy()
+    serial_proxy.real_permissions = proxy.DevicePermissions(
+        ORIGINAL_UID, ORIGINAL_GID, ORIGINAL_MODE
+    )
+    monkeypatch.setattr(proxy.os.path, "islink", lambda path: path == proxy.DEV)
+    monkeypatch.setattr(proxy.os.path, "exists", lambda path: path == proxy.REAL)
+
+    serial_proxy.cleanup()
+
+    assert serial_proxy.keep_running is False
+    assert proxy.recorded_commands == [
+        ["sudo", "rm", "-f", proxy.DEV],
+        ["sudo", "mv", proxy.REAL, proxy.DEV],
+        ["sudo", "chown", f"{ORIGINAL_UID}:{ORIGINAL_GID}", proxy.DEV],
+        ["sudo", "chmod", "620", proxy.DEV],
+    ]
