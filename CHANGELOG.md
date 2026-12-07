@@ -2027,6 +2027,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
   exists under either package name, so it exited at startup. The `centaur` and
   `centaur_min` probes cover raw serial probing.
+- **The VM e-paper proxy scripts**: `scripts/vm-setup/epaper_proxy_server.py`
+  imported its display service from `DGTCentaurMods.display`, so the import
+  always failed and the server only printed the size of each image it received.
+  `epaper_proxy_client.py` registered its driver in its own process's
+  `sys.modules`, where no other program could load it, and
+  `epaper_proxy_wrapper.py` set `EPAPER_DRIVER`, `EPAPER_PROXY_HOST` and
+  `EPAPER_PROXY_PORT`, which nothing reads; the README also ran the wrapper
+  with a `--centaur-path` flag it did not accept. The VM setup now relays the
+  serial port only, and `start_pi_servers.sh` and `start_vm_relays.sh` start
+  just the serial relay.
 - **The `epaper/reset_display.py` script**: it always drove the UC8151D panel,
   whatever glass the board has, through a `sys.path` import of `epaper` as a
   top-level package, and it reported a failed init, or any exception, by

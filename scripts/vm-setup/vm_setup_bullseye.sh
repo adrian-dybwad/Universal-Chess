@@ -37,9 +37,8 @@ mkdir -p ~/centaur
 echo "Setup complete!"
 echo
 echo "Next steps:"
-echo "1. Copy serial_relay_client.py and epaper_proxy_client.py to ~/DGTCentaurMods/build/vm-setup/"
+echo "1. Copy serial_relay_client.py to ~/DGTCentaurMods/build/vm-setup/"
 echo "2. Copy centaur software to ~/centaur/"
 echo "3. Run serial relay client: python3 ~/DGTCentaurMods/build/vm-setup/serial_relay_client.py --server-ip <PI_IP>"
-echo "4. Run epaper proxy client: python3 ~/DGTCentaurMods/build/vm-setup/epaper_proxy_client.py --server-ip <PI_IP>"
-echo "5. Run centaur: cd ~/centaur && sudo ./centaur"
+echo "4. Run centaur: cd ~/centaur && sudo ./centaur"
 
