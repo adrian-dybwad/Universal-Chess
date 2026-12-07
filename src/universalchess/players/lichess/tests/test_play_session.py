@@ -376,15 +376,12 @@ def test_dismiss_started_splash_shows_game_widgets_once():
 class _FakeTimer:
     """Records what the session scheduled, and whether it was cancelled."""
 
-    created = []
-
     def __init__(self, seconds, callback):
         self.seconds = seconds
         self.callback = callback
         self.cancelled = False
         self.daemon = False
         self.started = False
-        _FakeTimer.created.append(self)
 
     def start(self):
         self.started = True
@@ -393,10 +390,22 @@ class _FakeTimer:
         self.cancelled = True
 
 
+def _install_fake_timers(monkeypatch):
+    """Replace the session's Timer; return the list of timers it creates."""
+    created = []
+
+    def make_timer(seconds, callback):
+        timer = _FakeTimer(seconds, callback)
+        created.append(timer)
+        return timer
+
+    monkeypatch.setattr("universalchess.players.lichess.session.threading.Timer", make_timer)
+    return created
+
+
 def _connected_session(monkeypatch):
     """A session that has connected, so its started-splash timer is pending."""
-    _FakeTimer.created = []
-    monkeypatch.setattr("universalchess.players.lichess.session.threading.Timer", _FakeTimer)
+    created = _install_fake_timers(monkeypatch)
     remote = LichessPlayer()
     remote._player_is_white = True
     human = HumanPlayer()
@@ -415,8 +424,8 @@ def _connected_session(monkeypatch):
         show_started_splash=lambda *_: None,
     )
     session._on_connected()
-    assert len(_FakeTimer.created) == 1, "connect must schedule the splash timer"
-    return session, display, panel, _FakeTimer.created[0]
+    assert len(created) == 1, "connect must schedule the splash timer"
+    return session, display, panel, created[0]
 
 
 def test_close_cancels_the_pending_started_splash_timer(monkeypatch):
@@ -463,14 +472,13 @@ def test_close_is_safe_before_a_game_ever_connects(monkeypatch):
     there is nothing to cancel. A regression manifests as an exception escaping
     cleanup, which would abandon the rest of the game teardown.
     """
-    _FakeTimer.created = []
-    monkeypatch.setattr("universalchess.players.lichess.session.threading.Timer", _FakeTimer)
+    created = _install_fake_timers(monkeypatch)
     session = LichessPlaySession.from_players(HumanPlayer(), LichessPlayer())
 
     session.close()
     session.close()
 
-    assert _FakeTimer.created == []
+    assert created == []
 
 
 def _offer():

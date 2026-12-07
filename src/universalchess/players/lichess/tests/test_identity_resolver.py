@@ -134,22 +134,23 @@ def test_cloudflare_challenge_is_detected_from_cf_mitigated_header_only():
     Cloudflare without the header is treated as a challenge.
     """
 
-    class _HeaderOnly:
-        headers = {"cf-mitigated": "challenge", "content-type": "application/json"}
-        text = ""
-
-    class _BodyOnly:
-        headers = {"content-type": "text/html; charset=UTF-8", "server": "cloudflare"}
-        text = (
+    header_only = types.SimpleNamespace(
+        headers={"cf-mitigated": "challenge", "content-type": "application/json"},
+        text="",
+    )
+    body_only = types.SimpleNamespace(
+        headers={"content-type": "text/html; charset=UTF-8", "server": "cloudflare"},
+        text=(
             "<!DOCTYPE html><title>Just a moment...</title>"
             '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'
-        )
+        ),
+    )
 
     class _WithHeader(Exception):
-        response = _HeaderOnly()
+        response = header_only
 
     class _WithoutHeader(Exception):
-        response = _BodyOnly()
+        response = body_only
 
     assert is_cloudflare_challenge(_WithHeader()) is True
     assert is_cloudflare_challenge(_WithoutHeader()) is False
