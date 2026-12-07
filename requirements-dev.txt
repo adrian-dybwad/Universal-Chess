@@ -28,5 +28,10 @@ bandit==1.9.4
 # live in .semgrep/ and the registry packs referenced by scripts/analyze.sh.
 semgrep==1.183.0
 
+# Type checker for the package code, run report-only by scripts/analyze.sh.
+# Configured in pyproject.toml [tool.mypy]. Pinned exactly for the same reason
+# as the linters: versions disagree about what is an error.
+mypy==2.4.1
+
 # Optional: run the tools as git hooks (see .pre-commit-config.yaml).
 pre-commit>=3.5

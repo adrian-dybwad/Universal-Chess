@@ -27,11 +27,13 @@
 #   7. ruff (ALL rules) - full lint incl. style; the legacy tree has thousands
 #                         of mostly-stylistic findings. The ratchet keeps the
 #                         count from growing; this prints where it stands.
+#   8. mypy             - type check of the package code (pyproject.toml
+#                         [tool.mypy]); prints the type-error backlog.
 #
 # All sections run even if an earlier one reports findings.
 #
 # Usage:
-#   ./scripts/analyze.sh                 # blocking set + report-only ruff
+#   ./scripts/analyze.sh                 # blocking set + report-only ruff and mypy
 #   ./scripts/analyze.sh blocking        # every blocking tool (the pre-commit hook)
 #   ./scripts/analyze.sh ruff-sec        # only the blocking ruff security subset
 #   ./scripts/analyze.sh ruff-correctness  # only the blocking ruff correctness subset
@@ -40,6 +42,7 @@
 #                                        # drops entries of deleted files)
 #   ./scripts/analyze.sh bandit semgrep  # a subset of the blocking tools
 #   ./scripts/analyze.sh ruff-all        # only the report-only full ruff
+#   ./scripts/analyze.sh mypy            # only the report-only type check
 #
 # After a ruff upgrade, or to accept a finding on purpose, record the counts:
 #   .venv/bin/python scripts/ruff_ratchet.py --ruff .venv/bin/ruff --update \
@@ -69,6 +72,7 @@ RUFF="${VENV_BIN}/ruff";       [[ -x "${RUFF}" ]]    || RUFF="ruff"
 BANDIT="${VENV_BIN}/bandit";   [[ -x "${BANDIT}" ]]  || BANDIT="bandit"
 SEMGREP="${VENV_BIN}/semgrep"; [[ -x "${SEMGREP}" ]] || SEMGREP="semgrep"
 PYTHON="${VENV_BIN}/python";   [[ -x "${PYTHON}" ]]  || PYTHON="python3"
+MYPY="${VENV_BIN}/mypy";       [[ -x "${MYPY}" ]]    || MYPY="mypy"
 
 SRC="src/universalchess"
 # Python lives in two trees: the application source and the standalone helper
@@ -122,7 +126,7 @@ for arg in "$@"; do
         TOOLS+=("${arg}")
     fi
 done
-[[ ${#TOOLS[@]} -eq 0 ]] && TOOLS=("${BLOCKING_TOOLS[@]}" ruff-all)
+[[ ${#TOOLS[@]} -eq 0 ]] && TOOLS=("${BLOCKING_TOOLS[@]}" ruff-all mypy)
 
 overall_rc=0
 run_summary=""
@@ -246,9 +250,18 @@ for tool in "${TOOLS[@]}"; do
             "${RUFF}" check "${SCAN_PATHS[@]}" --statistics || true
             _record_report "ruff-all (informational; not gated)"
             ;;
+        mypy)
+            echo "============================================================"
+            echo ">>> mypy (package code, REPORT-ONLY)"
+            echo "============================================================"
+            # Report-only: the whole package every time, since a type error in
+            # one file is found by checking the files that use it.
+            "${MYPY}" || true
+            _record_report "mypy (informational; not gated)"
+            ;;
         *)
             echo "Unknown tool: ${tool}" >&2
-            echo "Expected one of: blocking ruff-sec ruff-correctness bandit semgrep ruff-format ruff-ratchet ruff-all" >&2
+            echo "Expected one of: blocking ruff-sec ruff-correctness bandit semgrep ruff-format ruff-ratchet ruff-all mypy" >&2
             exit 2
             ;;
     esac

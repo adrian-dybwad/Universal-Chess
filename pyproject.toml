@@ -111,3 +111,18 @@ exclude_dirs = [
     ".cache",
     "web-app",
 ]
+
+# ---------------------------------------------------------------------------
+# Mypy: type checking of the package code (tests excluded), REPORT-ONLY. The
+# tree was written without a type checker, so it starts with a backlog; the
+# runner prints it and never fails on it. Libraries without type information
+# (RPi.GPIO, spidev, the board's serial stack) are treated as untyped rather
+# than reported, since the board's own code is what is being checked.
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+packages = ["universalchess"]
+exclude = ['/tests/', '/web-app/', '/react-app/']
+ignore_missing_imports = true
+cache_dir = ".cache/mypy"
