@@ -3023,10 +3023,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `UnicodeDecodeError` out of every settings read, including those at startup.
   It is now restored like any other corrupt file. Defaults that are not text
   are ignored instead of raising: a corrupt live file is then reset to empty,
-  and a missing key reads as the caller's fallback. Adding a missing key to
-  the live file also parsed the defaults with no handler at all, so a corrupt
-  defaults file of either kind raised there; it now reads them the same way
-  every other lookup does.
+  and a missing key reads as the caller's fallback.
 
 - **A setting containing `%` was never saved, and a failed save was reported
   as saved**: the settings file was parsed with `configparser`'s
