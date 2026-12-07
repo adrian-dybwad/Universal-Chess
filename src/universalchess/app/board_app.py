@@ -27,6 +27,7 @@ Usage:
 """
 
 import argparse
+import functools
 import os
 import signal
 import sys
@@ -7441,6 +7442,217 @@ def field_callback(piece_event, field, time_in_seconds):
             )
 
 
+def _main_loop_pass(
+    ctx: MenuContext,
+    snapshot: SessionSnapshot,
+    startup_restore: StartupRestore,
+    startup_completed_monotonic_seconds: float,
+) -> None:
+    """Do one step of the app: a menu showing, a game repair, or a settings wait.
+
+    Each return goes back to the loop, which re-checks the app state.
+    """
+    # Clear the crash-loop guard once the app has run healthily for a
+    # short period after applying the restore. A restore that crashes
+    # the boot does so during startup (before this) or within the
+    # first seconds, so surviving this window means the restore was
+    # good and the attempt counter must not carry into the next boot.
+    if (
+        snapshot.restore_attempts != 0
+        and time.monotonic() - startup_completed_monotonic_seconds > _RESTORE_STABLE_UPTIME_SECONDS
+    ):
+        log.info("[App] Session restore stable; clearing restore-attempt guard")
+        snapshot.restore_attempts = 0
+        snapshot.save()
+
+    # Apply a pending live waveform-profile change (no reboot) from
+    # any app_state: it only re-inits the panel and redraws the
+    # current framebuffer, so it is independent of menu/game state.
+    if _pending.display_profile.requested():
+        _process_pending_display_profile()
+
+    if _session.state == AppState.MENU:
+        # One condition per pass, highest priority first, claimed so the
+        # rest stay pending. See app/menu_step.py for the ranking.
+        menu_step = claim_menu_step(
+            _pending,
+            _session,
+            startup_restore,
+            settings_entry_for_token=_settings_entry_for_token,
+        )
+
+        if menu_step.action is MenuAction.APPLY_BOARD_COMMAND:
+            # Web set up a position / aborted while the menu was showing.
+            # Runs here on the main thread.
+            _process_pending_board_command()
+            return  # Re-check app_state (may now be GAME)
+
+        if menu_step.action is MenuAction.ENTER_GAME:
+            log.info(
+                "[App] Entering game from the menu"
+                f" (client={menu_step.client_transport},"
+                f" queued piece events={len(_pending.piece_events)})"
+            )
+            _enter_game()
+            return  # Re-check app_state (now should be GAME)
+
+        if menu_step.action is MenuAction.OPEN_SETTINGS:
+            if menu_step.restore_path is not None:
+                # Re-enter the saved navigation so the engine auto-descends
+                # to where the suspended game was started.
+                ctx.restore_from_path(menu_step.restore_path)
+            log.info(f"[App] Opening Settings (submenu={menu_step.settings_submenu})")
+            settings_result = _handle_settings(initial_selection=menu_step.settings_submenu)
+            if is_break_result(settings_result):
+                _enter_game(explicit_lichess_seek=_is_play_start(settings_result))
+            return  # After settings, loop back to check state
+
+        if menu_step.action is MenuAction.OPEN_POSITIONS:
+            if menu_step.restore_path is not None:
+                ctx.restore_from_path(menu_step.restore_path)
+            log.info(f"[App] Opening Positions (at last position={menu_step.at_last_position})")
+            _handle_positions_menu(return_to_last_position=menu_step.at_last_position)
+            return  # Loop back to check state
+
+        # Record that the main menu is on screen so a restart comes
+        # back here. Idempotent (only writes on a view change), so it
+        # is safe in this hot loop. game_db_id is preserved: a game
+        # suspended behind the menu stays resumable.
+        _record_session_view(VIEW_MENU)
+
+        result = _show_main_menu()
+
+        log.info(f"[App] Main menu selection: {result}")
+
+        if result == "BACK":
+            # BACK at the root menu has nowhere to go - there is no parent
+            # menu and no meaningful standby state - so it simply stays on
+            # the menu (re-renders on the next loop iteration).
+            return
+
+        if result == "SHUTDOWN":
+            # Preserve the menu path (no ctx.clear): all shutdown
+            # paths restore to where the user was on next launch;
+            # cleanup_and_exit freezes persistence so the saved
+            # position survives teardown.
+            _shutdown("Shutdown")
+
+        elif result == "Centaur":
+            ctx.clear()
+            _launch_original_centaur()
+            # Note: the launch exits the process when centaur ends
+
+        elif result == "Lichess":
+            lobby_result = _handle_lichess_menu()
+            if is_break_result(lobby_result):
+                _enter_game(explicit_lichess_seek=_is_play_start(lobby_result))
+            elif signal_from(lobby_result) == "START_GAME":
+                _start_new_game_from_menu()
+
+        elif result in ("Universal", "PLAY", "CLIENT_CONNECTED", "PIECE_MOVED"):
+            # Start a new game or resume the suspended one. _enter_game()
+            # decides which, forwards queued piece events, and wires up an
+            # already-connected client. PLAY / Universal may seek; piece
+            # lift and client connect do not.
+            _enter_game(explicit_lichess_seek=_is_play_start(result))
+
+        elif result == "Positions":
+            _handle_positions_menu()
+
+        elif result == "Settings":
+            settings_result = _handle_settings()
+            # A board event or PLAY pressed inside Settings breaks out to
+            # enter (start or resume) the game.
+            if is_break_result(settings_result):
+                _enter_game(explicit_lichess_seek=_is_play_start(settings_result))
+            # After settings, continue to main menu
+
+        elif result == "HELP":
+            # Could show about/help screen here
+            pass
+
+    elif _session.in_game:
+        # One deferred repair per pass, highest priority first, claimed
+        # so the rest stay pending. See app/game_step.py for the ranking.
+        step = claim_game_step(_pending)
+
+        if step.action is GameAction.SWITCH_TO_NORMAL_GAME:
+            log.info("[App] Switching from position game to normal game")
+            _cleanup_game()
+            _start_game_mode(starting_fen=None, is_position_game=False)
+
+        elif step.action is GameAction.REBUILD_PLAYERS:
+            _rebuild_players_for_new_game(step.lichess_reason)
+
+        elif step.action is GameAction.REBUILD_LAYOUT:
+            # A board-reset / setup-mode new game reused widgets that no
+            # longer match a layout-affecting setting changed since they
+            # were built (e.g. a deferred time-control change that
+            # flipped timed<->untimed). Rebuild only the layout --
+            # lighter than a full game rebuild, and enough since the
+            # players/engine are unchanged.
+            log.info(
+                "[App] Rebuilding display layout for new game (layout-affecting setting changed)"
+            )
+            if _game.display:
+                _game.display.show_game_widgets()
+
+        elif step.action is GameAction.RELOAD_SETTINGS:
+            _apply_web_settings_to_live_game()
+
+        elif step.action is GameAction.APPLY_BOARD_COMMAND:
+            # Web set up a position / aborted while a game was running.
+            # Applied here on the main thread (rebuilds the game display).
+            _process_pending_board_command()
+
+        else:
+            # Stay in game mode - key_callback handles exit via _return_to_menu.
+            # A web move (or any other deferred request) ends the wait
+            # immediately; the timeout is only the idle cadence.
+            _pending.idle(0.5)
+
+    elif _session.in_settings:
+        # Settings handled by _handle_settings loop
+        time.sleep(0.1)
+
+
+def _run_main_loop_pass(loop_pass: "Callable[[], None]") -> None:
+    """Run one main-loop pass, recovering from what a menu raises up the stack.
+
+    A web command and a refused settings write both unwind every nested menu
+    at once. Either is handled here and the app carries on; anything else
+    propagates and ends the app.
+    """
+    try:
+        loop_pass()
+    except WebCommandInterrupt:
+        # A web board command (shutdown/reboot/reset/setup/...) was latched
+        # and raised through the menu stack from whatever depth was on
+        # screen, unwinding every nested loop at once. Clear the latch and
+        # apply it here on the main thread. Shutdown/reboot/run_centaur tear
+        # the process down; setup_position transitions to GAME; the rest
+        # return to the main menu below. This is what makes web Shutdown/
+        # Reboot work from a settings submenu, not only at the root menu.
+        _services.menu_manager.clear_web_command()
+        _process_pending_board_command()
+        if _session.in_settings:
+            # The interrupt unwound out of the Settings submenu loop; drop
+            # its navigation state and show the main menu so the board is
+            # usable again for non-exiting commands.
+            _get_menu_context().clear()
+            _session.show_menu()
+    except SettingsWriteError:
+        # A menu that saves outside the menu context's boundary (the
+        # Lichess lobby, the engine manager) raised a refused write up
+        # the stack. Tell the user it was not saved and go back to the
+        # main menu, instead of ending the app below.
+        log.exception("[App] A setting could not be saved")
+        _report_menu_save_refused()
+        if _session.in_settings:
+            _get_menu_context().clear()
+            _session.show_menu()
+
+
 def main():
     """Main entry point.
 
@@ -8073,204 +8285,11 @@ def main():
 
     _uncaught_main_loop_error = False
     try:
+        loop_pass = functools.partial(
+            _main_loop_pass, ctx, snapshot, startup_restore, _startup_completed_at
+        )
         while _lifecycle.keep_running:
-            try:
-                # Clear the crash-loop guard once the app has run healthily for a
-                # short period after applying the restore. A restore that crashes
-                # the boot does so during startup (before this) or within the
-                # first seconds, so surviving this window means the restore was
-                # good and the attempt counter must not carry into the next boot.
-                if (
-                    snapshot.restore_attempts != 0
-                    and time.monotonic() - _startup_completed_at > _RESTORE_STABLE_UPTIME_SECONDS
-                ):
-                    log.info("[App] Session restore stable; clearing restore-attempt guard")
-                    snapshot.restore_attempts = 0
-                    snapshot.save()
-
-                # Apply a pending live waveform-profile change (no reboot) from
-                # any app_state: it only re-inits the panel and redraws the
-                # current framebuffer, so it is independent of menu/game state.
-                if _pending.display_profile.requested():
-                    _process_pending_display_profile()
-
-                if _session.state == AppState.MENU:
-                    # One condition per pass, highest priority first, claimed so the
-                    # rest stay pending. See app/menu_step.py for the ranking.
-                    menu_step = claim_menu_step(
-                        _pending,
-                        _session,
-                        startup_restore,
-                        settings_entry_for_token=_settings_entry_for_token,
-                    )
-
-                    if menu_step.action is MenuAction.APPLY_BOARD_COMMAND:
-                        # Web set up a position / aborted while the menu was showing.
-                        # Runs here on the main thread.
-                        _process_pending_board_command()
-                        continue  # Re-check app_state (may now be GAME)
-
-                    if menu_step.action is MenuAction.ENTER_GAME:
-                        log.info(
-                            "[App] Entering game from the menu"
-                            f" (client={menu_step.client_transport},"
-                            f" queued piece events={len(_pending.piece_events)})"
-                        )
-                        _enter_game()
-                        continue  # Re-check app_state (now should be GAME)
-
-                    if menu_step.action is MenuAction.OPEN_SETTINGS:
-                        if menu_step.restore_path is not None:
-                            # Re-enter the saved navigation so the engine auto-descends
-                            # to where the suspended game was started.
-                            ctx.restore_from_path(menu_step.restore_path)
-                        log.info(f"[App] Opening Settings (submenu={menu_step.settings_submenu})")
-                        settings_result = _handle_settings(
-                            initial_selection=menu_step.settings_submenu
-                        )
-                        if is_break_result(settings_result):
-                            _enter_game(explicit_lichess_seek=_is_play_start(settings_result))
-                        continue  # After settings, loop back to check state
-
-                    if menu_step.action is MenuAction.OPEN_POSITIONS:
-                        if menu_step.restore_path is not None:
-                            ctx.restore_from_path(menu_step.restore_path)
-                        log.info(
-                            "[App] Opening Positions"
-                            f" (at last position={menu_step.at_last_position})"
-                        )
-                        _handle_positions_menu(return_to_last_position=menu_step.at_last_position)
-                        continue  # Loop back to check state
-
-                    # Record that the main menu is on screen so a restart comes
-                    # back here. Idempotent (only writes on a view change), so it
-                    # is safe in this hot loop. game_db_id is preserved: a game
-                    # suspended behind the menu stays resumable.
-                    _record_session_view(VIEW_MENU)
-
-                    result = _show_main_menu()
-
-                    log.info(f"[App] Main menu selection: {result}")
-
-                    if result == "BACK":
-                        # BACK at the root menu has nowhere to go - there is no parent
-                        # menu and no meaningful standby state - so it simply stays on
-                        # the menu (re-renders on the next loop iteration).
-                        continue
-
-                    if result == "SHUTDOWN":
-                        # Preserve the menu path (no ctx.clear): all shutdown
-                        # paths restore to where the user was on next launch;
-                        # cleanup_and_exit freezes persistence so the saved
-                        # position survives teardown.
-                        _shutdown("Shutdown")
-
-                    elif result == "Centaur":
-                        ctx.clear()
-                        _launch_original_centaur()
-                        # Note: the launch exits the process when centaur ends
-
-                    elif result == "Lichess":
-                        lobby_result = _handle_lichess_menu()
-                        if is_break_result(lobby_result):
-                            _enter_game(explicit_lichess_seek=_is_play_start(lobby_result))
-                        elif signal_from(lobby_result) == "START_GAME":
-                            _start_new_game_from_menu()
-
-                    elif result in ("Universal", "PLAY", "CLIENT_CONNECTED", "PIECE_MOVED"):
-                        # Start a new game or resume the suspended one. _enter_game()
-                        # decides which, forwards queued piece events, and wires up an
-                        # already-connected client. PLAY / Universal may seek; piece
-                        # lift and client connect do not.
-                        _enter_game(explicit_lichess_seek=_is_play_start(result))
-
-                    elif result == "Positions":
-                        _handle_positions_menu()
-
-                    elif result == "Settings":
-                        settings_result = _handle_settings()
-                        # A board event or PLAY pressed inside Settings breaks out to
-                        # enter (start or resume) the game.
-                        if is_break_result(settings_result):
-                            _enter_game(explicit_lichess_seek=_is_play_start(settings_result))
-                        # After settings, continue to main menu
-
-                    elif result == "HELP":
-                        # Could show about/help screen here
-                        pass
-
-                elif _session.in_game:
-                    # One deferred repair per pass, highest priority first, claimed
-                    # so the rest stay pending. See app/game_step.py for the ranking.
-                    step = claim_game_step(_pending)
-
-                    if step.action is GameAction.SWITCH_TO_NORMAL_GAME:
-                        log.info("[App] Switching from position game to normal game")
-                        _cleanup_game()
-                        _start_game_mode(starting_fen=None, is_position_game=False)
-
-                    elif step.action is GameAction.REBUILD_PLAYERS:
-                        _rebuild_players_for_new_game(step.lichess_reason)
-
-                    elif step.action is GameAction.REBUILD_LAYOUT:
-                        # A board-reset / setup-mode new game reused widgets that no
-                        # longer match a layout-affecting setting changed since they
-                        # were built (e.g. a deferred time-control change that
-                        # flipped timed<->untimed). Rebuild only the layout --
-                        # lighter than a full game rebuild, and enough since the
-                        # players/engine are unchanged.
-                        log.info(
-                            "[App] Rebuilding display layout for new game (layout-affecting setting changed)"
-                        )
-                        if _game.display:
-                            _game.display.show_game_widgets()
-
-                    elif step.action is GameAction.RELOAD_SETTINGS:
-                        _apply_web_settings_to_live_game()
-
-                    elif step.action is GameAction.APPLY_BOARD_COMMAND:
-                        # Web set up a position / aborted while a game was running.
-                        # Applied here on the main thread (rebuilds the game display).
-                        _process_pending_board_command()
-
-                    else:
-                        # Stay in game mode - key_callback handles exit via _return_to_menu.
-                        # A web move (or any other deferred request) ends the wait
-                        # immediately; the timeout is only the idle cadence.
-                        _pending.idle(0.5)
-
-                elif _session.in_settings:
-                    # Settings handled by _handle_settings loop
-                    time.sleep(0.1)
-
-            except WebCommandInterrupt:
-                # A web board command (shutdown/reboot/reset/setup/...) was latched
-                # and raised through the menu stack from whatever depth was on
-                # screen, unwinding every nested loop at once. Clear the latch and
-                # apply it here on the main thread. Shutdown/reboot/run_centaur tear
-                # the process down; setup_position transitions to GAME; the rest
-                # return to the main menu below. This is what makes web Shutdown/
-                # Reboot work from a settings submenu, not only at the root menu.
-                _services.menu_manager.clear_web_command()
-                _process_pending_board_command()
-                if _session.in_settings:
-                    # The interrupt unwound out of the Settings submenu loop; drop
-                    # its navigation state and show the main menu so the board is
-                    # usable again for non-exiting commands.
-                    _get_menu_context().clear()
-                    _session.show_menu()
-                continue
-            except SettingsWriteError:
-                # A menu that saves outside the menu context's boundary (the
-                # Lichess lobby, the engine manager) raised a refused write up
-                # the stack. Tell the user it was not saved and go back to the
-                # main menu, instead of ending the app below.
-                log.exception("[App] A setting could not be saved")
-                _report_menu_save_refused()
-                if _session.in_settings:
-                    _get_menu_context().clear()
-                    _session.show_menu()
-                continue
+            _run_main_loop_pass(loop_pass)
 
     except KeyboardInterrupt:
         log.info("[App] Interrupted by Ctrl+C")

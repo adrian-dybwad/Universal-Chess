@@ -12,11 +12,11 @@ which is what the row does when selected. It now sits in the board's main menu
 beside Settings as a half-width pair, after PLAY / Lichess / Original Centaur.
 
 The main menu is rendered from the shared ``main`` container but dispatched by
-row key inside ``main()``, so a row added to the container without a matching
-branch renders and then does nothing when selected. That coupling is invisible in
-either file alone, so it is asserted against the application module's source:
-the branch is a statement about the code, and reading it with ``ast`` states it
-directly.
+row key inside the main loop's ``_main_loop_pass()``, so a row added to the
+container without a matching branch renders and then does nothing when
+selected. That coupling is invisible in either file alone, so it is asserted
+against the application module's source: the branch is a statement about the
+code, and reading it with ``ast`` states it directly.
 """
 
 import ast
@@ -42,7 +42,7 @@ POSITIONS_KEY = "Positions"
 LICHESS_NODE = "players.lichess"
 LICHESS_KEY = "Lichess"
 CENTAUR_NODE = "main.centaur"
-ROOT_DISPATCH = "main"
+ROOT_DISPATCH = "_main_loop_pass"
 SETTINGS_DISPATCH = "_handle_settings"
 
 # The rows Positions is placed between, by catalog id.
@@ -153,8 +153,8 @@ def test_selecting_positions_from_the_main_menu_opens_it():
     main menu -- which reads as a dead or frozen board rather than as missing
     wiring.
 
-    How a regression manifests: the catalog gains the row and main() never
-    matches its key, so Positions is unreachable from anywhere.
+    How a regression manifests: the catalog gains the row and the main loop
+    never matches its key, so Positions is unreachable from anywhere.
     """
     assert POSITIONS_KEY in _compared_strings(ROOT_DISPATCH)
 
@@ -287,7 +287,7 @@ def test_play_row_keeps_inset_around_the_logo_and_label():
 
 
 def test_every_main_menu_row_can_actually_be_selected():
-    """Each row in the main container has a dispatch branch in main().
+    """Each row in the main container has a dispatch branch in the main loop.
 
     Why this test exists: the main menu is rendered from the catalog but
     dispatched by row key, and nothing connects the two. This is the general
