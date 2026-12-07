@@ -9,10 +9,14 @@ just tracks time remaining for the countdown.
 
 import time
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from universalchess.state.time_control import DelayMode, TimeControl
 from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
+
+if TYPE_CHECKING:
+    from universalchess.state.chess_game import ChessGameState
 
 
 class ChessClockState:
@@ -193,6 +197,16 @@ class ChessClockState:
         natural = self._game_state.turn_name if self._game_state is not None else None
         if natural == self._forced_active_color:
             self.clear_forced_active_color()
+
+    @property
+    def game_state(self) -> "ChessGameState | None":
+        """The game whose turn decides the active side, or None before one is bound."""
+        return self._game_state
+
+    @property
+    def is_started(self) -> bool:
+        """Whether the clock was started and not stopped; still true while paused."""
+        return self._is_running
 
     @property
     def is_running(self) -> bool:

@@ -326,7 +326,7 @@ class ChessClockService:
 
     def _current_ply(self) -> int:
         """Number of moves (plies) played in the current game, 0 if unknown."""
-        game_state = self._state._game_state
+        game_state = self._state.game_state
         if game_state is None:
             return 0
         return len(game_state.move_stack)
@@ -421,9 +421,8 @@ class ChessClockService:
         if not self.timed_mode:
             return
         with self._lock:
-            natural = (
-                self._state._game_state.turn_name if self._state._game_state is not None else None
-            )
+            game_state = self._state.game_state
+            natural = game_state.turn_name if game_state is not None else None
             if natural == ticking_color:
                 self._state.clear_forced_active_color()
             else:
@@ -530,7 +529,7 @@ class ChessClockService:
     def pause(self) -> None:
         """Pause the clock."""
         with self._lock:
-            if not self._state._is_running:
+            if not self._state.is_started:
                 return
             self._state.set_paused(True)
 
@@ -542,7 +541,7 @@ class ChessClockService:
         Note: Turn indicator is managed by ChessGameState, not here.
         """
         with self._lock:
-            if not self._state._is_running:
+            if not self._state.is_started:
                 # Was stopped, not just paused - restart
                 self._lock.release()
                 try:
@@ -559,7 +558,7 @@ class ChessClockService:
         """Stop the clock completely, reaping the countdown thread.
 
         The thread is always detached and joined, even when
-        ChessClockState._is_running already reads False. Gating on that flag
+        ChessClockState.is_started already reads False. Gating on that flag
         made stop() a no-op for exactly the thread that most needed reaping --
         one whose flag had been cleared out from under the service by
         configure() -- leaving it alive to double-count against the next game.
@@ -569,7 +568,7 @@ class ChessClockService:
         """
         with self._lock:
             thread = self._signal_countdown_thread()
-            was_running = self._state._is_running
+            was_running = self._state.is_started
             if was_running:
                 self._state.set_running(False)
 
@@ -646,7 +645,7 @@ class ChessClockService:
             active = self._state.active_color
             # Re-anchor when not actively counting so idle/paused time is not
             # charged, and poll (interruptibly) for the clock to resume.
-            if not self._state._is_running or self._state._is_paused or active is None:
+            if not self._state.is_running or active is None:
                 last_anchor = None
                 last_active = None
                 if stop_event.wait(timeout=_IDLE_POLL_SECONDS):

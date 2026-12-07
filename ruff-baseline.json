@@ -248,7 +248,7 @@
   "src/universalchess/services/centaur_serial/decoder.py": {"D107": 2, "PLR0911": 1, "PLR1714": 1, "PLR2004": 2, "SIM109": 1},
   "src/universalchess/services/centaur_serial/relay.py": {"ANN002": 1, "C901": 1, "D102": 6, "D107": 2, "EM101": 1, "PLC0415": 3, "PLR0913": 4, "PTH119": 1, "SIM102": 1, "TRY003": 1},
   "src/universalchess/services/centaur_serial/web_feedback.py": {"D107": 1},
-  "src/universalchess/services/chess_clock.py": {"ANN202": 1, "ANN204": 1, "D401": 1, "FBT001": 1, "G004": 4, "SLF001": 8},
+  "src/universalchess/services/chess_clock.py": {"ANN202": 1, "ANN204": 1, "D401": 1, "FBT001": 1, "G004": 4},
   "src/universalchess/services/chess_game.py": {"ANN001": 2, "ANN201": 3, "ANN204": 1, "D401": 2, "G004": 2, "PLC0415": 2},
   "src/universalchess/services/chromecast.py": {"ANN001": 7, "ANN201": 1, "ANN204": 2, "C901": 1, "EM101": 1, "FBT001": 2, "FBT002": 1, "G004": 9, "PLC0415": 5, "PLR0912": 1, "PLR0915": 1, "PTH103": 1, "PTH107": 1, "PTH120": 1, "TRY003": 1},
   "src/universalchess/services/coach.py": {"ANN001": 1, "ANN204": 1, "C901": 1, "D107": 1, "D401": 3, "EM101": 8, "PLC0415": 2, "PLR0912": 1, "PLR2004": 6, "SLF001": 2, "TRY003": 8},
