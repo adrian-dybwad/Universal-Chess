@@ -1,5 +1,38 @@
 # Build chess engine binaries for ARM architectures
 # These are uploaded as release assets for fast installation on Raspberry Pi
+#
+# PARKED: GitHub runs no workflow from this directory. Move this file back to
+# .github/workflows/ only once every TODO below is done, and update
+# src/universalchess/tests/test_no_published_engine_binaries.py with it.
+# Until then boards build every engine from source.
+#
+# Conveying these binaries -- as release assets or as workflow artifacts, which
+# a public repository's visitors can download -- obliges the project to meet
+# each engine's license (GPL-3.0, AGPL-3.0 for Reckless, MIT for Zahak and
+# Arasan, BSD for Claudia). The archives meet none of it yet.
+#
+# TODO before publishing:
+#   - Pin every clone in ci-build-engines.sh to a tag or commit; most build
+#     the default branch at --depth 1, so no source can be named for a binary.
+#   - Publish the corresponding source beside the binaries, on the same
+#     release (GPLv3 6(d)), for as long as the binaries are offered: each
+#     engine at its commit with submodules, every network a build fetches or
+#     embeds (Berserk's download-network and Koivisto's networks submodule
+#     among them; check each engine), lc0's meson subprojects (Abseil, zlib),
+#     and ci-build-engines.sh and lc0-build-options.sh themselves.
+#   - Koivisto is patched with sed for ARMv7 NEON, so it ships modified: add a
+#     notice that it was modified and when (GPLv3 5(a)), or build it
+#     unmodified once upstream takes the patch.
+#   - Put each engine's LICENSE/COPYING and notices in the archive, plus the
+#     notices of what lc0 links statically (Abseil Apache-2.0, zlib).
+#   - Make _try_install_prebuilt carry those files to the board; it copies
+#     only the binary and extra_files for every engine but Maia.
+#   - Confirm the license of each embedded network file; leave the Leela T1
+#     net out of the archive unless a license is found (boards download it).
+#   - Fail the archive build when an engine lacks a pinned commit, a license
+#     file or a source tarball.
+#   - build.sh --with-lc0 puts lc0 into the .deb; a .deb built with it carries
+#     the same obligations for lc0.
 name: Build Engines
 
 on:

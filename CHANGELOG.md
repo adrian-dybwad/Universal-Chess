@@ -2007,12 +2007,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   for Debian's packages with the newest PyPI release, and the test board runs
   Trixie. Trixie (Python 3.13) is now the only supported release: the package
   depends on `python3 (>= 3.13)`, and ruff, CI, tox and the wheel-lock
-  resolver all target 3.13. The release workflow builds the prebuilt engines
-  in Trixie containers, so they link against the libraries a board has.
-  Raspberry Pi OS Trixie's 32-bit image runs on every Raspberry Pi model, so
-  no Centaur board is left without a supported OS; a Bookworm board is
-  reflashed with Trixie.
+  resolver all target 3.13. Raspberry Pi OS Trixie's 32-bit image runs on
+  every Raspberry Pi model, so no Centaur board is left without a supported
+  OS; a Bookworm board is reflashed with Trixie.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
+- **Publishing prebuilt engines from CI**: the Build Engines workflow was set
+  to run on every published release and upload engine archives to an
+  `engines-latest` release, and a manual run would leave the same archives
+  downloadable as workflow artifacts. Conveying those binaries requires each engine's license text and
+  notices and, for the GPL and AGPL engines, the corresponding source of the
+  exact build, and the archives carried none of it. The workflow no longer
+  runs: it is kept at `scripts/engines/build-engines.yml` with the remaining
+  work listed at its top, and a test fails if any CI workflow builds or
+  uploads engine binaries. No archive had been published, so boards build
+  every engine from source as before.
+
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
   this project does not build, from an update-on-shutdown flow that Settings ->
@@ -4329,33 +4338,27 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A package install that stalled was logged as an error ahead of the check
     that decides whether the packages arrived. It is a warning.
 
-- **The release workflow never built Maia**: its lc0 configure step passed
+- **`build.sh --with-lc0` stopped at lc0's configure step**: it passed
   `-Dnvcc=false`, an option lc0 v0.32.1 does not declare, so `meson setup`
-  stopped with `Unknown options: "nvcc"` on both architectures and the engine
-  archives carried Maia's weights without `lc0`. The option had been removed
-  from the on-device build only: the workflow, the on-device build and
-  `build.sh --with-lc0` each kept their own copy of the lc0 tag and options,
-  and the workflow's copy also lacked the BLAS options and the 32-bit LTO
-  opt-out. All three now take the tag and options from
-  `lc0-build-options.sh`, beside `build-maia.sh`. Past configure, the
-  workflow fetched the Leela net as a required download, and that URL now
-  answers 400, so the step would still have failed after lc0 built; a board
-  treats the same net as optional. The workflow now fetches the nets through
-  `build-maia.sh --weights-only`, and assembles Maia outside the archive's
-  directory so a failed step ships no `maia/` at all.
+  stopped with `Unknown options: "nvcc"`. The option had been removed from the
+  on-device build only: the on-device build, `build.sh --with-lc0` and the
+  engine-build workflow each kept their own copy of the lc0 tag and options.
+  All three now take them from `lc0-build-options.sh`, beside
+  `build-maia.sh`.
 
 - **No board had the Leela network**: Maia's install fetched the T1-256x10 net
   from the lczero training server's `get_network?sha=` URL, which answers 400,
   so every install and repair logged three failed attempts and finished
-  without it, and the release workflow could not ship it either. The net is
+  without it. The net is
   now fetched from the lczero storage server (`t1-256x10-distilled-swa-2432500`,
   about 37 MB), and a download whose sha256 is not that of the file tried
   with lc0 v0.32.1 is deleted with a warning instead of being kept.
 
 - **An engine archive with a Maia directory but no lc0 installed Maia anyway**:
   the prebuilt install copied whatever directory the archive held for the
-  engine and recorded it installed, so an archive from the workflow above --
-  Maia's weights without `lc0` -- would have left a Maia that could not start.
+  engine and recorded it installed, so an archive holding Maia's weights
+  without `lc0` -- what the engine-build workflow produced when lc0 failed to
+  configure -- would have left a Maia that could not start.
   A directory without its engine's binary is now passed over, and the engine
   is built from source as when no prebuilt exists.
 
