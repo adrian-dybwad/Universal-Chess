@@ -40,8 +40,7 @@ class _FakeAnalysis:
 class _FakeMenu:
     """Minimal stand-in for a non-blocking menu widget."""
 
-    def __init__(self, selection_result: str):
-        self._selection_result = selection_result
+    def __init__(self):
         self.deactivated = False
 
     def deactivate(self) -> None:
@@ -300,11 +299,11 @@ def _finalize(manager, selection_result, shutdown_result="exit"):
         results.append(result)
 
     manager._menu_result_callback = _callback
-    menu = _FakeMenu(selection_result)
+    menu = _FakeMenu()
     manager._menu_active = True
     manager._current_menu = menu
     manager._clock_paused_for_menu = True
-    manager._finalize_menu_selection(menu, shutdown_result=shutdown_result)
+    manager._finalize_menu_selection(menu, selection_result, shutdown_result=shutdown_result)
     return events, results
 
 

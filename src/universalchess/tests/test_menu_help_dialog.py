@@ -80,6 +80,10 @@ class _FakeWidget:
         self._selection_result = result
         self._selection_event.set()
 
+    def wait_for_result(self):
+        self._selection_event.wait()
+        return self._selection_result
+
     def deactivate(self):
         pass
 

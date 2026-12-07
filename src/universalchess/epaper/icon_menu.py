@@ -684,12 +684,30 @@ class IconMenuWidget(Widget):
 
         try:
             log.info("IconMenuWidget: Waiting for selection...")
-            self._selection_event.wait()
-            result = self._selection_result or "BACK"
+            result = self.wait_for_result()
             log.info(f"IconMenuWidget: Selection result='{result}'")
             return result
         finally:
             self.deactivate()
+
+    def wait_for_result(self) -> str:
+        """Block until a selection, cancel, or stop sets the result, and return it.
+
+        The key is returned as set: an empty-string key is a valid selection
+        (the Basic time-control preset persists ""), so only an absent result
+        reads as "BACK" -- the nothing-selected meaning both menu callers give
+        it. Returns at once when the result was set before the wait began.
+        Leaves activation to the caller.
+
+        Returns:
+            Selected entry key, "BACK", "HELP", "SHUTDOWN", or the result given
+            to :meth:`cancel_selection`.
+
+        """
+        self._selection_event.wait()
+        if self._selection_result is None:
+            return "BACK"
+        return self._selection_result
 
     def cancel_selection(self, result: str = "CANCELLED") -> None:
         """Cancel the current selection wait with a custom result.

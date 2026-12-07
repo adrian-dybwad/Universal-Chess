@@ -1511,7 +1511,7 @@ class DisplayManager:
         log.info(f"[DisplayManager] Promotion selected: {selected_piece[0]}")
         return selected_piece[0]
 
-    def _finalize_menu_selection(self, menu, *, shutdown_result: str) -> None:
+    def _finalize_menu_selection(self, menu, result: str, *, shutdown_result: str) -> None:
         """Finalize a non-blocking game menu after the user makes a selection.
 
         Shared completion path for the BACK menu and the king-lift resign menu.
@@ -1539,12 +1539,13 @@ class DisplayManager:
 
         Args:
             menu: The active menu widget that produced the selection.
+            result: The selection the menu reported (see
+                :meth:`IconMenuWidget.wait_for_result`).
             shutdown_result: Result to report when the SHUTDOWN key was pressed.
                 "exit" powers the device off (BACK menu); "cancel" ignores it
                 (king-lift resign menu, which must never trigger a shutdown).
 
         """
-        result = menu._selection_result or "BACK"
         log.info(f"[DisplayManager] Menu result: {result}")
 
         self._menu_active = False
@@ -1610,8 +1611,8 @@ class DisplayManager:
 
         def wait_for_selection() -> None:
             try:
-                menu._selection_event.wait()
-                self._finalize_menu_selection(menu, shutdown_result=shutdown_result)
+                result = menu.wait_for_result()
+                self._finalize_menu_selection(menu, result, shutdown_result=shutdown_result)
             except Exception:
                 # Thread boundary: the menu is cancelled and the game goes on.
                 log.exception("[DisplayManager] Error finishing the %s", description)

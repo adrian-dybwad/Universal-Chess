@@ -94,6 +94,10 @@ class AnswerableMenu:
         self._selection_result = result
         self._selection_event.set()
 
+    def wait_for_result(self) -> str:
+        self._selection_event.wait()
+        return self._selection_result
+
     def activate(self):
         pass
 

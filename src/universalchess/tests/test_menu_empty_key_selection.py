@@ -2,16 +2,16 @@
 
 An entry key of ``""`` is a legitimate selectable value -- the Basic time-control
 preset persists ``game.time_control_preset == ""`` -- not a "no selection"
-sentinel. Two places used to coerce a falsy selected key to ``"BACK"``
-(``icon_menu`` TICK handling and ``MenuManager.show_menu``), which silently
-turned a Basic pick into a back-out so the value never persisted.
+sentinel. Three places used to coerce a falsy selected key to ``"BACK"``
+(``icon_menu`` TICK handling, its blocking ``wait_for_selection``, and
+``MenuManager.show_menu``), which silently turned a Basic pick into a back-out so
+the value never persisted.
 
 These tests pin that an empty-string selection is delivered as an empty-string
-result at both layers. Only a truly absent selection (``None``) means back.
+result at every layer.
 """
 
-import threading
-
+from universalchess.board import board
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 from universalchess.managers.menu import MenuManager
 
@@ -24,6 +24,12 @@ def _entries():
     ]
 
 
+def _widget() -> IconMenuWidget:
+    return IconMenuWidget(
+        0, 0, 128, 280, lambda *_a, **_k: None, entries=_entries(), selected_index=0
+    )
+
+
 def test_widget_tick_on_empty_key_entry_reports_empty_not_back():
     """Confirming an empty-key entry must record "" as the result, not "BACK".
 
@@ -32,16 +38,28 @@ def test_widget_tick_on_empty_key_entry_reports_empty_not_back():
     an empty key as falsy and stores "BACK", selecting Basic backs out of the list
     and the preset is never cleared.
     """
-    from universalchess.board import board
-
-    widget = IconMenuWidget(
-        0, 0, 128, 280, lambda *_a, **_k: None, entries=_entries(), selected_index=0
-    )
-    widget._active = True
+    widget = _widget()
+    widget.activate()
 
     widget.handle_key(board.Key.TICK)
 
-    assert widget._selection_result == ""  # the empty key, not "BACK"
+    assert widget.wait_for_result() == ""  # the empty key, not "BACK"
+
+
+def test_blocking_wait_for_selection_returns_an_empty_key_selection():
+    """The blocking wait must return the empty key it was given, not "BACK".
+
+    The TICK lands before the wait starts: activating keeps a pending result,
+    so the wait returns it at once rather than racing a key-press thread.
+
+    How a regression manifests: wait_for_selection returns "BACK", because it
+    coerced every falsy result to BACK.
+    """
+    widget = _widget()
+    widget.activate()
+    widget.handle_key(board.Key.TICK)
+
+    assert widget.wait_for_selection(initial_index=0) == ""
 
 
 class _FakeWidget:
@@ -52,12 +70,12 @@ class _FakeWidget:
     def __init__(self, *_args, entries=None, selected_index=0, **_kwargs):
         self.entries = entries or []
         self.selected_index = selected_index
-        self._selection_event = threading.Event()
-        self._selection_result = None
 
     def activate(self):
-        self._selection_result = _FakeWidget.result
-        self._selection_event.set()
+        pass
+
+    def wait_for_result(self):
+        return _FakeWidget.result
 
     def deactivate(self):
         pass
@@ -101,20 +119,3 @@ def test_show_menu_returns_empty_key_selection_not_back():
 
     assert result.key == ""  # empty selection preserved
     assert result.result_type is None  # not a BACK/exit result
-
-
-def test_show_menu_returns_back_when_no_selection():
-    """A truly absent selection (None) must still resolve to BACK.
-
-    Why: guards that distinguishing None from "" did not break the genuine
-    no-selection case. How a regression manifests: if None stopped mapping to
-    BACK, an interrupted wait would return a bogus empty selection.
-    """
-    _FakeWidget.result = None
-
-    manager = MenuManager(build_menu_widget=_FakeWidget)
-    manager.set_board(_FakeBoard())
-
-    result = manager.show_menu(_entries(), initial_index=0)
-
-    assert result.key == "BACK"

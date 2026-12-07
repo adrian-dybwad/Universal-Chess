@@ -26,13 +26,12 @@ from unittest.mock import MagicMock, patch
 class _FakeMenu:
     """Minimal stand-in for a non-blocking menu widget.
 
-    ``_finalize_menu_selection`` only reads ``_selection_result`` and calls
+    ``_finalize_menu_selection`` is given the selection and only calls
     ``deactivate()`` on the menu, so a real IconMenuWidget (which renders icons
     and fonts) is unnecessary here.
     """
 
-    def __init__(self, selection_result: str):
-        self._selection_result = selection_result
+    def __init__(self):
         self.deactivated = False
 
     def deactivate(self) -> None:
@@ -84,11 +83,11 @@ class TestFinalizeMenuSelectionRebuild(_DisplayManagerTestBase):
             callback_results.append(result)
 
         self.dm._menu_result_callback = _callback
-        menu = _FakeMenu(selection_result)
+        menu = _FakeMenu()
         self.dm._menu_active = True
         self.dm._current_menu = menu
 
-        self.dm._finalize_menu_selection(menu, shutdown_result=shutdown_result)
+        self.dm._finalize_menu_selection(menu, selection_result, shutdown_result=shutdown_result)
 
         return events, callback_results, menu
 
@@ -195,10 +194,10 @@ class TestOverlayMenuPausesClock(_DisplayManagerTestBase):
     def _finalize(self, selection_result, shutdown_result="exit"):
         self.dm._init_widgets = lambda: None
         self.dm._menu_result_callback = lambda _result: None
-        menu = _FakeMenu(selection_result)
+        menu = _FakeMenu()
         self.dm._menu_active = True
         self.dm._current_menu = menu
-        self.dm._finalize_menu_selection(menu, shutdown_result=shutdown_result)
+        self.dm._finalize_menu_selection(menu, selection_result, shutdown_result=shutdown_result)
 
     def test_pause_only_when_clock_is_counting(self):
         """_pause_clock_for_menu pauses and flags only a running, unpaused clock.
@@ -315,11 +314,11 @@ class TestResignDisplaysGameOverWidget(_DisplayManagerTestBase):
             self.game_state.set_result("0-1", "Termination.RESIGN")
 
         self.dm._menu_result_callback = _on_resign
-        menu = _FakeMenu("resign")
+        menu = _FakeMenu()
         self.dm._menu_active = True
         self.dm._current_menu = menu
 
-        self.dm._finalize_menu_selection(menu, shutdown_result="exit")
+        self.dm._finalize_menu_selection(menu, "resign", shutdown_result="exit")
 
         self.assertEqual(len(created), 1, "Exactly one GameOverWidget should be rebuilt")
         widget = created[0]
