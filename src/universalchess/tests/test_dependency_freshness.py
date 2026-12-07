@@ -25,6 +25,7 @@ from pathlib import Path
 import yaml
 
 import universalchess
+from universalchess.tests.ci_workflow import board_matrix_entries
 
 PACKAGE_ROOT = Path(universalchess.__file__).resolve().parent
 REPO_ROOT = PACKAGE_ROOT.parent.parent
@@ -33,6 +34,7 @@ DEPENDABOT_CONFIG = REPO_ROOT / ".github" / "dependabot.yml"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 REFRESH_WORKFLOW = WORKFLOWS_DIR / "refresh-pinned-requirements.yml"
 LOCK_GENERATOR = REPO_ROOT / "scripts" / "update-wheels-lock.py"
+DEBIAN_PACKAGES_INSTALLER = "scripts/install-board-debian-packages.sh"
 
 # Directory names GitHub treats as vendored third-party code and excludes from
 # the dependency graph. Transcribed from the dependency graph documentation; a
@@ -180,20 +182,32 @@ def test_a_workflow_regenerates_the_whole_pinned_closure():
     )
 
 
-def test_workflows_running_the_resolver_pin_the_interpreter_it_requires():
-    """Any workflow invoking the resolver must set up the Python it demands.
+def _resolver_jobs() -> list:
+    """Return ``(name, job, run scripts)`` for every workflow job that runs the resolver."""
+    found = []
+    for workflow in sorted(WORKFLOWS_DIR.glob("*.yml")):
+        for job_id, job in yaml.safe_load(workflow.read_text())["jobs"].items():
+            scripts = [step.get("run", "") for step in job.get("steps", [])]
+            if any(LOCK_GENERATOR.name in script for script in scripts):
+                found.append((f"{workflow.name}:{job_id}", job, scripts))
+    return found
 
-    Why this test exists: pip evaluates environment markers against the running
-    interpreter, so the closure depends on which Python resolves it. The script
-    enforces one version, but a workflow that does not install it either fails
-    outright or, worse, would resolve a closure for an interpreter no board
-    runs. The runner's default Python drifts on its own schedule, so
-    leaving the two to agree by coincidence is what this prevents.
 
-    How a regression manifests: adding a workflow step that calls the resolver
-    without a matching setup-python fails the job with the interpreter guard's
-    message -- recognisable, but only after someone waits for CI. If the guard is
-    ever relaxed, the failure moves to a board instead.
+def test_jobs_running_the_resolver_run_in_the_debian_release_it_resolves_for():
+    """The resolver runs in Debian's image, with Debian's packages installed first.
+
+    Why this test exists: the lock is the closure a board needs beyond what
+    Debian supplies, so pip must resolve it seeing the Python and the packages
+    of the release a board runs. Under setup-python the resolver saw neither,
+    and stood in PyPI's newest releases for Debian's -- which is how the lock
+    assumed a requests no Bookworm board had. The release is the one test.yml
+    pairs with RESOLUTION_PYTHON, so the floor, the CI matrix and the resolver
+    name one release.
+
+    How a regression manifests: a resolver job runs outside
+    ``debian:<release>``, or runs the resolver before
+    ``install-board-debian-packages.sh`` -- the resolver then refuses the
+    environment, but only once someone has waited for CI.
     """
     match = re.search(
         r"^RESOLUTION_PYTHON\s*=\s*\((\d+),\s*(\d+)\)",
@@ -205,15 +219,17 @@ def test_workflows_running_the_resolver_pin_the_interpreter_it_requires():
         "workflows are checked against it"
     )
     required = f"{match.group(1)}.{match.group(2)}"
+    releases = [
+        entry["debian"] for entry in board_matrix_entries() if entry["python-version"] == required
+    ]
+    assert len(releases) == 1, f"test.yml must pair exactly one Debian release with {required}"
+    image = f"debian:{releases[0]}"
 
-    unpinned = []
-    for workflow in sorted(WORKFLOWS_DIR.glob("*.yml")):
-        body = workflow.read_text()
-        if LOCK_GENERATOR.name not in body:
-            continue
-        if f"python-version: '{required}'" not in body:
-            unpinned.append(_repo_relative(workflow))
-    assert not unpinned, (
-        f"these workflows run the resolver without setting up Python {required}, "
-        f"which it requires: {unpinned}"
-    )
+    jobs = _resolver_jobs()
+    assert jobs, "no workflow runs the resolver"
+    for name, job, scripts in jobs:
+        assert job.get("container") == image, f"{name} runs the resolver outside {image}"
+        first_resolver = next(i for i, s in enumerate(scripts) if LOCK_GENERATOR.name in s)
+        assert any(DEBIAN_PACKAGES_INSTALLER in s for s in scripts[:first_resolver]), (
+            f"{name} runs the resolver before installing Debian's packages"
+        )

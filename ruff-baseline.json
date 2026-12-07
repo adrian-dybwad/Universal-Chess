@@ -4,7 +4,7 @@
   "scripts/make-split-sprite-sheet.py": {"ANN001": 1, "D103": 1, "EM102": 1, "EXE001": 1, "FBT001": 2, "PLR2004": 1, "T201": 2, "TRY003": 1},
   "scripts/make-svg-sprite-sheet.py": {"ANN001": 1, "D103": 1, "EM102": 1, "EXE001": 1, "FBT001": 1, "PLR0913": 1, "PLR2004": 1, "T201": 2, "TRY003": 1},
   "scripts/measure_locale_fit.py": {"ARG005": 2, "D103": 1, "D301": 1, "INP001": 1, "SLF001": 2, "T201": 4},
-  "scripts/update-wheels-lock.py": {"ANN001": 13, "ANN003": 1, "ANN201": 9, "D103": 3, "EM102": 2, "ERA001": 1, "T201": 13, "TRY003": 2},
+  "scripts/update-wheels-lock.py": {"ANN001": 13, "ANN003": 1, "ANN201": 9, "D103": 3, "EM102": 1, "T201": 13, "TRY003": 1},
   "scripts/vm-setup/epaper_proxy_client.py": {"ANN001": 11, "ANN201": 11, "ANN204": 1, "ARG001": 2, "ARG002": 2, "BLE001": 2, "D102": 3, "D103": 1, "D107": 1, "D205": 1, "D400": 8, "D415": 8, "N802": 3, "PLC0415": 1, "PLW0602": 2, "PLW0603": 3, "T201": 9, "TRY300": 1},
   "scripts/vm-setup/epaper_proxy_server.py": {"ANN001": 3, "ANN201": 3, "ARG001": 2, "BLE001": 5, "C901": 1, "D103": 1, "D205": 1, "D400": 2, "D415": 2, "EM101": 1, "PLR0912": 1, "PLR0915": 1, "PLR2004": 1, "PLW0603": 2, "T201": 17, "TRY003": 1},
   "scripts/vm-setup/epaper_proxy_wrapper.py": {"D103": 1, "EXE001": 1, "T201": 2, "TRY300": 1},

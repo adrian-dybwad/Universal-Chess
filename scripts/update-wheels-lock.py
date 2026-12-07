@@ -5,20 +5,26 @@ The lock names every Python distribution the package must carry so the postinst
 can install the venv offline, pinned to an exact version and sha256. CI builds
 the wheelhouse from it with ``pip wheel --require-hashes``.
 
-The set is the dependency closure of ``requirements.txt`` minus everything listed
-in ``system-provided.txt``, which Debian supplies. The subtraction is done by
-resolving in a scratch environment that already has the system-provided
-distributions installed: pip then prunes their subtrees for us, which is more
-reliable than reimplementing marker evaluation to walk the graph by hand.
+The set is the dependency closure of ``requirements.txt`` minus what Debian
+supplies through the package's Depends. The subtraction is done by resolving in
+a scratch venv created with ``--system-site-packages`` on Debian trixie with
+those packages installed: pip sees Debian's distributions at Debian's versions,
+exactly as a board's venv does, and leaves out whatever they satisfy. Standing
+in PyPI's newest releases for them instead produced a lock that assumed
+versions no board had.
 
-Run after changing requirements.txt or system-provided.txt::
+Run after changing requirements.txt, system-provided.txt or the Depends, in a
+trixie container::
 
-    ./scripts/update-wheels-lock.py
+    docker run --rm -v "$PWD":/repo -w /repo debian:trixie sh -c \
+        'scripts/install-board-debian-packages.sh && python3 scripts/update-wheels-lock.py'
 
-Requires network access, and must run under Python 3.13 -- the interpreter
-trixie ships, and the only one the package supports. Markers are evaluated
-against the running interpreter, so this is checked at startup rather than left
-to whoever invokes it; see ``RESOLUTION_PYTHON``.
+or through ``gh workflow run refresh-pinned-requirements.yml``. Requires network
+access. The environment is checked at startup rather than left to whoever
+invokes it: Python 3.13, the interpreter trixie ships (markers are evaluated
+against the running interpreter; see ``RESOLUTION_PYTHON``), and every
+distribution in ``system-provided.txt`` installed, as Debian installs it on a
+board.
 """
 
 import argparse
@@ -29,8 +35,7 @@ import re
 import subprocess  # nosec B404
 import sys
 import tempfile
-import urllib.parse
-import urllib.request
+from importlib import metadata
 from pathlib import Path
 
 # Trixie, the board OS the package supports, ships Python 3.13. pip evaluates
@@ -109,78 +114,58 @@ def run(argv, **kwargs):
     return subprocess.run(argv, check=True, **kwargs)  # noqa: S603  # nosec
 
 
-# PEP 508 distribution name. Validated before going into a URL so a malformed
-# entry in system-provided.txt cannot steer the request somewhere else in the
-# path; the scheme and host are literals, so only the path is in question.
-DISTRIBUTION_NAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
+def _dotted(version) -> str:
+    return ".".join(str(part) for part in version)
 
 
-def latest_version(dist):
-    """Latest version of ``dist`` on PyPI."""
-    if not DISTRIBUTION_NAME.match(dist):
-        raise SystemExit(f"not a valid distribution name: {dist!r}")
-    url = f"https://pypi.org/pypi/{urllib.parse.quote(dist)}/json"
-    # Scheme and host are literals and the name is validated above, so the
-    # file:/ and custom-scheme cases these rules warn about cannot arise: the
-    # only interpolated part is one path segment, and DISTRIBUTION_NAME admits
-    # no ":" or "/" with which to leave it.
-    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310  # nosec B310
-        return json.load(response)["info"]["version"]
+def environment_problems(running_python, system_provided, installed_version):
+    """Return what keeps this environment from standing in for a board, or ``[]``.
 
-
-def mark_installed(venv, dist):
-    """Record ``dist`` in ``venv`` as installed, without installing it.
-
-    Needed for the Linux-only extensions (spidev, evdev): the board has them from
-    Debian, but they cannot be built on a maintainer's macOS machine, and the
-    lock must come out the same wherever it is generated. Writing the dist-info
-    pip looks for models the board faithfully -- these really are present there.
-
-    The version recorded is PyPI's latest, so a root carrying an upper bound
-    would still be evaluated against a realistic number rather than one invented
-    to make the constraint pass.
+    The lock is only right when pip resolves it seeing what a board's venv
+    sees: trixie's interpreter, and Debian's packages through
+    ``--system-site-packages``. ``installed_version`` is
+    ``importlib.metadata.version``'s contract: it returns the installed version
+    of a distribution, or raises ``metadata.PackageNotFoundError``.
     """
-    site = next((venv / "lib").glob("python*/site-packages"))
-    version = latest_version(dist)
-    info = site / f"{normalize(dist).replace('-', '_')}-{version}.dist-info"
-    info.mkdir(parents=True, exist_ok=True)
-    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {dist}\nVersion: {version}\n")
-    (info / "INSTALLER").write_text("universal-chess-lock-generator\n")
-    return version
+    problems = []
+    if tuple(running_python) != RESOLUTION_PYTHON:
+        problems.append(
+            f"Python {_dotted(RESOLUTION_PYTHON)} is required, not {_dotted(running_python)}"
+        )
+    missing = []
+    for dist in system_provided:
+        try:
+            installed_version(dist)
+        except metadata.PackageNotFoundError:
+            missing.append(dist)
+    if missing:
+        problems.append("Debian-supplied distributions are not installed: " + ", ".join(missing))
+    return problems
 
 
-def resolve(roots, system_provided, workdir):
-    """Return [(name, version, sha256)] for everything not already provided.
+def board_venv(workdir, name):
+    """Create a scratch venv that sees the system's packages, as a board's does.
 
-    Builds a scratch venv holding the system-provided distributions, then asks
-    pip what installing ``roots`` into it would additionally require. pip's
+    Returns its pip. Upgrading pip is the only install made into it before a
+    resolution: anything else would shadow a Debian package with another
+    version, which is the mistake the resolution exists to avoid.
+    """
+    venv = workdir / name
+    run([sys.executable, "-m", "venv", "--system-site-packages", str(venv)])
+    pip = venv / "bin" / "pip"
+    run([str(pip), "install", "--quiet", "--upgrade", "pip"])
+    return pip
+
+
+def resolve(roots, workdir):
+    """Return [(name, version, sha256)] for everything Debian does not provide.
+
+    Asks pip what installing ``roots`` into a board-like venv would add. pip's
     install report carries the sha256 of each artifact it would fetch, so the
     hashes come from the same resolution rather than a second lookup that could
     disagree with it.
     """
-    venv = workdir / "resolve-venv"
-    run([sys.executable, "-m", "venv", str(venv)])
-    pip = venv / "bin" / "pip"
-
-    run([str(pip), "install", "--quiet", "--upgrade", "pip"])
-    # Stand in for what Debian provides on the board, so pip stops descending
-    # into their subtrees. Installed for real where possible, because that also
-    # brings in their own dependencies (requests -> charset-normalizer, and so
-    # on), which the board likewise gets from Debian.
-    for dist in system_provided:
-        try:
-            run(
-                [str(pip), "install", "--quiet", dist],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except subprocess.CalledProcessError:
-            version = mark_installed(venv, dist)
-            print(
-                f":::   {dist} cannot be built here; recorded as {version} "
-                "(Debian supplies it on the board)"
-            )
+    pip = board_venv(workdir, "resolve-venv")
 
     report = workdir / "report.json"
     run(
@@ -209,8 +194,8 @@ def resolve(roots, system_provided, workdir):
     return sorted(resolved)
 
 
-def verify(roots, system_provided, workdir):
-    """Resolve ``roots`` offline against a wheelhouse built from the lock.
+def verify(workdir):
+    """Resolve ``requirements.txt`` offline against a wheelhouse built from the lock.
 
     This is the only check that catches a missing *transitive*. The unit tests
     compare the lock against requirements.txt, so they see a dependency the
@@ -219,16 +204,17 @@ def verify(roots, system_provided, workdir):
     fall back to.
 
     Builds the wheelhouse the way the package build does, then asks pip to
-    resolve the full requirements with --no-index, exactly as the postinst will.
+    resolve the full requirements with --no-index in a board-like venv, exactly
+    as the postinst will -- so the Debian-supplied requirements must be met by
+    Debian's packages too.
     """
+    pip = board_venv(workdir, "verify-venv")
     wheelhouse = workdir / "wheelhouse"
     wheelhouse.mkdir()
     print("::: building wheelhouse from the lock")
     run(
         [
-            sys.executable,
-            "-m",
-            "pip",
+            str(pip),
             "wheel",
             "--require-hashes",
             "--no-deps",
@@ -246,20 +232,6 @@ def verify(roots, system_provided, workdir):
         return 1
     print(f"::: {len(built)} universal wheels built")
 
-    venv = workdir / "verify-venv"
-    run([sys.executable, "-m", "venv", str(venv)])
-    pip = venv / "bin" / "pip"
-    run([str(pip), "install", "--quiet", "--upgrade", "pip"])
-    for dist in system_provided:
-        try:
-            run(
-                [str(pip), "install", "--quiet", dist],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except subprocess.CalledProcessError:
-            mark_installed(venv, dist)
-
     print("::: resolving requirements offline, as the postinst does")
     try:
         run(
@@ -270,7 +242,8 @@ def verify(roots, system_provided, workdir):
                 "--no-index",
                 "--find-links",
                 str(wheelhouse),
-                *roots,
+                "--requirement",
+                str(REQUIREMENTS),
             ]
         )
     except subprocess.CalledProcessError:
@@ -298,26 +271,26 @@ def main():
     )
     args = parser.parse_args()
 
-    if sys.version_info[:2] != RESOLUTION_PYTHON:
-        wanted = ".".join(str(part) for part in RESOLUTION_PYTHON)
-        running = ".".join(str(part) for part in sys.version_info[:2])
+    provided = read_system_provided(SYSTEM_PROVIDED)
+    problems = environment_problems(sys.version_info[:2], provided, metadata.version)
+    if problems:
         print(
-            f"::: ERROR: this must run under Python {wanted}, not {running}.\n"
-            ":::\n"
-            f"::: Environment markers resolve against the running interpreter, so\n"
-            f"::: a closure resolved under {running} can omit a distribution that a\n"
-            f"::: trixie board needs, and the omission only ever shows up as a\n"
-            "::: failed install there.\n"
+            "::: ERROR: this environment does not resolve what a trixie board installs:\n"
+            + "".join(f":::   {problem}\n" for problem in problems)
+            + ":::\n"
+            "::: Resolve in Debian trixie with the package's Python Depends installed:\n"
             ":::\n"
             ":::   gh workflow run refresh-pinned-requirements.yml\n"
             ":::\n"
-            f"::: regenerates it under {wanted} and opens a pull request. Locally,\n"
-            f"::: run this script with a Python {wanted} interpreter.",
+            "::: or locally:\n"
+            ":::\n"
+            ':::   docker run --rm -v "$PWD":/repo -w /repo debian:trixie sh -c \\\n'
+            ":::     'scripts/install-board-debian-packages.sh && "
+            "python3 scripts/update-wheels-lock.py'",
             file=sys.stderr,
         )
         return 1
 
-    provided = read_system_provided(SYSTEM_PROVIDED)
     provided_normalized = {normalize(name) for name in provided}
     roots = [
         name
@@ -327,15 +300,14 @@ def main():
 
     if args.verify:
         with tempfile.TemporaryDirectory() as tmp:
-            return verify(roots, provided, Path(tmp))
+            return verify(Path(tmp))
 
-    print(
-        f"::: resolving {len(roots)} root requirements against "
-        f"{len(provided)} system-provided distributions"
-    )
+    print(f"::: resolving {len(roots)} root requirements against Debian's:")
+    for dist in provided:
+        print(f":::   {dist} {metadata.version(dist)}")
 
     with tempfile.TemporaryDirectory() as tmp:
-        resolved = resolve(roots, provided, Path(tmp))
+        resolved = resolve(roots, Path(tmp))
 
     lines = [HEADER]
     for name, version, digest in resolved:

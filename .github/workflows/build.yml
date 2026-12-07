@@ -20,8 +20,40 @@ on:
 permissions: {}
 
 jobs:
+  wheels:
+    name: Verify vendored wheels resolve offline
+    runs-on: ubuntu-latest
+    # The release a board runs. The resolver checks the lock against that
+    # release's Python and Debian packages, and refuses any other environment.
+    container: debian:trixie
+
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+        env:
+          DEBIAN_FRONTEND: noninteractive
+
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Install the Debian packages a board gets
+        run: scripts/install-board-debian-packages.sh
+
+      - name: Verify vendored wheels resolve offline
+        run: |
+          # The postinst installs the venv with --no-index, so the package must
+          # carry every wheel that requirements.txt reaches. The unit tests can
+          # only compare the lock against the requirements the package names
+          # directly; a missing *transitive* is absent from both and would first
+          # appear as a failed install on a board, with no index to fall back to.
+          # Building the wheelhouse and resolving against it is what catches that.
+          python3 scripts/update-wheels-lock.py --verify
+
   build:
     name: Build .deb Package
+    needs: wheels
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -53,20 +85,9 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
-          # Must match RESOLUTION_PYTHON in the resolver, which refuses to run
-          # under anything else. Verifying under another interpreter could pass
-          # while resolving a different closure than a trixie board gets.
+          # build.sh builds the vendored wheelhouse with pip; trixie's
+          # interpreter, so any wheel built from an sdist matches the board's.
           python-version: '3.13'
-
-      - name: Verify vendored wheels resolve offline
-        run: |
-          # The postinst installs the venv with --no-index, so the package must
-          # carry every wheel that requirements.txt reaches. The unit tests can
-          # only compare the lock against the requirements the package names
-          # directly; a missing *transitive* is absent from both and would first
-          # appear as a failed install on a board, with no index to fall back to.
-          # Building the wheelhouse and resolving against it is what catches that.
-          python scripts/update-wheels-lock.py --verify
 
       - name: Build .deb package
         run: |

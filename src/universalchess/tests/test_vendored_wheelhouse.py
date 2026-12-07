@@ -17,6 +17,9 @@ vendoring those would mean per-architecture and per-Python-version wheels.
 
 import importlib.util
 import re
+import subprocess
+import sys
+from importlib import metadata
 from pathlib import Path
 
 import pytest
@@ -47,54 +50,110 @@ def _load_lock_generator():
     return module
 
 
+BOARD_PYTHON = (3, 13)
+OTHER_PYTHON = (3, 14)
+INSTALLED_VERSION = "1.0"
+
+
+def _installed_except(absent):
+    """An ``importlib.metadata.version`` stand-in for an environment lacking ``absent``."""
+
+    def installed_version(name):
+        if name in absent:
+            raise metadata.PackageNotFoundError(name)
+        return INSTALLED_VERSION
+
+    return installed_version
+
+
 @pytest.mark.parametrize(
-    "name",
+    ("running_python", "absent", "expected_problems"),
     [
-        "../../../etc/passwd",
-        "foo/bar",
-        "foo:bar",
-        "https://evil.invalid/x",
-        "file:///etc/passwd",
-        "",
-        "-leading-hyphen",
-        "trailing-hyphen-",
+        (BOARD_PYTHON, set(), []),
+        (OTHER_PYTHON, set(), [["3.13", "3.14"]]),
+        (BOARD_PYTHON, {"numpy", "spidev"}, [["numpy", "spidev"]]),
+        (OTHER_PYTHON, {"requests"}, [["3.13", "3.14"], ["requests"]]),
     ],
 )
-def test_lock_generator_refuses_distribution_names_that_could_steer_the_url(name):
-    """``latest_version`` must reject anything that is not a distribution name.
+def test_lock_generator_names_what_keeps_an_environment_from_standing_in_for_a_board(
+    running_python, absent, expected_problems
+):
+    """The generator resolves only where Debian's packages are what pip sees.
 
-    Why this test exists: the name is interpolated into a PyPI URL, and this
-    validation is the whole reason that interpolation is safe -- it is what the
-    static-analysis suppression on the urlopen call rests on. Without it, an
-    entry in system-provided.txt could escape the path segment. The check is
-    cheap to delete by accident while refactoring, and nothing else would notice.
+    Why this test exists: the lock is the closure a board needs beyond what
+    Debian supplies, so it is only right when resolved against Debian's own
+    versions. The generator used to pip-install PyPI's newest release of each
+    system-provided distribution as a stand-in, so the lock assumed versions no
+    board had -- berserk's requests requirement was met by a newer requests than
+    Bookworm ships, and no published build ever installed there.
 
-    How a regression manifests: silently. Every legitimate name still resolves,
-    so the tooling keeps working while the guarantee documented beside the
-    urlopen call is no longer true.
+    How a regression manifests: an environment missing a Debian-supplied
+    distribution, or running another Python, yields no problem (the generator
+    would resolve against the wrong set), or a problem omits the version or
+    distribution that is wrong, so the message does not say what to fix.
     """
     generator = _load_lock_generator()
-    with pytest.raises(SystemExit):
-        generator.latest_version(name)
+    generator.RESOLUTION_PYTHON = BOARD_PYTHON
+    system_provided = list(_system_provided())
 
-
-def test_lock_generator_accepts_the_names_the_project_actually_uses():
-    """Validation must not be so strict that real requirements are rejected.
-
-    Why this test exists: a pattern tightened in response to the test above could
-    start rejecting ordinary names containing dots, hyphens or underscores. That
-    failure appears only when regenerating the lock, which happens rarely, so it
-    would be found long after the change that caused it.
-
-    How a regression manifests: the resolver exits with "not a valid distribution
-    name" for a requirement that has always been valid.
-    """
-    generator = _load_lock_generator()
-    every_name = _declared_requirements() + list(_system_provided())
-    rejected = [n for n in every_name if not generator.DISTRIBUTION_NAME.match(n)]
-    assert not rejected, (
-        f"the distribution-name pattern rejects names the project declares: {rejected}"
+    problems = generator.environment_problems(
+        running_python, system_provided, _installed_except(absent)
     )
+
+    assert len(problems) == len(expected_problems), problems
+    for problem, fragments in zip(problems, expected_problems, strict=True):
+        for fragment in fragments:
+            assert fragment in problem, (fragment, problem)
+    present = [name for name in system_provided if name not in absent]
+    named = [name for name in present if any(f" {name}" in problem for problem in problems)]
+    assert not named, f"problems name distributions that are installed: {named}"
+
+
+@pytest.mark.parametrize(("step", "args"), [("resolve", (["berserk"],)), ("verify", ())])
+def test_lock_generator_resolves_in_a_venv_that_sees_debians_packages(
+    step, args, tmp_path, monkeypatch
+):
+    """Both resolutions use ``--system-site-packages`` venvs and install no stand-ins.
+
+    Why this test exists: a board's venv sees Debian's packages through
+    ``--system-site-packages``; the lock is right only if pip resolved it seeing
+    the same ones. Installing a stand-in from PyPI shadows Debian's version with
+    PyPI's newest, which is how the lock came to assume versions no board had.
+
+    Debian's own interpreter has no pip (python3-pip is not a dependency), so
+    every pip command must run from the scratch venv.
+
+    How a regression manifests: a venv is created without
+    ``--system-site-packages``, the scratch pip installs anything beyond
+    upgrading itself before the dry-run resolution, or a pip command runs as
+    ``python3 -m pip`` on the system interpreter, which fails on Debian with
+    "No module named pip".
+    """
+    generator = _load_lock_generator()
+    calls = []
+
+    def fake_run(argv, **_kwargs):
+        argv = [str(arg) for arg in argv]
+        calls.append(argv)
+        if "--report" in argv:
+            Path(argv[argv.index("--report") + 1]).write_text('{"install": []}')
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    getattr(generator, step)(*args, tmp_path)
+
+    venvs = [argv for argv in calls if argv[1:3] == ["-m", "venv"]]
+    assert venvs
+    assert all("--system-site-packages" in argv for argv in venvs), venvs
+    installs = [
+        argv[1:]
+        for argv in calls
+        if argv[0].endswith("/bin/pip") and argv[1] == "install" and "--dry-run" not in argv
+    ]
+    assert installs == [["install", "--quiet", "--upgrade", "pip"]]
+    system_pip = [argv for argv in calls if argv[:3] == [sys.executable, "-m", "pip"]]
+    assert not system_pip, system_pip
 
 
 def _system_provided() -> dict:

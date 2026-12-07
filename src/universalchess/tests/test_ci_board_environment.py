@@ -27,6 +27,7 @@ from universalchess.tests.ci_workflow import (
 )
 
 INSTALLER = REPO_ROOT / "scripts" / "ci-install-board-python.sh"
+DEBIAN_PACKAGES_INSTALLER = REPO_ROOT / "scripts" / "install-board-debian-packages.sh"
 POSTINST = REPO_ROOT / "packaging" / "deb-root" / "DEBIAN" / "postinst"
 INSTALLER_PATH_IN_WORKFLOW = "scripts/ci-install-board-python.sh"
 BOARD_VENV = "/opt/board-venv"
@@ -100,13 +101,15 @@ def test_the_board_job_runs_pytest_from_the_board_venv():
 def test_the_installer_takes_its_debian_packages_from_the_package_depends():
     """apt resolves the ``.deb``'s own Depends entries, constraints included.
 
-    Failure: the installer lists packages of its own, which drift from the
-    control file, or drops the version constraints -- so CI could pass on a
-    release whose python3 is older than the package allows.
+    Failure: the Debian-package step lists packages of its own, which drift
+    from the control file, or drops the version constraints -- so CI could pass
+    on a release whose python3 is older than the package allows -- or the board
+    installer stops running that step.
     """
-    installer = INSTALLER.read_text()
-    assert "packaging/deb-root/DEBIAN/control" in installer
-    assert "apt-get satisfy" in installer
+    debian_packages = DEBIAN_PACKAGES_INSTALLER.read_text()
+    assert "packaging/deb-root/DEBIAN/control" in debian_packages
+    assert "apt-get satisfy" in debian_packages
+    assert DEBIAN_PACKAGES_INSTALLER.name in INSTALLER.read_text()
 
 
 def test_the_installer_builds_the_venv_the_way_the_postinst_does():
