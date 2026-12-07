@@ -728,6 +728,11 @@ class LichessPlayer(Player):
         )
         self._report_error("move_mismatch")
 
+    def on_pending_move_played_from_board(self) -> None:
+        """Forget the server move the game is playing from the board; see the base hook."""
+        self._pending_move = None
+        super().on_pending_move_played_from_board()
+
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made on the board.
 

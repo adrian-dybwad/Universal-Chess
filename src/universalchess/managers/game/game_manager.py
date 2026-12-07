@@ -935,7 +935,7 @@ class GameManager:
 
             if can_resign_this_king:
                 # Cancel any existing timer and start a new one
-                self.move_state._cancel_king_lift_timer()
+                self.move_state.forget_king_lift()
                 self.move_state.king_lifted_square = field
                 self.move_state.king_lifted_color = king_color
 
@@ -1551,10 +1551,7 @@ class GameManager:
         if self._player_manager:
             current_player = self._player_manager.get_current_player(self.chess_board)
             if current_player:
-                # Clear pending move
-                current_player._pending_move = None
-                # Clear lifted squares (protected access, but necessary here)
-                current_player._lifted_squares = []
+                current_player.on_pending_move_played_from_board()
 
         # Clear pending move source tracking
         self.move_state.pending_move_source_lifted = -1

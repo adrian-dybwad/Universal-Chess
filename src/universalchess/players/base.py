@@ -655,6 +655,17 @@ class Player(ABC):
         way to say which move it played.
         """
 
+    def on_pending_move_played_from_board(self) -> None:
+        """Forget the pending move and lifted squares: the game is playing it from the board.
+
+        Called when the physical position already shows the pending move, so the
+        game plays it without waiting for the piece events to form it. Clearing
+        here stops those events from playing it a second time. Unlike
+        ``clear_pending_move`` (an app taking over), the player's turn state is
+        left for ``on_move_made`` to settle.
+        """
+        self._lifted_squares = []
+
     @abstractmethod
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made on the board.

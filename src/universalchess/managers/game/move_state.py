@@ -75,9 +75,7 @@ class MoveState:
         self.is_forced_move = False
         self.source_piece_color = None
         self.castling_rook_pending = None
-        self._cancel_king_lift_timer()
-        self.king_lifted_square = INVALID_SQUARE
-        self.king_lifted_color = None
+        self.forget_king_lift()
         self._capture_square_events = set()
         self.pending_move_source_lifted = INVALID_SQUARE
         self.takeback_lift_square = INVALID_SQUARE
@@ -95,11 +93,18 @@ class MoveState:
         self.is_forced_move = forced
         return True
 
-    def _cancel_king_lift_timer(self):
-        """Cancel any active king lift resign timer."""
+    def forget_king_lift(self) -> None:
+        """Stop the king-lift resign timer and forget which king was lifted.
+
+        Called when the king is placed, the resign menu is dismissed, or a new
+        king lift replaces this one, so the menu does not open with the king back
+        on the board and a later resign is not charged to the earlier king.
+        """
         if self.king_lift_timer is not None:
             self.king_lift_timer.cancel()
             self.king_lift_timer = None
+        self.king_lifted_square = INVALID_SQUARE
+        self.king_lifted_color = None
 
     def has_seen_capture_square_event(self, square: int) -> bool:
         """Check if we've seen any event (LIFT or PLACE) on a capture square.

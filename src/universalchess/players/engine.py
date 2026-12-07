@@ -538,6 +538,12 @@ class EnginePlayer(Player):
         self._lifted_squares = []
         # Don't report error - let the board state check handle it
 
+    def on_pending_move_played_from_board(self) -> None:
+        """Forget the computed move the game is playing from the board; see the base hook."""
+        with self._lock:
+            self._pending_move = None
+        super().on_pending_move_played_from_board()
+
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made; ``board`` is the position after it.
 

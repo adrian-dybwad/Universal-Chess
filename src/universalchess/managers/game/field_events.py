@@ -308,7 +308,7 @@ def process_field_event(
         ctx.handle_king_lift_resign_fn(field)
     # Cancel king-lift resign timer on any piece placement
     elif ctx.move_state.king_lift_timer is not None:
-        ctx.move_state._cancel_king_lift_timer()
+        ctx.move_state.forget_king_lift()
         log.debug("[process_field_event] Cancelled king-lift resign timer on PLACE")
 
         if ctx.get_king_lift_resign_menu_active_fn():
@@ -316,9 +316,6 @@ def process_field_event(
             ctx.set_king_lift_resign_menu_active_fn(False)
             if ctx.on_king_lift_resign_cancel_fn:
                 ctx.on_king_lift_resign_cancel_fn()
-
-        ctx.move_state.king_lifted_square = INVALID_SQUARE
-        ctx.move_state.king_lifted_color = None
 
     # ===========================================================================
     # TAKEBACK DETECTION: After every PLACE event, check if the physical board
@@ -488,9 +485,7 @@ def process_field_event(
                         ctx.on_kings_in_center_cancel_fn()
                 if ctx.get_king_lift_resign_menu_active_fn():
                     ctx.set_king_lift_resign_menu_active_fn(False)
-                    ctx.move_state._cancel_king_lift_timer()
-                    ctx.move_state.king_lifted_square = INVALID_SQUARE
-                    ctx.move_state.king_lifted_color = None
+                    ctx.move_state.forget_king_lift()
                     if ctx.on_king_lift_resign_cancel_fn:
                         ctx.on_king_lift_resign_cancel_fn()
                 return
@@ -505,9 +500,7 @@ def process_field_event(
                     ctx.on_kings_in_center_cancel_fn()
             if ctx.get_king_lift_resign_menu_active_fn():
                 ctx.set_king_lift_resign_menu_active_fn(False)
-                ctx.move_state._cancel_king_lift_timer()
-                ctx.move_state.king_lifted_square = INVALID_SQUARE
-                ctx.move_state.king_lifted_color = None
+                ctx.move_state.forget_king_lift()
                 if ctx.on_king_lift_resign_cancel_fn:
                     ctx.on_king_lift_resign_cancel_fn()
             ctx.enter_correction_mode_fn()
