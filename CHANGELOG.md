@@ -2078,6 +2078,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   battery byte and decodes it with the same function the board's polling
   service uses.
 
+- **The `board` dev probe shows why a board call failed**: every command caught
+  any exception and printed only its message, so the traceback was lost, a
+  failed one-shot run such as `--leds-off` exited 0, and a `ValueError` raised
+  by the board was reported as a mistyped square. An interactive command that
+  fails is now logged with its traceback and the session continues; a one-shot
+  run ends with the error and a non-zero exit.
+
 - **The e-paper widget demo starts again**: it imported `epaper` as a
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called

@@ -37,77 +37,57 @@ except ImportError as e:
 
 def print_board_state():
     """Get and print the current board state."""
-    try:
-        print("\n=== Board State ===")
-        state = board.getChessState()
-        board.printChessState(state)
-        print(f"\nRaw board data: {board.getBoardState()}")
-    except Exception as e:
-        print(f"Error getting board state: {e}")
+    print("\n=== Board State ===")
+    state = board.getChessState()
+    board.printChessState(state)
+    print(f"\nRaw board data: {board.getBoardState()}")
 
 
 def test_beep(beep_type):
     """Test beep function."""
-    try:
-        print(f"\n=== Testing beep: {beep_type} ===")
-        if hasattr(board, beep_type):
-            beep_val = getattr(board, beep_type)
-            board.beep(beep_val)
-            print(f"Beeped: {beep_type}")
-        else:
-            print(f"Unknown beep type: {beep_type}")
-            print(
-                "Available: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
-            )
-    except Exception as e:
-        print(f"Error testing beep: {e}")
+    print(f"\n=== Testing beep: {beep_type} ===")
+    if hasattr(board, beep_type):
+        beep_val = getattr(board, beep_type)
+        board.beep(beep_val)
+        print(f"Beeped: {beep_type}")
+    else:
+        print(f"Unknown beep type: {beep_type}")
+        print(
+            "Available: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
+        )
 
 
 def test_led(square, intensity=5):
     """Test LED function."""
-    try:
-        print(f"\n=== Testing LED: square={square}, intensity={intensity} ===")
-        board.led(square, intensity)
-        print(f"LED lit at square {square}")
-    except Exception as e:
-        print(f"Error testing LED: {e}")
+    print(f"\n=== Testing LED: square={square}, intensity={intensity} ===")
+    board.led(square, intensity)
+    print(f"LED lit at square {square}")
 
 
 def test_led_array(squares, speed=3, intensity=5):
     """Test LED array function."""
-    try:
-        print(
-            f"\n=== Testing LED array: squares={squares}, speed={speed}, intensity={intensity} ==="
-        )
-        board.ledArray(squares, speed, intensity, repeat=0)
-        print("LED array lit")
-    except Exception as e:
-        print(f"Error testing LED array: {e}")
+    print(f"\n=== Testing LED array: squares={squares}, speed={speed}, intensity={intensity} ===")
+    board.ledArray(squares, speed, intensity, repeat=0)
+    print("LED array lit")
 
 
 def test_led_from_to(frm, to, intensity=5):
     """Test LED from-to function."""
-    try:
-        print(f"\n=== Testing LED from-to: {frm} -> {to}, intensity={intensity} ===")
-        board.ledFromTo(frm, to, intensity=intensity, repeat=0)
-        print(f"LED from {frm} to {to}")
-    except Exception as e:
-        print(f"Error testing LED from-to: {e}")
+    print(f"\n=== Testing LED from-to: {frm} -> {to}, intensity={intensity} ===")
+    board.ledFromTo(frm, to, intensity=intensity, repeat=0)
+    print(f"LED from {frm} to {to}")
 
 
 def test_battery():
     """Get and display battery level."""
-    try:
-        print("\n=== Battery Info ===")
-        reading = decode_battery_packet(board.sendCommand(command.DGT_SEND_BATTERY_INFO))
-        if reading is None:
-            print("No reply to the battery request")
-            return
-        print(f"Battery level: {reading.level}/20")
-        print(f"Charger state: {reading.charger_state}")
-        print(f"Charger connected: {reading.charger_connected}")
-    except Exception as e:
-        print(f"Error getting battery info: {e}")
+    print("\n=== Battery Info ===")
+    reading = decode_battery_packet(board.sendCommand(command.DGT_SEND_BATTERY_INFO))
+    if reading is None:
+        print("No reply to the battery request")
+        return
+    print(f"Battery level: {reading.level}/20")
+    print(f"Charger state: {reading.charger_state}")
+    print(f"Charger connected: {reading.charger_connected}")
 
 
 def interactive_mode():
@@ -136,69 +116,74 @@ def interactive_mode():
             continue
 
         parts = line.split()
-        cmd = parts[0].lower()
-
-        if cmd in ("q", "quit", "exit"):
+        if parts[0].lower() in ("q", "quit", "exit"):
             break
-        if cmd == "state":
-            print_board_state()
-        elif cmd == "battery":
-            test_battery()
-        elif cmd == "beep":
-            if len(parts) < 2:
-                print("Usage: beep <type>")
-                print(
-                    "Types: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
-                )
-            else:
-                test_beep(parts[1])
-        elif cmd == "led":
-            if len(parts) < 2:
-                print("Usage: led <square> [intensity]")
-            else:
-                try:
-                    square = int(parts[1])
-                    intensity = int(parts[2]) if len(parts) > 2 else 5
-                    test_led(square, intensity)
-                except ValueError:
-                    print("Error: square and intensity must be integers")
-        elif cmd == "leds":
-            if len(parts) < 2:
-                print("Usage: leds <square1,square2,...>")
-            else:
-                try:
-                    squares = [int(s.strip()) for s in parts[1].split(",")]
-                    test_led_array(squares)
-                except ValueError:
-                    print("Error: squares must be comma-separated integers")
-        elif cmd == "fromto":
-            if len(parts) < 3:
-                print("Usage: fromto <from_square> <to_square> [intensity]")
-            else:
-                try:
-                    frm = int(parts[1])
-                    to = int(parts[2])
-                    intensity = int(parts[3]) if len(parts) > 3 else 5
-                    test_led_from_to(frm, to, intensity)
-                except ValueError:
-                    print("Error: squares and intensity must be integers")
-        elif cmd == "leds_off":
-            try:
-                print("\n=== Turning LEDs off ===")
-                board.ledsOff()
-                print("LEDs turned off")
-            except Exception as e:
-                print(f"Error: {e}")
-        elif cmd == "controller":
-            try:
-                print("\n=== Controller Info ===")
-                print(f"Controller type: {type(board.get_controller()).__name__}")
-                print(f"Controller: {board.get_controller()}")
-            except Exception as e:
-                print(f"Error: {e}")
+        try:
+            _run_command(parts)
+        except Exception:
+            # The session outlives a failed command; the traceback is the output.
+            log.exception("Command %r failed", line)
+
+
+def _run_command(parts: list[str]) -> None:
+    """Run one interactive command; a board error propagates to the session loop."""
+    cmd = parts[0].lower()
+    if cmd == "state":
+        print_board_state()
+    elif cmd == "battery":
+        test_battery()
+    elif cmd == "beep":
+        if len(parts) < 2:
+            print("Usage: beep <type>")
+            print(
+                "Types: SOUND_GENERAL, SOUND_FACTORY, SOUND_POWER_OFF, SOUND_POWER_ON, SOUND_WRONG, SOUND_WRONG_MOVE"
+            )
         else:
-            print(f"Unknown command: {cmd}")
-            print("Type 'q' to quit or use 'state', 'battery', 'beep', 'led', etc.")
+            test_beep(parts[1])
+    elif cmd == "led":
+        if len(parts) < 2:
+            print("Usage: led <square> [intensity]")
+        else:
+            try:
+                square = int(parts[1])
+                intensity = int(parts[2]) if len(parts) > 2 else 5
+            except ValueError:
+                print("Error: square and intensity must be integers")
+            else:
+                test_led(square, intensity)
+    elif cmd == "leds":
+        if len(parts) < 2:
+            print("Usage: leds <square1,square2,...>")
+        else:
+            try:
+                squares = [int(s.strip()) for s in parts[1].split(",")]
+            except ValueError:
+                print("Error: squares must be comma-separated integers")
+            else:
+                test_led_array(squares)
+    elif cmd == "fromto":
+        if len(parts) < 3:
+            print("Usage: fromto <from_square> <to_square> [intensity]")
+        else:
+            try:
+                frm = int(parts[1])
+                to = int(parts[2])
+                intensity = int(parts[3]) if len(parts) > 3 else 5
+            except ValueError:
+                print("Error: squares and intensity must be integers")
+            else:
+                test_led_from_to(frm, to, intensity)
+    elif cmd == "leds_off":
+        print("\n=== Turning LEDs off ===")
+        board.ledsOff()
+        print("LEDs turned off")
+    elif cmd == "controller":
+        print("\n=== Controller Info ===")
+        print(f"Controller type: {type(board.get_controller()).__name__}")
+        print(f"Controller: {board.get_controller()}")
+    else:
+        print(f"Unknown command: {cmd}")
+        print("Type 'q' to quit or use 'state', 'battery', 'beep', 'led', etc.")
 
 
 def main():
@@ -254,11 +239,8 @@ def main():
         return
 
     if args.leds_off:
-        try:
-            board.ledsOff()
-            print("LEDs turned off")
-        except Exception as e:
-            print(f"Error: {e}")
+        board.ledsOff()
+        print("LEDs turned off")
         return
 
     # Default: interactive mode
