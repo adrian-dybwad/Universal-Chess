@@ -16,6 +16,7 @@ pytest.importorskip("chess")
 
 import chess
 
+from universalchess.managers.events import EVENT_WHITE_TURN
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.state.chess_game import reset_chess_game
 from universalchess.utils.led import LedCallbacks
@@ -144,7 +145,7 @@ def test_receive_field_disarms_web_mode(gm, monkeypatch):
     processed = []
     monkeypatch.setattr(gm, "_process_field_event", lambda pe, f, t: processed.append((pe, f, t)))
     gm._is_ready = True
-    gm._web_move_mode = True
+    gm.continue_loaded_game_on_web_board()
 
     gm.receive_field(0, chess.E2, 1.5)
 
@@ -163,7 +164,7 @@ def test_on_pending_move_auto_applies_while_web_mode_armed(gm, monkeypatch):
     """
     executed = []
     monkeypatch.setattr(gm, "_execute_pending_move_directly", lambda m: executed.append(m))
-    gm._web_move_mode = True
+    gm.continue_loaded_game_on_web_board()
 
     move = chess.Move.from_uci("e7e5")
     gm._on_pending_move(move)
@@ -257,3 +258,33 @@ def test_post_move_validation_skipped_while_web_mode_armed(gm, monkeypatch):
     gm._web_move_mode = False
     gm._enqueue_post_move_tasks(**task_kwargs)
     assert validations == ["e2e4"]
+
+
+@pytest.mark.parametrize(
+    ("continue_game", "web_mode_armed"),
+    [
+        pytest.param(GameManager.continue_loaded_game, False, id="pieces-in-place"),
+        pytest.param(GameManager.continue_loaded_game_on_web_board, True, id="web-board-game"),
+    ],
+)
+def test_continuing_a_loaded_game_hands_the_turn_to_the_side_to_move(
+    gm, continue_game, web_mode_armed
+):
+    """Resume continues a loaded game; a website-board game keeps the board decoupled.
+
+    Why: a game played on the website board never moved the pieces, so its
+    continuation must arm web-move mode, or the next engine reply waits for a
+    physical placement and post-move validation enters correction. A game
+    whose pieces already stand in place continues with the board in charge.
+
+    How the regression manifests: no turn event reaches the display (no one
+    is asked to move), or web-move mode is armed for a board game or left
+    off for a website-board game.
+    """
+    turn_events = []
+    gm.event_callback = turn_events.append
+
+    continue_game(gm)
+
+    assert turn_events == [EVENT_WHITE_TURN]
+    assert gm._web_move_mode is web_mode_armed

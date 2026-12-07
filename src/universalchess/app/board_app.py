@@ -1476,16 +1476,12 @@ def _resume_game(game_data: dict) -> bool:
         if board_widget is not None:
             board_widget.invalidate_and_update()
 
-        def continue_from_saved_position() -> None:
-            log.info(
-                f"[Resume] Triggering {'WHITE' if game_state.turn == chess.WHITE else 'BLACK'} turn"
-            )
-            gm._switch_turn_with_event()
+        side_to_move = "WHITE" if game_state.turn == chess.WHITE else "BLACK"
 
         if resume_assumes_saved_position(game_data.get("web_play")):
             log.info("[Resume] Website board game; assuming the saved position")
-            gm._web_move_mode = True
-            continue_from_saved_position()
+            log.info("[Resume] Triggering %s turn", side_to_move)
+            gm.continue_loaded_game_on_web_board()
             return True
 
         # Check if physical board matches the resumed position
@@ -1500,7 +1496,8 @@ def _resume_game(game_data: dict) -> bool:
                 gm.guide_pieces_to_loaded_game(current_physical_state, expected_logical_state)
             else:
                 log.info("[Resume] Physical board matches resumed position")
-                continue_from_saved_position()
+                log.info("[Resume] Triggering %s turn", side_to_move)
+                gm.continue_loaded_game()
         else:
             log.warning("[Resume] Could not validate physical board state")
 
@@ -3528,7 +3525,7 @@ def _apply_web_settings_to_live_game() -> None:
 
     # Re-resolve the time control so a timer/delay-mode change reaches the live
     # e-paper clock and turn indicator, matching the web (which re-fetches settings
-    # on change). Applied before _init_widgets so the rebuilt clock widget adopts
+    # on change). Applied before the rebuild so the rebuilt clock widget adopts
     # the new spec (times + timed layout). A Lichess game's clock is the
     # server's, not the Game menu.
     if _game.lichess_session is None:
@@ -3537,7 +3534,7 @@ def _apply_web_settings_to_live_game() -> None:
             _game.display.time_control_spec, desired_tc, game_state.is_game_in_progress
         ):
             _game.display.set_time_control_spec(desired_tc)
-    _game.display._init_widgets()
+    _game.display.show_game_widgets()
 
 
 # Maps a recorded level-1 menu token (what is saved directly under "Settings" in
@@ -8209,7 +8206,7 @@ def main():
                             "[App] Rebuilding display layout for new game (layout-affecting setting changed)"
                         )
                         if _game.display:
-                            _game.display._init_widgets()
+                            _game.display.show_game_widgets()
 
                     elif step.action is GameAction.RELOAD_SETTINGS:
                         _apply_web_settings_to_live_game()

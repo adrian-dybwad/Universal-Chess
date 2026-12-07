@@ -738,6 +738,25 @@ class GameManager:
         self._enter_correction_mode(is_setup=True)
         self._provide_correction_guidance(current_state, expected_state)
 
+    def continue_loaded_game(self) -> None:
+        """Ask the side to move in a game that was just loaded to play.
+
+        Used by resume once the pieces stand in the loaded position; when they
+        do not, ``guide_pieces_to_loaded_game`` sets them up and play continues
+        when that correction ends.
+        """
+        self._switch_turn_with_event()
+
+    def continue_loaded_game_on_web_board(self) -> None:
+        """Continue a loaded game played on the website board, then ask the side to move.
+
+        Arms web-move mode, since such a game never moved the pieces: the
+        physical board is not checked against the position until one of its
+        pieces is touched.
+        """
+        self._web_move_mode = True
+        self._switch_turn_with_event()
+
     def takeback_to_ply(self, target_ply: int) -> int:
         """Undo every move after ``target_ply`` so that ply becomes the live tip.
 
