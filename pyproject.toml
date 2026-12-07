@@ -20,6 +20,13 @@ testpaths = [
     "src/universalchess/players",
     "tools/sd-card-setup/tests",
 ]
+# A deprecation raised from this package's own code fails the run. The default
+# only listed them in the summary, where SQLAlchemy 2.0's warning about
+# declarative_base's old import path sat unread. Third-party deprecations stay
+# warnings: the module field matches the code the warning is attributed to.
+filterwarnings = [
+    "error::DeprecationWarning:universalchess",
+]
 
 # ---------------------------------------------------------------------------
 # Ruff: fast linter covering pyflakes, pycodestyle, bugbear, security
