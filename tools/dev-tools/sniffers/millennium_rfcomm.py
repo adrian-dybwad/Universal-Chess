@@ -84,7 +84,7 @@ logger = logging.getLogger(__name__)
 
 def scan_bluetooth_devices(timeout: float = 10.0, name_filter: str | None = None) -> list:
     """Scan for Classic Bluetooth devices using hcitool."""
-    logger.error(f"Scanning for Classic Bluetooth devices ({timeout}s)...")
+    logger.info(f"Scanning for Classic Bluetooth devices ({timeout}s)...")
 
     devices = []
     try:
@@ -102,8 +102,8 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: str | None = None
             return devices
 
         # Parse output: "XX:XX:XX:XX:XX:XX    Device Name"
-        for line in result.stdout.strip().split("\n"):
-            line = line.strip()
+        for raw_line in result.stdout.strip().split("\n"):
+            line = raw_line.strip()
             if not line or line.startswith("Scanning"):
                 continue
 
@@ -120,11 +120,11 @@ def scan_bluetooth_devices(timeout: float = 10.0, name_filter: str | None = None
                 logger.info(f"  Found: {name} at {address}")
 
     except subprocess.TimeoutExpired:
-        logger.error("Scan timed out")
+        logger.warning("Scan timed out")
     except FileNotFoundError:
-        logger.error("hcitool not found - is bluez-utils installed?")
-    except Exception as e:
-        logger.error(f"Scan error: {e}")
+        logger.warning("hcitool not found - is bluez-utils installed?")
+    except OSError:
+        logger.exception("Scan error")
 
     return devices
 
@@ -145,10 +145,49 @@ def find_rfcomm_channel(address: str) -> int | None:
                 if "Channel:" in line:
                     channel = int(line.split(":")[1].strip())
                     return channel
-    except Exception as e:
-        logger.error(f"SDP search error: {e}")
+    except subprocess.TimeoutExpired:
+        logger.warning(f"SDP search for {address} timed out")
+    except OSError:
+        logger.exception("SDP search error")
+    except ValueError:
+        logger.exception("SDP search returned an unreadable channel")
 
     return None
+
+
+# (label, command, RFCOMMDeviceAnalysis field, characters of the reply to log)
+PROTOCOL_QUERIES = (
+    ("M", CMD_GET_VERSION, "version_response", 60),
+    ("s", CMD_GET_BOARD, "board_response", 60),
+    ("V", CMD_GET_VERSION_V, "version_v_response", None),
+    ("I", CMD_GET_IDENTITY, "identity_response", None),
+)
+
+
+def _query(sock: socket.socket, analysis: RFCOMMDeviceAnalysis, query: tuple) -> None:
+    """Send one protocol command and record the reply, or why there was none.
+
+    A timeout or socket error is a finding about the device, recorded in
+    ``protocol_errors`` while the remaining commands still run.
+    """
+    label, command, field_name, shown_chars = query
+    logger.info(f"  Sending {label} command (0x{command.hex()})...")
+    try:
+        sock.send(command)
+        time.sleep(0.1)
+        response = sock.recv(1024)
+    except TimeoutError:
+        logger.warning(f"  {label} command: timeout")
+        analysis.protocol_errors.append(f"{label} command timeout")
+        return
+    except OSError as e:
+        logger.warning(f"  {label} command error: {e}")
+        analysis.protocol_errors.append(f"{label} command error: {e}")
+        return
+    setattr(analysis, field_name, response)
+    ascii_resp = response.decode("ascii", errors="replace")
+    shown = f"{ascii_resp[:shown_chars]}..." if shown_chars else ascii_resp
+    logger.info(f"  Response: {response.hex()} ({shown})")
 
 
 def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDeviceAnalysis:
@@ -158,94 +197,31 @@ def connect_and_test(address: str, channel: int = DEFAULT_CHANNEL) -> RFCOMMDevi
     logger.info(f"Connecting to {address} on channel {channel}...")
     start_time = time.time()
 
-    try:
-        sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+    with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as sock:
         sock.settimeout(10.0)
-        sock.connect((address, channel))
+        try:
+            sock.connect((address, channel))
+        except TimeoutError:
+            analysis.connection_error = "Connection timeout"
+            logger.warning("  Connection timed out")
+            return analysis
+        except ConnectionRefusedError:
+            analysis.connection_error = "Connection refused"
+            logger.warning("  Connection refused")
+            return analysis
+        except OSError as e:
+            analysis.connection_error = str(e)
+            logger.warning(f"  Connection error: {e}")
+            return analysis
 
         analysis.connected = True
         analysis.channel_used = channel
         analysis.connect_time = time.time() - start_time
         logger.info(f"  Connected in {analysis.connect_time:.2f}s")
 
-        # Test protocol commands
         sock.settimeout(2.0)
-
-        # Test M command (board state)
-        try:
-            logger.info("  Sending M command (0x4d00)...")
-            sock.send(CMD_GET_VERSION)
-            time.sleep(0.1)
-            response = sock.recv(1024)
-            analysis.version_response = response
-            ascii_resp = response.decode("ascii", errors="replace")
-            logger.info(f"  Response: {response.hex()} ({ascii_resp[:60]}...)")
-        except TimeoutError:
-            logger.error("  M command: timeout")
-            analysis.protocol_errors.append("M command timeout")
-        except Exception as e:
-            logger.error(f"  M command error: {e}")
-            analysis.protocol_errors.append(f"M command error: {e}")
-
-        # Test s command (board state)
-        try:
-            logger.info("  Sending s command (0x7300)...")
-            sock.send(CMD_GET_BOARD)
-            time.sleep(0.1)
-            response = sock.recv(1024)
-            analysis.board_response = response
-            ascii_resp = response.decode("ascii", errors="replace")
-            logger.info(f"  Response: {response.hex()} ({ascii_resp[:60]}...)")
-        except TimeoutError:
-            logger.error("  s command: timeout")
-            analysis.protocol_errors.append("s command timeout")
-        except Exception as e:
-            logger.error(f"  s command error: {e}")
-            analysis.protocol_errors.append(f"s command error: {e}")
-
-        # Test V command (version)
-        try:
-            logger.info("  Sending V command (0x5600)...")
-            sock.send(CMD_GET_VERSION_V)
-            time.sleep(0.1)
-            response = sock.recv(1024)
-            analysis.version_v_response = response
-            ascii_resp = response.decode("ascii", errors="replace")
-            logger.info(f"  Response: {response.hex()} ({ascii_resp})")
-        except TimeoutError:
-            logger.error("  V command: timeout")
-            analysis.protocol_errors.append("V command timeout")
-        except Exception as e:
-            logger.error(f"  V command error: {e}")
-            analysis.protocol_errors.append(f"V command error: {e}")
-
-        # Test I command (identity)
-        try:
-            logger.info("  Sending I command (0x4900)...")
-            sock.send(CMD_GET_IDENTITY)
-            time.sleep(0.1)
-            response = sock.recv(1024)
-            analysis.identity_response = response
-            ascii_resp = response.decode("ascii", errors="replace")
-            logger.info(f"  Response: {response.hex()} ({ascii_resp})")
-        except TimeoutError:
-            logger.error("  I command: timeout")
-            analysis.protocol_errors.append("I command timeout")
-        except Exception as e:
-            logger.error(f"  I command error: {e}")
-            analysis.protocol_errors.append(f"I command error: {e}")
-
-        sock.close()
-
-    except TimeoutError:
-        analysis.connection_error = "Connection timeout"
-        logger.error("  Connection timed out")
-    except ConnectionRefusedError:
-        analysis.connection_error = "Connection refused"
-        logger.error("  Connection refused")
-    except Exception as e:
-        analysis.connection_error = str(e)
-        logger.error(f"  Connection error: {e}")
+        for query in PROTOCOL_QUERIES:
+            _query(sock, analysis, query)
 
     return analysis
 

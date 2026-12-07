@@ -2102,6 +2102,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   run, and an error that is not a network or response error raises instead of
   being retried as a tablebase error.
 
+- **The Millennium RFCOMM sniffer closes its socket when a connection fails,
+  and stops filing its own errors under the board**: the socket was closed only
+  after all four protocol commands, so each refused or timed-out connection
+  leaked one, and any exception while querying, including a defect in the
+  sniffer, was recorded as that command's protocol error. The socket is now
+  closed however the test ends, only socket errors are recorded against the
+  board, and anything else raises with its traceback.
+
 - **The e-paper widget demo starts again**: it imported `epaper` as a
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called
