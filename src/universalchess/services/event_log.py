@@ -228,8 +228,8 @@ def read_events(limit: int = 200, *, path: Path | None = None) -> list[dict]:
     events: list[dict] = []
     try:
         with target.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
+            for raw_line in handle:
+                line = raw_line.strip()
                 if not line:
                     continue
                 try:

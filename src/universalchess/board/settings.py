@@ -26,11 +26,14 @@ import io
 import logging
 import os
 import tempfile
+from typing import ClassVar
 
 # What parsing a config file raises when its contents are corrupt: configparser's
 # own errors for text it cannot parse (e.g. zero-filled), and UnicodeDecodeError
 # for bytes that are not text at all, which configparser does not wrap.
 CORRUPT_CONFIG_ERRORS = (configparser.Error, UnicodeDecodeError)
+
+log = logging.getLogger(__name__)
 
 
 class SettingsWriteError(Exception):
@@ -68,7 +71,7 @@ class Settings:
     # once is safe -- unlike the live config, which the web process also writes
     # and which is therefore always re-read. Keyed by path (rather than a single
     # slot) so a caller that repoints defconfigfile gets its own entry.
-    _defaults_cache = {}
+    _defaults_cache: ClassVar[dict[str, configparser.ConfigParser]] = {}
 
     @staticmethod
     def read(section, key, default=""):
@@ -148,7 +151,7 @@ class Settings:
                 # Unparseable defaults are not recoverable from anywhere, so
                 # keep the empty parser: every lookup then falls through to the
                 # caller's default rather than raising out of a read.
-                logging.exception("Corrupt defaults %s; ignoring", path)
+                log.exception("Corrupt defaults %s; ignoring", path)
             Settings._defaults_cache[path] = cached
         return cached
 
@@ -230,7 +233,7 @@ class Settings:
             config.read(Settings.configfile)
             return config
         except CORRUPT_CONFIG_ERRORS:
-            logging.exception("Corrupt config %s; restoring from defaults", Settings.configfile)
+            log.exception("Corrupt config %s; restoring from defaults", Settings.configfile)
         Settings._restore_from_defaults()
         config = _new_parser()
         try:
@@ -238,7 +241,7 @@ class Settings:
         except CORRUPT_CONFIG_ERRORS:
             # The restore wrote unparseable content (defaults themselves
             # corrupt). Fall back to an empty config so the app still boots.
-            logging.exception("Config still unreadable after restore; starting empty")
+            log.exception("Config still unreadable after restore; starting empty")
             config = _new_parser()
         return config
 
@@ -255,7 +258,7 @@ class Settings:
         try:
             os.makedirs(config_dir, exist_ok=True)
         except OSError:
-            logging.exception("Cannot create config dir %s", config_dir)
+            log.exception("Cannot create config dir %s", config_dir)
             return
         contents = ""
         if os.path.exists(Settings.defconfigfile):
@@ -263,13 +266,13 @@ class Settings:
                 with open(Settings.defconfigfile, encoding="utf-8") as src:
                     contents = src.read()
             except (OSError, UnicodeDecodeError):
-                logging.exception("Cannot read defaults %s", Settings.defconfigfile)
+                log.exception("Cannot read defaults %s", Settings.defconfigfile)
         # A read must not raise, so a restore that cannot be written is logged
         # and the caller's re-read meets the same corruption.
         try:
             Settings._atomic_write_text(contents)
         except SettingsWriteError:
-            logging.exception("Could not restore %s from defaults", Settings.configfile)
+            log.exception("Could not restore %s from defaults", Settings.configfile)
 
     @staticmethod
     def write_config(config) -> None:
@@ -324,7 +327,7 @@ class Settings:
                 try:
                     os.unlink(tmp_path)
                 except OSError as cleanup_exc:
-                    logging.warning(
+                    log.warning(
                         f"Could not remove temporary file {tmp_path} after a failed "
                         f"write: {cleanup_exc}"
                     )

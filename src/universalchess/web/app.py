@@ -2897,9 +2897,10 @@ def save_all_settings(settings_dict, *, broadcast: bool = True) -> None:
     config = configparser.ConfigParser()
     config.read(Settings.configfile)
 
-    for section, values in settings_dict.items():
+    for section, submitted_values in settings_dict.items():
         if not config.has_section(section):
             config.add_section(section)
+        values = submitted_values
         if section == "lichess":
             values = _drop_redacted_lichess_token(values)
             values = _drop_stale_lichess_username(config, values)
@@ -2918,9 +2919,7 @@ def save_all_settings(settings_dict, *, broadcast: bool = True) -> None:
                 and not (_is_coach_api_key(key) and (value is None or value == ""))
             }
         for key, value in values.items():
-            # Handle booleans
-            if isinstance(value, bool):
-                value = "True" if value else "False"
+            # A JSON boolean is stored as "True"/"False", which str() produces.
             config.set(section, key, str(value))
 
     Settings.write_config(config)

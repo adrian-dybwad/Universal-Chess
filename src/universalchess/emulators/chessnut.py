@@ -290,14 +290,16 @@ class Chessnut:
             self._send_fen_notification()
 
     # Valid Chessnut command bytes for protocol detection
-    VALID_COMMANDS = {
-        CMD_INIT,
-        CMD_LED_CONTROL,
-        CMD_ENABLE_REPORTING,
-        CMD_HAPTIC,
-        CMD_BATTERY_REQUEST,
-        CMD_SOUND,
-    }
+    VALID_COMMANDS = frozenset(
+        {
+            CMD_INIT,
+            CMD_LED_CONTROL,
+            CMD_ENABLE_REPORTING,
+            CMD_HAPTIC,
+            CMD_BATTERY_REQUEST,
+            CMD_SOUND,
+        }
+    )
 
     def parse_byte(self, byte_value):
         """Parse one byte of incoming data.

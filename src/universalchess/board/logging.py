@@ -15,6 +15,7 @@ import os
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import ClassVar
 
 # Keep the on-disk debug log bounded so a long-running board never fills the
 # disk, while retaining recent history across restarts. The old handler opened
@@ -35,7 +36,7 @@ class ColoredFormatter(logging.Formatter):
     """
 
     # ANSI color codes
-    COLORS = {
+    COLORS: ClassVar[dict[str, str]] = {
         "DEBUG": "\033[36m",  # Cyan
         "INFO": "\033[32m",  # Green
         "WARNING": "\033[33m",  # Yellow

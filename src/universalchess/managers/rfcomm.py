@@ -102,10 +102,10 @@ class RfcommManager:
         - Proper resource management (subprocess cleanup)
     """
 
-    PIN_CONF_PATHS = [
+    PIN_CONF_PATHS = (
         "/etc/bluetooth/pin.conf",
         str(pathlib.Path(__file__).parent.parent.parent / "etc/bluetooth/pin.conf"),
-    ]
+    )
 
     # MAC address validation regex (XX:XX:XX:XX:XX:XX format)
     MAC_ADDRESS_REGEX = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
