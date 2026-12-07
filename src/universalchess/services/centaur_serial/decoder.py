@@ -8,8 +8,7 @@ lift/place and key events without owning the game.
 This module is intentionally pure: it takes bytes and yields decoded events, with
 no serial/threading/IO of its own, so it is trivially unit-testable and carries no
 application coupling. The framing and opcodes mirror UC's own driver
-(``universalchess.board.sync_centaur``) and the reference probe
-(``tools/dev-tools/probes/centaur_notify_events.py``):
+(``universalchess.board.sync_centaur``):
 
 Frame (board -> app): ``[type][len_hi][len_lo][addr1][addr2][payload...][csum]``
   - length is 14-bit: ``((len_hi & 0x7F) << 7) | (len_lo & 0x7F)`` and is the

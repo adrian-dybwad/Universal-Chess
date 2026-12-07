@@ -2025,8 +2025,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `/tmp` directory.
 - **The `simple_centaur` dev probe**: it loaded and exercised
   `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
-  exists under either package name, so it exited at startup. The `centaur` and
-  `centaur_min` probes cover raw serial probing.
+  exists under either package name, so it exited at startup.
+- **The five standalone Centaur serial probes** (`centaur`, `centaur_min`,
+  `centaur_one`, `centaur_notify` and `centaur_notify_events` in
+  `tools/dev-tools/probes`): each carried its own copy of the board's address
+  discovery and packet framing from the protocol work of late 2025, which
+  `universalchess.board.sync_centaur` and `services/centaur_serial` now
+  implement and test, and two still named an `async_centaur.py` that no longer
+  exists. The `board` probe exercises the board through the package, and
+  `tools/dev-tools/proxies/centaur.py` monitors live serial traffic.
 - **The VM setup in `scripts/vm-setup`**: it built a Debian Bullseye VM on a
   Mac to run the factory DGT Centaur software, relaying the board's serial port
   to it over TCP and its e-paper display through a proxy. The factory `centaur`
@@ -2063,11 +2070,10 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   accepts those patches. These packages are build and analyze tools, not
   the bundle the board serves.
 
-- **The `board` and `centaur_min` dev probes start again**: they put a
-  `DGTCentaurMods/opt` directory on the import path and imported from the
-  pre-rename `DGTCentaurMods` package, so `board` exited at startup and
-  `centaur_min` silently lost named commands. Both now import `universalchess`
-  from this checkout's `src/`. The `board` probe's battery readout called
+- **The `board` dev probe starts again**: it put a `DGTCentaurMods/opt`
+  directory on the import path and imported from the pre-rename
+  `DGTCentaurMods` package, so it exited at startup. It now imports
+  `universalchess` from this checkout's `src/`. Its battery readout called
   `getBatteryLevel`, which the board module no longer has; it now requests the
   battery byte and decodes it with the same function the board's polling
   service uses.
