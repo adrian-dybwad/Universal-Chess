@@ -475,71 +475,6 @@ def find_prebuilt_archive_url(releases: list, archive_name: str) -> str | None:
     return None
 
 
-def _is_within_directory(directory: Path, target: Path) -> bool:
-    """Return True if ``target`` resolves to ``directory`` or a path beneath it.
-
-    Containment primitive used to reject tar members that would escape the
-    extraction root via ``..`` segments or an absolute path (the path-traversal
-    vector ruff S202 / CodeQL flag). Both arguments are resolved (normalized,
-    symlink-free) before comparison so ``..`` cannot slip past.
-    """
-    directory = directory.resolve()
-    target = target.resolve()
-    return directory == target or directory in target.parents
-
-
-def _assert_tar_members_safe(tar: tarfile.TarFile, dest: Path) -> None:
-    """Raise if any member of ``tar`` would extract outside ``dest``.
-
-    Manual equivalent of the stdlib ``data`` extraction filter's traversal
-    guard, for interpreters that predate the ``filter=`` parameter (e.g.
-    Raspberry Pi OS bookworm ships Python 3.11.2, before the 3.11.4 backport).
-    Rejects members whose resolved path -- or, for links, whose resolved link
-    target -- escapes ``dest``.
-
-    Raises:
-        tarfile.TarError: on the first member that escapes ``dest``. TarError is
-            chosen so the caller's existing ``except tarfile.TarError`` treats a
-            malicious archive as an ordinary extraction failure.
-
-    """
-    dest = dest.resolve()
-    for member in tar.getmembers():
-        target = (dest / member.name).resolve()
-        if not _is_within_directory(dest, target):
-            raise tarfile.TarError(f"Refusing to extract '{member.name}': escapes {dest}")
-        if member.issym() or member.islnk():
-            link_target = (target.parent / member.linkname).resolve()
-            if not _is_within_directory(dest, link_target):
-                raise tarfile.TarError(
-                    f"Refusing to extract link '{member.name}' -> "
-                    f"'{member.linkname}': escapes {dest}"
-                )
-
-
-def _safe_extract_tar(tar: tarfile.TarFile, dest: Path) -> None:
-    """Extract ``tar`` into ``dest`` without allowing path traversal.
-
-    Prefers the stdlib ``data`` filter (Python 3.12+ and the
-    3.8.17+/3.9.17+/3.10.12+/3.11.4+ backports), which blocks ``..``/absolute
-    paths and also strips setuid bits and escaping links. On older interpreters
-    that lack the ``filter=`` parameter -- where passing it raises ``TypeError``
-    -- it validates members explicitly via :func:`_assert_tar_members_safe`
-    before a plain extract, enforcing the same no-escape invariant. Without the
-    version fallback the kwarg would raise on the deployment target (Pi OS
-    3.11.2) and silently break every prebuilt engine install.
-    """
-    try:
-        tar.extractall(dest, filter="data")
-        return
-    except TypeError:
-        # Interpreter predates the ``filter=`` parameter (e.g. Pi OS 3.11.2);
-        # fall through to explicit per-member validation below.
-        log.debug("tarfile extractall(filter=) unsupported; validating members manually")
-    _assert_tar_members_safe(tar, dest)
-    tar.extractall(dest)  # noqa: S202  # nosec B202  # members validated by _assert_tar_members_safe above
-
-
 @dataclass(frozen=True)
 class RequiredNet:
     """A companion neural-net file an engine needs before it can actually play.
@@ -2733,7 +2668,7 @@ class EngineManager:
             extract_dir.mkdir(parents=True, exist_ok=True)
 
             with tarfile.open(tmp_archive, "r:gz") as tar:
-                _safe_extract_tar(tar, extract_dir)
+                tar.extractall(extract_dir, filter="data")
 
             # Find and copy the engine binary
             # For most engines: arch/engine_name (single binary)

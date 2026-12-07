@@ -444,10 +444,7 @@ def _split_uploaded_image(raw_image: Path, tmp_dir: Path) -> tuple[Path, Path | 
             if not member.isfile():
                 continue
             member.name = name
-            try:
-                tar.extract(member, path=extract_dir, filter="data")
-            except TypeError:
-                tar.extract(member, path=extract_dir)
+            tar.extract(member, path=extract_dir, filter="data")
     root_gz = extract_dir / _BUNDLE_ROOT_MEMBER
     if not root_gz.is_file():
         raise CentaurImportError("The uploaded image is missing the Centaur application partition.")

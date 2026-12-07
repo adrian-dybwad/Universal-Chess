@@ -6222,7 +6222,7 @@ _log_interrupted_centaur_import(_centaur_import_store.reconcile_interrupted())
 # them identically. The engine_manager helpers (arch detection / safe tar
 # extraction) are reused. The names below are module globals so tests can point
 # them at temp locations (mirroring _engine_install_store / CONFIG_DIR).
-from universalchess.managers.engine_manager import _safe_extract_tar, get_current_arch
+from universalchess.managers.engine_manager import get_current_arch
 from universalchess.services import custom_engines as _custom_engines
 from universalchess.services.custom_engine_registry import (
     CUSTOM_ENGINE_STORE as _custom_engine_store,
@@ -6374,7 +6374,6 @@ def _run_custom_url_install(engine_id: str, display_name: str, url: str):
             is_archive=_looks_like_gzip(tmp_path),
             dest_path=dest_path,
             expected_arch=get_current_arch(),
-            safe_extract=_safe_extract_tar,
         )
         if err:
             _engine_install_store.finish(success=False, error=err)
@@ -6726,7 +6725,6 @@ def api_upload_engine():
             is_archive=is_archive,
             dest_path=dest_path,
             expected_arch=get_current_arch(),
-            safe_extract=_safe_extract_tar,
         )
         if err:
             return jsonify({"success": False, "error": err}), 400

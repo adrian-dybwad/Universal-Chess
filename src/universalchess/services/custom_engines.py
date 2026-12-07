@@ -33,7 +33,6 @@ import socket
 import tarfile
 import tempfile
 from collections.abc import Callable
-from pathlib import Path
 from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
@@ -197,35 +196,30 @@ def locate_engine_binary_in_dir(root, expected_arch) -> tuple[str | None, str | 
     return matches[0], None
 
 
-def install_binary_payload(
-    *, source_path, is_archive, dest_path, expected_arch, safe_extract
-) -> str | None:
+def install_binary_payload(*, source_path, is_archive, dest_path, expected_arch) -> str | None:
     """Place a single validated UCI binary at ``dest_path``; return an error or None.
 
     For a raw binary, the file's architecture is validated and the file is copied
-    into place. For a ``.tar.gz``, it is extracted with the injected
-    path-traversal-safe extractor, the single matching-arch binary is located,
-    and that file is copied into place. The installed file is made executable
-    by its owner only (0o700): both services that launch engines run as the
-    uploading user, and root launches it through the owner bit.
+    into place. For a ``.tar.gz``, it is extracted with the stdlib ``data``
+    filter, which keeps every member inside the extraction directory; the single
+    matching-arch binary is located and copied into place. The installed file is
+    made executable by its owner only (0o700): both services that launch engines
+    run as the uploading user, and root launches it through the owner bit.
     """
     if is_archive:
-        return _install_archive(source_path, dest_path, expected_arch, safe_extract)
+        return _install_archive(source_path, dest_path, expected_arch)
     err = validate_binary_arch(source_path, expected_arch)
     if err:
         return err
     return _place_binary(source_path, dest_path)
 
 
-def _install_archive(source_path, dest_path, expected_arch, safe_extract) -> str | None:
+def _install_archive(source_path, dest_path, expected_arch) -> str | None:
     tmpdir = tempfile.mkdtemp(prefix="custom_engine_")
     try:
         try:
             with tarfile.open(source_path, "r:gz") as tar:
-                # Path-traversal-safe extraction is the caller's responsibility,
-                # injected so this module need not import engine_manager. The
-                # extractor expects a Path for its pre-3.11.4 fallback branch.
-                safe_extract(tar, Path(tmpdir))
+                tar.extractall(tmpdir, filter="data")
         except tarfile.TarError as e:
             # TarError detail can include member paths; log it and return a
             # generic message rather than leaking internals to the client.

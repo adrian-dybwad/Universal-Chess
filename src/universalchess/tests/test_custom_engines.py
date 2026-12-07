@@ -31,7 +31,6 @@ from pathlib import Path
 
 import pytest
 
-from universalchess.managers.engine_manager import _safe_extract_tar
 from universalchess.services import custom_engines as ce
 from universalchess.services.custom_engine_registry import (
     CustomEngine,
@@ -363,7 +362,6 @@ def test_install_binary_payload_raw(tmp_path):
         is_archive=False,
         dest_path=str(dest),
         expected_arch="arm64",
-        safe_extract=_safe_extract_tar,
     )
     assert err is None
     assert dest.exists()
@@ -385,7 +383,6 @@ def test_install_binary_payload_raw_wrong_arch_rejected(tmp_path):
         is_archive=False,
         dest_path=str(dest),
         expected_arch="arm64",
-        safe_extract=_safe_extract_tar,
     )
     assert err is not None
     assert not dest.exists()
@@ -410,11 +407,88 @@ def test_install_binary_payload_targz_single_binary(tmp_path):
         is_archive=True,
         dest_path=str(dest),
         expected_arch="arm64",
-        safe_extract=_safe_extract_tar,
     )
     assert err is None
     assert dest.exists() and os.access(dest, os.X_OK)
     assert stat.S_IMODE(dest.stat().st_mode) == OWNER_ONLY_EXECUTABLE
+
+
+def _escaping_archive(path: Path, kind: str, escape_target: Path) -> Path:
+    """Write a .tar.gz holding a valid arm64 engine plus one member of ``kind``.
+
+    The valid engine is what makes a missed refusal visible: an extractor that
+    let the escaping member through would install the engine successfully.
+    """
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w") as tar:
+        engine = _elf_header("arm64") + b"\x00" * 16
+        info = tarfile.TarInfo("engine")
+        info.size = len(engine)
+        tar.addfile(info, io.BytesIO(engine))
+        escaping_names = {
+            "parent_segment": "../" * 8 + str(escape_target).lstrip("/"),
+            "nested_parent_segment": "bin/" + "../" * 9 + str(escape_target).lstrip("/"),
+            "absolute_path": str(escape_target),
+        }
+        if kind == "escaping_symlink":
+            link = tarfile.TarInfo("escape-link")
+            link.type = tarfile.SYMTYPE
+            link.linkname = str(escape_target)
+            tar.addfile(link)
+        else:
+            payload = b"written outside the extraction directory"
+            info = tarfile.TarInfo(escaping_names[kind])
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+    path.write_bytes(gzip.compress(raw.getvalue()))
+    return path
+
+
+ARCHIVE_REFUSAL = "Could not extract the archive; it may be corrupt or not a valid .tar.gz."
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected_error"),
+    [
+        ("parent_segment", ARCHIVE_REFUSAL),
+        ("nested_parent_segment", ARCHIVE_REFUSAL),
+        ("escaping_symlink", ARCHIVE_REFUSAL),
+        # The data filter strips the leading slash instead of refusing, so the
+        # member lands inside the extraction directory and the engine installs.
+        ("absolute_path", None),
+    ],
+)
+def test_install_binary_payload_keeps_every_archive_member_inside_its_directory(
+    tmp_path, kind, expected_error
+):
+    """No member of an uploaded archive is written outside the extraction directory.
+
+    Why this test exists: the upload is a file from the browser, extracted on
+    the board. Each ``kind`` is one way out of the directory that the stdlib
+    ``data`` filter closes: a ``..`` path, a ``..`` path below a subdirectory
+    and a symlink pointing outside are refused; an absolute path is re-rooted
+    inside. The archive also holds a valid engine, so an extraction that let a
+    refused member through would install.
+
+    How a regression manifests: ``escape.txt`` exists outside the extraction
+    directory, or a refused archive returns ``None`` and installs the engine at
+    ``dest`` -- extraction ran without the filter.
+    """
+    escape_target = tmp_path / "escape.txt"
+    archive = _escaping_archive(tmp_path / "engine.tar.gz", kind, escape_target)
+    dest = tmp_path / "engines" / "mine"
+    dest.parent.mkdir()
+
+    err = ce.install_binary_payload(
+        source_path=str(archive),
+        is_archive=True,
+        dest_path=str(dest),
+        expected_arch="arm64",
+    )
+
+    assert not escape_target.exists()
+    assert err == expected_error
+    assert dest.exists() is (expected_error is None)
 
 
 def test_install_binary_payload_targz_multiple_binaries_rejected(tmp_path):
@@ -433,7 +507,6 @@ def test_install_binary_payload_targz_multiple_binaries_rejected(tmp_path):
         is_archive=True,
         dest_path=str(dest),
         expected_arch="arm64",
-        safe_extract=_safe_extract_tar,
     )
     assert err is not None
     assert not dest.exists()
