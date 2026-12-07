@@ -5,18 +5,13 @@ The proxy moves ``/dev/ttyS0`` aside and opens it as the login user. It used to
 readable and writable by every local user after the proxy exited.
 """
 
-import importlib.util
 import stat
-import sys
 import types
-from pathlib import Path
 
 import pytest
 
-import universalchess
+from universalchess.tests.centaur_proxy_fixture import load_proxy
 
-REPO_ROOT = Path(universalchess.__file__).resolve().parent.parent.parent
-PROXY = REPO_ROOT / "tools" / "dev-tools" / "proxies" / "centaur.py"
 DEVICE = "/dev/ttyS0.real"
 ORIGINAL_UID = 0
 ORIGINAL_GID = 5
@@ -27,13 +22,7 @@ PROXY_UID = 1000
 @pytest.fixture
 def proxy(monkeypatch):
     """Load the proxy script with pyserial stubbed and sudo commands recorded."""
-    monkeypatch.setitem(sys.modules, "serial", types.ModuleType("serial"))
-    spec = importlib.util.spec_from_file_location("centaur_dev_proxy", PROXY)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    commands = []
-    monkeypatch.setattr(module, "run_command", lambda cmd, **_kwargs: commands.append(cmd))
+    module = load_proxy(monkeypatch)
     monkeypatch.setattr(module.os, "getuid", lambda: PROXY_UID)
     monkeypatch.setattr(
         module.os,
@@ -44,7 +33,6 @@ def proxy(monkeypatch):
             st_mode=stat.S_IFCHR | ORIGINAL_MODE,
         ),
     )
-    module.recorded_commands = commands
     return module
 
 

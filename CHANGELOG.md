@@ -2085,6 +2085,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   fails is now logged with its traceback and the session continues; a one-shot
   run ends with the error and a non-zero exit.
 
+- **The Centaur serial dev proxy stops when a relay stops**: each direction of
+  traffic runs on its own thread, and a thread that hit an error printed one
+  line and exited while the proxy kept running, relaying the other direction
+  only. An error that was not I/O was reduced to the same line, and a proxy
+  that failed to start printed the error and exited 0. Either relay ending now
+  stops the proxy and puts `/dev/ttyS0` back; an I/O error is reported as
+  before, any other error raises with its traceback, and a failed start exits
+  non-zero after the device is restored.
+
 - **The e-paper widget demo starts again**: it imported `epaper` as a
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called

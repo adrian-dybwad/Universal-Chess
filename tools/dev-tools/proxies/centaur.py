@@ -27,7 +27,7 @@ To do this, use the kill command in a separate ssh session as follows:
 
 NOTE: If the ttyS0 port is not restored correctly on exiting this proxy script,
 running the centaur software on its own will not work and you may also have
-trouble using any Centaur Mods as well.
+trouble using Universal Chess as well.
 
 To restore the ttyS0 port, do the following:
     a) See if a port exists with the name /dev/ttyS0.real:
@@ -42,6 +42,7 @@ To restore the ttyS0 port, do the following:
 """
 
 import contextlib
+import errno
 import fcntl
 import os
 import pty
@@ -66,29 +67,26 @@ def run_command(cmd, ignore_errors=False, capture_output=False):
 
     Args:
         cmd: Command to run, as an argv list
-        ignore_errors: If True, ignore non-zero exit codes
+        ignore_errors: If True, a non-zero exit or a command that cannot be
+            started (``OSError``) returns instead of raising
         capture_output: If True, capture and return stdout/stderr
 
     Returns:
-        subprocess.CompletedProcess or None
+        subprocess.CompletedProcess, or None when the command could not be started
+        and ``ignore_errors`` is set
 
     """
     try:
-        result = subprocess.run(  # noqa: S603  # nosec B603 - callers pass fixed argv lists
+        return subprocess.run(  # noqa: S603  # nosec B603 - callers pass fixed argv lists
             cmd,
             stdout=subprocess.PIPE if capture_output else None,
             stderr=subprocess.PIPE if capture_output else None,
             check=not ignore_errors,
         )
-        return result
-    except subprocess.CalledProcessError:
+    except OSError as e:
         if not ignore_errors:
             raise
-        return None
-    except Exception as e:
-        if not ignore_errors:
-            print(f"Error running command {cmd}: {e}", file=sys.stderr)
-            raise
+        print(f"Could not run {cmd}: {e}", file=sys.stderr)
         return None
 
 
@@ -100,7 +98,7 @@ def format_hex(data):
 def log_message(direction, data, timestamp=None):
     """Log a serial message with timestamp."""
     if timestamp is None:
-        timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        timestamp = datetime.now().astimezone().strftime("%H:%M:%S.%f")[:-3]
     hex_str = format_hex(data)
     log_line = f"[{timestamp}] {direction}: {hex_str}"
     print(log_line)
@@ -151,43 +149,50 @@ class SerialProxy:
         self.real_permissions = None
 
     def relay_pty_to_real(self) -> None:
-        """Relay data from PTY master to real device (client -> hardware)."""
-        while self.keep_running:
-            try:
-                # Read from PTY master file descriptor
-                data = os.read(self.master_fd, 4096)
-                if data:
-                    log_message("CLIENT->REAL", data)
-                    self.real_ser.write(data)
-                    self.real_ser.flush()
-                time.sleep(0.001)  # Small delay to prevent CPU spinning
-            except BlockingIOError:
-                # No data available, continue
-                time.sleep(0.001)
-                continue
-            except OSError as e:
-                # EOF or connection closed
-                if self.keep_running and e.errno != 5:  # Ignore "Input/output error" on close
-                    print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
-                break
-            except Exception as e:
-                if self.keep_running:
-                    print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
-                break
+        """Relay data from PTY master to real device (client -> hardware).
+
+        The proxy stops when this relay ends, however it ends: relaying one
+        direction only would look like a running proxy while the board went deaf.
+        """
+        try:
+            while self.keep_running:
+                try:
+                    data = os.read(self.master_fd, 4096)
+                    if data:
+                        log_message("CLIENT->REAL", data)
+                        self.real_ser.write(data)
+                        self.real_ser.flush()
+                    time.sleep(0.001)  # Small delay to prevent CPU spinning
+                except BlockingIOError:
+                    time.sleep(0.001)
+                except OSError as e:
+                    # EIO is what reading the master gives once cleanup closed the PTY.
+                    if self.keep_running and e.errno != errno.EIO:
+                        print(f"Error in CLIENT->REAL relay: {e}", file=sys.stderr)
+                    break
+        finally:
+            self.keep_running = False
 
     def relay_real_to_pty(self) -> None:
-        """Relay data from real device to PTY master (hardware -> client)."""
-        while self.keep_running:
-            try:
-                data = self.real_ser.read(1000)
-                if data:
-                    log_message("REAL->CLIENT", data)
-                    os.write(self.master_fd, data)
-                time.sleep(0.001)
-            except Exception as e:
-                if self.keep_running:
-                    print(f"Error in REAL->CLIENT relay: {e}", file=sys.stderr)
-                break
+        """Relay data from real device to PTY master (hardware -> client).
+
+        The proxy stops when this relay ends, however it ends (see
+        ``relay_pty_to_real``).
+        """
+        try:
+            while self.keep_running:
+                try:
+                    data = self.real_ser.read(1000)
+                    if data:
+                        log_message("REAL->CLIENT", data)
+                        os.write(self.master_fd, data)
+                    time.sleep(0.001)
+                except OSError as e:
+                    if self.keep_running:
+                        print(f"Error in REAL->CLIENT relay: {e}", file=sys.stderr)
+                    break
+        finally:
+            self.keep_running = False
 
     def cleanup(self) -> None:
         """Stop the relay, close everything, and put ``/dev/ttyS0`` back as it was."""
@@ -283,11 +288,6 @@ class SerialProxy:
 
         except KeyboardInterrupt:  # noqa: S110  # Ctrl-C is how the proxy is stopped
             pass
-        except Exception as e:
-            print(f"Error: {e}", file=sys.stderr)
-            import traceback
-
-            traceback.print_exc()
         finally:
             self.cleanup()
 
