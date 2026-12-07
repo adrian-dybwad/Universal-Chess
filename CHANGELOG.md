@@ -2094,6 +2094,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   before, any other error raises with its traceback, and a failed start exits
   non-zero after the device is restored.
 
+- **The endgame verifier no longer passes positions it could not check**:
+  `tools/dev-tools/verify_endgames.py` printed a tablebase error as a warning
+  and still counted the position as verified, so a run without network access
+  reported every endgame verified and exited 0. A position the tablebase could
+  not answer for is now counted as unverified in the summary and fails the
+  run, and an error that is not a network or response error raises instead of
+  being retried as a tablebase error.
+
 - **The e-paper widget demo starts again**: it imported `epaper` as a
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called

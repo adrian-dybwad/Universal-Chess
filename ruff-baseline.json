@@ -685,5 +685,5 @@
   "tools/dev-tools/sniffers/millennium_ble.py": {"ANN001": 1, "ANN201": 3, "ANN202": 5, "ANN204": 1, "ARG001": 1, "BLE001": 2, "C401": 2, "C901": 2, "D400": 1, "D401": 1, "D415": 1, "DTZ005": 1, "E501": 4, "PLR0912": 2, "PLR0915": 2, "PLR2004": 6, "T201": 142, "W293": 5},
   "tools/dev-tools/sniffers/millennium_rfcomm.py": {"ANN201": 2, "BLE001": 7, "C901": 3, "D103": 1, "D400": 1, "D415": 1, "EXE001": 1, "G004": 18, "PERF401": 1, "PLR0915": 2, "PLR2004": 3, "PLW2901": 1, "RET504": 1, "RUF015": 1, "T201": 28, "TRY400": 15},
   "tools/dev-tools/sniffers/pegasus_ble.py": {"ANN001": 1, "ANN201": 3, "ANN202": 7, "ANN204": 1, "ARG001": 1, "BLE001": 2, "C401": 1, "C901": 1, "D400": 1, "D401": 1, "D415": 1, "DTZ005": 1, "E501": 3, "EXE001": 1, "PLR0912": 1, "PLR0915": 2, "PLR2004": 5, "T201": 147, "W293": 5},
-  "tools/dev-tools/verify_endgames.py": {"ANN001": 1, "ANN201": 2, "BLE001": 1, "D103": 2, "EM102": 1, "INP001": 1, "PLR2004": 1, "RET503": 1, "T201": 7, "TRY003": 1}
+  "tools/dev-tools/verify_endgames.py": {"ANN001": 1, "ANN201": 2, "D103": 2, "EM102": 1, "INP001": 1, "T201": 7, "TRY003": 1}
 }

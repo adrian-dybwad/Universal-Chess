@@ -22,6 +22,7 @@ import urllib.request
 import chess
 
 TB_URL = "https://tablebase.lichess.ovh/standard?"
+TB_ATTEMPTS = 4
 
 # section -> name -> (fen, expected_result)
 # expected_result is from the side-to-move perspective: "win", "draw", or "loss"
@@ -85,18 +86,22 @@ def tb_lookup(fen):
     if not url.startswith("https://"):
         raise ValueError(f"refusing non-https tablebase URL: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "universalchess-endgame-verify"})  # noqa: S310
-    for attempt in range(4):
+    last_error = None
+    for attempt in range(TB_ATTEMPTS):
+        if attempt:
+            time.sleep(1.0)
         try:
             with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected - https-only, guarded above
                 return json.load(resp)
-        except Exception as exc:
-            if attempt == 3:
-                return {"error": str(exc)}
-            time.sleep(1.0)
+        # URLError and timeouts are OSError; a malformed body is a ValueError.
+        except (OSError, ValueError) as exc:
+            last_error = exc
+    return {"error": str(last_error)}
 
 
 def main():
     failures = 0
+    unverified = 0
     total = 0
     for section, entries in CURATED.items():
         print(f"[{section}]")
@@ -119,6 +124,7 @@ def main():
             d = tb_lookup(fen)
             if "error" in d:
                 print(f"  WARN {name}: tablebase error: {d['error']}")
+                unverified += 1
                 continue
             cat = d.get("category")
             dtm = d.get("dtm")
@@ -126,8 +132,9 @@ def main():
             if not ok:
                 failures += 1
             print(f"  {'OK  ' if ok else 'FAIL'} {name:28} tb={cat} dtm={dtm} exp={expected}")
-    print(f"\n{total - failures}/{total} verified; {failures} failure(s).")
-    sys.exit(1 if failures else 0)
+    verified = total - failures - unverified
+    print(f"\n{verified}/{total} verified; {failures} failure(s); {unverified} unverified.")
+    sys.exit(1 if failures or unverified else 0)
 
 
 if __name__ == "__main__":
