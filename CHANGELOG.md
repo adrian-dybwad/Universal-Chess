@@ -2007,9 +2007,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   for Debian's packages with the newest PyPI release, and the test board runs
   Trixie. Trixie (Python 3.13) is now the only supported release: the package
   depends on `python3 (>= 3.13)`, and ruff, CI, tox and the wheel-lock
-  resolver all target 3.13. Raspberry Pi OS Trixie's 32-bit image runs on
-  every Raspberry Pi model, so no Centaur board is left without a supported
-  OS; a Bookworm board is reflashed with Trixie.
+  resolver all target 3.13. The release workflow builds the prebuilt engines
+  in Trixie containers, so they link against the libraries a board has.
+  Raspberry Pi OS Trixie's 32-bit image runs on every Raspberry Pi model, so
+  no Centaur board is left without a supported OS; a Bookworm board is
+  reflashed with Trixie.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
@@ -4310,6 +4312,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     install queue, is logged with its traceback too.
   - A package install that stalled was logged as an error ahead of the check
     that decides whether the packages arrived. It is a warning.
+
+- **The release workflow never built Maia**: its lc0 configure step passed
+  `-Dnvcc=false`, an option lc0 v0.32.1 does not declare, so `meson setup`
+  stopped with `Unknown options: "nvcc"` on both architectures and the engine
+  archives carried Maia's weights without `lc0`. The option had been removed
+  from the on-device build only: the workflow, the on-device build and
+  `build.sh --with-lc0` each kept their own copy of the lc0 tag and options,
+  and the workflow's copy also lacked the BLAS options and the 32-bit LTO
+  opt-out. All three now take the tag and options from
+  `lc0-build-options.sh`, beside `build-maia.sh`. Past configure, the
+  workflow fetched the Leela net as a required download, and that URL now
+  answers 400, so the step would still have failed after lc0 built; a board
+  treats the same net as optional. The workflow now fetches the nets through
+  `build-maia.sh --weights-only`, and assembles Maia outside the archive's
+  directory so a failed step ships no `maia/` at all.
 
 - **An engine player that could not load its engine lost the reason**: the
   engine registry's background loader passed the player a new, unclassified

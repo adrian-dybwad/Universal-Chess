@@ -42,6 +42,103 @@ def _maia_script_packages() -> set:
     return set(match.group(1).split())
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+LC0_BUILD_OPTIONS = SCRIPTS_DIR / "lc0-build-options.sh"
+# Every script that configures an lc0 build: the on-device Maia install, the
+# release prebuilts, and the package build behind build.sh --with-lc0.
+LC0_BUILDERS = (
+    SCRIPTS_DIR / "build-maia.sh",
+    REPO_ROOT / "scripts" / "engines" / "ci-build-engines.sh",
+    REPO_ROOT / "scripts" / "engines" / "build-lc0.sh",
+)
+# Options the pinned lc0's meson_options.txt does not declare. meson setup
+# aborts on any of them with 'Unknown options: "nvcc"'.
+UNDECLARED_LC0_OPTIONS = ("-Dnvcc",)
+LC0_BOARD_ARCHES = ("armv6l", "armv7l", "aarch64")
+
+
+def _lc0_meson_options(arch: str) -> list[str]:
+    """The lc0 meson options the shared file prints with `uname -m` reporting `arch`."""
+    result = subprocess.run(  # noqa: S603  # nosec B603  # runs the repo's own script through a resolved interpreter, with no external input
+        [
+            "/bin/bash",
+            "-c",
+            f'source "{LC0_BUILD_OPTIONS}"; uname() {{ echo "{arch}"; }}; lc0_meson_options',
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    return result.stdout.splitlines()
+
+
+class TestLc0BuildOptions:
+    """One lc0 version and option list, shared by every script that builds lc0."""
+
+    @pytest.mark.parametrize("builder", LC0_BUILDERS, ids=lambda path: path.name)
+    def test_every_lc0_build_takes_its_version_and_options_from_the_shared_file(self, builder):
+        """No lc0 build pins its own tag or passes its own meson option.
+
+        Why this test exists: three copies of the option list drifted apart.
+        ``-Dnvcc=false`` was removed from build-maia.sh only, so the release
+        workflow's ``meson setup`` kept aborting and no engine archive carried
+        Maia; that copy also lacked the 32-bit LTO opt-out and the BLAS options.
+
+        How the regression manifests: the builder no longer sources
+        lc0-build-options.sh, clones lc0 at a tag of its own, or carries a
+        ``-D`` option that the shared list does not supply.
+        """
+        text = builder.read_text()
+        lc0_clones = re.findall(r"git clone(?:[^\n]*\\\n)*[^\n]*LeelaChessZero/lc0", text)
+
+        assert LC0_BUILD_OPTIONS.name in text
+        assert "lc0_meson_options" in text
+        assert len(lc0_clones) == 1
+        assert "LC0_VERSION" in lc0_clones[0]
+        assert re.findall(r"-D[\w:-]+=", text) == []
+
+    def test_the_release_maia_is_staged_whole_with_the_on_device_nets(self):
+        """The release build fetches Maia's nets as a board does and ships Maia only when complete.
+
+        Why this test exists: the release build kept its own copy of the net
+        URLs and fetched the optional Leela net with ``set -e``, so the dead
+        Leela URL failed the whole Maia step even after lc0 built. It also
+        created ``maia/`` before building, so a failed step still shipped a
+        ``maia/`` the installer took for a whole engine. How the regression
+        manifests: the script names a net URL itself, fetches nets other than
+        through build-maia.sh's weights-only mode, or creates the archive's
+        ``maia/`` directory other than by moving a finished one into place.
+        """
+        text = (REPO_ROOT / "scripts" / "engines" / "ci-build-engines.sh").read_text()
+
+        assert re.findall(r"https://[^\s\"]*(?:maia-chess|lczero)", text) == []
+        assert "build-maia.sh --weights-only" in text
+        assert re.findall(r"mkdir[^\n]*\$\{OUT\}/maia", text) == []
+        assert re.findall(r'mv "\$\{stage\}" "\$\{OUT\}/maia"', text) != []
+
+    @pytest.mark.parametrize("arch", LC0_BOARD_ARCHES)
+    def test_the_shared_options_declare_nothing_the_pinned_lc0_lacks(self, arch):
+        """The shared list configures a CPU-only BLAS build with no undeclared option.
+
+        Why this test exists: an undeclared option makes ``meson setup`` abort
+        before compiling, a failure that shows only on a board or in the release
+        workflow. How the regression manifests: an undeclared option is printed,
+        or the BLAS backend or a disabled GPU backend is missing from the list.
+        """
+        options = _lc0_meson_options(arch)
+
+        assert [o for o in options if o.split("=")[0] in UNDECLARED_LC0_OPTIONS] == []
+        assert len(options) == len(set(options))
+        for required in (
+            "--buildtype=release",
+            "-Dblas=true",
+            "-Dopenblas=true",
+            "-Dplain_cuda=false",
+        ):
+            assert required in options, f"{required} missing on {arch}: {options!r}"
+
+
 class TestMaiaProgressReporting:
     """The progress contract between build-maia.sh and the installer's parser."""
 
@@ -851,22 +948,6 @@ class TestMaiaBuildCommand:
         assert ".uc-build-total" in content
         # already-completed is derived as full_total - remaining-this-run.
         assert "full_total - remaining" in content
-
-    def test_build_script_passes_no_removed_nvcc_meson_option(self):
-        """build-maia.sh must not pass the ``-Dnvcc`` meson option.
-
-        Why this test exists: the script pins lc0 ``v0.32.1``, whose
-        meson_options.txt has no boolean ``nvcc`` option (it was superseded by
-        ``nvcc_ccbin``/``cc_cuda``). Passing ``-Dnvcc=false`` makes ``meson setup``
-        abort immediately with ``Unknown options: "nvcc"``, so the build never
-        starts -- a configure-time failure that only reproduces on-device.
-
-        How the regression manifests: re-adding ``-Dnvcc`` (e.g. by copying an
-        older option list) reintroduces the meson configure abort for the pinned
-        lc0 version.
-        """
-        content = (SCRIPTS_DIR / "build-maia.sh").read_text()
-        assert "-Dnvcc" not in content
 
     def test_script_path_has_no_engines_component(self):
         """The build script must not sit under any directory named ``engines``.

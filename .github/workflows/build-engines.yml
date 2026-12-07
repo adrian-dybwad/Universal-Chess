@@ -19,6 +19,9 @@ permissions: {}
 # The set of engines and their per-arch build commands lives in
 # scripts/engines/ci-build-engines.sh (the single source of truth, shared by the
 # arm64 and armhf jobs below). Stockfish is a system package and is not built here.
+#
+# The containers run the Debian release the board runs (trixie), so a prebuilt
+# links against the libraries a board has.
 
 jobs:
   build-arm64:
@@ -39,7 +42,7 @@ jobs:
           docker run --rm --platform linux/arm64 \
             -v ${{ github.workspace }}:/workspace \
             -w /workspace \
-            arm64v8/debian:bookworm \
+            arm64v8/debian:trixie \
             bash -c '
               set -e
               apt-get update
@@ -79,7 +82,7 @@ jobs:
           docker run --rm --platform linux/arm/v7 \
             -v ${{ github.workspace }}:/workspace \
             -w /workspace \
-            arm32v7/debian:bookworm \
+            arm32v7/debian:trixie \
             bash -c '
               set -e
               apt-get update

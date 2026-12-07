@@ -16,7 +16,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="${1:-$(pwd)}"
 BUILD_DIR="/tmp/lc0-build-$$"
-LC0_VERSION="v0.32.1"  # Update as needed
+# LC0_VERSION and the meson options for it, shared with the on-device build.
+# shellcheck source=../../src/universalchess/scripts/lc0-build-options.sh
+source "${SCRIPT_DIR}/../../src/universalchess/scripts/lc0-build-options.sh"
 
 # Maia weights to download
 MAIA_WEIGHTS=(
@@ -116,24 +118,9 @@ build_lc0() {
     # Apply ARM-specific patches if needed
     apply_arm_patches "$arch"
     
-    # Configure build options based on architecture
-    # Using correct lc0 meson option names (see meson_options.txt)
-    local build_opts="-Ddefault_library=static"
-    
-    # Enable BLAS backend (CPU only, works on all ARM)
-    build_opts="$build_opts -Dblas=true -Dopenblas=true"
-    
-    # Disable GPU backends (not available on Pi)
-    # Note: lc0 uses "plain_cuda" not "cuda"
-    build_opts="$build_opts -Dplain_cuda=false -Dcudnn=false -Dopencl=false -Ddx=false -Donednn=false -Dmetal=disabled"
-    
-    # Disable x86-specific features that don't exist on ARM
-    build_opts="$build_opts -Dispc=false -Dpopcnt=false -Df16c=false -Dpext=false"
-    
-    # Disable optional features we don't need
-    build_opts="$build_opts -Dgtest=false -Donnx=false -Dnvcc=false -Dpython_bindings=false"
-    
-    log "Configuring build with options: $build_opts"
+    local meson_opts
+    mapfile -t meson_opts < <(lc0_meson_options)
+    log "Configuring build with options: ${meson_opts[*]}"
     
     # Use clang for better ARM optimization
     export CC=clang
@@ -142,7 +129,7 @@ build_lc0() {
     # Don't use build.sh - it runs ninja with full parallelism which can OOM on Pi
     # Instead, manually run meson and ninja with limited parallelism
     log "Running meson setup..."
-    meson setup build/release --buildtype=release $build_opts
+    meson setup build/release "${meson_opts[@]}"
     
     # Build with -j2 to avoid OOM kills on Raspberry Pi
     # Full parallelism (-j4 or more) can exhaust RAM during C++ compilation

@@ -40,7 +40,7 @@
 #     libatomic calls); forced in with --no-as-needed because the recipe places
 #     LDFLAGS before the objects.
 #   - Reckless is a Rust engine (edition 2024, Rust >= 1.88). The container's apt
-#     rustc is 1.63, so its build bootstraps a pinned rustup toolchain and invokes
+#     rustc is 1.85, so its build bootstraps a pinned rustup toolchain and invokes
 #     cargo directly with --no-default-features (disables the syzygy feature, the
 #     only clang caller). RUSTFLAGS is pinned to a portable baseline rather than
 #     target-cpu=native, which is unreliable under QEMU.
@@ -54,7 +54,7 @@ set -u
 
 ARCH="${1:?usage: ci-build-engines.sh <arch>}"
 OUT="/workspace/engine-binaries/${ARCH}"
-mkdir -p "${OUT}/maia/maia_weights" "${OUT}/maia/leela_weights"
+mkdir -p "${OUT}"
 
 SUCCEEDED=()
 FAILED=()
@@ -210,8 +210,8 @@ zahak_build() {
 }
 
 reckless_build() {
-	# Reckless is a Rust engine (edition 2024, needs Rust >= 1.88). The bookworm
-	# container's apt rustc is 1.63 -- too old -- so bootstrap a pinned rustup
+	# Reckless is a Rust engine (edition 2024, needs Rust >= 1.88). The trixie
+	# container's apt rustc is 1.85 -- too old -- so bootstrap a pinned rustup
 	# toolchain, the same approach as the on-device build. rustup/cargo are placed
 	# under /opt so they do not depend on $HOME.
 	export RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
@@ -234,27 +234,28 @@ reckless_build() {
 }
 
 maia_build() {
-	git clone --depth 1 --branch v0.32.1 --recurse-submodules \
+	# The tag and meson options are the on-device build's, so the prebuilt is the
+	# binary a board would build for itself.
+	# shellcheck source=../../src/universalchess/scripts/lc0-build-options.sh
+	source /workspace/src/universalchess/scripts/lc0-build-options.sh
+	git clone --depth 1 --branch "${LC0_VERSION}" --recurse-submodules \
 		https://github.com/LeelaChessZero/lc0.git /tmp/lc0
 	cd /tmp/lc0
 	rm -rf build/release
-	CC=clang CXX=clang++ meson setup build/release --buildtype=release \
-		-Dplain_cuda=false -Dcudnn=false -Dopencl=false -Ddx=false \
-		-Donednn=false -Dmetal=disabled -Dispc=false -Dgtest=false \
-		-Donnx=false -Dnvcc=false -Dpython_bindings=false \
-		-Dpopcnt=false -Df16c=false -Dpext=false
+	local meson_opts
+	mapfile -t meson_opts < <(lc0_meson_options)
+	CC=clang CXX=clang++ meson setup build/release "${meson_opts[@]}"
 	ninja -C build/release -j2
-	cp build/release/lc0 "${OUT}/maia/lc0"
 
-	# Maia weights (human-like play across ELO levels).
-	cd "${OUT}/maia/maia_weights"
-	for elo in 1100 1200 1300 1400 1500 1600 1700 1800 1900; do
-		wget -q "https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-${elo}.pb.gz"
-	done
-
-	# Leela weights: T1-256x10 (small/fast, CPU-friendly).
-	cd "${OUT}/maia/leela_weights"
-	wget -q -O t1-256x10.pb.gz "https://training.lczero.org/get_network?sha=00af53b081e80147172e6f281c01571016924e9aac89cdf6666a1cc3a4ecf5bf"
+	# Assembled outside OUT and moved in only once complete: the installer takes
+	# an archive's maia/ as the whole engine, so a partial one must not ship.
+	local stage=/tmp/maia-stage
+	mkdir -p "${stage}"
+	cp build/release/lc0 "${stage}/lc0"
+	# The nets come from the on-device build's own download, so both fetch the
+	# same files from the same URLs, and both treat the Leela net as optional.
+	bash /workspace/src/universalchess/scripts/build-maia.sh --weights-only "${stage}"
+	mv "${stage}" "${OUT}/maia"
 }
 
 # Berserk, Weiss and Arasan are 64-bit-only. Berserk and Weiss use `__int128`
