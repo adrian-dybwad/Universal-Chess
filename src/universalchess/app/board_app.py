@@ -3762,6 +3762,8 @@ def _handle_settings(initial_selection: str | None = None):
                 _session.show_menu()
                 return system_result
 
+    return None
+
 
 # ============================================================================
 # Player Menu Handlers
@@ -6228,10 +6230,11 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
     return result.returncode
 
 
-def _run_centaur():
+def _run_centaur() -> None:
     """Launch the original DGT Centaur software.
 
-    This hands over control to the Centaur software and exits.
+    This hands over control to the Centaur software and exits. Returns only
+    when the Centaur executable is missing.
     """
     # Show loading screen (full screen, no status bar)
     board.display_manager.clear_widgets(addStatusBar=False)
@@ -6312,14 +6315,14 @@ def _run_centaur():
     )
     if not launched:
         log.error(f"Centaur executable not found at {CENTAUR_SOFTWARE}")
-        return False
+        return
 
     # Unreachable in practice: _return_to_universal restarts the service (killing
     # this process) or exits non-zero. Kept as a defensive terminal exit.
     sys.exit()
 
 
-def _run_centaur_translate():
+def _run_centaur_translate() -> None:
     """Launch original DGT Centaur in "translate" mode (display routed via UC).
 
     Unlike :func:`_run_centaur` (direct mode, which releases the panel so centaur
@@ -6364,7 +6367,7 @@ def _run_centaur_translate():
         )
         wait_for_render(err, 10.0, "Shim build failure splash")
         time.sleep(3)
-        return False
+        return
 
     # This splash names the held-BACK exit gesture, and it is the only chance to:
     # once centaur paints, the panel is its own and UC cannot address the user
@@ -6524,7 +6527,7 @@ def _run_centaur_translate():
     )
     if not launched:
         log.error(f"Centaur executable not found at {CENTAUR_SOFTWARE}")
-        return False
+        return
 
     # Say on the panel that the exit was registered, before the restart is asked
     # for -- it kills this process, so a splash after it would never render.
@@ -6543,7 +6546,7 @@ def _run_centaur_translate():
     )
 
 
-def _launch_original_centaur():
+def _launch_original_centaur() -> None:
     """Launch the original Centaur software in the user-selected mode.
 
     Both the on-board "Original Centaur" menu action and the web action funnel
@@ -6587,8 +6590,9 @@ def _launch_original_centaur():
         log.warning(f"Could not ensure centaur factory marker: {e}")
 
     if centaur_direct_mode_enabled(Settings.read):
-        return _run_centaur()
-    return _run_centaur_translate()
+        _run_centaur()
+    else:
+        _run_centaur_translate()
 
 
 # ============================================================================

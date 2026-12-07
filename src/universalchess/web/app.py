@@ -65,7 +65,7 @@ from flask import (
 from PIL import Image, ImageDraw, UnidentifiedImageError
 from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import sessionmaker
-from werkzeug.exceptions import InternalServerError, NotFound
+from werkzeug.exceptions import InternalServerError, NotFound, ServiceUnavailable
 from werkzeug.utils import secure_filename
 
 from universalchess.board import display_settings
@@ -1790,6 +1790,8 @@ def handle_preflight():
                 app.logger.warning(f"WebDAV GET {sanitized_path} failed: {e}")
                 return Response("", mimetype="text/plain", status=500)
 
+    return None
+
 
 @app.route("/", methods=["GET"])
 def index():
@@ -1808,53 +1810,43 @@ def index():
     if react_dir:
         return send_file(react_dir / "index.html")
     # The legacy Jinja UI was removed; the React build must be present.
-    abort(503)
+    raise ServiceUnavailable
 
 
 @app.route("/assets/<path:filename>")
 def react_assets(filename):
     """Serve React app static assets (JS, CSS, etc.)."""
     react_dir = get_react_app_dir()
-    if react_dir:
-        try:
-            return send_from_directory(react_dir / "assets", filename)
-        except NotFound:  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
-    abort(404)
+    if not react_dir:
+        raise NotFound
+    return send_from_directory(react_dir / "assets", filename)
 
 
 @app.route("/icons/<path:filename>")
 def react_icons(filename):
     """Serve React app icons."""
     react_dir = get_react_app_dir()
-    if react_dir:
-        try:
-            return send_from_directory(react_dir / "icons", filename)
-        except NotFound:  # noqa: S110 - best-effort; failure here is non-fatal and intentionally ignored
-            pass
-    abort(404)
+    if not react_dir:
+        raise NotFound
+    return send_from_directory(react_dir / "icons", filename)
 
 
 @app.route("/manifest.json")
 def react_manifest():
     """Serve React app PWA manifest."""
     react_dir = get_react_app_dir()
-    if react_dir:
-        manifest_path = react_dir / "manifest.json"
-        if manifest_path.exists():
-            return send_file(manifest_path)
-    abort(404)
+    if not react_dir:
+        raise NotFound
+    return send_from_directory(react_dir, "manifest.json")
 
 
 @app.route("/sw.js")
 def react_service_worker():
     """Serve React app service worker."""
     react_dir = get_react_app_dir()
-    if react_dir:
-        sw_path = react_dir / "sw.js"
-        if sw_path.exists():
-            return send_file(sw_path)
-    abort(404)
+    if not react_dir:
+        raise NotFound
+    return send_from_directory(react_dir, "sw.js")
 
 
 @app.route("/fen")
@@ -8502,5 +8494,4 @@ def react_catch_all(path):
             pass
         # Otherwise serve index.html for client-side routing
         return send_file(react_dir / "index.html")
-    # No React app, 404
-    abort(404)
+    raise NotFound

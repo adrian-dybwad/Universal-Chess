@@ -65,11 +65,9 @@ def handoff(monkeypatch):
 
     def _translate():
         calls.append(LAUNCH_TRANSLATE)
-        return True
 
     def _direct():
         calls.append(LAUNCH_DIRECT)
-        return True
 
     monkeypatch.setattr(board_app, "_run_centaur_translate", _translate)
     monkeypatch.setattr(board_app, "_run_centaur", _direct)

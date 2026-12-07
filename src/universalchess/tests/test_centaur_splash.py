@@ -106,9 +106,8 @@ def test_no_returning_splash_when_the_centaur_binary_is_missing(translate_handof
     calls, set_launched = translate_handoff
     set_launched(False)
 
-    result = board_app._run_centaur_translate()
+    board_app._run_centaur_translate()
 
-    assert result is False
     assert calls == []
 
 

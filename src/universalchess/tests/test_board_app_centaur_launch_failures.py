@@ -88,17 +88,18 @@ def test_a_shim_that_cannot_be_built_is_a_warning(monkeypatch, records):
 
     Why: the build fails for outside reasons (no compiler, no source), which
     the board explains on its splash, but it was logged as an error. How the
-    regression manifests: an ERROR record, or the launch goes ahead.
+    regression manifests: an ERROR record, or the launch goes ahead (the
+    handoff receives arguments).
     """
-    fake_translate_handoff(monkeypatch)
+    _, _, handoff_kwargs = fake_translate_handoff(monkeypatch)
 
     def no_shim():
         raise ShimBuildError(SHIM_FAILURE)
 
     monkeypatch.setattr(shim_builder, "ensure_display_shim", no_shim)
 
-    launched = _run_centaur_translate()
+    _run_centaur_translate()
 
-    assert launched is False
+    assert handoff_kwargs == {}
     assert _at_least(records, logging.ERROR) == []
     assert [r for r in _warnings(records) if SHIM_FAILURE in r.getMessage()] != []
