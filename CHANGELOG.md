@@ -2110,6 +2110,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   closed however the test ends, only socket errors are recorded against the
   board, and anything else raises with its traceback.
 
+- **The Chessnut BLE sniffer stops filing its own errors under the board**:
+  each of its protocol commands caught any exception and recorded it as that
+  command failing, and the FEN and battery replies were parsed inside those
+  handlers, so a defect in the sniffer's parser was reported as "Enable
+  reporting failed". Only Bluetooth and adapter errors are now recorded against
+  the board; anything else raises with its traceback.
+
 - **The e-paper widget demo starts again**: it imported `epaper` as a
   top-level package through a `sys.path` entry, which no longer resolves, and
   past that it built the status bar without an update callback and called

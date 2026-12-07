@@ -34,6 +34,7 @@ try:
     from bleak import BleakClient, BleakScanner
     from bleak.backends.device import BLEDevice
     from bleak.backends.scanner import AdvertisementData
+    from bleak.exc import BleakError
 except ImportError:
     print("Error: bleak library not installed.")
     print("Install with: pip install bleak")
@@ -52,6 +53,16 @@ CHESSNUT_OP_RX_UUID = "1b7e8273-2877-41c3-b46e-cf057c562023"  # Notify - respons
 
 # Target device name
 CHESSNUT_DEVICE_NAME = "Chessnut"
+
+# What a Bluetooth operation raises when the board or the link fails: Bleak's own
+# errors, and OSError from the adapter. Anything else is a defect in this tool.
+BLUETOOTH_ERRORS = (BleakError, OSError)
+
+
+def _hex(data: bytes) -> str:
+    """Format bytes as space-separated hex."""
+    return " ".join(f"{b:02x}" for b in data)
+
 
 # Chessnut Air Commands (from sniffer capture and EasyLinkSDK)
 CMD_INIT = bytes([0x0B, 0x04, 0x03, 0xE8, 0x00, 0xC8])  # Init/config
@@ -205,7 +216,7 @@ class ChessnutAnalyzer:
 
     def _log(self, msg: str):
         """Log with timestamp."""
-        ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        ts = datetime.now().astimezone().strftime("%H:%M:%S.%f")[:-3]
         print(f"[{ts}] {msg}")
 
     def _matches_filter(self, device: BLEDevice, adv: AdvertisementData) -> bool:
@@ -268,7 +279,7 @@ class ChessnutAnalyzer:
             service_uuids=[str(u) for u in adv.service_uuids] if adv.service_uuids else [],
             service_data=dict(adv.service_data) if adv.service_data else {},
             tx_power=adv.tx_power,
-            scan_time=datetime.now(),
+            scan_time=datetime.now().astimezone(),
         )
 
         self._log(f"\n{'=' * 60}")
@@ -307,12 +318,12 @@ class ChessnutAnalyzer:
 
                 # If Chessnut services found, test protocol
                 if analysis.has_fen_service and analysis.has_op_service:
-                    await self._test_protocol(client, analysis)
+                    await self.run_protocol_test(client, analysis)
 
         except TimeoutError:
             analysis.connection_error = "Connection timeout"
             self._log(f"ERROR: {analysis.connection_error}")
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.connection_error = str(e)
             self._log(f"ERROR: {analysis.connection_error}")
 
@@ -363,7 +374,7 @@ class ChessnutAnalyzer:
 
             analysis.services.append(service_info)
 
-    async def _test_protocol(self, client: BleakClient, analysis: DeviceAnalysis):
+    async def run_protocol_test(self, client: BleakClient, analysis: DeviceAnalysis) -> None:
         """Test Chessnut protocol commands."""
         self._log("\n" + "-" * 40)
         self._log("Testing Chessnut Protocol")
@@ -373,11 +384,11 @@ class ChessnutAnalyzer:
         self._notification_events["fen"] = asyncio.Event()
         self._notification_events["op_rx"] = asyncio.Event()
 
-        def fen_handler(sender, data: bytearray):
+        def fen_handler(_sender, data: bytearray):
             self._notification_data["fen"] = bytes(data)
             self._notification_events["fen"].set()
 
-        def op_rx_handler(sender, data: bytearray):
+        def op_rx_handler(_sender, data: bytearray):
             self._notification_data["op_rx"] = bytes(data)
             self._notification_events["op_rx"].set()
 
@@ -389,105 +400,60 @@ class ChessnutAnalyzer:
             if analysis.has_op_rx_characteristic:
                 await client.start_notify(CHESSNUT_OP_RX_UUID, op_rx_handler)
                 self._log("Enabled OP RX notifications")
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.protocol_errors.append(f"Notification setup failed: {e}")
             self._log(f"ERROR enabling notifications: {e}")
             return
 
         await asyncio.sleep(0.5)
 
-        # Send enable reporting command
         self._log("\nSending ENABLE_REPORTING command...")
-        try:
-            self._notification_events["fen"].clear()
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_ENABLE_REPORTING)
-            self._log(f"  TX: {hex_cmd}")
-
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_ENABLE_REPORTING, response=False)
-
-            # Wait for FEN response
-            try:
-                await asyncio.wait_for(self._notification_events["fen"].wait(), timeout=3.0)
-                fen_data = self._notification_data.get("fen")
-                if fen_data:
-                    analysis.fen_response = fen_data
-                    hex_str = " ".join(f"{b:02x}" for b in fen_data)
-                    self._log(f"  RX FEN ({len(fen_data)} bytes): {hex_str}")
-                    self._parse_fen_response(fen_data)
-            except TimeoutError:
+        self._notification_events["fen"].clear()
+        error = await self._send(client, CMD_ENABLE_REPORTING)
+        if error:
+            analysis.protocol_errors.append(f"Enable reporting failed: {error}")
+        else:
+            fen_data = await self._await_reply("fen", 3.0)
+            if fen_data is None:
                 analysis.protocol_errors.append("No FEN response to enable reporting")
                 self._log("  No FEN response received")
-        except Exception as e:
-            analysis.protocol_errors.append(f"Enable reporting failed: {e}")
-            self._log(f"  ERROR: {e}")
+            else:
+                analysis.fen_response = fen_data
+                self._log(f"  RX FEN ({len(fen_data)} bytes): {_hex(fen_data)}")
+                self._parse_fen_response(fen_data)
 
         await asyncio.sleep(0.3)
 
         # Send INIT command (like the app does)
         self._log("\nSending INIT command...")
-        try:
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_INIT)
-            self._log(f"  TX: {hex_cmd}")
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_INIT, response=False)
+        if await self._send(client, CMD_INIT) is None:
             await asyncio.sleep(0.2)
-        except Exception as e:
-            self._log(f"  ERROR: {e}")
 
-        # Send battery request
         self._log("\nSending BATTERY_REQUEST command...")
-        try:
-            self._notification_events["op_rx"].clear()
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_BATTERY_REQUEST)
-            self._log(f"  TX: {hex_cmd}")
-
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_BATTERY_REQUEST, response=False)
-
-            # Wait for battery response
-            try:
-                await asyncio.wait_for(self._notification_events["op_rx"].wait(), timeout=3.0)
-                battery_data = self._notification_data.get("op_rx")
-                if battery_data:
-                    analysis.battery_response = battery_data
-                    hex_str = " ".join(f"{b:02x}" for b in battery_data)
-                    self._log(f"  RX Battery ({len(battery_data)} bytes): {hex_str}")
-                    self._parse_battery_response(battery_data)
-            except TimeoutError:
+        self._notification_events["op_rx"].clear()
+        error = await self._send(client, CMD_BATTERY_REQUEST)
+        if error:
+            analysis.protocol_errors.append(f"Battery request failed: {error}")
+        else:
+            battery_data = await self._await_reply("op_rx", 3.0)
+            if battery_data is None:
                 analysis.protocol_errors.append("No battery response")
                 self._log("  No battery response received")
-        except Exception as e:
-            analysis.protocol_errors.append(f"Battery request failed: {e}")
-            self._log(f"  ERROR: {e}")
+            else:
+                analysis.battery_response = battery_data
+                self._log(f"  RX Battery ({len(battery_data)} bytes): {_hex(battery_data)}")
+                self._parse_battery_response(battery_data)
 
         await asyncio.sleep(0.2)
 
-        # Send SOUND command
-        self._log("\nSending SOUND command...")
-        try:
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_SOUND)
-            self._log(f"  TX: {hex_cmd}")
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_SOUND, response=False)
-            await asyncio.sleep(0.2)
-        except Exception as e:
-            self._log(f"  ERROR: {e}")
-
-        # Send HAPTIC commands
-        self._log("\nSending HAPTIC_ON command...")
-        try:
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_HAPTIC_ON)
-            self._log(f"  TX: {hex_cmd}")
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_HAPTIC_ON, response=False)
-            await asyncio.sleep(0.5)
-        except Exception as e:
-            self._log(f"  ERROR: {e}")
-
-        self._log("\nSending HAPTIC_OFF command...")
-        try:
-            hex_cmd = " ".join(f"{b:02x}" for b in CMD_HAPTIC_OFF)
-            self._log(f"  TX: {hex_cmd}")
-            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, CMD_HAPTIC_OFF, response=False)
-            await asyncio.sleep(0.2)
-        except Exception as e:
-            self._log(f"  ERROR: {e}")
+        for label, command, settle_seconds in (
+            ("SOUND", CMD_SOUND, 0.2),
+            ("HAPTIC_ON", CMD_HAPTIC_ON, 0.5),
+            ("HAPTIC_OFF", CMD_HAPTIC_OFF, 0.2),
+        ):
+            self._log(f"\nSending {label} command...")
+            if await self._send(client, command) is None:
+                await asyncio.sleep(settle_seconds)
 
         # Probe for unknown commands (version, file count, etc.)
         self._log("\n" + "=" * 40)
@@ -496,35 +462,46 @@ class ChessnutAnalyzer:
 
         for cmd, description in PROBE_COMMANDS:
             self._log(f"\nProbing {description}...")
-            try:
-                self._notification_events["op_rx"].clear()
-                hex_cmd = " ".join(f"{b:02x}" for b in cmd)
-                self._log(f"  TX: {hex_cmd}")
-
-                await client.write_gatt_char(CHESSNUT_OP_TX_UUID, cmd, response=False)
-
-                # Wait for response
-                try:
-                    await asyncio.wait_for(self._notification_events["op_rx"].wait(), timeout=1.0)
-                    response_data = self._notification_data.get("op_rx")
-                    if response_data:
-                        hex_str = " ".join(f"{b:02x}" for b in response_data)
-                        ascii_str = "".join(chr(b) if 32 <= b < 127 else "." for b in response_data)
-                        self._log(f"  RX ({len(response_data)} bytes): {hex_str}")
-                        self._log(f"  ASCII: {ascii_str}")
-                except TimeoutError:
+            self._notification_events["op_rx"].clear()
+            if await self._send(client, cmd) is None:
+                response_data = await self._await_reply("op_rx", 1.0)
+                if response_data is None:
                     self._log("  No response (timeout)")
-            except Exception as e:
-                self._log(f"  ERROR: {e}")
+                else:
+                    ascii_str = "".join(chr(b) if 32 <= b < 127 else "." for b in response_data)
+                    self._log(f"  RX ({len(response_data)} bytes): {_hex(response_data)}")
+                    self._log(f"  ASCII: {ascii_str}")
 
             await asyncio.sleep(0.1)
 
         # Stop notifications
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(*BLUETOOTH_ERRORS):
             if analysis.has_fen_characteristic:
                 await client.stop_notify(CHESSNUT_FEN_RX_UUID)
             if analysis.has_op_rx_characteristic:
                 await client.stop_notify(CHESSNUT_OP_RX_UUID)
+
+    async def _send(self, client: BleakClient, command: bytes) -> str | None:
+        """Write one command to the operation characteristic.
+
+        Returns the Bluetooth error's text when the write failed (a finding
+        about the board), or None when it was sent.
+        """
+        self._log(f"  TX: {_hex(command)}")
+        try:
+            await client.write_gatt_char(CHESSNUT_OP_TX_UUID, command, response=False)
+        except BLUETOOTH_ERRORS as e:
+            self._log(f"  ERROR: {e}")
+            return str(e)
+        return None
+
+    async def _await_reply(self, channel: str, timeout_seconds: float) -> bytes | None:
+        """Return the next notification on ``channel``, or None if none arrives in time."""
+        try:
+            await asyncio.wait_for(self._notification_events[channel].wait(), timeout_seconds)
+        except TimeoutError:
+            return None
+        return self._notification_data.get(channel)
 
     def _parse_fen_response(self, data: bytes):
         """Parse and display FEN response."""
