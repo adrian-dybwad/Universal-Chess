@@ -16,8 +16,6 @@
 # moveCallback feeds back the chess moves made on the board
 # keyCallback feeds back key presses from keys under the display
 
-import inspect
-import sys
 import threading
 import time
 from collections.abc import Iterable, Sequence
@@ -91,6 +89,8 @@ PROMOTION_DISPLAY_LINE = 13
 
 # Game constants
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+# Stored as Game.source; the web's game list and PGN file names show it.
+LOCAL_GAME_SOURCE = "local"
 
 
 class GameManager:
@@ -203,7 +203,7 @@ class GameManager:
 
         # Game metadata
         self.game_info = {"event": "", "site": "", "round": "", "white": "", "black": ""}
-        self.source_file = ""
+        self.source_file = LOCAL_GAME_SOURCE
         self.game_db_id = -1
         self.database_session = None
         self.database_engine = None  # Engine created in game thread
@@ -2453,10 +2453,9 @@ class GameManager:
             takeback_callback: Called when takeback is requested
 
         """
-        self.source_file = inspect.getsourcefile(sys._getframe(1))
-        thread_id = threading.get_ident()
         log.info(
-            f"[GameManager.subscribe_game] GameManager initialized, source_file={self.source_file}, thread_id={thread_id}"
+            "[GameManager.subscribe_game] GameManager initialized, thread_id=%s",
+            threading.get_ident(),
         )
 
         self.should_stop = False

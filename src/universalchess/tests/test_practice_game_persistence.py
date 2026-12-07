@@ -199,3 +199,27 @@ def test_the_game_manager_reports_its_game_id_once_the_first_move_creates_it(
     games = private_db_session.query(models.Game).all()
     assert len(games) == 1
     assert changes == [games[0].id]
+
+
+@pytest.mark.usefixtures("board_stubbed")
+def test_the_game_manager_stores_its_game_with_the_local_source(private_db_session, clock_service):
+    """A game played on the board is stored with source "local".
+
+    Why: the web's game list and the WebDAV PGN names ({id}_local_{event}.pgn)
+    show this label. It used to be the absolute path of whichever module called
+    subscribe_game, found by inspecting the caller's stack frame, so the label
+    depended on that file's name and the install path was written to the
+    database. A manager that was never subscribed stored an empty source.
+
+    How the regression manifests: the stored source is "" (not subscribed), a
+    filesystem path, or another label, which renames the game in the list and
+    its PGN file.
+    """
+    manager = _saving_manager(private_db_session, clock_service)
+    try:
+        assert manager.submit_web_move(REAL_GAME_MOVES[0])
+    finally:
+        manager.unsubscribe_game()
+
+    games = private_db_session.query(models.Game).all()
+    assert [game.source for game in games] == ["local"]

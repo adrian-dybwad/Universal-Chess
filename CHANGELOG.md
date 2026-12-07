@@ -1915,6 +1915,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ``M:SS`` / ``H:MM:SS`` strings are unchanged. The e-paper clock, the
   game-over footer, and the web clock share one formatter.
 
+- **A board game's stored source is the label `local`, not a file path**:
+  `Game.source` held the absolute path of the module that subscribed to the
+  game manager, read from the caller's stack frame, so every game wrote the
+  install path of `controllers/local.py` into the database, and a game
+  manager that was never subscribed stored an empty source. The game manager
+  now stores `local` from the start. The Games list and the WebDAV PGN names
+  (`{id}_local_{event}.pgn`) already reduced the path to `local`, so they
+  read the same; games stored earlier keep their path.
+
 ### Removed
 
 - **Cancel on the Lichess next-game prompt**: After a board-reset or a
