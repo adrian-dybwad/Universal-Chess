@@ -268,8 +268,8 @@ class BleManager:
         self._heal_monitor_thread = None
         self._heal_poll_interval_seconds = 5.0
 
-    def _notify_connected(self, client_type: str):
-        """Notify that a client connected."""
+    def report_client_connected(self, client_type: str) -> None:
+        """Record a client connecting, as reported by one of this manager's characteristics."""
         # Reset other protocol states
         if client_type == self.CLIENT_MILLENNIUM:
             if self._nordic_tx:
@@ -306,8 +306,8 @@ class BleManager:
         if self._on_connected:
             self._on_connected(client_type)
 
-    def _notify_disconnected(self):
-        """Notify that a client disconnected."""
+    def report_client_disconnected(self) -> None:
+        """Record the client disconnecting, from a characteristic or a BlueZ signal."""
         if not self.connected and self.client_type is None:
             # Idempotent: BlueZ Device1 + ActiveInstances may both fire for one
             # drop; a second call must not re-enter on_disconnected.
@@ -345,7 +345,7 @@ class BleManager:
             "[BleManager] LE advertising resumed while chess app session "
             "still active - treating as disconnect"
         )
-        self._notify_disconnected()
+        self.report_client_disconnected()
 
     def _end_ble_session_if_device_left(self, address: str) -> None:
         """Clear a stuck chess-app link when the BlueZ central disconnects without StopNotify."""
@@ -371,10 +371,10 @@ class BleManager:
             f"[BleManager] BlueZ device {address} disconnected while chess app "
             "session still active - treating as disconnect"
         )
-        self._notify_disconnected()
+        self.report_client_disconnected()
 
-    def _notify_data_received(self, data: bytes, client_type: str):
-        """Notify that data was received."""
+    def report_data_received(self, data: bytes, client_type: str) -> None:
+        """Forward bytes a characteristic received to the protocol and, in relay mode, the relay."""
         if self._on_data_received:
             self._on_data_received(data, client_type)
 
@@ -1406,9 +1406,9 @@ class _AppWriteCharacteristic(_Characteristic):
             bytes_data = bytes([int(b) for b in value])
 
             if not self._manager.connected:
-                self._manager._notify_connected(self.CLIENT_TYPE)
+                self._manager.report_client_connected(self.CLIENT_TYPE)
 
-            self._manager._notify_data_received(bytes_data, self.CLIENT_TYPE)
+            self._manager.report_data_received(bytes_data, self.CLIENT_TYPE)
         except Exception:
             # Callback boundary: the emulator raises a handler's failure to the
             # transport, and BlueZ still gets its reply.
@@ -1453,7 +1453,7 @@ class _MillenniumTXCharacteristic(_Characteristic):
 
     def ReadValue(self, _options):
         if not self._manager.connected:
-            self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
+            self._manager.report_client_connected(BleManager.CLIENT_MILLENNIUM)
         return dbus.Array([dbus.Byte(b) for b in self._cached_value], signature="y")
 
     def WriteValue(self, value, options):
@@ -1462,14 +1462,14 @@ class _MillenniumTXCharacteristic(_Characteristic):
     def StartNotify(self):
         log.info("[BleManager] Millennium TX StartNotify - client subscribing")
         self.notifying = True
-        self._manager._notify_connected(BleManager.CLIENT_MILLENNIUM)
+        self._manager.report_client_connected(BleManager.CLIENT_MILLENNIUM)
 
     def StopNotify(self):
         if not self.notifying:
             return
         log.info("[BleManager] Millennium client disconnected")
         self.notifying = False
-        self._manager._notify_disconnected()
+        self._manager.report_client_disconnected()
 
     def send_notification(self, data):
         if not self.notifying:
@@ -1525,14 +1525,14 @@ class _NordicTXCharacteristic(_Characteristic):
     def StartNotify(self):
         log.info("[BleManager] Nordic TX StartNotify - Pegasus client subscribing")
         self.notifying = True
-        self._manager._notify_connected(BleManager.CLIENT_PEGASUS)
+        self._manager.report_client_connected(BleManager.CLIENT_PEGASUS)
 
     def StopNotify(self):
         if not self.notifying:
             return
         log.info("[BleManager] Pegasus client disconnected")
         self.notifying = False
-        self._manager._notify_disconnected()
+        self._manager.report_client_disconnected()
 
 
 class _NordicUARTService(_Service):
@@ -1569,14 +1569,14 @@ class _ChessnutOperationRXCharacteristic(_Characteristic):
     def StartNotify(self):
         log.info("[BleManager] Chessnut OP RX StartNotify - client subscribing")
         self.notifying = True
-        self._manager._notify_connected(BleManager.CLIENT_CHESSNUT)
+        self._manager.report_client_connected(BleManager.CLIENT_CHESSNUT)
 
     def StopNotify(self):
         if not self.notifying:
             return
         log.info("[BleManager] Chessnut client disconnected")
         self.notifying = False
-        self._manager._notify_disconnected()
+        self._manager.report_client_disconnected()
 
 
 class _ChessnutFENService(_Service):
