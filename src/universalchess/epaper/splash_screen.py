@@ -275,9 +275,8 @@ class SplashScreen(Widget):
         if message == self.message:
             return
         self.message = message
-        # Update text widget without triggering its own update (we'll do one update)
+        # Assigning text does not refresh; the splash requests one update below.
         self._text_widget.text = message
-        self._text_widget._invalidate_caches()
 
         # Log prominently so startup messages are visible in logs
         log.info("=" * 60)

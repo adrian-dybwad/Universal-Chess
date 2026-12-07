@@ -166,3 +166,45 @@ def test_wrap_text_true_still_wraps_without_shrinking():
     widget = _widget(FRENCH_WHITE_WINS, height=36, wrap=True)
     assert widget.fitted_font_size == 16
     assert len(widget.wrap_lines()) == 2
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "second_fits_at_designed_size"),
+    [
+        ("White wins", FRENCH_WHITE_WINS, False),
+        (FRENCH_WHITE_WINS, "White wins", True),
+    ],
+)
+@pytest.mark.usefixtures("bundled_fonts")
+def test_assigning_text_refits_without_requesting_an_update(
+    first, second, second_fits_at_designed_size
+):
+    """Assigning ``text`` re-fits the new string and leaves the refresh to the owner.
+
+    Why: the splash screen assigns its message and then requests one update for
+    the whole splash, so the assignment itself must not refresh the panel, and
+    the fit resolved for the previous message must not survive it. Each pair
+    measures one direction: "White wins" fits at 16px and the French string
+    does not. Failure: fitted_font_size keeps the previous string's size (16
+    for the French string, so it is clipped; shrunk for "White wins", so it is
+    drawn small), or the update callback records a call.
+    """
+    updates = []
+    widget = TextWidget(
+        0,
+        0,
+        PANEL_WIDTH,
+        18,
+        lambda *args, **kwargs: updates.append((args, kwargs)),
+        text=first,
+        font_size=16,
+        overflow=Overflow.FIT,
+        justify=Justify.CENTER,
+    )
+    assert (widget.fitted_font_size == 16) is not second_fits_at_designed_size
+
+    widget.text = second
+
+    assert (widget.fitted_font_size == 16) is second_fits_at_designed_size
+    assert widget.wrap_lines() == [second]
+    assert updates == []

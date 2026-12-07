@@ -132,7 +132,7 @@ class TextWidget(Widget):
 
         """
         super().__init__(x, y, width, height, update_callback)
-        self.text = text
+        self._text = text
         self.transparent = transparent
         # If transparent is True, force background to -1
         if transparent:
@@ -186,6 +186,24 @@ class TextWidget(Widget):
             self.fitted_font_size,
         )
 
+    @property
+    def text(self) -> str:
+        """The string drawn by this widget."""
+        return self._text
+
+    @text.setter
+    def text(self, text: str) -> None:
+        """Replace the string and drop everything fitted or rendered from the old one.
+
+        Does not request a display update, so an owner that draws this widget
+        inside its own render can change several children and refresh once.
+        ``set_text`` is the variant that also requests the update.
+        """
+        if self._text == text:
+            return
+        self._text = text
+        self._invalidate_caches()
+
     def _invalidate_caches(self) -> None:
         """Invalidate all cached data (sprites, masks, rendered images)."""
         self.invalidate_cache()  # Invalidate base class sprite cache
@@ -196,10 +214,9 @@ class TextWidget(Widget):
         self._font = self._original_font
 
     def set_text(self, text: str) -> None:
-        """Set the text to display."""
+        """Set the text to display and request a display update if it changed."""
         if self.text != text:
             self.text = text
-            self._invalidate_caches()
             self.request_update(full=False)
 
     def set_wrap_text(self, wrapText: bool) -> None:
