@@ -25,7 +25,6 @@ except ImportError:
     sys.exit(1)
 
 try:
-    import objc
     from CoreBluetooth import (
         CBUUID,
         CBAdvertisementDataLocalNameKey,
@@ -77,19 +76,19 @@ def format_command(data: bytes) -> str:
     return f"{name} [{' '.join(f'{b:02x}' for b in data)}]"
 
 
-class PeripheralManagerDelegate(NSObject):
-    """CoreBluetooth peripheral manager delegate."""
+def new_peripheral_delegate():
+    """Return a delegate that has seen no peripheral-manager events yet."""
+    delegate = PeripheralManagerDelegate.alloc().init()
+    delegate.powered_on = False
+    delegate.service_added = False
+    delegate.advertising = False
+    delegate.subscribed_chars = {}  # uuid -> central
+    delegate.proxy = None
+    return delegate
 
-    def init(self):
-        self = objc.super(PeripheralManagerDelegate, self).init()
-        if self is None:
-            return None
-        self.powered_on = False
-        self.service_added = False
-        self.advertising = False
-        self.subscribed_chars = {}  # uuid -> central
-        self.proxy = None
-        return self
+
+class PeripheralManagerDelegate(NSObject):
+    """CoreBluetooth peripheral manager delegate; build one with ``new_peripheral_delegate``."""
 
     def peripheralManagerDidUpdateState_(self, peripheral):
         state = peripheral.state()
@@ -99,14 +98,14 @@ class PeripheralManagerDelegate(NSObject):
         else:
             logger.info(f"Peripheral manager state: {state}")
 
-    def peripheralManager_didAddService_error_(self, peripheral, service, error):
+    def peripheralManager_didAddService_error_(self, _peripheral, service, error):
         if error:
             logger.error(f"Error adding service: {error}")
         else:
             logger.info(f"Service added: {service.UUID()}")
             self.service_added = True
 
-    def peripheralManagerDidStartAdvertising_error_(self, peripheral, error):
+    def peripheralManagerDidStartAdvertising_error_(self, _peripheral, error):
         if error:
             logger.error(f"Error starting advertising: {error}")
         else:
@@ -114,14 +113,14 @@ class PeripheralManagerDelegate(NSObject):
             self.advertising = True
 
     def peripheralManager_central_didSubscribeToCharacteristic_(
-        self, peripheral, central, characteristic
+        self, _peripheral, central, characteristic
     ):
         uuid = str(characteristic.UUID()).upper()
         logger.info(f"App subscribed to {uuid}")
         self.subscribed_chars[uuid] = central
 
     def peripheralManager_central_didUnsubscribeFromCharacteristic_(
-        self, peripheral, central, characteristic
+        self, _peripheral, _central, characteristic
     ):
         uuid = str(characteristic.UUID()).upper()
         logger.info(f"App unsubscribed from {uuid}")
@@ -195,7 +194,7 @@ class ChessnutProxy:
 
         return True
 
-    def on_fen_notification(self, sender, data: bytearray):
+    def on_fen_notification(self, _sender, data: bytearray):
         """Handle FEN notification from real Chessnut."""
         data_bytes = bytes(data)
         hex_str = " ".join(f"{b:02x}" for b in data_bytes)
@@ -204,7 +203,7 @@ class ChessnutProxy:
         # Forward to app
         self.forward_to_app(self.fen_char, data_bytes)
 
-    def on_op_notification(self, sender, data: bytearray):
+    def on_op_notification(self, _sender, data: bytearray):
         """Handle OP notification from real Chessnut."""
         data_bytes = bytes(data)
         hex_str = " ".join(f"{b:02x}" for b in data_bytes)
@@ -237,7 +236,7 @@ class ChessnutProxy:
         """Set up CoreBluetooth peripheral."""
         logger.info("Setting up BLE peripheral...")
 
-        self.delegate = PeripheralManagerDelegate.alloc().init()
+        self.delegate = new_peripheral_delegate()
         self.delegate.proxy = self
 
         self.peripheral_manager = CBPeripheralManager.alloc().initWithDelegate_queue_(

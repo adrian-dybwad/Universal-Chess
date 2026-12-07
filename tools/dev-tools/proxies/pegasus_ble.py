@@ -22,8 +22,8 @@ import sys
 from queue import Queue
 
 # CoreBluetooth imports
-import objc
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakError
 from CoreBluetooth import (
     CBUUID,
     CBAdvertisementDataLocalNameKey,
@@ -105,19 +105,19 @@ def decode_response(data: bytes) -> str:
     return f"{name} (0x{resp_type:02x}) [{format_hex(data)}]"
 
 
-class PeripheralManagerDelegate(NSObject):
-    """CoreBluetooth Peripheral Manager Delegate."""
+def new_peripheral_delegate():
+    """Return a delegate that has seen no peripheral-manager events yet."""
+    delegate = PeripheralManagerDelegate.alloc().init()
+    delegate.ready = False
+    delegate.tx_characteristic = None
+    delegate.rx_characteristic = None
+    delegate.central = None
+    delegate.write_callback = None
+    return delegate
 
-    def init(self):
-        self = objc.super(PeripheralManagerDelegate, self).init()
-        if self is None:
-            return None
-        self.ready = False
-        self.tx_characteristic = None
-        self.rx_characteristic = None
-        self.central = None
-        self.write_callback = None
-        return self
+
+class PeripheralManagerDelegate(NSObject):
+    """CoreBluetooth Peripheral Manager Delegate; build one with ``new_peripheral_delegate``."""
 
     def peripheralManagerDidUpdateState_(self, peripheral):
         """Called when peripheral manager state changes."""
@@ -127,7 +127,7 @@ class PeripheralManagerDelegate(NSObject):
         else:
             logger.info(f"Peripheral manager state: {peripheral.state()}")
 
-    def peripheralManager_didAddService_error_(self, peripheral, service, error):
+    def peripheralManager_didAddService_error_(self, _peripheral, service, error):
         """Called when service is added."""
         if error:
             logger.error(f"Error adding service: {error}")
@@ -137,7 +137,7 @@ class PeripheralManagerDelegate(NSObject):
             for char in service.characteristics():
                 logger.info(f"  Characteristic: {char.UUID()}")
 
-    def peripheralManagerDidStartAdvertising_error_(self, peripheral, error):
+    def peripheralManagerDidStartAdvertising_error_(self, _peripheral, error):
         """Called when advertising starts."""
         if error:
             logger.error(f"Error starting advertising: {error}")
@@ -145,14 +145,14 @@ class PeripheralManagerDelegate(NSObject):
             logger.info("Advertising started successfully")
 
     def peripheralManager_central_didSubscribeToCharacteristic_(
-        self, peripheral, central, characteristic
+        self, _peripheral, central, characteristic
     ):
         """Called when app subscribes to notifications."""
         logger.info(f"App subscribed to {characteristic.UUID()}")
         self.central = central
 
     def peripheralManager_central_didUnsubscribeFromCharacteristic_(
-        self, peripheral, central, characteristic
+        self, _peripheral, _central, characteristic
     ):
         """Called when app unsubscribes from notifications."""
         logger.info(f"App unsubscribed from {characteristic.UUID()}")
@@ -211,7 +211,7 @@ class PegasusProxy:
         logger.error("Pegasus board not found!")
         return None
 
-    def on_pegasus_notification(self, sender, data: bytearray):
+    def on_pegasus_notification(self, _sender, data: bytearray):
         """Handle notification from real Pegasus (response to forward to app)."""
         data_bytes = bytes(data)
         logger.info(f"PEGASUS -> APP: {decode_response(data_bytes)}")
@@ -249,11 +249,9 @@ class PegasusProxy:
 
             return True
 
-        except Exception as e:
-            logger.error(f"Error connecting to Pegasus: {e}")
-            import traceback
-
-            traceback.print_exc()
+        # A connect timeout is TimeoutError; a lost adapter or link is OSError.
+        except (BleakError, TimeoutError, OSError):
+            logger.exception("Error connecting to Pegasus")
             return False
 
     async def forward_to_pegasus(self, data: bytes):
@@ -261,8 +259,8 @@ class PegasusProxy:
         if self.target_client and self.target_client.is_connected:
             try:
                 await self.target_client.write_gatt_char(NORDIC_RX_UUID, data, response=False)
-            except Exception as e:
-                logger.error(f"Error forwarding to Pegasus: {e}")
+            except (BleakError, OSError):
+                logger.exception("Error forwarding to Pegasus")
 
     def on_app_write(self, data: bytes):
         """Callback when app writes a command."""
@@ -273,7 +271,7 @@ class PegasusProxy:
         logger.info("Setting up BLE peripheral...")
 
         # Create delegate
-        self.delegate = PeripheralManagerDelegate.alloc().init()
+        self.delegate = new_peripheral_delegate()
         self.delegate.write_callback = self.on_app_write
 
         # Create peripheral manager on main queue (None = main queue)
@@ -364,24 +362,20 @@ class PegasusProxy:
         """Process commands from app and forward to Pegasus."""
         from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
+        # A Bluetooth error while forwarding is reported by forward_to_pegasus;
+        # anything else is a defect and ends the proxy with its traceback.
         while self.running:
-            try:
-                # CRITICAL: Pump the run loop to receive CoreBluetooth callbacks
-                NSRunLoop.currentRunLoop().runMode_beforeDate_(
-                    NSDefaultRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(0.01)
-                )
+            # CRITICAL: Pump the run loop to receive CoreBluetooth callbacks
+            NSRunLoop.currentRunLoop().runMode_beforeDate_(
+                NSDefaultRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(0.01)
+            )
 
-                # Check for commands (non-blocking)
-                if not self.command_queue.empty():
-                    data = self.command_queue.get_nowait()
-                    await self.forward_to_pegasus(data)
-                else:
-                    await asyncio.sleep(0.001)
-            except Exception as e:
-                logger.error(f"Error processing command: {e}")
-                import traceback
-
-                traceback.print_exc()
+            # Check for commands (non-blocking)
+            if not self.command_queue.empty():
+                data = self.command_queue.get_nowait()
+                await self.forward_to_pegasus(data)
+            else:
+                await asyncio.sleep(0.001)
 
     async def run(self):
         """Main run loop."""
@@ -442,7 +436,7 @@ async def main():
     proxy = PegasusProxy(target_name=args.target, target_address=args.target_address)
 
     # Handle Ctrl+C
-    def signal_handler(sig, frame):
+    def signal_handler(_sig, _frame):
         logger.info("Shutting down...")
         proxy.running = False
         sys.exit(0)
