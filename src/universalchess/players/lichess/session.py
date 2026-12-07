@@ -18,7 +18,7 @@ from .match import (
     LichessChallengeOffer,
     lichess_challenge_terms_label,
 )
-from .player import LichessGameMode, LichessPlayer
+from .player import LichessPlayer
 
 
 def confirm_move_menu_entries():
@@ -89,7 +89,7 @@ class LichessPlaySession:
     @property
     def waiting_mode(self):
         """Seek vs join vs challenge, for the waiting splash."""
-        return self._remote._lichess_config.mode
+        return self._remote.game_mode
 
     @property
     def awaiting_opponent(self) -> bool:
@@ -99,8 +99,7 @@ class LichessPlaySession:
         an outgoing challenge does not become a game until the other player
         accepts, so the splash says so instead of claiming to be loading it.
         """
-        config = self._remote._lichess_config
-        return config.mode == LichessGameMode.CHALLENGE and config.challenge_direction != "in"
+        return self._remote.awaits_challenge_acceptance
 
     def attach(
         self,
@@ -277,23 +276,11 @@ class LichessPlaySession:
         if self.game_connected or self._panel is None:
             return
         from .lobby import show_lichess_waiting_splash
-        from .match import LichessSeek
 
-        cfg = self._remote._lichess_config
-        seek = LichessSeek(
-            time_minutes=int(cfg.time_minutes),
-            increment_seconds=int(cfg.increment_seconds),
-            color=str(cfg.color_preference or "random"),
-            rated=bool(cfg.rated),
-            rating_range=str(cfg.rating_range or getattr(self._remote, "_account_range", "") or ""),
-            account_id=str(cfg.account_id or ""),
-            host_id=getattr(self._remote, "_host_id", "") or "",
-            days=int(getattr(cfg, "days", 0) or 0),
-        )
         show_lichess_waiting_splash(
             self._panel,
             self.waiting_mode,
-            seek=seek,
+            seek=self._remote.seek_parameters,
             awaiting_opponent=self.awaiting_opponent,
         )
 
@@ -363,13 +350,13 @@ class LichessPlaySession:
         highlight change paints even if pause is skipped.
         """
         if self._game_display is not None:
-            self._game_display._pause_clock_for_menu()
+            self._game_display.pause_clock_for_menu()
         try:
             return self._menu_manager.show_menu(entries, initial_index=initial_index)
         finally:
             self._restore_game_widgets()
             if self._game_display is not None:
-                self._game_display._resume_clock_after_menu()
+                self._game_display.resume_clock_after_menu()
 
     def _restore_game_widgets(self) -> None:
         """Put the board back after show_menu cleared the panel."""

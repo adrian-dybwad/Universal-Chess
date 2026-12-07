@@ -24,6 +24,7 @@ from universalchess.i18n import t
 from ..base import Player, PlayerConfig, PlayerState, PlayerType
 from .accounts import resolve_lichess_access
 from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
+from .match import LichessSeek, board_seek_form, lichess_base_url
 
 if TYPE_CHECKING:
     from .http_session import LichessConnection
@@ -1235,6 +1236,45 @@ class LichessPlayer(Player):
         """Report whether no game is attached and the player has not been stopped."""
         return not self._should_stop.is_set() and not self._game_id
 
+    @property
+    def game_mode(self) -> LichessGameMode:
+        """How this player reaches its game: a new seek, an ongoing game, a challenge, or attach."""
+        return self._lichess_config.mode
+
+    @property
+    def awaits_challenge_acceptance(self) -> bool:
+        """True when the board sent a challenge the opponent has not yet accepted.
+
+        Every other start joins a game that exists (or a seek someone can
+        take); an outgoing challenge does not become a game until the other
+        player accepts.
+        """
+        config = self._lichess_config
+        return config.mode == LichessGameMode.CHALLENGE and config.challenge_direction != "in"
+
+    @property
+    def seek_parameters(self) -> LichessSeek:
+        """The lobby seek this player posts, from its settings and bound account.
+
+        The rating range falls back to the account's, and the host is set,
+        once :meth:`start` has resolved the account; before that the host is ''.
+        """
+        config = self._lichess_config
+        return LichessSeek(
+            time_minutes=int(config.time_minutes),
+            increment_seconds=int(config.increment_seconds),
+            # 'random' is a colour Lichess accepts in its own right. Passing None
+            # for it instead dropped the field from the form entirely (requests
+            # omits None values), so the seek said nothing about colour and
+            # relied on the server's default for an absent parameter.
+            color=config.color_preference.lower() or "random",
+            rated=config.rated,
+            rating_range=config.rating_range or self._account_range,
+            account_id=config.account_id or "",
+            host_id=self._host_id or "",
+            days=int(config.days or 0),
+        )
+
     def _post_seek(self, connection: "LichessConnection") -> None:
         """Post the lobby seek; a real-time seek blocks until Lichess closes it.
 
@@ -1242,40 +1282,20 @@ class LichessPlayer(Player):
         here: berserk is not in that path to turn an error status into an
         exception, and a rejected seek otherwise looked like one still waiting.
         """
-        rated = self._lichess_config.rated
-        # 'random' is a colour Lichess accepts in its own right. Passing None
-        # for it instead dropped the field from the form entirely (requests
-        # omits None values), so the seek said nothing about colour and relied
-        # on the server's default for an absent parameter.
-        color = self._lichess_config.color_preference.lower() or "random"
-        rating_range = self._lichess_config.rating_range or self._account_range
-        days = int(self._lichess_config.days or 0)
-        if not days:
+        seek = self.seek_parameters
+        if not seek.days:
             connection.client.board.seek(
-                int(self._lichess_config.time_minutes),
-                int(self._lichess_config.increment_seconds),
-                rated,
-                color=color,
-                rating_range=rating_range,
+                seek.time_minutes,
+                seek.increment_seconds,
+                seek.rated,
+                color=seek.color,
+                rating_range=seek.rating_range,
             )
             return
 
-        from .match import LichessSeek, board_seek_form, lichess_base_url
-
         response = connection.session.post(
             f"{lichess_base_url(self._host_id)}/api/board/seek",
-            data=board_seek_form(
-                LichessSeek(
-                    time_minutes=0,
-                    increment_seconds=0,
-                    color=color,
-                    rated=rated,
-                    rating_range=rating_range or "",
-                    account_id=self._lichess_config.account_id or "",
-                    host_id=self._host_id or "",
-                    days=days,
-                )
-            ),
+            data=board_seek_form(seek),
         )
         response.raise_for_status()
 

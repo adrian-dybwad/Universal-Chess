@@ -200,7 +200,7 @@ class TestOverlayMenuPausesClock(_DisplayManagerTestBase):
         self.dm._finalize_menu_selection(menu, selection_result, shutdown_result=shutdown_result)
 
     def test_pause_only_when_clock_is_counting(self):
-        """_pause_clock_for_menu pauses and flags only a running, unpaused clock.
+        """pause_clock_for_menu pauses and flags only a running, unpaused clock.
 
         Failure manifests as either a not-yet-started clock being paused/flagged
         (which would then be spuriously resumed on cancel, starting the clock) or
@@ -208,21 +208,21 @@ class TestOverlayMenuPausesClock(_DisplayManagerTestBase):
         """
         self.dm._clock.is_running = False
         self.dm._clock.is_paused = False
-        self.dm._pause_clock_for_menu()
+        self.dm.pause_clock_for_menu()
         self.dm._clock.pause.assert_not_called()
         self.assertFalse(self.dm._clock_paused_for_menu)
 
         self.dm._clock.reset_mock()
         self.dm._clock.is_running = True
         self.dm._clock.is_paused = True  # already paused (e.g. full-menu suspend)
-        self.dm._pause_clock_for_menu()
+        self.dm.pause_clock_for_menu()
         self.dm._clock.pause.assert_not_called()
         self.assertFalse(self.dm._clock_paused_for_menu)
 
         self.dm._clock.reset_mock()
         self.dm._clock.is_running = True
         self.dm._clock.is_paused = False
-        self.dm._pause_clock_for_menu()
+        self.dm.pause_clock_for_menu()
         self.dm._clock.pause.assert_called_once()
         self.assertTrue(self.dm._clock_paused_for_menu)
 

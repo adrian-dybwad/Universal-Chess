@@ -1184,8 +1184,12 @@ class DisplayManager:
         self._clock.resume()
         self.sync_clock_refresh_mode()
 
-    def _pause_clock_for_menu(self) -> None:
-        """Pause a running clock while a game-overlay menu (resign/draw) is shown.
+    def pause_clock_for_menu(self) -> None:
+        """Pause a running clock while a game-overlay menu is shown.
+
+        Called for this manager's own overlays (resign/draw, move list) and by a
+        caller that shows its own over the game, such as the Lichess session's
+        offer menus, which pair it with :meth:`resume_clock_after_menu`.
 
         Two problems are fixed by pausing here. First, the meta-decision of
         whether to resign or offer a draw must not be charged to the player on
@@ -1207,8 +1211,8 @@ class DisplayManager:
             self.pause_clock()
             self._clock_paused_for_menu = True
 
-    def _resume_clock_after_menu(self) -> None:
-        """Resume a clock paused by _pause_clock_for_menu (menu was cancelled).
+    def resume_clock_after_menu(self) -> None:
+        """Resume a clock paused by pause_clock_for_menu (menu was cancelled).
 
         Resumes only when this manager paused the clock for the menu, so a clock
         that was already paused/stopped before the menu opened is not started.
@@ -1591,7 +1595,7 @@ class DisplayManager:
         # and either the new game tears these managers down or Cancel returns
         # to this game and resumes the clock the move list paused.
         if result in ("cancel", "takeback"):
-            self._resume_clock_after_menu()
+            self.resume_clock_after_menu()
         elif result != "new_game":
             self._clock_paused_for_menu = False
 
@@ -1663,8 +1667,8 @@ class DisplayManager:
 
         # Pause a running clock before the overlay replaces the board: it stops
         # charging the resign/draw decision to the player on move and keeps the
-        # menu navigable (see _pause_clock_for_menu).
-        self._pause_clock_for_menu()
+        # menu navigable (see pause_clock_for_menu).
+        self.pause_clock_for_menu()
 
         if is_two_player:
             # In 2-player mode, show separate resign options for each side
@@ -1742,8 +1746,8 @@ class DisplayManager:
         log.info(f"[DisplayManager] Showing king-lift resign menu for {color_name}")
 
         # Pause a running clock so the resign gesture is not charged to the mover
-        # and the menu stays navigable (see _pause_clock_for_menu).
-        self._pause_clock_for_menu()
+        # and the menu stays navigable (see pause_clock_for_menu).
+        self.pause_clock_for_menu()
 
         entries = [
             IconMenuEntry(
@@ -1797,7 +1801,7 @@ class DisplayManager:
             f"[DisplayManager] Showing move-list action menu (takeback_enabled={takeback_enabled})"
         )
 
-        self._pause_clock_for_menu()
+        self.pause_clock_for_menu()
         entries = build_move_list_action_entries(takeback_enabled=takeback_enabled)
         selected_index = 0
         for index, entry in enumerate(entries):
@@ -1837,7 +1841,7 @@ class DisplayManager:
         """
         log.info("[DisplayManager] Showing new-game pause warning")
 
-        self._pause_clock_for_menu()
+        self.pause_clock_for_menu()
         warning_menu = IconMenuWidget(
             0,
             0,
@@ -1875,7 +1879,7 @@ class DisplayManager:
         """
         log.info("[DisplayManager] Showing client-connected confirmation (emulator=%s)", emulator)
 
-        self._pause_clock_for_menu()
+        self.pause_clock_for_menu()
         entries = build_client_connected_confirm_entries(emulator, IconMenuEntry)
         confirm_menu = IconMenuWidget(
             0,

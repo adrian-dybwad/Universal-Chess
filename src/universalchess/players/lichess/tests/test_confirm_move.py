@@ -150,8 +150,8 @@ def test_session_confirm_submits_and_restores_the_board():
     assert keys == ["confirm", "cancel"]
     assert menu.show_menu.call_args.kwargs.get("initial_index") == 0
     display.show_game_widgets.assert_called_once()
-    display._pause_clock_for_menu.assert_called_once()
-    display._resume_clock_after_menu.assert_called_once()
+    display.pause_clock_for_menu.assert_called_once()
+    display.resume_clock_after_menu.assert_called_once()
     assert rewound == []
 
 
@@ -168,7 +168,7 @@ def test_session_confirm_pauses_the_clock_before_the_overlay():
     paused = []
 
     def show_menu(*_args, **_kwargs):
-        paused.append(display._pause_clock_for_menu.call_count)
+        paused.append(display.pause_clock_for_menu.call_count)
         return MenuSelection.from_key("cancel")
 
     menu = MagicMock()
@@ -188,7 +188,7 @@ def test_session_confirm_pauses_the_clock_before_the_overlay():
     session._started_splash_held = False
     session._confirm_correspondence_move(chess.Move.from_uci("e2e4"), 0)
     assert paused == [1]
-    display._resume_clock_after_menu.assert_called_once()
+    display.resume_clock_after_menu.assert_called_once()
 
 
 def test_session_cancel_rewinds_the_local_ply():

@@ -18,8 +18,10 @@ from unittest.mock import MagicMock
 import chess
 import pytest
 
+from universalchess.managers.menu import MenuSelection
 from universalchess.players.human import HumanPlayer
 from universalchess.players.lichess import LichessGameMode, LichessPlayer, LichessPlayerConfig
+from universalchess.players.lichess.match import LichessSeek
 from universalchess.players.lichess.session import LichessPlaySession
 from universalchess.players.manager import PlayerManager
 
@@ -521,6 +523,23 @@ def test_challenge_offer_accept_calls_accept_fn():
     assert restored == []
 
 
+def _attach_answering(session, panel, selection) -> None:
+    """Attach ``session`` to fakes whose menus answer ``selection``."""
+    menu = MagicMock()
+    menu.show_menu.return_value = selection
+    session.attach(
+        player_manager=MagicMock(),
+        game_display=MagicMock(),
+        panel=panel,
+        info_overlay=MagicMock(),
+        menu_manager=menu,
+        beep=lambda *_: None,
+        set_game_result=lambda *_: None,
+        splash_seconds=5.0,
+        show_started_splash=lambda *_: None,
+    )
+
+
 def test_challenge_offer_decline_restores_wait_splash(monkeypatch):
     """Decline (or BACK) must refuse the challenge and put the seek splash back.
 
@@ -541,20 +560,8 @@ def test_challenge_offer_decline_restores_wait_splash(monkeypatch):
     )
     remote = LichessPlayer()
     session = LichessPlaySession.from_players(HumanPlayer(), remote)
-    menu = MagicMock()
-    menu.show_menu.return_value = MenuSelection.from_key("decline")
     panel = object()
-    session.attach(
-        player_manager=MagicMock(),
-        game_display=MagicMock(),
-        panel=panel,
-        info_overlay=MagicMock(),
-        menu_manager=menu,
-        beep=lambda *_: None,
-        set_game_result=lambda *_: None,
-        splash_seconds=5.0,
-        show_started_splash=lambda *_: None,
-    )
+    _attach_answering(session, panel, MenuSelection.from_key("decline"))
     declined = []
     session._on_challenge_offer(_offer(), lambda: None, lambda: declined.append(True))
     assert declined == [True]
@@ -563,6 +570,58 @@ def test_challenge_offer_decline_restores_wait_splash(monkeypatch):
     # This wait is the board's own seek, still posted after the decline, not a
     # challenge the board is waiting on someone to accept.
     assert restored[0][3] is False
+
+
+class _OfferDeliveringPlayer(LichessPlayer):
+    """A Lichess player that keeps the session's offer callback so a test can deliver an offer."""
+
+    def set_challenge_offer_callback(self, callback) -> None:
+        super().set_challenge_offer_callback(callback)
+        self.deliver_offer = callback
+
+
+def test_the_restored_wait_splash_shows_the_seek_the_player_posts(monkeypatch):
+    """After a declined challenge the wait splash shows the player's own seek.
+
+    Why: the session rebuilt the seek from the player's settings and private
+    account state; it now asks the player for the seek it posts, so the
+    splash cannot drift from what Lichess was sent.
+
+    How the regression manifests: the splash shows another clock, colour,
+    rating range, or account than the seek the player posts.
+    """
+    shown = []
+    monkeypatch.setattr(
+        "universalchess.players.lichess.lobby.show_lichess_waiting_splash",
+        lambda _panel, _mode, seek=None, **_flags: shown.append(seek),
+    )
+    remote = _OfferDeliveringPlayer(
+        LichessPlayerConfig(
+            time_minutes=15,
+            increment_seconds=10,
+            rated=True,
+            color_preference="White",
+            rating_range="1500-1800",
+            account_id="org:alice",
+        )
+    )
+    session = LichessPlaySession.from_players(HumanPlayer(), remote)
+    _attach_answering(session, object(), MenuSelection.from_key("decline"))
+
+    remote.deliver_offer(_offer(), lambda: None, lambda: None)
+
+    expected = LichessSeek(
+        time_minutes=15,
+        increment_seconds=10,
+        color="white",
+        rated=True,
+        rating_range="1500-1800",
+        account_id="org:alice",
+        host_id="",
+        days=0,
+    )
+    assert remote.seek_parameters == expected
+    assert shown == [expected]
 
 
 def test_challenge_offer_skipped_when_game_already_connected():
