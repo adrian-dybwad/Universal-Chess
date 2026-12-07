@@ -56,7 +56,6 @@ from .database import (
 from .deferred_imports import (
     _get_linear_sum_assignment,
     _get_models,
-    _get_sqlalchemy_select,
 )
 from .field_events import FieldEventContext, process_field_event
 from .move_persistence import (
@@ -207,7 +206,6 @@ class GameManager:
         self.game_db_id = -1
         self.database_session = None
         self.database_engine = None  # Engine created in game thread
-        self.cached_result = None  # Cache game result for thread-safe access
 
         # UI state
         self.is_showing_promotion = False
@@ -483,9 +481,6 @@ class GameManager:
             log.warning(
                 f"[GameManager.{context}] Skipping database update: game not initialized (game_db_id={self.game_db_id}). Result: {result_string}, termination: {termination}"
             )
-        # Cached for thread-safe access, whether or not the database took it.
-        self.cached_result = result_string
-
         # Notify game over observers via state (sets result and notifies)
         self._game_state.set_result(result_string, termination)
 
@@ -609,13 +604,11 @@ class GameManager:
         # Remove last move from database and clear any recorded game result.
         # Taking back the deciding move means the game is no longer over, so
         # a stale result/termination must not survive to make a resumed game
-        # wrongly reappear as finished (see clear_game_result). cached_result
-        # is cleared to match the now-live game state.
+        # wrongly reappear as finished (see clear_game_result).
         if self.database_session is not None:
             with database_write(self.database_session, "Taking back the last move"):
                 delete_last_move(self.database_session)
                 clear_game_result(self.database_session, self.game_db_id)
-        self.cached_result = None
 
         self._game_state.pop_move()
         if self.takeback_callback is not None:
@@ -2088,7 +2081,6 @@ class GameManager:
         # which must keep the generated array (occupancy cannot tell them
         # apart). reset() would restore a leftover correspondence start_fen.
         self._game_state.reset_after_physical_start()
-        self.cached_result = None  # Clear cached game result
 
         # Step 5: Reset UI state
         self.is_showing_promotion = False  # Clear promotion state
@@ -2316,53 +2308,6 @@ class GameManager:
     def draw_game(self):
         """Handle game draw."""
         self._update_game_result("1/2-1/2", "Termination.DRAW", "draw_game")
-
-    def get_result(self) -> str:
-        """Get the result of the last game."""
-        current_thread_id = threading.get_ident()
-        game_thread_id = self.game_thread.ident if self.game_thread is not None else None
-
-        # Check if we're in the game thread
-        if current_thread_id != game_thread_id:
-            # Not in game thread - use cached result
-            if self.cached_result is not None:
-                log.debug(
-                    f"[GameManager.get_result] Called from different thread (current={current_thread_id}, game_thread={game_thread_id}), returning cached result: {self.cached_result}"
-                )
-                return self.cached_result
-            log.warning(
-                f"[GameManager.get_result] Called from different thread (current={current_thread_id}, game_thread={game_thread_id}) and no cached result available"
-            )
-            return "Unknown"
-
-        # We're in the game thread - can safely access database
-        if self.database_session is None:
-            # Fall back to cached result if available
-            if self.cached_result is not None:
-                return self.cached_result
-            return "Unknown"
-
-        models = _get_models()
-        select = _get_sqlalchemy_select()
-        game_data = self.database_session.execute(
-            select(
-                models.Game.created_at,
-                models.Game.source,
-                models.Game.event,
-                models.Game.site,
-                models.Game.round,
-                models.Game.white,
-                models.Game.black,
-                models.Game.result,
-                models.Game.id,
-            ).order_by(models.Game.id.desc())
-        ).first()
-
-        if game_data is not None:
-            result = str(game_data.result)
-            self.cached_result = result  # Update cache
-            return result
-        return "Unknown"
 
     def get_board(self):
         """Get the current chess board state.

@@ -29,8 +29,6 @@ class DeferredImports:
         self.models = None
         self.linear_sum_assignment = None
         self.sessionmaker = None
-        self.func = None
-        self.select = None
         self.create_engine = None
 
     def load(self) -> None:
@@ -55,7 +53,7 @@ class DeferredImports:
 
     def _load_database(self) -> None:
         try:
-            from sqlalchemy import create_engine, func, select
+            from sqlalchemy import create_engine
             from sqlalchemy.orm import sessionmaker
 
             from universalchess.db import models
@@ -67,8 +65,6 @@ class DeferredImports:
             return
         self.models = models
         self.create_engine = create_engine
-        self.func = func
-        self.select = select
         self.sessionmaker = sessionmaker
         log.debug("[GameManager] Database imports loaded")
 
@@ -107,18 +103,6 @@ def _get_sessionmaker():
     return _imports.sessionmaker
 
 
-def _get_sqlalchemy_func():
-    """Get SQLAlchemy func, waiting for import if needed."""
-    _imports.wait()
-    return _imports.func
-
-
-def _get_sqlalchemy_select():
-    """Get SQLAlchemy select, waiting for import if needed."""
-    _imports.wait()
-    return _imports.select
-
-
 def _get_create_engine():
     """Get SQLAlchemy create_engine, waiting for import if needed."""
     _imports.wait()
@@ -131,6 +115,4 @@ __all__ = [
     "_get_linear_sum_assignment",
     "_get_models",
     "_get_sessionmaker",
-    "_get_sqlalchemy_func",
-    "_get_sqlalchemy_select",
 ]

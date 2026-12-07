@@ -192,7 +192,7 @@ def test_a_failing_move_callback_is_logged_and_the_game_still_ends(gm, caplog):
 
     assert len(records_carrying(caplog, defect)) == 1
     assert get_chess_game().is_game_over
-    assert gm.cached_result == "0-1"
+    assert get_chess_game().result == "0-1"
 
 
 def test_a_failing_result_save_is_logged_and_the_game_still_ends(gm, monkeypatch, caplog):
@@ -212,7 +212,7 @@ def test_a_failing_result_save_is_logged_and_the_game_still_ends(gm, monkeypatch
 
     assert len(records_carrying(caplog, defect)) == 1
     assert session.rollbacks == 1
-    assert gm.cached_result == "0-1"
+    assert get_chess_game().result == "0-1"
     assert get_chess_game().is_game_over
 
 

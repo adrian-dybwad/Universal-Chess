@@ -19,7 +19,7 @@ import universalchess.managers.game.game_manager as gm_module
 from universalchess.managers.game.correction_mode import CorrectionMode
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.managers.game.move_state import MoveState
-from universalchess.state.chess_game import reset_chess_game
+from universalchess.state.chess_game import get_chess_game, reset_chess_game
 
 # Three plies so a mid-list selection (ply 1 of 3) is distinct from both the
 # opening and the live tip. e4 e5 Nf3 is legal and unambiguous.
@@ -45,7 +45,6 @@ def _manager(moves_uci):
     mgr.database_session = object()
     mgr.on_game_id_changed = None
     mgr.game_db_id = 7
-    mgr.cached_result = "1-0"
     mgr._led = Mock()
     mgr._enter_correction_mode = Mock()
     mgr._provide_correction_guidance = Mock()
@@ -153,12 +152,13 @@ def test_deletes_one_db_row_per_popped_move(patched_board):
     """
     _, delete_last, clear_result = patched_board
     mgr = _manager(OPENING_UCI)
+    get_chess_game().set_result("1-0", "Termination.RESIGN")
 
     mgr.takeback_to_ply(1)
 
     assert delete_last.call_count == 2
     clear_result.assert_called()
-    assert mgr.cached_result is None
+    assert get_chess_game().result is None
 
 
 @pytest.mark.usefixtures("patched_board")
