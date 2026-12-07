@@ -10,7 +10,7 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from universalchess.board.logging import log
 
@@ -26,27 +26,12 @@ class ConnectionManager:
 
     Also handles relay mode forwarding to shadow targets.
 
-    This singleton pattern ensures consistent data routing across the application.
+    The app builds one instance at startup and holds it in AppServices, so
+    every connection routes through the same queue.
     """
 
-    _instance: Optional["ConnectionManager"] = None
-
-    def __new__(cls) -> "ConnectionManager":
-        """Singleton pattern - returns existing instance or creates new one."""
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
-
     def __init__(self):
-        """Initialize the ConnectionManager.
-
-        Only initializes once due to singleton pattern.
-        """
-        if self._initialized:
-            return
-
-        self._initialized = True
+        """Initialize with no handler registered and an empty queue."""
         self._controller_manager: ControllerManager | None = None
         self._relay_manager = None
         self._relay_mode = False
