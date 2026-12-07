@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from universalchess.app import board_app
+from universalchess.app.app_services import AppServices
 
 PAYLOAD = b"\x01\x02\x03"
 
@@ -60,9 +61,7 @@ def transports(monkeypatch):
 
     ble.send_notification = send_notification
     rfcomm = _Rfcomm()
-    monkeypatch.setattr(board_app, "ble_manager", ble)
-    monkeypatch.setattr(board_app, "rfcomm_server", rfcomm)
-    monkeypatch.setattr(board_app, "relay_mode", False)
+    monkeypatch.setattr(board_app, "_services", AppServices(ble_manager=ble, rfcomm_server=rfcomm))
     return ble, rfcomm
 
 

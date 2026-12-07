@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from universalchess.app import board_app
+from universalchess.app.app_services import AppServices
 from universalchess.app.board_app import (
     _build_bluetooth_context,
     _confirm_pairing_on_board,
@@ -228,8 +229,9 @@ def test_a_web_pairing_failure_is_logged_by_cause(monkeypatch, records, error, l
     case has no ERROR record or no exc_info, or an expected case gains one.
     """
     monkeypatch.setattr(board_app, "threading", SimpleNamespace(Thread=_ImmediateThread))
-    monkeypatch.setattr(board_app, "bluez_pairing_manager", _BluezManager(error))
-    monkeypatch.setattr(board_app, "ble_manager", None)
+    monkeypatch.setattr(
+        board_app, "_services", AppServices(bluez_pairing_manager=_BluezManager(error))
+    )
     monkeypatch.setattr(board, "display_manager", None, raising=False)
 
     _start_web_pairing(ADDRESS)
@@ -252,7 +254,9 @@ def test_the_paired_list_says_bluetooth_is_not_responding(monkeypatch, records):
     the regression manifests: provide() raises, or the rows differ.
     """
     monkeypatch.setattr(
-        board_app, "bluez_pairing_manager", _BluezManager(BluezUnavailableError("NotReady"))
+        board_app,
+        "_services",
+        AppServices(bluez_pairing_manager=_BluezManager(BluezUnavailableError("NotReady"))),
     )
 
     rows = _build_bluetooth_context().provide("bluetooth_paired_devices")
@@ -273,9 +277,13 @@ def test_selecting_a_device_says_bluetooth_is_not_responding(monkeypatch, record
     """
     shown = []
     monkeypatch.setattr(
-        board_app, "bluez_pairing_manager", _BluezManager(BluezUnavailableError("NotReady"))
+        board_app,
+        "_services",
+        AppServices(
+            bluez_pairing_manager=_BluezManager(BluezUnavailableError("NotReady")),
+            menu_manager=SimpleNamespace(show_error=shown.append),
+        ),
     )
-    monkeypatch.setattr(board_app, "_menu_manager", SimpleNamespace(show_error=shown.append))
 
     result = _build_bluetooth_context().run_action("bluetooth_device_select", ADDRESS)
 

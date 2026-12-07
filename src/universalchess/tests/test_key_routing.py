@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from universalchess.app import board_app
+from universalchess.app.app_services import AppServices
 from universalchess.app.game_runtime import GameRuntime
 from universalchess.app.key_recovery import KeyRecovery
 from universalchess.app.lifecycle import Lifecycle
@@ -131,8 +132,9 @@ def app(monkeypatch):
     monkeypatch.setattr(board_app, "_key_recovery", KeyRecovery())
     monkeypatch.setattr(board_app, "_lifecycle", Lifecycle())
     monkeypatch.setattr(board_app, "_pending", PendingWork())
-    monkeypatch.setattr(board_app, "_menu_manager", None)
-    monkeypatch.setattr(board_app, "_connection_manager", _ConnectionManager())
+    monkeypatch.setattr(
+        board_app, "_services", AppServices(connection_manager=_ConnectionManager())
+    )
     return board_app
 
 
@@ -152,7 +154,7 @@ class TestKeysThatReachAConsumer:
         # the main menu after five presses.
         app._key_recovery.unhandled_count = 3
         widget = _Widget(takes=True)
-        app._menu_manager = _MenuManager(widget)
+        app._services.menu_manager = _MenuManager(widget)
 
         app.key_callback(board.Key.DOWN)
 
@@ -165,7 +167,7 @@ class TestKeysThatReachAConsumer:
         # for pressing during a slow load - exactly when they press most.
         app._key_recovery.unhandled_count = 4
         manager = _MenuManager(_Widget(takes=False), loading=True)
-        app._menu_manager = manager
+        app._services.menu_manager = manager
 
         app.key_callback(board.Key.UP)
 
@@ -179,7 +181,7 @@ class TestKeysThatReachAConsumer:
         captured = []
         monkeypatch.setattr(board_app, "_capture_menu_for_resume", lambda: captured.append(True))
         manager = _MenuManager(_Widget(takes=False))
-        app._menu_manager = manager
+        app._services.menu_manager = manager
 
         app.key_callback(board.Key.PLAY)
 
@@ -217,7 +219,7 @@ class TestKeysThatReachAConsumer:
         # would race the recovery against the power-off.
         app._key_recovery.unhandled_count = 4
         manager = _MenuManager(_Widget(takes=False))
-        app._menu_manager = manager
+        app._services.menu_manager = manager
 
         app.key_callback(board.Key.LONG_PLAY)
 
@@ -230,7 +232,7 @@ class TestKeysThatReachAConsumer:
         # else it does nothing, but it must still count as handled, or holding OK
         # five times recovers the board for no reason.
         app._key_recovery.unhandled_count = 4
-        app._menu_manager = _MenuManager(_Widget(takes=False))
+        app._services.menu_manager = _MenuManager(_Widget(takes=False))
 
         app.key_callback(board.Key.LONG_TICK)
 
@@ -286,7 +288,7 @@ class TestKeysThatReachNobody:
         # The state this recovery exists for: the menu is on screen but nothing is
         # listening, so the board appears dead. The count must advance, or the
         # recovery never fires and the board stays dead until it is power-cycled.
-        app._menu_manager = _MenuManager(widget=None)
+        app._services.menu_manager = _MenuManager(widget=None)
 
         app.key_callback(board.Key.DOWN)
 
@@ -296,7 +298,7 @@ class TestKeysThatReachNobody:
         # A widget present but declining every key is the same dead board from the
         # user's side, so it must count the same way.
         widget = _Widget(takes=False)
-        app._menu_manager = _MenuManager(widget)
+        app._services.menu_manager = _MenuManager(widget)
 
         app.key_callback(board.Key.DOWN)
 
@@ -329,19 +331,19 @@ class TestKeysThatReachNobody:
 
         assert app._session.state is AppState.MENU
         assert app._key_recovery.unhandled_count == 0
-        assert app._connection_manager.cleared == 1
+        assert app._services.connection_manager.cleared == 1
         assert not app._game.is_running
 
     def test_one_handled_key_resets_a_partial_count(self, app):
         # Recovery must need five *consecutive* misses. A counter that only ever
         # climbs eventually fires during normal use, tearing down a working game.
         widget = _Widget(takes=False)
-        app._menu_manager = _MenuManager(widget)
+        app._services.menu_manager = _MenuManager(widget)
         for _ in range(KeyRecovery.THRESHOLD - 1):
             app.key_callback(board.Key.DOWN)
         assert app._key_recovery.unhandled_count == KeyRecovery.THRESHOLD - 1
 
-        app._menu_manager = _MenuManager(_Widget(takes=True))
+        app._services.menu_manager = _MenuManager(_Widget(takes=True))
         app.key_callback(board.Key.DOWN)
 
         assert app._key_recovery.unhandled_count == 0

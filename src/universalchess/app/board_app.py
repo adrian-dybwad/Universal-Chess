@@ -40,6 +40,7 @@ import time as _import_time
 from typing import TYPE_CHECKING, Any
 
 from universalchess.app import startup_splash
+from universalchess.app.app_services import AppServices
 from universalchess.app.bluetooth_plan import plan_bluetooth
 from universalchess.app.game_runtime import GameRuntime
 from universalchess.app.game_step import GameAction, claim_game_step
@@ -254,18 +255,9 @@ _session = Session()
 # session -- which are built together and must be discarded together. See
 # app/game_runtime.py; these were seven module flags cleared one at a time.
 _game = GameRuntime()
-relay_mode = False  # Whether relay mode is enabled (connects to relay target)
-mainloop = None  # GLib mainloop for BLE
-rfcomm_manager = None  # RfcommManager for RFCOMM pairing
-bluez_pairing_manager = None  # BluezPairingManager for host-side keyboard pairing
-rfcomm_server: RfcommServer | None = None  # RFCOMM server for classic Bluetooth
-ble_manager = None  # BleManager for BLE GATT services
-relay_manager = None  # RelayManager for shadow target connections
-wifi_power_save = None  # WifiPowerSaveController; None on a board without Wi-Fi
-_connection_manager: ConnectionManager | None = None  # Initialized in main()
-
-# Menu state - managed by MenuManager singleton
-_menu_manager: MenuManager | None = None  # Initialized in main()
+# The menu manager, connection manager, Bluetooth, relay and Wi-Fi services main()
+# builds and keeps for the life of the process. See app/app_services.py.
+_services = AppServices()
 # Work requested on the serial, Bluetooth and web threads and performed on the
 # main loop, which must be the only thread that mutates the game or the display.
 # Each of these was a bare module flag whose test-and-clear could drop a request
@@ -376,12 +368,10 @@ def _new_menu_context() -> "BoardMenuContext":
 
 def _report_menu_action_failure() -> None:
     """Tell the user the selected action did not complete; the log has its traceback."""
-    if _menu_manager is not None:
-        _menu_manager.show_error(t("common.action_failed"))
+    if _services.menu_manager is not None:
+        _services.menu_manager.show_error(t("common.action_failed"))
 
 
-# Bluetooth keyboard state
-bt_keyboard_manager = None  # BluetoothKeyboardManager, started in main()
 # The passkey widget on screen while a keyboard pairs, or None.
 _active_passkey_widget = Cell(None)
 
@@ -551,6 +541,15 @@ def _broadcast_bt_event(event_type: str, data: dict | None = None) -> None:
         log.exception("[App] Broadcasting %s failed", event_type)
 
 
+def _bluez_pairing_manager():
+    """Return the host-side keyboard pairing manager, creating it on first use."""
+    if _services.bluez_pairing_manager is None:
+        from universalchess.managers import BluezPairingManager
+
+        _services.bluez_pairing_manager = BluezPairingManager()
+    return _services.bluez_pairing_manager
+
+
 def _pair_keyboard_board_initiated(address: str) -> bool:
     """Pair a keyboard the user explicitly chose, with the agent auto-accepting.
 
@@ -568,18 +567,14 @@ def _pair_keyboard_board_initiated(address: str) -> bool:
     keeps ``bluez_pairing`` decoupled from the BLE agent and prevents any one
     entry point from forgetting to set it.
     """
-    global bluez_pairing_manager
-    if bluez_pairing_manager is None:
-        from universalchess.managers import BluezPairingManager
-
-        bluez_pairing_manager = BluezPairingManager()
-    if ble_manager is not None:
-        ble_manager.begin_keyboard_pairing()
+    pairing_manager = _bluez_pairing_manager()
+    if _services.ble_manager is not None:
+        _services.ble_manager.begin_keyboard_pairing()
     try:
-        return bool(bluez_pairing_manager.pair_keyboard(address))
+        return bool(pairing_manager.pair_keyboard(address))
     finally:
-        if ble_manager is not None:
-            ble_manager.end_keyboard_pairing()
+        if _services.ble_manager is not None:
+            _services.ble_manager.end_keyboard_pairing()
 
 
 def _start_web_pairing(address: str) -> None:
@@ -820,9 +815,6 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
     elif command == "chromecast_status":
         _broadcast_chromecast_state()
 
-
-# Args (stored globally after parsing for access in callbacks)
-_args = None
 
 # Menu navigation (path/indices) and the session view-state snapshot share one
 # section: menu position is part of "the state the app was in", so it is stored
@@ -1610,8 +1602,8 @@ def _alert_position_unavailable_with_lichess(_message: str | None = None) -> Non
     from universalchess.players.lichess.lobby import show_lichess_error
 
     text = _message or POSITION_UNAVAILABLE_WITH_LICHESS
-    if _menu_manager is not None:
-        show_lichess_error(_menu_manager, "Positions", text)
+    if _services.menu_manager is not None:
+        show_lichess_error(_services.menu_manager, "Positions", text)
 
 
 def _refuse_position_start_if_lichess() -> bool:
@@ -1927,14 +1919,12 @@ def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
         Selected entry key, "BACK", "HELP", "SHUTDOWN", "CLIENT_CONNECTED", or "PIECE_MOVED"
 
     """
-    global _menu_manager
-
     # Clamp initial_index to valid range
     if initial_index < 0 or initial_index >= len(entries):
         initial_index = 0
 
     # MenuManager.show_menu() clears widgets and adds status bar
-    result = _menu_manager.show_menu(entries, initial_index=initial_index)
+    result = _services.menu_manager.show_menu(entries, initial_index=initial_index)
     return result.key
 
 
@@ -2002,8 +1992,8 @@ def _start_game_mode(
             )
         except LichessSeekError as e:
             log.warning(f"[App] Lichess start refused ({e.code}): {e.message}")
-            if _menu_manager is not None:
-                show_lichess_error(_menu_manager, "Lichess", e.message)
+            if _services.menu_manager is not None:
+                show_lichess_error(_services.menu_manager, "Lichess", e.message)
             return
 
     # Tear down any prior game first. Since a game can now be suspended (managers
@@ -2440,7 +2430,7 @@ def _start_game_mode(
             game_display=_game.display,
             panel=board.display_manager,
             info_overlay=_info_overlay,
-            menu_manager=_menu_manager,
+            menu_manager=_services.menu_manager,
             beep=lambda: board.beep(board.SOUND_GENERAL),
             set_game_result=_set_lichess_result,
             splash_seconds=START_PLAYING_SPLASH_SECONDS,
@@ -2706,7 +2696,7 @@ def _start_game_mode(
     local_controller.set_external_event_callback(_on_game_event)
 
     # Register the controller with ConnectionManager - this also processes any queued data
-    _connection_manager.set_controller_manager(_game.controller)
+    _services.connection_manager.set_controller_manager(_game.controller)
 
 
 def _cleanup_game():
@@ -2723,7 +2713,7 @@ def _cleanup_game():
     _pending.piece_events.clear()
 
     # Stop routing board-client data into a game that is being dismantled.
-    _connection_manager.clear_handler()
+    _services.connection_manager.clear_handler()
 
     _game.close()
 
@@ -3033,7 +3023,7 @@ def _enter_game(*, explicit_lichess_seek: bool = False):
             _game.protocol.receive_field(pe, field, ts)
 
     # If a client is already connected, switch to remote control.
-    if (ble_manager and ble_manager.connected) or (rfcomm_server and rfcomm_server.connected):
+    if _services.client_connected:
         if _game.controller:
             _game.controller.activate_remote()
         if _game.protocol:
@@ -3146,8 +3136,8 @@ def _on_board_command(parsed: dict) -> None:
     # the web command would block until the on-board user pressed a key. In GAME
     # state no menu widget is active, so this is skipped and the main loop's poll
     # applies the command.
-    if _menu_manager is not None and _menu_manager.active_widget is not None:
-        _menu_manager.cancel_selection("WEB_COMMAND")
+    if _services.menu_manager is not None and _services.menu_manager.active_widget is not None:
+        _services.menu_manager.cancel_selection("WEB_COMMAND")
 
 
 def _process_pending_display_profile() -> None:
@@ -3406,7 +3396,7 @@ def _rebuild_players_for_new_game(lichess_reason: str | None) -> None:
     # Home-rank confirm (no remote termination) starts a local game. Correspondence
     # is left intact and continued from the lobby; a seek is not posted.
     action = board_reset_rebuild_action(
-        _menu_manager,
+        _services.menu_manager,
         is_lichess=is_remote,
         reason=lichess_reason,
         start_local=is_remote and lichess_reason is None,
@@ -3587,7 +3577,6 @@ def _handle_settings(initial_selection: str | None = None):
                           (used when restoring menu state on startup).
 
     """
-
     _session.enter_settings()
     # Record that Settings is on screen so a restart reopens it (the exact
     # submenu is restored from the menu navigation path). Preserves game_db_id so
@@ -4322,7 +4311,7 @@ def _open_player_detail(player_num: int) -> str | None:
     from universalchess.menus.board_context import run_engine_menu
 
     result = run_engine_menu(
-        "settings.player_detail", _build_player_detail_context(player_num), _menu_manager
+        "settings.player_detail", _build_player_detail_context(player_num), _services.menu_manager
     )
     if result is not None and result.is_break:
         return result.key
@@ -4338,7 +4327,7 @@ def _handle_players_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    result = run_engine_menu("settings.players", _build_players_context(), _menu_manager)
+    result = run_engine_menu("settings.players", _build_players_context(), _services.menu_manager)
     if result is None:
         return None
     if result.key == "START_GAME":
@@ -4571,7 +4560,7 @@ def _handle_display_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("settings.display", _build_display_context(), _menu_manager)
+    return run_engine_menu("settings.display", _build_display_context(), _services.menu_manager)
 
 
 # Catalog ``bind.key`` (shared with the web) -> board sound_settings key. The
@@ -4619,7 +4608,7 @@ def _handle_sound_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("settings.sound", _build_sound_context(), _menu_manager)
+    return run_engine_menu("settings.sound", _build_sound_context(), _services.menu_manager)
 
 
 # ============================================================================
@@ -4639,11 +4628,11 @@ def _handle_sound_menu():
 def _run_engine_manager_menu():
     """Run the (dynamic) Engine Manager menu; return its break/None result."""
     return handle_engine_manager_menu(
-        menu_manager=_menu_manager,
+        menu_manager=_services.menu_manager,
         log=log,
         handle_detail_menu=lambda engine: handle_engine_detail_menu(
             engine=engine,
-            menu_manager=_menu_manager,
+            menu_manager=_services.menu_manager,
             board=board,
             log=log,
             show_install_progress=show_engine_install_progress,
@@ -4894,7 +4883,7 @@ def _build_agents_menu_context():
         editing["name"] = agent.name
         editing["model_kind"] = agent.model_field_kind
         editing["requires_base_url"] = agent.requires_base_url
-        return signal_from(run_engine_menu("agents.detail", ctx, _menu_manager))
+        return signal_from(run_engine_menu("agents.detail", ctx, _services.menu_manager))
 
     def _prompt_agent_text(base, title, max_length=200):
         """Edit a namespaced credential field for the agent being edited."""
@@ -4962,7 +4951,7 @@ def _handle_game_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("settings.game", _build_game_menu_context(), _menu_manager)
+    return run_engine_menu("settings.game", _build_game_menu_context(), _services.menu_manager)
 
 
 def _handle_agents_menu():
@@ -4978,7 +4967,7 @@ def _handle_agents_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("settings.agents", _build_agents_menu_context(), _menu_manager)
+    return run_engine_menu("settings.agents", _build_agents_menu_context(), _services.menu_manager)
 
 
 def _update_status_state_and_label():
@@ -5114,7 +5103,9 @@ def _build_updates_context():
             time.sleep(2)
             return None
         local_deb["path"] = deb_files[0]
-        return signal_from(run_engine_menu("updates.install_local.confirm", ctx, _menu_manager))
+        return signal_from(
+            run_engine_menu("updates.install_local.confirm", ctx, _services.menu_manager)
+        )
 
     def do_install_local_confirmed():
         """Install the discovered .deb (the confirm's Yes), then return to Updates."""
@@ -5140,7 +5131,7 @@ def _run_update_menu():
     """Run the data-driven Updates menu; return its break/None result."""
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("updates", _build_updates_context(), _menu_manager)
+    return run_engine_menu("updates", _build_updates_context(), _services.menu_manager)
 
 
 def _reset_settings_confirmed() -> str:
@@ -5288,7 +5279,7 @@ def _handle_system_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("system", _build_system_context(), _menu_manager)
+    return run_engine_menu("system", _build_system_context(), _services.menu_manager)
 
 
 def _wifi_status_rows():
@@ -5382,7 +5373,7 @@ def _build_wifi_context():
         if not networks:
             _wifi_no_networks_splash()
             return None
-        return signal_from(run_engine_menu("wifi.networks", ctx, _menu_manager))
+        return signal_from(run_engine_menu("wifi.networks", ctx, _services.menu_manager))
 
     def wifi_connect(ssid):
         """Connect to the selected SSID, prompting for a password if it is secured."""
@@ -5429,17 +5420,19 @@ def _run_wifi_settings_menu():
     from universalchess.menus.board_context import run_engine_menu
 
     def _on_wifi_status_change(status: dict):
-        if _menu_manager.active_widget is not None:
+        if _services.menu_manager.active_widget is not None:
             log.debug(
                 f"[WiFi] Status changed, refreshing menu: connected={status.get('connected')}"
             )
-            _menu_manager.cancel_selection("WIFI_REFRESH")
+            _services.menu_manager.cancel_selection("WIFI_REFRESH")
 
     wifi_info.subscribe(_on_wifi_status_change)
     try:
         # Default focus on Scan. The first row is the merged status/enable
         # control; focusing Scan avoids toggling the radio off on the first press.
-        return run_engine_menu("wifi", _build_wifi_context(), _menu_manager, initial_key="Scan")
+        return run_engine_menu(
+            "wifi", _build_wifi_context(), _services.menu_manager, initial_key="Scan"
+        )
     finally:
         wifi_info.unsubscribe(_on_wifi_status_change)
 
@@ -5477,7 +5470,7 @@ def _bluetooth_status_rows():
     from universalchess.menus.catalog.loader import get_catalog
     from universalchess.menus.engine import MenuRow
 
-    device_name = _args.device_name if _args else "DGT PEGASUS"
+    device_name = _services.device_name if _services.device_name is not None else "DGT PEGASUS"
     address = _bt_conn.get_adapter_identity(log=log)["address"]
     snapshot = get_bluetooth_status_state().to_dict()
     toggle_node = get_catalog().get_node("bluetooth.enabled")
@@ -5539,14 +5532,6 @@ def _build_bluetooth_context():
     device = {"address": None, "name": "", "connected": False}
     pairing = {"removed": False}
 
-    def _bluez():
-        global bluez_pairing_manager
-        if bluez_pairing_manager is None:
-            from universalchess.managers import BluezPairingManager
-
-            bluez_pairing_manager = BluezPairingManager()
-        return bluez_pairing_manager
-
     def bt_get(key):
         if key == "enabled":
             return connectivity_radio.bluetooth_enabled()
@@ -5565,7 +5550,7 @@ def _build_bluetooth_context():
 
     def paired_provider():
         try:
-            devices = _bluez().list_paired_devices()
+            devices = _bluez_pairing_manager().list_paired_devices()
         except BluezUnavailableError as e:
             log.warning("[Bluetooth] Paired devices not listed: %s", e)
             return bluez_not_responding_rows()
@@ -5582,10 +5567,10 @@ def _build_bluetooth_context():
         if address == "__none__":
             return None
         try:
-            devices = _bluez().list_paired_devices()
+            devices = _bluez_pairing_manager().list_paired_devices()
         except BluezUnavailableError as e:
             log.warning("[Bluetooth] Paired device %s not opened: %s", address, e)
-            _menu_manager.show_error(t("bluetooth.not_responding"))
+            _services.menu_manager.show_error(t("bluetooth.not_responding"))
             return None
         chosen = next((d for d in devices if d["address"] == address), None)
         if chosen is None:
@@ -5593,10 +5578,10 @@ def _build_bluetooth_context():
         device["address"] = chosen["address"]
         device["name"] = str(chosen.get("name") or chosen["address"])
         device["connected"] = bool(chosen.get("connected", False))
-        return signal_from(run_engine_menu("bluetooth.device.detail", ctx, _menu_manager))
+        return signal_from(run_engine_menu("bluetooth.device.detail", ctx, _services.menu_manager))
 
     def device_connect():
-        mgr = _bluez()
+        mgr = _bluez_pairing_manager()
         address, name = device["address"], device["name"]
         show_splash(board, t("bluetooth.connecting_device", name=name[:14]))
         status_fn = getattr(mgr, "connect_device_status", None)
@@ -5613,7 +5598,7 @@ def _build_bluetooth_context():
             # The peer rejected the saved bond; ask whether to remove it. A
             # removal forgets the device, so exit the detail back to the list.
             pairing["removed"] = False
-            run_engine_menu("bluetooth.device.stale", ctx, _menu_manager)
+            run_engine_menu("bluetooth.device.stale", ctx, _services.menu_manager)
             if pairing["removed"]:
                 return "BACK"
             device["connected"] = False
@@ -5623,7 +5608,7 @@ def _build_bluetooth_context():
         return None
 
     def device_disconnect():
-        mgr = _bluez()
+        mgr = _bluez_pairing_manager()
         show_splash(board, t("bluetooth.disconnecting", name=device["name"][:14]))
         ok = mgr.disconnect_device(device["address"])
         show_splash(
@@ -5635,7 +5620,7 @@ def _build_bluetooth_context():
         device["connected"] = not ok
 
     def device_forget():
-        mgr = _bluez()
+        mgr = _bluez_pairing_manager()
         show_splash(board, t("bluetooth.forgetting", name=device["name"][:14]))
         ok = mgr.forget_device(device["address"])
         show_splash(
@@ -5646,7 +5631,7 @@ def _build_bluetooth_context():
         return "BACK" if ok else None  # gone -> pop detail to the re-queried list
 
     def device_remove_pairing():
-        mgr = _bluez()
+        mgr = _bluez_pairing_manager()
         show_splash(board, t("bluetooth.forgetting", name=device["name"][:14]))
         ok = mgr.forget_device(device["address"])
         show_splash(
@@ -5712,7 +5697,7 @@ def _build_bluetooth_context():
         open selection so the engine redraws the list from fresh results, the same
         mechanism the live WiFi/Bluetooth-status menus use.
         """
-        mgr = _bluez()
+        mgr = _bluez_pairing_manager()
         found = {}
         found_lock = threading.Lock()
         stop_scan = threading.Event()
@@ -5734,8 +5719,8 @@ def _build_bluetooth_context():
                     existing.update(dev)
                 else:
                     found[address] = dev
-            if not stop_scan.is_set() and _menu_manager is not None:
-                _menu_manager.cancel_selection("BT_KBD_REFRESH")
+            if not stop_scan.is_set() and _services.menu_manager is not None:
+                _services.menu_manager.cancel_selection("BT_KBD_REFRESH")
 
         def run_scan():
             try:
@@ -5745,8 +5730,8 @@ def _build_bluetooth_context():
                 log.exception("[BTKeyboard] keyboard discovery failed")
             finally:
                 scan_ended.set()
-                if not stop_scan.is_set() and _menu_manager is not None:
-                    _menu_manager.cancel_selection("BT_KBD_REFRESH")
+                if not stop_scan.is_set() and _services.menu_manager is not None:
+                    _services.menu_manager.cancel_selection("BT_KBD_REFRESH")
 
         scan_thread = threading.Thread(target=run_scan, daemon=True)
         kbd["current_named"] = current_named
@@ -5756,7 +5741,7 @@ def _build_bluetooth_context():
         log.info("[BTKeyboard] starting continuous keyboard discovery...")
         scan_thread.start()
         try:
-            return signal_from(run_engine_menu("bluetooth.keyboards", ctx, _menu_manager))
+            return signal_from(run_engine_menu("bluetooth.keyboards", ctx, _services.menu_manager))
         finally:
             stop_scan.set()
             scan_thread.join(timeout=6.0)
@@ -5812,8 +5797,8 @@ def _run_bluetooth_settings_menu():
     state = get_bluetooth_status_state()
 
     def _on_bt_status_change():
-        if _menu_manager.active_widget is not None:
-            _menu_manager.cancel_selection("BT_REFRESH")
+        if _services.menu_manager.active_widget is not None:
+            _services.menu_manager.cancel_selection("BT_REFRESH")
 
     state.add_observer(_on_bt_status_change)
     try:
@@ -5822,7 +5807,10 @@ def _run_bluetooth_settings_menu():
         # press. Focus by key (not a fixed index) so it stays correct if the
         # readout layout changes.
         return run_engine_menu(
-            "bluetooth", _build_bluetooth_context(), _menu_manager, initial_key="ManageDevices"
+            "bluetooth",
+            _build_bluetooth_context(),
+            _services.menu_manager,
+            initial_key="ManageDevices",
         )
     finally:
         state.remove_observer(_on_bt_status_change)
@@ -5903,7 +5891,7 @@ def _handle_connectivity_menu():
     """
     from universalchess.menus.board_context import run_engine_menu
 
-    return run_engine_menu("connectivity", _build_connectivity_context(), _menu_manager)
+    return run_engine_menu("connectivity", _build_connectivity_context(), _services.menu_manager)
 
 
 # =============================================================================
@@ -5923,7 +5911,7 @@ def _handle_lichess_menu():
         get_lichess_connection_fn=lambda: lichess_connection_for_account(
             lichess_account_id(_get_settings()), log
         ),
-        menu_manager=_menu_manager,
+        menu_manager=_services.menu_manager,
         start_lichess_game_fn=_start_lichess_game,
         handle_accounts_menu_fn=_handle_accounts_menu,
         log=log,
@@ -6059,7 +6047,7 @@ def _handle_accounts_menu():
             return
         definition = catalog.account_type(type_id)
         host_id = choose_account_type(
-            _menu_manager,
+            _services.menu_manager,
             [(host.id, host.label, "lichess") for host in LICHESS_HOSTS],
         )
         if not host_id:
@@ -6085,7 +6073,7 @@ def _handle_accounts_menu():
             definition["fields"],
             capture_field=_capture_account_field,
             submit=_submit,
-            notify=lambda message: show_lichess_error(_menu_manager, "Account", message),
+            notify=lambda message: show_lichess_error(_services.menu_manager, "Account", message),
         )
 
     def _delete(type_id: str, account_id: str):
@@ -6094,7 +6082,7 @@ def _handle_accounts_menu():
             board.beep(board.SOUND_GENERAL)
 
     return handle_accounts_menu(
-        menu_manager=_menu_manager,
+        menu_manager=_services.menu_manager,
         list_accounts=_list_views,
         account_type_choices=_type_choices,
         add_account_fn=_add,
@@ -6561,7 +6549,7 @@ def _on_ble_data_received(data: bytes, client_type: str):
         client_type: Type of client ('millennium', 'pegasus', 'chessnut')
 
     """
-    _connection_manager.receive_data(data, client_type)
+    _services.connection_manager.receive_data(data, client_type)
 
 
 def _record_client_link(transport: str, emulator: str | None) -> None:
@@ -6606,8 +6594,6 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
             log. None for RFCOMM, which is named by its transport.
 
     """
-    global _menu_manager
-
     # What to call this client in the log and the queued request.
     label = emulator or transport
 
@@ -6625,10 +6611,10 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     # as "enter the game". The navigation is snapshotted first: cancelling unwinds
     # the menu stack and clears the live path, so a later suspend would have
     # nothing to reopen and would land at the top of the main menu.
-    if _session.showing_menu and _menu_manager.active_widget is not None:
+    if _session.showing_menu and _services.menu_manager.active_widget is not None:
         log.info(f"[Client] Connected in {_session.state.name} - cancelling menu to start game")
         _capture_menu_for_resume()
-        _menu_manager.cancel_selection("CLIENT_CONNECTED")
+        _services.menu_manager.cancel_selection("CLIENT_CONNECTED")
         return  # ProtocolManager is notified once game mode has started
 
     # Case 3: between menus, with no widget to cancel - leave it for the main loop.
@@ -6772,38 +6758,34 @@ def sendMessage(data):
     # for inbound data. Logging here - the single outbound choke point for every
     # emulator and both transports (BLE + RFCOMM) - means the full bidirectional
     # conversation can be read or grepped as one stream without per-emulator logging.
-    if ble_manager is not None and ble_manager.connected:
-        client_label = ble_manager.client_type or "unknown"
-    elif rfcomm_server is not None and rfcomm_server.connected:
-        client_label = "rfcomm"
-    else:
-        client_label = "unknown"
+    client_label = _services.client_label
     log.info(
         f"[{client_label.upper()} TX] {len(tosend)} bytes - {' '.join(f'{b:02x}' for b in tosend)}"
     )
 
     # In relay mode, messages are forwarded to the relay target, so don't send back to client
-    if relay_mode:
+    if _services.relay_mode:
         log.debug("[sendMessage] Relay mode enabled - not sending to client")
         return
 
     # Send via BLE if connected (BleManager handles protocol routing)
-    if ble_manager is not None and ble_manager.connected:
+    if _services.ble_connected:
         # Imported here: a BLE manager exists only where dbus is installed.
         from dbus.exceptions import DBusException
 
         try:
             log.debug(
-                f"[sendMessage] Sending {len(tosend)} bytes via BLE ({ble_manager.client_type})"
+                f"[sendMessage] Sending {len(tosend)} bytes via BLE "
+                f"({_services.ble_manager.client_type})"
             )
-            ble_manager.send_notification(bytes(tosend))
+            _services.ble_manager.send_notification(bytes(tosend))
         except DBusException as e:
             # Emitting the notification fails when the client dropped mid-send.
             log.warning("[sendMessage] Error sending via BLE: %s", e)
 
     # Send via RFCOMM if connected
-    if rfcomm_server is not None and rfcomm_server.connected:
-        if not rfcomm_server.send(bytes(tosend)):
+    if _services.rfcomm_connected:
+        if not _services.rfcomm_server.send(bytes(tosend)):
             log.error("[sendMessage] Error sending via RFCOMM")
 
 
@@ -6925,16 +6907,16 @@ def cleanup_and_exit(
         # stop cannot cost the controller its sleep command below.
         run_teardown(
             [
-                ("RFCOMM server", released_by(rfcomm_server, "stop")),
-                ("Bluetooth keyboard manager", released_by(bt_keyboard_manager, "stop")),
-                ("relay manager", released_by(relay_manager, "stop")),
+                ("RFCOMM server", released_by(_services.rfcomm_server, "stop")),
+                ("Bluetooth keyboard manager", released_by(_services.bt_keyboard_manager, "stop")),
+                ("relay manager", released_by(_services.relay_manager, "stop")),
                 ("controller manager", released_by(_game.controller, "cleanup")),
                 ("protocol manager", released_by(_game.protocol, "cleanup")),
                 ("system polling service", _stop_system_polling),
-                ("Wi-Fi power saving", released_by(wifi_power_save, "stop")),
+                ("Wi-Fi power saving", released_by(_services.wifi_power_save, "stop")),
                 ("engine registry", _shutdown_engine_registry),
-                ("BLE manager", released_by(ble_manager, "stop")),
-                ("GLib mainloop", released_by(mainloop, "quit")),
+                ("BLE manager", released_by(_services.ble_manager, "stop")),
+                ("GLib mainloop", released_by(_services.mainloop, "quit")),
             ]
         )
 
@@ -7102,8 +7084,8 @@ def _request_shutdown_from_key() -> None:
     """
     log.info("[App] LONG_PLAY key event received - setting shutdown flags")
     _lifecycle.request_shutdown("LONG_PLAY")
-    if _menu_manager is not None and _menu_manager.active_widget is not None:
-        _menu_manager.cancel_selection("SHUTDOWN")
+    if _services.menu_manager is not None and _services.menu_manager.active_widget is not None:
+        _services.menu_manager.cancel_selection("SHUTDOWN")
 
 
 def _open_move_list_actions() -> None:
@@ -7117,7 +7099,9 @@ def _open_move_list_actions() -> None:
         _session.in_game
         and _game.display
         and not _game.display.is_menu_active()
-        and not (_menu_manager is not None and _menu_manager.active_widget is not None)
+        and not (
+            _services.menu_manager is not None and _services.menu_manager.active_widget is not None
+        )
     ):
         return
 
@@ -7156,19 +7140,19 @@ def _route_menu_key(key_id) -> bool:
     # nested Settings submenus to the main loop, which routes it through
     # _enter_game(). (LONG_PLAY for shutdown is handled before this.)
     if key_id == board.Key.PLAY:
-        if _menu_manager is not None and _menu_manager.active_widget is not None:
+        if _services.menu_manager is not None and _services.menu_manager.active_widget is not None:
             _capture_menu_for_resume()
-            _menu_manager.cancel_selection("PLAY")
+            _services.menu_manager.cancel_selection("PLAY")
         return True
 
     # A menu still building replays the keys pressed during the load, so they are
     # handled rather than lost.
-    if _menu_manager is not None and _menu_manager.is_loading:
-        if _menu_manager.queue_key(key_id):
+    if _services.menu_manager is not None and _services.menu_manager.is_loading:
+        if _services.menu_manager.queue_key(key_id):
             return True
 
-    if _menu_manager is not None and _menu_manager.active_widget is not None:
-        return bool(_menu_manager.active_widget.handle_key(key_id))
+    if _services.menu_manager is not None and _services.menu_manager.active_widget is not None:
+        return bool(_services.menu_manager.active_widget.handle_key(key_id))
 
     return False
 
@@ -7186,7 +7170,7 @@ def _route_game_key(key_id) -> bool:
         _game.display.handle_key(key_id)
         return True
 
-    if _menu_manager is not None and _menu_manager.handle_if_active(key_id):
+    if _services.menu_manager is not None and _services.menu_manager.handle_if_active(key_id):
         return True
 
     if key_id == board.Key.HELP:
@@ -7356,8 +7340,6 @@ def field_callback(piece_event, field, time_in_seconds):
         time_in_seconds: Event timestamp
 
     """
-    global _menu_manager
-
     # Priority 1: Active keyboard gets field events
     keyboard = _modals.keyboard.widget
     if keyboard is not None:
@@ -7370,7 +7352,7 @@ def field_callback(piece_event, field, time_in_seconds):
     # Queue events if:
     # - Menu is active (first event triggers game start), OR
     # - Game start is pending (events already queued, waiting for main thread to start game)
-    active_widget = _menu_manager.active_widget if _menu_manager else None
+    active_widget = _services.menu_manager.active_widget if _services.menu_manager else None
     if _session.showing_menu:
         if active_widget is not None or len(_pending.piece_events) > 0:
             # Queue the piece event to forward after game mode starts
@@ -7383,7 +7365,7 @@ def field_callback(piece_event, field, time_in_seconds):
             if len(_pending.piece_events) == 1 and active_widget is not None:
                 log.info("[App] Cancelling menu selection with PIECE_MOVED")
                 _capture_menu_for_resume()
-                _menu_manager.cancel_selection("PIECE_MOVED")
+                _services.menu_manager.cancel_selection("PIECE_MOVED")
             elif active_widget is None:
                 log.info(
                     "[App] Menu widget is None, events will be processed on next menu loop iteration"
@@ -7413,8 +7395,6 @@ def main():
     BLE/RFCOMM connections can trigger auto-transition to game mode.
     """
     log.info("[Main] Entering main()")
-    global mainloop, relay_mode, relay_manager, _args
-    global _menu_manager
 
     try:
         log.info("[Main] Parsing arguments...")
@@ -7465,13 +7445,13 @@ def main():
         )
 
         args = parser.parse_args()
-        _args = args  # Store globally for access in callbacks
+        _services.device_name = args.device_name
         log.info("[Main] Arguments parsed successfully")
     except Exception as e:
         log.error(f"[Main] Failed to parse arguments: {e}", exc_info=True)
         raise
 
-    relay_mode = args.relay
+    _services.relay_mode = args.relay
     shadow_target_name = args.shadow_target
 
     try:
@@ -7523,11 +7503,11 @@ def main():
 
     try:
         log.info("[Main] Initializing MenuManager...")
-        _menu_manager = MenuManager.get_instance()
-        _menu_manager.set_board(board)
-        _menu_manager.set_dimensions(DISPLAY_WIDTH, DISPLAY_HEIGHT, STATUS_BAR_HEIGHT)
-        _menu_manager.set_help_presenter(_present_menu_help)
-        _menu_manager.set_error_splash_binder(_bind_error_splash)
+        _services.menu_manager = MenuManager.get_instance()
+        _services.menu_manager.set_board(board)
+        _services.menu_manager.set_dimensions(DISPLAY_WIDTH, DISPLAY_HEIGHT, STATUS_BAR_HEIGHT)
+        _services.menu_manager.set_help_presenter(_present_menu_help)
+        _services.menu_manager.set_error_splash_binder(_bind_error_splash)
         log.info("[Main] MenuManager initialized")
     except Exception as e:
         log.error(f"[Main] Failed to initialize MenuManager: {e}", exc_info=True)
@@ -7571,8 +7551,8 @@ def main():
         catalog_loader.refresh_active_language()
         i18n.refresh_active_language()
         # Refresh the current menu if one is active (so it shows updated values)
-        if _menu_manager is not None:
-            _menu_manager.refresh_menu()
+        if _services.menu_manager is not None:
+            _services.menu_manager.refresh_menu()
         # Signal the main loop to rebuild the live display so display/sprite
         # changes apply mid-game (sound is read fresh per-beep, so needs no rebuild).
         # Only relevant in GAME state; menus already refresh above, and a game
@@ -7660,8 +7640,7 @@ def main():
 
     try:
         log.info("[Main] Initializing ConnectionManager...")
-        global _connection_manager
-        _connection_manager = ConnectionManager()
+        _services.connection_manager = ConnectionManager()
         log.info("[Main] ConnectionManager initialized")
     except Exception as e:
         log.error(f"[Main] Failed to initialize ConnectionManager: {e}", exc_info=True)
@@ -7736,7 +7715,6 @@ def main():
         from universalchess.board.wireless_capability import get_wireless_capability
 
         if get_wireless_capability().has_wifi:
-            global wifi_power_save
             from universalchess.connectivity.radio import power_save_enabled
             from universalchess.services.wifi_power_save import (
                 WifiPowerSaveController,
@@ -7744,12 +7722,12 @@ def main():
             )
             from universalchess.state import get_system
 
-            wifi_power_save = WifiPowerSaveController(
+            _services.wifi_power_save = WifiPowerSaveController(
                 get_system(),
                 read_power_save=power_save_enabled,
                 apply_power_save=set_wifi_power_save,
             )
-            wifi_power_save.start()
+            _services.wifi_power_save.start()
             log.info("[Main] Wi-Fi power saving follows the power source")
 
         # Initialize chess game service (registers for position change callbacks)
@@ -7791,12 +7769,11 @@ def main():
         )
 
     # Setup BLE if enabled
-    global ble_manager
     if bluetooth.start_ble:
         try:
             startup_splash.note("splash.ble")
             log.info("[Main] Initializing BLE manager...")
-            ble_manager = BleManager(
+            _services.ble_manager = BleManager(
                 device_name=args.device_name,
                 on_data_received=_on_ble_data_received,
                 # BLE reports which board it is emulating; that is the client's name.
@@ -7804,7 +7781,7 @@ def main():
                     TRANSPORT_BLE, emulator=client_type
                 ),
                 on_disconnected=_on_client_disconnected,
-                relay_mode=relay_mode,
+                relay_mode=_services.relay_mode,
                 on_display_passkey=_on_display_passkey,
                 on_confirm_pairing=_confirm_pairing_on_board,
                 adapter_alias=adapter_alias,
@@ -7812,9 +7789,9 @@ def main():
             log.info("[Main] BleManager created")
 
             # Create the GLib mainloop here (on the main thread) so that
-            # cleanup_and_exit() can reference the `mainloop` global to quit it.
+            # cleanup_and_exit() can quit it.
             log.info("[Main] Creating GLib.MainLoop...")
-            mainloop = GLib.MainLoop()
+            _services.mainloop = GLib.MainLoop()
             log.info("[Main] GLib.MainLoop created")
 
             # Bring BLE up off the startup critical path. ble_manager.start()
@@ -7824,7 +7801,7 @@ def main():
             # plus the mainloop on a background daemon thread, so the menu appears
             # immediately while BLE finishes initializing.
             log.info("[Main] Starting BLE manager (async)...")
-            ble_manager.start_async(mainloop)
+            _services.ble_manager.start_async(_services.mainloop)
             log.info("[Main] BLE setup/mainloop thread started")
         except Exception as e:
             log.error(f"[Main] Failed to initialize BLE: {e}", exc_info=True)
@@ -7833,12 +7810,11 @@ def main():
         log.info(f"[Main] BLE not started: {bluetooth.ble_skipped_because}")
 
     # Setup RFCOMM if enabled
-    global rfcomm_server
     if bluetooth.start_rfcomm:
 
         def _on_rfcomm_data(data: bytes):
             """Handle data received from RFCOMM client."""
-            _connection_manager.receive_data(data, "rfcomm")
+            _services.connection_manager.receive_data(data, "rfcomm")
 
         # Create pairing manager. When BLE is enabled, our KeyboardDisplay
         # D-Bus agent (registered by BleManager) is the authoritative pairing
@@ -7846,7 +7822,6 @@ def main():
         # as the default agent and, lacking KeyboardDisplay capability, prevent
         # passkey display for Bluetooth keyboards). When BLE is disabled there is
         # no D-Bus agent, so bt-agent remains the fallback.
-        global rfcomm_manager
         # RfcommManager.device_name is used solely to set the adapter Alias
         # (via system-alias), so it carries the branded alias. The SDP service
         # name stays args.device_name on the server below.
@@ -7854,10 +7829,9 @@ def main():
             device_name=adapter_alias,
             use_external_agent=not args.no_ble,
         )
-        rfcomm_manager = rfcomm_pairing_manager
 
         # Create and start RFCOMM server
-        rfcomm_server = RfcommServer(
+        _services.rfcomm_server = RfcommServer(
             device_name=args.device_name,
             on_connected=lambda: _on_client_connected(TRANSPORT_RFCOMM),
             on_disconnected=_on_client_disconnected,
@@ -7866,7 +7840,7 @@ def main():
             rfcomm_manager=rfcomm_pairing_manager,
             adapter_alias=adapter_alias,
         )
-        rfcomm_server.start(splash)
+        _services.rfcomm_server.start(splash)
         log.info("[RFCOMM] Server started")
     else:
         log.info(f"[RFCOMM] Not started: {bluetooth.rfcomm_skipped_because}")
@@ -7874,22 +7848,21 @@ def main():
     # Start Bluetooth HID keyboard input. Reads paired keyboards via evdev and
     # injects events through the same key_callback the physical buttons use, so
     # navigation works everywhere; typed characters feed an active text field.
-    global bt_keyboard_manager
     try:
         from universalchess.managers import BluetoothKeyboardManager
 
-        bt_keyboard_manager = BluetoothKeyboardManager(
+        _services.bt_keyboard_manager = BluetoothKeyboardManager(
             on_button=key_callback,
             get_text_sink=_get_keyboard_text_sink,
             on_keyboard_connected=lambda: _on_display_passkey(None),
         )
-        bt_keyboard_manager.start()
+        _services.bt_keyboard_manager.start()
         log.info("[Main] Bluetooth keyboard manager started")
     except Exception as e:
         log.error(f"[Main] Failed to start Bluetooth keyboard manager: {e}", exc_info=True)
 
     # Connect to shadow target if relay mode
-    if relay_mode:
+    if _services.relay_mode:
         startup_splash.note("splash.relay")
         log.info("=" * 60)
         log.info(f"RELAY MODE - Connecting to {shadow_target_name}")
@@ -7908,20 +7881,20 @@ def main():
                     log.info("[Relay] MATCH: Emulator response matches shadow host")
 
             # Forward to RFCOMM client if connected
-            if rfcomm_server is not None and rfcomm_server.connected:
-                if not rfcomm_server.send(data):
+            if _services.rfcomm_connected:
+                if not _services.rfcomm_server.send(data):
                     log.error("[Relay] Error sending to RFCOMM client")
 
             # Forward to BLE client if connected
-            if ble_manager is not None and ble_manager.connected:
-                ble_manager.send_notification(data)
+            if _services.ble_connected:
+                _services.ble_manager.send_notification(data)
 
         def _on_shadow_disconnected():
             """Handle shadow target disconnection."""
             log.warning("[Relay] Shadow target disconnected")
 
         # Create and start relay manager
-        relay_manager = RelayManager(
+        _services.relay_manager = RelayManager(
             target_name=shadow_target_name,
             on_data_from_target=_on_shadow_data,
             on_disconnected=_on_shadow_disconnected,
@@ -7929,7 +7902,7 @@ def main():
 
         def connect_shadow():
             time.sleep(1)
-            if relay_manager.connect():
+            if _services.relay_manager.connect():
                 log.info(f"[Relay] {shadow_target_name} connection established")
             else:
                 log.error(f"[Relay] Failed to connect to {shadow_target_name}")
@@ -7939,7 +7912,9 @@ def main():
         shadow_thread.start()
 
         # Configure ConnectionManager for relay mode
-        _connection_manager.set_relay_manager(relay_manager, relay_mode)
+        _services.connection_manager.set_relay_manager(
+            _services.relay_manager, _services.relay_mode
+        )
 
     log.info("")
     log.info("Ready for connections and user input")
@@ -8241,7 +8216,7 @@ def main():
                 # the process down; setup_position transitions to GAME; the rest
                 # return to the main menu below. This is what makes web Shutdown/
                 # Reboot work from a settings submenu, not only at the root menu.
-                _menu_manager.clear_web_command()
+                _services.menu_manager.clear_web_command()
                 _process_pending_board_command()
                 if _session.in_settings:
                     # The interrupt unwound out of the Settings submenu loop; drop

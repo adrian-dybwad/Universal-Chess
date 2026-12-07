@@ -27,6 +27,7 @@ from typing import NamedTuple
 
 import pytest
 
+from universalchess.app.app_services import AppServices
 from universalchess.app.board_app import _on_client_connected
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import Session
@@ -155,7 +156,7 @@ def board(monkeypatch):
     session = Session()
     monkeypatch.setattr(board_app, "_session", session)
     monkeypatch.setattr(board_app, "_pending", PendingWork())
-    monkeypatch.setattr(board_app, "_menu_manager", FakeMenuManager())
+    monkeypatch.setattr(board_app, "_services", AppServices(menu_manager=FakeMenuManager()))
     monkeypatch.setattr(board_app._game, "controller", controller)
     monkeypatch.setattr(board_app._game, "protocol", protocol)
     monkeypatch.setattr(
@@ -181,7 +182,7 @@ class TestAClientConnectingWhileAMenuIsOpen:
         # the user at the top of the main menu.
         captured = []
         monkeypatch.setattr(board, "_capture_menu_for_resume", lambda: captured.append(True))
-        board._menu_manager.active_widget = object()
+        board._services.menu_manager.active_widget = object()
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
@@ -191,17 +192,17 @@ class TestAClientConnectingWhileAMenuIsOpen:
         # How the game actually starts from a menu: the blocking menu call returns
         # this sentinel, which the main loop reads as "enter the game".
         monkeypatch.setattr(board, "_capture_menu_for_resume", lambda: None)
-        board._menu_manager.active_widget = object()
+        board._services.menu_manager.active_widget = object()
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
-        assert board._menu_manager.cancelled_with == "CLIENT_CONNECTED"
+        assert board._services.menu_manager.cancelled_with == "CLIENT_CONNECTED"
 
     def test_a_connection_between_menus_is_left_for_the_main_loop(self, board, client):
         # With no menu widget on screen there is no selection to cancel, so the
         # request is queued and the loop enters the game on its next pass. The label
         # is carried so the log names the transport that arrived.
-        board._menu_manager.active_widget = None
+        board._services.menu_manager.active_widget = None
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
@@ -278,7 +279,7 @@ class TestAClientConnectingWhileAGameIsBeingBuilt:
 
 
 def _connect_with_no_menu_open(board, client):
-    board._menu_manager.active_widget = None
+    board._services.menu_manager.active_widget = None
     board._on_client_connected(client.transport, emulator=client.emulator)
 
 
@@ -324,7 +325,7 @@ class TestTheLiveBluetoothStatus:
         # as disconnected on the board and the web, and the advertising state could
         # not report that advertising had paused for a connected client -- it is
         # derived from this transport field.
-        board._menu_manager.active_widget = None
+        board._services.menu_manager.active_widget = None
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
@@ -367,7 +368,7 @@ class TestABrokenStatusEngineIsNotFatal:
             "universalchess.managers.bluetooth_status_state.get_bluetooth_status_state",
             explode,
         )
-        board._menu_manager.active_widget = None
+        board._services.menu_manager.active_widget = None
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 

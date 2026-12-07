@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from universalchess.app import board_app
+from universalchess.app.app_services import AppServices
 from universalchess.connectivity import radio
 
 
@@ -110,8 +111,7 @@ def test_the_bluetooth_menu_builds_its_status_rows(monkeypatch):
         lambda **_kwargs: {"name": "DGT PEGASUS", "address": "AA:BB:CC:DD:EE:FF"},
     )
     monkeypatch.setattr(radio, "bluetooth_enabled", lambda: True)
-    monkeypatch.setattr(board_app, "ble_manager", MagicMock(), raising=False)
-    monkeypatch.setattr(board_app, "rfcomm_server", None, raising=False)
+    monkeypatch.setattr(board_app, "_services", AppServices(ble_manager=MagicMock()))
 
     rows = board_app._bluetooth_status_rows()
 
