@@ -538,24 +538,26 @@ class EnginePlayer(Player):
         self._lifted_squares = []
         # Don't report error - let the board state check handle it
 
-    def on_move_made(self, move: chess.Move, _board: chess.Board) -> None:
-        """Notification that a move was made.
+    def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
+        """Notification that a move was made; ``board`` is the position after it.
 
-        Clears the consumed pending move. This is a normal move completion, not
-        a position invalidation, so it must NOT bump the think generation or
-        abort an in-flight computation: when the opponent's move switches the
-        turn to the engine, the controller starts the engine thinking
-        (request_move) and announces that move (on_move_made) at essentially the
-        same time. Invalidating here would discard the engine's own freshly
-        computed move and the engine would never play. Cancellation belongs only
-        to takeback / new-game / external-clear (see _invalidate_pending).
+        Clears the consumed pending move once this engine is no longer to move.
+        This is a normal move completion, not a position invalidation, so it must
+        NOT bump the think generation or abort an in-flight computation: when the
+        opponent's move switches the turn to the engine, the controller starts
+        the engine thinking (request_move) and announces that move
+        (on_move_made) at essentially the same time. The search may still be
+        running, or may already have committed its reply -- an only legal move
+        returns in milliseconds. Either way the notice of the opponent's move
+        arrives with the engine to move, and clearing then would leave the reply
+        lit on the LEDs but no longer pending, so its transcription is refused.
+        Cancellation belongs only to takeback / new-game / external-clear (see
+        _invalidate_pending).
         """
         log.debug(f"[EnginePlayer] Move made: {move.uci()}")
+        if board.turn == self._color:
+            return
         with self._lock:
-            # A computation for the engine's own turn is in flight and races
-            # with this notification; it owns the pending/thinking state.
-            if self._thinking:
-                return
             self._pending_move = None
         self._lifted_squares = []
 

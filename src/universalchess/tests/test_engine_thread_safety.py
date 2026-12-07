@@ -26,7 +26,11 @@ import chess
 import pytest
 
 from universalchess.players.engine import EnginePlayer, PlayerState
-from universalchess.tests.engine_fixture import FakeEngineRegistry, start_engine_player
+from universalchess.tests.engine_fixture import (
+    FakeEngineRegistry,
+    start_engine_player,
+    wait_until,
+)
 
 E2E4 = chess.Move.from_uci("e2e4")
 
@@ -191,6 +195,52 @@ def test_on_move_made_does_not_cancel_in_flight_think(started):
 
     assert player._pending_move == E2E4
     assert notified == [E2E4]
+
+
+def _board_after(*ucis: str) -> chess.Board:
+    board = chess.Board()
+    for uci in ucis:
+        board.push_uci(uci)
+    return board
+
+
+# The White engine answers 1.d4 d5 with e2e4. The opponent's d7d5 is announced
+# with White to move; the engine's own e2e4 is announced with Black to move.
+_ENGINE_TURN_PLIES = ("d2d4", "d7d5")
+
+
+@pytest.mark.parametrize(
+    ("announced", "board_after_announced", "expected_pending"),
+    [
+        pytest.param("d7d5", _board_after(*_ENGINE_TURN_PLIES), E2E4, id="opponent-move"),
+        pytest.param("e2e4", _board_after(*_ENGINE_TURN_PLIES, "e2e4"), None, id="own-move"),
+    ],
+)
+def test_on_move_made_after_think_finished(
+    started, announced, board_after_announced, expected_pending
+):
+    """A finished reply survives the opponent's move notice and is consumed by its own.
+
+    Why: the engine can answer before the notice of the opponent's move that
+    started its turn arrives -- an only legal move, as with Drawfish's h2g1 on the
+    board, returns in milliseconds. The "still thinking" guard in on_move_made
+    covered only an unfinished search, so that notice cleared the reply. Its LEDs
+    stayed lit but receive_field saw no pending move and put the transcribed
+    reply into correction mode on every attempt. The own-move case keeps the fix
+    from holding a played reply as still pending.
+
+    How the regression manifests: opponent-move finds the pending move None (the
+    notice cleared it); own-move finds e2e4 still pending after it was played.
+    """
+    handle = _BlockingHandle(E2E4)
+    handle.release.set()
+    player = started(handle)
+
+    player.request_move(_board_after(*_ENGINE_TURN_PLIES))
+    assert wait_until(lambda: player.pending_move is not None and not player.is_thinking)
+    player.on_move_made(chess.Move.from_uci(announced), board_after_announced)
+
+    assert player.pending_move == expected_pending
 
 
 def test_ponder_config_forwards_ponder_and_game_token_and_omits_options(started):

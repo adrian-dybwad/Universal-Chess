@@ -2594,6 +2594,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   when the saved moves are replayed. The hand-back also asks for no move in
   a game already ended by resignation, agreement, or time.
 
+- **An engine reply that came back at once was lit but refused when
+  played**: the engine starts thinking when the opponent's move hands it the
+  turn, and the notice of that same move reaches it a moment later. The
+  notice cleared the engine's pending move unless a search was still
+  running, so a reply that was already back -- an only legal move such as
+  Drawfish's Kh2-g1 returns in milliseconds -- was dropped. Its LEDs stayed
+  on, but the board no longer had a move to expect, and each transcription
+  of it beeped and entered correction mode. A pending move now survives
+  while the engine is still to move and is cleared once its own move is
+  played.
+
 - **Each app disconnect left another game thread and database session
   running, and logged "Black player failed to start"**: re-activating local
   play subscribed to the game again, starting a thread with its own
