@@ -34,6 +34,7 @@ try:
     from bleak import BleakClient, BleakScanner
     from bleak.backends.device import BLEDevice
     from bleak.backends.scanner import AdvertisementData
+    from bleak.exc import BleakError
 except ImportError:
     print("Error: bleak library not installed.")
     print("Install with: pip install bleak")
@@ -44,6 +45,10 @@ except ImportError:
 NORDIC_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 NORDIC_TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"  # Notify FROM device
 NORDIC_RX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"  # Write TO device
+
+# What a Bluetooth operation raises when the board or the link fails: Bleak's own
+# errors, and OSError from the adapter. Anything else is a defect in this tool.
+BLUETOOTH_ERRORS = (BleakError, OSError)
 
 # Target device name
 PEGASUS_DEVICE_NAME = "PEGASUS"
@@ -331,7 +336,7 @@ class PegasusAnalyzer:
             address=device.address,
             name=device.name or "Unknown",
             rssi=ad_data.rssi,
-            scan_time=datetime.now(),
+            scan_time=datetime.now().astimezone(),
         )
 
         # Extract advertisement details
@@ -415,20 +420,20 @@ class PegasusAnalyzer:
                     and analysis.has_tx_characteristic
                     and analysis.has_rx_characteristic
                 ):
-                    await self._test_protocol(client, analysis)
+                    await self.run_protocol_test(client, analysis)
                 else:
                     print("    Skipping protocol test - missing required characteristics")
 
         except TimeoutError:
             analysis.connection_error = "Connection timeout"
             print(f"    Connection timed out after {self.connect_timeout}s")
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.connection_error = str(e)
             print(f"    Connection error: {e}")
 
         return analysis
 
-    async def _test_protocol(self, client: BleakClient, analysis: DeviceAnalysis):
+    async def run_protocol_test(self, client: BleakClient, analysis: DeviceAnalysis) -> None:
         """Test Pegasus protocol communication.
 
         Args:
@@ -440,7 +445,7 @@ class PegasusAnalyzer:
 
         response_queue = asyncio.Queue()
 
-        def notification_handler(sender, data: bytearray):
+        def notification_handler(_sender, data: bytearray):
             asyncio.get_event_loop().call_soon_threadsafe(response_queue.put_nowait, bytes(data))
 
         try:
@@ -524,7 +529,7 @@ class PegasusAnalyzer:
             # Stop notifications
             await client.stop_notify(NORDIC_TX_UUID)
 
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.protocol_errors.append(f"Protocol test error: {e}")
             print(f"      Protocol test error: {e}")
 

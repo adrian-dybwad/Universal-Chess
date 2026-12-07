@@ -35,6 +35,7 @@ try:
     from bleak import BleakClient, BleakScanner
     from bleak.backends.device import BLEDevice
     from bleak.backends.scanner import AdvertisementData
+    from bleak.exc import BleakError
 except ImportError:
     print("Error: bleak library not installed.")
     print("Install with: pip install bleak")
@@ -45,6 +46,10 @@ except ImportError:
 MILLENNIUM_SERVICE_UUID = "49535343-fe7d-4ae5-8fa9-9fafd205e455"
 MILLENNIUM_TX_UUID = "49535343-1e4d-4bd9-ba61-23c647249616"  # READ/NOTIFY from board
 MILLENNIUM_RX_UUID = "49535343-8841-43f4-a8d4-ecbe34729bb3"  # WRITE to board
+
+# What a Bluetooth operation raises when the board or the link fails: Bleak's own
+# errors, and OSError from the adapter. Anything else is a defect in this tool.
+BLUETOOTH_ERRORS = (BleakError, OSError)
 
 # Target device name
 MILLENNIUM_DEVICE_NAME = "MILLENNIUM CHESS"
@@ -309,7 +314,7 @@ class MillenniumAnalyzer:
             address=device.address,
             name=device.name or "Unknown",
             rssi=ad_data.rssi,
-            scan_time=datetime.now(),
+            scan_time=datetime.now().astimezone(),
         )
 
         # Extract advertisement details
@@ -393,20 +398,20 @@ class MillenniumAnalyzer:
                     and analysis.has_tx_characteristic
                     and analysis.has_rx_characteristic
                 ):
-                    await self._test_protocol(client, analysis)
+                    await self.run_protocol_test(client, analysis)
                 else:
                     print("    Skipping protocol test - missing required characteristics")
 
         except TimeoutError:
             analysis.connection_error = "Connection timeout"
             print(f"    Connection timed out after {self.connect_timeout}s")
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.connection_error = str(e)
             print(f"    Connection error: {e}")
 
         return analysis
 
-    async def _test_protocol(self, client: BleakClient, analysis: DeviceAnalysis):
+    async def run_protocol_test(self, client: BleakClient, analysis: DeviceAnalysis) -> None:
         """Test Millennium protocol communication.
 
         Args:
@@ -418,7 +423,7 @@ class MillenniumAnalyzer:
 
         response_queue = asyncio.Queue()
 
-        def notification_handler(sender, data: bytearray):
+        def notification_handler(_sender, data: bytearray):
             asyncio.get_event_loop().call_soon_threadsafe(response_queue.put_nowait, bytes(data))
 
         try:
@@ -458,7 +463,7 @@ class MillenniumAnalyzer:
             # Stop notifications
             await client.stop_notify(MILLENNIUM_TX_UUID)
 
-        except Exception as e:
+        except BLUETOOTH_ERRORS as e:
             analysis.protocol_errors.append(f"Protocol test error: {e}")
             print(f"      Protocol test error: {e}")
 
