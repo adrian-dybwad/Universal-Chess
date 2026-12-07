@@ -70,6 +70,7 @@ See **[docs/releasing.md](../docs/releasing.md)** for complete documentation.
 |--------|---------|
 | `build.sh` | Build the .deb package |
 | `rebuild.sh` | Full rebuild cycle: purge, build, install, restart |
+| `ci-install-board-python.sh` | Install the board's Python environment in a `debian:<release>` container the way the package does: Debian's packages from `Depends`, then the vendored wheels offline into a venv (CI's test job) |
 
 ## Running
 

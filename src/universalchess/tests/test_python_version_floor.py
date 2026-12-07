@@ -18,15 +18,13 @@ import re
 import tomllib
 from pathlib import Path
 
-import yaml
-
 import universalchess
+from universalchess.tests.ci_workflow import board_matrix_entries, workflow_jobs
 
 PACKAGE_ROOT = Path(universalchess.__file__).resolve().parent
 REPO_ROOT = PACKAGE_ROOT.parent.parent
 CONTROL = REPO_ROOT / "packaging" / "deb-root" / "DEBIAN" / "control"
 PYPROJECT = REPO_ROOT / "pyproject.toml"
-TEST_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "test.yml"
 TOX_INI = REPO_ROOT / "tox.ini"
 LOCK_GENERATOR = REPO_ROOT / "scripts" / "update-wheels-lock.py"
 
@@ -64,19 +62,8 @@ def _ruff_config() -> dict:
     return tomllib.loads(PYPROJECT.read_text())["tool"]["ruff"]
 
 
-def _test_jobs() -> dict:
-    return yaml.safe_load(TEST_WORKFLOW.read_text())["jobs"]
-
-
-def _matrix_versions(job: dict) -> list:
-    return [_parse_version(v) for v in job["strategy"]["matrix"]["python-version"]]
-
-
-def _board_test_job() -> dict:
-    """The job that runs the whole suite across a version matrix."""
-    matrix_jobs = [job for job in _test_jobs().values() if "strategy" in job]
-    assert len(matrix_jobs) == 1, "expected exactly one matrix test job in test.yml"
-    return matrix_jobs[0]
+def _matrix_versions() -> list:
+    return [_parse_version(entry["python-version"]) for entry in board_matrix_entries()]
 
 
 def _tox_versions() -> list:
@@ -108,7 +95,7 @@ def test_every_board_floor_declaration_matches_the_package_depends():
         "pyproject.toml [tool.ruff] target-version": _ruff_version(
             _ruff_config()["target-version"]
         ),
-        "test.yml lowest matrix version": min(_matrix_versions(_board_test_job())),
+        "test.yml lowest matrix version": min(_matrix_versions()),
         "tox.ini lowest envlist entry": min(_tox_versions()),
         "update-wheels-lock.py RESOLUTION_PYTHON": _lock_resolution_python(),
     }
@@ -136,7 +123,7 @@ def test_the_card_setup_tool_is_checked_and_tested_on_the_macos_system_python():
     image = "python:{}.{}-slim".format(*MACOS_SYSTEM_PYTHON)
     card_setup_jobs = [
         job
-        for job in _test_jobs().values()
+        for job in workflow_jobs().values()
         if job.get("container") == image
         and any(CARD_SETUP_TESTS in step.get("run", "") for step in job["steps"])
     ]
