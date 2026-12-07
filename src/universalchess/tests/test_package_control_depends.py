@@ -47,7 +47,12 @@ def _declared_depends() -> set:
 
 
 def _depends_occurrences() -> list:
-    """Package names in ``Depends`` in order, keeping duplicates.
+    """Package names in ``Depends`` in order, keeping duplicates."""
+    return [name for clause in _depends_clauses() for name in clause]
+
+
+def _depends_clauses() -> list:
+    """Each ``Depends`` clause as the list of its ``|`` alternatives, in order.
 
     Parses the Debian field properly rather than substring-matching the raw text:
     a naive ``"git" in text`` search matches ``gir1.2-glib-2.0``. Handles folded
@@ -57,36 +62,33 @@ def _depends_occurrences() -> list:
     match = re.search(r"^Depends:(.*?)(?=^\S|\Z)", text, re.MULTILINE | re.DOTALL)
     assert match, f"no Depends field in {CONTROL}"
 
-    names = []
+    clauses = []
     for clause in match.group(1).split(","):
-        for alternative in clause.split("|"):
-            name = alternative.split("(")[0].strip()
-            if name:
-                names.append(name)
-    return names
+        names = [alternative.split("(")[0].strip() for alternative in clause.split("|")]
+        names = [name for name in names if name]
+        if names:
+            clauses.append(names)
+    return clauses
 
 
-def test_depends_provides_an_openpgp_verifier_on_both_debian_releases():
-    """``Depends`` must offer both ``sqv`` and ``gpgv`` as alternatives.
+def test_depends_names_sqv_the_only_verifier_the_install_helper_runs():
+    """``Depends`` must name ``sqv`` on its own, with no alternative.
 
     Why this test exists: the install helper verifies each update's signed
-    manifest, and which verifier is guaranteed present depends on the Debian
-    release. On bookworm ``apt`` depends on ``gpgv``; on trixie ``apt`` is built
-    against Sequoia and depends on ``sqv (>= 1.3.0)`` instead, so ``gpgv`` may be
-    absent there. Declaring them as alternatives means the dependency is already
-    satisfied on both -- nothing is downloaded, and an update still installs on a
-    board with no network.
+    manifest with sqv and refuses the update without it. Trixie's ``apt``
+    depends on ``sqv (>= 1.3.0)``, so the dependency is already satisfied and
+    nothing is downloaded -- an update still installs on a board with no
+    network. The ``sqv | gpgv`` this replaced dates from Bookworm, whose apt
+    depended on gpgv instead.
 
-    How a regression manifests: narrowing this to ``gpgv`` alone makes every
-    trixie update pull an extra package mid-install, and fail outright when the
-    board is offline or the archive is unreachable.
+    How a regression manifests: sqv is dropped, or offered beside an
+    alternative such as gpgv, so apt treats the field as satisfied by a verifier
+    the helper never runs, and updates are refused with "sqv is not installed".
     """
-    declared = _declared_depends()
+    clauses = _depends_clauses()
 
-    assert {"sqv", "gpgv"} <= declared, (
-        "Depends must list both sqv and gpgv as alternatives so the signature "
-        f"verifier is already installed on bookworm and trixie alike; got {declared}"
-    )
+    assert ["sqv"] in clauses, f"Depends must name sqv as a clause of its own; got {clauses}"
+    assert not [clause for clause in clauses if "gpgv" in clause]
 
 
 def test_depends_provides_a_native_compiler_for_the_display_shim():
@@ -170,7 +172,7 @@ def test_depends_provides_ensurepip_for_the_application_venv():
 
     ``python3-venv`` rather than a versioned ``python3.13-venv`` because the
     unversioned metapackage tracks whichever interpreter the release makes
-    default, so the field stays correct across bookworm and trixie.
+    default, so the field follows the release's interpreter on its own.
 
     How a regression manifests: the install fails at "::: Installing python
     packages" with a non-zero postinst exit, leaving universal-chess

@@ -18,13 +18,11 @@ install tree, so the service user cannot replace it. The helper uses it to verif
 a detached signature over `SHA256SUMS.txt`, and only then compares the package's
 SHA-256 against that now-trusted manifest.
 
-The helper verifies with `sqv` or `gpgv`, whichever the board has, rather than
-with full `gpg`: both check against a fixed keyring without mutating it and need
-no `GNUPGHOME`, which is the same job apt does. Supporting either matters because
-the guaranteed tool differs by Debian release — bookworm's `apt` depends on
-`gpgv`, while trixie's is built against Sequoia and depends on `sqv` instead. The
-package declares `sqv | gpgv`, so the dependency is already satisfied on both and
-an update never has to fetch a verifier over the network to verify itself.
+The helper verifies with `sqv` rather than with full `gpg`: it checks against a
+fixed keyring without mutating it and needs no `GNUPGHOME`, which is the same job
+apt does. Trixie's `apt` is built against Sequoia and depends on `sqv`, so the
+package's `sqv` dependency is already satisfied and an update never has to fetch
+a verifier over the network to verify itself.
 
 ## Required setup
 
@@ -52,11 +50,10 @@ The private key is **not** in this repository and must never be committed.
    ```
 
    **Use `--export` exactly as above.** It writes a plain OpenPGP certificate
-   stream, which both `sqv` and `gpgv` can read. Do *not* build the file with
+   stream, which `sqv` reads. Do *not* build the file with
    `gpg --no-default-keyring --keyring <file> --import`: modern GnuPG creates a
-   *keybox* there, and `sqv` cannot parse that format — so verification would
-   work on bookworm and fail on every trixie board. Confirm the format before
-   committing:
+   *keybox* there, and `sqv` cannot parse that format — so every board would
+   refuse every update. Confirm the format before committing:
 
    ```sh
    file packaging/deb-root/opt/universalchess/keys/release-signing.gpg

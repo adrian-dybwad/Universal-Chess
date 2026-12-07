@@ -44,6 +44,8 @@ from universalchess.services.update_service import (
 # test reads the same file that ships in the package
 # (src/universalchess/scripts/install-update -> /opt/.../scripts/install-update).
 HELPER_SCRIPT = Path(us.__file__).resolve().parent.parent / "scripts" / "install-update"
+# What the helper logs when it cannot verify because sqv is absent.
+MISSING_VERIFIER_REFUSAL = "REFUSED: sqv is not installed"
 
 
 @pytest.fixture
@@ -256,7 +258,7 @@ class TestBuildRefusesUnsignablePackage:
         Why this test exists: an empty file is the likely result of a failed or
         mis-piped ``gpg --export`` (e.g. exporting a key id that does not exist,
         which still creates the file). An existence-only check would accept it and
-        gpgv would then fail on every board. Uses ``-s`` rather than ``-f`` for
+        sqv would then fail on every board. Uses ``-s`` rather than ``-f`` for
         exactly this case.
 
         How a regression manifests: switching the test to ``-f`` lets an empty
@@ -301,7 +303,7 @@ class TestHelperScriptContract:
         (the updater downloads into it), and the sudo grant lets that user ask root
         to install whatever is there. Checking a checksum the same user supplied
         proves nothing, so root needs a trust anchor the service user cannot touch:
-        a public keyring inside the root-owned install tree. gpgv is used rather
+        a public keyring inside the root-owned install tree. sqv is used rather
         than full gpg because it verifies against a fixed keyring with no keyring
         mutation and no GNUPGHOME, which is what apt itself does.
 
@@ -316,40 +318,41 @@ class TestHelperScriptContract:
             not in helper_text.split("--keyring", 1)[1].split("\n", 1)[0]
         )
 
-    def test_supports_the_verifier_present_on_each_debian_release(self, helper_text):
-        """The helper must accept either sqv or gpgv.
+    def test_verifies_with_sqv_alone(self, helper_text):
+        """The helper verifies with sqv, the verifier trixie's apt depends on.
 
-        Why this test exists: which OpenPGP verifier exists depends on the Debian
-        release. bookworm's apt depends on gpgv; trixie's apt is built against
-        Sequoia and depends on sqv instead, so gpgv can be missing there. Using
-        whichever is installed keeps verification working on both without pulling
-        an extra package during the update -- which would fail on a board with no
-        network, exactly when a failed update is most awkward.
+        Why this test exists: trixie's apt is built against Sequoia and depends
+        on ``sqv (>= 1.3.0)``, so sqv is on every board and verifying needs no
+        package fetched mid-update -- which would fail on a board with no
+        network, exactly when a failed update is most awkward. The gpgv fallback
+        served Bookworm, whose apt depended on gpgv instead; a second verifier is
+        a second set of acceptance rules, and an attacker needs only one that
+        accepts.
 
-        The same keyring file serves both, because ``gpg --export`` writes a plain
-        OpenPGP certificate stream. It must not be a GnuPG keybox: sqv cannot parse
-        that format.
+        The keyring must be a plain OpenPGP certificate stream (what
+        ``gpg --export`` writes), not a GnuPG keybox: sqv cannot parse that
+        format.
 
-        How a regression manifests: supporting only gpgv makes every trixie board
-        refuse updates once it is the verifier in use, with "missing verification
-        input" or a command-not-found in the update log.
+        How a regression manifests: gpgv returns as a fallback, or sqv is run
+        without first checking that it exists, so a missing binary reads as a
+        rejected signature rather than a named refusal.
         """
-        assert "sqv" in helper_text, "trixie boards may have no gpgv"
-        assert "gpgv" in helper_text, "bookworm boards may have no sqv"
-        # Both must be probed for presence rather than assumed.
-        assert helper_text.count("command -v") >= 2
+        assert "sqv --keyring" in helper_text
+        assert "command -v sqv" in helper_text
+        assert "gpgv" not in helper_text
 
     @pytest.mark.parametrize(
         ("available", "verifier_exit", "expected_exit", "expected_used"),
         [
-            # sqv present and happy: used, install proceeds. (trixie)
+            # sqv accepts: the install proceeds.
             (["sqv"], 0, 0, "sqv"),
-            # sqv present and rejects: must fail, and must NOT retry with gpgv.
+            # sqv rejects: the install is refused.
+            (["sqv"], 1, 1, "sqv"),
+            # sqv rejects and gpgv would accept: still refused, gpgv never runs.
             (["sqv", "gpgv"], 1, 1, "sqv"),
-            # Only gpgv present: used, install proceeds. (bookworm)
-            (["gpgv"], 0, 0, "gpgv"),
-            (["gpgv"], 1, 1, "gpgv"),
-            # Neither present: refuse.
+            # Only gpgv, which would accept: refused, because sqv is absent.
+            (["gpgv"], 0, 1, None),
+            # No verifier at all: refused.
             ([], 0, 1, None),
         ],
     )
@@ -358,18 +361,18 @@ class TestHelperScriptContract:
     ):
         """Run the shipped selection logic against synthetic verifiers.
 
-        Why this test exists: a fallback chain is where a security control quietly
-        degrades. The cases that matter are not "does it call a verifier" but: a
-        rejection must stay a rejection rather than being retried against the other
-        tool until one accepts, and no verifier at all must refuse rather than fall
-        through. Content assertions cannot show either.
+        Why this test exists: the cases that matter are not "does it call a
+        verifier" but: a rejection must stay a rejection rather than being retried
+        against another tool until one accepts, and a missing sqv must refuse
+        rather than fall through -- including when some other verifier that would
+        accept is installed. Content assertions cannot show either.
 
         The function is extracted from the shipped helper, so this exercises the
         real branching rather than a restatement of it.
 
-        How a regression manifests: reordering the branches so a failed sqv falls
-        through to gpgv would make the "sqv rejects" case pass with exit 0 -- an
-        attacker only needs a signature that one implementation accepts.
+        How a regression manifests: a fallback to gpgv makes the "sqv rejects" or
+        "only gpgv" case exit 0 -- an attacker only needs a signature that one
+        implementation accepts.
         """
         text = HELPER_SCRIPT.read_text()
         marker = "verify_manifest_signature() {"
@@ -403,20 +406,20 @@ class TestHelperScriptContract:
         used = marker_file.read_text().strip() if marker_file.exists() else None
         assert used == expected_used
         if expected_used is None:
-            assert "no OpenPGP verifier" in result.stdout
+            assert MISSING_VERIFIER_REFUSAL in result.stdout
 
-    def test_refuses_when_no_openpgp_verifier_is_installed(self, helper_text):
-        """With neither verifier present the install must be refused.
+    def test_refuses_when_sqv_is_not_installed(self, helper_text):
+        """Without sqv the install must be refused, by name.
 
-        Why this test exists: the fallback chain must end in a refusal, not in an
-        unverified install. If a missing verifier silently skipped the check, an
+        Why this test exists: a missing verifier must end in a refusal, not in an
+        unverified install. If a missing sqv silently skipped the check, an
         attacker able to remove or shadow the binary would disable the control
         entirely.
 
-        How a regression manifests: the last branch falls through to the apt step
-        and updates install unverified on any board lacking both tools.
+        How a regression manifests: the helper falls through to the apt step and
+        updates install unverified on a board without sqv.
         """
-        assert "no OpenPGP verifier" in helper_text
+        assert MISSING_VERIFIER_REFUSAL in helper_text
 
     def test_verification_runs_before_the_package_is_installed(self, helper_text):
         """Signature and checksum checks must precede apt-get install.
@@ -429,7 +432,7 @@ class TestHelperScriptContract:
         (or into the success branch) and the helper still looks correct, still
         logs "verified", but no longer protects anything.
         """
-        assert helper_text.index("gpgv") < helper_text.index("apt-get install")
+        assert helper_text.index("sqv --keyring") < helper_text.index("apt-get install")
         assert helper_text.index("sha256sum") < helper_text.index("apt-get install")
 
     def test_refuses_to_install_when_verification_material_is_absent(self, helper_text):

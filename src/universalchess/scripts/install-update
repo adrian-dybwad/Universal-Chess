@@ -125,35 +125,22 @@ for required in "$KEYRING" "$MANIFEST" "$SIGNATURE"; do
     fi
 done
 
-# Verify with whichever single-purpose verifier the system has. Which one is
-# guaranteed depends on the Debian release: bookworm's apt depends on gpgv, while
-# trixie's apt is built against Sequoia and depends on sqv instead, so gpgv can be
-# absent there. Using either means the tool is already installed on both and the
-# update needs no network to verify itself.
-#
-# Both are used rather than gpg because they verify against a fixed keyring,
-# never mutate it and need no GNUPGHOME -- the same job apt does. A forged
-# manifest fails here because the service user cannot produce a valid signature.
+# Verify with sqv, which trixie's apt is built against and depends on, so it is
+# on every board and the update needs no network to verify itself. sqv rather
+# than gpg because it verifies against a fixed keyring, never mutates it and
+# needs no GNUPGHOME -- the same job apt does. A forged manifest fails here
+# because the service user cannot produce a valid signature.
 #
 # The keyring must be a plain OpenPGP certificate stream (what `gpg --export`
 # writes), not a GnuPG keybox: sqv cannot parse the keybox format.
 verify_manifest_signature() {
-    if command -v sqv > /dev/null 2>&1; then
-        if sqv --keyring="$KEYRING" --signature-file="$SIGNATURE" "$MANIFEST" > /dev/null 2>&1; then
-            return 0
-        fi
-        return 1
-    fi
-    if command -v gpgv > /dev/null 2>&1; then
-        if gpgv --keyring "$KEYRING" "$SIGNATURE" "$MANIFEST" > /dev/null 2>&1; then
-            return 0
-        fi
-        return 1
-    fi
-    # No verifier at all must refuse, never fall through to an unverified install:
+    # A missing sqv must refuse, never fall through to an unverified install:
     # otherwise removing the binary would be enough to disable the check.
-    echo "$(date): [update] REFUSED: no OpenPGP verifier (sqv or gpgv) installed"
-    return 1
+    if ! command -v sqv > /dev/null 2>&1; then
+        echo "$(date): [update] REFUSED: sqv is not installed"
+        return 1
+    fi
+    sqv --keyring="$KEYRING" --signature-file="$SIGNATURE" "$MANIFEST" > /dev/null 2>&1
 }
 
 if ! verify_manifest_signature; then
