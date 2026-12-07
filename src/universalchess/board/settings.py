@@ -26,6 +26,7 @@ import io
 import logging
 import os
 import tempfile
+from collections.abc import Mapping
 from typing import ClassVar
 
 # What parsing a config file raises when its contents are corrupt: configparser's
@@ -163,10 +164,26 @@ class Settings:
             SettingsWriteError: centaur.ini could not be written.
 
         """
+        Settings.write_values(section, {key: value})
+
+    @staticmethod
+    def write_values(section: str, values: Mapping[str, object]) -> None:
+        """Write several keys of one section in a single replace of the file.
+
+        Either every value reaches the disk or none does, so keys that describe
+        one state (a menu path and its indices) cannot be left out of step by a
+        refusal between two writes, and saving them costs one fsync, not one
+        per key.
+
+        Raises:
+            SettingsWriteError: centaur.ini could not be written.
+
+        """
         config = Settings._safe_read()
         if not config.has_section(section):
             config.add_section(section)
-        config.set(section, key, str(value))
+        for key, value in values.items():
+            config.set(section, key, str(value))
         Settings.write_config(config)
 
     @staticmethod

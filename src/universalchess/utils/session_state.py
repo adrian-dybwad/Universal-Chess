@@ -40,7 +40,7 @@ from universalchess.board.settings import SettingsWriteError
 from universalchess.utils.settings_persistence import (
     load_int,
     load_str,
-    save_setting,
+    save_settings,
 )
 
 log = logging.getLogger(__name__)
@@ -121,12 +121,16 @@ class SessionSnapshot:
         launch restores.
         """
         try:
-            save_setting(self._section, "app_view", self.app_view, broadcast=False)
-            save_setting(self._section, "game_db_id", self.game_db_id, broadcast=False)
-            save_setting(
-                self._section, "analysis_selection", self.analysis_selection, broadcast=False
+            save_settings(
+                self._section,
+                {
+                    "app_view": self.app_view,
+                    "game_db_id": self.game_db_id,
+                    "analysis_selection": self.analysis_selection,
+                    "restore_attempts": self.restore_attempts,
+                },
+                broadcast=False,
             )
-            save_setting(self._section, "restore_attempts", self.restore_attempts, broadcast=False)
         except SettingsWriteError as exc:
             log.warning("[SessionSnapshot] Session state not saved: %s", exc)
             return

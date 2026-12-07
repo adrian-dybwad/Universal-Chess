@@ -5,6 +5,7 @@ Does not contain any knowledge of specific setting names or structures.
 """
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -146,9 +147,6 @@ def load_section(section: str, defaults: dict[str, Any]) -> dict[str, Any]:
 def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) -> None:
     """Save a single setting to centaur.ini.
 
-    Web clients are told only about a saved change, and a broadcast nobody
-    receives does not make the save fail.
-
     Args:
         section: Section name in config file
         key: Setting key
@@ -159,9 +157,32 @@ def save_setting(section: str, key: str, value: Any, *, broadcast: bool = True) 
         SettingsWriteError: centaur.ini could not be written.
 
     """
+    save_settings(section, {key: value}, broadcast=broadcast)
+
+
+def save_settings(section: str, values: Mapping[str, Any], *, broadcast: bool = True) -> None:
+    """Save several settings of one section to centaur.ini in one write.
+
+    Web clients are told only about a saved change, and a broadcast nobody
+    receives does not make the save fail.
+
+    Args:
+        section: Section name in config file
+        values: Setting key -> value (string, bool, or int)
+        broadcast: If True, broadcast settings_changed event to web clients
+
+    Raises:
+        SettingsWriteError: centaur.ini could not be written.
+
+    """
     Settings = _get_settings_module()
-    str_value = ("true" if value else "false") if isinstance(value, bool) else str(value)
-    Settings.write(section, key, str_value)
+    Settings.write_values(
+        section,
+        {
+            key: (("true" if value else "false") if isinstance(value, bool) else str(value))
+            for key, value in values.items()
+        },
+    )
 
     if broadcast:
         from universalchess.services.game_broadcast import broadcast_settings_changed
@@ -333,6 +354,10 @@ class MenuContext:
         A refused write is logged and the navigation carries on: this runs on
         every menu step from the main loop, and losing the position costs only
         where the next launch opens.
+
+        Broadcast is suppressed: no web page shows the menu position, and a
+        settings_changed on every menu step made each open page refetch all
+        its settings whenever the board's cursor moved.
         """
         if self._frozen:
             return
@@ -340,8 +365,7 @@ class MenuContext:
         indices = self.indices_str() if path else "0"
 
         try:
-            save_setting(self._section, "path", path)
-            save_setting(self._section, "indices", indices)
+            save_settings(self._section, {"path": path, "indices": indices}, broadcast=False)
         except SettingsWriteError as exc:
             log.warning("[MenuContext] Menu position not saved: %s", exc)
             return

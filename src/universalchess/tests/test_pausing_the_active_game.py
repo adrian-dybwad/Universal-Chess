@@ -84,9 +84,11 @@ def ini_store(monkeypatch):
     )
     monkeypatch.setattr(
         settings_mod.Settings,
-        "write",
+        "write_values",
         staticmethod(
-            lambda section, key, value, _default="": store.update({(section, key): str(value)})
+            lambda section, values: store.update(
+                {(section, key): str(value) for key, value in values.items()}
+            )
         ),
     )
     return store

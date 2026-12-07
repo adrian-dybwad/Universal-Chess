@@ -3041,6 +3041,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     reported a corrupt file as a failed clear. It now reads the file the same
     way every other settings call does.
 
+- **Every step through the board's menus told the web pages to reload their
+  settings**: the menu position was saved as two separate settings, each
+  announced to web clients as a settings change, so moving through a menu on
+  the board made every open page refetch all of its settings twice, and cost
+  two writes of `centaur.ini` with an fsync each. The menu position and the
+  session snapshot used to resume after a restart are now saved in one write
+  each, which no page is told about; no page shows either. A refused write
+  saves none of the keys, so a path and its indices cannot be saved out of
+  step.
+
 - **A lost settings file or a refused save left no traceback**: a corrupt
   `centaur.ini` replaced from the defaults, defaults that were corrupt or
   unreadable, a config directory that could not be created, and a save the

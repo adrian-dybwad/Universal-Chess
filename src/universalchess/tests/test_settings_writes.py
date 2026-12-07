@@ -17,7 +17,8 @@ import pytest
 from universalchess.board import settings as settings_module
 from universalchess.board.settings import Settings, SettingsWriteError
 from universalchess.players import root_moves_stats
-from universalchess.utils.session_state import SessionSnapshot
+from universalchess.services import game_broadcast
+from universalchess.utils.session_state import SESSION_STATE_SECTION, SessionSnapshot
 from universalchess.utils.settings_persistence import (
     MenuContext,
     clear_section,
@@ -217,3 +218,52 @@ def test_a_best_effort_write_that_is_refused_is_logged_and_does_not_raise(
 
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1, [r.getMessage() for r in caplog.records]
+
+
+@pytest.mark.parametrize(
+    ("write", "section", "keys"),
+    [
+        pytest.param(
+            lambda: MenuContext().push("Settings", 1),
+            "MenuState",
+            ["indices", "path"],
+            id="menu-position",
+        ),
+        pytest.param(
+            lambda: SessionSnapshot().save(),
+            SESSION_STATE_SECTION,
+            ["analysis_selection", "app_view", "game_db_id", "restore_attempts"],
+            id="session-snapshot",
+        ),
+    ],
+)
+def test_bookkeeping_is_saved_in_one_write_and_announced_to_nobody(
+    config_dir, monkeypatch, write, section, keys
+):
+    """The menu position and session snapshot replace the file once and broadcast nothing.
+
+    Why: the menu position is saved on every menu step, and it broadcast
+    settings_changed once per key, so every open web page refetched all its
+    settings twice each time the board's cursor moved, for a value no page
+    shows. Each key was also its own fsync'd replace of the file, so a refusal
+    between two of them left the keys out of step. How the regression
+    manifests: more than one replace, a broadcast recorded, or a key missing.
+    """
+    del config_dir
+    real_replace = settings_module.os.replace
+    replaced, broadcasts = [], []
+
+    def recorded_replace(source, target):
+        replaced.append(target)
+        real_replace(source, target)
+
+    monkeypatch.setattr(settings_module.os, "replace", recorded_replace)
+    monkeypatch.setattr(
+        game_broadcast, "broadcast_settings_changed", lambda: broadcasts.append(section)
+    )
+
+    write()
+
+    assert replaced == [Settings.configfile]
+    assert broadcasts == []
+    assert sorted(Settings.get_config().options(section)) == keys
