@@ -72,6 +72,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   mode runs Centaur as root, where a plain `pkill` from the web service user
   is refused and Centaur would keep running while the page reported success.
 
+- **The Original Centaur card's running check needed `pgrep`**:
+  `/api/system/centaur-status` ran `pgrep -x centaur`, and `pgrep` comes
+  from `procps`, which the package does not depend on. On a system without
+  it, every poll of the card answered HTTP 500, so the card could not tell
+  whether Centaur was running. The check now reads the process table through
+  psutil, which the package already depends on, and still matches only a
+  process named exactly `centaur`.
+
 - **Translate-mode Centaur logs on 64-bit boards filled with
   `wrong ELF class: ELFCLASS32`**: the display shim is armhf because Centaur
   is armhf, and `LD_PRELOAD` was left in the environment after the shim

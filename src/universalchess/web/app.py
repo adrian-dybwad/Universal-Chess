@@ -47,6 +47,7 @@ from xml.sax.saxutils import (  # nosemgrep: python.lang.security.use-defused-xm
 
 import chess
 import chess.pgn
+import psutil
 from flask import (
     Flask,
     Response,
@@ -4775,17 +4776,11 @@ def _centaur_is_running() -> bool:
     process name is ``centaur`` in both, while its engine subprocess has a
     different name and is not matched.
     Process names under ``/proc`` are world-readable, so the (non-root) web
-    process can see a root-owned direct-mode centaur too.
+    process can see a root-owned direct-mode centaur too. psutil reads them
+    in-process; the board does not depend on procps, which provides pgrep. A
+    name psutil cannot read comes back as None and does not match.
     """
-    import subprocess  # nosec B404 - fixed, trusted 'pgrep' invocation, no user input
-
-    result = subprocess.run(  # nosec B603 B607
-        ["pgrep", "-x", "centaur"],  # noqa: S607
-        capture_output=True,
-        timeout=5,
-        check=False,
-    )
-    return result.returncode == 0
+    return any(proc.info["name"] == "centaur" for proc in psutil.process_iter(["name"]))
 
 
 @app.route("/api/system/centaur-status", methods=["GET"])

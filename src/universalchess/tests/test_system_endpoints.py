@@ -433,30 +433,52 @@ def _recording_run(record, returncode=0):
     return _run
 
 
-@pytest.mark.parametrize("returncode,expected_running", [(0, True), (1, False)])
+def _process_table(names):
+    """A psutil.process_iter replacement listing processes with ``names``.
+
+    Each entry carries the pre-fetched ``info`` dict that process_iter(["name"])
+    yields; None stands for a process whose name psutil could not read.
+    """
+
+    def _iter(attrs):
+        assert attrs == ["name"]
+        return [types.SimpleNamespace(info={"name": name}) for name in names]
+
+    return _iter
+
+
+@pytest.mark.parametrize(
+    ("process_names", "expected_running"),
+    [
+        pytest.param([], False, id="no-processes"),
+        pytest.param(["systemd", "centaur", "python3"], True, id="centaur-running"),
+        pytest.param(["centaur-engine", "xcentaur", "Centaur"], False, id="near-miss-names"),
+        pytest.param([None, "centaur"], True, id="unreadable-name-skipped"),
+    ],
+)
 def test_centaur_status_reflects_process_presence(
-    client, monkeypatch, returncode, expected_running
+    client, monkeypatch, process_names, expected_running
 ):
-    """/api/system/centaur-status must report running from the centaur process check.
+    """/api/system/centaur-status reports running only for a process named exactly centaur.
 
     Why this test exists: the Original Centaur card shows a single state-aware
-    button (Switch when stopped, Return when running) driven by this probe. The
-    probe maps the ``pgrep -x centaur`` exit code (0 = found) to running=true, and
-    must match the centaur main process by exact name (so its differently-named
-    engine subprocess does not register as centaur).
+    button (Switch when stopped, Return when running) driven by this probe. It
+    must match the centaur main process by exact name, so its differently-named
+    engine subprocess does not register as centaur. The process table comes from
+    psutil, a declared package dependency; the probe used to run pgrep, which is
+    in procps, which the package does not depend on.
 
-    How a regression manifests: running ignores the exit code (always one value),
-    or the match is not exact-name, so the button offers the wrong action -- e.g.
-    "Return" with no centaur running, which would needlessly restart the board.
+    How a regression manifests: running is always one value, a near-miss name
+    counts as centaur, a process with an unreadable name raises, or the probe
+    stops reading psutil's table (the centaur-running case reports False because
+    no real centaur process exists on the test host).
     """
-    calls = []
-    monkeypatch.setattr("subprocess.run", _recording_run(calls, returncode))
+    monkeypatch.setattr("psutil.process_iter", _process_table(process_names))
 
     resp = client.get("/api/system/centaur-status")
 
     assert resp.status_code == 200
-    assert json.loads(resp.data)["running"] is expected_running
-    assert calls == [["pgrep", "-x", "centaur"]]
+    assert json.loads(resp.data) == {"running": expected_running}
 
 
 def test_return_to_universal_only_stops_centaur_through_the_pinned_helper(client, monkeypatch):
