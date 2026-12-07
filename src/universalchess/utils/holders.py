@@ -22,12 +22,9 @@ a module global that every writer had to declare ``global``.
 import threading
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from typing import Generic, TypeVar
-
-T = TypeVar("T")
 
 
-class Lazy(Generic[T]):
+class Lazy[T]:
     """Holds the one instance ``factory`` builds, building it when first asked for."""
 
     def __init__(
@@ -75,7 +72,7 @@ class Lazy(Generic[T]):
             self._value = None
 
 
-class Cell(Generic[T]):
+class Cell[T]:
     """Holds one value, replaced by ``set`` and read by ``get``.
 
     Takes no lock: ``set`` is a single attribute assignment, so a concurrent

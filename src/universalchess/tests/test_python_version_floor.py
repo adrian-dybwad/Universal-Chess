@@ -1,7 +1,7 @@
 """The oldest supported Python is declared once per tool, and every declaration agrees.
 
-The board's floor is the interpreter of the oldest Debian release the package
-installs on: Bookworm, Python 3.11. Five files state it in five syntaxes -- the
+The board's floor is the interpreter of the Debian release the package installs
+on: Trixie, Python 3.13. Five files state it in five syntaxes -- the
 package's ``Depends`` (what apt enforces on a board), ruff's target version (which
 rewrites and checks the code for that interpreter), the CI matrix and the tox
 envlist (which run the tests on it), and the wheel lock's resolution interpreter
@@ -36,13 +36,13 @@ MACOS_SYSTEM_PYTHON = (3, 9)
 
 
 def _parse_version(text: str) -> tuple:
-    """``"3.11"`` -> ``(3, 11)``."""
+    """``"3.13"`` -> ``(3, 13)``."""
     major, minor = text.split(".")
     return int(major), int(minor)
 
 
 def _ruff_version(target: str) -> tuple:
-    """``"py311"`` -> ``(3, 11)``."""
+    """``"py313"`` -> ``(3, 13)``."""
     match = re.fullmatch(r"py3(\d+)", target)
     assert match, f"unrecognised ruff target {target!r}"
     return 3, int(match.group(1))

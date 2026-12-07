@@ -204,7 +204,7 @@ CI/CD is handled by GitHub Actions. See `.github/workflows/`:
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `test.yml` | Push, PR | Run tests (Python 3.11, 3.13; SD-card setup tool on 3.9) |
+| `test.yml` | Push, PR | Run tests (Python 3.13; SD-card setup tool on 3.9) |
 | `release.yml` | Tag `v*` | Build package, create GitHub release |
 | `nightly.yml` | Daily, push to main | Nightly pre-release builds |
 | `build.yml` | Manual | Build package without release |

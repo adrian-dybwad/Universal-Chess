@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Optional, TypeVar
+from typing import Optional
 
 from universalchess.board.logging import log, logging
 from universalchess.board.physical_orientation import NearEnd, orient_occupancy, orient_square
@@ -65,8 +65,6 @@ DISABLED_TIMEOUT_SENTINEL = 100000000
 # to repaint once it is taken down.
 INACTIVITY_SPLASH_SHOW_WAIT_SECONDS = 2.0
 INACTIVITY_SPLASH_REMOVE_WAIT_SECONDS = 5.0
-
-T = TypeVar("T")
 
 # Thread-safe flag set by the web process (via IPC) to signal user activity.
 # The events thread checks and clears this each iteration to reset the
@@ -538,7 +536,7 @@ def _play_key_up_queued() -> bool:
             released = True
 
 
-def _paint_feedback(description: str, paint: Callable[[], T]) -> T | None:
+def _paint_feedback[T](description: str, paint: Callable[[], T]) -> T | None:
     """Run one panel step of a power-off countdown; a failure is logged and None returned.
 
     The countdowns keep their own deadlines and the panel only reports them,

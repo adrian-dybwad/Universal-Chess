@@ -3,9 +3,10 @@
 ``callable`` and ``any`` are functions; ``Callable`` and ``Any`` are the types.
 ``Optional[callable]`` is accepted at runtime, so the mistake went unnoticed until
 the annotations moved to ``callable | None``: ``|`` on a function raises
-``TypeError``, and on Python 3.11 the module fails to import because 3.11
-evaluates annotations when a function is defined. Development runs on 3.14,
-which defers that evaluation, so only a board or the 3.11 CI job would see it.
+``TypeError``, and on Python 3.13 and earlier the module fails to import
+because they evaluate annotations when a function is defined. Development runs
+on 3.14, which defers that evaluation, so only a board or the CI job would see
+it.
 This scans the source instead, which fails on every interpreter.
 """
 
@@ -91,8 +92,9 @@ def test_no_package_annotation_names_a_builtin_function():
 
     Why this test exists: ``callable | None`` raised ``TypeError`` when
     ``chess_clock`` and ``move_list`` were imported on Python 3.11, which took the
-    timed clock and the move list down on Bookworm boards, and the 3.14 development
-    interpreter never evaluates the annotation that raises.
+    timed clock and the move list down on boards; trixie's 3.13 evaluates
+    annotations the same way, and the 3.14 development interpreter never
+    evaluates the annotation that raises.
 
     How a regression manifests: the assertion lists ``path:line name`` for each
     annotation that names the function instead of the type.

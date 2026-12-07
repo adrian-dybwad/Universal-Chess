@@ -14,7 +14,6 @@ fewer fields instead of crashing the menu.
 
 import logging
 from collections.abc import Callable
-from typing import TypeVar
 
 from universalchess.board import hardware_info as hw
 from universalchess.board import system_info, wireless_capability
@@ -29,8 +28,6 @@ from universalchess.board.system_info import (
 from universalchess.board.wireless_capability import WirelessCapability
 from universalchess.i18n import t
 from universalchess.managers import bluez_patch_status
-
-T = TypeVar("T")
 
 _EM_DASH = "\u2014"
 
@@ -216,7 +213,7 @@ def read_wireless_capability_safely(
     return _read_safely(wireless_capability.get_wireless_capability, "Radio capability", log)
 
 
-def _read_safely(read: Callable[[], T], what: str, log: logging.Logger) -> T | None:
+def _read_safely[T](read: Callable[[], T], what: str, log: logging.Logger) -> T | None:
     """Run one OS read for Info, degrading a failure to ``None``.
 
     An unreadable source (``OSError`` from psutil, /proc or sysfs) is logged at

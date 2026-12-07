@@ -107,7 +107,7 @@ the date automatically.
 
 `.github/workflows/test.yml`:
 - Runs on every push and PR
-- Tests Python 3.11 and 3.13, and the SD-card setup tool on 3.9
+- Tests Python 3.13, and the SD-card setup tool on 3.9
 
 ## Manual Release (Without Script)
 

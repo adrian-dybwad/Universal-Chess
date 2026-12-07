@@ -26,8 +26,8 @@ testpaths = [
 # (flake8-bandit), comprehensions, imports, and many more.
 # ---------------------------------------------------------------------------
 [tool.ruff]
-# Bookworm's interpreter, the oldest a board runs; the package Depends on it.
-target-version = "py311"
+# Trixie's interpreter, the only one a board runs; the package Depends on it.
+target-version = "py313"
 # The card-setup tool runs on the user's computer under the python3 macOS ships.
 per-file-target-version = { "tools/sd-card-setup/**" = "py39" }
 line-length = 100

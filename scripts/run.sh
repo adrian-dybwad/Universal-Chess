@@ -4,8 +4,8 @@
 # ============================================================================
 #
 # Description:
-#   Launch script for Universal-Chess project. Supports running on Bookworm,
-#   Trixie, or desktop environments. Automatically manages the Python
+#   Launch script for Universal-Chess project. Supports running on Trixie
+#   or desktop environments. Automatically manages the Python
 #   virtual environment and systemd service lifecycle.
 #
 # Usage:

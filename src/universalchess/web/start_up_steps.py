@@ -8,12 +8,9 @@ failure and a defect must stay distinguishable in the log.
 
 import logging
 from collections.abc import Callable
-from typing import TypeVar
-
-T = TypeVar("T")
 
 
-def run_start_up_step(
+def run_start_up_step[T](
     step: Callable[[], T],
     *,
     failure_message: str,

@@ -19,12 +19,12 @@ jobs:
     # running a test, while code that only runs on 3.10+ reached main.
     container: python:${{ matrix.python-version }}-slim
     
-    # Bookworm's and Trixie's interpreters. The lowest must equal the package's
-    # python3 Depends; test_python_version_floor.py holds them together.
+    # Trixie's interpreter. The lowest must equal the package's python3
+    # Depends; test_python_version_floor.py holds them together.
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11', '3.13']
+        python-version: ['3.13']
     
     steps:
       # git first, so checkout clones a repository instead of downloading a

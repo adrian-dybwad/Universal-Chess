@@ -24,15 +24,12 @@ import pkgutil
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Generic, TypeVar
 
 __all__ = ["PluginKind", "discover_plugins"]
 
-PluginT = TypeVar("PluginT")
-
 
 @dataclass(frozen=True)
-class PluginKind(Generic[PluginT]):
+class PluginKind[PluginT]:
     """What distinguishes one kind of plugin from another.
 
     Attributes:
@@ -53,7 +50,7 @@ class PluginKind(Generic[PluginT]):
     label: str
 
 
-def discover_plugins(
+def discover_plugins[PluginT](
     kind: PluginKind[PluginT], *, user_dir: str | None, log: logging.Logger
 ) -> dict[str, PluginT]:
     """Discover, instantiate and index the plugins of one kind by id.
@@ -118,7 +115,7 @@ def _user_modules(kind: PluginKind, user_dir: str, log: logging.Logger) -> list[
     return modules
 
 
-def _register_classes_in(
+def _register_classes_in[PluginT](
     module: ModuleType, registry: dict[str, PluginT], kind: PluginKind, log: logging.Logger
 ) -> None:
     """Instantiate each plugin class ``module`` defines or exposes and index it by id.

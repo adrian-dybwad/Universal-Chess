@@ -186,14 +186,14 @@ def test_workflows_running_the_resolver_pin_the_interpreter_it_requires():
     Why this test exists: pip evaluates environment markers against the running
     interpreter, so the closure depends on which Python resolves it. The script
     enforces one version, but a workflow that does not install it either fails
-    outright or, worse, would resolve a closure that installs on trixie and not
-    on bookworm. The runner's default Python drifts on its own schedule, so
+    outright or, worse, would resolve a closure for an interpreter no board
+    runs. The runner's default Python drifts on its own schedule, so
     leaving the two to agree by coincidence is what this prevents.
 
     How a regression manifests: adding a workflow step that calls the resolver
     without a matching setup-python fails the job with the interpreter guard's
     message -- recognisable, but only after someone waits for CI. If the guard is
-    ever relaxed, the failure moves to a bookworm board instead.
+    ever relaxed, the failure moves to a board instead.
     """
     match = re.search(
         r"^RESOLUTION_PYTHON\s*=\s*\((\d+),\s*(\d+)\)",

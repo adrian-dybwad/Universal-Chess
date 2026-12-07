@@ -12,8 +12,8 @@
 # Two reasons a distribution belongs here rather than in the wheelhouse:
 #
 #   1. It is a compiled extension. Vendoring it would mean shipping wheels per
-#      architecture (armv6 for a Pi Zero, arm64 elsewhere) and per Python minor
-#      version (3.11 on bookworm, 3.13 on trixie). Debian already solves that.
+#      architecture (armv6 for a Pi Zero, arm64 elsewhere) and for trixie's
+#      Python. Debian already solves that.
 #   2. It is already pulled in for another reason, so vendoring a second copy
 #      would shadow the system one with a different version.
 #

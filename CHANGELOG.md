@@ -1982,13 +1982,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Bullseye's long-term security support on 2026-08-31, and the vendored wheel
   lock was already resolved for Bookworm's Python 3.11. Code was still written
   for 3.9, which twice let a change that only runs on 3.10 or later break
-  features on 3.9 boards. Bookworm (Python 3.11) is now the oldest supported
-  release, and the package depends on `python3 (>= 3.11)`, so apt refuses to
-  install an update on a Bullseye board instead of installing one that fails at
-  runtime. A Bullseye board keeps its installed version; reflashing it with
-  Trixie, as the install guide describes, brings it back onto updates. The
-  SD-card setup tool, which runs on the user's computer, still needs only Python
-  3.9, the version macOS ships.
+  features on 3.9 boards. The package's `python3` dependency now excludes
+  Bullseye, so apt refuses to install an update on a Bullseye board instead of
+  installing one that fails at runtime. A Bullseye board keeps its installed
+  version; reflashing it with Trixie, as the install guide describes, brings it
+  back onto updates. The SD-card setup tool, which runs on the user's computer,
+  still needs only Python 3.9, the version macOS ships.
+- **Raspberry Pi OS Bookworm and Python 3.11 on the board**: no published
+  build ever installed on Bookworm. The postinst installs the vendored wheels
+  offline, every `berserk` release since 0.12.0 requires `requests>=2.28.2`,
+  and Bookworm's `python3-requests` is 2.28.1, so pip found no matching
+  `requests` and the postinst stopped. The web app also needed newer
+  libraries than Bookworm ships, such as the cryptography that provides
+  `CertificateIssuerPrivateKeyTypes` (Bookworm has 38) and SQLAlchemy 2.0
+  (Bookworm has 1.4.46). Nothing caught this because every check stood in
+  for Debian's packages with the newest PyPI release, and the test board runs
+  Trixie. Trixie (Python 3.13) is now the only supported release: the package
+  depends on `python3 (>= 3.13)`, and ruff, CI, tox and the wheel-lock
+  resolver all target 3.13. Raspberry Pi OS Trixie's 32-bit image runs on
+  every Raspberry Pi model, so no Centaur board is left without a supported
+  OS; a Bookworm board is reflashed with Trixie.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
@@ -5682,8 +5695,7 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Notes
 
-- Minimum Python version: 3.11 (Debian Bookworm); the SD-card setup tool needs 3.9
-- Maximum tested Python version: 3.13 (Debian Trixie)
+- Python version: 3.13 (Debian Trixie); the SD-card setup tool needs 3.9
 - Requires Raspberry Pi with DGT Centaur board
 
 ---

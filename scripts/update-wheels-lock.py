@@ -15,16 +15,10 @@ Run after changing requirements.txt or system-provided.txt::
 
     ./scripts/update-wheels-lock.py
 
-Requires network access, and must run under Python 3.11 -- the interpreter
-bookworm ships, and the oldest the package supports. Markers are evaluated
+Requires network access, and must run under Python 3.13 -- the interpreter
+trixie ships, and the only one the package supports. Markers are evaluated
 against the running interpreter, so this is checked at startup rather than left
 to whoever invokes it; see ``RESOLUTION_PYTHON``.
-
-Known limitation: resolving under the oldest interpreter catches backports that
-bookworm needs and trixie does not, since carrying an unnecessary pure-Python
-wheel is harmless. It would not catch a distribution required *only* under
-trixie's 3.13. No current requirement has such a marker, and the build
-workflow's offline resolution would fail if one appeared.
 """
 
 import argparse
@@ -39,13 +33,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-# Bookworm, the oldest board OS the package supports, ships Python 3.11. pip
-# evaluates environment markers against the interpreter doing the resolving, so
-# resolving under a newer one silently drops any distribution gated on an older
-# version. The result installs fine on trixie and fails only on bookworm, with
-# --no-index leaving no way to recover on the device, so this is enforced rather
+# Trixie, the board OS the package supports, ships Python 3.13. pip evaluates
+# environment markers against the interpreter doing the resolving, so resolving
+# under another one can drop or add a distribution gated on the version, and
+# --no-index leaves the board no way to recover, so this is enforced rather
 # than documented.
-RESOLUTION_PYTHON = (3, 11)
+RESOLUTION_PYTHON = (3, 13)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SETUP_DIR = REPO_ROOT / "src" / "universalchess" / "setup"
@@ -313,7 +306,7 @@ def main():
             ":::\n"
             f"::: Environment markers resolve against the running interpreter, so\n"
             f"::: a closure resolved under {running} can omit a distribution that a\n"
-            f"::: bookworm board needs, and the omission only ever shows up as a\n"
+            f"::: trixie board needs, and the omission only ever shows up as a\n"
             "::: failed install there.\n"
             ":::\n"
             ":::   gh workflow run refresh-pinned-requirements.yml\n"
