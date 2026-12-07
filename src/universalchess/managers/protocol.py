@@ -387,7 +387,7 @@ class ProtocolManager:
         self.client_type = self.CLIENT_UNKNOWN
 
         # Note: Move request is handled by ControllerManager.on_bluetooth_disconnected()
-        # which calls LocalController._request_current_player_move() after activating local
+        # which calls LocalController.request_current_player_move() after activating local
 
     def cleanup(self):
         """Clean up resources including players, assistants, and game manager."""

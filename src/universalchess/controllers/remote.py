@@ -255,7 +255,31 @@ class RemoteController(GameController):
         """
         if not self._active:
             return False
+        return self._parse_byte(byte_value)
 
+    def detect_protocol(self, byte_value: int) -> bool:
+        """Parse a byte from a client that connected before this controller is active.
+
+        The controller manager activates this controller once a protocol is
+        detected; until then bytes are parsed for detection only. Builds any
+        emulator not yet built, since a new connection needs all of them.
+
+        Args:
+            byte_value: Raw byte value from wire.
+
+        Returns:
+            True if byte was successfully parsed, False otherwise.
+
+        """
+        self._create_emulators()
+        return self._parse_byte(byte_value)
+
+    def reset_emulators(self) -> None:
+        """Replace every emulator with a fresh one, clearing protocol state for the next client."""
+        self._create_emulators(force=True)
+
+    def _parse_byte(self, byte_value: int) -> bool:
+        """Route a byte to the detected emulator, or detect the protocol from it."""
         # If already detected, route directly
         if self._is_millennium and self._millennium:
             return self._millennium.parse_byte(byte_value)

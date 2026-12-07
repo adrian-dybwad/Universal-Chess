@@ -269,11 +269,11 @@ class LocalController(GameController):
         white_player = self._player_manager.get_player(chess.WHITE)
         if white_player.player_type != PlayerType.HUMAN:
             log.info("[LocalController] All players ready, requesting first move from White")
-            self._request_current_player_move()
+            self.request_current_player_move()
         else:
             log.debug("[LocalController] All players ready, waiting for human to move")
 
-    def _request_current_player_move(self) -> None:
+    def request_current_player_move(self) -> None:
         """Request a move from the current player.
 
         Called when turn changes. For human players, does nothing.
@@ -284,7 +284,7 @@ class LocalController(GameController):
 
         if self._suppress_move_requests:
             log.debug(
-                "[LocalController] Move requests suppressed, skipping _request_current_player_move"
+                "[LocalController] Move requests suppressed, skipping request_current_player_move"
             )
             return
 
@@ -358,10 +358,10 @@ class LocalController(GameController):
                         "[LocalController] Remote board-reset - skipping in-place move request"
                     )
                 else:
-                    self._request_current_player_move()
+                    self.request_current_player_move()
                     self._check_assistant_suggestion()
             elif event == EVENT_WHITE_TURN or event == EVENT_BLACK_TURN:
-                self._request_current_player_move()
+                self.request_current_player_move()
                 self._check_assistant_suggestion()
 
             # Forward to RemoteController for Bluetooth sync

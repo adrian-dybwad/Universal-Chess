@@ -274,25 +274,17 @@ class ControllerManager:
         if not self._remote:
             return False
 
-        # Ensure emulators exist before trying to parse
-        # (emulators are created in start() but we need them for protocol detection
-        # even before the remote controller is activated)
-        if self._remote._pegasus is None:
-            self._remote._create_emulators()
-
-        # If remote is not active but exists, start it temporarily for parsing
-        was_inactive = not self._remote.is_active
-        if was_inactive:
-            self._remote._active = True  # Temporarily enable for parsing
-
-        result = self._remote.receive_data(byte_value)
+        # Before the remote controller is activated, bytes are parsed for
+        # protocol detection only.
+        if self._remote.is_active:
+            result = self._remote.receive_data(byte_value)
+        else:
+            result = self._remote.detect_protocol(byte_value)
 
         # If protocol was detected, activate remote controller
         if result and self._remote.is_protocol_detected and self._active is not self._remote:
             log.info("[ControllerManager] Bluetooth protocol detected, activating remote")
             self.activate_remote()
-        elif was_inactive and not self._remote.is_protocol_detected:
-            self._remote._active = False  # Restore inactive state
 
         return result
 
@@ -305,8 +297,7 @@ class ControllerManager:
         """
         if self._remote:
             self._remote.stop()
-            # Force recreate emulators for next connection (reset their state)
-            self._remote._create_emulators(force=True)
+            self._remote.reset_emulators()
 
         self._game_manager.set_remote_app_session(False)
         self.activate_local()
@@ -314,7 +305,7 @@ class ControllerManager:
         # Request move from current player after restoring local control
         # This triggers the engine to compute if it's the engine's turn
         if self._local:
-            self._local._request_current_player_move()
+            self._local.request_current_player_move()
 
         log.info("[ControllerManager] Bluetooth disconnected, activated local")
 
@@ -332,8 +323,8 @@ class ControllerManager:
 
         if self._local:
             # Stop player manager if present
-            if hasattr(self._local, "_player_manager") and self._local._player_manager:
-                self._local._player_manager.stop()
+            if self._local.player_manager:
+                self._local.player_manager.stop()
             # Clean up local controller (stops assistant manager)
             self._local.cleanup()
 

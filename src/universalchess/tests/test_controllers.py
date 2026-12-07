@@ -15,6 +15,10 @@ Test Approach:
 import unittest
 from unittest.mock import MagicMock, call, patch
 
+from universalchess.controllers.manager import ControllerManager
+from universalchess.emulators.chessnut import CMD_INIT
+from universalchess.managers.protocol import ProtocolManager
+
 
 class TestGameControllerBase(unittest.TestCase):
     """Test cases for GameController abstract base class."""
@@ -214,7 +218,7 @@ class TestLocalController(unittest.TestCase):
         Why: EVENT_NEW_GAME must keep requesting a move after on_new_game for
         local opponents; a player still attached to an external game skips that.
 
-        How the regression manifests: _request_current_player_move is not called,
+        How the regression manifests: request_current_player_move is not called,
         so an engine game after a board-reset never asks White to move.
         """
         from universalchess.controllers.local import LocalController
@@ -223,23 +227,23 @@ class TestLocalController(unittest.TestCase):
         controller = LocalController(MagicMock())
         controller._player_manager = MagicMock()
         controller._player_manager.requires_rebuild_on_new_game = False
-        controller._request_current_player_move = MagicMock()
+        controller.request_current_player_move = MagicMock()
         controller._check_assistant_suggestion = MagicMock()
 
         controller._on_game_event(EVENT_NEW_GAME)
 
         controller._player_manager.on_new_game.assert_called_once()
-        controller._request_current_player_move.assert_called_once()
+        controller.request_current_player_move.assert_called_once()
 
     def test_new_game_with_remote_does_not_request_in_place_move(self):
         """Board-reset during remote play must not request a move from the old stream.
 
-        Why: EVENT_NEW_GAME always called _request_current_player_move after
+        Why: EVENT_NEW_GAME always called request_current_player_move after
         on_new_game. For engines that starts the next game in place; for a
         player still on a remote game, a move request would be against that
         abandoned game while the local board is at start.
 
-        How the regression manifests: _request_current_player_move is called.
+        How the regression manifests: request_current_player_move is called.
         """
         from universalchess.controllers.local import LocalController
         from universalchess.managers.events import EVENT_NEW_GAME
@@ -247,13 +251,13 @@ class TestLocalController(unittest.TestCase):
         controller = LocalController(MagicMock())
         controller._player_manager = MagicMock()
         controller._player_manager.requires_rebuild_on_new_game = True
-        controller._request_current_player_move = MagicMock()
+        controller.request_current_player_move = MagicMock()
         controller._check_assistant_suggestion = MagicMock()
 
         controller._on_game_event(EVENT_NEW_GAME)
 
         controller._player_manager.on_new_game.assert_called_once()
-        controller._request_current_player_move.assert_not_called()
+        controller.request_current_player_move.assert_not_called()
 
 
 class TestRemoteController(unittest.TestCase):
@@ -651,7 +655,7 @@ class TestControllerManagerBluetoothHandling(unittest.TestCase):
         mock_game_manager.set_remote_app_session.side_effect = lambda active: order.append(
             ("session", active)
         )
-        local._request_current_player_move = lambda: order.append("request_move")
+        local.request_current_player_move = lambda: order.append("request_move")
 
         with patch.object(remote, "_create_emulators"):
             manager.activate_remote()
@@ -659,6 +663,58 @@ class TestControllerManagerBluetoothHandling(unittest.TestCase):
 
         assert ("session", False) in order
         assert order.index(("session", False)) < order.index("request_move")
+
+
+class TestControllerManagerProtocolDetection(unittest.TestCase):
+    """Bytes from a client that connected while the local controller plays."""
+
+    UNRECOGNISED_BYTE = 0xFF
+    EMPTY_PAYLOAD_LENGTH = 0
+
+    def setUp(self):
+        # A Chessnut INIT packet is detected on its second byte and sends no reply.
+        self.chessnut_init_packet = (CMD_INIT, self.EMPTY_PAYLOAD_LENGTH)
+        self.client_chessnut = ProtocolManager.CLIENT_CHESSNUT
+        self.manager = ControllerManager(MagicMock())
+        self.manager.create_local_controller()
+        self.remote = self.manager.create_remote_controller()
+        self.remote.set_client_type_hint(self.client_chessnut)
+        self.manager.activate_local()
+
+    def test_protocol_packet_activates_remote(self):
+        """A recognised packet hands the game to the app.
+
+        Why: the inactive remote must still parse bytes for detection, or an
+        app that connects mid-game is never recognised.
+
+        How the regression manifests: the completing byte reports unparsed and
+        the local controller stays active.
+        """
+        *leading, completing = self.chessnut_init_packet
+        for byte_value in leading:
+            assert self.manager.receive_bluetooth_data(byte_value) is False
+        assert self.manager.is_local_active is True
+
+        assert self.manager.receive_bluetooth_data(completing) is True
+
+        assert self.manager.is_remote_active is True
+        assert self.manager.is_local_active is False
+        assert self.remote.client_type == self.client_chessnut
+
+    def test_unrecognised_byte_leaves_remote_inactive(self):
+        """A byte no emulator recognises must not take the game from the board.
+
+        Why: detection runs without activating the remote; activating it for
+        noise would stop the local controller refereeing.
+
+        How the regression manifests: the remote reports active, or the local
+        controller is no longer active.
+        """
+        assert self.manager.receive_bluetooth_data(self.UNRECOGNISED_BYTE) is False
+
+        assert self.manager.is_remote_active is False
+        assert self.manager.is_local_active is True
+        assert self.remote.is_protocol_detected is False
 
 
 if __name__ == "__main__":
