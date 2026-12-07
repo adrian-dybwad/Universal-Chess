@@ -4344,6 +4344,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `build-maia.sh --weights-only`, and assembles Maia outside the archive's
   directory so a failed step ships no `maia/` at all.
 
+- **No board had the Leela network**: Maia's install fetched the T1-256x10 net
+  from the lczero training server's `get_network?sha=` URL, which answers 400,
+  so every install and repair logged three failed attempts and finished
+  without it, and the release workflow could not ship it either. The net is
+  now fetched from the lczero storage server (`t1-256x10-distilled-swa-2432500`,
+  about 37 MB), and a download whose sha256 is not that of the file tried
+  with lc0 v0.32.1 is deleted with a warning instead of being kept.
+
 - **An engine archive with a Maia directory but no lc0 installed Maia anyway**:
   the prebuilt install copied whatever directory the archive held for the
   engine and recorded it installed, so an archive from the workflow above --

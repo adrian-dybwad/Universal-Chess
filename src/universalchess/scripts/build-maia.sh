@@ -81,6 +81,13 @@ MAIA_WEIGHTS=(
 # The release assets are the real binaries and match what the CI prebuilt uses.
 MAIA_WEIGHTS_URL="https://github.com/CSSLab/maia-chess/releases/download/v1.0"
 
+# The Leela net, by name from the lczero storage server: the training server's
+# get_network?sha= URL it was fetched from answers 400. A URL naming a file
+# says nothing about the bytes served, so the download is checked against the
+# sha256 of the file tried with the pinned lc0.
+LEELA_T1_URL="https://storage.lczero.org/files/networks-contrib/t1-256x10-distilled-swa-2432500.pb.gz"
+LEELA_T1_SHA256="bc27a6cae8ad36f2b9a80a6ad9dabb0d6fda25b1e7f481a79bc359e14f563406"
+
 # Attempts per net before giving up on that net. A single transient failure (a
 # flaky mirror, a dropped connection, a momentary 5xx) previously left that net
 # permanently absent -- the exact way one ELO (e.g. maia-1300) went missing while
@@ -566,17 +573,22 @@ download_weights() {
     local leela_dir="$INSTALL_DIR/leela_weights"
     mkdir -p "$leela_dir"
     
-    # T1-256x10 - Small/fast network optimized for CPU/low-power devices (~25MB)
+    # T1-256x10 - Small/fast network optimized for CPU/low-power devices (~37MB)
     local t1_dest="$leela_dir/t1-256x10.pb.gz"
     if [[ -f "$t1_dest" ]]; then
         log "t1-256x10.pb.gz - already exists, skipping"
     else
-        log "Downloading T1-256x10 (small/fast, ~25MB)..."
+        log "Downloading T1-256x10 (small/fast, ~37MB)..."
         report_download_file "$NET_FILE_COUNT" "$NET_FILE_COUNT" "t1-256x10.pb.gz"
-        if download_with_retries \
-            "https://training.lczero.org/get_network?sha=00af53b081e80147172e6f281c01571016924e9aac89cdf6666a1cc3a4ecf5bf" \
-            "$t1_dest" "t1-256x10.pb.gz"; then
-            log "t1-256x10.pb.gz - OK"
+        if download_with_retries "$LEELA_T1_URL" "$t1_dest" "t1-256x10.pb.gz"; then
+            local t1_sha256
+            t1_sha256=$(sha256sum "$t1_dest" | cut -d' ' -f1)
+            if [[ "$t1_sha256" == "$LEELA_T1_SHA256" ]]; then
+                log "t1-256x10.pb.gz - OK"
+            else
+                rm -f "$t1_dest"
+                log_warn "t1-256x10.pb.gz - checksum mismatch (got $t1_sha256), discarded (continuing)"
+            fi
         else
             log_warn "t1-256x10.pb.gz - FAILED after $MAX_NET_ATTEMPTS attempts (continuing)"
         fi
