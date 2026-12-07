@@ -2027,16 +2027,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   `DGTCentaurMods.board.simple_centaur`, a minimal controller that no longer
   exists under either package name, so it exited at startup. The `centaur` and
   `centaur_min` probes cover raw serial probing.
-- **The VM e-paper proxy scripts**: `scripts/vm-setup/epaper_proxy_server.py`
-  imported its display service from `DGTCentaurMods.display`, so the import
-  always failed and the server only printed the size of each image it received.
-  `epaper_proxy_client.py` registered its driver in its own process's
-  `sys.modules`, where no other program could load it, and
-  `epaper_proxy_wrapper.py` set `EPAPER_DRIVER`, `EPAPER_PROXY_HOST` and
-  `EPAPER_PROXY_PORT`, which nothing reads; the README also ran the wrapper
-  with a `--centaur-path` flag it did not accept. The VM setup now relays the
-  serial port only, and `start_pi_servers.sh` and `start_vm_relays.sh` start
-  just the serial relay.
+- **The VM setup in `scripts/vm-setup`**: it built a Debian Bullseye VM on a
+  Mac to run the factory DGT Centaur software, relaying the board's serial port
+  to it over TCP and its e-paper display through a proxy. The factory `centaur`
+  binary is 32-bit ARM, which an Intel Mac VM cannot run, and the setup script
+  never enabled armhf multiarch for an Apple Silicon one; the script also
+  stopped at apt asking for `pyserial`, a package Debian does not have, and
+  still used `DGTCentaurMods` paths. The e-paper half could not work at all:
+  the server imported its display service from `DGTCentaurMods.display`, the
+  client registered its driver only in its own process, and the wrapper set
+  environment variables nothing reads. The board runs the factory software
+  itself (System -> Original Centaur Software), and
+  `tools/dev-tools/proxies/centaur.py` monitors its serial traffic there.
 - **The `epaper/reset_display.py` script**: it always drove the UC8151D panel,
   whatever glass the board has, through a `sys.path` import of `epaper` as a
   top-level package, and it reported a failed init, or any exception, by
@@ -2082,18 +2084,6 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   own game and analysis state, lets the panel manager add the status bar, and
   raises on failure, so a broken widget or a panel that did not initialize
   exits non-zero with its traceback.
-
-- **The VM serial relay client stops when it cannot link `/dev/serial0`, and
-  puts it back on exit**: it reported the symlink as created whatever
-  `sudo ln` returned, then relayed traffic the Centaur software never opened.
-  Its Ctrl-C and SIGTERM handler exited before the cleanup ran, so
-  `/dev/serial0` stayed pointed at a dead PTY with the original stranded at
-  `/dev/serial0.backup`, and socat kept running when the PTY failed to appear
-  or could not be opened. The client now exits with an error naming `ln`'s
-  message, and every exit path stops the socat it started (by its own
-  process, no longer by a `pkill` pattern that matched any relay on the VM)
-  and moves the original node back, removing `/dev/serial0` only when it is
-  still the client's own link.
 
 - **Claudia starts with the shared 16 MB Hash default**: Claudia advertises
   Hash min 32, so python-chess rejected the shared default and configure

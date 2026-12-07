@@ -158,7 +158,6 @@ the shared `menu.json` catalog changed (the web reads the catalog via
 | Directory | Purpose |
 |-----------|---------|
 | `engines/` | Build-time engine scripts (build-lc0.sh prebuilds lc0 into the .deb; ci-build-engines.sh). The runtime Maia source build (build-maia.sh) lives in the packaged tree at `src/universalchess/scripts/` so the installed app can invoke it. |
-| `vm-setup/` | VM development environment setup |
 | `config/` | Build configuration |
 | `releases/` | Built .deb artifacts (gitignored) |
 
@@ -197,7 +196,6 @@ are updated.
 |----------|-------------|
 | [docs/releasing.md](../docs/releasing.md) | Complete release process guide |
 | [docs/architecture.md](../docs/architecture.md) | System architecture overview |
-| [vm-setup/README.md](vm-setup/README.md) | VM development setup |
 | [build-info.md](build-info.md) | Build system details |
 
 ## CI/CD
