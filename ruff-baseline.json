@@ -444,7 +444,6 @@
   "src/universalchess/tests/test_engine_labels.py": {"EM101": 1, "PLC0415": 3, "TRY003": 1},
   "src/universalchess/tests/test_engine_list_menu.py": {"C408": 1},
   "src/universalchess/tests/test_engine_load_recovery.py": {"SLF001": 8},
-  "src/universalchess/tests/test_engine_manager_safe_extract.py": {"FBT001": 1},
   "src/universalchess/tests/test_engine_move_clock_delay.py": {"PLC0415": 1, "RUF059": 3, "SLF001": 3},
   "src/universalchess/tests/test_engine_profiles.py": {"FBT003": 1, "PT006": 2, "PT018": 1, "PTH123": 3, "RUF005": 1},
   "src/universalchess/tests/test_engine_ref_selection.py": {"FBT002": 1},
