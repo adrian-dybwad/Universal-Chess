@@ -9,6 +9,7 @@ lives, so they are tested directly.
 
 from datetime import UTC, datetime, timedelta, timezone
 
+from universalchess.tests.stored_time_fixture import naive_utc
 from universalchess.utils.timeutils import to_utc_iso, utcnow_iso, utcnow_naive
 
 
@@ -40,7 +41,7 @@ def test_to_utc_iso_marks_naive_utc_with_offset():
     output lacks +00:00/Z, so round-tripping through ``new Date(...)`` shifts the
     displayed time by the viewer's offset.
     """
-    dt = datetime(2026, 7, 10, 1, 22, 33)
+    dt = naive_utc(2026, 7, 10, 1, 22, 33)
     assert to_utc_iso(dt) == "2026-07-10T01:22:33+00:00"
 
 

@@ -11,12 +11,13 @@ control -- otherwise a casual game exports as though both players had flagged
 on every move.
 """
 
-import datetime
 import importlib
 import io
 import sys
 
 import pytest
+
+from universalchess.tests.stored_time_fixture import naive_utc
 
 pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
@@ -62,7 +63,7 @@ def _seed_game(session, *, moves, time_control):
         white="W",
         black="B",
         result="*",
-        created_at=datetime.datetime(2026, 8, 8, 12, 0, 0),
+        created_at=naive_utc(2026, 8, 8, 12, 0, 0),
         time_control=time_control,
     )
     session.add(game)

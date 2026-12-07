@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from universalchess.tests.stored_time_fixture import naive_utc
 from universalchess.tests.webapp_fixture import configure_for_testing
 
 pytest.importorskip("flask")
@@ -28,7 +29,6 @@ try:
 finally:
     Image.open = _orig_image_open
 
-import datetime  # noqa: E402
 
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
@@ -54,7 +54,7 @@ def env(monkeypatch):
                 black="B",
                 result="1-0",
                 source="test",
-                created_at=datetime.datetime(2026, 7, 10, 1, 0, 0),
+                created_at=naive_utc(2026, 7, 10, 1, 0, 0),
             )
             session.add(game)
             session.flush()

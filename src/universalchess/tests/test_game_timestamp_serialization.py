@@ -7,11 +7,12 @@ the exact wire/PGN shapes that the frontend and PGN consumers depend on.
 """
 
 import calendar
-import datetime
 import importlib
 import sys
 
 import pytest
+
+from universalchess.tests.stored_time_fixture import naive_utc
 
 pytest.importorskip("flask")
 pytest.importorskip("sqlalchemy")
@@ -43,7 +44,7 @@ def test_gameitem_created_at_is_utc_iso():
     'YYYY-MM-DD HH:MM:SS' (no designator), so the browser reads it as local time
     and the games list shows a time shifted by the viewer's offset.
     """
-    item = webapp.build_gameitem_from_gamedata(_gamedata(datetime.datetime(2026, 7, 10, 1, 22, 33)))
+    item = webapp.build_gameitem_from_gamedata(_gamedata(naive_utc(2026, 7, 10, 1, 22, 33)))
     assert item["created_at"] == "2026-07-10T01:22:33+00:00"
 
 
@@ -64,7 +65,7 @@ def test_webdav_pgn_properties_use_iso_creationdate():
     to a space-separated string. How a regression manifests: a malformed
     '...+00:00Z' creationdate or a doubled/naive lastmodified.
     """
-    item = webapp.build_gameitem_from_gamedata(_gamedata(datetime.datetime(2026, 7, 10, 1, 22, 33)))
+    item = webapp.build_gameitem_from_gamedata(_gamedata(naive_utc(2026, 7, 10, 1, 22, 33)))
     xml = webapp.build_pgn_properties_xml(item)
     assert "<D:creationdate>2026-07-10T01:22:33+00:00</D:creationdate>" in xml
     assert "<D:lastmodified>2026-07-10T01:22:33+00:00</D:lastmodified>" in xml
@@ -79,7 +80,7 @@ def test_webdav_pgn_href_starts_with_numeric_game_id():
     file name from it. How a regression manifests: TypeError from concatenating
     an int to a str, and the PROPFIND listing silently drops every PGN.
     """
-    item = webapp.build_gameitem_from_gamedata(_gamedata(datetime.datetime(2026, 7, 10, 1, 22, 33)))
+    item = webapp.build_gameitem_from_gamedata(_gamedata(naive_utc(2026, 7, 10, 1, 22, 33)))
     assert item["id"] == 42
     xml = webapp.build_pgn_properties_xml(item)
     assert "<D:href>/PGNs/42_local_Casual.pgn</D:href>" in xml
@@ -135,7 +136,7 @@ def test_pgn_headers_have_standard_utc_date_tags(private_db_session):
         white="W",
         black="B",
         result="1-0",
-        created_at=datetime.datetime(2026, 7, 10, 1, 22, 33),
+        created_at=naive_utc(2026, 7, 10, 1, 22, 33),
     )
     private_db_session.add(game)
     private_db_session.commit()

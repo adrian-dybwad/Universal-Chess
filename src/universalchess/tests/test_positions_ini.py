@@ -10,6 +10,7 @@ Tests validate:
 """
 
 import unittest
+from typing import ClassVar
 
 import chess
 
@@ -347,7 +348,7 @@ class TestEndgameSections(unittest.TestCase):
          or immediately end the game when selected from the menu).
     """
 
-    ENDGAME_SECTIONS = {
+    ENDGAME_SECTIONS: ClassVar[dict[str, int]] = {
         "pawn_endgames": 9,
         "rook_endgames": 7,
         "queen_endgames": 6,

@@ -10,6 +10,7 @@ Why these tests exist:
   handler can't race on rollover. These tests guard all three properties.
 """
 
+import contextlib
 import io
 import logging
 
@@ -23,10 +24,10 @@ def _restore_root_logger():
     root = logging.getLogger()
     for handler in list(root.handlers):
         root.removeHandler(handler)
-        try:
+        # A close failure must not mask the assertion result: an I/O error, or a
+        # ValueError from flushing a stream that is already closed.
+        with contextlib.suppress(OSError, ValueError):
             handler.close()
-        except Exception:  # noqa: S110  # nosec B110 - test cleanup; a close failure must not mask the assertion result
-            pass
 
 
 def test_debug_log_appends_across_restarts(tmp_path):
