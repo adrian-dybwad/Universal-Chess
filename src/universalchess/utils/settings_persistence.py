@@ -220,10 +220,13 @@ class MenuContext:
     Storage format in centaur.ini:
         path: "Settings/Players/Player1" (slash-separated menu names)
         indices: "2:0:1" (colon-separated indices at each level)
+        root: "Settings" (key of the main-menu row last chosen)
 
     Attributes:
         path_stack: List of menu names from root to current level
         index_stack: List of selected indices at each corresponding level
+        root_selection: Key of the main-menu row last chosen, or "" for none.
+            A key, not an index, because main-menu rows come and go.
         _nav_depth: Current navigation depth (how deep we've navigated during runtime)
         _log: Optional logger for debug output
         _section: Section name for persistence
@@ -232,6 +235,7 @@ class MenuContext:
 
     path_stack: list[str] = field(default_factory=list)
     index_stack: list[int] = field(default_factory=list)
+    root_selection: str = ""
     _nav_depth: int = field(default=0, repr=False)
     _log: Any | None = field(default=None, repr=False)
     _section: str = field(default="MenuState", repr=False)
@@ -290,17 +294,10 @@ class MenuContext:
             self.index_stack[idx] = index
             self.save()
 
-    def current_index(self) -> int:
-        """Get the selected index at the current navigation depth.
-
-        Returns:
-            Current level's index, or 0 if at invalid depth
-
-        """
-        idx = self._nav_depth - 1 if self._nav_depth > 0 else 0
-        if idx < len(self.index_stack):
-            return self.index_stack[idx]
-        return 0
+    def select_root(self, key: str) -> None:
+        """Record the main-menu row just chosen, so the main menu reopens on it."""
+        self.root_selection = key
+        self.save()
 
     def current_menu(self) -> str | None:
         """Get the name of the current menu.
@@ -365,7 +362,11 @@ class MenuContext:
         indices = self.indices_str() if path else "0"
 
         try:
-            save_settings(self._section, {"path": path, "indices": indices}, broadcast=False)
+            save_settings(
+                self._section,
+                {"path": path, "indices": indices, "root": self.root_selection},
+                broadcast=False,
+            )
         except SettingsWriteError as exc:
             log.warning("[MenuContext] Menu position not saved: %s", exc)
             return
@@ -386,6 +387,7 @@ class MenuContext:
         """
         path = load_str(section, "path", "")
         indices_str = load_str(section, "indices", "0")
+        root_selection = load_str(section, "root", "")
 
         # Parse path
         path_stack = path.split("/") if path else []
@@ -408,6 +410,7 @@ class MenuContext:
         ctx = cls(
             path_stack=path_stack,
             index_stack=index_stack,
+            root_selection=root_selection,
             _log=log,
             _section=section,
         )

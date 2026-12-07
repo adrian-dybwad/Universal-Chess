@@ -3051,6 +3051,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   saves none of the keys, so a path and its indices cannot be saved out of
   step.
 
+- **The main menu always opened on PLAY**: the main menu saved its selected
+  row as an index with an empty menu path, and loading the menu position trims
+  the indices to the path's length, so the row was dropped on every load, and
+  within a run the main menu read an index nothing had stored. Backing out of
+  Settings, Positions or Lichess, or restarting, put the cursor back on PLAY.
+  The main menu now reopens on the row last chosen there, in the same run and
+  after a restart. The row is kept by name, since Lichess and Original Centaur
+  come and go, and a row no longer shown opens the menu on PLAY.
+
 - **A lost settings file or a refused save left no traceback**: a corrupt
   `centaur.ini` replaced from the defaults, defaults that were corrupt or
   unreadable, a config directory that could not be created, and a save the

@@ -4546,6 +4546,27 @@ def _build_main_menu_entries():
     return render_container("main", _build_main_menu_context())
 
 
+def _show_main_menu() -> str:
+    """Show the root Main menu on the row last chosen there, and return the selection.
+
+    The top entry relabels to RESUME when a game is suspended (managers alive)
+    so PLAY resumes it, and Original Centaur is hidden when the Centaur
+    software is absent -- both resolved by the engine from the shared catalog.
+
+    Because Lichess and Original Centaur come and go, the choice is kept by
+    key: a saved index would name whichever row took the old one's place, and
+    a row that is no longer shown opens the menu on the first row. Only a row
+    is remembered; BACK, SHUTDOWN, a lifted piece or a connecting app is not
+    one.
+    """
+    ctx = _get_menu_context()
+    entries = _build_main_menu_entries()
+    result = _show_menu(entries, initial_index=find_entry_index(entries, ctx.root_selection))
+    if any(entry.key == result for entry in entries):
+        ctx.select_root(result)
+    return result
+
+
 def _build_settings_entries():
     """Render the top-level Settings list through the menu engine.
 
@@ -8128,15 +8149,7 @@ def main():
                     # suspended behind the menu stays resumable.
                     _record_session_view(VIEW_MENU)
 
-                    # Show main menu. The top entry relabels to RESUME when a game
-                    # is suspended (managers alive) so PLAY resumes it, and Original
-                    # Centaur is hidden when the Centaur software is absent -- both
-                    # resolved by the engine from the shared catalog.
-                    entries = _build_main_menu_entries()
-
-                    # Get initial index from context if at root, else use 0
-                    main_menu_index = ctx.current_index() if ctx.depth() == 0 else 0
-                    result = _show_menu(entries, initial_index=main_menu_index)
+                    result = _show_main_menu()
 
                     log.info(f"[App] Main menu selection: {result}")
 

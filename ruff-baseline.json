@@ -514,6 +514,7 @@
   "src/universalchess/tests/test_live_status.py": {"FBT003": 12},
   "src/universalchess/tests/test_logging_config.py": {"SLF001": 2},
   "src/universalchess/tests/test_main_menu.py": {"EXE001": 1},
+  "src/universalchess/tests/test_main_menu_position.py": {"SLF001": 1},
   "src/universalchess/tests/test_manager_modal_restore.py": {"FBT002": 3, "SLF001": 10},
   "src/universalchess/tests/test_manager_refresh_coordination.py": {"FBT002": 3, "PLC0415": 1, "PLW0108": 1, "SLF001": 26, "TC003": 1},
   "src/universalchess/tests/test_manager_screen_transition.py": {"FBT002": 3, "PT006": 2, "SLF001": 12},
