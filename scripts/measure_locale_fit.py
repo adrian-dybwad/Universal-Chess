@@ -80,7 +80,7 @@ def _widget(text: str) -> TextWidget:
         0,
         COLUMN_WIDTH,
         BAND_HEIGHT,
-        lambda *args, **kwargs: None,
+        lambda *_args, **_kwargs: None,
         text=text,
         font_size=FONT_SIZE,
         justify=Justify.CENTER,

@@ -145,8 +145,8 @@ def _launch(verb: str, runner: CommandRunner) -> None:
     argv = ["sudo", "-n", HELPER_PATH, verb]
     try:
         result = runner(argv, _LAUNCH_TIMEOUT_SECONDS)
-    except (OSError, subprocess.SubprocessError) as exc:
-        log.exception("uc-os-upgrade %s launch failed: %s", verb, exc)
+    except (OSError, subprocess.SubprocessError):
+        log.exception("uc-os-upgrade %s launch failed", verb)
         raise
     if result.returncode != 0:
         log.error(

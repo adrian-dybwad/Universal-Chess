@@ -73,7 +73,7 @@ class ClockWidget(Widget):
     def _update_loop(self) -> None:
         """Background loop that checks time every 0.1 seconds and triggers updates."""
         while self._running:
-            current_time_str = datetime.now().strftime(self.format)
+            current_time_str = datetime.now().astimezone().strftime(self.format)
             if current_time_str != self._last_rendered_time:
                 self._last_rendered_time = current_time_str
                 try:
@@ -107,7 +107,7 @@ class ClockWidget(Widget):
     def render(self, sprite: Image.Image) -> None:
         """Render current time onto the sprite image."""
         draw = ImageDraw.Draw(sprite)
-        now = datetime.now()
+        now = datetime.now().astimezone()
         time_str = now.strftime(self.format)
 
         # Update last rendered time

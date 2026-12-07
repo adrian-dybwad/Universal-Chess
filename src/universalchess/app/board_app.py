@@ -4355,7 +4355,7 @@ def _build_player_detail_context(player_num: int):
     # the keyboard prefill and the game's PGN name see the real empty value.
     ctx.register_value(
         "player_name",
-        lambda node: settings_dict().get("name") or default_player_name(player_num),
+        lambda _node: settings_dict().get("name") or default_player_name(player_num),
     )
     ctx.register_action("edit_name", lambda: _prompt_player_name(player_num))
     ctx.register_store(
@@ -4486,7 +4486,7 @@ def _build_settings_context():
     ctx = _new_menu_context()
     ctx.register_value(
         "players_summary",
-        lambda node: _get_players_summary(_player1_settings_dict(), _player2_settings_dict()),
+        lambda _node: _get_players_summary(_player1_settings_dict(), _player2_settings_dict()),
     )
     return ctx
 
@@ -4822,11 +4822,13 @@ def _build_game_menu_context():
     ctx.register_provider("coaches", coaches_rows)
     ctx.register_provider("agents_choices", agents_choices)
     ctx.register_provider("time_control_presets", time_control_presets)
-    ctx.register_value("time_control", lambda node: time_control_label(_get_settings().game))
-    ctx.register_value("time_control_preset_label", lambda node: preset_label(_get_settings().game))
+    ctx.register_value("time_control", lambda _node: time_control_label(_get_settings().game))
+    ctx.register_value(
+        "time_control_preset_label", lambda _node: preset_label(_get_settings().game)
+    )
     # Show which coach persona is active: for Auto, the Elo-resolved coach in
     # parentheses; for an explicit pick, that coach's name (falling back to the id).
-    ctx.register_value("coach_selected_label", lambda node: _coach_selected_label())
+    ctx.register_value("coach_selected_label", lambda _node: _coach_selected_label())
     return ctx
 
 
@@ -4970,18 +4972,18 @@ def _build_agents_menu_context():
     # the key itself (the web renders it in a password input).
     ctx.register_value(
         "agent_key_status",
-        lambda node: (
+        lambda _node: (
             t("common.set") if _agent_value(coach_settings.API_KEY_BASE) else t("common.not_set")
         ),
     )
     # Blank model reads as "Default" (the agent default) rather than an empty line.
     ctx.register_value(
         "agent_model_label",
-        lambda node: _agent_value(coach_settings.MODEL_BASE) or t("common.default"),
+        lambda _node: _agent_value(coach_settings.MODEL_BASE) or t("common.default"),
     )
     ctx.register_value(
         "agent_base_url_label",
-        lambda node: _agent_value(coach_settings.BASE_URL_BASE) or t("common.not_set"),
+        lambda _node: _agent_value(coach_settings.BASE_URL_BASE) or t("common.not_set"),
     )
     ctx.register_action("agent_select", agent_select)
     ctx.register_action(
@@ -5176,7 +5178,7 @@ def _build_updates_context():
     ctx.register_store("update", update_get, update_set)
     ctx.register_value(
         "auto_update_state",
-        lambda node: t("common.enabled") if update_get("auto_update") else t("common.disabled"),
+        lambda _node: t("common.enabled") if update_get("auto_update") else t("common.disabled"),
     )
     ctx.register_action("check_updates", do_check)
     ctx.register_action("download_update", do_download)
@@ -5316,7 +5318,7 @@ def _build_system_context():
 
     ctx = _new_menu_context()
     ctx.register_store("system", system_get, system_set)
-    ctx.register_value("updates_status", lambda node: _update_status_state_and_label()[1])
+    ctx.register_value("updates_status", lambda _node: _update_status_state_and_label()[1])
     ctx.register_action("open_updates", lambda: signal_from(_run_update_menu()))
     ctx.register_action("about", _show_system_info)
     ctx.register_action("reset_confirm", _reset_settings_confirmed)
@@ -5454,7 +5456,7 @@ def _build_wifi_context():
     ctx.register_provider("wifi_networks", lambda: wifi_network_rows(scan_cache["networks"]))
     ctx.register_value(
         "wifi_enable_state",
-        lambda node: t("common.enabled") if wifi_get("enabled") else t("common.disabled"),
+        lambda _node: t("common.enabled") if wifi_get("enabled") else t("common.disabled"),
     )
     ctx.register_action("wifi_scan", wifi_scan)
     ctx.register_action("wifi_connect", wifi_connect)
@@ -5814,11 +5816,11 @@ def _build_bluetooth_context():
     ctx.register_provider("bluetooth_keyboards", keyboards_provider)
     ctx.register_value(
         "bluetooth_enable_state",
-        lambda node: t("common.enabled") if bt_get("enabled") else t("common.disabled"),
+        lambda _node: t("common.enabled") if bt_get("enabled") else t("common.disabled"),
     )
     ctx.register_value(
         "bt_device_status",
-        lambda node: (
+        lambda _node: (
             f"{device['name'][:18]}\n"
             + (t("common.connected") if device["connected"] else t("common.not_connected"))
         ),

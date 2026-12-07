@@ -4927,7 +4927,7 @@ def _run_centaur_import(image_path):
         log_import_event(f"Import failed: {e}", level="error")
         _centaur_import_store.finish(success=False, error=str(e))
     except Exception as e:
-        app.logger.exception("Centaur import failed: %s", e)
+        app.logger.exception("Centaur import failed")
         log_import_event(f"Import failed unexpectedly: {type(e).__name__}: {e}", level="error")
         _centaur_import_store.finish(success=False, error="Import failed")
     finally:
@@ -6388,8 +6388,8 @@ def _run_custom_url_install(engine_id: str, display_name: str, url: str):
         )
         _seed_uci_after_install(engine_id)
         _engine_install_store.finish(success=True, error=None)
-    except Exception as e:
-        app.logger.exception("Custom URL engine install failed: %s", e)
+    except Exception:
+        app.logger.exception("Custom URL engine install failed")
         _engine_install_store.finish(success=False, error="Installation failed")
     finally:
         if tmp_path and os.path.exists(tmp_path):
@@ -6489,8 +6489,8 @@ def _run_engine_install(
             "completed" if success else "failed",
             "Installation complete" if success else error,
         )
-    except Exception as e:
-        app.logger.exception("Engine install failed: %s", e)
+    except Exception:
+        app.logger.exception("Engine install failed")
         _engine_install_store.finish(success=False, error="Installation failed")
         _tell_board_install_status(engine_name, "failed", "Installation failed")
     finally:
@@ -6576,8 +6576,8 @@ def _run_engine_repair(engine_name: str):
                     reconcile_error,
                 )
         _engine_install_store.finish(success=success, error=error)
-    except Exception as e:
-        app.logger.exception("Engine repair failed: %s", e)
+    except Exception:
+        app.logger.exception("Engine repair failed")
         _engine_install_store.finish(success=False, error="Repair failed")
 
 
@@ -7152,8 +7152,8 @@ def _on_engine_install_request(parsed: dict) -> None:
     else:
         try:
             result = handler(parsed)
-        except Exception as e:
-            app.logger.exception("Board install request %r failed: %s", action, e)
+        except Exception:
+            app.logger.exception("Board install request %r failed", action)
             result = InstallAction.refused("Internal server error", 500)
 
     from universalchess.services.game_broadcast import send_board_command
