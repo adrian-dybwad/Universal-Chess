@@ -17,7 +17,6 @@ from universalchess.managers.game.coach_settings import (
     writes_for_effective,
 )
 from universalchess.utils.settings_persistence import (
-    clear_section,
     has_setting,
     load_section,
     save_setting,
@@ -779,35 +778,3 @@ class AllSettings:
         self.player1.log_summary("Player1")
         self.player2.log_summary("Player2")
         self.game.log_summary()
-
-    def reset(
-        self,
-        player1_section: str,
-        player2_section: str,
-        game_section: str,
-        player1_defaults: dict[str, Any] | None = None,
-        player2_defaults: dict[str, Any] | None = None,
-        game_defaults: dict[str, Any] | None = None,
-    ) -> None:
-        """Reset all settings to defaults.
-
-        Clears the config file sections and reloads with defaults.
-
-        Args:
-            player1_section: Section name for player 1
-            player2_section: Section name for player 2
-            game_section: Section name for game settings
-            player1_defaults: Optional per-key default overrides for player 1
-            player2_defaults: Optional per-key default overrides for player 2
-            game_defaults: Optional per-key default overrides for game settings
-
-        """
-        clear_section(player1_section)
-        clear_section(player2_section)
-        clear_section(game_section)
-
-        # Reload with defaults
-        log = self.player1._log
-        self.player1 = PlayerSettings.load(player1_section, player1_defaults, log)
-        self.player2 = PlayerSettings.load(player2_section, player2_defaults, log)
-        self.game = GameSettings.load(game_section, game_defaults, log)

@@ -58,8 +58,6 @@ class PlayersState:
         self._black_name: str = ""
         self._white_rating: str = ""
         self._black_rating: str = ""
-        self._white_hand_brain: bool = False
-        self._black_hand_brain: bool = False
 
         # Observer callbacks
         self._on_names_change: list[Callable[[str, str], None]] = []
@@ -87,16 +85,6 @@ class PlayersState:
     def black_rating(self) -> str:
         """Black player's Elo as a string, or empty when unrated / unknown."""
         return self._black_rating
-
-    @property
-    def white_hand_brain(self) -> bool:
-        """Whether white player is in hand-brain mode."""
-        return self._white_hand_brain
-
-    @property
-    def black_hand_brain(self) -> bool:
-        """Whether black player is in hand-brain mode."""
-        return self._black_hand_brain
 
     # -------------------------------------------------------------------------
     # Observer management
@@ -173,19 +161,6 @@ class PlayersState:
             self._black_rating = black_rating
             self._notify_names_change()
 
-    def set_hand_brain(self, white_hand_brain: bool, black_hand_brain: bool) -> None:
-        """Set hand-brain mode for each player.
-
-        Called when PlayerManager is initialized with hand-brain settings.
-
-        Args:
-            white_hand_brain: Whether white player is in hand-brain mode.
-            black_hand_brain: Whether black player is in hand-brain mode.
-
-        """
-        self._white_hand_brain = white_hand_brain
-        self._black_hand_brain = black_hand_brain
-
     def reset(self) -> None:
         """Reset to initial state.
 
@@ -197,8 +172,6 @@ class PlayersState:
             self._white_rating = ""
             self._black_rating = ""
             self._notify_names_change()
-        self._white_hand_brain = False
-        self._black_hand_brain = False
 
 
 # -----------------------------------------------------------------------------

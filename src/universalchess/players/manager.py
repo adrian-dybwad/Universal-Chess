@@ -149,17 +149,12 @@ class PlayerManager:
         """Update the observable PlayersState with current player info.
 
         Called when players are initialized or swapped.
-        Sets player names and hand-brain mode for each player.
+        Sets the player names.
         """
         players_state = get_players_state()
         players_state.set_player_names(
             white_name=self._white_player.name, black_name=self._black_player.name
         )
-
-        # Set hand-brain mode from player configs (only HumanPlayerConfig has this)
-        white_hand_brain = getattr(self._white_player._config, "hand_brain", False)
-        black_hand_brain = getattr(self._black_player._config, "hand_brain", False)
-        players_state.set_hand_brain(white_hand_brain, black_hand_brain)
 
     # =========================================================================
     # Callback Setters
@@ -420,10 +415,6 @@ class PlayerManager:
         self._black_player = black_player
         white_player.color = chess.WHITE
         black_player.color = chess.BLACK
-        players_state = get_players_state()
-        white_hand_brain = getattr(self._white_player._config, "hand_brain", False)
-        black_hand_brain = getattr(self._black_player._config, "hand_brain", False)
-        players_state.set_hand_brain(white_hand_brain, black_hand_brain)
         log.info(
             f"[PlayerManager] Reassigned slots: White={white_player.name}, "
             f"Black={black_player.name}"
