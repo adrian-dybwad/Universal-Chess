@@ -2,19 +2,25 @@
 
 Why these tests exist
 ---------------------
-The release workflow stages ``<arch>/maia/`` with its weight directories before
-it builds lc0, and a failed engine build is skipped so the rest still ship. An
-archive can therefore carry a ``maia/`` with weights and no ``lc0``. The
-installer copied any such directory and reported the install as done, so Maia
-was recorded as installed with no binary to run.
+An archive built before the release workflow stopped shipping Maia's nets
+staged ``<arch>/maia/`` with its weight directories before it built lc0, and a
+failed engine build is skipped so the rest still ship. Such an archive carries
+a ``maia/`` with weights and no ``lc0``. The installer copied any such
+directory and reported the install as done, so Maia was recorded as installed
+with no binary to run.
 
 A prebuilt is also a copy of each engine's licensed work, conveyed to the
 board. The archive carries every engine's license texts and the address of the
 source it was built from under ``<arch>/licenses/<engine>/``; the installer
 places them beside the engine and refuses a prebuilt that arrives without them.
 
+Maia's archive carries lc0 alone: the nets are fetched by the board from where
+their authors publish them, so the project conveys none of them. The installer
+runs the same download the Repair button does once the binary is in place.
+
 The archive is a real tar.gz served through a stand-in for ``requests.get``;
-the source build that the installer falls back to is recorded, not run.
+the source build that the installer falls back to is recorded, not run, and the
+net download is a stand-in for the script's process that writes the nets.
 """
 
 import contextlib
@@ -37,6 +43,8 @@ MAIA_BINARY = em.ENGINES[DIRECTORY_ENGINE].binary_path
 ARCHIVE_NAME = em.PREBUILT_ARCHIVE_NAME_TEMPLATE.format(arch=ARCH)
 ARCHIVE_URL = f"https://example.invalid/{ARCHIVE_NAME}"
 WEIGHTS = "maia_weights/maia-1100.pb.gz"
+MAIA_NETS = em.ENGINES[DIRECTORY_ENGINE].required_net
+NET_FETCH_COMMANDS = em.ENGINES[DIRECTORY_ENGINE].repair_commands
 HTTP_OK = 200
 ELF_BYTES = b"\x7fELF"
 LICENSE_TEXT = b"GNU GENERAL PUBLIC LICENSE\n"
@@ -61,10 +69,11 @@ def _notices(engine: str) -> dict[str, bytes]:
 def _engine_members(engine: str, *, with_binary: bool = True) -> dict[str, bytes]:
     """The members an archive carries for ``engine``'s binary and its own files."""
     if engine == DIRECTORY_ENGINE:
-        members = {f"{ARCH}/{engine}/{WEIGHTS}": b"weights"}
         if with_binary:
-            members[f"{ARCH}/{engine}/{MAIA_BINARY}"] = ELF_BYTES
-        return members
+            return {f"{ARCH}/{engine}/{MAIA_BINARY}": ELF_BYTES}
+        # The shape an archive from before lc0 alone was shipped took when the
+        # lc0 build failed: the weights it staged first, and nothing to run them.
+        return {f"{ARCH}/{engine}/{WEIGHTS}": b"weights"}
     return {f"{ARCH}/{engine}": ELF_BYTES} if with_binary else {}
 
 
@@ -120,7 +129,11 @@ def engines_dir(tmp_path):
 
 @pytest.fixture
 def manager(monkeypatch, tmp_path, engines_dir):
-    """An EngineManager whose source builds are recorded on it instead of run."""
+    """An EngineManager whose source builds and commands are recorded on it instead of run.
+
+    A command stands in for Maia's net download: it exits with
+    ``command_returncode`` and, on success, writes every net the script fetches.
+    """
 
     @contextlib.contextmanager
     def acquired_build_memory(*_args, **_kwargs):
@@ -143,8 +156,22 @@ def manager(monkeypatch, tmp_path, engines_dir):
         built.source_builds.append(engine.name)
         return built.source_build_succeeds
 
+    built.commands = []
+    built.command_returncode = 0
+
+    def recorded_command(cmd, *_args, **_kwargs) -> tuple[int, str]:
+        built.commands.append(cmd)
+        if built.command_returncode != 0:
+            return built.command_returncode, "wget: unable to resolve host address"
+        nets_dir = engines_dir / MAIA_NETS.subdir
+        nets_dir.mkdir(parents=True, exist_ok=True)
+        for net in MAIA_NETS.expected_files:
+            (nets_dir / net).write_bytes(b"net")
+        return 0, ""
+
     monkeypatch.setattr(built, "_get_arch", lambda: ARCH)
     monkeypatch.setattr(built, "_install_from_source", recorded_source_build)
+    monkeypatch.setattr(built, "_run_monitored_command", recorded_command)
     return built
 
 
@@ -160,6 +187,7 @@ def install(monkeypatch, manager, engines_dir):
         return SimpleNamespace(
             installed=installed,
             source_builds=list(manager.source_builds),
+            commands=list(manager.commands),
             installed_dir=engines_dir / engine,
             notices_dir=engines_dir / "licenses" / engine,
             requested=requested,
@@ -168,21 +196,60 @@ def install(monkeypatch, manager, engines_dir):
     return run
 
 
-def test_a_prebuilt_directory_with_its_binary_is_installed_without_a_source_build(install):
-    """The archive's Maia directory is copied whole and lc0 made executable.
+def test_a_prebuilt_maia_is_installed_and_its_nets_fetched_by_the_board(install):
+    """The archive's lc0 is copied and made executable, then the board downloads the nets.
 
-    Why this test exists: it is the control for the test below, showing that a
-    complete directory still installs from the archive. How a regression
-    manifests: a source build is recorded, a file is missing from the install,
-    or lc0 is not executable.
+    Why this test exists: the archive carries no nets, so a prebuilt Maia is
+    playable only once the board has fetched them; it is also the control for
+    the test below, showing that a complete directory installs from the
+    archive. How a regression manifests: no download command runs and Maia is
+    reported installed with no nets, which the card shows as Needs Repair
+    straight after an install; or a source build is recorded, or lc0 is not
+    executable.
     """
     result = install(_complete_archive(DIRECTORY_ENGINE))
     installed_dir = result.installed_dir
 
     assert result.installed is True
     assert result.source_builds == []
-    assert _tree(installed_dir) == [MAIA_BINARY, "maia_weights", WEIGHTS]
+    assert result.commands == NET_FETCH_COMMANDS
+    assert _tree(installed_dir) == sorted(
+        [MAIA_BINARY, "maia_weights", *(f"maia_weights/{net}" for net in MAIA_NETS.expected_files)]
+    )
     assert (installed_dir / MAIA_BINARY).stat().st_mode & stat.S_IXUSR
+
+
+def test_a_prebuilt_maia_whose_nets_do_not_download_is_left_for_repair(install, manager):
+    """A failed net download fails the install and keeps lc0, so Repair can finish it.
+
+    Why this test exists: a download failure is a network problem, and an hour
+    of compiling would not fix it. How a regression manifests: the install
+    reports success with no nets, or a source build is recorded, or lc0 and
+    its notices are removed so the user has to start over.
+    """
+    manager.command_returncode = 1
+
+    result = install(_complete_archive(DIRECTORY_ENGINE))
+
+    assert result.installed is False
+    assert result.source_builds == []
+    assert result.commands == NET_FETCH_COMMANDS
+    assert "unable to resolve host address" in manager.get_install_error()
+    assert manager.needs_repair(DIRECTORY_ENGINE) is True
+    assert _tree(result.installed_dir) == [MAIA_BINARY]
+    assert result.notices_dir.is_dir()
+
+
+def test_a_prebuilt_engine_with_no_nets_runs_no_download(install):
+    """A single-binary prebuilt runs no command after it is copied.
+
+    Regression: the net download is run for every prebuilt, and an engine
+    with no repair commands fails or runs something it does not declare.
+    """
+    result = install(_complete_archive(FILE_ENGINE), engine=FILE_ENGINE)
+
+    assert result.installed is True
+    assert result.commands == []
 
 
 def test_a_prebuilt_directory_without_its_binary_falls_back_to_a_source_build(install):

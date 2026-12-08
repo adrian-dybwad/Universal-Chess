@@ -1299,7 +1299,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   engine, or whose `source.json` names no https source, is not installed
   from, and the engine builds from source: the GPL, MIT and BSD terms the
   engines are under require their notices, and for the GPL engines a way to
-  the source, to go with every copy of the binary.
+  the source, to go with every copy of the binary. Maia's archive carries
+  lc0 alone: once it is in place the board downloads the nets from where
+  their authors publish them, the same download the Repair button runs, so
+  no net is conveyed by the project. A failed download fails the install and
+  leaves lc0 for Repair to finish, without falling back to an hour-long build.
 
 - **Each engine card names its license**: the Engines tab shows the license
   every catalog engine is under (`GPL-3.0`, `MIT`, `BSD-3-Clause`,

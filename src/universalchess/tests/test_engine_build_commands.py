@@ -98,22 +98,22 @@ class TestLc0BuildOptions:
         assert "LC0_VERSION" in lc0_clones[0]
         assert re.findall(r"-D[\w:-]+=", text) == []
 
-    def test_the_release_maia_is_staged_whole_with_the_on_device_nets(self):
-        """The release build fetches Maia's nets as a board does and ships Maia only when complete.
+    def test_the_release_maia_is_lc0_alone_staged_whole(self):
+        """The release build ships Maia's lc0 with no nets, and only once it is built.
 
-        Why this test exists: the release build kept its own copy of the net
-        URLs and fetched the optional Leela net with ``set -e``, so the dead
-        Leela URL failed the whole Maia step even after lc0 built. It also
+        Why this test exists: the archive is conveyed by this project, and the
+        nets are not its to convey (the Leela net's license is unknown); the
+        board fetches them after installing lc0. The release build also once
         created ``maia/`` before building, so a failed step still shipped a
         ``maia/`` the installer took for a whole engine. How the regression
-        manifests: the script names a net URL itself, fetches nets other than
-        through build-maia.sh's weights-only mode, or creates the archive's
-        ``maia/`` directory other than by moving a finished one into place.
+        manifests: the script names a net URL or runs build-maia.sh's net
+        download, or creates the archive's ``maia/`` directory other than by
+        moving a finished one into place.
         """
         text = (REPO_ROOT / "scripts" / "engines" / "ci-build-engines.sh").read_text()
 
         assert re.findall(r"https://[^\s\"]*(?:maia-chess|lczero)", text) == []
-        assert "build-maia.sh --weights-only" in text
+        assert "build-maia.sh" not in text
         assert re.findall(r"mkdir[^\n]*\$\{OUT\}/maia", text) == []
         assert re.findall(r'mv "\$\{stage\}" "\$\{OUT\}/maia"', text) != []
 

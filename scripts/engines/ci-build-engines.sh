@@ -234,12 +234,11 @@ maia_build() {
 
 	# Assembled outside OUT and moved in only once complete: the installer takes
 	# an archive's maia/ as the whole engine, so a partial one must not ship.
+	# lc0 alone: the board fetches the nets from their authors after installing
+	# it (EngineManager.install_engine), so the archive conveys none of them.
 	local stage=/tmp/maia-stage
 	mkdir -p "${stage}"
 	cp build/release/lc0 "${stage}/lc0"
-	# The nets come from the on-device build's own download, so both fetch the
-	# same files from the same URLs, and both treat the Leela net as optional.
-	bash /workspace/src/universalchess/scripts/build-maia.sh --weights-only "${stage}"
 	mv "${stage}" "${OUT}/maia"
 }
 

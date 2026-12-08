@@ -1417,7 +1417,9 @@ ENGINES = {
         ],
         clone_with_submodules=False,  # Build script handles cloning
         estimated_install_minutes=60,
-        has_prebuilt=True,  # Pre-built includes lc0 binary + all Maia weights
+        # The archive carries lc0 alone; install_engine fetches the nets with
+        # repair_commands, so none of them is conveyed by this project.
+        has_prebuilt=True,
         # Maia is unusable without at least one net: lc0 has nothing to load and
         # the ELO picker/profile editor have nothing to offer. Nets install to
         # engines/maia/maia_weights (subdir is relative to the engines root, so it
@@ -2220,12 +2222,15 @@ class EngineManager:
                 and use_prebuilt
                 and self._try_install_prebuilt(engine, update_progress)
             ):
-                # Pre-built binary downloaded and installed successfully
                 log.info(
                     f"[EngineManager] install_engine: Installed pre-built binary for '{engine_name}'"
                 )
-                success = True
                 installed_prebuilt = True
+                # The archive carries no nets (the board fetches them from their
+                # authors), so the binary is playable once they are down. A failed
+                # download leaves lc0 in place for Repair: compiling would not fix
+                # a network problem.
+                success = not engine.repair_commands or self._download_nets(engine, update_progress)
             else:
                 log.info(
                     f"[EngineManager] install_engine: Using source build installation for '{engine_name}'"
@@ -3333,59 +3338,8 @@ class EngineManager:
 
         try:
             update_progress(f"Repairing {engine.display_name}...", InstallStage.DOWNLOADING)
-            # The repair commands are self-contained (they write into the install
-            # dir); the engines dir is a stable, existing cwd for them.
-            self.engines_dir.mkdir(parents=True, exist_ok=True)
-            # Repair commands are downloads, so their progress is real bytes rather
-            # than translation units. They share the stall detection: a transfer that
-            # has stopped moving bytes is what should end it, not a wall-clock budget
-            # (Maia's was 2 hours for what measures ~12MB over Wi-Fi).
-            on_line = self._make_output_progress_updater(
-                engine.display_name,
-                update_progress,
-                download_stage=InstallStage.DOWNLOADING,
-                default_stage=InstallStage.DOWNLOADING,
-            )
-            ceiling_seconds = build_ceiling_seconds(engine)
-            for i, cmd in enumerate(engine.repair_commands):
-                log.info(
-                    f"[EngineManager] repair_engine: Running repair command "
-                    f"{i + 1}/{len(engine.repair_commands)}: {cmd}"
-                )
-                try:
-                    returncode, tail = self._run_monitored_command(
-                        cmd,
-                        self.engines_dir,
-                        on_line,
-                        stall_seconds=BUILD_STALL_SECONDS,
-                        ceiling_seconds=ceiling_seconds,
-                    )
-                except subprocess.TimeoutExpired as timeout:
-                    self._install_error = f"Repair stalled: no progress for {int(timeout.timeout)}s"
-                    log.error(f"[EngineManager] repair_engine: {self._install_error}: {cmd}")  # noqa: TRY400 - a repair that stalled; the message says for how long
-                    return False
-                if returncode != 0:
-                    detail = tail.strip()[-160:] or f"exit code {returncode}"
-                    self._install_error = f"Repair failed: {detail}"
-                    log.error(
-                        f"[EngineManager] repair_engine: command failed ({returncode}): {cmd}"
-                    )
-                    log.error(f"[EngineManager] repair_engine: output tail:\n{tail[-1000:]}")
-                    return False
-
-            # A zero exit is not proof the nets arrived (a transient path, a
-            # partial fetch). Verify on-disk so a still-incomplete install is a
-            # failure, never a false "repaired".
-            if not self.has_required_nets(engine_name):
-                self._install_error = (
-                    f"{engine.display_name} repair completed but its required "
-                    f"files are still missing."
-                )
-                log.error(
-                    f"[EngineManager] repair_engine: nets still missing after repair of '{engine_name}'"
-                )
+            if not self._download_nets(engine, update_progress):
                 return False
-
             update_progress(
                 f"{engine.display_name} repaired successfully", InstallStage.INSTALLING_FILES
             )
@@ -3393,6 +3347,71 @@ class EngineManager:
             return True
         finally:
             self._installing_engine = None
+
+    def _download_nets(
+        self, engine: EngineDefinition, update_progress: Callable[..., None]
+    ) -> bool:
+        """Run the engine's ``repair_commands`` to fetch its nets into the install.
+
+        Shared by :meth:`repair_engine` and the prebuilt install, whose archive
+        carries Maia's lc0 and none of its nets. Sets ``_install_error`` on
+        failure.
+
+        Returns:
+            True only when every command exits 0 AND the required nets are on
+            disk afterward: a zero exit is not proof the nets arrived (a
+            transient path, a partial fetch).
+
+        """
+        # The commands write into the install dir; the engines dir is a stable,
+        # existing cwd for them.
+        self.engines_dir.mkdir(parents=True, exist_ok=True)
+        # The commands are downloads, so their progress is real bytes rather than
+        # translation units. They share the stall detection: a transfer that has
+        # stopped moving bytes is what should end it, not a wall-clock budget
+        # (Maia's was 2 hours for what measures ~12MB over Wi-Fi).
+        on_line = self._make_output_progress_updater(
+            engine.display_name,
+            update_progress,
+            download_stage=InstallStage.DOWNLOADING,
+            default_stage=InstallStage.DOWNLOADING,
+        )
+        ceiling_seconds = build_ceiling_seconds(engine)
+        for i, cmd in enumerate(engine.repair_commands):
+            log.info(
+                f"[EngineManager] _download_nets: Running command "
+                f"{i + 1}/{len(engine.repair_commands)}: {cmd}"
+            )
+            try:
+                returncode, tail = self._run_monitored_command(
+                    cmd,
+                    self.engines_dir,
+                    on_line,
+                    stall_seconds=BUILD_STALL_SECONDS,
+                    ceiling_seconds=ceiling_seconds,
+                )
+            except subprocess.TimeoutExpired as timeout:
+                self._install_error = (
+                    f"Downloading {engine.display_name}'s files stalled: "
+                    f"no progress for {int(timeout.timeout)}s"
+                )
+                log.error(f"[EngineManager] _download_nets: {self._install_error}: {cmd}")  # noqa: TRY400 - a download that stalled; the message says for how long
+                return False
+            if returncode != 0:
+                detail = tail.strip()[-160:] or f"exit code {returncode}"
+                self._install_error = f"Downloading {engine.display_name}'s files failed: {detail}"
+                log.error(f"[EngineManager] _download_nets: command failed ({returncode}): {cmd}")
+                log.error(f"[EngineManager] _download_nets: output tail:\n{tail[-1000:]}")
+                return False
+
+        if not self.has_required_nets(engine.name):
+            self._install_error = (
+                f"{engine.display_name}'s download completed but its required "
+                f"files are still missing."
+            )
+            log.error(f"[EngineManager] _download_nets: nets still missing for '{engine.name}'")
+            return False
+        return True
 
     def _install_from_source(
         self,
