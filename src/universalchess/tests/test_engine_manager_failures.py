@@ -27,6 +27,10 @@ from universalchess.services import event_log
 from universalchess.services.engine_install_record import EngineInstallRecordStore
 from universalchess.services.github_tag_cache import GitHubTagCacheStore
 from universalchess.tests.log_records import records_carrying
+from universalchess.utils.signed_manifest import (
+    CHECKSUMS_ASSET_NAME,
+    CHECKSUMS_SIGNATURE_ASSET_NAME,
+)
 
 BUNDLED_ENGINE = "worstfish"
 PREBUILT_ENGINE = "arasan"
@@ -34,7 +38,6 @@ SUBDIRECTORY_ENGINE = "maia"
 SUBDIRECTORY_BINARY = "lc0"
 NNUE_FILE = "arasan-v25.nnue"
 ARCH = "arm64"
-ARCHIVE_URL = "https://example.invalid/engines-arm64.tar.gz"
 # A CPU the prebuilts run on, whatever host the tests run on.
 CPU = "aarch64"
 HTTP_OK = 200
@@ -157,7 +160,14 @@ def test_a_defect_in_the_prebuilt_install_fails_the_install_without_a_source_bui
     no record carries the exception.
     """
     archive_name = PREBUILT_ARCHIVE_NAME_TEMPLATE.format(arch=ARCH)
-    releases = [{"assets": [{"name": archive_name, "browser_download_url": ARCHIVE_URL}]}]
+    releases = [
+        {
+            "assets": [
+                {"name": name, "browser_download_url": f"https://example.invalid/{name}"}
+                for name in (archive_name, CHECKSUMS_ASSET_NAME, CHECKSUMS_SIGNATURE_ASSET_NAME)
+            ]
+        }
+    ]
     monkeypatch.setattr(
         engine_manager_module.requests,
         "get",

@@ -18,7 +18,6 @@ The update state is stored in /opt/universalchess/update-state.json and includes
 - state_version: schema version of this file (see STATE_VERSION)
 """
 
-import hashlib
 import hmac
 import json
 import os
@@ -39,6 +38,12 @@ except ImportError:
 from universalchess.services.event_log import log_event
 from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
+from universalchess.utils.signed_manifest import (
+    CHECKSUMS_ASSET_NAME,
+    CHECKSUMS_SIGNATURE_ASSET_NAME,
+    parse_sha256sums,
+    sha256_of_file,
+)
 from universalchess.utils.timeutils import utcnow_iso
 
 # Configuration
@@ -57,15 +62,11 @@ STATE_VERSION = 1
 PENDING_DEB_DIR = Path("/opt/universalchess/pending-updates")
 VERSION_FILE = Path("/opt/universalchess/VERSION")
 
-# Release asset holding the SHA-256 digests of the other assets, published by
-# .github/workflows/{release,nightly}.yml. A downloaded .deb is installed as root,
-# so it is verified against this manifest before it is staged; a release without it
-# cannot be verified and is refused.
-CHECKSUMS_ASSET_NAME = "SHA256SUMS.txt"
-# Detached signature over the manifest. The root install helper verifies it with a
-# keyring shipped in the package, so the manifest can be trusted even though it is
-# downloaded into a directory the service user can write.
-CHECKSUMS_SIGNATURE_ASSET_NAME = f"{CHECKSUMS_ASSET_NAME}.asc"
+# A downloaded .deb is installed as root, so it is verified against the release's
+# CHECKSUMS_ASSET_NAME before it is staged; a release without it cannot be
+# verified and is refused. The root install helper verifies the signature over
+# that manifest with the keyring shipped in the package, so the manifest can be
+# trusted even though it is downloaded into a directory the service user can write.
 
 # Name of the transient systemd unit used to run the install. Running dpkg
 # inside a transient unit (its own cgroup, managed by PID 1) is the only way
@@ -207,53 +208,6 @@ def release_from_api_entry(item: dict) -> ReleaseInfo:
         checksums_url=(checksums_asset.get("browser_download_url") if checksums_asset else None),
         signature_url=(signature_asset.get("browser_download_url") if signature_asset else None),
     )
-
-
-def parse_sha256sums(text: str, filename: str) -> str | None:
-    """Return the SHA-256 hex digest listed for ``filename``, or None.
-
-    Parses the format ``sha256sum`` emits: ``<64 hex chars><space><space or '*'
-    for binary mode><name>``. Names are compared by basename so a listing that
-    carries a path prefix (``./name``) still matches.
-
-    Returns None -- never raises -- for empty, malformed, or non-matching input, so
-    a corrupt checksum file becomes a clean verification failure rather than a
-    crash in the update thread.
-    """
-    if not text:
-        return None
-
-    target = os.path.basename(filename)
-    for line in text.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) != 2:
-            continue
-        digest, name = parts
-        digest = digest.lower()
-        if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
-            continue
-        # Binary-mode listings prefix the name with '*'.
-        if os.path.basename(name.lstrip("*").strip()) == target:
-            return digest
-    return None
-
-
-def sha256_of_file(path) -> str | None:
-    """Return the SHA-256 hex digest of a file, or None if it cannot be read.
-
-    Reads in chunks so a large .deb is not loaded into memory on a Pi Zero.
-    """
-    digest = hashlib.sha256()
-    try:
-        with open(path, "rb") as handle:
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-    except OSError as exc:
-        log.error(  # noqa: TRY400 - a file that cannot be read; the message names it and why
-            "[UpdateService] Could not hash %s: %s", path, exc
-        )
-        return None
-    return digest.hexdigest()
 
 
 @dataclass

@@ -132,54 +132,16 @@ jobs:
           python3 tools/sd-card-setup/build_single_file.py \
             -o scripts/releases/enable_usb_gadget.py
 
-      - name: Generate checksums
-        run: |
-          cd scripts/releases
-          sha256sum *.deb enable_usb_gadget.py > SHA256SUMS.txt
-
       # Boards verify this signature against the keyring shipped in the package
       # before installing an update. Nightly is the channel most boards track, so
-      # an unsigned build here would stall updates for them; fail the build rather
-      # than publish something no board will install.
+      # an unsigned build here would stall updates for them; the script fails
+      # the build rather than publish something no board will install.
       - name: Sign checksums
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-          KEYRING: packaging/deb-root/opt/universalchess/keys/release-signing.gpg
         run: |
-          set -euo pipefail
-          if [ -z "${RELEASE_SIGNING_KEY}" ]; then
-            echo "::error::RELEASE_SIGNING_KEY secret is not configured. Boards" \
-                 "verify SHA256SUMS.txt against the keyring in the package and" \
-                 "will refuse an unsigned release. See" \
-                 "packaging/deb-root/opt/universalchess/keys/README.md"
-            exit 1
-          fi
-          # The key carries no passphrase. Encrypting it would mean storing the
-          # passphrase in the same secret store, which protects against nothing
-          # and has already cost two releases.
-          printf '%s' "${RELEASE_SIGNING_KEY}" | gpg --batch --quiet --import
-
-          # Boards accept only the key in the keyring inside the package. Were
-          # the secret ever to hold a different one, signing would succeed, the
-          # release would publish, and every board would refuse it while CI
-          # stayed green. Nothing downstream compares the two, so compare here.
-          expected="$(gpg --batch --with-colons --show-keys "${KEYRING}" \
-                      | awk -F: '/^fpr:/{print $10; exit}')"
-          imported="$(gpg --batch --with-colons --list-secret-keys \
-                      | awk -F: '/^fpr:/{print $10; exit}')"
-          if [ "${imported}" != "${expected}" ]; then
-            echo "::error::RELEASE_SIGNING_KEY is not the key boards trust." \
-                 "Imported ${imported:-<none>}, but ${KEYRING} carries" \
-                 "${expected:-<none>}. Signing with it would publish a release" \
-                 "every board refuses. See that file's README to rotate keys."
-            exit 1
-          fi
-          echo "Signing with ${imported}, which matches the shipped keyring."
-
           cd scripts/releases
-          gpg --batch --yes --armor --detach-sign \
-              --output SHA256SUMS.txt.asc SHA256SUMS.txt
-          gpg --batch --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+          bash "${GITHUB_WORKSPACE}/scripts/sign-release-checksums.sh" *.deb enable_usb_gadget.py
 
       - name: Generate release notes
         env:

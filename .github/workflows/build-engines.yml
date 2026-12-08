@@ -1,11 +1,14 @@
 # Build chess engine binaries for ARM boards, with their licenses and source.
 #
 # Each run publishes a prerelease of its own, engines-<run number>, holding
-#   engines-<arch>.tar.gz (+ .sha256)   the binaries; under <arch>/licenses/
+#   engines-<arch>.tar.gz               the binaries; under <arch>/licenses/
 #                                       <engine>/ each engine's license files
 #                                       and SOURCE.txt naming its source
 #   <engine>-<arch>-source.tar.gz       the corresponding source of each
 #                                       binary, with the scripts that built it
+#   SHA256SUMS.txt (+ .asc)             every asset's digest, signed with the
+#                                       release key; boards install an archive
+#                                       only when it matches
 # so every binary's source is offered from the same place, for as long as the
 # binary is: deleting the release removes both. gh release create fails on an
 # existing tag, so a run never replaces another run's binaries (whose
@@ -92,7 +95,6 @@ jobs:
         run: |
           cd engine-binaries
           tar -czvf engines-${{ matrix.arch }}.tar.gz ${{ matrix.arch }}/
-          sha256sum engines-${{ matrix.arch }}.tar.gz > engines-${{ matrix.arch }}.tar.gz.sha256
 
       # Artifacts of a public repository are downloadable too, so the sources
       # travel with the binaries here as well, and are kept only until the
@@ -104,7 +106,6 @@ jobs:
           retention-days: 3
           path: |
             engine-binaries/engines-${{ matrix.arch }}.tar.gz
-            engine-binaries/engines-${{ matrix.arch }}.tar.gz.sha256
             engine-binaries/sources/
 
   publish:
@@ -114,12 +115,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For the signing script and the keyring it checks the key against.
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false
+
       - name: Download artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with:
           pattern: engines-*
           path: artifacts
           merge-multiple: true
+
+      # Boards run the archive's binaries, so the engine installer extracts an
+      # archive only when this signed manifest lists its digest. The sources
+      # move beside the archives so it lists them by their published names.
+      - name: Sign the checksums of every asset
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          cd artifacts
+          mv sources/*-source.tar.gz .
+          bash "${GITHUB_WORKSPACE}/scripts/sign-release-checksums.sh" engines-*.tar.gz *-source.tar.gz
 
       - name: Create the release with binaries and sources
         env:
@@ -135,10 +153,12 @@ jobs:
           under `<arch>/licenses/<engine>/`, and a board installs them beside
           the engine. The corresponding source of each binary, with the
           scripts that built it, is the `<engine>-<arch>-source.tar.gz` asset
-          on this release.
+          on this release. `SHA256SUMS.txt` lists every asset's SHA-256 and
+          `SHA256SUMS.txt.asc` is its signature by the release key, which
+          boards check before installing an archive.
           EOF
           gh release create "$RELEASE_TAG" \
             --prerelease \
             --title "Engine Binaries ($RELEASE_TAG)" \
             --notes-file notes.md \
-            engines-*.tar.gz engines-*.tar.gz.sha256 sources/*-source.tar.gz
+            engines-*.tar.gz *-source.tar.gz SHA256SUMS.txt SHA256SUMS.txt.asc

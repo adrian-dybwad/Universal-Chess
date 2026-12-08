@@ -23,12 +23,17 @@ import pytest
 from universalchess.managers.engine_manager import (
     EngineDefinition,
     EngineManager,
+    PrebuiltRelease,
     arch_for_host,
     arch_unsupported_reason,
     engine_supports_arch,
-    find_prebuilt_archive_url,
+    find_prebuilt_release,
     get_current_arch,
     prebuilt_runs_on_cpu,
+)
+from universalchess.utils.signed_manifest import (
+    CHECKSUMS_ASSET_NAME,
+    CHECKSUMS_SIGNATURE_ASSET_NAME,
 )
 
 
@@ -490,51 +495,53 @@ def test_install_engine_rejects_unsupported_arch_without_building(monkeypatch, t
 # ---------------------------------------------------------------------------
 
 
-def test_find_prebuilt_archive_url_picks_newest_release_with_asset():
-    """Returns the asset URL from the first (newest) release that carries it.
+def _signed_release(tag: str, archive_name: str = "engines-arm64.tar.gz") -> dict:
+    """A release carrying ``archive_name`` and the signed manifest beside it."""
+    return {
+        "tag_name": tag,
+        "assets": [
+            {"name": archive_name, "browser_download_url": f"{tag}/archive"},
+            {"name": CHECKSUMS_ASSET_NAME, "browser_download_url": f"{tag}/sums"},
+            {"name": CHECKSUMS_SIGNATURE_ASSET_NAME, "browser_download_url": f"{tag}/sums.asc"},
+        ],
+    }
 
-    Why: releases come newest-first; the resolver must prefer the most recent
-    build of the archive. Regression: scanning in the wrong order (or stopping at
-    the first release regardless of assets) returns a stale or missing URL.
+
+def test_find_prebuilt_release_picks_the_newest_signed_release_with_the_archive():
+    """Returns the archive and manifest URLs of the first (newest) signed release carrying it.
+
+    Why: releases come newest-first and the most recent build is wanted, but
+    only from a release whose signed manifest can vouch for it; the
+    manifest must come from that same release. Regression: a stale release
+    is chosen, an unsigned one is chosen and the install then fails instead
+    of using the older signed build, or the URLs mix two releases.
     """
+    unsigned = _signed_release("unsigned")
+    unsigned["assets"] = unsigned["assets"][:1]
     releases = [
-        {
-            "tag_name": "newest",
-            "assets": [
-                {"name": "other.tar.gz", "browser_download_url": "u-other"},
-            ],
-        },
-        {
-            "tag_name": "has-it",
-            "assets": [
-                {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-new"},
-            ],
-        },
-        {
-            "tag_name": "older",
-            "assets": [
-                {"name": "engines-arm64.tar.gz", "browser_download_url": "u-arm64-old"},
-            ],
-        },
+        {"tag_name": "app", "assets": [{"name": "other.deb", "browser_download_url": "u-deb"}]},
+        unsigned,
+        _signed_release("signed-new"),
+        _signed_release("signed-old"),
     ]
-    url = find_prebuilt_archive_url(releases, "engines-arm64.tar.gz")
-    # First release lacks the asset; the next one that has it wins (not the oldest).
-    assert url == "u-arm64-new"
+
+    assert find_prebuilt_release(releases, "engines-arm64.tar.gz") == PrebuiltRelease(
+        archive_url="signed-new/archive",
+        checksums_url="signed-new/sums",
+        signature_url="signed-new/sums.asc",
+    )
 
 
-def test_find_prebuilt_archive_url_returns_none_when_absent():
-    """Returns None when no release carries the requested archive.
+def test_find_prebuilt_release_returns_none_when_no_signed_release_carries_the_archive():
+    """Returns None when the archive is absent or published only unsigned.
 
-    Why: a missing archive must make the caller fall back to a source build, not
-    crash or return a bogus URL. Regression: returning a truthy value here would
-    drive a download of the wrong/nonexistent asset.
+    Why: either case must make the caller fall back to a source build, not
+    crash or download an archive nothing vouches for. Regression: a truthy
+    value drives a download of the wrong asset or of an unsigned one.
     """
-    releases = [
-        {
-            "tag_name": "nightly",
-            "assets": [
-                {"name": "universal-chess.deb", "browser_download_url": "u-deb"},
-            ],
-        },
-    ]
-    assert find_prebuilt_archive_url(releases, "engines-armhf.tar.gz") is None
+    unsigned = _signed_release("unsigned", "engines-armhf.tar.gz")
+    unsigned["assets"] = unsigned["assets"][:1]
+    releases = [_signed_release("arm64-only"), unsigned]
+
+    assert find_prebuilt_release(releases, "engines-armhf.tar.gz") is None
+    assert find_prebuilt_release([], "engines-armhf.tar.gz") is None

@@ -24,6 +24,14 @@ apt does. Trixie's `apt` is built against Sequoia and depends on `sqv`, so the
 package's `sqv` dependency is already satisfied and an update never has to fetch
 a verifier over the network to verify itself.
 
+The engine installer uses the same keyring for prebuilt engines. Each engines
+release publishes `SHA256SUMS.txt` and its signature beside the archives, and
+the installer extracts an archive only after `sqv` verifies that signature
+against this keyring and the manifest lists the archive's digest; otherwise it
+builds the engine from source (`utils/signed_manifest.py`). Every release is
+signed by `scripts/sign-release-checksums.sh`, which the release, nightly and
+engines workflows all call.
+
 ## Required setup
 
 The private key is **not** in this repository and must never be committed.
@@ -74,7 +82,7 @@ The private key is **not** in this repository and must never be committed.
 
 ## The fingerprint check in CI
 
-The signing step compares the fingerprint of the imported key against the one in
+The signing script compares the fingerprint of the imported key against the one in
 this keyring and refuses to sign on a mismatch. Nothing later in the pipeline
 relates the two: signing with the wrong key succeeds, publishes, and leaves every
 board refusing the update while CI reports success. The mismatch would surface

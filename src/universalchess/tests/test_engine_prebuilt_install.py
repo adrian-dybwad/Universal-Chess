@@ -18,12 +18,19 @@ Maia's archive carries lc0 alone: the nets are fetched by the board from where
 their authors publish them, so the project conveys none of them. The installer
 runs the same download the Repair button does once the binary is in place.
 
-The archive is a real tar.gz served through a stand-in for ``requests.get``;
-the source build that the installer falls back to is recorded, not run, and the
-net download is a stand-in for the script's process that writes the nets.
+The archive is run on the board, so it is installed only when it matches its
+release's SHA256SUMS.txt and the signature over that manifest verifies against
+the keyring the package ships, as an app update is.
+
+The archive is a real tar.gz served through a stand-in for ``requests.get``,
+beside a manifest listing its real digest; sqv is a stand-in verifier that
+records what it was given. The source build that the installer falls back to
+is recorded, not run, and the net download is a stand-in for the script's
+process that writes the nets.
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import stat
@@ -35,6 +42,10 @@ import pytest
 from universalchess.managers import engine_manager as em
 from universalchess.managers.engine_manager import EngineManager
 from universalchess.services import engine_bootstrap
+from universalchess.utils.signed_manifest import (
+    CHECKSUMS_ASSET_NAME,
+    CHECKSUMS_SIGNATURE_ASSET_NAME,
+)
 
 ARCH = "arm64"
 DIRECTORY_ENGINE = "maia"
@@ -42,6 +53,14 @@ FILE_ENGINE = "claudia"
 MAIA_BINARY = em.ENGINES[DIRECTORY_ENGINE].binary_path
 ARCHIVE_NAME = em.PREBUILT_ARCHIVE_NAME_TEMPLATE.format(arch=ARCH)
 ARCHIVE_URL = f"https://example.invalid/{ARCHIVE_NAME}"
+MANIFEST_URL = f"https://example.invalid/{CHECKSUMS_ASSET_NAME}"
+SIGNATURE_URL = f"https://example.invalid/{CHECKSUMS_SIGNATURE_ASSET_NAME}"
+SIGNATURE_TEXT = "-----BEGIN PGP SIGNATURE-----\nstand-in\n-----END PGP SIGNATURE-----\n"
+SIGNED_ASSETS = [
+    {"name": ARCHIVE_NAME, "browser_download_url": ARCHIVE_URL},
+    {"name": CHECKSUMS_ASSET_NAME, "browser_download_url": MANIFEST_URL},
+    {"name": CHECKSUMS_SIGNATURE_ASSET_NAME, "browser_download_url": SIGNATURE_URL},
+]
 WEIGHTS = "maia_weights/maia-1100.pb.gz"
 MAIA_NETS = em.ENGINES[DIRECTORY_ENGINE].required_net
 NET_FETCH_COMMANDS = em.ENGINES[DIRECTORY_ENGINE].repair_commands
@@ -92,27 +111,32 @@ def _complete_archive(engine: str) -> bytes:
     return _archive({**_engine_members(engine), **_notices(engine)})
 
 
-def _serve(archive: bytes, requested: list[str]):
-    """Stand in for ``requests.get``: the releases list, then the archive itself.
+def _manifest_for(archive: bytes) -> str:
+    """The SHA256SUMS.txt a release publishes for ``archive``."""
+    return f"{hashlib.sha256(archive).hexdigest()}  {ARCHIVE_NAME}\n"
+
+
+def _serve(archive: bytes, requested: list[str], *, manifest: str, assets: list[dict]):
+    """Stand in for ``requests.get``: the releases list, then each asset it names.
 
     Appends every URL asked for to ``requested``.
     """
-    releases = [
-        {
-            "tag_name": "engines-1",
-            "assets": [{"name": ARCHIVE_NAME, "browser_download_url": ARCHIVE_URL}],
-        }
-    ]
+    releases = [{"tag_name": "engines-1", "assets": assets}]
+    bodies = {
+        ARCHIVE_URL: archive,
+        MANIFEST_URL: manifest.encode(),
+        SIGNATURE_URL: SIGNATURE_TEXT.encode(),
+    }
 
     def get(url, **_kwargs):
         requested.append(url)
         if url == em.GITHUB_RELEASES_URL:
             return SimpleNamespace(status_code=HTTP_OK, json=lambda: releases)
-        assert url == ARCHIVE_URL
+        body = bodies[url]
         return SimpleNamespace(
             status_code=HTTP_OK,
-            headers={"content-length": str(len(archive))},
-            iter_content=lambda **_chunking: [archive],
+            headers={"content-length": str(len(body))},
+            iter_content=lambda **_chunking: [body],
         )
 
     return get
@@ -148,7 +172,18 @@ def manager(monkeypatch, tmp_path, engines_dir):
     records = SimpleNamespace(
         record_install=lambda *_a, **_k: None, record_uninstall=lambda *_a, **_k: None
     )
-    built = EngineManager(engines_dir=str(engines_dir), record_store=records)
+
+    def recorded_signature_check(manifest_path, signature_path) -> bool:
+        built.verified.append((manifest_path.read_text(), signature_path.read_text()))
+        return built.signature_verifies
+
+    built = EngineManager(
+        engines_dir=str(engines_dir),
+        record_store=records,
+        signature_verifier=recorded_signature_check,
+    )
+    built.verified = []
+    built.signature_verifies = True
     built.source_builds = []
     built.source_build_succeeds = False
 
@@ -179,9 +214,19 @@ def manager(monkeypatch, tmp_path, engines_dir):
 def install(monkeypatch, manager, engines_dir):
     """Return a function that installs an engine from ``archive`` and reports what happened."""
 
-    def run(archive: bytes, *, engine: str = DIRECTORY_ENGINE, cpu: str = "aarch64"):
+    def run(
+        archive: bytes,
+        *,
+        engine: str = DIRECTORY_ENGINE,
+        cpu: str = "aarch64",
+        manifest: str | None = None,
+        assets: list[dict] = SIGNED_ASSETS,
+    ):
         requested: list[str] = []
-        monkeypatch.setattr(em.requests, "get", _serve(archive, requested))
+        manifest_text = _manifest_for(archive) if manifest is None else manifest
+        monkeypatch.setattr(
+            em.requests, "get", _serve(archive, requested, manifest=manifest_text, assets=assets)
+        )
         monkeypatch.setattr(em.platform, "machine", lambda: cpu)
         installed = manager.install_engine(engine)
         return SimpleNamespace(
@@ -217,6 +262,63 @@ def test_a_prebuilt_maia_is_installed_and_its_nets_fetched_by_the_board(install)
         [MAIA_BINARY, "maia_weights", *(f"maia_weights/{net}" for net in MAIA_NETS.expected_files)]
     )
     assert (installed_dir / MAIA_BINARY).stat().st_mode & stat.S_IXUSR
+
+
+def test_the_archive_is_checked_against_the_manifest_and_signature_its_release_publishes(
+    install, manager
+):
+    """The verifier is given the manifest and signature downloaded from the archive's release.
+
+    Why this test exists: the signature vouches for the manifest, and only
+    the manifest published beside the archive lists its digest. How a
+    regression manifests: the install succeeds with no verification, or with
+    files other than that release's manifest and signature.
+    """
+    archive = _complete_archive(FILE_ENGINE)
+
+    result = install(archive, engine=FILE_ENGINE)
+
+    assert result.installed is True
+    assert manager.verified == [(_manifest_for(archive), SIGNATURE_TEXT)]
+
+
+UNSIGNED_ASSETS = SIGNED_ASSETS[:1]
+TAMPERED_MANIFEST = f"{'0' * 64}  {ARCHIVE_NAME}\n"
+MANIFEST_WITHOUT_ARCHIVE = f"{'0' * 64}  engines-armhf.tar.gz\n"
+
+
+@pytest.mark.parametrize(
+    ("signature_verifies", "manifest", "assets"),
+    [
+        pytest.param(False, None, SIGNED_ASSETS, id="signature-does-not-verify"),
+        pytest.param(True, TAMPERED_MANIFEST, SIGNED_ASSETS, id="digest-differs"),
+        pytest.param(True, MANIFEST_WITHOUT_ARCHIVE, SIGNED_ASSETS, id="archive-not-listed"),
+        pytest.param(True, None, UNSIGNED_ASSETS, id="release-not-signed"),
+    ],
+)
+def test_an_archive_that_its_signed_manifest_does_not_vouch_for_is_not_installed(
+    install, manager, signature_verifies, manifest, assets
+):
+    """The engine builds from source, and nothing from the archive reaches the engines directory.
+
+    Why this test exists: the archive's binaries run as the board's user, so
+    one replaced on the release, or altered in transit, must not be
+    installed; a release without a signed manifest is not even downloaded
+    from. How a regression manifests: the binary or its notices are
+    installed, no source build is recorded, or an unsigned release's archive
+    is downloaded.
+    """
+    manager.signature_verifies = signature_verifies
+
+    result = install(
+        _complete_archive(FILE_ENGINE), engine=FILE_ENGINE, manifest=manifest, assets=assets
+    )
+
+    assert result.installed is False
+    assert result.source_builds == [FILE_ENGINE]
+    assert not result.installed_dir.exists()
+    assert not result.notices_dir.exists()
+    assert (ARCHIVE_URL in result.requested) is (assets is SIGNED_ASSETS)
 
 
 def test_a_prebuilt_maia_whose_nets_do_not_download_is_left_for_repair(install, manager):

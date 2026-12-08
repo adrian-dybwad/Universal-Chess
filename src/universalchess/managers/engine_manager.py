@@ -103,6 +103,13 @@ from universalchess.services.profile_labels import ProfileLabel
 from universalchess.utils.holders import Lazy
 from universalchess.utils.observers import notify_observers
 from universalchess.utils.safe_path import safe_under_base
+from universalchess.utils.signed_manifest import (
+    CHECKSUMS_ASSET_NAME,
+    CHECKSUMS_SIGNATURE_ASSET_NAME,
+    SignatureVerifier,
+    file_matches_signed_manifest,
+    sqv_verifies,
+)
 
 # Engine installation directory
 ENGINES_DIR = "/opt/universalchess/engines"
@@ -512,23 +519,38 @@ def prebuilt_runs_on_cpu(machine: str) -> bool:
     return machine.lower() in PREBUILT_CPUS
 
 
-def find_prebuilt_archive_url(releases: list, archive_name: str) -> str | None:
-    """Return the download URL for ``archive_name`` from the newest release that has it.
+@dataclass(frozen=True)
+class PrebuiltRelease:
+    """Download URLs of an engine archive and of the signed manifest published beside it."""
+
+    archive_url: str
+    checksums_url: str
+    signature_url: str
+
+
+def find_prebuilt_release(releases: list, archive_name: str) -> PrebuiltRelease | None:
+    """Return the newest release that carries ``archive_name`` with a signed manifest.
 
     Takes the parsed GitHub ``/releases`` list (already newest-first) so the
-    selection logic is pure and unit-testable without network access. Returns the
-    asset's ``browser_download_url`` from the first (newest) release whose assets
-    include an exact name match, or None if no release carries the archive.
+    selection logic is pure and unit-testable without network access. A
+    release carrying the archive without SHA256SUMS.txt and its signature is
+    passed over: nothing could vouch for its binaries, and an older signed
+    release can. The three URLs always come from the same release, since only
+    that release's manifest lists its archive's digest.
 
     Args:
         releases: Parsed JSON list from the GitHub releases endpoint.
         archive_name: Exact asset name to match (e.g. 'engines-arm64.tar.gz').
 
     """
+    wanted = (archive_name, CHECKSUMS_ASSET_NAME, CHECKSUMS_SIGNATURE_ASSET_NAME)
     for release in releases:
-        for asset in release.get("assets", []):
-            if asset.get("name") == archive_name:
-                return asset.get("browser_download_url")
+        urls = {
+            asset.get("name"): asset.get("browser_download_url")
+            for asset in release.get("assets", [])
+        }
+        if all(urls.get(name) for name in wanted):
+            return PrebuiltRelease(*(urls[name] for name in wanted))
     return None
 
 
@@ -1756,6 +1778,7 @@ class EngineManager:
         engines_dir: str = ENGINES_DIR,
         record_store: EngineInstallRecordStore | None = None,
         tag_cache: GitHubTagCacheStore | None = None,
+        signature_verifier: SignatureVerifier = sqv_verifies,
     ):
         """Initialize the engine manager.
 
@@ -1767,12 +1790,16 @@ class EngineManager:
             tag_cache: Cache of GitHub tag lists for the release picker, used as a
                 fallback when a fresh fetch fails. Defaults to the module-level
                 singleton; injectable so tests run against a temp file.
+            signature_verifier: Checks a prebuilt release's manifest signature
+                against the shipped keyring. Defaults to sqv; injectable because
+                sqv and the keyring exist only on a board.
 
         """
         self.engines_dir = Path(engines_dir)
         self.build_tmp = Path(BUILD_TMP)
         self._record_store = record_store if record_store is not None else INSTALL_RECORD_STORE
         self._tag_cache = tag_cache if tag_cache is not None else TAG_CACHE_STORE
+        self._signature_verifier = signature_verifier
         self._install_thread: threading.Thread | None = None
         self._install_progress: str = ""
         self._install_error: str | None = None
@@ -2706,7 +2733,7 @@ class EngineManager:
         # (including the early "binary not found" / network-error returns, which
         # previously leaked the downloaded archive and extract tree under
         # build_tmp).
-        tmp_archive: Path | None = None
+        download_dir: Path | None = None
         extract_dir: Path | None = None
         try:
             # Scan the releases list (newest-first), not /releases/latest: the
@@ -2720,43 +2747,56 @@ class EngineManager:
                 return False
 
             releases = response.json()
-            download_url = find_prebuilt_archive_url(releases, archive_name)
+            release = find_prebuilt_release(releases, archive_name)
 
-            if not download_url:
+            if release is None:
                 log.info(
-                    f"[EngineManager] _try_install_prebuilt: No pre-built archive '{archive_name}' in any release"
+                    "[EngineManager] _try_install_prebuilt: No signed release carries '%s'",
+                    archive_name,
                 )
                 return False
 
-            # Download the archive
             update_progress(f"Downloading {engine.display_name}...", InstallStage.DOWNLOADING, 0.0)
-            log.info(f"[EngineManager] _try_install_prebuilt: Downloading from {download_url}")
+            log.info(
+                f"[EngineManager] _try_install_prebuilt: Downloading from {release.archive_url}"
+            )
 
-            download_response = requests.get(download_url, stream=True, timeout=300)
-            if download_response.status_code != 200:
-                log.warning(
-                    f"[EngineManager] _try_install_prebuilt: Download returned {download_response.status_code}"
+            download_dir = Path(BUILD_TMP) / "prebuilt-download"
+            download_dir.mkdir(parents=True, exist_ok=True)
+            tmp_archive = download_dir / archive_name
+            manifest_path = download_dir / CHECKSUMS_ASSET_NAME
+            signature_path = download_dir / CHECKSUMS_SIGNATURE_ASSET_NAME
+
+            def report_download(downloaded: int, total_size: int) -> None:
+                update_progress(
+                    f"Downloading {engine.display_name}... {(downloaded * 100) // total_size}%",
+                    InstallStage.DOWNLOADING,
+                    downloaded / total_size,
                 )
+
+            if not (
+                self._download_release_file(release.archive_url, tmp_archive, report_download)
+                and self._download_release_file(release.checksums_url, manifest_path)
+                and self._download_release_file(release.signature_url, signature_path)
+            ):
                 return False
 
-            # Save to temp file
-            tmp_archive = Path(BUILD_TMP) / archive_name
-            tmp_archive.parent.mkdir(parents=True, exist_ok=True)
-
-            total_size = int(download_response.headers.get("content-length", 0))
-            downloaded = 0
-
-            with open(tmp_archive, "wb") as f:
-                for chunk in download_response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    if total_size > 0:
-                        pct = (downloaded * 100) // total_size
-                        update_progress(
-                            f"Downloading {engine.display_name}... {pct}%",
-                            InstallStage.DOWNLOADING,
-                            downloaded / total_size,
-                        )
+            # The archive's binaries run as the board's user, so nothing in it is
+            # extracted until the release's signed manifest vouches for it.
+            if not file_matches_signed_manifest(
+                tmp_archive,
+                archive_name,
+                manifest_path,
+                signature_path,
+                signature_verifier=self._signature_verifier,
+            ):
+                log.warning(
+                    "[EngineManager] _try_install_prebuilt: %s does not match its release's "
+                    "signed %s; building from source",
+                    archive_name,
+                    CHECKSUMS_ASSET_NAME,
+                )
+                return False
 
             # Extract the archive
             update_progress(f"Extracting {engine.display_name}...", InstallStage.INSTALLING_FILES)
@@ -2872,14 +2912,38 @@ class EngineManager:
             log.warning(f"[EngineManager] _try_install_prebuilt: Extract/install error: {e}")
             return False
         finally:
-            # Reclaim the downloaded archive and extract tree on every path. The
+            # Reclaim the downloads and extract tree on every path. The
             # binary/extra files have already been copied into the engines dir by
-            # the success path, so these are pure scratch. ignore_errors/
-            # missing_ok keep this from masking the real install outcome.
-            if extract_dir is not None:
-                shutil.rmtree(extract_dir, ignore_errors=True)
-            if tmp_archive is not None:
-                tmp_archive.unlink(missing_ok=True)
+            # the success path, so these are pure scratch. ignore_errors keeps
+            # this from masking the real install outcome.
+            for scratch in (extract_dir, download_dir):
+                if scratch is not None:
+                    shutil.rmtree(scratch, ignore_errors=True)
+
+    @staticmethod
+    def _download_release_file(
+        url: str, dest: Path, on_progress: Callable[[int, int], None] | None = None
+    ) -> bool:
+        """Stream ``url`` into ``dest``; False when the server does not answer 200.
+
+        ``on_progress(downloaded, total)`` is called after each chunk when the
+        server states the size.
+        """
+        response = requests.get(url, stream=True, timeout=300)
+        if response.status_code != 200:
+            log.warning(
+                "[EngineManager] _try_install_prebuilt: %s returned %s", url, response.status_code
+            )
+            return False
+        total_size = int(response.headers.get("content-length", 0))
+        downloaded = 0
+        with open(dest, "wb") as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                f.write(chunk)
+                downloaded += len(chunk)
+                if on_progress is not None and total_size > 0:
+                    on_progress(downloaded, total_size)
+        return True
 
     @staticmethod
     def _kill_process_group(proc: subprocess.Popen) -> None:

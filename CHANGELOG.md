@@ -1306,7 +1306,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Koivisto for armhf without NEON, which failed to compile. An engine missing
   its license, its source, a library a board has, or a UCI answer when run
   under QEMU's model of that CPU (Cortex-A53 for arm64, Cortex-A7 for armhf)
-  is left out and builds on the board. Koivisto, patched for ARMv7, says so in its
+  is left out and builds on the board. The release also carries
+  `SHA256SUMS.txt`, listing every asset's digest, signed with the same key as
+  the app releases, and a board extracts an archive only after `sqv` verifies
+  that signature against the keyring the package ships and the archive's
+  digest matches; a release without it is passed over, and an archive that
+  does not match builds from source, since its binaries run on the board.
+  Koivisto, patched for ARMv7, says so in its
   `SOURCE.txt` and in the files changed. Berserk and Reckless are not
   published: each embeds a network from a repository that states no license.
   The workflow used to run on every published release and upload archives

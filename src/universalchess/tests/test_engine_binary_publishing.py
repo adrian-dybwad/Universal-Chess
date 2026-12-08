@@ -171,6 +171,32 @@ def test_the_release_and_the_artifacts_carry_the_sources_beside_the_binaries():
     assert int(upload["with"]["retention-days"]) <= 3
 
 
+def test_the_release_publishes_a_signed_manifest_of_every_asset():
+    """Every asset is listed in SHA256SUMS.txt, signed, and both are published.
+
+    Why this test exists: boards run the archive's binaries, and install it
+    only when the release's signed manifest vouches for it. The secret is
+    given to the signing step alone, and the source tarballs are moved
+    beside the archives so the manifest lists them by the names they are
+    published under. How a regression manifests: the manifest or its
+    signature is not published, an asset is missing from it, or another
+    step can read the key.
+    """
+    publish = _engine_workflow()["jobs"]["publish"]
+    steps = _steps(publish)
+    secret_steps = [
+        step["name"] for step in steps if "RELEASE_SIGNING_KEY" in str(step.get("env", {}))
+    ]
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout"))
+    run = _run_text(publish)
+
+    assert secret_steps == ["Sign the checksums of every asset"]
+    assert checkout["with"]["persist-credentials"] is False
+    assert "mv sources/*-source.tar.gz ." in run
+    assert 'scripts/sign-release-checksums.sh" engines-*.tar.gz *-source.tar.gz' in run
+    assert "engines-*.tar.gz *-source.tar.gz SHA256SUMS.txt SHA256SUMS.txt.asc" in run
+
+
 def test_each_arch_is_built_for_the_oldest_board_cpu_it_serves():
     """The container's QEMU emulates the board CPU, and the build is given its source address.
 
