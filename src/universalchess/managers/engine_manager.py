@@ -1087,7 +1087,9 @@ ENGINES = {
         extra_files=[],
         dependencies=["build-essential", "git"],
         estimated_install_minutes=15,  # NNUE engine with limited parallelism
-        has_prebuilt=True,
+        # Its build embeds a network from jhonnold/berserk-networks, which
+        # states no license, so the release cannot convey a binary of it.
+        has_prebuilt=False,
         # 64-bit ARM only. Berserk uses `__int128` (unsupported on 32-bit targets)
         # and its NEON path uses AArch64-only intrinsics (vmull_high_s8, vaddvq_*,
         # vpaddq_*), so it cannot build on armv7l/armhf.
@@ -1609,7 +1611,9 @@ ENGINES = {
         # A fat-LTO, single-codegen-unit Rust build plus the rustup toolchain
         # download runs far longer than any C engine here, especially on armhf.
         estimated_install_minutes=60,
-        has_prebuilt=True,
+        # Its build embeds a network from codedeliveryservice/RecklessNetworks,
+        # which states no license, so the release cannot convey a binary of it.
+        has_prebuilt=False,
     ),
     # === BUNDLED (Stockfish-derived novelty engines) ===
     # These are not compiled: each is a Python UCI wrapper (services.

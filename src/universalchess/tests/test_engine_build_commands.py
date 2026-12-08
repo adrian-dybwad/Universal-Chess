@@ -98,24 +98,28 @@ class TestLc0BuildOptions:
         assert "LC0_VERSION" in lc0_clones[0]
         assert re.findall(r"-D[\w:-]+=", text) == []
 
-    def test_the_release_maia_is_lc0_alone_staged_whole(self):
-        """The release build ships Maia's lc0 with no nets, and only once it is built.
+    def test_the_release_maia_is_lc0_alone_in_its_stage(self):
+        """The release build ships Maia's lc0 with no nets, staged for build_engine to check.
 
         Why this test exists: the archive is conveyed by this project, and the
         nets are not its to convey (the Leela net's license is unknown); the
         board fetches them after installing lc0. The release build also once
-        created ``maia/`` before building, so a failed step still shipped a
-        ``maia/`` the installer took for a whole engine. How the regression
-        manifests: the script names a net URL or runs build-maia.sh's net
-        download, or creates the archive's ``maia/`` directory other than by
-        moving a finished one into place.
+        created ``maia/`` in the archive before building, so a failed step
+        still shipped a ``maia/`` the installer took for a whole engine; the
+        recipe now writes only to its stage, which build_engine moves into the
+        archive once it is complete (test_engine_packaging covers that). How
+        the regression manifests: the script names a net URL or runs
+        build-maia.sh's net download, or the Maia recipe writes to the archive
+        tree itself.
         """
         text = (REPO_ROOT / "scripts" / "engines" / "ci-build-engines.sh").read_text()
+        maia_recipe = re.search(r"^maia_build\(\) \{\n(.*?)^\}", text, re.MULTILINE | re.DOTALL)
 
         assert re.findall(r"https://[^\s\"]*(?:maia-chess|lczero)", text) == []
         assert "build-maia.sh" not in text
-        assert re.findall(r"mkdir[^\n]*\$\{OUT\}/maia", text) == []
-        assert re.findall(r'mv "\$\{stage\}" "\$\{OUT\}/maia"', text) != []
+        assert maia_recipe is not None
+        assert 'cp build/release/lc0 "${ENGINE_STAGE}/maia/lc0"' in maia_recipe.group(1)
+        assert "ARCHIVE_DIR" not in maia_recipe.group(1)
 
     @pytest.mark.parametrize("arch", LC0_BOARD_ARCHES)
     def test_the_shared_options_declare_nothing_the_pinned_lc0_lacks(self, arch):

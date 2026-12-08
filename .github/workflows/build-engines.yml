@@ -1,0 +1,138 @@
+# Build chess engine binaries for ARM boards, with their licenses and source.
+#
+# Each run publishes a prerelease of its own, engines-<run number>, holding
+#   engines-<arch>.tar.gz (+ .sha256)   the binaries; under <arch>/licenses/
+#                                       <engine>/ each engine's license files
+#                                       and SOURCE.txt naming its source
+#   <engine>-<arch>-source.tar.gz       the corresponding source of each
+#                                       binary, with the scripts that built it
+# so every binary's source is offered from the same place, for as long as the
+# binary is: deleting the release removes both. gh release create fails on an
+# existing tag, so a run never replaces another run's binaries (whose
+# SOURCE.txt names that run's tag). The installer takes the newest release
+# that carries its arch's archive.
+#
+# Manual only: every run conveys binaries, which should be a decision.
+# scripts/engines/ci-build-engines.sh says what is built and why Berserk and
+# Reckless are not; engine-packaging.sh does the packaging and refuses an
+# engine missing its license, source, board libraries or a UCI answer.
+name: Build Engines
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Workflow-level env cannot read env, so the tag is spelled out in both; a
+# test pins them together.
+env:
+  RELEASE_TAG: engines-${{ github.run_number }}
+  SOURCE_URL_BASE: https://github.com/${{ github.repository }}/releases/download/engines-${{ github.run_number }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # qemu_cpu is the oldest CPU of the boards each archive serves (Pi 3 and
+        # Zero 2 W; Pi 2 v1.1). Makefiles build with -march=native, which under
+        # QEMU's default CPU takes instructions a Pi lacks.
+        include:
+          - arch: arm64
+            qemu_platform: arm64
+            docker_platform: linux/arm64
+            image: arm64v8/debian:trixie
+            qemu_cpu: cortex-a53
+          - arch: armhf
+            qemu_platform: arm
+            docker_platform: linux/arm/v7
+            image: arm32v7/debian:trixie
+            qemu_cpu: cortex-a7
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130  # v3
+        with:
+          platforms: ${{ matrix.qemu_platform }}
+
+      # The container runs the Debian release the board runs (trixie), so a
+      # prebuilt links against the libraries a board has. zlib1g-dev matches the
+      # board's own Maia build, which links the system zlib.
+      - name: Build engines in the ${{ matrix.arch }} container
+        run: |
+          docker run --rm --platform ${{ matrix.docker_platform }} \
+            -e QEMU_CPU=${{ matrix.qemu_cpu }} \
+            -e SOURCE_URL_BASE \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            ${{ matrix.image }} \
+            bash -c '
+              set -e
+              apt-get update
+              apt-get install -y build-essential git clang make meson ninja-build libopenblas-dev zlib1g-dev wget curl ca-certificates bc gawk golang
+              bash /workspace/scripts/engines/ci-build-engines.sh ${{ matrix.arch }}
+            '
+
+      - name: Package ${{ matrix.arch }} binaries
+        run: |
+          cd engine-binaries
+          tar -czvf engines-${{ matrix.arch }}.tar.gz ${{ matrix.arch }}/
+          sha256sum engines-${{ matrix.arch }}.tar.gz > engines-${{ matrix.arch }}.tar.gz.sha256
+
+      # Artifacts of a public repository are downloadable too, so the sources
+      # travel with the binaries here as well, and are kept only until the
+      # publish job has run.
+      - name: Upload ${{ matrix.arch }} artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: engines-${{ matrix.arch }}
+          retention-days: 3
+          path: |
+            engine-binaries/engines-${{ matrix.arch }}.tar.gz
+            engine-binaries/engines-${{ matrix.arch }}.tar.gz.sha256
+            engine-binaries/sources/
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          pattern: engines-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create the release with binaries and sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd artifacts
+          cat > notes.md <<'EOF'
+          Prebuilt chess engines for the Universal Chess installer
+          (`engines-<arch>.tar.gz`). Not a product release.
+
+          Each engine's license files and a SOURCE.txt are inside the archive
+          under `<arch>/licenses/<engine>/`, and a board installs them beside
+          the engine. The corresponding source of each binary, with the
+          scripts that built it, is the `<engine>-<arch>-source.tar.gz` asset
+          on this release.
+          EOF
+          gh release create "$RELEASE_TAG" \
+            --prerelease \
+            --title "Engine Binaries ($RELEASE_TAG)" \
+            --notes-file notes.md \
+            engines-*.tar.gz engines-*.tar.gz.sha256 sources/*-source.tar.gz

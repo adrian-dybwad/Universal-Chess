@@ -157,7 +157,7 @@ the shared `menu.json` catalog changed (the web reads the catalog via
 
 | Directory | Purpose |
 |-----------|---------|
-| `engines/` | Build-time engine scripts (build-lc0.sh prebuilds lc0 into the .deb; ci-build-engines.sh). The runtime Maia source build (build-maia.sh) lives in the packaged tree at `src/universalchess/scripts/` so the installed app can invoke it. |
+| `engines/` | Build-time engine scripts (build-lc0.sh prebuilds lc0 into the .deb; ci-build-engines.sh builds the release prebuilts, which engine-packaging.sh packages with each engine's licenses and source). The runtime Maia source build (build-maia.sh) lives in the packaged tree at `src/universalchess/scripts/` so the installed app can invoke it. |
 | `config/` | Build configuration |
 | `releases/` | Built .deb artifacts (gitignored) |
 

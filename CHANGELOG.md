@@ -1290,6 +1290,30 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ship a complete French set, and the web app treats `fr` as a supported locale
   so the SPA follows the device instead of falling back to English.
 
+- **Prebuilt engines, published with their licenses and source**: a manual
+  run of the Build Engines workflow builds the engines for arm64 and armhf and
+  publishes them to a prerelease of its own, `engines-<run number>`, which a
+  board's installer downloads instead of compiling for up to an hour. Each
+  `engines-<arch>.tar.gz` carries every engine's license files and a
+  `SOURCE.txt` naming the upstream repository and commit, and the same release
+  carries each binary's corresponding source, the tree as compiled with the
+  scripts that built it, as `<engine>-<arch>-source.tar.gz`. Each archive is
+  compiled for the oldest board CPU it serves, ARMv8-A for arm64 and ARMv7-A
+  with NEON for armhf: the build runs under QEMU, whose `/proc/cpuinfo`
+  describes the host, so the `-march=native` that several makefiles and lc0's
+  meson build ask for is replaced with those flags; left alone it built
+  Koivisto for armhf without NEON, which failed to compile. An engine missing
+  its license, its source, a library a board has, or a UCI answer when run
+  under QEMU's model of that CPU (Cortex-A53 for arm64, Cortex-A7 for armhf)
+  is left out and builds on the board. Koivisto, patched for ARMv7, says so in its
+  `SOURCE.txt` and in the files changed. Berserk and Reckless are not
+  published: each embeds a network from a repository that states no license.
+  The workflow used to run on every published release and upload archives
+  with neither licenses nor sources to a fixed `engines-latest` release; none
+  had been published. A failed step in an engine's recipe now fails that
+  engine: the build ran each recipe as `if ( set -e; ... )`, where bash
+  ignores `set -e`, so only a recipe's last command decided.
+
 - **A prebuilt engine is installed with its license notices**: installing an
   engine from a release's `engines-<arch>.tar.gz` also installs the license
   texts and the address of the source that binary was built from, which the
@@ -2048,17 +2072,6 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   every Raspberry Pi model, so no Centaur board is left without a supported
   OS; a Bookworm board is reflashed with Trixie.
 - **Obsolete Tests**: Removed outdated promotion hardware tests
-- **Publishing prebuilt engines from CI**: the Build Engines workflow was set
-  to run on every published release and upload engine archives to an
-  `engines-latest` release, and a manual run would leave the same archives
-  downloadable as workflow artifacts. Conveying those binaries requires each engine's license text and
-  notices and, for the GPL and AGPL engines, the corresponding source of the
-  exact build, and the archives carried none of it. The workflow no longer
-  runs: it is kept at `scripts/engines/build-engines.yml` with the remaining
-  work listed at its top, and a test fails if any CI workflow builds or
-  uploads engine binaries. No archive had been published, so boards build
-  every engine from source as before.
-
 - **Legacy shutdown-time updater**: `scripts/update.sh` shipped to every board and
   was reachable by nothing: it installed `dgtcentaurmods_armhf.deb`, a package
   this project does not build, from an update-on-shutdown flow that Settings ->

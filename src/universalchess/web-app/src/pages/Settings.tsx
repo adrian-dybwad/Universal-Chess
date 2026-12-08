@@ -3252,10 +3252,11 @@ function EngineCard({
           system package and an already-installed engine have nothing to wait for,
           and a bundled engine reports 0 minutes (its install writes a shim).
 
-          The estimate is the source-build time and is quoted unqualified: no
-          release currently ships an engines-<arch>.tar.gz, so the installer's
-          prebuilt probe always falls through to building. Noting a prebuilt here
-          would present the estimate as an avoidable worst case. */}
+          The estimate is the source-build time and is quoted unqualified:
+          whether a prebuilt applies is known only once the install looks at the
+          newest engine release (it may not carry this engine for this arch, and
+          an ARMv6 board never uses one). Noting a prebuilt here would present
+          the estimate as an avoidable worst case on boards that build anyway. */}
       {!isSystem && !engine.installed && engine.estimated_install_minutes > 0 && (
         <p className="engine-install-time">
           {t('settingsPage.enginesUi.estimatedInstall', { minutes: engine.estimated_install_minutes })}

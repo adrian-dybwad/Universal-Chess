@@ -127,18 +127,16 @@ describe('Engine card estimated install time', () => {
   });
 
   it('promises no pre-built binary even for an engine the catalog flags as having one', async () => {
-    // No release currently carries an engines-<arch>.tar.gz asset, so every
-    // install falls through to a source build. The catalog still flags thirteen
-    // engines as prebuilt-capable and the installer still probes for the
-    // archive, which is what makes prebuilds resume with no code change -- but
-    // the card must not promise the user something no release provides.
+    // has_prebuilt says the release build makes one, not that this board will
+    // get it: the newest engine release may not carry the engine for this arch,
+    // and an ARMv6 board always builds. Only the install finds out.
     //
     // Regression: re-adding the note tells the user the 45-60 minute estimate
-    // is a worst case that a download will avoid, and then they wait the full
-    // build anyway with no explanation.
-    mockFetch([makeEngine({ name: 'berserk', display_name: 'Berserk', has_prebuilt: true, estimated_install_minutes: INSTALL_MINUTES })]);
+    // is a worst case that a download will avoid, and on a board that builds
+    // anyway they wait the full build with no explanation.
+    mockFetch([makeEngine({ name: 'koivisto', display_name: 'Koivisto', has_prebuilt: true, estimated_install_minutes: INSTALL_MINUTES })]);
     renderEnginesTab();
-    const card = await findEngineCard('Berserk');
+    const card = await findEngineCard('Koivisto');
 
     const estimate = within(card).getByText(new RegExp(ESTIMATE_TEXT));
     expect(estimate.textContent).not.toContain(PREBUILT_TEXT);
