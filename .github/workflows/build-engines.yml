@@ -12,13 +12,19 @@
 # SOURCE.txt names that run's tag). The installer takes the newest release
 # that carries its arch's archive.
 #
-# Manual only: every run conveys binaries, which should be a decision.
+# Runs on the version tags release.yml publishes from, so every app release
+# gets engines built from the same commit, and by hand. Not on pushes or pull
+# requests: a run takes hours under QEMU and publishes a release. The update
+# check skips these prereleases (no .deb, not nightly).
 # scripts/engines/ci-build-engines.sh says what is built and why Berserk and
 # Reckless are not; engine-packaging.sh does the packaging and refuses an
 # engine missing its license, source, board libraries or a UCI answer.
 name: Build Engines
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions: {}

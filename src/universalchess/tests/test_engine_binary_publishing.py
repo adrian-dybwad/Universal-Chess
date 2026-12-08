@@ -100,18 +100,27 @@ def test_the_parked_copy_is_gone():
     assert not PARKED_WORKFLOW.exists()
 
 
-def test_the_engine_workflow_runs_only_when_someone_asks_for_it():
-    """The only trigger is a manual dispatch.
+def _triggers(workflow: dict) -> dict:
+    # PyYAML reads the bare ``on`` key as the boolean True.
+    return workflow.get("on", workflow.get(True))
 
-    Why this test exists: every run publishes a release of binaries, which a
-    release or a schedule would do without anyone deciding to. PyYAML reads
-    the ``on`` key as True. How the regression manifests: another trigger is
-    listed.
+
+def test_the_engine_workflow_runs_with_each_version_tag_and_by_hand():
+    """Engines are built for every app release, from the tagged commit, and on dispatch.
+
+    Why this test exists: every run takes hours under QEMU and publishes a
+    release of binaries, so it runs once per release (the tags release.yml
+    publishes from) and never per push, pull request or schedule, which
+    would publish one per commit or fail on a fork's pull request without
+    the right to create a release. How the regression manifests: the tag
+    pattern drifts from release.yml's, so a release gets no engines, or a
+    push, pull_request or schedule trigger is added.
     """
-    workflow = _engine_workflow()
-    triggers = workflow.get("on", workflow.get(True))
+    triggers = _triggers(_engine_workflow())
+    release_triggers = _triggers(yaml.safe_load((WORKFLOWS_DIR / "release.yml").read_text()))
 
-    assert list(triggers) == ["workflow_dispatch"]
+    assert triggers == {"push": {"tags": ["v*"]}, "workflow_dispatch": None}
+    assert triggers["push"] == release_triggers["push"]
 
 
 def test_every_run_publishes_to_a_release_of_its_own():

@@ -1290,8 +1290,9 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ship a complete French set, and the web app treats `fr` as a supported locale
   so the SPA follows the device instead of falling back to English.
 
-- **Prebuilt engines, published with their licenses and source**: a manual
-  run of the Build Engines workflow builds the engines for arm64 and armhf and
+- **Prebuilt engines, published with their licenses and source**: every
+  version tag, beside the app release, and any manual run of the Build Engines
+  workflow builds the engines for arm64 and armhf from that commit and
   publishes them to a prerelease of its own, `engines-<run number>`, which a
   board's installer downloads instead of compiling for up to an hour. Each
   `engines-<arch>.tar.gz` carries every engine's license files and a
