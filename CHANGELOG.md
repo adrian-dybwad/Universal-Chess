@@ -1304,6 +1304,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   their authors publish them, the same download the Repair button runs, so
   no net is conveyed by the project. A failed download fails the install and
   leaves lc0 for Repair to finish, without falling back to an hour-long build.
+  An archive that lacks a file an engine declares beside its binary (Arasan's
+  `*.nnue` network, Rodent IV's `personalities` and `books`) is not installed
+  from either; the installer used to log the gap and install the binary,
+  which for Arasan failed at the first search with "failed to open network
+  file".
 
 - **Each engine card names its license**: the Engines tab shows the license
   every catalog engine is under (`GPL-3.0`, `MIT`, `BSD-3-Clause`,

@@ -1001,6 +1001,16 @@ def expand_extra_files(base_dir: Path, patterns: list[str]) -> list[Path]:
     return results
 
 
+def missing_extra_files(base_dir: Path, patterns: list[str]) -> list[str]:
+    """Return the ``extra_files`` entries that resolve to nothing under ``base_dir``.
+
+    A literal entry is missing when ``base_dir/entry`` does not exist, a glob
+    when it matches nothing: Arasan's ``*.nnue`` names the network it cannot
+    run without, so an empty match is as missing as an absent literal.
+    """
+    return [pattern for pattern in patterns if not expand_extra_files(base_dir, [pattern])]
+
+
 class InstallStatus(Enum):
     """Status of an engine in the install queue."""
 
@@ -2802,7 +2812,19 @@ class EngineManager:
                     f"[EngineManager] _try_install_prebuilt: Installed directory '{engine.name}'"
                 )
             elif source_path.exists():
-                # Single binary file
+                missing = missing_extra_files(extract_dir / arch, engine.extra_files)
+                if missing:
+                    # The extras are part of what the engine runs on (Arasan's
+                    # network, Rodent IV's personalities), so a binary without
+                    # them is not an install.
+                    log.warning(
+                        "[EngineManager] _try_install_prebuilt: %s lacks %s for %s; "
+                        "building from source",
+                        archive_name,
+                        ", ".join(missing),
+                        engine.name,
+                    )
+                    return False
                 dest_path = Path(self.engines_dir) / engine.name
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -2815,9 +2837,8 @@ class EngineManager:
                 # Install any extra files shipped alongside the binary in the archive
                 # (e.g. Arasan's NNUE network, Rodent IV's personalities/books). The
                 # source build copies these from the repo; the prebuilt path copies the
-                # equivalents staged at <arch>/<extra> or the engine is installed
-                # incomplete (Arasan would fail at runtime with "failed to open network
-                # file"). The same glob-aware helper is used as the source path so
+                # equivalents staged at <arch>/<extra>, checked present above. The
+                # same glob-aware helper is used as the source path so
                 # version-specific names (e.g. *.nnue) resolve identically.
                 self._copy_extra_files(extract_dir / arch, engine.extra_files)
             else:

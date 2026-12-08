@@ -271,6 +271,60 @@ def test_a_prebuilt_directory_without_its_binary_falls_back_to_a_source_build(in
     assert not result.notices_dir.exists()
 
 
+RODENT = "rodentIV"
+ARASAN = "arasan"
+RODENT_EXTRAS = {
+    f"{ARCH}/personalities/basic.ini": b"[personality]\n",
+    f"{ARCH}/books/rodent.bin": b"book",
+}
+ARASAN_EXTRAS = {f"{ARCH}/arasan-net.nnue": b"nnue"}
+
+
+@pytest.mark.parametrize(
+    ("engine", "extras", "installed_extras"),
+    [
+        pytest.param(RODENT, RODENT_EXTRAS, ["books", "personalities"], id="rodent-complete"),
+        pytest.param(ARASAN, ARASAN_EXTRAS, ["arasan-net.nnue"], id="arasan-complete"),
+        pytest.param(RODENT, {}, None, id="rodent-no-extras"),
+        pytest.param(
+            RODENT,
+            {k: v for k, v in RODENT_EXTRAS.items() if "books" not in k},
+            None,
+            id="rodent-no-books",
+        ),
+        pytest.param(ARASAN, {}, None, id="arasan-no-network"),
+    ],
+)
+def test_a_prebuilt_is_installed_only_with_every_file_its_engine_needs_beside_it(
+    install, engines_dir, engine, extras, installed_extras
+):
+    """A binary whose archive lacks a declared extra file is built from source instead.
+
+    Why this test exists: the extras are part of what the engine needs to run.
+    Arasan without its network fails at the first search with "failed to
+    open network file", and Rodent IV without its personalities and books
+    has no styles. The installer logged a warning and installed the binary
+    anyway. Each extra is a literal name or a glob (Arasan's *.nnue), and a
+    glob with no match is missing too. How a regression manifests: an
+    incomplete case reports installed with no source build, or a complete one
+    falls back to building.
+    """
+    archive = _archive({**_engine_members(engine), **extras, **_notices(engine)})
+
+    result = install(archive, engine=engine)
+
+    if installed_extras is None:
+        assert result.installed is False
+        assert result.source_builds == [engine]
+        assert not result.installed_dir.exists()
+        assert not result.notices_dir.exists()
+    else:
+        assert result.installed is True
+        assert result.source_builds == []
+        for name in installed_extras:
+            assert (engines_dir / name).exists()
+
+
 def test_an_armv6_board_builds_from_source_without_asking_for_a_prebuilt(install):
     """A Pi Zero W never downloads the archive, even when a release carries one.
 
