@@ -1914,6 +1914,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   now Profile, whose shown name is the Elo, style, or both that the
   profile sets. Display tuning calls the recipe Waveform.
 
+- **Koivisto's ARM rewrite is one script, and says which files it changed**:
+  the rewrite of Koivisto's AArch64-only NEON code was two copies of the same
+  `sed` commands, one in the board's build and one in the CI engine build,
+  kept alike by hand. Both now run `scripts/patch-koivisto-neon.sh`, which
+  opens each file it changes with a dated line saying it was modified, as
+  GPLv3 section 5(a) asks of a modified Koivisto that is passed on. When
+  upstream reshapes a line the rewrite matches, the install stops before
+  compiling with a message naming the file, where it used to fail later with
+  an ARMv7 compile error.
+
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
   remainder of a day or more read as ``30:00:00`` and the seconds field

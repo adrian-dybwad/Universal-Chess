@@ -1030,59 +1030,27 @@ ENGINES = {
         repo_url="https://github.com/Luecx/Koivisto.git",
         build_commands=[
             # Koivisto's upstream ARM NEON path does not build as shipped, for both
-            # 64-bit (arm64) and 32-bit (armhf) ARM. The source is patched in place
-            # to a single portable NEON path that serves both; every replacement is
-            # bit-identical (validated: bench 3661572 nodes on x86, arm64 and a real
-            # armv7l board -- the NNUE math is integer, so results are
-            # platform-independent). The four fixes, all in src_files:
+            # 64-bit (arm64) and 32-bit (armhf) ARM. patch-koivisto-neon.sh
+            # rewrites it in place to one portable NEON path that serves both
+            # (every replacement bit-identical: bench 3661572 nodes on x86, arm64
+            # and a real armv7l board), and marks each file it changed. The CI
+            # prebuilt runs the same script, so both compile the same source.
             #
-            #   1. nn/defs.h load/store: `avx_load_reg vldrq_p128` returns poly128_t
-            #      (mismatches the int16x8_t register and its int16* argument) and
-            #      `avx_store_reg exit(-1)` is a placeholder that, used as
-            #      `avx_store_reg(ptr, reg)`, calls a void expression -> vld1q_s16 /
-            #      vst1q_s16 (both available on ARMv7 and AArch64).
-            #   2. nn/defs.h avx_madd_epi16: upstream uses AArch64-only vmull_high_s16
-            #      and vpaddq_s32 -> vmull_s16(vget_high_s16(...)) plus vpadd_s32 /
-            #      vcombine_s32, which exist on ARMv7 too.
-            #   3. nn/eval.cpp horizontal sum: AArch64-only vaddvq_s32 -> vadd_s32 /
-            #      vpadd_s32 / vget_lane_s32.
-            #   4. PGO link: make's default `openbench` goal builds with
-            #      -fprofile-generate, which under -pthread selects atomic
-            #      value-profiler gcov symbols (__gcov_*_profiler_atomic) that
-            #      Raspbian's armv7 libgcov does not provide, so the link fails.
-            #      -fprofile-update=single selects the non-atomic counters and links
-            #      on both arches, so PGO_PRE_FLAGS is overridden (PGO -- the reason
-            #      this engine is worth the effort is its speed -- is kept).
+            # PGO link: make's default `openbench` goal builds with
+            # -fprofile-generate, which under -pthread selects atomic
+            # value-profiler gcov symbols (__gcov_*_profiler_atomic) that
+            # Raspbian's armv7 libgcov does not provide, so the link fails.
+            # -fprofile-update=single selects the non-atomic counters and links on
+            # both arches, so PGO_PRE_FLAGS is overridden (PGO -- the reason this
+            # engine is worth the effort is its speed -- is kept).
             #
-            # The seds key on the unique NEON right-hand-side tokens, so the x86
-            # macros above are untouched and a re-run is a no-op. The net is embedded
-            # via INCBIN at build time (the makefile fetches the networks submodule),
-            # so the binary is self-contained and needs no extra_files.
-            #
-            # NOTE (planned): this in-place patch is the interim approach; the
-            # follow-up is to fork Luecx/Koivisto, land the same portable NEON path
-            # as a clean commit, point repo_url/git_ref at the fork (dropping these
-            # seds), and open an upstream PR. See the plan-fork-32bit task.
+            # The net is embedded via INCBIN at build time (the makefile fetches
+            # the networks submodule), so the binary is self-contained and needs
+            # no extra_files.
             #
             # Parallelism comes from MAKEFLAGS (see _build_env); the temporary
             # build-memory swap covers the NNUE compile's memory use.
-            "cd src_files && sed -i "
-            "-e 's|#define avx_load_reg  *vldrq_p128|"
-            "#define avx_load_reg(a) vld1q_s16((const int16_t*)(a))|' "
-            "-e 's|#define avx_store_reg  *exit(-1)|"
-            "#define avx_store_reg(a, b) vst1q_s16((int16_t*)(a), (b))|' "
-            "-e 's|(vpaddq_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b)), "
-            "vmull_high_s16(a, b)))|"
-            "(vcombine_s32(vpadd_s32(vget_low_s32(vmull_s16(vget_low_s16(a), "
-            "vget_low_s16(b))), vget_high_s32(vmull_s16(vget_low_s16(a), "
-            "vget_low_s16(b)))), vpadd_s32(vget_low_s32(vmull_s16(vget_high_s16(a), "
-            "vget_high_s16(b))), vget_high_s32(vmull_s16(vget_high_s16(a), "
-            "vget_high_s16(b))))))|' "
-            "nn/defs.h && sed -i "
-            "-e 's|return vaddvq_s32(reg);|"
-            "{ const int32x2_t r2 = vadd_s32(vget_low_s32(reg), vget_high_s32(reg)); "
-            "return vget_lane_s32(vpadd_s32(r2, r2), 0); }|' "
-            "nn/eval.cpp && make EXE=koivisto "
+            f"{SCRIPTS_DIR}/patch-koivisto-neon.sh . && cd src_files && make EXE=koivisto "
             "PGO_PRE_FLAGS='-fprofile-generate -fprofile-update=single -lgcov'",
         ],
         binary_path="src_files/koivisto",

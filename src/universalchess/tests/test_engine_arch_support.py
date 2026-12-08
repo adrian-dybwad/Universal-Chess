@@ -197,19 +197,12 @@ def test_koivisto_catalog_entry_supports_both_arm_archs():
 
 
 def test_koivisto_build_patches_all_aarch64_only_neon_before_compiling():
-    """The Koivisto build rewrites every AArch64-only NEON construct before ``make``.
+    """The Koivisto build runs the shared NEON rewrite before ``make``.
 
-    Why: upstream's NEON path does not build on 32-bit ARM (armhf) for three
-    reasons, all patched here so a single portable NEON path serves both arm64 and
-    armv7:
-      - ``avx_load_reg vldrq_p128`` (wrong type) / ``avx_store_reg exit(-1)`` (a
-        stub) -> ``vld1q_s16`` / ``vst1q_s16``.
-      - ``avx_madd_epi16`` uses ``vmull_high_s16`` + ``vpaddq_s32`` (AArch64-only)
-        -> ``vmull_s16(vget_high_s16(...))`` + ``vpadd_s32`` / ``vcombine_s32``.
-      - the horizontal sum uses ``vaddvq_s32`` (AArch64-only) -> ``vadd_s32`` /
-        ``vpadd_s32`` / ``vget_lane_s32`` in nn/eval.cpp.
-    All replacements are bit-identical (validated: bench 3661572 on x86, arm64 and
-    armv7l).
+    Why: upstream's NEON path does not build on 32-bit ARM (armhf), and its
+    load/store macros build on neither ARM. patch-koivisto-neon.sh rewrites them
+    (its own tests pin each replacement), and the CI prebuilt runs the same
+    script, so the board and the prebuilt compile the same source.
 
     A second, independent failure on armv7 is the makefile's PGO step: the default
     ``openbench`` goal builds with ``-fprofile-generate``, which under ``-pthread``
@@ -218,31 +211,23 @@ def test_koivisto_build_patches_all_aarch64_only_neon_before_compiling():
     __gcov_*_profiler_atomic``. ``-fprofile-update=single`` selects the non-atomic
     counters and links on both arches, so the build overrides ``PGO_PRE_FLAGS``.
 
-    How a regression manifests: dropping any patch makes ``make`` compile the
-    unmodified upstream construct and the armv7 (and, for the AArch64-only
-    intrinsics that also mis-store, the arm64) build fails -- with no early signal
-    until a real device/CI build. Asserting each replacement is present and ordered
-    before the compile catches that revert at unit-test time.
+    How a regression manifests: dropping the script, or running it after the
+    compile, makes ``make`` compile the unmodified upstream construct and the
+    armv7 (and arm64) build fails with no early signal until a real device or CI
+    build; the script missing from the scripts directory fails the same way.
     """
-    from universalchess.managers.engine_manager import ENGINES
+    from universalchess.managers.engine_manager import ENGINES, SCRIPTS_DIR
 
+    patch_script = SCRIPTS_DIR / "patch-koivisto-neon.sh"
     build = "\n".join(ENGINES["koivisto"].build_commands)
-    # Load/store macros.
-    assert "nn/defs.h" in build
-    assert "vld1q_s16" in build  # replacement for avx_load_reg vldrq_p128
-    assert "vst1q_s16" in build  # replacement for avx_store_reg exit(-1)
-    # avx_madd_epi16: portable replacement for vmull_high_s16 + vpaddq_s32.
-    assert "vpadd_s32" in build
-    assert "vcombine_s32" in build
-    # Horizontal sum in eval.cpp: portable replacement for vaddvq_s32.
-    assert "nn/eval.cpp" in build
-    assert "vget_lane_s32" in build
+
+    assert patch_script.is_file()
+    assert f"{patch_script} ." in build
+    assert build.index(str(patch_script)) < build.index("make")
     # PGO fix so the armv7 profile-generate link finds non-atomic gcov counters.
     assert "-fprofile-update=single" in build
-    # Every patch must run before the compile; otherwise make hits the broken source.
-    assert build.index("vld1q_s16") < build.index("make")
-    assert build.index("vpadd_s32") < build.index("make")
-    assert build.index("vget_lane_s32") < build.index("make")
+    # The rewrite lives in the script alone, not in a second copy here.
+    assert "sed" not in build
 
 
 # ---------------------------------------------------------------------------

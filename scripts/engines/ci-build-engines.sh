@@ -25,9 +25,9 @@
 #     ARM, so it builds only for arm64.
 #   - Koivisto builds on both arm64 and armhf. Its upstream ARM NEON path is
 #     AArch64-only as shipped (broken load/store placeholders vldrq_p128/exit(-1),
-#     plus AArch64-only vmull_high_s16, vpaddq_s32, vaddvq_s32), so the build
-#     rewrites all of them to a portable NEON path that also compiles on ARMv7
-#     (keyed on the unique NEON tokens; the x86 macros are untouched). A PGO link
+#     plus AArch64-only vmull_high_s16, vpaddq_s32, vaddvq_s32), so the build runs
+#     src/universalchess/scripts/patch-koivisto-neon.sh, which rewrites all of
+#     them to a portable NEON path that also compiles on ARMv7. A PGO link
 #     fix (-fprofile-update=single) is needed because armv7 libgcov lacks the
 #     atomic value-profiler symbols. Patched builds produce a bit-identical bench
 #     (3661572) to x86 on both arches.
@@ -111,16 +111,8 @@ weiss_build() {
 
 koivisto_build() {
 	# Builds for both arm64 and armhf. Upstream's ARM NEON path is AArch64-only as
-	# shipped, so patch every AArch64-only construct to a portable NEON path that
-	# also compiles on ARMv7 (all bit-identical: bench 3661572 on x86, arm64 and a
-	# real armv7l board). Mirrors engine_manager's koivisto build_commands.
-	#   - nn/defs.h load/store: vldrq_p128 (wrong type) / exit(-1) (a stub) ->
-	#     vld1q_s16 / vst1q_s16.
-	#   - nn/defs.h avx_madd_epi16: AArch64-only vmull_high_s16 + vpaddq_s32 ->
-	#     vmull_s16(vget_high_s16(...)) + vpadd_s32 / vcombine_s32.
-	#   - nn/eval.cpp horizontal sum: AArch64-only vaddvq_s32 -> vadd_s32 /
-	#     vpadd_s32 / vget_lane_s32.
-	# The seds key on the unique NEON RHS tokens, leaving the x86 macros untouched.
+	# shipped; patch-koivisto-neon.sh, the board's own source build's rewrite,
+	# turns it into NEON that ARMv7 also compiles and marks the files it changed.
 	# PGO fix: the default `openbench` goal builds with -fprofile-generate, which
 	# under -pthread needs atomic value-profiler gcov symbols that armv7 libgcov
 	# lacks (link fails with __gcov_*_profiler_atomic); -fprofile-update=single uses
@@ -128,15 +120,8 @@ koivisto_build() {
 	# NNUE net is embedded via INCBIN (the makefile fetches the networks submodule),
 	# so the binary is self-contained.
 	git clone --depth 1 https://github.com/Luecx/Koivisto.git /tmp/koivisto
+	bash /workspace/src/universalchess/scripts/patch-koivisto-neon.sh /tmp/koivisto
 	cd /tmp/koivisto/src_files
-	sed -i \
-		-e 's|#define avx_load_reg  *vldrq_p128|#define avx_load_reg(a) vld1q_s16((const int16_t*)(a))|' \
-		-e 's|#define avx_store_reg  *exit(-1)|#define avx_store_reg(a, b) vst1q_s16((int16_t*)(a), (b))|' \
-		-e 's|(vpaddq_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b)), vmull_high_s16(a, b)))|(vcombine_s32(vpadd_s32(vget_low_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b))), vget_high_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b)))), vpadd_s32(vget_low_s32(vmull_s16(vget_high_s16(a), vget_high_s16(b))), vget_high_s32(vmull_s16(vget_high_s16(a), vget_high_s16(b))))))|' \
-		nn/defs.h
-	sed -i \
-		-e 's|return vaddvq_s32(reg);|{ const int32x2_t r2 = vadd_s32(vget_low_s32(reg), vget_high_s32(reg)); return vget_lane_s32(vpadd_s32(r2, r2), 0); }|' \
-		nn/eval.cpp
 	make EXE=koivisto PGO_PRE_FLAGS='-fprofile-generate -fprofile-update=single -lgcov'
 	cp koivisto "${OUT}/"
 }
