@@ -668,6 +668,8 @@
       "badgeNotInstalled": "Nicht installiert",
       "estimatedInstall": "Geschätzte Installationsdauer: ~{{minutes}} Min.",
       "installedRelease": "Installierte Version:",
+      "license": "Lizenz: {{license}}",
+      "buildSource": "Quellcode dieses Builds",
       "install": "Installieren",
       "uninstall": "Deinstallieren",
       "installing": "{{name}} wird installiert...",

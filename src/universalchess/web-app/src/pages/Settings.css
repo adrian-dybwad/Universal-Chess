@@ -246,7 +246,8 @@
   margin-bottom: var(--space-3);
 }
 
-.engine-install-time {
+.engine-install-time,
+.engine-license {
   font-size: var(--text-xs);
   color: var(--color-text-lighter);
   margin-bottom: var(--space-3);

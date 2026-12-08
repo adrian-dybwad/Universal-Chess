@@ -671,6 +671,8 @@
       "badgeNotInstalled": "No instalado",
       "estimatedInstall": "Tiempo estimado de instalación: ~{{minutes}} min",
       "installedRelease": "Versión instalada:",
+      "license": "Licencia: {{license}}",
+      "buildSource": "Código fuente de esta compilación",
       "install": "Instalar",
       "uninstall": "Desinstalar",
       "installing": "Instalando {{name}}...",

@@ -3102,6 +3102,7 @@ function EngineCard({
   // check silently mishandled any other system-packaged engine.
   const isSystem = engine.is_system_package;
   const infoHref = externalLinkHref(engine.info_url);
+  const sourceHref = externalLinkHref(engine.source_url);
   const isActiveInstall = status?.active === true;
   // A paused install with a preserved build tree. Read from the engine's own
   // record rather than the install-status poll: that poll describes one install,
@@ -3230,6 +3231,20 @@ function EngineCard({
           </>
         )}
       </p>
+      {engine.license_id && (
+        <p className="engine-license">
+          {t('settingsPage.enginesUi.license', { license: engine.license_id })}
+          {/* Payload data like info_url, so scheme-checked the same way. */}
+          {sourceHref && (
+            <>
+              {' '}
+              <a href={sourceHref} target="_blank" rel="noopener noreferrer">
+                {t('settingsPage.enginesUi.buildSource')}
+              </a>
+            </>
+          )}
+        </p>
+      )}
       {notice && (
         <EngineFailureNotice engine={engine} failure={notice} onDismiss={onDismissFailure} />
       )}

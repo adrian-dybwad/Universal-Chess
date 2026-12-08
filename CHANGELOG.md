@@ -1301,6 +1301,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   engines are under require their notices, and for the GPL engines a way to
   the source, to go with every copy of the binary.
 
+- **Each engine card names its license**: the Engines tab shows the license
+  every catalog engine is under (`GPL-3.0`, `MIT`, `BSD-3-Clause`,
+  `AGPL-3.0`), and an engine installed from a release archive also links to
+  the published source of that build. `GET /api/engines/all` carries both as
+  `license_id` and `source_url`; an engine built on the board has an empty
+  `source_url` and no link, and an operator-added custom engine has neither.
+
 - **Stoppable, resumable engine installs**: A source build can run for an hour,
   and until now the only way out was to let it finish or reboot the board, which
   threw the work away. An install can now be stopped and picked up later.

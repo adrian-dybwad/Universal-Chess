@@ -28,6 +28,7 @@ import threading
 
 import pytest
 
+from universalchess.managers.engine_manager import ENGINES
 from universalchess.tests.webapp_fixture import configure_for_testing
 
 pytest.importorskip("flask")
@@ -730,8 +731,6 @@ def test_all_engines_list_shape(client, monkeypatch):
     data = json.loads(resp.data)
     assert isinstance(data, list) and data
 
-    from universalchess.managers.engine_manager import ENGINES
-
     # Every catalog engine is present exactly once.
     names = [e["name"] for e in data]
     assert sorted(names) == sorted(ENGINES.keys())
@@ -788,8 +787,6 @@ def test_all_engines_carries_the_tier_the_web_groups_by(client):
     cards fall into whatever group the web treats as its default -- exactly the
     silent misfiling this replaced.
     """
-    from universalchess.managers.engine_manager import ENGINES
-
     data = json.loads(client.get("/api/engines/all").data)
     served = {e["name"]: e.get("tier") for e in data}
     assert served == {name: engine.tier for name, engine in ENGINES.items()}
@@ -844,6 +841,64 @@ def test_all_engines_carries_the_documentation_link_for_each_engine(client, monk
     for name, entry in by_name.items():
         assert "info_url" in entry, name
         assert not entry["info_url"].endswith(".git"), name
+
+
+EXPECTED_LICENSES = {
+    "stockfish": "GPL-3.0",
+    "berserk": "GPL-3.0",
+    "koivisto": "GPL-3.0",
+    "ethereal": "GPL-3.0",
+    "demolito": "GPL-3.0",
+    "weiss": "GPL-3.0",
+    "arasan": "MIT",
+    "rodentIV": "GPL-3.0",
+    "ct800": "GPL-3.0",
+    "maia": "GPL-3.0",
+    "zahak": "MIT",
+    "smallbrain": "GPL-3.0",
+    "claudia": "BSD-3-Clause",
+    "reckless": "AGPL-3.0",
+    "worstfish": "GPL-3.0",
+    "drawfish": "GPL-3.0",
+}
+INSTALLED_SOURCE_URL = (
+    "https://example.invalid/releases/download/engines-1/claudia-arm64-source.tar.gz"
+)
+
+
+def test_all_engines_carries_each_engines_license_and_installed_source(client, monkeypatch):
+    """Each entry names its engine's license, and the source of an installed prebuilt.
+
+    Why: the card shows what license an engine is under and, for a binary
+    installed from a release archive, links to the source it was built from,
+    the address the archive's notices carry. The licenses are the upstream
+    repositories' own (Claudia's from its source headers; the bundled engines
+    are this project's). How a regression manifests: a license is wrong or
+    missing for an engine, or the source address of the installed prebuilt
+    does not reach the payload, so the card links nowhere; an engine with no
+    prebuilt installed carries an empty address.
+    """
+    monkeypatch.setattr(
+        "universalchess.managers.engine_manager.EngineManager.installed_source_url",
+        lambda _self, name: INSTALLED_SOURCE_URL if name == "claudia" else None,
+    )
+
+    by_name = {e["name"]: e for e in json.loads(client.get("/api/engines/all").data)}
+
+    catalog_rows = {name: by_name[name] for name in EXPECTED_LICENSES}
+    assert {name: row["license_id"] for name, row in catalog_rows.items()} == EXPECTED_LICENSES
+    assert {name: row["source_url"] for name, row in catalog_rows.items()} == {
+        name: (INSTALLED_SOURCE_URL if name == "claudia" else "") for name in EXPECTED_LICENSES
+    }
+
+
+def test_every_catalog_engine_declares_a_license():
+    """The catalog and the expected table name the same engines.
+
+    Regression: an engine is added to the catalog with no license, and its
+    card shows none.
+    """
+    assert {name: engine.license_id for name, engine in ENGINES.items()} == EXPECTED_LICENSES
 
 
 def test_all_engines_marks_arch_unsupported(client, monkeypatch):
@@ -966,6 +1021,10 @@ def test_all_engines_discovers_custom_from_store_by_binary_presence(client, monk
     assert by_name["ghost"]["is_custom"] is True
     assert by_name["ghost"]["installed"] is False
     assert by_name["ghost"]["has_profiles"] is False
+    # An operator's own binary has no license or source the project knows of;
+    # the keys stay so the rows keep one shape.
+    for name in ("mycustom", "ghost"):
+        assert (by_name[name]["license_id"], by_name[name]["source_url"]) == ("", "")
 
 
 # ---------------------------------------------------------------------------

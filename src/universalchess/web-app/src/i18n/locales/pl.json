@@ -674,6 +674,8 @@
       "badgeNotInstalled": "Niezainstalowany",
       "estimatedInstall": "Szacowany czas instalacji: ~{{minutes}} min",
       "installedRelease": "Zainstalowane wydanie:",
+      "license": "Licencja: {{license}}",
+      "buildSource": "Kod źródłowy tej kompilacji",
       "install": "Zainstaluj",
       "uninstall": "Odinstaluj",
       "installing": "Instalowanie {{name}}...",

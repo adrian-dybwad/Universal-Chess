@@ -674,6 +674,8 @@
       "badgeNotInstalled": "Не установлен",
       "estimatedInstall": "Оценка времени установки: ~{{minutes}} мин",
       "installedRelease": "Установленный выпуск:",
+      "license": "Лицензия: {{license}}",
+      "buildSource": "Исходный код этой сборки",
       "install": "Установить",
       "uninstall": "Удалить",
       "installing": "Установка {{name}}...",

@@ -208,6 +208,17 @@ export interface EngineDefinition {
    * inside this project, and operator-added custom engines.
    */
   info_url: string;
+  /**
+   * SPDX identifier of the license the engine is under, from the catalog.
+   * Empty for an operator-added custom engine, whose license is not known.
+   */
+  license_id: string;
+  /**
+   * Where the source of the installed prebuilt is published, read from the
+   * notices its archive carried. Empty when the engine was built on the board
+   * or is not installed, since then no binary was conveyed to it.
+   */
+  source_url: string;
   installed: boolean;
   has_prebuilt: boolean;
   /**

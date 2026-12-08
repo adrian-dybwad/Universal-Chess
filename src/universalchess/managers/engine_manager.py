@@ -665,6 +665,10 @@ class EngineDefinition:
     # profiles by the opening book they use. One declaration, read by the label
     # projection and by seeding, so those cannot disagree.
     profile_label: ProfileLabel | None = None
+    # SPDX identifier of the license the engine is under, as its upstream
+    # repository states it (Claudia's in its source headers); the bundled
+    # engines are this project's own, GPL-3.0. Shown on the engine card.
+    license_id: str = ""
 
     @property
     def tier(self) -> str:
@@ -1035,6 +1039,7 @@ ENGINES = {
         summary="~3500 ELO, #1 engine",
         elo=3500,
         description="World's strongest open-source chess engine. Uses NNUE neural network evaluation. The gold standard for computer chess analysis and play. Installed from system package - always available.",
+        license_id="GPL-3.0",
         repo_url=None,
         build_commands=[],
         binary_path="",
@@ -1053,6 +1058,7 @@ ENGINES = {
         summary="~3400 ELO, top-3",
         elo=3400,
         description="Top-3 ranked open-source engine. Uses NNUE neural network for evaluation. Known for very strong tactical play and aggressive style. Excellent alternative to Stockfish.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/jhonnold/berserk.git",
         build_commands=[
             # Berserk's makefile default goal is `openbench`, which forces
@@ -1083,6 +1089,7 @@ ENGINES = {
         summary="~3350 ELO, fast",
         elo=3350,
         description="Top-10 ranked engine with NNUE support. Known for fast search speed and aggressive playing style. Good for blitz and bullet games where speed matters.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/Luecx/Koivisto.git",
         build_commands=[
             # Koivisto's upstream ARM NEON path does not build as shipped, for both
@@ -1138,6 +1145,7 @@ ENGINES = {
         summary="~3300 ELO, clean",
         elo=3300,
         description="Top-15 engine with NNUE. Known for clean, well-documented codebase. Great for those interested in chess programming. Solid positional play.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/AndyGrant/Ethereal.git",
         build_commands=[
             # Ethereal's Makefile declares `CC = clang` and its first (default)
@@ -1171,6 +1179,7 @@ ENGINES = {
         summary="~2900 ELO, simple",
         elo=2900,
         description="Simple, efficient engine with clean C code. Fast to compile and run. Good for lower-powered devices. Solid but straightforward play.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/lucasart/Demolito.git",
         build_commands=[
             # Demolito's makefile declares `CC = clang` (its `default` target runs
@@ -1199,6 +1208,7 @@ ENGINES = {
         summary="~2900 ELO, educational",
         elo=2900,
         description="Clean, educational engine great for learning chess programming. Well-commented source code. Solid playing strength despite simplicity.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/TerjeKir/weiss.git",
         build_commands=[
             # Weiss builds from src directory
@@ -1224,6 +1234,7 @@ ENGINES = {
         summary="~2900 ELO, veteran",
         elo=2900,
         description="Veteran engine in development since 1994. Very stable and reliable. NNUE support added recently. Great for consistent, predictable play.",
+        license_id="MIT",
         repo_url="https://github.com/jdart1/arasan-chess.git",
         # Pin to a tagged release. Arasan's master NEON path has regressed (the
         # nnue/simd.h calcNnzData rewrite fails to compile), so an unpinned clone
@@ -1294,6 +1305,7 @@ ENGINES = {
         summary="~2800 ELO, 50+ styles",
         elo=2800,
         description="Personality engine with 50+ playing styles from beginner to GM level. Can emulate famous players or specific playing styles. Great for practice and entertainment.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/nescitus/rodent-iv.git",
         build_commands=[
             # Makefile is in sources/ directory; override EXENAME to output to repo root.
@@ -1340,6 +1352,7 @@ ENGINES = {
         summary="~2300 ELO, retro",
         elo=2300,
         description="Emulates a dedicated chess computer. Classic playing style reminiscent of 1980s chess computers. Good for casual play with a nostalgic feel.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/bcm314/CT800.git",
         build_commands=[
             # Use the raspi build script, then rename output to fixed name
@@ -1365,6 +1378,7 @@ ENGINES = {
         display_name="Maia",
         summary="Human-like play",
         description="Neural network engine with two weight options: Maia (human-like play at ELO 1100-1900) and Leela (maximum strength). Uses lc0 backend. Build takes 45-60 minutes on Pi.",
+        license_id="GPL-3.0",
         repo_url=None,  # Using custom build script instead of git clone
         build_commands=[
             # Use the standalone build script that handles:
@@ -1442,6 +1456,7 @@ ENGINES = {
         summary="~2700 ELO, Go-based",
         elo=2700,
         description="Written in Go programming language. Clean, modern codebase under active development. Good strength with fast compilation. Interesting alternative architecture.",
+        license_id="MIT",
         repo_url="https://github.com/amanjpro/zahak.git",
         # Zahak is a Go module whose `main` package lives in the zahak/ subdir, so
         # a bare `go build` in the repo root fails with "no Go files in ...". The
@@ -1483,6 +1498,7 @@ ENGINES = {
         summary="~3000 ELO, compact",
         elo=3000,
         description="Compact NNUE engine with small binary size. Efficient code optimized for resource-constrained devices. Surprisingly strong for its size.",
+        license_id="GPL-3.0",
         repo_url="https://github.com/Disservin/Smallbrain.git",
         build_commands=[
             # Parallelism comes from MAKEFLAGS (see _build_env); the temporary
@@ -1503,6 +1519,7 @@ ENGINES = {
         summary="~1900 ELO, classic C",
         elo=1900,
         description="Lightweight UCI engine written from scratch in C (0x88 board, classical hand-tuned evaluation, built-in opening book). A gentle, club-level opponent that compiles in under a minute. BSD-licensed.",
+        license_id="BSD-3-Clause",
         repo_url="https://github.com/antoniogarro/Claudia.git",
         build_commands=[
             # Sources and the Makefile live in the repo root (no src/ subdir); the
@@ -1526,6 +1543,7 @@ ENGINES = {
         summary="~3600 ELO, Rust",
         elo=3600,
         description="Top-tier open-source engine written in Rust with an embedded NNUE evaluation. Consistently ranks among the strongest engines in CCC and TCEC. AGPL-3.0 licensed.",
+        license_id="AGPL-3.0",
         repo_url="https://github.com/codedeliveryservice/Reckless.git",
         # Pin a released tag: master is a moving target (currently 0.10.0-dev) whose
         # build can regress between installs, and AGPL "corresponding source" is
@@ -1592,6 +1610,7 @@ ENGINES = {
         display_name="Worstfish",
         summary="Plays the worst move",
         description="A novelty engine that uses Stockfish to evaluate every legal move and then plays the one rated worst for itself. It tries its hardest to lose - the challenge is to checkmate it before it blunders into a draw. Configurable: Randomness varies how often it strays from the single worst move (0 = always the worst). Requires Stockfish (always installed).",
+        license_id="GPL-3.0",
         repo_url=None,
         build_commands=[],
         # Empty: the executable IS the top-level engines/worstfish launcher shim,
@@ -1611,6 +1630,7 @@ ENGINES = {
         display_name="Drawfish",
         summary="Refuses to win",
         description="A novelty engine inspired by the behaviour of the chess.com 'Zach' bot, but backed by Stockfish so it actively holds equality rather than playing weakly. It never willingly delivers checkmate and steers toward a level position rather than pressing an advantage -- so it is hard to lose to and hard to beat. Configurable: Randomness controls how unpredictably it shuffles among near-equal moves, AvoidCaptures (off by default) makes it shun captures for a more passive, Zach-like shuffle. Requires Stockfish (always installed).",
+        license_id="GPL-3.0",
         repo_url=None,
         build_commands=[],
         binary_path="",

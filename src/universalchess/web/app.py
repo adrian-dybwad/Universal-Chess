@@ -5486,6 +5486,8 @@ def _custom_engine_payload(row):
         "summary": row.summary,
         "description": row.description,
         "info_url": "",
+        "license_id": "",
+        "source_url": "",
         "installed": row.installed,
         # Custom engines declare no companion nets, so they are never a repair
         # candidate; the fields keep the shape identical to catalog rows.
@@ -6031,6 +6033,11 @@ def api_get_all_engines():
                 # which exist only inside this project). Resolved here so the
                 # frontend keeps no table of engine URLs.
                 "info_url": documentation_url(engine_def) or "",
+                "license_id": engine_def.license_id,
+                # Where the source of the installed prebuilt is published, from the
+                # notices the archive carried; empty when the engine was built here
+                # or is not installed from an archive.
+                "source_url": engine_manager.installed_source_url(name) or "",
                 "installed": installed,
                 # A net-backed engine missing its nets is installed but broken:
                 # `needs_repair` drives the UI's Repair affordance and a "needs

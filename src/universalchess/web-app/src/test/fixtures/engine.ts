@@ -22,6 +22,8 @@ export function makeEngine(overrides: Partial<EngineDefinition> = {}): EngineDef
     description: 'desc',
     summary: 'summary',
     info_url: '',
+    license_id: '',
+    source_url: '',
     installed: false,
     has_prebuilt: false,
     estimated_install_minutes: 0,

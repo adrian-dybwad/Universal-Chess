@@ -427,7 +427,7 @@
   "src/universalchess/tests/test_engine_defaults.py": {"FBT003": 1, "PLC0415": 3, "PT006": 1},
   "src/universalchess/tests/test_engine_dependency_install.py": {"EM101": 1, "EM102": 3, "PT018": 1, "SLF001": 15, "TRY003": 4},
   "src/universalchess/tests/test_engine_deps_progress.py": {"SLF001": 11},
-  "src/universalchess/tests/test_engine_endpoints.py": {"A002": 3, "EM101": 1, "FBT002": 1, "FBT003": 1, "PLC0415": 14, "PLR0913": 1, "PLW0108": 3, "PT018": 3, "SLF001": 14, "TRY003": 1},
+  "src/universalchess/tests/test_engine_endpoints.py": {"A002": 3, "EM101": 1, "FBT002": 1, "FBT003": 1, "PLC0415": 12, "PLR0913": 1, "PLW0108": 3, "PT018": 3, "SLF001": 14, "TRY003": 1},
   "src/universalchess/tests/test_engine_failure_record.py": {"PT011": 1, "PT018": 1},
   "src/universalchess/tests/test_engine_install_build_memory.py": {"SLF001": 1},
   "src/universalchess/tests/test_engine_install_record.py": {"PT011": 1},

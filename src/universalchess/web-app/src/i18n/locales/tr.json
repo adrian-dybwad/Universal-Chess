@@ -668,6 +668,8 @@
       "badgeNotInstalled": "Kurulu değil",
       "estimatedInstall": "Tahmini kurulum süresi: ~{{minutes}} dk",
       "installedRelease": "Kurulu sürüm:",
+      "license": "Lisans: {{license}}",
+      "buildSource": "Bu derlemenin kaynak kodu",
       "install": "Kur",
       "uninstall": "Kaldır",
       "installing": "{{name}} kuruluyor...",

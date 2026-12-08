@@ -668,6 +668,8 @@
       "badgeNotInstalled": "Niet geïnstalleerd",
       "estimatedInstall": "Geschatte installatietijd: ~{{minutes}} min",
       "installedRelease": "Geïnstalleerde release:",
+      "license": "Licentie: {{license}}",
+      "buildSource": "Broncode van deze build",
       "install": "Installeren",
       "uninstall": "Verwijderen",
       "installing": "{{name}} installeren...",
