@@ -1290,6 +1290,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ship a complete French set, and the web app treats `fr` as a supported locale
   so the SPA follows the device instead of falling back to English.
 
+- **A prebuilt engine is installed with its license notices**: installing an
+  engine from a release's `engines-<arch>.tar.gz` also installs the license
+  texts and the address of the source that binary was built from, which the
+  archive carries under `<arch>/licenses/<engine>/`, into
+  `engines/licenses/<engine>/`. They are removed when the engine is
+  uninstalled or rebuilt from source. An archive without them for that
+  engine, or whose `source.json` names no https source, is not installed
+  from, and the engine builds from source: the GPL, MIT and BSD terms the
+  engines are under require their notices, and for the GPL engines a way to
+  the source, to go with every copy of the binary.
+
 - **Stoppable, resumable engine installs**: A source build can run for an hour,
   and until now the only way out was to let it finish or reboot the board, which
   threw the work away. An install can now be stopped and picked up later.

@@ -30,6 +30,7 @@ Specialty Engines:
 - zahak: Go-based, fast development
 """
 
+import json
 import os
 import platform
 import re
@@ -317,6 +318,30 @@ GITHUB_REPO = "adrian-dybwad/Universal-Chess"
 # release (nightly prerelease or full) be found.
 GITHUB_RELEASES_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 PREBUILT_ARCHIVE_NAME_TEMPLATE = "engines-{arch}.tar.gz"  # arm64 or armhf
+# Each prebuilt engine's license texts and the address of the source it was
+# built from, under <arch>/ in the archive and under the engines directory on the
+# board. Conveying a binary requires its notices to go with it, and the GPL's
+# section 6(d) directions to its source, so a prebuilt without them is refused.
+ENGINE_NOTICES_DIRNAME = "licenses"
+# The notices file naming that source, as JSON with a "source_url" string.
+PREBUILT_SOURCE_MANIFEST = "source.json"
+
+
+def read_source_url(notices_dir: Path) -> str | None:
+    """Return the https address of the source ``notices_dir``'s engine was built from.
+
+    None when the directory, its manifest, or an https ``source_url`` in it is
+    missing. Only https is accepted: the address is shown as a link, and a
+    manifest naming another scheme is not a source a browser should be sent to.
+    """
+    try:
+        manifest = json.loads((notices_dir / PREBUILT_SOURCE_MANIFEST).read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    source_url = manifest.get("source_url") if isinstance(manifest, dict) else None
+    if isinstance(source_url, str) and source_url.startswith("https://"):
+        return source_url
+    return None
 
 
 # What each dependency phase is doing, for the gap between a phase starting and
@@ -2157,6 +2182,7 @@ class EngineManager:
         # assignment in the try body.
         install_started_at = time.monotonic()
         success = False
+        installed_prebuilt = False
 
         try:
             if engine.is_system_package:
@@ -2179,6 +2205,7 @@ class EngineManager:
                     f"[EngineManager] install_engine: Installed pre-built binary for '{engine_name}'"
                 )
                 success = True
+                installed_prebuilt = True
             else:
                 log.info(
                     f"[EngineManager] install_engine: Using source build installation for '{engine_name}'"
@@ -2223,6 +2250,9 @@ class EngineManager:
             # here as known-working. System packages have no ref concept.
             if success and not engine.is_system_package:
                 self._record_store.record_install(engine_name, resolved_ref)
+            # The notices describe a prebuilt; any other install replaced it.
+            if success and not installed_prebuilt:
+                self._remove_notices(engine_name)
 
             if success:
                 log.info(
@@ -2456,6 +2486,28 @@ class EngineManager:
         )
         return True
 
+    def _notices_dir(self, engine_name: str) -> Path:
+        """Where a prebuilt ``engine_name``'s license notices are kept on the board."""
+        return self.engines_dir / ENGINE_NOTICES_DIRNAME / engine_name
+
+    def installed_source_url(self, engine_name: str) -> str | None:
+        """Return the source address of the installed prebuilt, or None if none is."""
+        return read_source_url(self._notices_dir(engine_name))
+
+    def _remove_notices(self, engine_name: str) -> None:
+        """Remove the notices of a prebuilt that is no longer what is installed.
+
+        A failure is logged and left: the engine itself is installed or removed
+        as asked, and the stale notices only misdescribe it until the next try.
+        """
+        notices = self._notices_dir(engine_name)
+        if not notices.exists():
+            return
+        try:
+            shutil.rmtree(notices)
+        except OSError as e:
+            log.warning("[EngineManager] could not remove %s: %s", notices, e)
+
     def _get_arch(self) -> str:
         """Get the current architecture for pre-built binary selection.
 
@@ -2677,6 +2729,16 @@ class EngineManager:
             with tarfile.open(tmp_archive, "r:gz") as tar:
                 tar.extractall(extract_dir, filter="data")
 
+            archive_notices = extract_dir / arch / ENGINE_NOTICES_DIRNAME / engine.name
+            if read_source_url(archive_notices) is None:
+                log.warning(
+                    "[EngineManager] _try_install_prebuilt: %s carries no license notices "
+                    "and source address for %s; building from source",
+                    archive_name,
+                    engine.name,
+                )
+                return False
+
             # Find and copy the engine binary
             # For most engines: arch/engine_name (single binary)
             # For maia: arch/maia/ (directory with lc0 + maia_weights/)
@@ -2738,6 +2800,11 @@ class EngineManager:
                     f"[EngineManager] _try_install_prebuilt: Binary not found at {source_path}"
                 )
                 return False
+
+            notices_dest = self._notices_dir(engine.name)
+            if notices_dest.exists():
+                shutil.rmtree(notices_dest)
+            shutil.copytree(archive_notices, notices_dest)
 
             log.info(
                 f"[EngineManager] _try_install_prebuilt: Successfully installed pre-built '{engine.name}'"
@@ -3843,6 +3910,8 @@ class EngineManager:
                     log.warning(
                         "[EngineManager] uninstall_engine: Failed to remove %s: %s", extra_path, e
                     )
+
+        self._remove_notices(engine_name)
 
         # Clean build directory
         build_dir = self.build_tmp / engine.name
