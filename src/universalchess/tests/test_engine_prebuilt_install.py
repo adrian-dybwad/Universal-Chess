@@ -47,8 +47,11 @@ def _archive(*, with_binary: bool) -> bytes:
     return buffer.getvalue()
 
 
-def _serve(archive: bytes):
-    """Stand in for ``requests.get``: the releases list, then the archive itself."""
+def _serve(archive: bytes, requested: list[str]):
+    """Stand in for ``requests.get``: the releases list, then the archive itself.
+
+    Appends every URL asked for to ``requested``.
+    """
     releases = [
         {
             "tag_name": "engines-latest",
@@ -57,6 +60,7 @@ def _serve(archive: bytes):
     ]
 
     def get(url, **_kwargs):
+        requested.append(url)
         if url == em.GITHUB_RELEASES_URL:
             return SimpleNamespace(status_code=HTTP_OK, json=lambda: releases)
         assert url == ARCHIVE_URL
@@ -83,7 +87,7 @@ def install(monkeypatch, tmp_path):
     monkeypatch.setattr(em, "host_has_neon", lambda: True)
     monkeypatch.setattr(engine_bootstrap, "initialize_profiles", lambda *_a, **_k: None)
 
-    def run(archive: bytes):
+    def run(archive: bytes, *, cpu: str = "aarch64"):
         records = SimpleNamespace(record_install=lambda *_a, **_k: None)
         manager = EngineManager(engines_dir=str(engines_dir), record_store=records)
         source_builds = []
@@ -92,11 +96,18 @@ def install(monkeypatch, tmp_path):
             source_builds.append(engine.name)
             return False
 
-        monkeypatch.setattr(em.requests, "get", _serve(archive))
+        requested: list[str] = []
+        monkeypatch.setattr(em.requests, "get", _serve(archive, requested))
+        monkeypatch.setattr(em.platform, "machine", lambda: cpu)
         monkeypatch.setattr(manager, "_get_arch", lambda: ARCH)
         monkeypatch.setattr(manager, "_install_from_source", refused_source_build)
         installed = manager.install_engine(ENGINE)
-        return installed, source_builds, engines_dir / ENGINE
+        return SimpleNamespace(
+            installed=installed,
+            source_builds=source_builds,
+            installed_dir=engines_dir / ENGINE,
+            requested=requested,
+        )
 
     return run
 
@@ -109,10 +120,11 @@ def test_a_prebuilt_directory_with_its_binary_is_installed_without_a_source_buil
     manifests: a source build is recorded, a file is missing from the install,
     or lc0 is not executable.
     """
-    installed, source_builds, installed_dir = install(_archive(with_binary=True))
+    result = install(_archive(with_binary=True))
+    installed_dir = result.installed_dir
 
-    assert installed is True
-    assert source_builds == []
+    assert result.installed is True
+    assert result.source_builds == []
     assert sorted(p.relative_to(installed_dir).as_posix() for p in installed_dir.rglob("*")) == [
         BINARY,
         "maia_weights",
@@ -128,8 +140,23 @@ def test_a_prebuilt_directory_without_its_binary_falls_back_to_a_source_build(in
     the engines directory and the install reports success with no source
     build, leaving Maia recorded as installed with nothing to run.
     """
-    installed, source_builds, installed_dir = install(_archive(with_binary=False))
+    result = install(_archive(with_binary=False))
 
-    assert installed is False
-    assert source_builds == [ENGINE]
-    assert not installed_dir.exists()
+    assert result.installed is False
+    assert result.source_builds == [ENGINE]
+    assert not result.installed_dir.exists()
+
+
+def test_an_armv6_board_builds_from_source_without_asking_for_a_prebuilt(install):
+    """A Pi Zero W never downloads the archive, even when a release carries one.
+
+    Why this test exists: the armhf archive is built for ARMv7, which an ARMv6
+    CPU cannot run, and both report the armhf token. How a regression
+    manifests: the releases list or the archive is requested, and Maia is
+    installed from a binary that dies with SIGILL on its first search.
+    """
+    result = install(_archive(with_binary=True), cpu="armv6l")
+
+    assert result.requested == []
+    assert result.source_builds == [ENGINE]
+    assert not result.installed_dir.exists()

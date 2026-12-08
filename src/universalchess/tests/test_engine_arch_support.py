@@ -23,10 +23,12 @@ import pytest
 from universalchess.managers.engine_manager import (
     EngineDefinition,
     EngineManager,
+    arch_for_host,
     arch_unsupported_reason,
     engine_supports_arch,
     find_prebuilt_archive_url,
     get_current_arch,
+    prebuilt_runs_on_cpu,
 )
 
 
@@ -380,28 +382,69 @@ def test_install_refuses_a_neon_engine_on_a_neon_less_board_without_building(mon
 
 
 @pytest.mark.parametrize(
-    "machine,expected",
+    ("machine", "userland_bits", "expected"),
     [
-        ("aarch64", "arm64"),
-        ("arm64", "arm64"),
-        ("armv7l", "armhf"),
-        ("armv6l", "armhf"),
-        ("arm", "armhf"),
+        ("aarch64", 64, "arm64"),
+        ("arm64", 64, "arm64"),
+        ("armv7l", 32, "armhf"),
+        ("armv6l", 32, "armhf"),
+        ("arm", 32, "armhf"),
+        # A 64-bit kernel under 32-bit Raspberry Pi OS, the default on a Pi 4
+        # running the 32-bit image: uname says aarch64, every library is armhf.
+        ("aarch64", 32, "armhf"),
     ],
 )
-def test_get_current_arch_maps_machine(monkeypatch, machine, expected):
-    """platform.machine values map to the 'arm64'/'armhf' tokens the catalog uses.
+def test_arch_for_host_names_the_userland_the_binaries_run_in(machine, userland_bits, expected):
+    """The kernel's machine name and the userland's width map to 'arm64'/'armhf'.
 
     Why: prebuilt selection, the install gate, and the catalog API all key off
     this single mapping; a wrong token (e.g. armv7l -> arm64) would let an
-    unbuildable engine through. Regression: a missing branch falls to the width
-    heuristic and would misclassify these explicit values.
+    unbuildable engine through. The token names the binaries a board can run,
+    which is the userland's: a 32-bit OS on a 64-bit kernel reports aarch64 and
+    cannot run an arm64 binary. Regression: that case maps to arm64, so the
+    board downloads arm64 prebuilts it cannot execute and offers 64-bit-only
+    engines that fail to build.
+    """
+    assert arch_for_host(machine, userland_bits) == expected
+
+
+def test_get_current_arch_reads_the_running_interpreter(monkeypatch):
+    """get_current_arch passes the machine name and this Python's pointer width.
+
+    Regression: the width is ignored, and a 32-bit interpreter on an aarch64
+    kernel is reported as arm64.
     """
     monkeypatch.setattr(
-        "universalchess.managers.engine_manager.platform.machine",
-        lambda: machine,
+        "universalchess.managers.engine_manager.platform.machine", lambda: "aarch64"
     )
-    assert get_current_arch() == expected
+    monkeypatch.setattr("universalchess.managers.engine_manager.struct.calcsize", lambda _fmt: 4)
+    assert get_current_arch() == "armhf"
+
+
+@pytest.mark.parametrize(
+    ("machine", "expected"),
+    [
+        ("aarch64", True),
+        ("arm64", True),
+        ("armv7l", True),
+        ("armv8l", True),
+        # The Pi Zero W and Pi 1: ARMv6, which the ARMv7 armhf prebuilts do not run on.
+        ("armv6l", False),
+        ("arm", False),
+        ("x86_64", False),
+        ("", False),
+    ],
+)
+def test_prebuilts_are_used_only_on_cpus_they_were_built_for(machine, expected):
+    """Only ARMv7 and ARMv8 CPUs take a prebuilt; anything else builds from source.
+
+    Why: the armhf prebuilts are built for a Cortex-A7 (ARMv7 with NEON), the
+    arm64 ones for a Cortex-A53. An ARMv6 CPU would get SIGILL on the first
+    ARMv7 instruction, and a development host is not ARM at all, yet both map
+    to an archive name. Regression: an armv6l board installs a prebuilt that
+    cannot start, and the engine is recorded as installed.
+    """
+    assert prebuilt_runs_on_cpu(machine) is expected
 
 
 # ---------------------------------------------------------------------------

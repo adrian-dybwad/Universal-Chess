@@ -3550,6 +3550,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     shows "Discovery failed." Both pages also showed an empty network for any
     error reply from the board, and now show "Discovery failed."
 
+- **A 32-bit OS on a 64-bit kernel was treated as a 64-bit board**: the
+  architecture the engine list, the installer and custom-engine uploads check
+  against was read from the kernel's machine name alone. Raspberry Pi OS
+  32-bit boots a 64-bit kernel by default on a Pi 4, which reports `aarch64`
+  while every library is 32-bit, so such a board was offered Berserk, Weiss
+  and Arasan, which only build for 64-bit ARM, and accepted 64-bit custom
+  engine binaries it cannot run. The architecture now also takes the width
+  of the running userland, so that board is `armhf`. The installer also
+  takes a prebuilt engine only on an ARMv7 or ARMv8 CPU: the armhf prebuilts
+  are built for ARMv7, which a Pi Zero W or Pi 1 (ARMv6) cannot execute
+  although it reports the same architecture, so those boards build from
+  source.
+
 - **Engines were named inconsistently, and sometimes not by their name**: the
   Settings > Players row derived an engine's label by capitalising its id, and
   the per-player row showed the id raw, so the same engine read as `Ct800` on

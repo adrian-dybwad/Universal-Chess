@@ -35,6 +35,8 @@ SUBDIRECTORY_BINARY = "lc0"
 NNUE_FILE = "arasan-v25.nnue"
 ARCH = "arm64"
 ARCHIVE_URL = "https://example.invalid/engines-arm64.tar.gz"
+# A CPU the prebuilts run on, whatever host the tests run on.
+CPU = "aarch64"
 HTTP_OK = 200
 
 
@@ -63,6 +65,7 @@ def source_builds():
 @pytest.fixture
 def manager(tmp_path, monkeypatch, record_store, source_builds):
     """An EngineManager on temp dirs, forced arm64, whose source builds stop before compiling."""
+    monkeypatch.setattr(engine_manager_module.platform, "machine", lambda: CPU)
     built = EngineManager(
         engines_dir=str(tmp_path / "engines"),
         record_store=record_store,

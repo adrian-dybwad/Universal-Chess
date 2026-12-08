@@ -35,6 +35,7 @@ import platform
 import re
 import shutil
 import signal
+import struct
 import subprocess  # nosec B404  # subprocess use is intentional; individual calls are justified/suppressed below
 import tarfile
 import threading
@@ -435,25 +436,55 @@ def host_has_neon() -> bool:
     return cpu_has_neon(platform.machine().lower(), _cpuinfo_features())
 
 
-def get_current_arch() -> str:
-    """Architecture token for the running host: 'arm64' or 'armhf'.
+# Pointer width of a 64-bit userland, in bits.
+USERLAND_64_BITS = 64
 
-    Centralizes the ``platform.machine`` mapping so prebuilt selection, the
-    install-time support check, and the catalog API all classify the device the
-    same way. 64-bit ARM -> 'arm64'; 32-bit ARM -> 'armhf'.
+
+def arch_for_host(machine: str, userland_bits: int) -> str:
+    """Architecture token, 'arm64' or 'armhf', for the binaries this host runs.
+
+    ``machine`` is the kernel's ``uname -m``; ``userland_bits`` is the pointer
+    width of the running userland. The token names the binaries that can run,
+    which is the userland's: Raspberry Pi OS 32-bit on a Pi 4 boots a 64-bit
+    kernel by default, so the machine reads 'aarch64' while every library is
+    armhf, and an arm64 binary cannot load there.
 
     Deliberately coarse: it names the binary target, which is what a prebuilt
     archive is published under. A CPU capability that varies inside one token
     (NEON, absent on ARMv6 and present on ARMv7) is reported by
     :func:`host_has_neon` instead of by splitting this vocabulary.
     """
-    machine = platform.machine().lower()
+    machine = machine.lower()
     if machine in ("aarch64", "arm64"):
-        return "arm64"
+        return "arm64" if userland_bits == USERLAND_64_BITS else "armhf"
     if machine in ("armv7l", "armv6l", "arm"):
         return "armhf"
     # Fallback - infer width from the machine string.
     return "arm64" if "64" in machine else "armhf"
+
+
+def get_current_arch() -> str:
+    """Architecture token for the running host: 'arm64' or 'armhf'.
+
+    Centralizes the mapping so prebuilt selection, the install-time support
+    check, and the catalog API all classify the device the same way. The
+    userland width is this interpreter's pointer size, which is the width of
+    the OS the engines run under (see :func:`arch_for_host`).
+    """
+    return arch_for_host(platform.machine(), struct.calcsize("P") * 8)
+
+
+# CPUs, by ``uname -m``, that run the published prebuilts. The armhf archive is
+# built for a Cortex-A7 (ARMv7 with NEON) and the arm64 one for a Cortex-A53, the
+# oldest cores in the Pis this project supports. armv8l is an ARMv8 CPU under a
+# 32-bit kernel. ARMv6 (the Pi Zero W and Pi 1) is left out: it shares the armhf
+# token but cannot execute ARMv7 instructions.
+PREBUILT_CPUS = frozenset({"aarch64", "arm64", "armv7l", "armv8l"})
+
+
+def prebuilt_runs_on_cpu(machine: str) -> bool:
+    """Whether a CPU reporting ``machine`` can run the published prebuilts."""
+    return machine.lower() in PREBUILT_CPUS
 
 
 def find_prebuilt_archive_url(releases: list, archive_name: str) -> str | None:
@@ -2559,6 +2590,14 @@ class EngineManager:
         if not HAS_REQUESTS:
             log.warning(
                 "[EngineManager] _try_install_prebuilt: 'requests' module not available, cannot download pre-built"
+            )
+            return False
+
+        machine = platform.machine()
+        if not prebuilt_runs_on_cpu(machine):
+            log.info(
+                "[EngineManager] _try_install_prebuilt: prebuilts are not built for a %s CPU",
+                machine,
             )
             return False
 
