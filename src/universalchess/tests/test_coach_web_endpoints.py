@@ -41,7 +41,7 @@ STARTPOS = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return make_test_client(webapp)
 
 
@@ -221,7 +221,7 @@ class TestCoachModelsRequiresAuth:
         regression manifests: dropping the decorator lets any LAN client probe the
         provider (and confirm a valid key) without credentials.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
         unauthed = make_test_client(webapp)
 
         assert unauthed.get("/api/coach/models").status_code == 401

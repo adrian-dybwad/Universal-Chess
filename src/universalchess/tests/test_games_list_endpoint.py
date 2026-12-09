@@ -48,7 +48,7 @@ def client(monkeypatch):
     models.Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(webapp, "get_db_session", lambda: Session())
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     configure_for_testing(webapp)
 
     def add_game(*, white, black, result, created_at=None, practice=None):

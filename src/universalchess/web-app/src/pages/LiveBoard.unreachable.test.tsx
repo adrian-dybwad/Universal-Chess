@@ -20,7 +20,6 @@ vi.mock('../utils/api', () => ({
   apiFetch: vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => ({}) }),
   buildApiUrl: (p: string) => p,
   getApiUrl: () => 'https://dgt.local',
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 vi.mock('../components/LoginDialog', () => ({ LoginDialog: () => null }));
 vi.mock('../components/Analysis', () => ({ Analysis: () => null }));

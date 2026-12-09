@@ -29,7 +29,7 @@ webapp = load_webapp()
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -40,7 +40,7 @@ def test_get_engine_defaults_is_unauthenticated(monkeypatch):
     GET returns 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     resp = webapp.app.test_client().get("/api/engine-defaults")
     assert resp.status_code == 200
     body = resp.get_json()
@@ -57,7 +57,7 @@ def test_post_engine_defaults_requires_auth(monkeypatch):
     Why: Hash size is RAM budget. How a regression manifests: POST returns 200.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     resp = webapp.app.test_client().post(
         "/api/engine-defaults",
         data=json.dumps({"hash": 32}),

@@ -2,8 +2,8 @@
 
 HTTP Basic auth sends the password with every request, and checking a password
 can start a process: ``su``, or PAM's ``unix_chkpwd`` helper when the service is
-not root. Remembering a success for a short window lets the requests of a
-signed-in page skip that work.
+not root. Remembering a success for a short window lets a WebDAV client's run
+of requests skip that work.
 
 Only successes are remembered, so every wrong guess still reaches the real
 check. The password itself is not kept: the cache holds an HMAC-SHA256 of it

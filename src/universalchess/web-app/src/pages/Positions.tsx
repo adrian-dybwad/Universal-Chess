@@ -281,7 +281,6 @@ export function Positions() {
             name: positionLabel(t, entry.name, activeCategory?.name ?? ''),
             hint: entry.hint ?? undefined,
           }),
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;
@@ -317,7 +316,6 @@ export function Positions() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: payload.name, fen: payload.fen, hint: payload.hint || undefined }),
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;

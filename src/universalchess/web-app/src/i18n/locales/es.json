@@ -396,7 +396,9 @@
     "password": "Contraseña",
     "passwordPlaceholder": "Introduce tu contraseña",
     "rememberMe": "Recordarme en este dispositivo",
-    "clearSaved": "Borrar credenciales guardadas",
+    "logOut": "Cerrar sesión",
+    "failed": "No se pudo iniciar sesión. Comprueba la conexión con el tablero e inténtalo de nuevo.",
+    "logOutFailed": "No se pudo cerrar la sesión. Comprueba la conexión con el tablero e inténtalo de nuevo.",
     "login": "Iniciar sesión"
   },
   "apiSettings": {

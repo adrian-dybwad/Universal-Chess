@@ -130,7 +130,6 @@ export function BoardControlPanel({ isOpen, onClose }: BoardControlPanelProps) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ key: press.key, long_press: press.longPress }),
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;

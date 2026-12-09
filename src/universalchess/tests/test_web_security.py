@@ -43,17 +43,6 @@ def client():
     return make_test_client(webapp)
 
 
-@pytest.fixture
-def authed(monkeypatch):
-    """Force verify_webdav_authentication to succeed for authorized-path tests.
-
-    Real auth checks local system users via PAM/crypt, which is not available
-    or appropriate in unit tests; the boundary is mocked so the test exercises
-    the route's behaviour once a caller is authenticated.
-    """
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
-
-
 # --- Security headers ---------------------------------------------------------
 
 

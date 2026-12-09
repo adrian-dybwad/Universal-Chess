@@ -106,7 +106,7 @@ export function LichessLobbyCard({
   const fetchOngoing = useCallback(async () => {
     setOngoingState('loading');
     try {
-      const r = await apiFetch('/api/lichess/ongoing', { requiresAuth: true });
+      const r = await apiFetch('/api/lichess/ongoing');
       if (r.status === 401) {
         setOngoing([]);
         setOngoingState('unauthorized');
@@ -132,7 +132,7 @@ export function LichessLobbyCard({
   const fetchChallenges = useCallback(async () => {
     setChallengeState('loading');
     try {
-      const r = await apiFetch('/api/lichess/challenges', { requiresAuth: true });
+      const r = await apiFetch('/api/lichess/challenges');
       if (r.status === 401) {
         setChallenges([]);
         setChallengeState('unauthorized');
@@ -173,7 +173,6 @@ export function LichessLobbyCard({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runStart(body, key));

@@ -5816,6 +5816,30 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   change refuses plain HTTP by reading the scheme nginx forwards, and there a
   client could send that header itself. Flask now listens only on 127.0.0.1,
   where nginx forwards to it, and so does `scripts/run-web.sh`.
+- **The browser no longer keeps the board's password**: the web app stored the
+  Linux account's username and password, base64-encoded, in `localStorage` (or
+  `sessionStorage` without "Remember me") and sent them as HTTP Basic on every
+  request. Any script running in the page could read them, and the account has
+  passwordless sudo, so one script injection gave root on the board. The login
+  dialog now sends the password once to `POST /api/auth/login`, which checks it
+  against the account and answers with a random session token in an `HttpOnly`,
+  `Secure`, `SameSite=Strict` cookie that page scripts cannot read. "Remember
+  me" keeps the session for 30 days; otherwise it ends with the browser, and
+  the board ends it after 12 hours. The board stores only SHA-256 digests of
+  the tokens, in a file only its owner can read.
+  - The API accepts only the session cookie. HTTP Basic is accepted only on the
+    WebDAV share, whose clients have no login page.
+  - The credentials an earlier version stored are erased when the web app
+    loads.
+  - A write request whose `Origin` names a host other than the board is
+    refused, so another site cannot make the browser send a signed-in change.
+  - The password change checks the typed current password against the account
+    and ends the account's other sessions; the browser that made the change
+    stays signed in. A password changed outside the web app does not end
+    sessions; they last until they expire or their browser logs out.
+  - The login dialog reports a wrong password when it is submitted instead of
+    on the next request, and shows a Log out button when the browser is signed
+    in.
 - **Engine option probing is cached**: an unauthenticated request could start an
   engine process per call. Results are cached per engine binary and shared
   between concurrent callers, and the cache is cleared when an engine is

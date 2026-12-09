@@ -46,7 +46,7 @@ from universalchess.services.coach import CoachConfig  # noqa: E402
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 

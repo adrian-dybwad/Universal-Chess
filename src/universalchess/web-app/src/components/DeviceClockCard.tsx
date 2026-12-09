@@ -102,7 +102,6 @@ export function DeviceClockCard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ epoch_seconds: Date.now() / 1000 }),
-        requiresAuth: true,
       });
       if (requireLogin(response, sendBrowserClock)) return;
       if (response.status === 409) {

@@ -280,7 +280,7 @@ function WifiCard() {
   // hidden without claiming the board has no saved networks.
   const fetchSaved = useCallback(async () => {
     try {
-      const r = await apiFetch('/api/connectivity/wifi/saved', { requiresAuth: true });
+      const r = await apiFetch('/api/connectivity/wifi/saved');
       if (r.status === 401) {
         setSavedState('ready');
         return;
@@ -319,7 +319,7 @@ function WifiCard() {
     setScanning(true);
     setMessage(null);
     try {
-      const r = await apiFetch('/api/connectivity/wifi/scan', { method: 'POST', requiresAuth: true });
+      const r = await apiFetch('/api/connectivity/wifi/scan', { method: 'POST' });
       if (r.status === 401) {
         onUnauthorized(runScan);
         return;
@@ -342,7 +342,6 @@ function WifiCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ssid, password: pw }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runConnect(ssid, pw));
@@ -391,7 +390,6 @@ function WifiCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ssid }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runForget(ssid, active));
@@ -432,7 +430,6 @@ function WifiCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ enabled }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => toggleEnabled(enabled));
@@ -724,7 +721,6 @@ function BluetoothCard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accept }),
-        requiresAuth: true,
       });
     } catch {
       /* board will time out the prompt if this fails */
@@ -735,7 +731,7 @@ function BluetoothCard() {
     setScanning(true);
     setMessage(null);
     try {
-      const r = await apiFetch('/api/connectivity/bluetooth/scan', { method: 'POST', requiresAuth: true });
+      const r = await apiFetch('/api/connectivity/bluetooth/scan', { method: 'POST' });
       if (r.status === 401) {
         onUnauthorized(runScan);
         return;
@@ -783,7 +779,6 @@ function BluetoothCard() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ address }),
-            requiresAuth: true,
           });
           if (r.status === 401) {
             onUnauthorized(runDisconnectConnectedApp);
@@ -827,7 +822,6 @@ function BluetoothCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ address }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runDeviceAction(path, address, successText, deviceName));
@@ -861,7 +855,6 @@ function BluetoothCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ address: device.address }),
-          requiresAuth: true,
         });
         if (forgetResponse.status === 401) {
           onUnauthorized(() => runRemoveStalePairing(device, pairAgain));
@@ -883,7 +876,6 @@ function BluetoothCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ address: device.address }),
-          requiresAuth: true,
         });
         if (pairResponse.status === 401) {
           onUnauthorized(() => runRemoveStalePairing(device, pairAgain));
@@ -915,7 +907,6 @@ function BluetoothCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ enabled }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => toggleEnabled(enabled));
@@ -1232,7 +1223,7 @@ function ChromecastCard() {
   // the board's next push, and it 401s by design for an unauthenticated viewer.
   useEffect(() => {
     void loadSource();
-    apiFetch('/api/connectivity/chromecast/status', { method: 'POST', requiresAuth: true }).catch(() => {});
+    apiFetch('/api/connectivity/chromecast/status', { method: 'POST' }).catch(() => {});
   }, [loadSource]);
 
   // Clears the error on click; the loader itself only records the outcome, since
@@ -1252,7 +1243,6 @@ function ChromecastCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ useLiveBoard: nextUseLiveBoard }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           setUseLiveBoard(previous);
@@ -1276,7 +1266,7 @@ function ChromecastCard() {
     setDiscovering(true);
     setMessage(null);
     try {
-      const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST', requiresAuth: true });
+      const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST' });
       if (r.status === 401) {
         onUnauthorized(runDiscover);
         return;
@@ -1305,7 +1295,6 @@ function ChromecastCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ device }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => startCast(device));
@@ -1329,7 +1318,6 @@ function ChromecastCard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(device ? { device } : {}),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => stopCast(device));
@@ -1475,7 +1463,6 @@ function UsbGadgetCard({ catalog }: { catalog: MenuCatalog }) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ mode: next }),
-            requiresAuth: true,
           });
           if (response.status === 401) {
             onUnauthorized(() => {
@@ -1580,7 +1567,7 @@ export function AccountsCard({
   // not on every anonymous page view. Mutations still use onUnauthorized too.
   const fetchAccounts = useCallback(async () => {
     try {
-      const r = await apiFetch('/api/accounts', { requiresAuth: true });
+      const r = await apiFetch('/api/accounts');
       if (r.status === 401) {
         setAccounts([]);
         setListState('unauthorized');
@@ -1655,7 +1642,6 @@ export function AccountsCard({
             ? { ...fieldValues, host: selectedHost }
             : fieldValues,
         }),
-        requiresAuth: true,
       });
       if (r.status === 401) {
         onUnauthorized(runAdd);
@@ -1688,7 +1674,6 @@ export function AccountsCard({
           `/api/accounts/${account.type}/${encodeURIComponent(account.id)}/delete`,
           {
             method: 'POST',
-            requiresAuth: true,
           },
         );
         if (r.status === 401) {

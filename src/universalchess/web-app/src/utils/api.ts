@@ -165,84 +165,100 @@ export function isCrossOriginApi(): boolean {
   return getApiUrl() !== window.location.origin;
 }
 
-const AUTH_CREDENTIALS_KEY = 'universal-chess-auth';
-const AUTH_SESSION_KEY = 'universal-chess-auth-session';
+// Where versions before login sessions kept base64 "username:password": in
+// localStorage for "Remember me", in sessionStorage for one tab. Only erased.
+const LEGACY_REMEMBERED_CREDENTIALS_KEY = 'universal-chess-auth';
+const LEGACY_TAB_CREDENTIALS_KEY = 'universal-chess-auth-session';
 
 /**
- * Get stored Basic Auth credentials.
- * Returns base64-encoded "username:password" or null if not stored.
- * Checks localStorage first (persistent), then sessionStorage (temporary).
+ * Erase the account password an earlier version stored in Web Storage.
+ *
+ * Any script in the page could read it there, and it is the board's Linux
+ * account. Called once at startup, so updating the app takes it off the device.
  */
-export function getStoredCredentials(): string | null {
-  return localStorage.getItem(AUTH_CREDENTIALS_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY);
-}
-
-/**
- * Store Basic Auth credentials.
- * Credentials should be base64-encoded "username:password".
- * 
- * @param base64Credentials - The encoded credentials
- * @param persistent - If true, store in localStorage (survives browser close).
- *                     If false, store in sessionStorage (cleared when tab closes).
- */
-export function storeCredentials(base64Credentials: string, persistent: boolean = true): void {
-  if (persistent) {
-    localStorage.setItem(AUTH_CREDENTIALS_KEY, base64Credentials);
-    // Clear session storage if we're persisting
-    sessionStorage.removeItem(AUTH_SESSION_KEY);
-  } else {
-    sessionStorage.setItem(AUTH_SESSION_KEY, base64Credentials);
-    // Don't clear localStorage - if user had persistent creds, keep them
-  }
-}
-
-/**
- * Clear stored credentials from both storage types.
- */
-export function clearCredentials(): void {
-  localStorage.removeItem(AUTH_CREDENTIALS_KEY);
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
-}
-
-/**
- * Encode username and password for Basic Auth.
- */
-export function encodeBasicAuth(username: string, password: string): string {
-  return btoa(`${username}:${password}`);
+export function eraseLegacyStoredCredentials(): void {
+  localStorage.removeItem(LEGACY_REMEMBERED_CREDENTIALS_KEY);
+  sessionStorage.removeItem(LEGACY_TAB_CREDENTIALS_KEY);
 }
 
 /**
  * Fetch wrapper that automatically uses the correct API URL.
- * Handles cross-origin requests and authentication appropriately.
- * 
- * For authenticated requests, set `requiresAuth: true` in the options.
- * Credentials are stored in localStorage and sent via Authorization header.
+ *
+ * A route behind the board's login is signed in by the session cookie, which
+ * the browser attaches by itself; the page holds no credentials to send.
  */
-export async function apiFetch(
-  path: string, 
-  init?: RequestInit & { requiresAuth?: boolean }
-): Promise<Response> {
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const url = buildApiUrl(path);
-  const { requiresAuth, ...fetchInit } = init || {};
-  const options: RequestInit = { ...fetchInit };
-  
+  const options: RequestInit = { ...init };
+
   // Add CORS mode for cross-origin requests
   if (isCrossOriginApi()) {
     options.mode = 'cors';
     options.credentials = 'include';
   }
-  
-  // Add stored credentials for authenticated requests
-  if (requiresAuth) {
-    const credentials = getStoredCredentials();
-    if (credentials) {
-      options.headers = {
-        ...options.headers,
-        'Authorization': `Basic ${credentials}`,
-      };
-    }
-  }
-  
+
   return fetch(url, options);
+}
+
+/** How a login attempt ended: only `refused` means the password was wrong. */
+export type LoginOutcome = 'signed-in' | 'refused' | 'failed';
+
+/**
+ * Ask the board to check the account password and open a login session.
+ *
+ * The board answers with the session in an HttpOnly cookie, which page scripts
+ * cannot read, so nothing is kept here. `remember` keeps the session across
+ * browser restarts; without it the session ends with the browser.
+ */
+export async function logIn(username: string, password: string, remember: boolean): Promise<LoginOutcome> {
+  let response: Response;
+  try {
+    response = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, remember }),
+    });
+  } catch {
+    return 'failed';
+  }
+  if (response.ok) return 'signed-in';
+  return response.status === 401 ? 'refused' : 'failed';
+}
+
+/**
+ * End this browser's login session on the board. Resolves whether it ended.
+ *
+ * The cookie is HttpOnly, so only the board can clear it.
+ */
+export async function logOut(): Promise<boolean> {
+  try {
+    const response = await apiFetch('/api/auth/logout', { method: 'POST' });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The board's account of this browser's login session. */
+export interface LoginSession {
+  authenticated: boolean;
+  username: string | null;
+}
+
+/**
+ * Ask the board whether this browser is signed in, and as whom.
+ *
+ * Resolves null when the board did not say, which callers must not read as
+ * signed out.
+ */
+export async function fetchLoginSession(): Promise<LoginSession | null> {
+  try {
+    const response = await apiFetch('/api/auth/session');
+    if (!response.ok) return null;
+    const session = await response.json();
+    return { authenticated: session.authenticated === true, username: session.username ?? null };
+  } catch {
+    return null;
+  }
 }
 

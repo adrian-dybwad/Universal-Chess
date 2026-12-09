@@ -43,7 +43,7 @@ def env(monkeypatch):
     models.Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(webapp, "get_db_session", lambda: Session())
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     configure_for_testing(webapp)
 
     def add_game_with_move():
@@ -85,10 +85,10 @@ def env(monkeypatch):
 
 def test_requires_auth(env, monkeypatch):
     # Bulk delete must not run without credentials. How a regression manifests:
-    # status 200 and rows gone while verify_webdav_authentication returned False.
+    # status 200 and rows gone while nobody was signed in.
     client, add_game_with_move, count_games, _count_moves, _Session = env
     game_id = add_game_with_move()
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
 
     resp = client.post("/api/games/delete", json={"ids": [game_id]})
 

@@ -39,7 +39,7 @@ export function UpdateBanner() {
     setInstalling(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/updates/install', { method: 'POST', requiresAuth: true });
+      const res = await apiFetch('/api/updates/install', { method: 'POST' });
       if (res.status === 401) {
         onUnauthorized(runInstall);
         return;

@@ -81,7 +81,7 @@ def test_stats_requires_no_auth(monkeypatch):
     would return 401 here and the card would be empty for unauthenticated users.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     from universalchess.board import system_info
 
     monkeypatch.setattr(system_info, "get_system_info", lambda *_a, **_k: _SAMPLE_INFO)

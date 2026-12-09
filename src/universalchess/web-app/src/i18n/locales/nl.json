@@ -393,7 +393,9 @@
     "password": "Wachtwoord",
     "passwordPlaceholder": "Voer je wachtwoord in",
     "rememberMe": "Mij onthouden op dit apparaat",
-    "clearSaved": "Opgeslagen inloggegevens wissen",
+    "logOut": "Uitloggen",
+    "failed": "Inloggen mislukt. Controleer de verbinding met het bord en probeer het opnieuw.",
+    "logOutFailed": "Uitloggen mislukt. Controleer de verbinding met het bord en probeer het opnieuw.",
     "login": "Inloggen"
   },
   "apiSettings": {

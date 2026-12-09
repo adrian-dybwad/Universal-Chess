@@ -393,7 +393,9 @@
     "password": "Şifre",
     "passwordPlaceholder": "Şifreni gir",
     "rememberMe": "Bu cihazda beni hatırla",
-    "clearSaved": "Kayıtlı kimlik bilgilerini sil",
+    "logOut": "Çıkış yap",
+    "failed": "Giriş yapılamadı. Tahtayla bağlantını kontrol et ve yeniden dene.",
+    "logOutFailed": "Çıkış yapılamadı. Tahtayla bağlantını kontrol et ve yeniden dene.",
     "login": "Giriş"
   },
   "apiSettings": {

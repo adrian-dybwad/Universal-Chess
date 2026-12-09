@@ -35,8 +35,6 @@ vi.mock('./LoginDialog', () => ({
 // otherwise need a live SSE bus.
 vi.mock('../utils/sseBus', () => ({ useSseEvent: () => {} }));
 
-const CREDENTIALS = 'dGVzdGVyOnNlY3JldA=='; // base64 "tester:secret"
-const AUTH_STORAGE_KEY = 'universal-chess-auth';
 const KEY_URL = '/api/board/key';
 
 interface RecordedCall {
@@ -93,7 +91,6 @@ describe('BoardControlPanel login retry', () => {
     await pressKey(UP_KEY);
 
     await waitFor(() => expect(posts).toHaveLength(1));
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     // The same key, not just any retry: a replay that lost the press would send
@@ -115,7 +112,6 @@ describe('BoardControlPanel login retry', () => {
 
     await pressKey(BACK_KEY);
     await waitFor(() => expect(posts).toHaveLength(2));
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     await waitFor(() => expect(posts).toHaveLength(3));

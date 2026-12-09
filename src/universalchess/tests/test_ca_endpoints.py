@@ -595,7 +595,7 @@ class TestLegacyChangeRequests:
         started by the path unit, applies it. Regression: a 500 from a direct
         write, a 200 claiming it is already applied, or the wrong action.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = client.post(path)
 
@@ -612,7 +612,7 @@ class TestLegacyChangeRequests:
         Why: switching changes the certificate every visitor gets; any LAN
         client could do it. Regression: a 2xx status or a request file.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
 
         resp = client.post(path)
 
@@ -626,7 +626,7 @@ class TestLegacyChangeRequests:
         longer exists; the install banner is dismissed per browser. Failure:
         a 2xx status, or a request file the root oneshot would act on.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = client.post("/api/tls/legacy/dismiss")
 
@@ -878,7 +878,7 @@ class TestCertificateSettings:
         Failure: not 200, the leaf lacks ``dgtcentaur.lan``, or the setting is
         not saved.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = client.post("/api/tls/router-suffix", json={"router_suffix": " LAN "})
 
@@ -895,7 +895,7 @@ class TestCertificateSettings:
         Why: as for the suffix, the install page must offer the new
         certificate. Failure: not 200, or the fingerprint is unchanged.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
         before = _leaf_fingerprint(fresh_board)
 
         resp = client.post("/api/tls/reissue")
@@ -912,7 +912,7 @@ class TestCertificateSettings:
         browser to reinstall a certificate that did not change. Failure: a
         request file, a timeout status, or ``replaced`` true.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = client.post("/api/tls/router-suffix", json={"router_suffix": " . "})
 
@@ -929,7 +929,7 @@ class TestCertificateSettings:
         Why: both make every device reinstall the certificate; any LAN client
         could otherwise force that. Failure: a 2xx status or a request file.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
 
         resp = _post(client, path, body)
 
@@ -950,7 +950,7 @@ class TestCertificateSettings:
         would make the endpoint wait out the timeout for a change the oneshot
         discards. Failure: any other status or a request file.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = _post(client, "/api/tls/router-suffix", body)
 
@@ -968,7 +968,7 @@ class TestCertificateSettings:
         the oneshot test of the same name). Failure: a 2xx status or a
         request file.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
         resp = _post(client, path, body)
 
@@ -987,7 +987,7 @@ class TestCertificateSettings:
         timeout is zero, so the leaf never changes. Failure: a 200, which
         would redirect to the old certificate.
         """
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
         monkeypatch.setattr(webapp, "_TLS_CHANGE_TIMEOUT_SECONDS", 0)
 
         resp = _post(client, path, body)

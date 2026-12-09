@@ -1,48 +1,46 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { encodeBasicAuth, storeCredentials, getStoredCredentials, clearCredentials, buildApiUrl } from '../utils/api';
+import { buildApiUrl, fetchLoginSession, logIn, logOut, type LoginOutcome } from '../utils/api';
 import './ApiSettingsDialog.css'; // Reuse the same dialog styles
 
 interface LoginDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  errorMessage?: string;
 }
+
+// The message for each way a login can fail to sign in.
+const LOGIN_FAILURE_MESSAGE_KEYS = {
+  refused: 'common.invalidCredentials',
+  failed: 'login.failed',
+} satisfies Record<Exclude<LoginOutcome, 'signed-in'>, string>;
 
 /**
- * Dialog for entering authentication credentials.
- * Uses the same credentials as WebDAV (Linux system user).
+ * Dialog for logging in to the board with a local account (the WebDAV/SSH one).
+ *
+ * The board checks the password and answers with a session cookie the page
+ * cannot read, so the dialog keeps nothing, and `onSuccess` runs only once the
+ * board has accepted.
  *
  * A gate around the form, which holds all the state and therefore exists only
- * while the dialog is open. Every opening then starts from the saved username,
- * an empty password and the caller's message, without an effect to clear the
- * last attempt out of a form that never went away.
+ * while the dialog is open. Every opening then starts from an empty password
+ * and no message, without an effect to clear the last attempt out of a form
+ * that never went away.
  */
-export function LoginDialog({ isOpen, onClose, onSuccess, errorMessage }: LoginDialogProps) {
+export function LoginDialog({ isOpen, onClose, onSuccess }: LoginDialogProps) {
   if (!isOpen) return null;
-  return <LoginForm onClose={onClose} onSuccess={onSuccess} errorMessage={errorMessage} />;
+  return <LoginForm onClose={onClose} onSuccess={onSuccess} />;
 }
 
-/** The username saved from a previous login, or '' when there is none to offer. */
-function savedUsername(): string {
-  const stored = getStoredCredentials();
-  if (!stored) return '';
-  try {
-    const [username] = atob(stored).split(':', 1);
-    return username || '';
-  } catch {
-    return '';
-  }
-}
-
-function LoginForm({ onClose, onSuccess, errorMessage }: Omit<LoginDialogProps, 'isOpen'>) {
+function LoginForm({ onClose, onSuccess }: Omit<LoginDialogProps, 'isOpen'>) {
   const { t } = useTranslation();
-  const [username, setUsername] = useState(savedUsername);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
-  const [error, setError] = useState(errorMessage ?? '');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [systemUsername, setSystemUsername] = useState('');
+  const [signedInAs, setSignedInAs] = useState<string | null>(null);
 
   // The board's own account name, offered as the placeholder. Read when the
   // dialog opens rather than on every page load.
@@ -53,36 +51,54 @@ function LoginForm({ onClose, onSuccess, errorMessage }: Omit<LoginDialogProps, 
       .catch(() => {});
   }, []);
 
-  const handleSubmit = (e: FormEvent) => {
+  // The account this browser is signed in as, if any, to offer Log out and fill
+  // in its name. Only the board knows: the session cookie is HttpOnly.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLoginSession().then(session => {
+      if (cancelled || !session?.authenticated || !session.username) return;
+      const name = session.username;
+      setSignedInAs(name);
+      setUsername(typed => typed || name);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    
+
     if (!username.trim()) {
       setError(t('login.enterUsername'));
       return;
     }
-    
+
     if (!password) {
       setError(t('login.enterPassword'));
       return;
     }
 
-    const encoded = encodeBasicAuth(username.trim(), password);
-    
-    // Always store credentials for the API call to use.
-    // If rememberMe is true, store persistently (localStorage).
-    // If rememberMe is false, store for session only (sessionStorage, clears on tab close).
-    storeCredentials(encoded, rememberMe);
-    
-    onSuccess();
+    setBusy(true);
+    const outcome = await logIn(username.trim(), password, rememberMe);
+    setBusy(false);
+    if (outcome === 'signed-in') {
+      onSuccess();
+      return;
+    }
+    setError(t(LOGIN_FAILURE_MESSAGE_KEYS[outcome]));
   };
 
-  const handleLogout = () => {
-    clearCredentials();
+  const handleLogout = async () => {
+    setBusy(true);
+    const ended = await logOut();
+    setBusy(false);
+    if (!ended) {
+      setError(t('login.logOutFailed'));
+      return;
+    }
+    setSignedInAs(null);
     setPassword('');
     setError('');
   };
-
-  const hasStoredCredentials = !!getStoredCredentials();
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
@@ -92,7 +108,7 @@ function LoginForm({ onClose, onSuccess, errorMessage }: Omit<LoginDialogProps, 
           <button className="dialog-close" onClick={onClose}>×</button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={(e) => void handleSubmit(e)}>
           <div className="dialog-body">
             <p className="dialog-description">
               {t('login.description')}
@@ -144,16 +160,16 @@ function LoginForm({ onClose, onSuccess, errorMessage }: Omit<LoginDialogProps, 
           </div>
 
           <div className="dialog-footer">
-            {hasStoredCredentials && (
-              <button type="button" className="btn btn-ghost" onClick={handleLogout}>
-                {t('login.clearSaved')}
+            {signedInAs && (
+              <button type="button" className="btn btn-ghost" onClick={() => void handleLogout()} disabled={busy}>
+                {t('login.logOut')}
               </button>
             )}
             <div className="dialog-footer-right">
               <button type="button" className="btn btn-secondary" onClick={onClose}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={busy}>
                 {t('login.login')}
               </button>
             </div>
@@ -163,4 +179,3 @@ function LoginForm({ onClose, onSuccess, errorMessage }: Omit<LoginDialogProps, 
     </div>
   );
 }
-

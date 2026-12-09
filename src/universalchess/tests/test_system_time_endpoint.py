@@ -50,7 +50,7 @@ def client():
 
 @pytest.fixture
 def authed(monkeypatch):
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
 
 def _patch_status(monkeypatch, *, ntp_enabled, ntp_synchronised=False, epoch=_EPOCH_IN_RANGE):

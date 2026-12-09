@@ -20,7 +20,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => null,
 }));
 
 class MockEventSource {

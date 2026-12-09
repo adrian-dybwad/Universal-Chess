@@ -45,7 +45,7 @@ def client(monkeypatch):
     tmp = tempfile.TemporaryDirectory()
     overlay = pathlib.Path(tmp.name) / "positions.custom.ini"
     monkeypatch.setattr(positions, "CUSTOM_OVERLAY_PATH", overlay)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     yield make_test_client(webapp), overlay
     tmp.cleanup()
 
@@ -81,7 +81,7 @@ def test_requires_authentication(client, monkeypatch):
     # Without a valid session the endpoint must reject the write.
     # Regression: dropping @requires_auth would let any client persist positions.
     test_client, overlay = client
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
 
     resp = test_client.post("/api/positions", json={"name": "x", "fen": START_FEN})
 

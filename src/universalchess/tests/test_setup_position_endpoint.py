@@ -51,7 +51,7 @@ def client(monkeypatch):
         return True
 
     monkeypatch.setattr(game_broadcast, "send_board_command", fake_send)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     monkeypatch.setattr(
         webapp,
         "_read_player_dicts",
@@ -162,7 +162,7 @@ def test_non_list_moves_rejected(client):
 def test_requires_authentication(client, monkeypatch):
     # The setup command mutates board state, so it must stay auth-gated.
     test_client, sent = client
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
 
     resp = test_client.post(
         "/api/board/setup-position",

@@ -144,7 +144,6 @@ export function useBoardMove({ fen, turn, gameOver, enabled, authoritativeVersio
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ move: uci }),
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;

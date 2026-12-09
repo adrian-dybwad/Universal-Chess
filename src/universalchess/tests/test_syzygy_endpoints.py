@@ -30,7 +30,7 @@ webapp = load_webapp()
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -92,7 +92,7 @@ def test_get_syzygy_is_unauthenticated(monkeypatch):
     manifests: GET returns 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     resp = webapp.app.test_client().get("/api/syzygy")
     assert resp.status_code == 200
     body = resp.get_json()
@@ -108,7 +108,7 @@ def test_post_syzygy_requires_auth(syzygy_stub, monkeypatch):
     on the LAN do that. How a regression manifests: POST returns 200.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     resp = webapp.app.test_client().post(
         "/api/syzygy",
         data=json.dumps({"action": "download"}),

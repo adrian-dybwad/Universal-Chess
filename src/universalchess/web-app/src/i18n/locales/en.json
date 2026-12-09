@@ -393,7 +393,9 @@
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
     "rememberMe": "Remember me on this device",
-    "clearSaved": "Clear Saved Credentials",
+    "logOut": "Log out",
+    "failed": "Could not sign in. Check the connection to the board and try again.",
+    "logOutFailed": "Could not log out. Check the connection to the board and try again.",
     "login": "Login"
   },
   "apiSettings": {

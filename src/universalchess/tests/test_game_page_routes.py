@@ -24,7 +24,7 @@ def client(monkeypatch):
     System login goes through PAM, which a test cannot use, so the check is
     replaced at that boundary.
     """
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return make_test_client(webapp)
 
 

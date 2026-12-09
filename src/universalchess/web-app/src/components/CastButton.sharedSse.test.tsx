@@ -14,7 +14,6 @@ import { publishSseEvent, __resetSseBus } from '../utils/sseBus';
 vi.mock('../utils/api', () => ({
   apiFetch: vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => ({}) }),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => null,
 }));
 
 // Any construction of a real EventSource by this component is the regression.

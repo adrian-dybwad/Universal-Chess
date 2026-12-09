@@ -29,7 +29,7 @@ import { LichessLobbyCard } from './LichessLobby';
 import type { EngineDefinition, EngineFailure, EngineRef, EngineRefsResponse, EngineTier } from '../types/game';
 import type { MenuCatalog, MenuOption } from '../types/menuCatalog';
 import { catalogLabel, childrenOf, fieldById } from '../types/menuCatalog';
-import { apiFetch, buildApiUrl, getStoredCredentials, encodeBasicAuth, storeCredentials, isCrossOriginApi } from '../utils/api';
+import { apiFetch, buildApiUrl, fetchLoginSession, isCrossOriginApi } from '../utils/api';
 import { formatDateTime } from '../utils/datetime';
 import { externalLinkHref } from '../utils/externalLink';
 import { parseConfigBool } from '../utils/configBool';
@@ -815,7 +815,7 @@ export function Settings() {
   // `ready` even when the list is empty.
   const fetchAccounts = useCallback(async () => {
     try {
-      const r = await apiFetch('/api/accounts', { requiresAuth: true });
+      const r = await apiFetch('/api/accounts');
       if (r.status === 401) {
         setAccounts([]);
         setAccountsState('unauthorized');
@@ -1002,10 +1002,7 @@ export function Settings() {
             try {
               // Authenticated: listing models calls the provider with the stored
               // API key, so the endpoint requires credentials.
-              const res = await apiFetch(
-                `/api/coach/models?agent=${encodeURIComponent(agent.id)}`,
-                { requiresAuth: true }
-              );
+              const res = await apiFetch(`/api/coach/models?agent=${encodeURIComponent(agent.id)}`);
               const data = await res.json();
               if (Array.isArray(data.models)) {
                 results[agent.id] = data.models.map(String);
@@ -1165,7 +1162,6 @@ export function Settings() {
     try {
       const res = await apiFetch(`/api/agents/${encodeURIComponent(agentId)}/clear-key`, {
         method: 'POST',
-        requiresAuth: true,
       });
       if (!res.ok) {
         throw new Error(`Request failed (${res.status})`);
@@ -1263,7 +1259,6 @@ export function Settings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        requiresAuth: true,
       });
       
       if (requireLogin(response, async () => { await saveSettings(); })) return false;
@@ -1304,7 +1299,6 @@ export function Settings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ timezone: tz }),
-        requiresAuth: true,
       });
       requireLogin(response, () => saveTimezone(tz));
     } catch (e) {
@@ -1326,7 +1320,6 @@ export function Settings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ language: code }),
-        requiresAuth: true,
       });
       requireLogin(response, () => saveLanguage(code));
     } catch (e) {
@@ -1348,7 +1341,6 @@ export function Settings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled }),
-        requiresAuth: true,
       });
       requireLogin(response, () => saveNtp(enabled));
     } catch (e) {
@@ -1504,7 +1496,7 @@ export function Settings() {
     setEngineError(null);
     const submit = async (): Promise<void> => {
       try {
-        const response = await apiFetch('/api/engines/stop', { method: 'POST', requiresAuth: true });
+        const response = await apiFetch('/api/engines/stop', { method: 'POST' });
         if (requireLogin(response, submit)) return;
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) {
@@ -1527,7 +1519,6 @@ export function Settings() {
       try {
         const response = await apiFetch('/api/engines/resume', {
           method: 'POST',
-          requiresAuth: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ engine: engineName }),
         });
@@ -1576,7 +1567,6 @@ export function Settings() {
       try {
         const response = await apiFetch('/api/engines/discard', {
           method: 'POST',
-          requiresAuth: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ engine: engineName }),
         });
@@ -1607,7 +1597,7 @@ export function Settings() {
     // dependency, which the react-hooks rule rejects.
     const submit = async (): Promise<void> => {
       try {
-        const response = await apiFetch('/api/engines/cancel', { method: 'POST', requiresAuth: true });
+        const response = await apiFetch('/api/engines/cancel', { method: 'POST' });
         if (requireLogin(response, submit)) return;
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) {
@@ -1648,7 +1638,6 @@ export function Settings() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          requiresAuth: true,
         });
         if (response.status === 401) {
           // Clear the spinner before prompting: the action is paused on the
@@ -1721,7 +1710,6 @@ export function Settings() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ engine: engineName }),
-          requiresAuth: true,
         });
         if (response.status === 401) {
           // Clear the spinner before prompting: the repair is paused on the
@@ -1773,7 +1761,6 @@ export function Settings() {
       try {
         const response = await apiFetch(`/api/engines/${encodeURIComponent(engineName)}/profiles/reset`, {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(response, submit)) return;
         const data = await response.json().catch(() => ({}));
@@ -1814,7 +1801,6 @@ export function Settings() {
       try {
         const response = await apiFetch(`/api/engines/${encodeURIComponent(engineName)}/failure/dismiss`, {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(response, submit)) return;
         await refreshEngines();
@@ -1838,7 +1824,7 @@ export function Settings() {
       form.append('display_name', displayName);
       // Browser sets the multipart Content-Type (with boundary); do not set it.
       form.append('file', file);
-      const response = await apiFetch('/api/engines/upload', { method: 'POST', body: form, requiresAuth: true });
+      const response = await apiFetch('/api/engines/upload', { method: 'POST', body: form });
       if (requireLogin(response, async () => { await runUploadCustomEngine(id, displayName, file); })) return false;
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.success === false) {
@@ -1868,7 +1854,6 @@ export function Settings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, display_name: displayName, url }),
-        requiresAuth: true,
       });
       if (requireLogin(response, async () => { await runInstallCustomEngineFromUrl(id, displayName, url); })) return false;
       const data = await response.json().catch(() => ({}));
@@ -3554,7 +3539,7 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
       }
       setChecking(true);
       try {
-        const response = await apiFetch('/api/updates/check', { method: 'POST', requiresAuth: true });
+        const response = await apiFetch('/api/updates/check', { method: 'POST' });
         if (response.ok) {
           setSessionChecked(true);
         } else if (response.status !== 401) {
@@ -3586,7 +3571,7 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
     setChecking(true);
     setError(null);
     try {
-      const response = await apiFetch('/api/updates/check', { method: 'POST', requiresAuth: true });
+      const response = await apiFetch('/api/updates/check', { method: 'POST' });
       if (requireLogin(response, checkForUpdates)) return;
       if (!response.ok) {
         setError(t('settingsPage.updates.checkFailed'));
@@ -3605,7 +3590,7 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
     setDownloading(true);
     setError(null);
     try {
-      const response = await apiFetch('/api/updates/download', { method: 'POST', requiresAuth: true });
+      const response = await apiFetch('/api/updates/download', { method: 'POST' });
       if (requireLogin(response, downloadUpdate)) return;
       if (!response.ok) {
         const data = await response.json();
@@ -3626,7 +3611,7 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
     setError(null);
     setNotice(null);
     try {
-      const response = await apiFetch('/api/updates/install', { method: 'POST', requiresAuth: true });
+      const response = await apiFetch('/api/updates/install', { method: 'POST' });
       if (requireLogin(response, installUpdate)) return;
       if (!response.ok) {
         const data = await response.json();
@@ -3653,7 +3638,6 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ channel }),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => setChannel(channel))) return;
       await fetchStatus();
@@ -3668,7 +3652,6 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled }),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => setAutoUpdate(enabled))) return;
       await fetchStatus();
@@ -3862,7 +3845,6 @@ function PasswordChange() {
     try {
       const response = await apiFetch('/api/system/change-password', {
         method: 'POST',
-        requiresAuth: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           current_password: currentPassword,
@@ -3875,17 +3857,6 @@ function PasswordChange() {
       const data = await response.json().catch(() => ({}));
 
       if (response.ok && data.success) {
-        const creds = getStoredCredentials();
-        if (creds) {
-          try {
-            const decoded = atob(creds);
-            const username = decoded.split(':', 1)[0];
-            const newCreds = encodeBasicAuth(username, newPassword);
-            storeCredentials(newCreds, true);
-          } catch {
-            // If we can't update stored creds, the user will be prompted next time
-          }
-        }
         setSuccess(t('settingsPage.password.success'));
         setCurrentPassword('');
         setNewPassword('');
@@ -4066,7 +4037,7 @@ function LogViewer() {
 
   const fetchLog = useCallback(
     async ({ requireLogin, retryLoad }: LogViewerFetchContext): Promise<LogFetchResult<EventLogEntry[]>> => {
-      const response = await apiFetch('/api/system/event-log?limit=200', { requiresAuth: true });
+      const response = await apiFetch('/api/system/event-log?limit=200');
       if (requireLogin(response, retryLoad)) return { kind: 'pending' };
       if (!response.ok) return { kind: 'error', message: labels.loadFailed };
       const data = await response.json().catch(() => ({ events: [] }));
@@ -4130,7 +4101,7 @@ function CentaurLaunchLogViewer() {
 
   const fetchLog = useCallback(
     async ({ requireLogin, retryLoad }: LogViewerFetchContext): Promise<LogFetchResult<CentaurLogPayload>> => {
-      const response = await apiFetch('/api/system/centaur-log', { requiresAuth: true });
+      const response = await apiFetch('/api/system/centaur-log');
       if (requireLogin(response, retryLoad)) return { kind: 'pending' };
       if (response.status === 404) return { kind: 'empty' };
       if (!response.ok) return { kind: 'error', message: labels.loadFailed };
@@ -4185,7 +4156,7 @@ function DebugCard() {
   // next reboot. This reboots via the same endpoint the Power card uses; a 401
   // reuses the card's login-retry plumbing so the reboot resumes after login.
   const reboot = async () => {
-    const response = await apiFetch('/api/system/reboot', { method: 'POST', requiresAuth: true });
+    const response = await apiFetch('/api/system/reboot', { method: 'POST' });
     if (requireLogin(response, reboot)) return;
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.success) {
@@ -4204,7 +4175,6 @@ function DebugCard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: next }),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => setSerialDebug(next))) return;
       if (!response.ok) {
@@ -4237,7 +4207,7 @@ function DebugCard() {
     setError(null);
     setNotice(null);
     try {
-      const response = await apiFetch('/api/system/debug-log', { requiresAuth: true });
+      const response = await apiFetch('/api/system/debug-log');
       if (requireLogin(response, downloadLog)) return;
       if (response.status === 404) {
         setError(t('settingsPage.debug.noLog'));
@@ -4776,7 +4746,6 @@ function DisplayTuningCard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => apply(updates))) return;
       const data = await response.json().catch(() => ({}));
@@ -4949,7 +4918,7 @@ function useAuthedSystemAction() {
       setActionOutcome(null);
       const submit = async (): Promise<void> => {
         try {
-          const response = await apiFetch(`/api/system/${endpoint}`, { method: 'POST', requiresAuth: true });
+          const response = await apiFetch(`/api/system/${endpoint}`, { method: 'POST' });
           if (requireLogin(response, submit)) return;
           const data = await response.json().catch(() => ({}));
           if (response.ok && data.success) {
@@ -5227,7 +5196,6 @@ function CentaurSettings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ direct_mode: next }),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => updateDirectMode(next))) return;
       if (!response.ok) {
@@ -5256,7 +5224,6 @@ function CentaurSettings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ engine, level }),
-        requiresAuth: true,
       });
       if (requireLogin(response, () => saveCentaurEngine(engine, level))) return;
       if (!response.ok) {
@@ -5359,11 +5326,13 @@ function CentaurSettings() {
   }, []);
 
   // Upload a centaur-sd.img.gz image and install it. Uses XHR for upload
-  // progress on the large image. On 401 (no/expired credentials) the login
+  // progress on the large image. On 401 (no/expired session) the login
   // dialog opens and the upload retries after login, mirroring runAction.
-  const uploadCentaurImage = (file: File) => {
-    const credentials = getStoredCredentials();
-    if (!credentials) {
+  // The session is checked first so a signed-out browser is not made to send
+  // the whole image just to be refused; an unknown session is tried anyway.
+  const uploadCentaurImage = async (file: File) => {
+    const session = await fetchLoginSession();
+    if (session && !session.authenticated) {
       promptLogin(async () => uploadCentaurImage(file));
       return;
     }
@@ -5374,7 +5343,6 @@ function CentaurSettings() {
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', buildApiUrl('/api/system/import-centaur'));
-    xhr.setRequestHeader('Authorization', `Basic ${credentials}`);
     if (isCrossOriginApi()) xhr.withCredentials = true;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) setImportProgress(Math.round((e.loaded / e.total) * 100));
@@ -5446,7 +5414,7 @@ function CentaurSettings() {
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (f) uploadCentaurImage(f);
+            if (f) void uploadCentaurImage(f);
           }}
         />
         <Button

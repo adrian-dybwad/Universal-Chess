@@ -129,7 +129,7 @@ def test_clock_requires_no_auth(monkeypatch):
     return 401 and the LiveBoard clock would be empty for unauthenticated users.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     m = _broadcast_module()
     monkeypatch.setattr(m, "get_subscriber", lambda: _FakeSubscriber(None))
     monkeypatch.setattr(m, "request_clock_status_broadcast", lambda: True)

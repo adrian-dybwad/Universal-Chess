@@ -395,10 +395,7 @@ describe('UsbGadgetStatusCard', () => {
     render(<UsbGadgetStatusCard />);
     await user.click(await screen.findByRole('button', { name: 'Reboot now' }));
     expect(confirmSpy).toHaveBeenCalled();
-    expect(apiFetchMock).toHaveBeenCalledWith('/api/system/reboot', {
-      method: 'POST',
-      requiresAuth: true,
-    });
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/system/reboot', { method: 'POST' });
     confirmSpy.mockRestore();
   });
 

@@ -39,7 +39,7 @@ from universalchess.services.account_store import ResolvedIdentity  # noqa: E402
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -262,7 +262,7 @@ def test_accounts_require_auth(client, monkeypatch):
     This guards that none are reachable without auth. A regression shows as a 2xx
     for an unauthenticated request.
     """
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     assert client.get("/api/accounts").status_code == 401
     assert _post_account(client, "lichess", {"api_token": "x"}).status_code == 401
     assert client.post("/api/accounts/lichess/magnusc/delete").status_code == 401

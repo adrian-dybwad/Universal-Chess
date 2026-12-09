@@ -40,7 +40,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, TypeGuard
 from xml.sax.saxutils import (  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
     escape,  # nosec B406  # saxutils.escape performs output encoding (escaping), not XML parsing
 )
@@ -109,6 +109,7 @@ from universalchess.utils.holders import Cell, Lazy
 from universalchess.utils.safe_path import safe_under_base
 from universalchess.utils.timeutils import to_utc_iso
 from universalchess.web.credential_cache import VerifiedCredentialCache
+from universalchess.web.login_sessions import REMEMBERED_SESSION_SECONDS, LoginSessionStore
 from universalchess.web.piece_svg import (
     get_piece_images,
 )
@@ -582,19 +583,31 @@ _VERIFIED_CREDENTIAL_TTL_SECONDS = 60
 _verified_credentials = VerifiedCredentialCache(_VERIFIED_CREDENTIAL_TTL_SECONDS)
 
 
-def _decode_basic_credentials(auth_header):
-    """Return ``(username, password)`` from a Basic ``Authorization`` header, or None.
+def _usable_login(username: str, password: str) -> tuple[str, str] | None:
+    """Return ``(username, password)`` when the pair could be a local account login, else None.
 
-    None for anything that cannot be a local account login: not Basic, not
-    base64, not UTF-8, no ``:`` separator, an empty username or password, the
-    placeholder name macOS Finder sends before the user signs in, or a NUL byte.
-    The header is attacker-controlled and ``pwd.getpwnam`` and PAM both raise
-    ValueError on a NUL, so letting one through answered a login with a server
-    error instead of a refusal.
+    None for an empty username or password, the placeholder name macOS Finder
+    sends before the user signs in, or a NUL byte. Both come from the client,
+    and ``pwd.getpwnam`` and PAM both raise ValueError on a NUL, so letting one
+    through answered a login with a server error instead of a refusal.
 
     The password is returned exactly as sent. The change-password route stores
     it as typed, so stripping it here locked out a password with surrounding
     spaces. The username is stripped: no account name contains whitespace.
+    """
+    username = username.strip()
+    if not username or not password or "\x00" in username or "\x00" in password:
+        return None
+    if username.lower().startswith("no user"):
+        return None
+    return (username, password)
+
+
+def _decode_basic_credentials(auth_header):
+    """Return ``(username, password)`` from a Basic ``Authorization`` header, or None.
+
+    None when the header is not Basic, not base64, not UTF-8 or has no ``:``
+    separator, or when ``_usable_login`` refuses the pair.
     """
     if not auth_header.startswith("Basic "):
         return None
@@ -605,17 +618,12 @@ def _decode_basic_credentials(auth_header):
         app.logger.warning(f"WebDAV auth: credentials are not base64-encoded UTF-8: {e}")
         return None
 
-    if ":" not in decoded or "\x00" in decoded:
+    if ":" not in decoded:
         app.logger.warning("WebDAV auth: Invalid credential format")
         return None
 
     username, password = decoded.split(":", 1)
-    username = username.strip()
-    if not username or not password:
-        return None
-    if username.lower().startswith("no user"):
-        return None
-    return (username, password)
+    return _usable_login(username, password)
 
 
 def _pam_verdict(username, password):
@@ -712,9 +720,28 @@ def _password_accepted(username, pwd_entry, password):
     return _su_accepts_password(username, password)
 
 
-def verify_webdav_authentication():
+def _account_accepts(username: str, password: str) -> bool:
+    """Return whether ``password`` signs in to the local account ``username``.
+
+    The account is looked up on every call, before the cache, so a deleted
+    account stops signing in at once instead of when its remembered password
+    expires.
+    """
+    try:
+        pwd_entry = pwd.getpwnam(username)
+    except KeyError:
+        return False
+    return _verified_credentials.is_accepted(
+        username, password, lambda: _password_accepted(username, pwd_entry, password)
+    )
+
+
+def verify_webdav_authentication() -> tuple[bool, str | None]:
     """Verifies HTTP Basic Authentication for WebDAV requests.
+
     Checks that the user is a valid local system user and password is correct.
+    Only the WebDAV share accepts Basic credentials; the web app's routes take
+    the login session (``signed_in_username``).
 
     Returns:
         Tuple (is_authenticated, username) where is_authenticated is True if
@@ -723,22 +750,36 @@ def verify_webdav_authentication():
 
     """
     credentials = _decode_basic_credentials(request.headers.get("Authorization", ""))
-    if credentials is None:
+    if credentials is None or not _account_accepts(*credentials):
         return (False, None)
-    username, password = credentials
+    return (True, credentials[0])
 
-    # Looked up on every request, before the cache, so a deleted account stops
-    # signing in at once instead of when its remembered password expires.
+
+# The ``__Host-`` prefix makes the browser refuse the cookie unless it is
+# Secure, has Path=/ and names no Domain, so no other host can set or read it.
+SESSION_COOKIE = "__Host-universal-chess-session"
+_login_sessions = LoginSessionStore()
+
+
+def _session_token() -> str:
+    """Return the session token the request's cookie carries, or '' without one."""
+    return request.cookies.get(SESSION_COOKIE, "")
+
+
+def signed_in_username() -> str | None:
+    """Return the account the request's login session signs in to, or None.
+
+    The account is looked up on every request, as for Basic credentials, so a
+    deleted account's sessions stop signing in at once.
+    """
+    username = _login_sessions.username_for(_session_token())
+    if username is None:
+        return None
     try:
-        pwd_entry = pwd.getpwnam(username)
+        pwd.getpwnam(username)
     except KeyError:
-        return (False, None)
-
-    if _verified_credentials.is_accepted(
-        username, password, lambda: _password_accepted(username, pwd_entry, password)
-    ):
-        return (True, username)
-    return (False, None)
+        return None
+    return username
 
 
 def require_webdav_authentication():
@@ -757,10 +798,12 @@ def require_webdav_authentication():
 
 
 def requires_auth(f):
-    """Decorator to require HTTP Basic Auth for API endpoints.
+    """Decorator to require a login session for a web app route.
 
-    Uses the same authentication mechanism as WebDAV (Linux system users).
-    Returns 401 if not authenticated.
+    The session is opened by ``POST /api/auth/login`` with a local account's
+    password. Basic credentials are not accepted here: a browser given the
+    WebDAV password at its own prompt attaches it to every request to the board,
+    including ones another site starts. Returns 401 when nobody is signed in.
 
     Note: Uses 'xBasic' instead of 'Basic' to prevent browser from showing
     its native login dialog. The React app handles authentication UI instead.
@@ -769,8 +812,7 @@ def requires_auth(f):
 
     @wraps(f)
     def decorated(*args, **kwargs):
-        is_authenticated, _ = verify_webdav_authentication()
-        if not is_authenticated:
+        if signed_in_username() is None:
             response = Response(
                 json.dumps({"error": "Authentication required"}),
                 mimetype="application/json",
@@ -783,6 +825,75 @@ def requires_auth(f):
         return f(*args, **kwargs)
 
     return decorated
+
+
+def _is_login_request(data: object) -> TypeGuard[dict[str, Any]]:
+    """Return whether ``data`` has the login body's shape: two strings and a boolean."""
+    return (
+        isinstance(data, dict)
+        and isinstance(data.get("username"), str)
+        and isinstance(data.get("password"), str)
+        and isinstance(data.get("remember"), bool)
+    )
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login() -> Response | tuple[Response, int]:
+    """Check a local account's password and open a login session for this browser.
+
+    Body: ``{"username": str, "password": str, "remember": bool}``. The session
+    token goes only into an ``HttpOnly`` cookie, so no script in the page can
+    read it; ``remember`` gives the cookie a Max-Age, and without it the cookie
+    ends with the browser. A wrong password and an unknown account get the same
+    401, so the answer does not reveal which accounts exist.
+    """
+    data = request.get_json(force=True, silent=True)
+    if not _is_login_request(data):
+        return jsonify({"success": False, "error": "Invalid login request"}), 400
+
+    login = _usable_login(data["username"], data["password"])
+    if login is None or not _account_accepts(*login):
+        return jsonify({"success": False, "error": "Invalid username or password"}), 401
+
+    username = login[0]
+    remembered = data["remember"]
+    token = _login_sessions.open_session(username, remembered=remembered)
+    response = jsonify({"success": True, "username": username})
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=REMEMBERED_SESSION_SECONDS if remembered else None,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="Strict",
+    )
+    return response
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout() -> Response:
+    """End this browser's login session on the board and clear its cookie.
+
+    The board forgets the token as well, so a copy of the cookie kept elsewhere
+    signs in nobody. Answers success with no session too: the browser is then
+    signed out either way.
+    """
+    _login_sessions.close_session(_session_token())
+    response = jsonify({"success": True})
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="Strict")
+    return response
+
+
+@app.route("/api/auth/session", methods=["GET"])
+def api_auth_session() -> Response:
+    """Report which account this browser's session signs in to.
+
+    The page cannot read its ``HttpOnly`` cookie, so this is how it knows
+    whether to offer Log out and which name to fill in.
+    """
+    username = signed_in_username()
+    return jsonify({"authenticated": username is not None, "username": username})
 
 
 def sanitize_path(request_path):
@@ -1466,6 +1577,40 @@ def _names_stored_game_file(sanitized_path: str) -> bool:
     a game.
     """
     return "/PGNs/" in sanitized_path and sanitized_path != "/PGNs/desktop.ini"
+
+
+_READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _hostname(authority: str) -> str | None:
+    """Return the lowercased hostname of a ``host[:port]`` authority, or None without one."""
+    return urllib.parse.urlsplit("//" + authority).hostname
+
+
+@app.before_request
+def refuse_cross_site_writes() -> tuple[Response, int] | None:
+    """Refuse a state-changing request a browser sent for a page on another site.
+
+    A browser attaches the session cookie, and any password typed into its own
+    login prompt (the WebDAV share's), to a form another site posts to the
+    board. Browsers name the page's origin in ``Origin`` on every such request;
+    ``null`` from a sandboxed frame or a redirect names none and is refused.
+    The board's own pages share its hostname, and the port and scheme are not
+    compared: nginx serves the board's pages on 443 and only the certificate
+    page on 80. Clients that are not browsers -- WebDAV, scripts -- send no
+    ``Origin``, and no site can make them send a request, so they pass.
+
+    Registered before ``handle_preflight`` so it runs first, ahead of WebDAV writes.
+    """
+    if request.method in _READ_ONLY_METHODS:
+        return None
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return None
+    origin_hostname = urllib.parse.urlsplit(origin).hostname
+    if origin_hostname is not None and origin_hostname == _hostname(request.host):
+        return None
+    return jsonify({"success": False, "error": "Cross-site request refused"}), 403
 
 
 @app.before_request
@@ -8206,8 +8351,9 @@ def api_change_password():
 
         {"current_password": "...", "new_password": "..."}
 
-    ``current_password`` must equal the password the request authenticated
-    with. Uses chpasswd(8) to update the Linux user password.
+    ``current_password`` must sign in to the session's account. Uses
+    chpasswd(8) to update the Linux user password, then ends the account's
+    other login sessions.
     """
     forwarded_proto = request.headers.get("X-Forwarded-Proto", "http")
     if forwarded_proto != "https":
@@ -8239,25 +8385,17 @@ def api_change_password():
     if any(c in new_password for c in _CHPASSWD_FORBIDDEN_CHARS):
         return jsonify({"error": "New password contains invalid characters"}), 400
 
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Basic "):
-        return jsonify({"error": "Authentication required"}), 401
-
-    # Decoded by the same rules requires_auth authenticated, so the account
-    # whose password changes is the one that signed in.
-    credentials = _decode_basic_credentials(auth_header)
-    if credentials is None:
-        return jsonify({"error": "Invalid credentials"}), 401
-    username, signed_in_password = credentials
+    # requires_auth has signed this session in, so the account whose password
+    # changes is the one that logged in.
+    username = signed_in_username()
     # The username is interpolated into the same chpasswd record, so a newline in
     # it is the same record-injection vector as the password above.
-    if any(c in username for c in _CHPASSWD_FORBIDDEN_CHARS):
+    if username is None or any(c in username for c in _CHPASSWD_FORBIDDEN_CHARS):
         return jsonify({"error": "Invalid credentials"}), 401
-    # requires_auth has just verified the header password against the system, so
-    # matching it proves the typed current password. Without this the field was
-    # never checked, and stored browser credentials alone could set a new one.
+    # The session holds no password, so the typed one is checked against the
+    # account. Without this a signed-in browser alone could set a new password.
     # 400, not 403: the Settings page shows a 403 as "HTTPS required".
-    if not hmac.compare_digest(current_password.encode(), signed_in_password.encode()):
+    if not _account_accepts(username, current_password):
         return jsonify({"error": "Current password is incorrect"}), 400
 
     proc = subprocess.run(  # nosec B603 B607 - argv list (no shell); 'sudo'/'chpasswd' are standard system binaries
@@ -8274,6 +8412,9 @@ def api_change_password():
         return jsonify({"error": "Failed to change password"}), 500
 
     _verified_credentials.forget(username)
+    # Whoever held a session opened with the old password loses it; the browser
+    # that made the change stays signed in.
+    _login_sessions.close_other_sessions(username, keep_token=_session_token())
     return jsonify({"success": True})
 
 

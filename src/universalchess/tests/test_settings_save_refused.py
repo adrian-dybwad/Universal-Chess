@@ -109,7 +109,7 @@ NOTHING_SENT = {"sse_events": [], "main_notifications": 0, "board_commands": [],
 def client(monkeypatch):
     """A test client past HTTP Basic Auth, on a board whose panel is a UC8151D."""
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     monkeypatch.setattr(webapp, "_active_waveform_controller", lambda: "uc8151d")
     return webapp.app.test_client()
 

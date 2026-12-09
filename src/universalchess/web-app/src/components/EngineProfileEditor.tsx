@@ -297,7 +297,6 @@ export function EngineProfileEditor({
             use_defaults: useDefaults,
             ...(values !== undefined ? { values } : {}),
           }),
-          requiresAuth: true,
         });
         if (requireLogin(resp, submit)) return;
         const data = await resp.json().catch(() => ({}));
@@ -357,7 +356,6 @@ export function EngineProfileEditor({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ values: payload }),
-          requiresAuth: true,
         });
         if (requireLogin(resp, submit)) return;
         const data = await resp.json().catch(() => ({}));
@@ -424,7 +422,7 @@ export function EngineProfileEditor({
       try {
         const resp = await apiFetch(
           `/api/engines/${engineName}/profiles/${encodeURIComponent(selectedId)}/delete`,
-          { method: 'POST', requiresAuth: true },
+          { method: 'POST' },
         );
         if (requireLogin(resp, submit)) return;
         const data = await resp.json().catch(() => ({}));
@@ -454,7 +452,6 @@ export function EngineProfileEditor({
       try {
         const resp = await apiFetch(`/api/engines/${engineName}/profiles/reset`, {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(resp, submit)) return;
         const data = await resp.json().catch(() => ({}));
@@ -505,7 +502,6 @@ export function EngineProfileEditor({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ keep }),
-          requiresAuth: true,
         });
         if (requireLogin(resp, submit)) return;
         const data = await resp.json().catch(() => ({}));

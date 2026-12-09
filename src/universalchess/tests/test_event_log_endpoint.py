@@ -43,7 +43,7 @@ def log_path(tmp_path, monkeypatch):
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -53,7 +53,7 @@ def test_event_log_requires_auth(monkeypatch):
     # event messages can name engines/versions/failures. Manifestation if the
     # decorator is dropped: an unauthenticated GET returns 200 with event data.
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     assert unauth.get("/api/system/event-log").status_code == 401
 

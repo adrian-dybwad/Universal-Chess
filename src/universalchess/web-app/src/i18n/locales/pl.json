@@ -399,7 +399,9 @@
     "password": "Hasło",
     "passwordPlaceholder": "Podaj swoje hasło",
     "rememberMe": "Zapamiętaj mnie na tym urządzeniu",
-    "clearSaved": "Wyczyść zapisane dane logowania",
+    "logOut": "Wyloguj",
+    "failed": "Nie udało się zalogować. Sprawdź połączenie z szachownicą i spróbuj ponownie.",
+    "logOutFailed": "Nie udało się wylogować. Sprawdź połączenie z szachownicą i spróbuj ponownie.",
     "login": "Zaloguj się"
   },
   "apiSettings": {

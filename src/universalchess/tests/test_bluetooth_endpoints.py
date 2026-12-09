@@ -45,7 +45,7 @@ def _bt_module():
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -72,7 +72,7 @@ def test_status_returns_radio_and_paired(client, monkeypatch):
 def test_scan_requires_auth(monkeypatch):
     """Scan is privileged and auth-gated (returns 401 without auth)."""
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     assert unauth.post("/api/connectivity/bluetooth/scan").status_code == 401
 

@@ -69,7 +69,7 @@ def _post_rules() -> list:
 def unauthenticated_client(monkeypatch):
     """A test client whose every request fails authentication."""
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     return webapp.app.test_client()
 
 

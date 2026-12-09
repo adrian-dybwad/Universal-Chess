@@ -19,15 +19,14 @@ import { installedEngine } from '../test/fixtures/engine';
  * persisted state, resetting an engine's profiles (which deletes every custom
  * profile), and dismissing a recorded engine failure. Any unauthenticated caller
  * could reach them. The server now rejects them (see the Python
- * test_engine_endpoint_auth), so the client must send credentials and must offer
- * a way to obtain them.
+ * test_engine_endpoint_auth), so the client must offer a way to log in. The
+ * browser then signs the request in with the board's session cookie.
  *
  * How a regression manifests
  * --------------------------
- * Dropping `requiresAuth` sends the POST with no Authorization header, so the
- * board rejects an action the user is entitled to perform. Dropping the 401
- * branch leaves the button silently dead -- no dialog, no retry, and for dismiss
- * not even an error, because that handler deliberately ignores failures.
+ * Dropping the 401 branch leaves the button silently dead -- no dialog, no
+ * retry, and for dismiss not even an error, because that handler deliberately
+ * ignores failures.
  */
 
 // Stands in for the real login form: one button that reports success, which is
@@ -39,13 +38,10 @@ vi.mock('../components/LoginDialog', () => ({
 
 const ENGINE = 'berserk';
 const DISPLAY_NAME = 'Berserk';
-const CREDENTIALS = 'dGVzdGVyOnNlY3JldA=='; // base64 "tester:secret"
-const AUTH_STORAGE_KEY = 'universal-chess-auth';
 
 interface RecordedCall {
   url: string;
   method: string;
-  authorization: string | undefined;
 }
 
 // Shape of GET /api/engines/status. Declared here (Settings keeps its copy
@@ -113,10 +109,11 @@ const berserkNeedingRepair: EngineDefinition = {
 };
 
 /**
- * Stub fetch: reads succeed, and every engine POST answers `postStatus`.
- * Returns the recorded calls so tests can assert method, URL and credentials.
+ * Stub fetch: reads succeed, and every engine POST is refused with 401 until
+ * `board.signedIn` is set, as the board refuses a browser with no session.
+ * Returns the recorded calls so tests can assert method and URL.
  */
-function mockFetch(postStatus: number, status: InstallStatus, engine: EngineDefinition = berserk) {
+function mockFetch(status: InstallStatus, engine: EngineDefinition = berserk) {
   setLiveStatus({
     activity: { active: false, activities: [] },
     engine: status as unknown as Record<string, unknown>,
@@ -128,11 +125,12 @@ function mockFetch(postStatus: number, status: InstallStatus, engine: EngineDefi
     webBuild: null,
   });
   const calls: RecordedCall[] = [];
+  const board = { signedIn: false };
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (method === 'POST') {
-      const headers = (init?.headers ?? {}) as Record<string, string>;
-      calls.push({ url, method, authorization: headers['Authorization'] });
+      calls.push({ url, method });
+      const postStatus = board.signedIn ? 200 : 401;
       return jsonResponse({ success: postStatus < 400 }, postStatus);
     }
 
@@ -157,7 +155,7 @@ function mockFetch(postStatus: number, status: InstallStatus, engine: EngineDefi
   });
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('EventSource', MockEventSource);
-  return calls;
+  return { calls, board };
 }
 
 const postsTo = (calls: RecordedCall[], url: string) => calls.filter((c) => c.url === url);
@@ -237,7 +235,6 @@ describe('Settings engines tab authentication', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
-    localStorage.clear();
     // Reset is behind a confirmation; accept it so the request runs.
     vi.stubGlobal('confirm', () => true);
   });
@@ -245,34 +242,22 @@ describe('Settings engines tab authentication', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    localStorage.clear();
     __resetLiveStatus();
   });
 
-  it.each(ACTIONS)('sends stored credentials to $name', async ({ url, status, engine, trigger }) => {
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
-    const calls = mockFetch(200, status, engine);
-    renderSettings();
-    await trigger();
-
-    await waitFor(() => expect(postsTo(calls, url)).toHaveLength(1));
-    expect(postsTo(calls, url)[0].authorization).toBe(`Basic ${CREDENTIALS}`);
-  });
-
   it.each(ACTIONS)('prompts for login and retries when rejected: $name', async ({ url, status, engine, trigger }) => {
-    const calls = mockFetch(401, status, engine);
+    const { calls, board } = mockFetch(status, engine);
     renderSettings();
     await trigger();
 
     await waitFor(() => expect(postsTo(calls, url)).toHaveLength(1));
-    expect(postsTo(calls, url)[0].authorization).toBeUndefined();
     const login = await screen.findByTestId('login-submit');
 
-    // A real login stores credentials before reporting success.
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
+    // A real login reports success only once the board has opened a session.
+    board.signedIn = true;
     fireEvent.click(login);
 
     await waitFor(() => expect(postsTo(calls, url)).toHaveLength(2));
-    expect(postsTo(calls, url)[1].authorization).toBe(`Basic ${CREDENTIALS}`);
+    expect(screen.queryByTestId('login-submit')).not.toBeInTheDocument();
   });
 });

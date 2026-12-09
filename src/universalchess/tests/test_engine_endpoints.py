@@ -83,7 +83,7 @@ def client(monkeypatch):
     # install/uninstall are @requires_auth (they mutate the system via apt/source
     # builds); bypass HTTP Basic Auth so the contract tests reach the handlers.
     # Dedicated *_requires_auth tests below pin the 401 path separately.
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -138,7 +138,7 @@ def test_install_requires_auth(monkeypatch):
     POST starts a system-mutating install and returns 200 instead of 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(
@@ -158,7 +158,7 @@ def test_uninstall_requires_auth(monkeypatch):
     removes the engine and returns 200 instead of 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(
@@ -404,7 +404,7 @@ def test_repair_requires_auth(monkeypatch):
     dropped: an unauthenticated POST starts a system-mutating repair.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(

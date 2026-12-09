@@ -396,7 +396,9 @@
     "password": "Password",
     "passwordPlaceholder": "Inserisci la password",
     "rememberMe": "Ricordami su questo dispositivo",
-    "clearSaved": "Cancella credenziali salvate",
+    "logOut": "Esci",
+    "failed": "Accesso non riuscito. Controlla la connessione con la scacchiera e riprova.",
+    "logOutFailed": "Disconnessione non riuscita. Controlla la connessione con la scacchiera e riprova.",
     "login": "Accedi"
   },
   "apiSettings": {

@@ -40,7 +40,7 @@ from universalchess.board import display_settings  # noqa: E402
 def client(monkeypatch):
     configure_for_testing(webapp)
     # Bypass HTTP Basic Auth so the protected endpoints are reachable in tests.
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -122,7 +122,7 @@ def test_set_debug_serial_requires_auth(monkeypatch):
     credentials (status is not 401).
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(
@@ -232,7 +232,7 @@ def test_download_debug_log_requires_auth(monkeypatch):
     not 401).
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.get("/api/system/debug-log")
@@ -816,7 +816,7 @@ def test_set_display_tuning_requires_auth(monkeypatch):
     credentials (status is not 401).
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(

@@ -45,7 +45,7 @@ def _human_engine_players():
 def client(monkeypatch):
     configure_for_testing(webapp)
     # Bypass HTTP Basic Auth so the protected endpoints are reachable in tests.
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     monkeypatch.setattr(webapp, "_read_player_dicts", _human_engine_players)
     return webapp.app.test_client()
 
@@ -254,7 +254,7 @@ def test_setup_position_requires_auth(monkeypatch):
     A fresh client without the auth bypass must get 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     resp = unauth.post(
         "/api/board/setup-position",
@@ -313,7 +313,7 @@ def test_new_game_requires_auth(monkeypatch):
     auth bypass must get 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     resp = unauth.post("/api/board/new-game")
     assert resp.status_code == 401
@@ -366,7 +366,7 @@ def test_resume_game_requires_auth(monkeypatch):
     auth bypass must get 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     resp = unauth.post("/api/games/42/resume")
     assert resp.status_code == 401
@@ -471,7 +471,7 @@ def test_board_key_requires_auth(monkeypatch):
     board-control endpoints. A fresh client without the auth bypass must get 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     resp = unauth.post(
         "/api/board/key",
@@ -605,7 +605,7 @@ def test_board_move_requires_auth(monkeypatch):
     board-control endpoints. A fresh client without the auth bypass must get 401.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     resp = unauth.post(
         "/api/board/move",

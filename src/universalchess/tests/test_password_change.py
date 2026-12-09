@@ -7,9 +7,9 @@ Guards that:
   - chpasswd is called correctly on success
 """
 
-import base64
 import importlib
 import sys
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -48,31 +48,24 @@ NEW_PASSWORD = "newpassword"
 
 @pytest.fixture
 def authed(monkeypatch):
-    """Force verify_webdav_authentication to succeed."""
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, TEST_USERNAME))
-
-
-def _auth_header(username, password):
-    """Build a Basic auth header. Credentials are required, never defaulted.
-
-    Taking them explicitly keeps each test's identity visible at the call site,
-    so a test asserting on the username cannot silently diverge from the one the
-    request actually sent.
-    """
-    encoded = base64.b64encode(f"{username}:{password}".encode()).decode()
-    return {"Authorization": f"Basic {encoded}"}
-
-
-def _default_auth_header():
-    """The Basic auth header for the standard test account."""
-    return _auth_header(TEST_USERNAME, CURRENT_PASSWORD)
+    """Sign the request in as ``TEST_USERNAME``, whose password is ``CURRENT_PASSWORD``."""
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: TEST_USERNAME)
+    monkeypatch.setattr(
+        webapp.pwd, "getpwnam", lambda _name: SimpleNamespace(pw_passwd="x", pw_uid=1000)
+    )
+    monkeypatch.setattr(
+        webapp,
+        "_password_accepted",
+        lambda username, _pwd_entry, password: (
+            (username, password) == (TEST_USERNAME, CURRENT_PASSWORD)
+        ),
+    )
 
 
 def _change_password_request(
     client, current_password=CURRENT_PASSWORD, new_password=NEW_PASSWORD, extra_headers=None
 ):
     headers = {
-        **_default_auth_header(),
         "X-Forwarded-Proto": "https",
         "Content-Type": "application/json",
     }
@@ -96,7 +89,7 @@ class TestHttpsEnforcement:
         resp = client.post(
             "/api/system/change-password",
             json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
-            headers={**_default_auth_header(), "X-Forwarded-Proto": "http"},
+            headers={"X-Forwarded-Proto": "http"},
         )
         assert resp.status_code == 403
         assert b"HTTPS" in resp.data
@@ -109,7 +102,6 @@ class TestHttpsEnforcement:
         resp = client.post(
             "/api/system/change-password",
             json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
-            headers=_default_auth_header(),
         )
         assert resp.status_code == 403
 
@@ -177,7 +169,6 @@ class TestInputValidation:
         regression manifests: a 500 or an exception instead of 400.
         """
         headers = {
-            **_default_auth_header(),
             "X-Forwarded-Proto": "https",
             "Content-Type": "application/json",
         }
@@ -216,28 +207,19 @@ class TestChpasswdRecordInjection:
             mock_run.assert_not_called()
 
     @pytest.mark.usefixtures("authed")
-    def test_rejects_record_separator_in_username(self, client):
-        """A newline in the basic-auth username must also be rejected.
+    def test_rejects_record_separator_in_username(self, client, monkeypatch):
+        """A newline in the signed-in username must also be rejected.
 
         Why: the username is interpolated into the same chpasswd record, so a
         newline in it is the same injection vector even with a clean password.
-        The username is taken from the Authorization header (not the authed
-        fixture's return), so a crafted header reaches the chpasswd call.
-        How a regression shows: without the guard chpasswd is invoked with a
-        two-line payload and the endpoint returns 200 instead of 401.
+        The route takes the username from the session, so the session is what
+        names the crafted account here. How a regression shows: without the
+        guard chpasswd is invoked with a two-line payload and the endpoint
+        returns 200 instead of 401.
         """
-        crafted = base64.b64encode(f"{TEST_USERNAME}\nroot:{CURRENT_PASSWORD}".encode()).decode()
-        headers = {
-            "Authorization": f"Basic {crafted}",
-            "X-Forwarded-Proto": "https",
-            "Content-Type": "application/json",
-        }
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: f"{TEST_USERNAME}\nroot")
         with patch("universalchess.web.app.subprocess.run") as mock_run:
-            resp = client.post(
-                "/api/system/change-password",
-                json={"current_password": CURRENT_PASSWORD, "new_password": NEW_PASSWORD},
-                headers=headers,
-            )
+            resp = _change_password_request(client)
             assert resp.status_code == 401
             mock_run.assert_not_called()
 

@@ -106,7 +106,6 @@ export function SyzygyCard() {
     try {
       const response = await apiFetch('/api/syzygy', {
         method: 'POST',
-        requiresAuth: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });

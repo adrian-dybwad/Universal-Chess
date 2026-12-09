@@ -47,7 +47,7 @@ def client(monkeypatch, log_dir):
     """Authenticated Flask client with Centaur log under the temp log dir."""
     del log_dir  # fixture applies the env; client only needs auth
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -61,7 +61,7 @@ def test_centaur_log_requires_auth(monkeypatch, log_dir):
     """
     del log_dir
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.get("/api/system/centaur-log")

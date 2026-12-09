@@ -45,7 +45,7 @@ finally:
 def client(monkeypatch):
     configure_for_testing(webapp)
     # Bypass HTTP Basic Auth so the protected endpoints are reachable in tests.
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -327,7 +327,7 @@ def test_system_action_requires_auth(monkeypatch, endpoint):
     not 401).
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
 
     resp = unauth.post(f"/api/system/{endpoint}")
@@ -518,7 +518,7 @@ def test_return_to_universal_requires_auth(monkeypatch):
     credentials (status is not 401).
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     calls = []
     monkeypatch.setattr("subprocess.run", _recording_run(calls))
     unauth = webapp.app.test_client()

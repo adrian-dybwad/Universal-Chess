@@ -37,8 +37,6 @@ vi.mock('../components/LoginDialog', () => ({
     ) : null,
 }));
 
-const CREDENTIALS = 'dGVzdGVyOnNlY3JldA=='; // base64 "tester:secret"
-const AUTH_STORAGE_KEY = 'universal-chess-auth';
 const POSITION_NAME = 'my_spot';
 const POSITION_FEN = '8/8/8/8/8/8/8/K6k w - - 0 1';
 const NEW_POSITION = { name: 'Fresh', fen: '8/8/8/8/8/8/8/K6k b - - 0 1' };
@@ -123,14 +121,13 @@ describe('Positions login retry', () => {
   });
 
   it('replays a position setup after login', async () => {
-    // Why: the board rejects the setup when no credentials are held. Without a
+    // Why: the board rejects the setup when nobody is signed in. Without a
     // replay the user logs in and the position is never set up.
     const posts = mockFetch(401);
     renderPositions();
     await setUpPosition();
 
     await waitFor(() => expect(postsTo(posts, SETUP_URL)).toHaveLength(1));
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     // Same position, not merely some retry: a replay that lost the entry would
@@ -148,7 +145,6 @@ describe('Positions login retry', () => {
     await saveNewPosition();
 
     await waitFor(() => expect(postsTo(posts, POSITIONS_URL)).toHaveLength(1));
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     await waitFor(() => expect(postsTo(posts, POSITIONS_URL)).toHaveLength(2));
@@ -172,7 +168,6 @@ describe('Positions login retry', () => {
 
     await setUpPosition();
     await waitFor(() => expect(postsTo(posts, SETUP_URL)).toHaveLength(1));
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     await waitFor(() => expect(postsTo(posts, SETUP_URL)).toHaveLength(2));

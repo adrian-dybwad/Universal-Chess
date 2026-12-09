@@ -127,7 +127,6 @@ export function LegacyCaBanner() {
     try {
       const resp = await apiFetch(SWITCH_REQUEST[target].path, {
         method: 'POST',
-        requiresAuth: true,
       });
       if (resp.status === 401) {
         onUnauthorized(() => switchTo(target, true));

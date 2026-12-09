@@ -3,14 +3,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { CertificateCard } from './CertificateCard';
-import { clearCredentials, storeCredentials } from '../utils/api';
 
 /**
  * Guards the System-tab certificate card: the opt-in router DNS suffix and the
  * reissue (rotate) action.
  *
  * Both replace the certificate every phone and computer has installed, so each
- * must be confirmed, must send credentials, and -- once the board has issued
+ * must be confirmed and -- once the board has issued
  * the new certificate -- must take this browser to the plain-HTTP install page,
  * because its HTTPS page stops loading the moment the board serves a
  * certificate it has not installed.
@@ -20,7 +19,6 @@ const BOARD_API_URL = 'https://dgtcentaur.local';
 const INSTALL_ADDRESS = 'http://dgtcentaur.local';
 const INSTALL_URL = `${INSTALL_ADDRESS}/`;
 const FINGERPRINT = 'AB:CD:EF';
-const STORED_CREDENTIALS = 'dGVzdGVyOnNlY3JldA==';
 
 let apiUrl = BOARD_API_URL;
 vi.mock('../utils/api', async (importOriginal) => ({
@@ -61,7 +59,7 @@ function jsonResponse(body: unknown, status = 200): JsonResponseLike {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-interface PostRecord { url: string; body: unknown; authorization: string | undefined }
+interface PostRecord { url: string; body: unknown }
 let posts: PostRecord[] = [];
 let certificate: CertificatePayload;
 let postResponse: JsonResponseLike;
@@ -70,7 +68,6 @@ let confirmAnswer: boolean;
 
 beforeEach(() => {
   apiUrl = BOARD_API_URL;
-  storeCredentials(STORED_CREDENTIALS);
   posts = [];
   certificate = certificatePayload();
   postResponse = jsonResponse({ success: true, replaced: true });
@@ -79,12 +76,7 @@ beforeEach(() => {
     const method = (init?.method ?? 'GET').toUpperCase();
     if (method === 'GET' && url === '/api/tls/certificate') return jsonResponse(certificate);
     if (method === 'POST') {
-      const headers = (init?.headers ?? {}) as Record<string, string>;
-      posts.push({
-        url,
-        body: init?.body ? JSON.parse(init.body as string) : null,
-        authorization: headers.Authorization,
-      });
+      posts.push({ url, body: init?.body ? JSON.parse(init.body as string) : null });
       return postResponse;
     }
     return jsonResponse({}, 404);
@@ -96,7 +88,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  clearCredentials();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -215,10 +206,10 @@ describe('CertificateCard readout', () => {
 
 describe('CertificateCard changes', () => {
   it('saves the suffix after confirmation and sends this browser to the install page', async () => {
-    // The full path: confirm, authenticated POST of the typed value, then the
-    // install page, because this browser no longer trusts the board. A
-    // regression skips the confirmation, sends no credentials, posts a
-    // different value, or leaves the browser on a page that stops loading.
+    // The full path: confirm, POST of the typed value, then the install page,
+    // because this browser no longer trusts the board. A regression skips the
+    // confirmation, posts a different value, or leaves the browser on a page
+    // that stops loading.
     await renderLoaded();
     fireEvent.change(suffixInput(), { target: { value: 'lan' } });
     fireEvent.click(saveButton());
@@ -226,7 +217,7 @@ describe('CertificateCard changes', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith(INSTALL_URL));
     expect(window.confirm).toHaveBeenCalledTimes(1);
     expect(posts).toEqual([
-      { url: '/api/tls/router-suffix', body: { router_suffix: 'lan' }, authorization: `Basic ${STORED_CREDENTIALS}` },
+      { url: '/api/tls/router-suffix', body: { router_suffix: 'lan' } },
     ]);
   });
 
@@ -243,15 +234,14 @@ describe('CertificateCard changes', () => {
   });
 
   it('reissues after confirmation and sends this browser to the install page', async () => {
-    // Rotation is the destructive action; it must be confirmed, authenticated,
-    // and followed by the install page. A regression posts without asking,
-    // without credentials, or strands the browser.
+    // Rotation is the destructive action; it must be confirmed and followed by
+    // the install page. A regression posts without asking or strands the browser.
     await renderLoaded();
     fireEvent.click(reissueButton());
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(INSTALL_URL));
     expect(window.confirm).toHaveBeenCalledTimes(1);
-    expect(posts.map((p) => [p.url, Boolean(p.authorization)])).toEqual([['/api/tls/reissue', true]]);
+    expect(posts.map((p) => p.url)).toEqual(['/api/tls/reissue']);
   });
 
   it.each([

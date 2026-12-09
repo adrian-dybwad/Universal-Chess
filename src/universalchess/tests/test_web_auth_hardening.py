@@ -42,8 +42,15 @@ def client():
 
 
 @pytest.fixture
-def authed(monkeypatch):
+def webdav_authed(monkeypatch):
+    """Accept the request's Basic credentials, as the WebDAV share would."""
     monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+
+
+@pytest.fixture
+def authed(monkeypatch):
+    """Sign the request in, as a login session would."""
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
 
 class _Clock:
@@ -75,7 +82,7 @@ def clock(monkeypatch):
 class TestWebdavChmodFeatureRemoved:
     """Uploading 777.txt must never change file permissions."""
 
-    @pytest.mark.usefixtures("authed")
+    @pytest.mark.usefixtures("webdav_authed")
     def test_put_777_does_not_widen_permissions(self, client, monkeypatch, tmp_path):
         """A 777.txt upload listing a file must leave that file's mode untouched.
 
@@ -94,7 +101,7 @@ class TestWebdavChmodFeatureRemoved:
         assert resp.status_code in (201, 204)
         assert stat.S_IMODE(os.stat(victim).st_mode) == 0o600
 
-    @pytest.mark.usefixtures("authed")
+    @pytest.mark.usefixtures("webdav_authed")
     def test_chmod_is_never_called_during_a_put(self, client, monkeypatch, tmp_path):
         """No WebDAV PUT may invoke chmod at all.
 
@@ -110,7 +117,7 @@ class TestWebdavChmodFeatureRemoved:
 
         assert calls == []
 
-    @pytest.mark.usefixtures("authed")
+    @pytest.mark.usefixtures("webdav_authed")
     def test_upload_is_still_stored(self, client, monkeypatch, tmp_path):
         """Removing the chmod behaviour must not break ordinary WebDAV writes.
 
@@ -642,11 +649,11 @@ def su_decides(backends):
 
 
 class TestVerifiedCredentialsAreRemembered:
-    """A signed-in browser's repeated requests do not each start a password check.
+    """A WebDAV client's repeated requests do not each start a password check.
 
     Basic auth sends the password with every request, and checking it can start
-    a process (``su``, or PAM's ``unix_chkpwd``). Every one of the web app's
-    polling requests from an account other than the service's own ran ``su``.
+    a process (``su``, or PAM's ``unix_chkpwd``). Every request a file manager
+    made for an account other than the service's own ran ``su``.
     """
 
     def test_a_repeated_request_asks_no_backend(self, su_decides):
@@ -750,15 +757,16 @@ class TestVerifiedCredentialsAreRemembered:
             "run",
             lambda argv, **_kwargs: subprocess.CompletedProcess(argv, 0, "", ""),
         )
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: ACCOUNT)
         _verify(_credentials(ACCOUNT, PASSWORD))
 
         response = client.post(
             "/api/system/change-password",
             json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
-            headers={**_credentials(ACCOUNT, PASSWORD), "X-Forwarded-Proto": "https"},
+            headers={"X-Forwarded-Proto": "https"},
         )
 
         assert response.status_code == 200
-        assert su_decides.su.launches == 1  # the route's own sign-in was remembered
+        assert su_decides.su.launches == 1  # the current-password check was remembered
         _verify(_credentials(ACCOUNT, PASSWORD))
         assert su_decides.su.launches == 2

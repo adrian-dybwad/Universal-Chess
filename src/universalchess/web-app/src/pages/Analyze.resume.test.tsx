@@ -37,7 +37,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 
 vi.mock('../components/LoginDialog', () => ({ LoginDialog: () => null }));
@@ -110,7 +109,7 @@ describe('Analyze Resume', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith(
         '/api/games/5/resume',
-        expect.objectContaining({ method: 'POST', requiresAuth: true }),
+        expect.objectContaining({ method: 'POST' }),
       ),
     );
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/board'));
@@ -136,7 +135,7 @@ describe('Analyze Resume', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith(
         '/api/games/5/resume',
-        expect.objectContaining({ method: 'POST', requiresAuth: true }),
+        expect.objectContaining({ method: 'POST' }),
       ),
     );
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/board'));

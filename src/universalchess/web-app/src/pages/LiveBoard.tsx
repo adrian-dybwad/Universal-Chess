@@ -49,7 +49,7 @@ export function LiveBoard() {
     setConfirmNewGame(false);
     setNewGameBusy(true);
     try {
-      const response = await apiFetch('/api/board/new-game', { method: 'POST', requiresAuth: true });
+      const response = await apiFetch('/api/board/new-game', { method: 'POST' });
       if (response.status === 401) {
         onUnauthorized(runStartNewGame);
         return;

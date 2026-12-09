@@ -64,7 +64,7 @@ export function Games() {
   // render of the same screen.
   const loadGames = useCallback(async () => {
     try {
-      const response = await apiFetch('/api/games', { requiresAuth: true });
+      const response = await apiFetch('/api/games');
       if (response.status === 401) {
         setGames([]);
         setListState('unauthorized');
@@ -136,7 +136,7 @@ export function Games() {
 
     const showPgn = async (): Promise<void> => {
       try {
-        const response = await apiFetch(`/getpgn/${gameId}`, { requiresAuth: true });
+        const response = await apiFetch(`/getpgn/${gameId}`);
         if (requireLogin(response, showPgn)) return;
         const pgn = await response.text();
         setExpandedPgn((prev) => ({ ...prev, [gameId]: pgn }));
@@ -190,7 +190,6 @@ export function Games() {
       try {
         const response = await apiFetch(`/deletegame/${gameId}`, {
           method: 'POST',
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;
@@ -229,7 +228,6 @@ export function Games() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ids }),
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;
@@ -265,7 +263,6 @@ export function Games() {
       try {
         const response = await apiFetch(`/api/games/${gameId}/resume`, {
           method: 'POST',
-          requiresAuth: true,
         });
 
         if (requireLogin(response, submit)) return;

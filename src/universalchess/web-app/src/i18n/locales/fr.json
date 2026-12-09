@@ -396,7 +396,9 @@
     "password": "Mot de passe",
     "passwordPlaceholder": "Saisissez votre mot de passe",
     "rememberMe": "Se souvenir de moi sur cet appareil",
-    "clearSaved": "Effacer les identifiants enregistrés",
+    "logOut": "Se déconnecter",
+    "failed": "Connexion impossible. Vérifiez la liaison avec le plateau et réessayez.",
+    "logOutFailed": "Déconnexion impossible. Vérifiez la liaison avec le plateau et réessayez.",
     "login": "Connexion"
   },
   "apiSettings": {

@@ -58,7 +58,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 
 vi.mock('../components/LoginDialog', () => ({ LoginDialog: () => null }));
@@ -117,7 +116,7 @@ describe('Analyze gap-fill', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith(
         '/api/games/5/analyze',
-        expect.objectContaining({ method: 'POST', requiresAuth: true }),
+        expect.objectContaining({ method: 'POST' }),
       ),
     );
   });

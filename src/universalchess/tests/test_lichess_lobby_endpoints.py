@@ -70,7 +70,7 @@ GAME_SECTION = "game"
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -494,7 +494,7 @@ def test_lichess_lobby_endpoints_require_auth(monkeypatch):
     These talk to Lichess with the stored token and start games on the board.
     """
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
     unauth = webapp.app.test_client()
     assert unauth.get("/api/lichess/ongoing").status_code == 401
     assert unauth.get("/api/lichess/challenges").status_code == 401

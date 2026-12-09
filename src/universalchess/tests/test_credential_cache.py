@@ -3,8 +3,8 @@
 The web app's own behaviour (repeat requests, expiry, refusals, a password
 change) is tested through ``verify_webdav_authentication`` in
 test_web_auth_hardening.py. What can only be arranged here is a ``forget``
-landing while a slow check is still running, which is how the web app's
-polling races a password change.
+landing while a slow check is still running, which is how a WebDAV client's
+requests race a password change.
 """
 
 from universalchess.web.credential_cache import VerifiedCredentialCache

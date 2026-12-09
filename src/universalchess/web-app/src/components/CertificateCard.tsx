@@ -148,7 +148,6 @@ export function CertificateCard() {
         try {
           const response = await apiFetch(path, {
             method: 'POST',
-            requiresAuth: true,
             ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
           });
           if (requireLogin(response, send)) return;

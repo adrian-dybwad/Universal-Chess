@@ -43,14 +43,11 @@ const OTHER_ENGINE = 'berserk';
 const OTHER_DISPLAY_NAME = 'Berserk';
 const ENGINE_REF = 'v2.1.0';
 const OTHER_REF = 'v13';
-const CREDENTIALS = 'dGVzdGVyOnNlY3JldA=='; // base64 "tester:secret"
-const AUTH_STORAGE_KEY = 'universal-chess-auth';
 
 interface RecordedCall {
   url: string;
   method: string;
   body: string | undefined;
-  authorization: string | undefined;
 }
 
 interface InstallStatus {
@@ -140,15 +137,10 @@ function mockFetch(
   const calls: RecordedCall[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    const headers = (init?.headers ?? {}) as Record<string, string>;
     // Reads are recorded as well as writes so a test can assert that an action
     // refetched the engine list, which is what makes a retired resume point
     // reach the card.
-    calls.push({
-      url, method,
-      body: init?.body as string | undefined,
-      authorization: headers['Authorization'],
-    });
+    calls.push({ url, method, body: init?.body as string | undefined });
     if (method === 'POST') {
       return jsonResponse({ success: postStatus < 400 }, postStatus);
     }
@@ -209,8 +201,6 @@ describe('stopping a running install', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
-    localStorage.clear();
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     vi.stubGlobal('confirm', () => true);
     __resetLiveStatus();
   });
@@ -218,7 +208,6 @@ describe('stopping a running install', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    localStorage.clear();
     __resetLiveStatus();
   });
 
@@ -234,17 +223,16 @@ describe('stopping a running install', () => {
     expect(await within(card).findByRole('button', { name: /^stop$/i })).toBeInTheDocument();
   });
 
-  it('sends an authenticated stop request', async () => {
-    // Why: stopping another user's build is destructive, so the server requires
-    // credentials. Regression: the POST goes out with no Authorization header and
-    // the board rejects an action the user is entitled to perform.
+  it('sends the stop request', async () => {
+    // Why: Stop is the control the reported problem asked for, and it acts only
+    // through this request. Regression: no POST reaches /api/engines/stop, so
+    // the build runs on after the user pressed Stop.
     const calls = mockFetch(buildingStatus, [engineDef()]);
     renderSettings();
 
     await clickInCard(DISPLAY_NAME, /^stop$/i);
 
     await waitFor(() => expect(postsTo(calls, '/api/engines/stop')).toHaveLength(1));
-    expect(postsTo(calls, '/api/engines/stop')[0].authorization).toBe(`Basic ${CREDENTIALS}`);
   });
 
   it('does not offer Stop when nothing is installing', async () => {
@@ -264,8 +252,6 @@ describe('resuming and discarding paused installs', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
-    localStorage.clear();
-    localStorage.setItem(AUTH_STORAGE_KEY, CREDENTIALS);
     vi.stubGlobal('confirm', () => true);
     __resetLiveStatus();
   });
@@ -273,7 +259,6 @@ describe('resuming and discarding paused installs', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    localStorage.clear();
     __resetLiveStatus();
   });
 
@@ -307,7 +292,6 @@ describe('resuming and discarding paused installs', () => {
     await waitFor(() => expect(postsTo(calls, '/api/engines/resume')).toHaveLength(1));
     const call = postsTo(calls, '/api/engines/resume')[0];
     expect(JSON.parse(call.body ?? '{}')).toEqual({ engine: ENGINE });
-    expect(call.authorization).toBe(`Basic ${CREDENTIALS}`);
   });
 
   it('confirms before discarding the preserved work', async () => {

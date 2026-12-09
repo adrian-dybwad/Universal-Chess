@@ -59,7 +59,6 @@ export async function postEngineDefaults(
 ): Promise<EngineDefaultsStatus> {
   const response = await apiFetch('/api/engine-defaults', {
     method: 'POST',
-    requiresAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });

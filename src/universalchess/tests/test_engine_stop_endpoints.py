@@ -89,7 +89,7 @@ class _FakeManager:
 @pytest.fixture
 def client(monkeypatch):
     configure_for_testing(webapp)
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
     return webapp.app.test_client()
 
 
@@ -191,7 +191,7 @@ class TestStop:
         network can cancel installs.
         """
         configure_for_testing(webapp)
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
         install_store.start(ENGINE, "Reckless", estimated_seconds=3600.0)
 
         resp = webapp.app.test_client().post("/api/engines/stop")
@@ -347,7 +347,7 @@ class TestResume:
         make the board start rebuilding any paused engine.
         """
         configure_for_testing(webapp)
-        monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (False, None))
+        monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
         _pause(resume_store, ENGINE, ENGINE_REF)
 
         resp = webapp.app.test_client().post("/api/engines/resume")

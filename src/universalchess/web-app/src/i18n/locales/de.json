@@ -393,7 +393,9 @@
     "password": "Passwort",
     "passwordPlaceholder": "Geben Sie Ihr Passwort ein",
     "rememberMe": "Auf diesem Gerät merken",
-    "clearSaved": "Gespeicherte Anmeldedaten löschen",
+    "logOut": "Abmelden",
+    "failed": "Anmeldung fehlgeschlagen. Prüfen Sie die Verbindung zum Brett und versuchen Sie es erneut.",
+    "logOutFailed": "Abmeldung fehlgeschlagen. Prüfen Sie die Verbindung zum Brett und versuchen Sie es erneut.",
     "login": "Anmelden"
   },
   "apiSettings": {

@@ -60,7 +60,7 @@ export function CastButton() {
     setDiscovering(true);
     setMessage(null);
     try {
-      const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST', requiresAuth: true });
+      const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST' });
       if (r.status === 401) {
         onUnauthorized(runDiscover);
         return;
@@ -89,7 +89,6 @@ export function CastButton() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ device }),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runStartCast(device));
@@ -116,7 +115,6 @@ export function CastButton() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(device ? { device } : {}),
-          requiresAuth: true,
         });
         if (r.status === 401) {
           onUnauthorized(() => runStopCast(device));

@@ -109,6 +109,15 @@ export default defineConfig(({ mode }) => {
   if (!isProduction) {
     console.log(`[Vite] Proxying API calls to: ${apiTarget}`)
   }
+
+  // One proxied path. The board refuses a write whose Origin names another
+  // host, and the page's origin here is the dev server, so Origin is rewritten
+  // to the board's along with Host.
+  const toBoard = () => ({
+    target: apiTarget,
+    changeOrigin: true,
+    headers: { origin: apiTarget },
+  })
   
   return {
     plugins: [react(), bundleReadme(), versionStaticImages(packagedImageVersions())],
@@ -125,65 +134,26 @@ export default defineConfig(({ mode }) => {
       },
       proxy: {
         // Proxy API calls to backend
-        '/api': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/events': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/api': toBoard(),
+        '/events': toBoard(),
         // MJPEG board feed embedded by the Board Control page. Without this the
         // dev server would answer /video with the SPA shell, leaving the feed
         // blank; in production Flask serves it same-origin.
-        '/video': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/video': toBoard(),
         // E-paper snapshot reloaded by the Board Control page on each
         // epaper_changed SSE event. Without this the dev server would answer
         // /screen.jpg with the SPA shell instead of the image.
-        '/screen.jpg': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/fen': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/getgames': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/getpgn': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/deletegame': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/analyse': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/screen.jpg': toBoard(),
+        '/fen': toBoard(),
+        '/getgames': toBoard(),
+        '/getpgn': toBoard(),
+        '/deletegame': toBoard(),
+        '/analyse': toBoard(),
         // Static assets from Flask
-        '/static': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/logo': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/piece': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-        '/resources': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
+        '/static': toBoard(),
+        '/logo': toBoard(),
+        '/piece': toBoard(),
+        '/resources': toBoard(),
       },
     },
     build: {

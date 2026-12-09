@@ -46,7 +46,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 
 // The login dialog is rendered by useBoardMove. When open it exposes a button
@@ -170,7 +169,6 @@ describe('LiveBoard interactive move', () => {
     const [path, init] = apiFetchMock.mock.calls[0];
     expect(path).toBe('/api/board/move');
     expect(init.method).toBe('POST');
-    expect(init.requiresAuth).toBe(true);
     expect(JSON.parse(init.body)).toEqual({ move: 'e2e4' });
   });
 
@@ -343,7 +341,6 @@ describe('LiveBoard new game', () => {
     const [path, init] = apiFetchMock.mock.calls[0];
     expect(path).toBe('/api/board/new-game');
     expect(init.method).toBe('POST');
-    expect(init.requiresAuth).toBe(true);
   });
 
   it('starts a new game immediately (no confirm) when the game is already over', async () => {

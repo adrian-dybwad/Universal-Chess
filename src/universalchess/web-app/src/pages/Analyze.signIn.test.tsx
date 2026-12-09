@@ -6,16 +6,15 @@ import '@testing-library/jest-dom/vitest';
 import { Analyze } from './Analyze';
 
 /**
- * A stored game is behind a login, so Analyze reads its PGN and positions with
- * the held credentials and, when the board refuses, asks for a login and loads
- * the game once it succeeds.
+ * A stored game is behind a login. The browser signs the reads in with the
+ * board's session cookie; when the board refuses, Analyze asks for a login and
+ * loads the game once it succeeds.
  *
  * How a regression manifests
  * --------------------------
- * A read without `requiresAuth` sends no credentials, so the page 401s even
- * after a login. A 401 shown as "Game not found" tells the user a game they
- * just opened from the list does not exist. A login that does not reload
- * leaves the prompt up after the user authenticated.
+ * A 401 shown as "Game not found" tells the user a game they just opened from
+ * the list does not exist. A login that does not reload leaves the prompt up
+ * after the user authenticated.
  */
 
 const apiFetchMock = vi.fn();
@@ -23,8 +22,6 @@ vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
   getApiUrl: () => 'http://dgt.local',
-  // Read by the login prompt to tell wrong credentials from absent ones.
-  getStoredCredentials: () => null,
 }));
 
 vi.mock('../components/GameView', () => ({
@@ -72,20 +69,12 @@ function renderAnalyze() {
   );
 }
 
-/** The options each read of `url` was made with, in order. */
-function optionsFor(url: string): unknown[] {
-  return apiFetchMock.mock.calls.filter(([requested]) => requested === url).map(([, init]) => init);
+/** The reads of `url` made so far. */
+function readsOf(url: string): unknown[] {
+  return apiFetchMock.mock.calls.filter(([requested]) => requested === url);
 }
 
 describe('Analyze behind a login', () => {
-  it('reads the PGN and the positions with credentials', async () => {
-    renderAnalyze();
-    await screen.findByTestId('gameview');
-
-    expect(optionsFor(PGN_URL)).toEqual([{ requiresAuth: true }]);
-    expect(optionsFor(POSITIONS_URL)).toEqual([{ requiresAuth: true }]);
-  });
-
   it('asks for a login when the board refuses the game, and loads it after the login', async () => {
     refused = true;
     renderAnalyze();
@@ -101,7 +90,7 @@ describe('Analyze behind a login', () => {
 
     expect(await screen.findByTestId('gameview')).toBeInTheDocument();
     expect(screen.queryByText(SIGN_IN_PROMPT)).not.toBeInTheDocument();
-    expect(optionsFor(PGN_URL)).toHaveLength(2);
-    expect(optionsFor(POSITIONS_URL)).toHaveLength(2);
+    expect(readsOf(PGN_URL)).toHaveLength(2);
+    expect(readsOf(POSITIONS_URL)).toHaveLength(2);
   });
 });

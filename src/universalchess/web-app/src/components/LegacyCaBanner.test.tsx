@@ -30,7 +30,6 @@ const HTTP_INDEX = `http://${window.location.hostname}/`;
 const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
-  getStoredCredentials: () => null,
 }));
 vi.mock('./LoginDialog', () => ({ LoginDialog: () => null }));
 

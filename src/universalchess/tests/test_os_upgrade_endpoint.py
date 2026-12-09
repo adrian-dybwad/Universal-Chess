@@ -37,7 +37,7 @@ def client():
 
 @pytest.fixture
 def authed(monkeypatch):
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
 
 def test_get_status_does_not_require_auth(client, monkeypatch):

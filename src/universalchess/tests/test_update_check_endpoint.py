@@ -39,7 +39,7 @@ def client():
 
 @pytest.fixture
 def authed(monkeypatch):
-    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
+    monkeypatch.setattr(webapp, "signed_in_username", lambda: "tester")
 
 
 @pytest.mark.usefixtures("authed")

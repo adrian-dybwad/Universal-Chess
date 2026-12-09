@@ -41,7 +41,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 
 vi.mock('../components/LoginDialog', () => ({ LoginDialog: () => null }));
@@ -105,7 +104,7 @@ describe('Analyze Play Game', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith(
         '/api/board/setup-position',
-        expect.objectContaining({ method: 'POST', requiresAuth: true }),
+        expect.objectContaining({ method: 'POST' }),
       ),
     );
     const call = apiFetchMock.mock.calls.find((c) => c[0] === '/api/board/setup-position');

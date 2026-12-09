@@ -149,7 +149,6 @@ export function UsbGadgetStatusCard({ embedded = false, refreshKey = 0 }: UsbGad
       try {
         const response = await apiFetch('/api/system/reboot', {
           method: 'POST',
-          requiresAuth: true,
         });
         if (response.status === 401) {
           onUnauthorized(() => {

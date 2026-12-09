@@ -113,7 +113,7 @@ export function Analyze() {
     setChess960(false);
 
     // A stored game is read only with a login; a 401 resolves to null.
-    apiFetch(`/getpgn/${gameId}`, { requiresAuth: true })
+    apiFetch(`/getpgn/${gameId}`)
       .then((res) => {
         if (res.status === 401) return null;
         if (!res.ok) throw new Error(t('analyze.notFound'));
@@ -139,7 +139,7 @@ export function Analyze() {
     // Authoritative positions that drive the move list/navigation for both
     // variants. Runs in parallel with the PGN fetch. A 404/failure leaves the
     // list empty; a 401 does too, and the PGN's 401 asks for the login.
-    apiFetch(`/api/games/${gameId}/positions`, { requiresAuth: true })
+    apiFetch(`/api/games/${gameId}/positions`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.positions)) {
@@ -193,7 +193,6 @@ export function Analyze() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        requiresAuth: true,
       });
       if (response.status === 401) {
         onUnauthorized(runPlayFromHere);
@@ -233,7 +232,6 @@ export function Analyze() {
     try {
       const response = await apiFetch(`/api/games/${gameId}/resume`, {
         method: 'POST',
-        requiresAuth: true,
       });
       if (response.status === 401) {
         onUnauthorized(runResumeGame);
@@ -271,7 +269,6 @@ export function Analyze() {
     try {
       const response = await apiFetch(`/api/games/${gameId}/analyze`, {
         method: 'POST',
-        requiresAuth: true,
       });
       if (response.status === 401) {
         onUnauthorized(runAnalyzeGame);

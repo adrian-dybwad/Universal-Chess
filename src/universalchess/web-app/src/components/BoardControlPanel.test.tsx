@@ -14,7 +14,6 @@ const apiFetchMock = vi.fn();
 vi.mock('../utils/api', () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 
 vi.mock('./LoginDialog', () => ({
@@ -122,7 +121,6 @@ describe('BoardControlPanel', () => {
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
     const [path, init] = apiFetchMock.mock.calls[0];
     expect(path).toBe('/api/board/key');
-    expect(init.requiresAuth).toBe(true);
     expect(JSON.parse(init.body)).toEqual({ key: 'BACK', long_press: false });
   });
 

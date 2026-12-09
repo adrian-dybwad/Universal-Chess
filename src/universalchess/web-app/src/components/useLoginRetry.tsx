@@ -1,17 +1,15 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { LoginDialog } from './LoginDialog';
-import { getStoredCredentials } from '../utils/api';
 
 /**
- * Credential prompt and replay for a request the board refused with 401.
+ * Login prompt and replay for a request the board refused with 401.
  *
- * Every write in this app is authenticated, and the same four-part scaffold had
- * been rewritten in each component that makes one: an open flag, an error
- * string, a ref holding the rejected action, and a success handler that replays
- * it. The copies drifted -- some forgot to distinguish wrong credentials from
- * absent ones, some left the queued action in place after the dialog was
- * dismissed so it fired at the next unrelated login. This owns all four.
+ * Every write in this app is authenticated, and the same scaffold had been
+ * rewritten in each component that makes one: an open flag, a ref holding the
+ * rejected action, and a success handler that replays it. The copies drifted --
+ * some left the queued action in place after the dialog was dismissed so it
+ * fired at the next unrelated login. This owns all of it. The dialog has the
+ * board check the password itself, so it reports a wrong one on its own.
  *
  * Callers hand `requireLogin` the response and a closure that re-sends the same
  * request, and render `loginDialog` anywhere in their tree:
@@ -22,7 +20,7 @@ import { getStoredCredentials } from '../utils/api';
  *       // Compute the request once, so the replay is identical and the user is
  *       // not asked to redo an edit or re-answer a confirmation.
  *       const submit = async (): Promise<void> => {
- *         const response = await apiFetch(url, { method: 'POST', requiresAuth: true });
+ *         const response = await apiFetch(url, { method: 'POST' });
  *         if (requireLogin(response, submit)) return;
  *         ...
  *       };
@@ -57,8 +55,8 @@ export interface UseLoginRetry {
    * Queue `retry` and open the dialog unconditionally.
    *
    * For callers with no fetch Response to inspect: an XHR upload reading
-   * `xhr.status`, or a request not attempted at all because no credentials are
-   * held. Prefer `requireLogin` where there is a response.
+   * `xhr.status`, or a request not attempted at all because nobody is signed
+   * in. Prefer `requireLogin` where there is a response.
    */
   promptLogin: (retry: () => Promise<void>) => void;
   /** The dialog element. Render it once, anywhere in the caller's tree. */
@@ -66,18 +64,13 @@ export interface UseLoginRetry {
 }
 
 export function useLoginRetry({ onAbandon }: UseLoginRetryOptions = {}): UseLoginRetry {
-  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const pendingRetryRef = useRef<(() => Promise<void>) | null>(null);
 
   const promptLogin = useCallback((retry: () => Promise<void>) => {
-    // Credentials already stored means the ones held are wrong, not missing --
-    // say so, otherwise the dialog reappears with no explanation.
-    setErrorMessage(getStoredCredentials() ? t('common.invalidCredentials') : undefined);
     pendingRetryRef.current = retry;
     setIsOpen(true);
-  }, [t]);
+  }, []);
 
   const requireLogin = useCallback((response: Pick<Response, 'status'>, retry: () => Promise<void>) => {
     if (response.status !== 401) return false;
@@ -87,7 +80,6 @@ export function useLoginRetry({ onAbandon }: UseLoginRetryOptions = {}): UseLogi
 
   const handleSuccess = useCallback(async () => {
     setIsOpen(false);
-    setErrorMessage(undefined);
     const retry = pendingRetryRef.current;
     pendingRetryRef.current = null;
     if (retry) await retry();
@@ -106,7 +98,6 @@ export function useLoginRetry({ onAbandon }: UseLoginRetryOptions = {}): UseLogi
       isOpen={isOpen}
       onClose={handleClose}
       onSuccess={() => void handleSuccess()}
-      errorMessage={errorMessage}
     />
   );
 

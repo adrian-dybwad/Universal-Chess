@@ -95,7 +95,6 @@ export function OsUpgradePanel() {
       try {
         const response = await apiFetch('/api/system/os-upgrade/check', {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(response, submit)) return;
         if (!response.ok) {
@@ -119,7 +118,6 @@ export function OsUpgradePanel() {
       try {
         const response = await apiFetch('/api/system/os-upgrade/apply', {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(response, submit)) return;
         if (!response.ok) {
@@ -142,7 +140,6 @@ export function OsUpgradePanel() {
       try {
         const response = await apiFetch('/api/system/reboot', {
           method: 'POST',
-          requiresAuth: true,
         });
         if (requireLogin(response, submit)) return;
         if (!response.ok) {

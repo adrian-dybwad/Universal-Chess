@@ -26,7 +26,6 @@ vi.mock('./ChessBoard', () => ({
 vi.mock('../utils/api', () => ({
   apiFetch: vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => ({}) }),
   buildApiUrl: (p: string) => p,
-  getStoredCredentials: () => 'dGVzdDp0ZXN0',
 }));
 vi.mock('./LoginDialog', () => ({ LoginDialog: () => null }));
 
