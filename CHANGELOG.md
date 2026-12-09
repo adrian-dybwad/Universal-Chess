@@ -1982,6 +1982,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   compiling with a message naming the file, where it used to fail later with
   an ARMv7 compile error.
 
+- **The web app is built and tested on Node 26**: the four workflows that
+  build the web app move from Node 22 to 26, `package.json` declares Node
+  26 as the floor so an older Node fails at install rather than partway
+  through a build, and `@types/node` follows to 26. Node 25 and later define
+  a global `localStorage` that is undefined unless `--localstorage-file` is
+  given, and it shadowed jsdom's, so every test of a component that reads
+  `localStorage` failed with "Cannot read properties of undefined". The
+  test workers now start with `--no-experimental-webstorage`, which leaves
+  jsdom's storage in place.
+
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
   remainder of a day or more read as ``30:00:00`` and the seconds field

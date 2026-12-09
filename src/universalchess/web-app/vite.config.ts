@@ -166,6 +166,10 @@ export default defineConfig(({ mode }) => {
       // `@vitest-environment jsdom` directives still select the DOM environment
       // where a test needs it.
       setupFiles: ['./src/test/i18nSetup.ts'],
+      // Node 25+ defines a global localStorage that is undefined without
+      // --localstorage-file and shadows jsdom's, so components that read it
+      // throw under test.
+      execArgv: ['--no-experimental-webstorage'],
     },
   }
 })
