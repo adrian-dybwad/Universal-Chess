@@ -342,6 +342,19 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - The Players tab no longer reads the Lichess account list, which it does
     not show, so it does not ask for a login.
 
+- **A setting changed while signed out stayed changed after the login was
+  cancelled**: Settings saves each change as it is made, and when the board
+  refused the save for want of a login the page reported it as a failed save.
+  "Could not save. Check your connection and try again." appeared behind the
+  login dialog, and on Cancel the control kept the new value the board never
+  stored. The save sent again after a login also carried any API key still
+  being typed on the Agents tab, which only that agent's Save button is meant
+  to write. A refused save now leaves the status line clear while the dialog
+  is open. Cancel puts every unsaved control back to the board's value with no
+  error. A login saves the form as it stands then, without agent keys, and
+  shows "Saved". An agent's Save refused the same way runs again after the
+  login and clears its unsaved mark once the key is stored.
+
 - **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
   each game's `id` as a JSON string (`"42"`), the Games page posted those
   values back unchanged, and `POST /api/games/delete` accepts only positive

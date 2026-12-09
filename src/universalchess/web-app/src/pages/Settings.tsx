@@ -446,6 +446,12 @@ function parseCoachMultipv(value: string | undefined): number {
 }
 
 /**
+ * How a settings save ended. `refused` is the board asking for a login, which
+ * the caller answers by prompting and replaying its own save.
+ */
+type SettingsSaveOutcome = 'saved' | 'refused' | 'failed';
+
+/**
  * Parse raw settings from the API into the form settings structure.
  */
 function parseRawSettings(data: SettingsData): FormSettings {
@@ -730,12 +736,13 @@ export function Settings() {
   // in that engine's card (below its action button) instead of at the top of the
   // list, where it is easy to miss while scrolling/installing.
   const [engineError, setEngineError] = useState<{ engine: string; message: string } | null>(null);
-  // Retry-after-login for every auth-gated write on this page: the settings
-  // save, the timezone and language applies (each has its own endpoint), engine
+  // Retry-after-login for every auth-gated write on this page except the
+  // auto-save, which has its own: an agent's Save, the timezone and language
+  // applies (each has its own endpoint), engine
   // install/uninstall/repair, adding a custom engine, resetting profiles,
   // dismissing a failure notice, and clearing a stuck install. Each queues a
   // closure recapturing its own arguments, so they need no shared shape.
-  const { requireLogin, requireLoginToLoad } = useLoginRetry();
+  const { requireLogin, promptLogin, requireLoginToLoad } = useLoginRetry();
   // Busy/error for the custom-engine add forms. URL installs hand off to the
   // shared install-status watcher; uploads complete in-request and refresh.
   const [customEngineBusy, setCustomEngineBusy] = useState(false);
@@ -774,7 +781,7 @@ export function Settings() {
   // Latest saveSettings closure, so the debounced timer (and the per-agent Save)
   // always persist the current formSettings rather than a value captured when the
   // timer was scheduled.
-  const saveSettingsRef = useRef<((opts?: { includeAgentKeys?: boolean }) => Promise<boolean>) | null>(null);
+  const saveSettingsRef = useRef<((opts?: { includeAgentKeys?: boolean }) => Promise<SettingsSaveOutcome>) | null>(null);
   // True once the initial load has populated the form, so the store-revision
   // merge effect only reacts to genuine remote refreshes (not the first paint).
   const initialLoadedRef = useRef(false);
@@ -1053,27 +1060,58 @@ export function Settings() {
   // immediate to a second screen watching for it.
   const AUTO_SAVE_DEBOUNCE_MS = 400;
 
+  // Release the pending guard on `formKeys`, here and in the shared store, so a
+  // remote refresh may update those fields again.
+  const releasePendingFormKeys = (formKeys: string[]) => {
+    pendingFormKeysRef.current = new Set(
+      Array.from(pendingFormKeysRef.current).filter((k) => !formKeys.includes(k))
+    );
+    storeEndPending(formKeys.map(rawKeyForFormKey));
+  };
+
+  // The user cancelled the login a refused auto-save asked for, so the board
+  // never received the edits: show its values again and drop the edits, with
+  // no error, since nothing failed. A debounced save still waiting would
+  // otherwise reopen the dialog just cancelled.
+  const abandonUnsavedEdits = () => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    releasePendingFormKeys(Array.from(pendingFormKeysRef.current));
+    setFormSettings(originalSettings);
+    setSaveState('idle');
+  };
+  // Its own login hold, so Cancel reverts only the auto-saved edits and an
+  // explicit action refused on this page is not replaced by an auto-save.
+  const { promptLogin: promptLoginToAutoSave } = useLoginRetry({ onAbandon: abandonUnsavedEdits });
+
   // Persist the current form now (value settings only -- never agent secrets),
   // reading the latest closures via refs because this runs from a debounced timer,
   // not inline. Every change is saved as chosen: a coach whose agent is not set up
   // is stored as such, and the board reads it as not configured and shows the
   // setup hint. Skipping the save instead left the page showing a value the board
   // never received, with no request and so no login prompt.
-  const performAutoSave = async () => {
+  //
+  // A save the board refuses for want of a login is not a failure: the edits
+  // stay pending and the status line clear while the login dialog is open, and
+  // the login runs this again, which sends the form as it is then and still
+  // without agent keys. Reporting it as an error showed "Could not save. Check
+  // your connection" behind the dialog, and replaying the save with agent keys
+  // wrote a key still being typed on the Agents tab.
+  const performAutoSave = async (): Promise<void> => {
     // Snapshot the keys this save covers so edits arriving mid-save keep their
     // pending protection (and their own follow-up save) instead of being cleared.
     const savedFormKeys = Array.from(pendingFormKeysRef.current);
     setSaveState('saving');
-    let ok = false;
-    try {
-      ok = (await saveSettingsRef.current?.({ includeAgentKeys: false })) ?? false;
-    } finally {
-      pendingFormKeysRef.current = new Set(
-        Array.from(pendingFormKeysRef.current).filter((k) => !savedFormKeys.includes(k))
-      );
-      storeEndPending(savedFormKeys.map(rawKeyForFormKey));
+    const outcome = (await saveSettingsRef.current?.({ includeAgentKeys: false })) ?? 'failed';
+    if (outcome === 'refused') {
+      setSaveState('idle');
+      promptLoginToAutoSave(performAutoSave);
+      return;
     }
-    setSaveState(ok ? 'saved' : 'error');
+    releasePendingFormKeys(savedFormKeys);
+    setSaveState(outcome === 'saved' ? 'saved' : 'error');
   };
 
   const scheduleAutoSave = () => {
@@ -1123,9 +1161,12 @@ export function Settings() {
   // every agent's model/base URL and any dirty API key). Clears all agent dirty
   // flags on success because one full save persists them all; saveSettings itself
   // refetches the agent list so a just-saved key flips the agent to configured.
+  // A refusal for want of a login runs this again after the login, so the
+  // flags clear once the key is stored.
   const saveAgent = async (): Promise<void> => {
-    const ok = (await saveSettingsRef.current?.({ includeAgentKeys: true })) ?? false;
-    if (ok) setDirtyAgents(new Set());
+    const outcome = (await saveSettingsRef.current?.({ includeAgentKeys: true })) ?? 'failed';
+    if (outcome === 'saved') setDirtyAgents(new Set());
+    if (outcome === 'refused') promptLogin(saveAgent);
   };
 
   // Map a form-level "section.key" back to its raw centaur.ini identifier so a
@@ -1204,7 +1245,9 @@ export function Settings() {
   // Persist the whole form. ``includeAgentKeys`` is false for the automatic
   // value-setting save so a half-typed API key or unsaved model is never written
   // mid-edit; the explicit per-agent Save passes true to commit those secrets.
-  const saveSettings = async (opts?: { includeAgentKeys?: boolean }): Promise<boolean> => {
+  // A refusal for want of a login is reported, not prompted for, because each
+  // caller replays its own save: the auto-save must not replay with agent keys.
+  const saveSettings = async (opts?: { includeAgentKeys?: boolean }): Promise<SettingsSaveOutcome> => {
     const includeAgentKeys = opts?.includeAgentKeys !== false;
     setSaving(true);
     try {
@@ -1243,13 +1286,12 @@ export function Settings() {
         body: JSON.stringify(payload),
       });
       
-      if (requireLogin(response, async () => { await saveSettings(); })) return false;
+      if (response.status === 401) return 'refused';
 
-      
       if (!response.ok) {
         const error = await response.json();
         console.error('Failed to save settings:', error);
-        return false;
+        return 'failed';
       }
       
       setOriginalSettings(formSettings);
@@ -1260,10 +1302,10 @@ export function Settings() {
       if (activeTabRef.current === 'game' || activeTabRef.current === 'agents') {
         await fetchAgents();
       }
-      return true;
+      return 'saved';
     } catch (e) {
       console.error('Failed to save settings:', e);
-      return false;
+      return 'failed';
     } finally {
       setSaving(false);
     }
