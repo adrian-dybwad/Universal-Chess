@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, CardHeader, FormRow, ProgressBar, Slider, Toggle } from './ui';
 import { apiFetch } from '../utils/api';
 import { useLiveStatus } from '../stores/liveStatusStore';
-import {
-  parseEngineDefaults,
-  postEngineDefaults,
-  type EngineDefaultsStatus,
-} from './EngineDefaultsCard';
+import { useEngineDefaultsDraft } from './useEngineDefaultsDraft';
+import { useLoginRetry } from './useLoginRetry';
+
+const CARD_DEFAULTS = ['syzygy_probe_limit', 'syzygy_probe_depth', 'syzygy_50_move_rule'] as const;
 
 /**
  * Shared 3–5-piece Syzygy tablebase card on Chess Engines.
@@ -67,14 +66,15 @@ export function SyzygyCard() {
   const { t } = useTranslation();
   const live = useLiveStatus();
   const streamStatus = live?.syzygy ? parseSyzygyStatus(live.syzygy) : null;
-  const streamDefaults = live?.engineDefaults ? parseEngineDefaults(live.engineDefaults) : null;
+  const defaults = useEngineDefaultsDraft(CARD_DEFAULTS);
+  const shownDefaults = defaults.shown;
+  const { requireLogin } = useLoginRetry();
   // The POST response fills the card until a sample agrees the download is
   // or isn't running. Percent is not part of that check: requiring it to
   // match left the bar on the POST body for the whole download, because the
   // percent moves on every later sample. A sample that still says idle does
   // not win over a POST that started the download.
   const [posted, setPosted] = useState<SyzygyStatus | null>(null);
-  const [defaultsDraft, setDefaultsDraft] = useState<Partial<EngineDefaultsStatus> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (
@@ -86,20 +86,9 @@ export function SyzygyCard() {
     setPosted(null);
   }
   const status = posted ?? streamStatus ?? parseSyzygyStatus({});
-  const shownDefaults = {
-    ...(streamDefaults ?? parseEngineDefaults({})),
-    ...defaultsDraft,
-  };
-  if (
-    defaultsDraft &&
-    streamDefaults &&
-    (['syzygy_probe_limit', 'syzygy_probe_depth', 'syzygy_50_move_rule'] as const).every(
-      (key) => defaultsDraft[key] === undefined || defaultsDraft[key] === streamDefaults[key],
-    )
-  ) {
-    setDefaultsDraft(null);
-  }
 
+  // A refusal for want of a login runs the action again after the login. The
+  // delete confirmation is asked before this, so it is not asked twice.
   async function postAction(action: string): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -109,6 +98,7 @@ export function SyzygyCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
+      if (requireLogin(response, async () => { await postAction(action); })) return false;
       const json: unknown = await response.json().catch(() => ({}));
       const record = json && typeof json === 'object' ? (json as Record<string, unknown>) : {};
       if (!response.ok) {
@@ -165,14 +155,8 @@ export function SyzygyCard() {
           min={0}
           max={7}
           disabled={busy}
-          onChange={(value) => {
-            setDefaultsDraft((current) => ({ ...shownDefaults, ...current, syzygy_probe_limit: value }));
-          }}
-          onCommit={(value) => {
-            void postEngineDefaults({ syzygy_probe_limit: value }).then(setDefaultsDraft).catch(() => {
-              setError(t('settingsPage.engineDefaults.failAction'));
-            });
-          }}
+          onChange={(value) => defaults.preview({ syzygy_probe_limit: value })}
+          onCommit={(value) => defaults.commit({ syzygy_probe_limit: value })}
         />
       </FormRow>
       <FormRow label={t('settingsPage.syzygy.probeDepth')} help={t('settingsPage.syzygy.probeDepthHelp')}>
@@ -181,14 +165,8 @@ export function SyzygyCard() {
           min={1}
           max={20}
           disabled={busy}
-          onChange={(value) => {
-            setDefaultsDraft((current) => ({ ...shownDefaults, ...current, syzygy_probe_depth: value }));
-          }}
-          onCommit={(value) => {
-            void postEngineDefaults({ syzygy_probe_depth: value }).then(setDefaultsDraft).catch(() => {
-              setError(t('settingsPage.engineDefaults.failAction'));
-            });
-          }}
+          onChange={(value) => defaults.preview({ syzygy_probe_depth: value })}
+          onCommit={(value) => defaults.commit({ syzygy_probe_depth: value })}
         />
       </FormRow>
       <Toggle
@@ -196,11 +174,7 @@ export function SyzygyCard() {
         disabled={busy}
         label={t('settingsPage.syzygy.fiftyMove')}
         help={t('settingsPage.syzygy.fiftyMoveHelp')}
-        onChange={(checked) => {
-          void postEngineDefaults({ syzygy_50_move_rule: checked }).then(setDefaultsDraft).catch(() => {
-            setError(t('settingsPage.engineDefaults.failAction'));
-          });
-        }}
+        onChange={(checked) => defaults.commit({ syzygy_50_move_rule: checked })}
       />
 
       {status.downloading && (
@@ -212,6 +186,9 @@ export function SyzygyCard() {
 
       {status.error && <p className="syzygy-card-error" role="alert">{status.error}</p>}
       {error && <p className="syzygy-card-error" role="alert">{error}</p>}
+      {defaults.saveFailed && (
+        <p className="syzygy-card-error" role="alert">{t('settingsPage.engineDefaults.failAction')}</p>
+      )}
 
       <div className="syzygy-card-actions">
         {status.downloading ? (

@@ -355,6 +355,22 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   shows "Saved". An agent's Save refused the same way runs again after the
   login and clears its unsaved mark once the key is stored.
 
+- **Chess Engines settings changed while signed out never asked for a login**:
+  the Shared engine defaults and Endgame tablebases cards sent their saves
+  with no login handling, so a refusal for want of a login read as any other
+  failure. Moving Hash, Threads, Move overhead, Probe limit or Probe depth
+  showed "Could not save shared engine defaults." with no login dialog, and
+  the slider stayed where it was dropped, showing a value the board did not
+  hold. It stayed there after every failed save, not only a refused one. Use
+  tablebases, Download, Stop download and Remove tablebases showed the
+  board's refusal text. Each of these controls now opens the login dialog
+  when refused and sends the same change again after the login; Remove
+  tablebases does not ask to confirm a second time. Cancel, or a save that
+  fails for another reason, puts the control back to the board's value, and
+  only the failure shows a message. Both cards share one save path for the
+  defaults, which also keeps a value the board's answer lacks at the one
+  sent, not at a built-in default.
+
 - **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
   each game's `id` as a JSON string (`"42"`), the Games page posted those
   values back unchanged, and `POST /api/games/delete` accepts only positive
