@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { GameView } from '../components/GameView';
 import { PlayersLine } from '../components/PlayersLine';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
+import { SignInRequiredCard } from '../components/SignInRequiredCard';
 import { useAuthedAction } from '../components/useAuthedAction';
 import { useGameStore } from '../stores/gameStore';
 import { isGameInProgress } from '../utils/gameProgress';
@@ -64,6 +65,8 @@ export function Analyze() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unreachable, setUnreachable] = useState(false);
+  // The board refused the game without a login: not a missing game.
+  const [signInRequired, setSignInRequired] = useState(false);
 
   // FULL FEN and ply index of the position currently in view, reported by
   // GameView. The FEN drives the fallback (ply 0) setup; the ply index slices the
@@ -104,17 +107,21 @@ export function Analyze() {
     setLoading(true);
     setError(null);
     setUnreachable(false);
+    setSignInRequired(false);
     setPositions(null);
     setStartFen(null);
     setChess960(false);
 
-    apiFetch(`/getpgn/${gameId}`)
+    // A stored game is read only with a login; a 401 resolves to null.
+    apiFetch(`/getpgn/${gameId}`, { requiresAuth: true })
       .then((res) => {
+        if (res.status === 401) return null;
         if (!res.ok) throw new Error(t('analyze.notFound'));
         return res.text();
       })
       .then((data) => {
-        setPgn(data);
+        if (data === null) setSignInRequired(true);
+        else setPgn(data);
         setLoading(false);
       })
       .catch((e) => {
@@ -131,8 +138,8 @@ export function Analyze() {
 
     // Authoritative positions that drive the move list/navigation for both
     // variants. Runs in parallel with the PGN fetch. A 404/failure leaves the
-    // list empty.
-    apiFetch(`/api/games/${gameId}/positions`)
+    // list empty; a 401 does too, and the PGN's 401 asks for the login.
+    apiFetch(`/api/games/${gameId}/positions`, { requiresAuth: true })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.positions)) {
@@ -323,6 +330,15 @@ export function Analyze() {
 
   if (error) {
     return <div className="error">{error}</div>;
+  }
+
+  if (signInRequired) {
+    return (
+      <div className="page container--lg">
+        <SignInRequiredCard message={t('analyze.signInRequired')} onSignIn={() => onUnauthorized(loadGame)} />
+        {playLoginDialog}
+      </div>
+    );
   }
 
   const headers = parsePgnHeaders(pgn);

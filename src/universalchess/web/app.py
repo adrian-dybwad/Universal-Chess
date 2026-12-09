@@ -1448,6 +1448,26 @@ _PROPFIND_FINITE_DEPTH_XML = (
 )
 
 
+def _is_webdav_client() -> bool:
+    """Whether the request's User-Agent is a WebDAV client.
+
+    Chooses what a GET is answered with -- a file from the share, or the web
+    app -- and must not decide whether a login is needed: the client sets the
+    header, so any other client can leave it out.
+    """
+    user_agent = request.headers.get("User-Agent", "").lower()
+    return "webdav" in user_agent or "cyberduck" in user_agent
+
+
+def _names_stored_game_file(sanitized_path: str) -> bool:
+    """Whether ``sanitized_path`` is a game file in the virtual /PGNs collection.
+
+    ``desktop.ini`` is excluded: Windows asks every folder for it, and it is not
+    a game.
+    """
+    return "/PGNs/" in sanitized_path and sanitized_path != "/PGNs/desktop.ini"
+
+
 @app.before_request
 def handle_preflight():
     # WebDAV methods that require authentication
@@ -1468,11 +1488,10 @@ def handle_preflight():
         if auth_response:
             return auth_response
 
-    # GET method for WebDAV (when User-Agent indicates WebDAV client)
     if request.method == "GET":
-        user_agent = request.headers.get("User-Agent", "").lower()
-        # Only require auth for WebDAV GET requests
-        if user_agent.find("webdav") >= 0 or user_agent.find("cyberduck") >= 0:
+        is_valid, sanitized_path = sanitize_path(request.path)
+        names_stored_game = is_valid and _names_stored_game_file(sanitized_path)
+        if names_stored_game or _is_webdav_client():
             auth_response = require_webdav_authentication()
             if auth_response:
                 return auth_response
@@ -1771,8 +1790,7 @@ def handle_preflight():
         if not is_valid:
             return Response("", mimetype="text/plain", status=403)
 
-        if sanitized_path.find("/PGNs/") >= 0 and sanitized_path != "/PGNs/desktop.ini":
-            # PGN file
+        if _names_stored_game_file(sanitized_path):
             game_id = extract_game_id_from_path(sanitized_path)
             if game_id is None:
                 return Response("", mimetype="text/plain", status=404)
@@ -1782,8 +1800,7 @@ def handle_preflight():
                 return Response("", mimetype="text/plain", status=404)
 
             return Response(pgn_string, mimetype="application/xml", status=207)
-        user_agent = request.headers.get("User-Agent", "").lower()
-        if user_agent.find("webdav") >= 0 or user_agent.find("cyberduck") >= 0:
+        if _is_webdav_client():
             full_path = safe_under_base(WEBDAV_BASE_PATH, sanitized_path)
             if full_path is None:
                 return Response("", mimetype="text/plain", status=403)
@@ -1927,11 +1944,14 @@ def _whole_number_or_404(segment):
 
 
 @app.route("/getgames/<page>")
+@requires_auth
 def getGames(page):
     """Return page ``page`` of the stored games, 10 per page, newest first.
 
-    A page that is not a whole number is 404; a database failure raises and is
-    answered as a server error.
+    Requires a login, as every read of a stored game does: a record names both
+    players and dates the game, so open reads told anyone on the network who
+    plays on the board and when. A page that is not a whole number is 404; a
+    database failure raises and is answered as a server error.
     """
     page = _whole_number_or_404(page)
     session = get_db_session()
@@ -1948,14 +1968,15 @@ def getGames(page):
 
 
 @app.route("/api/games", methods=["GET"])
+@requires_auth
 def api_games_list():
     """Return every stored game's summary, newest first.
 
     The web Games page groups games by month in a side-nav, which needs the full
     set of dates rather than one paginated slice. This returns the same per-game
     summary as /getgames (via build_gameitem_from_gamedata) for all games in one
-    array so the client can bucket them. Read-only and unauthenticated like the
-    existing /getgames; a game summary contains no secrets. Shape:
+    array so the client can bucket them. Requires a login like /getgames: a
+    summary holds no secret, but it names the players and dates the game. Shape:
         {"games": [{"id", "created_at", "source", "event", "site", "round",
                      "white", "black", "result", "status", "practice"}, ...]}
     """
@@ -2007,8 +2028,9 @@ def delengine(enginename):
 
 
 @app.route("/getpgn/<gameid>")
+@requires_auth
 def makePGN(gameid):
-    # Export a PGN of the specified game
+    """Export the PGN of stored game ``gameid``; requires a login like /getgames."""
     pgn_string = generate_pgn_string(int(gameid))
     if pgn_string is None:
         return "", 404
@@ -2016,8 +2038,11 @@ def makePGN(gameid):
 
 
 @app.route("/api/games/<int:gameid>/positions")
+@requires_auth
 def api_game_positions(gameid):
     """Return authoritative per-ply positions for a stored game.
+
+    Requires a login like /getgames, since the positions are the stored game.
 
     Response: ``{"chess960": bool, "start_fen": str,
                  "positions": [{"fen", "san", "uci", "eval", "best_move"}]}``
@@ -2606,9 +2631,11 @@ def fenToImage(fen):
 
 
 @app.route("/getgif/<gameid>")
+@requires_auth
 def getgif(gameid):
     """Export a GIF animation of game ``gameid``.
 
+    Requires a login like /getgames, since the animation is the stored game.
     An id that is not a whole number, or no such game, is 404; a database or
     rendering failure raises and is answered as a server error.
     """

@@ -18,7 +18,13 @@ webapp = load_webapp()
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    """A client whose requests are logged in, as reading a stored game requires.
+
+    System login goes through PAM, which a test cannot use, so the check is
+    replaced at that boundary.
+    """
+    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
     return make_test_client(webapp)
 
 

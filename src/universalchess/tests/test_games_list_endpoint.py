@@ -39,11 +39,16 @@ from universalchess.db import models  # noqa: E402
 
 @pytest.fixture
 def client(monkeypatch):
-    """Test client backed by a fresh in-memory DB and a factory to seed games."""
+    """Logged-in test client backed by a fresh in-memory DB and a factory to seed games.
+
+    Reading stored games requires a login, and system login goes through PAM,
+    which a test cannot use, so the check is replaced at that boundary.
+    """
     engine = create_engine("sqlite:///:memory:")
     models.Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(webapp, "get_db_session", lambda: Session())
+    monkeypatch.setattr(webapp, "verify_webdav_authentication", lambda: (True, "tester"))
     configure_for_testing(webapp)
 
     def add_game(*, white, black, result, created_at=None, practice=None):

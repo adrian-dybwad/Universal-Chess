@@ -5797,6 +5797,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   could trigger model calls. The statement endpoint now only returns what the
   board already produced, the tip endpoint is removed, and the model list
   requires authentication.
+- **Stored games require a login to read**: the games list, a game's PGN, its
+  positions and its GIF were served to anyone on the network. A record names
+  both players and dates the game, so the history showed who plays on the board
+  and when. They now require the same login as deleting a game, and the Games
+  and Analyze pages show a Sign in prompt in their place and load the games
+  after it. The login dialog no longer says its credentials are for changing
+  settings.
+  - The WebDAV share's game files asked for a login only when the User-Agent
+    named a WebDAV client. The client sets that header, so a browser or `curl`
+    downloaded any game without one; every download of a game now requires it.
+  - The live game and its coach commentary are still readable without a login,
+    as the live board page shows them.
 - **The web app is no longer reachable around nginx**: Flask listened on
   `0.0.0.0:5000`, so anyone on the network reached it at `http://<board>:5000`.
   There the whole app was served over plain HTTP, including the login dialog,

@@ -5,10 +5,17 @@ import { Button, Card, Badge } from '../components/ui';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
 import { useLoginRetry } from '../components/useLoginRetry';
 import { PlayersLine } from '../components/PlayersLine';
+import { SignInRequiredCard } from '../components/SignInRequiredCard';
 import type { GameRecord } from '../types/game';
 import { apiFetch } from '../utils/api';
 import { formatDateTime, monthBucket } from '../utils/datetime';
 import './Games.css';
+
+/**
+ * Where reading the list stands. `unauthorized` is the board refusing a read
+ * without a login: not an empty history, and not an unreachable board.
+ */
+type ListState = 'loading' | 'ready' | 'failed' | 'unauthorized';
 
 /** A month grouping of games for the side-nav. */
 interface MonthGroup {
@@ -27,21 +34,25 @@ interface MonthGroup {
  * date rather than opaque page numbers. Games with no/invalid date fall into a
  * trailing "Undated" group so they are never lost.
  *
- * Each game card supports viewing its PGN, opening analysis, and (auth-gated)
- * deletion. Multi-select checkboxes plus a sticky toolbar delete many games in
- * one confirmed POST to `/api/games/delete`. Auth reuse is via useLoginRetry so
- * a single login covers single-card delete, bulk delete, and resume.
+ * Stored games are behind a login, reads included: a record names both players
+ * and dates the game. A refused list shows a sign-in prompt, and the login
+ * reads it again.
+ *
+ * Each game card supports viewing its PGN, opening analysis, and deletion.
+ * Multi-select checkboxes plus a sticky toolbar delete many games in one
+ * confirmed POST to `/api/games/delete`. Auth reuse is via useLoginRetry so a
+ * single login covers the list, PGNs, single-card delete, bulk delete, and
+ * resume.
  */
 export function Games() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin, promptLogin, loginDialog } = useLoginRetry();
   const [games, setGames] = useState<GameRecord[]>([]);
   // The month the user last picked; null until they pick one. Whether it is the
   // month shown is decided by activeGroup below.
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [listState, setListState] = useState<ListState>('loading');
   const [expandedPgn, setExpandedPgn] = useState<Record<number, string>>({});
   // Selection survives month changes so a user can pick from more than one
   // month before deleting. Stored as a Set; each update replaces the Set so
@@ -49,26 +60,30 @@ export function Games() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
 
   // Read the list. Showing the spinner is the caller's decision: on mount the
-  // state already starts loading, so raising the flag here would only be a
-  // second render of the same screen.
+  // state already starts loading, so raising it here would only be a second
+  // render of the same screen.
   const loadGames = useCallback(async () => {
     try {
-      const response = await apiFetch('/api/games');
+      const response = await apiFetch('/api/games', { requiresAuth: true });
+      if (response.status === 401) {
+        setGames([]);
+        setListState('unauthorized');
+        return;
+      }
       const data = await response.json();
       setGames(Array.isArray(data?.games) ? data.games : []);
-      setLoadFailed(false);
+      setListState('ready');
     } catch (e) {
       console.error('Failed to fetch games:', e);
       setGames([]);
-      setLoadFailed(true);
+      setListState('failed');
     }
-    setLoading(false);
   }, []);
 
-  // Read the list again after the user changed it, where the list on screen is
-  // now stale and the spinner says so.
+  // Read the list again after the user changed it, or logged in, where the list
+  // on screen is stale and the spinner says so.
   const refreshGames = useCallback(async () => {
-    setLoading(true);
+    setListState('loading');
     await loadGames();
   }, [loadGames]);
 
@@ -119,13 +134,18 @@ export function Games() {
       return;
     }
 
-    try {
-      const response = await apiFetch(`/getpgn/${gameId}`);
-      const pgn = await response.text();
-      setExpandedPgn((prev) => ({ ...prev, [gameId]: pgn }));
-    } catch (e) {
-      console.error('Failed to fetch PGN:', e);
-    }
+    const showPgn = async (): Promise<void> => {
+      try {
+        const response = await apiFetch(`/getpgn/${gameId}`, { requiresAuth: true });
+        if (requireLogin(response, showPgn)) return;
+        const pgn = await response.text();
+        setExpandedPgn((prev) => ({ ...prev, [gameId]: pgn }));
+      } catch (e) {
+        console.error('Failed to fetch PGN:', e);
+      }
+    };
+
+    await showPgn();
   };
 
   const toggleSelected = (gameId: number) => {
@@ -315,7 +335,7 @@ export function Games() {
     );
   };
 
-  if (loading) {
+  if (listState === 'loading') {
     return (
       <div className="page container--lg">
         <div className="loading">{t('games.loading')}</div>
@@ -323,11 +343,26 @@ export function Games() {
     );
   }
 
-  if (loadFailed) {
+  if (listState === 'failed') {
     return (
       <div className="page container--lg">
         <BoardUnreachableCard onRetry={() => void refreshGames()} />
       </div>
+    );
+  }
+
+  if (listState === 'unauthorized') {
+    return (
+      <>
+        <div className="page container--lg">
+          <h1 className="page-title">{t('games.title')}</h1>
+          <SignInRequiredCard
+            message={t('games.signInRequired')}
+            onSignIn={() => promptLogin(refreshGames)}
+          />
+        </div>
+        {loginDialog}
+      </>
     );
   }
 

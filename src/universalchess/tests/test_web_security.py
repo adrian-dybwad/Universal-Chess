@@ -453,6 +453,57 @@ def test_state_changing_endpoint_requires_auth(client, path):
     assert resp.status_code == 401
 
 
+# Every read that returns a stored game: who played, when, and the moves.
+STORED_GAME_READS = [
+    "/getgames/1",
+    "/api/games",
+    "/getpgn/1",
+    "/api/games/1/positions",
+    "/getgif/1",
+]
+
+
+@pytest.mark.parametrize("path", STORED_GAME_READS)
+def test_stored_game_read_requires_auth(client, path):
+    """Reading a stored game must reject unauthenticated callers with 401.
+
+    Why this exists: these reads were open to anyone on the network, and a
+    record names both players and dates every game, so the history showed who
+    plays on the board and when. How a regression manifests: the route answers
+    200, 404 or 500 from its own handler instead of 401, or the 401 carries the
+    browser's own ``Basic`` challenge, which pops the native login dialog over
+    the app's.
+    """
+    resp = client.get(path)
+    assert resp.status_code == 401
+    assert resp.headers["WWW-Authenticate"] == 'xBasic realm="Universal Chess"'
+
+
+# User-Agents a WebDAV game download may arrive with: a browser, a command-line
+# client, none at all, and a real WebDAV client (which was the only one asked).
+WEBDAV_DOWNLOAD_USER_AGENTS = [
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)",
+    "curl/8.7.1",
+    "",
+    "Microsoft-WebDAV-MiniRedir/10.0.22631",
+]
+
+
+@pytest.mark.parametrize("user_agent", WEBDAV_DOWNLOAD_USER_AGENTS)
+def test_webdav_game_download_requires_auth_whatever_the_user_agent(client, user_agent):
+    """GET of a game under /PGNs/ must require a login from every client.
+
+    Why this exists: listing /PGNs required a login, but downloading a file from
+    it asked only when the User-Agent contained "webdav" or "cyberduck", a header
+    the client chooses, so a browser or curl fetched any game anonymously. How a
+    regression manifests: the browser, curl and empty-agent cases answer 404 or
+    207 from the PGN handler instead of 401.
+    """
+    resp = client.get("/PGNs/1_local_Casual.pgn", headers={"User-Agent": user_agent})
+    assert resp.status_code == 401
+    assert resp.headers["WWW-Authenticate"] == 'Basic realm="WebDAV"'
+
+
 STATE_CHANGING_ENDPOINTS = [
     "uploadengine",
     "delengine",
