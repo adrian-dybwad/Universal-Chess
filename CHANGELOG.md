@@ -4297,6 +4297,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   accounts still works when the old single Lichess credential cannot be moved
   into an account; it is moved on the next attempt.
 
+- **With the Coach on, web settings outside the Game and Agents tabs were
+  never saved**: the web Settings page skipped its automatic save whenever the
+  Coach was enabled without a ready AI agent, and judged that from the list
+  of agents, which only the Game and Agents tabs load. On every other tab the
+  list was empty, so with the Coach on any change there -- Near side, a
+  player's type or think time, a display or sound setting -- showed on the
+  page but no request reached the board, so no login was asked for and the
+  value was back on the next reload. The check is removed and every change is
+  saved as chosen. A Coach stored without a ready agent is read by the board
+  as not configured, which shows the setup hint and makes no request.
+
 - **The shared engine defaults reported bad input as a failed save, after
   saving part of it**: `POST /api/engine-defaults` skipped a value that was not
   a whole number, saved the rest of the payload, and answered 500 "Could not

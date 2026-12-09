@@ -52,11 +52,26 @@ class MockEventSource {
   removeEventListener(): void {}
 }
 
-function settingsPayload(player1Color: string) {
+interface CoachSettings {
+  coach_id: string;
+  coach_provider: string;
+}
+
+const COACH_OFF: CoachSettings = { coach_id: 'off', coach_provider: 'none' };
+/** The Coach on with an agent that has its key, as on a board using the coach. */
+const COACH_ON: CoachSettings = { coach_id: 'auto', coach_provider: 'anthropic' };
+
+const CONFIGURED_AGENT = {
+  id: COACH_ON.coach_provider, name: 'Anthropic', description: '', info_url: '',
+  requires_base_url: false, default_model: '', supports_model_listing: false, fields: [],
+  api_key_set: true, configured: true, model: '', base_url: '',
+};
+
+function settingsPayload(player1Color: string, coach: CoachSettings = COACH_OFF) {
   return {
     PlayerOne: { type: 'human', name: '', color: player1Color, engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal' },
     PlayerTwo: { type: 'engine', name: '', engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal' },
-    game: { time_control: '0', analysis_mode: 'True', analysis_engine: 'stockfish', notation: 'figurine', coach_provider: 'none', coach_id: 'off' },
+    game: { time_control: '0', analysis_mode: 'True', analysis_engine: 'stockfish', notation: 'figurine', ...coach },
     lichess: { api_token: '', range: '', username: '' },
     sound: {},
     system: { inactivity_timeout: '900' },
@@ -66,11 +81,11 @@ function settingsPayload(player1Color: string) {
 
 let lastPostBody: { PlayerOne?: Record<string, unknown> } | null = null;
 
-function mockFetch(player1Color: string) {
+function mockFetch(player1Color: string, coach: CoachSettings = COACH_OFF) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit): Promise<JsonResponseLike> => {
     const method = ((init?.method as string) ?? 'GET').toUpperCase();
     if (url === '/api/menu-schema') return jsonResponse(menuSchema);
-    if (url === '/api/settings' && method === 'GET') return jsonResponse(settingsPayload(player1Color));
+    if (url === '/api/settings' && method === 'GET') return jsonResponse(settingsPayload(player1Color, coach));
     if (url === '/api/settings' && method === 'POST') {
       lastPostBody = JSON.parse((init?.body as string) ?? '{}');
       return jsonResponse({ success: true });
@@ -80,7 +95,7 @@ function mockFetch(player1Color: string) {
       return jsonResponse([{ value: 'Default', label: 'Default' }]);
     if (url === '/api/engines/all') return jsonResponse([]);
     if (url === '/api/sprites') return jsonResponse(['default']);
-    if (url === '/api/agents') return jsonResponse({ agents: [] });
+    if (url === '/api/agents') return jsonResponse({ agents: [CONFIGURED_AGENT] });
     if (url === '/api/engines/status') return jsonResponse(idleEngineStatus);
     if (url.startsWith('/api/coaches')) return jsonResponse({ coaches: [], resolved: null });
     if (url.startsWith('/api/coach/models')) return jsonResponse({ models: [] });
@@ -146,11 +161,17 @@ describe('Players tab: which colour stands at the near end', () => {
     expect(screen.queryByRole('combobox', { name: 'Color' })).not.toBeInTheDocument();
   });
 
-  it('saves Black at the near end and retitles both cards', async () => {
+  it.each([
+    ['off', COACH_OFF],
+    ['on', COACH_ON],
+  ])('saves Black at the near end and retitles both cards with the Coach %s', async (_label, coach) => {
     // Choosing Black must reach the board as PlayerOne.color, the one setting
-    // the sensors, the diagram, and the players all follow. A regression shows
-    // as no POST, a POST without the colour, or titles that do not move.
-    mockFetch('white');
+    // the sensors, the diagram, and the players all follow. With the Coach on,
+    // the save was dropped before any request: the auto-save refused to store
+    // "a coach with no ready agent", judged from an agent list this tab never
+    // loads. A regression shows as no POST (so no login prompt either), a POST
+    // without the colour, or titles that do not move.
+    mockFetch('white', coach);
     renderPlayers();
 
     const nearSide = await screen.findByRole('combobox', { name: 'Near side' });

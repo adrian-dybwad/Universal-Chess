@@ -199,10 +199,8 @@ describe('Settings agent list refresh after saving an API key', () => {
     renderSettings('game');
 
     // Baseline: no agent configured yet, so the agent selector offers no
-    // configured agent to choose. The Game tab is now catalog-driven (rendered
-    // from settings.game), so "coaching disabled" is enforced by the save guard
-    // rather than inline help text; wait on a stable catalog row (Candidate
-    // lines) to confirm the Game tab has rendered.
+    // configured agent to choose. Wait on a stable catalog row (Candidate lines)
+    // to confirm the catalog-driven Game tab has rendered.
     expect(await screen.findByText('Candidate lines')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'OpenAI' })).not.toBeInTheDocument();
 
@@ -234,30 +232,26 @@ describe('Settings agent list refresh after saving an API key', () => {
     expect(lastSettingsPost?.game?.coach_id).toBe('off');
   });
 
-  it('does not auto-persist an enabled coach until an agent is selected', async () => {
-    // Requirement: any coach other than Disabled requires a selected, configured
-    // agent. With none configured, selecting a coach must NOT auto-save (the
-    // debounced save is blocked by the coach-requirement guard). A regression
-    // dropping the rule would POST an agentless coach that silently never runs.
-    // The guard is behavioral (coachUnmetRef gating the debounced save); the Game
-    // tab is now catalog-driven, so this asserts the save is withheld rather than
-    // the presence of the old inline notice.
+  it('saves an enabled coach even before any agent is configured', async () => {
+    // The auto-save used to withhold every change while the coach was enabled
+    // without a ready agent, judged from an agent list that only the Game and
+    // Agents tabs load. Every other tab's changes were then dropped with no
+    // request and no login prompt. A coach stored without an agent is harmless:
+    // the board reads it as not configured and shows the setup hint. A
+    // regression that withholds the save again leaves coach_id unsent.
     const user = userEvent.setup();
     renderSettings('game');
 
     const autoOption = await screen.findByRole('option', { name: /Auto \(match opponent\)/ });
     await user.selectOptions(autoOption.closest('select') as HTMLSelectElement, 'auto');
 
-    // No save carrying the enabled coach is issued (give the debounce window time
-    // to have fired had the guard been missing).
-    await new Promise((r) => setTimeout(r, 600));
-    expect(lastSettingsPost?.game?.coach_id).not.toBe('auto');
+    await waitFor(() => expect(lastSettingsPost?.game?.coach_id).toBe('auto'));
   });
 
   it('auto-saves an enabled coach once a keyed agent is selected as its provider', async () => {
-    // End-to-end of the mandatory-agent rule under auto-save: save the agent key
-    // (explicit), then selecting that agent as the coach's provider unblocks the
-    // debounced save, persisting the enabled coach and chosen provider.
+    // End-to-end under auto-save: save the agent key (explicit), then select
+    // that agent as the coach's provider; the debounced save persists the
+    // enabled coach and the chosen provider.
     const user = userEvent.setup();
     renderSettings('agents');
 

@@ -776,9 +776,6 @@ export function Settings() {
   // always persist the current formSettings rather than a value captured when the
   // timer was scheduled.
   const saveSettingsRef = useRef<((opts?: { includeAgentKeys?: boolean }) => Promise<boolean>) | null>(null);
-  // Latest value of coachAgentRequirementUnmet, read by the debounced auto-save so
-  // it never persists an enabled coach that has no configured agent.
-  const coachUnmetRef = useRef(false);
   // True once the initial load has populated the form, so the store-revision
   // merge effect only reacts to genuine remote refreshes (not the first paint).
   const initialLoadedRef = useRef(false);
@@ -1058,14 +1055,11 @@ export function Settings() {
 
   // Persist the current form now (value settings only -- never agent secrets),
   // reading the latest closures via refs because this runs from a debounced timer,
-  // not inline. An enabled coach with no configured agent is left unsaved (the
-  // inline coachAgentMissing message explains why) rather than persisting a coach
-  // that would silently never run.
+  // not inline. Every change is saved as chosen: a coach whose agent is not set up
+  // is stored as such, and the board reads it as not configured and shows the
+  // setup hint. Skipping the save instead left the page showing a value the board
+  // never received, with no request and so no login prompt.
   const performAutoSave = async () => {
-    if (coachUnmetRef.current) {
-      setSaveState('idle');
-      return;
-    }
     // Snapshot the keys this save covers so edits arriving mid-save keep their
     // pending protection (and their own follow-up save) instead of being cleared.
     const savedFormKeys = Array.from(pendingFormKeysRef.current);
@@ -1199,24 +1193,12 @@ export function Settings() {
   // An agent can power the coach once it has an API key plus every required setting
   // -- either already saved (agent.configured) or entered in the current, unsaved
   // form (a pending, dirty key). Counting the pending key lets a user add a key and
-  // select it as the coach's agent in a single save, instead of the save being
-  // blocked because the key it is about to persist is not yet stored on the server
-  // (which would otherwise deadlock a board whose coach is enabled but agentless).
+  // pick that agent as the coach's in one go, before the key reaches the server.
   const agentReadyForCoach = (agent: AgentInfo): boolean => {
     if (agent.configured) return true;
     const edit = agentEdits[agent.id];
     if (!edit || !edit.api_key_dirty || edit.api_key === '') return false;
     return !agent.requires_base_url || edit.base_url !== '';
-  };
-
-  // An enabled coach (persona other than "Disabled") must be backed by a selected,
-  // ready agent. Used both to gate saving and to surface the requirement in the UI,
-  // so the two never disagree.
-  const coachAgentRequirementUnmet = (): boolean => {
-    if (formSettings.game.coach_id === 'off') return false;
-    return !agents.some(
-      (agent) => agent.id === formSettings.game.coach_provider && agentReadyForCoach(agent)
-    );
   };
 
   // Persist the whole form. ``includeAgentKeys`` is false for the automatic
@@ -1348,12 +1330,11 @@ export function Settings() {
     }
   };
 
-  // Keep the auto-save's refs pointing at the latest closures/state. Synced in an
-  // effect (never mutated during render) so the debounced save and per-agent Save,
-  // which run outside render, always see the current form and coach requirement.
+  // Keep the auto-save's ref pointing at the latest closure. Synced in an effect
+  // (never mutated during render) so the debounced save and per-agent Save, which
+  // run outside render, always see the current form.
   useEffect(() => {
     saveSettingsRef.current = saveSettings;
-    coachUnmetRef.current = coachAgentRequirementUnmet();
   });
 
   // Refresh the full engine list and the installed-engine subset used by the
