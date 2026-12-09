@@ -84,23 +84,40 @@ class MockEventSource {
   removeEventListener(): void {}
 }
 
-// False models a browser the board has not signed in: POST /api/settings is 401.
+const CLEAR_KEY_URL = `/api/agents/${AGENT_ID}/clear-key`;
+const CLEAR_KEY_FAILURE = 'Could not remove the key. Try again.';
+
+// False models a browser the board has not signed in: every POST is 401.
 let signedIn: boolean;
 let saveBodies: Record<string, Record<string, unknown>>[];
+// Whether the board holds a key for AGENT, which is what offers Clear saved key.
+let agentKeySaved: boolean;
+let clearKeyPosts: number;
 
 beforeEach(() => {
   signedIn = false;
   saveBodies = [];
+  agentKeySaved = false;
+  clearKeyPosts = 0;
   useSettingsStore.setState({ raw: null, loaded: false, revision: 0, pendingKeys: new Set<string>() });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit): Promise<JsonResponseLike> => {
     const method = ((init?.method as string) ?? 'GET').toUpperCase();
+    const refused = jsonResponse({ error: 'Authentication required' }, 401);
     if (url === '/api/settings' && method === 'POST') {
       saveBodies.push(JSON.parse(String(init?.body)));
-      return signedIn ? jsonResponse({ success: true }) : jsonResponse({ error: 'Authentication required' }, 401);
+      return signedIn ? jsonResponse({ success: true }) : refused;
+    }
+    if (url === CLEAR_KEY_URL && method === 'POST') {
+      clearKeyPosts += 1;
+      if (!signedIn) return refused;
+      agentKeySaved = false;
+      return jsonResponse({ success: true });
     }
     if (url === '/api/settings') return jsonResponse(settingsPayload);
     if (url === '/api/menu-schema') return jsonResponse(menuSchema);
-    if (url === '/api/agents') return jsonResponse({ agents: [AGENT] });
+    if (url === '/api/agents') {
+      return jsonResponse({ agents: [{ ...AGENT, api_key_set: agentKeySaved, configured: agentKeySaved }] });
+    }
     if (url === '/api/engines/all') return jsonResponse([]);
     if (url === '/api/engines/status') return jsonResponse(idleEngineStatus);
     if (url.startsWith('/api/coaches')) return jsonResponse({ coaches: [], resolved: null });
@@ -199,5 +216,48 @@ describe('A setting saved without a login', () => {
     for (const body of saveBodies) {
       expect(body.game).not.toHaveProperty(`coach_api_key_${AGENT_ID}`);
     }
+  });
+});
+
+describe('Clearing a saved agent key without a login', () => {
+  /** Confirm Clear saved key and wait for the board to refuse it. */
+  async function clearKeySignedOut(confirm: ReturnType<typeof vi.fn>): Promise<void> {
+    agentKeySaved = true;
+    vi.stubGlobal('confirm', confirm);
+    renderSettings('agents');
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear saved key' }));
+    await screen.findByTestId('login-dialog');
+  }
+
+  it('asks for a login, shows no failure, and clears the key after it without asking again', async () => {
+    // The user already confirmed; the login is the only thing missing. The
+    // regression: "Could not remove the key" with no dialog, no second
+    // request after the login, or the confirmation asked a second time.
+    const confirm = vi.fn(() => true);
+    await clearKeySignedOut(confirm);
+    expect(screen.queryByText(CLEAR_KEY_FAILURE)).not.toBeInTheDocument();
+
+    signedIn = true;
+    fireEvent.click(screen.getByTestId('login-submit'));
+
+    await waitFor(() => expect(clearKeyPosts).toBe(2));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Clear saved key' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(CLEAR_KEY_FAILURE)).not.toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the key, with no failure shown, when the login is cancelled', async () => {
+    // Nothing failed; the user chose not to log in. The regression: the
+    // failure line appears after Cancel, or the key is cleared anyway.
+    await clearKeySignedOut(vi.fn(() => true));
+
+    fireEvent.click(screen.getByTestId('login-cancel'));
+
+    await waitFor(() => expect(screen.queryByTestId('login-dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText(CLEAR_KEY_FAILURE)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear saved key' })).toBeInTheDocument();
+    expect(clearKeyPosts).toBe(1);
   });
 });

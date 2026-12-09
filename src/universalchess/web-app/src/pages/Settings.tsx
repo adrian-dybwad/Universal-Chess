@@ -1184,7 +1184,9 @@ export function Settings() {
   // destructive intent is unambiguous; then refetches agents so api_key_set /
   // configured update (which may drop this agent from the Game > Agent selector and
   // re-point or disable the coach via the normalization effect). The local input is
-  // reset so a since-cleared field cannot be re-saved as if unchanged.
+  // reset so a since-cleared field cannot be re-saved as if unchanged. A
+  // refusal for want of a login sends the request again after the login, past
+  // the confirmation the user already answered.
   const clearAgentKey = async (agentId: string) => {
     if (!window.confirm(t('settingsPage.agentsUi.clearKeyConfirm'))) {
       return;
@@ -1194,21 +1196,25 @@ export function Settings() {
       delete next[agentId];
       return next;
     });
-    try {
-      const res = await apiFetch(`/api/agents/${encodeURIComponent(agentId)}/clear-key`, {
-        method: 'POST',
-      });
-      if (!res.ok) {
-        throw new Error(`Request failed (${res.status})`);
+    const submit = async (): Promise<void> => {
+      try {
+        const res = await apiFetch(`/api/agents/${encodeURIComponent(agentId)}/clear-key`, {
+          method: 'POST',
+        });
+        if (requireLogin(res, submit)) return;
+        if (!res.ok) {
+          throw new Error(`Request failed (${res.status})`);
+        }
+        setAgentEdits((prev) => ({
+          ...prev,
+          [agentId]: { ...(prev[agentId] ?? { model: '', base_url: '' }), api_key: '', api_key_dirty: false },
+        }));
+        await fetchAgents();
+      } catch {
+        setAgentKeyErrors((prev) => ({ ...prev, [agentId]: t('settingsPage.agentsUi.clearKeyFailed') }));
       }
-      setAgentEdits((prev) => ({
-        ...prev,
-        [agentId]: { ...(prev[agentId] ?? { model: '', base_url: '' }), api_key: '', api_key_dirty: false },
-      }));
-      await fetchAgents();
-    } catch {
-      setAgentKeyErrors((prev) => ({ ...prev, [agentId]: t('settingsPage.agentsUi.clearKeyFailed') }));
-    }
+    };
+    await submit();
   };
 
   // Build the namespaced per-agent game keys to persist. Model/base URL are always

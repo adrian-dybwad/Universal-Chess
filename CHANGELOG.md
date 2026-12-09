@@ -371,6 +371,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   defaults, which also keeps a value the board's answer lacks at the one
   sent, not at a built-in default.
 
+- **Clear saved key on the Agents tab failed while signed out**: the board
+  refuses the request without a login, and the page showed "Could not remove
+  the key. Try again." with no way to log in. It now opens the login dialog
+  and clears the key after the login without asking to confirm again; Cancel
+  keeps the key and shows no failure.
+
 - **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
   each game's `id` as a JSON string (`"42"`), the Games page posted those
   values back unchanged, and `POST /api/games/delete` accepts only positive
