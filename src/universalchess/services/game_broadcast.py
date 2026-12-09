@@ -126,6 +126,9 @@ class GameState:
     # "check" alert, or the threatened queen for a "queen" alert. Lets the web
     # highlight the piece at risk. None when there is no alert.
     alert_square: str | None = None
+    # True when the e-paper diagram draws Black at the bottom (see
+    # epaper.orientation), so the web board and clock rows face the same way.
+    board_from_black: bool = False
 
     def __post_init__(self):
         if self.timestamp == 0.0:
@@ -627,6 +630,7 @@ def broadcast_game_state(
     positions: list[dict] | None = None,
     alert: str | None = None,
     alert_square: str | None = None,
+    board_from_black: bool = False,
 ) -> bool:
     """Convenience function to broadcast game state.
 
@@ -647,6 +651,7 @@ def broadcast_game_state(
         positions: Authoritative per-ply positions for both variants; see GameState.
         alert: Active in-play warning ('check' or 'queen'), or None; see GameState.
         alert_square: Algebraic square the alert refers to, or None; see GameState.
+        board_from_black: Black at the bottom of the e-paper diagram; see GameState.
 
     Returns:
         True if broadcast succeeded, False otherwise.
@@ -676,6 +681,7 @@ def broadcast_game_state(
         positions=positions,
         alert=alert,
         alert_square=alert_square,
+        board_from_black=board_from_black,
     )
     return get_broadcaster().broadcast(state)
 

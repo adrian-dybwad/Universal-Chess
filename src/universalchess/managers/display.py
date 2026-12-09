@@ -52,6 +52,7 @@ from universalchess.services import get_chess_clock_service
 from universalchess.services.engine_registry import EngineHandle, get_engine_registry
 from universalchess.state import get_chess_clock as get_clock_state
 from universalchess.state import get_chess_game
+from universalchess.state.diagram_orientation import get_diagram_orientation
 from universalchess.state.time_control import TimeControl
 from universalchess.utils.chess_notation import format_move
 
@@ -177,9 +178,7 @@ class DisplayManager:
         self._led_from_to_hint = led_from_to_hint_callback
         self._led_off = led_off_callback
 
-        self._flip_board = bool(flip_board)
-        self._face_far_end = bool(face_far_end)
-        self._sync_panel_content_rotation()
+        self.set_orientation(board_from_black=flip_board, face_far_end=face_far_end)
         self._show_analysis = show_analysis
         self._analysis_mode = analysis_mode  # Whether to create analysis engine/widget at all
         self._time_control = time_control  # Minutes per player (0 = disabled)
@@ -304,11 +303,13 @@ class DisplayManager:
         next-game menus paint through the panel snapshot, so the whole
         framebuffer rotates 180 as well. Must be set before
         :meth:`show_game_widgets` so the first board paint matches. Does not
-        rebuild chess widgets by itself.
+        rebuild chess widgets by itself. The diagram side is published so the
+        web board is drawn from the same side.
         """
         self._flip_board = bool(board_from_black)
         self._face_far_end = bool(face_far_end)
         self._sync_panel_content_rotation()
+        get_diagram_orientation().set_board_from_black(self._flip_board)
 
     def _sync_panel_content_rotation(self) -> None:
         """Point the panel at the seated player, or restore the menu orientation.
@@ -1980,6 +1981,8 @@ class DisplayManager:
 
         """
         log.info(f"[DisplayManager] Starting cleanup (for_shutdown={for_shutdown})...")
+        # Not published: the web keeps drawing the finished game from the side it
+        # was played; the next game's constructor publishes its own side.
         self._flip_board = False
         self._face_far_end = False
         self._sync_panel_content_rotation()

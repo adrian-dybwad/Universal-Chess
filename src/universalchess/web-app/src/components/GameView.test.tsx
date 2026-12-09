@@ -15,6 +15,7 @@ import '@testing-library/jest-dom/vitest';
 interface CapturedBoard {
   fen?: string;
   allowDragging?: boolean;
+  boardOrientation?: 'white' | 'black';
 }
 let capturedBoard: CapturedBoard | null = null;
 
@@ -54,6 +55,7 @@ vi.mock('./MoveTable', () => ({ MoveTable: () => <div /> }));
 vi.mock('../hooks/useNotation', () => ({ useNotation: () => 'figurine' }));
 
 import { GameView } from './GameView';
+import type { GameState } from '../types/game';
 
 const START_FULL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const E4_FULL = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
@@ -76,6 +78,23 @@ describe('GameView static mode', () => {
       <GameView live={false} positions={POSITIONS} pgn="" coachGameId={1} header={<div />} />,
     );
     expect(capturedBoard!.allowDragging).toBe(false);
+  });
+
+  it('draws a stored game with White at the bottom whatever the live board reports', () => {
+    // The live board's perspective belongs to the game on the board, not to a
+    // stored game under review. A regression turns the Analyze board over when
+    // the live game happens to have Black at the bottom ('black' here).
+    render(
+      <GameView
+        live={false}
+        gameState={{ board_from_black: true } as GameState}
+        positions={POSITIONS}
+        pgn=""
+        coachGameId={1}
+        header={<div />}
+      />,
+    );
+    expect(capturedBoard!.boardOrientation).toBe('white');
   });
 
   it('reports the FULL FEN of the viewed ply to onViewedPositionChange', async () => {

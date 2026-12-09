@@ -34,12 +34,13 @@ function ClockRow({ label, seconds, active }: ClockRowProps) {
  * While a connected app keeps the clock (`kept_by_app`), it shows a note in
  * place of times, timed or not: the board's paused times are not the game's.
  *
- * Black is shown on top and White on the bottom, matching the board's default
- * orientation (White at the near edge).
+ * The colour the live board draws at the bottom (`board_from_black`) is listed
+ * last, so the rows read in the same order as the board's two ends.
  */
 export function ClockDisplay() {
   const { t } = useTranslation();
   const clock = useGameStore((state) => state.clock);
+  const boardFromBlack = useGameStore((state) => state.gameState?.board_from_black ?? false);
   const setClock = useGameStore((state) => state.setClock);
   const [nowMs, setNowMs] = useState(() => performance.now());
 
@@ -85,11 +86,17 @@ export function ClockDisplay() {
   }
 
   const { white, black } = interpolateClock(clock, nowMs);
+  const whiteRow = (
+    <ClockRow label={t('color.white')} seconds={white} active={clock.active_color === 'white' && clock.is_running} />
+  );
+  const blackRow = (
+    <ClockRow label={t('color.black')} seconds={black} active={clock.active_color === 'black' && clock.is_running} />
+  );
 
   return (
     <div className="clock-display" role="timer" aria-label={t('clock.aria')}>
-      <ClockRow label={t('color.black')} seconds={black} active={clock.active_color === 'black' && clock.is_running} />
-      <ClockRow label={t('color.white')} seconds={white} active={clock.active_color === 'white' && clock.is_running} />
+      {boardFromBlack ? whiteRow : blackRow}
+      {boardFromBlack ? blackRow : whiteRow}
     </div>
   );
 }

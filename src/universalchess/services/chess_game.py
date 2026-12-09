@@ -36,6 +36,10 @@ from universalchess.services.pgn_time import (
 from universalchess.state import get_chess_game as get_game_state
 from universalchess.state import get_players_state
 from universalchess.state.chess_game import ChessGameState
+from universalchess.state.diagram_orientation import (
+    DiagramOrientationState,
+    get_diagram_orientation,
+)
 from universalchess.state.players import PlayersState, format_player_label
 from universalchess.utils.holders import Lazy
 
@@ -51,6 +55,8 @@ class ChessGameCollaborators:
     Attributes:
         players: Returns the players whose names and ratings are exported.
         clock_service: Returns the clock whose control and times annotate the PGN.
+        diagram_orientation: Returns the side the e-paper diagram is drawn from,
+            which the web board is drawn from too.
         broadcast: Sends the game state to web clients.
         write_fen: Writes the FEN log read by the Chromecast and others.
         read_pending_move: Reads the announced move awaiting play.
@@ -60,6 +66,7 @@ class ChessGameCollaborators:
 
     players: Callable[[], PlayersState] = get_players_state
     clock_service: Callable[[], ChessClockService] = get_chess_clock_service
+    diagram_orientation: Callable[[], DiagramOrientationState] = get_diagram_orientation
     broadcast: Callable[..., object] = broadcast_game_state
     write_fen: Callable[[str], object] = write_fen_log
     read_pending_move: Callable[[], str | None] = get_pending_move
@@ -107,6 +114,9 @@ class ChessGameService:
         # the last position_change snapshot (game_over False) while the board's
         # game-over widget shows, so the game ends on the e-paper but not the web.
         self._state.on_game_over(self._on_game_over)
+        # Re-broadcast when the diagram turns: a Lichess game learns its colour
+        # after the display is built, and the first move may be minutes away.
+        self._collaborators.diagram_orientation().on_change(self._on_diagram_orientation_change)
         # Re-broadcast when a search completes. push_move() only *enqueues*
         # analysis, so the broadcast accompanying a move cannot carry that ply's
         # evaluation -- without this the web's eval chart and best-move arrow
@@ -117,6 +127,10 @@ class ChessGameService:
 
     def _on_position_analysed(self, _result) -> None:
         """Push fresh state to the web now that a position has been evaluated."""
+        self.broadcast_state()
+
+    def _on_diagram_orientation_change(self) -> None:
+        """Push fresh state to the web so its board turns with the diagram."""
         self.broadcast_state()
 
     # -------------------------------------------------------------------------
@@ -489,6 +503,7 @@ class ChessGameService:
             positions=positions,
             alert=alert,
             alert_square=alert_square,
+            board_from_black=self._collaborators.diagram_orientation().board_from_black,
         )
 
     def _is_current_pending(self, pending: chess.Move) -> bool:

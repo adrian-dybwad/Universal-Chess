@@ -208,6 +208,10 @@ export function GameView({
       : bestMove
     : bestMove;
 
+  // The live board is drawn from the side the board's e-paper diagram is drawn
+  // from; a stored game under review keeps White at the bottom.
+  const boardOrientation = live && gameState?.board_from_black ? 'black' : 'white';
+
   return (
     <>
       {overlays}
@@ -216,6 +220,7 @@ export function GameView({
         <div className="game-view-board">
           <ChessBoard
             fen={boardFen}
+            boardOrientation={boardOrientation}
             maxBoardWidth={boardMaxWidth}
             alertSquare={alertSquare}
             alertType={alertType}

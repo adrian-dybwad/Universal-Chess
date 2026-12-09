@@ -45,6 +45,13 @@ export interface GameState {
    * is no alert. Lets the board highlight the piece at risk.
    */
   alert_square?: string | null;
+  /**
+   * True when the board's e-paper diagram draws Black at the bottom: the colour
+   * set up at the e-paper end, or the colour of a lone seated player (including
+   * the Lichess assigned colour) when that player sits at the far end. The live
+   * board and clock rows are drawn from the same side.
+   */
+  board_from_black?: boolean;
 }
 
 /** The closed set of in-play warnings the board broadcasts; see GameState.alert. */

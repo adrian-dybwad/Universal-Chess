@@ -215,6 +215,25 @@ describe('ClockDisplay rendering', () => {
   });
 
   it.each([
+    [true, ['color.white', 'color.black']],
+    [false, ['color.black', 'color.white']],
+    [undefined, ['color.black', 'color.white']],
+  ])('with board_from_black=%s lists the clocks far side first', (boardFromBlack, labelKeys) => {
+    // The clock rows stand for the two ends of the board: the colour the board
+    // draws at the bottom is listed last. With Black at the bottom the order used
+    // to stay Black-then-White, so the far player's clock read as the near
+    // player's. Before any game state (undefined) White is at the bottom.
+    storeState = {
+      clock: makeClock(),
+      gameState: boardFromBlack === undefined ? null : { board_from_black: boardFromBlack },
+      setClock: setClockMock,
+    };
+    const { container } = render(<ClockDisplay />);
+    const labels = [...container.querySelectorAll('.clock-row__label')].map((el) => el.textContent);
+    expect(labels).toEqual(labelKeys.map((key) => i18n.t(key)));
+  });
+
+  it.each([
     ['timed', true],
     ['untimed', false],
   ])('shows that the connected app keeps the clock in a %s game, with no times', (_label, timedMode) => {

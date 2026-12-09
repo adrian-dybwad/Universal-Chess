@@ -2529,6 +2529,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   player 1. Waiting splash stays facing player 1 until the stream seats
   the account.
 
+- **The web board stayed White-at-the-bottom when the e-paper diagram
+  turned**: the game state sent to the web carried no orientation, so the
+  Board tab and its clock rows always drew White at the bottom. With Black
+  set up at the e-paper end, a lone player seated on the far side, or a
+  Lichess game that assigned the far-side colour, the web board was upside
+  down relative to the diagram and to a player who had turned the board
+  round. The game display now publishes the side its diagram is drawn from,
+  the game state carries it as `board_from_black`, and the Board tab and
+  its clock rows follow it, with the colour at the bottom listed last. A
+  Lichess colour that turns the diagram after the seek reaches the web at
+  once rather than with the first move, and a finished game stays drawn
+  from the side it was played. Stored games on the Analyze tab keep White
+  at the bottom.
+
 - **Game-over move count was the ply count**: The result strip showed
   ``len(move_stack)`` labeled as "moves", so a Bishop+Knight mate delivered
   on White's 34th move read "67 moves". The count is now the chess full-move

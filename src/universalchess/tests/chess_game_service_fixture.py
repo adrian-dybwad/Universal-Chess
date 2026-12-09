@@ -15,6 +15,7 @@ is supplied once instead of in each module.
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.services.chess_game import ChessGameCollaborators, ChessGameService
 from universalchess.state.chess_game import ChessGameState
+from universalchess.state.diagram_orientation import DiagramOrientationState
 from universalchess.state.players import PlayersState
 
 WHITE_NAME = "White"
@@ -26,15 +27,16 @@ def make_broadcast_service(**collaborators):
 
     ``broadcast`` is the web boundary, so each call's keyword arguments are
     appended to ``calls``. The service gets a fresh game state, players, and
-    clock service, an empty pending-move side channel, and a FEN log that
-    writes nothing, so no process-wide singleton or file is read or changed.
-    ``collaborators`` replaces any of these by its ``ChessGameCollaborators``
-    field name.
+    clock service, diagram orientation, an empty pending-move side channel, and
+    a FEN log that writes nothing, so no process-wide singleton or file is read
+    or changed. ``collaborators`` replaces any of these by its
+    ``ChessGameCollaborators`` field name.
     """
     calls = []
     players = PlayersState()
     players.set_player_names(WHITE_NAME, BLACK_NAME)
     clock_service = ChessClockService()
+    orientation = DiagramOrientationState()
     state = ChessGameState()
 
     def record(**kwargs):
@@ -45,6 +47,7 @@ def make_broadcast_service(**collaborators):
         **{
             "players": lambda: players,
             "clock_service": lambda: clock_service,
+            "diagram_orientation": lambda: orientation,
             "broadcast": record,
             "write_fen": _write_no_fen,
             "read_pending_move": _no_pending_move,
