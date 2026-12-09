@@ -386,7 +386,7 @@ class _FakeConnection:
         return 0
 
 
-def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
+def test_lichess_menu_new_game_start_failure_does_not_kill_loop(choice_memory):
     """New Game must not let start_lichess_game_fn exceptions escape.
 
     Why: ModuleNotFoundError from stale imports ran uncaught on the menu thread,
@@ -422,6 +422,7 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
         start_lichess_game_fn=boom,
         handle_accounts_menu_fn=lambda: None,
         log=log,
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -429,7 +430,7 @@ def test_lichess_menu_new_game_start_failure_does_not_kill_loop():
     assert errors == [t("lichess.error.start_failed")]
 
 
-def test_lichess_menu_successful_start_returns_start_game_token():
+def test_lichess_menu_successful_start_returns_start_game_token(choice_memory):
     """New Game / Challenge must return START_GAME so nested Players menus exit.
 
     Why: the lobby used to return True. ``_signal_from`` dropped that, Lichess
@@ -458,13 +459,14 @@ def test_lichess_menu_successful_start_returns_start_game_token():
         start_lichess_game_fn=lambda config: started.append(config) or True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert result == "START_GAME"
     assert started, "join must be stashed via start_lichess_game_fn"
 
 
-def test_lichess_menu_account_opens_account_picker_and_rebinds():
+def test_lichess_menu_account_opens_account_picker_and_rebinds(choice_memory):
     """Selecting Account must show the account picker and persist the choice.
 
     Why: Account is the Play account picker, the same binding as the slot
@@ -509,6 +511,7 @@ def test_lichess_menu_account_opens_account_picker_and_rebinds():
             ("org:bob", "lichess.org:Bob", False),
         ],
         bind_account_fn=bound.append,
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -518,7 +521,7 @@ def test_lichess_menu_account_opens_account_picker_and_rebinds():
     assert client_calls[0] >= 2
 
 
-def test_lichess_menu_closes_its_connection_when_it_exits():
+def test_lichess_menu_closes_its_connection_when_it_exits(choice_memory):
     """Leaving the menu must release the Lichess socket it authenticated on.
 
     The menu holds an HTTP session for as long as it is on screen. Left to the
@@ -544,12 +547,13 @@ def test_lichess_menu_closes_its_connection_when_it_exits():
         start_lichess_game_fn=lambda _config: True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert connection.closes == 1
 
 
-def test_lichess_menu_closes_its_connection_when_starting_a_game():
+def test_lichess_menu_closes_its_connection_when_starting_a_game(choice_memory):
     """A game start still ends the menu's own connection.
 
     The game does not inherit it -- the player authenticates its own -- so the
@@ -574,13 +578,14 @@ def test_lichess_menu_closes_its_connection_when_starting_a_game():
         start_lichess_game_fn=lambda _config: True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert result == "START_GAME"
     assert connection.closes == 1
 
 
-def test_account_switch_closes_the_connection_it_replaces():
+def test_account_switch_closes_the_connection_it_replaces(choice_memory):
     """Re-authenticating for a new account must not strand the old connection.
 
     The switch opens a second connection for the newly bound account; the first
@@ -615,13 +620,14 @@ def test_account_switch_closes_the_connection_it_replaces():
         log=MagicMock(),
         list_account_choices_fn=lambda: [("org:bob", "lichess.org:Bob", False)],
         bind_account_fn=bound.append,
+        choice_memory=choice_memory,
     )
 
     assert handed_out == connections, "the switch must re-authenticate"
     assert [c.closes for c in connections] == [1, 1]
 
 
-def test_a_failed_account_switch_keeps_the_working_connection_open():
+def test_a_failed_account_switch_keeps_the_working_connection_open(choice_memory):
     """A switch that cannot sign in must leave the menu still usable.
 
     The menu carries on with the account it already had, so closing that
@@ -656,6 +662,7 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
         log=MagicMock(),
         list_account_choices_fn=lambda: [("org:bob", "lichess.org:Bob", False)],
         bind_account_fn=bound.append,
+        choice_memory=choice_memory,
     )
 
     assert results == [], "the failed switch must have been attempted"
@@ -663,7 +670,7 @@ def test_a_failed_account_switch_keeps_the_working_connection_open():
     assert errors == [t("lichess.error.account_switch")]
 
 
-def test_lichess_menu_account_picker_back_does_not_bind():
+def test_lichess_menu_account_picker_back_does_not_bind(choice_memory):
     """BACK on the account picker must leave the bound account unchanged.
 
     How a regression manifests: bind_account_fn is called with BACK or Default.
@@ -688,13 +695,14 @@ def test_lichess_menu_account_picker_back_does_not_bind():
         log=MagicMock(),
         list_account_choices_fn=lambda: [("", "Default account", True)],
         bind_account_fn=bound.append,
+        choice_memory=choice_memory,
     )
 
     assert result is None
     assert bound == []
 
 
-def test_lichess_menu_picker_accounts_opens_accounts_manager():
+def test_lichess_menu_picker_accounts_opens_accounts_manager(choice_memory):
     """Accounts on the account picker must open the credential manager.
 
     Why: Accounts used to be a lobby sibling; add/delete now lives at the end
@@ -731,6 +739,7 @@ def test_lichess_menu_picker_accounts_opens_accounts_manager():
         log=MagicMock(),
         list_account_choices_fn=lambda: [("", "Default account", True)],
         bind_account_fn=lambda _key: None,
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -739,7 +748,7 @@ def test_lichess_menu_picker_accounts_opens_accounts_manager():
     assert picker_shows[0][-1] == ACCOUNTS_MENU_KEY
 
 
-def test_selecting_ongoing_shows_help_then_the_game_list():
+def test_selecting_ongoing_shows_help_then_the_game_list(choice_memory):
     """OK on Ongoing Games must explain the feature, then list live games.
 
     Why: the row is always listed; selecting it is how the user learns what
@@ -786,6 +795,7 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
         start_lichess_game_fn=lambda _config: True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -793,7 +803,7 @@ def test_selecting_ongoing_shows_help_then_the_game_list():
     assert lists == [["g1"]]
 
 
-def test_selecting_empty_ongoing_shows_help_not_a_no_games_error():
+def test_selecting_empty_ongoing_shows_help_not_a_no_games_error(choice_memory):
     """With no unfinished games, Ongoing still shows help and must not error.
 
     Why: an empty account used to hide the row or flash 'No ongoing games'.
@@ -838,6 +848,7 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error():
         start_lichess_game_fn=lambda _config: True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -846,7 +857,7 @@ def test_selecting_empty_ongoing_shows_help_not_a_no_games_error():
     assert lists == []
 
 
-def test_selecting_challenges_shows_help_then_the_challenge_list():
+def test_selecting_challenges_shows_help_then_the_challenge_list(choice_memory):
     """OK on Challenges must explain incoming/outgoing, then list them.
 
     How a regression manifests: the list opens with no help, or help shows
@@ -894,6 +905,7 @@ def test_selecting_challenges_shows_help_then_the_challenge_list():
         start_lichess_game_fn=lambda _config: True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
+        choice_memory=choice_memory,
     )
 
     assert result is None

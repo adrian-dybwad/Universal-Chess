@@ -15,6 +15,7 @@ from universalchess.managers.menu import (
     is_break_result,
     is_play_start,
 )
+from universalchess.managers.menu_memory import MenuChoiceMemory, run_remembered_menu_loop
 
 from .api_errors import LichessFailure, classify_lichess_failure, lichess_api_errors
 from .match import has_lichess_slot, lichess_account_id
@@ -167,6 +168,10 @@ def resolve_lichess_identity(token, log=None, host_id: str = ""):
 
 DEFAULT_ACCOUNT_MENU_KEY = "Default"
 ACCOUNTS_MENU_KEY = "Accounts"
+
+
+LICHESS_MENU_ID = "lichess"
+LICHESS_SEEK_MENU_ID = "lichess.new_game"
 
 
 def build_lichess_menu_entries(username: str | None):
@@ -1086,6 +1091,8 @@ def handle_lichess_menu(
     color_fn: Callable | None = None,
     set_color_fn: Callable | None = None,
     player1_color_fn: Callable | None = None,
+    *,
+    choice_memory: MenuChoiceMemory,
 ):
     """Handle Lichess Settings: Account, Ongoing, Challenges, Seek New Game.
 
@@ -1112,6 +1119,8 @@ def handle_lichess_menu(
         set_color_fn: ``(str) -> None``, persists a Color pick.
         player1_color_fn: ``() -> str``, Players → Swap Sides. The ongoing
             diagram is drawn from that end of the board.
+        choice_memory: Keeps the row last chosen in the lobby and in Seek New
+            Game, so each reopens on it.
 
     Returns:
         ``"START_GAME"`` if a Lichess game was requested (join stashed; Settings
@@ -1249,9 +1258,12 @@ def handle_lichess_menu(
                 refresh_client()
                 return None
         if result.key == "NewGame":
-            seek_result = menu_manager.run_menu_loop(
+            seek_result = run_remembered_menu_loop(
+                menu_manager,
                 lambda: build_lichess_seek_menu_entries(_rated(), _clock(), _color()),
                 handle_seek_selection,
+                memory=choice_memory,
+                menu_id=LICHESS_SEEK_MENU_ID,
             )
             if is_play_start(seek_result) or is_break_result(seek_result):
                 return seek_result
@@ -1287,9 +1299,12 @@ def handle_lichess_menu(
         return None
 
     try:
-        result = menu_manager.run_menu_loop(
+        result = run_remembered_menu_loop(
+            menu_manager,
             lambda: build_lichess_menu_entries(username),
             handle_selection,
+            memory=choice_memory,
+            menu_id=LICHESS_MENU_ID,
         )
     finally:
         # Leaving the menu ends the only thing this connection existed for. What

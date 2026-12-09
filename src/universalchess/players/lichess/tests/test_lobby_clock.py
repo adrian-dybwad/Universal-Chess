@@ -117,7 +117,7 @@ def test_clock_picker_lists_only_board_api_clocks():
     assert "bullet_1_0" not in keys
 
 
-def test_selecting_clock_writes_the_picked_key():
+def test_selecting_clock_writes_the_picked_key(choice_memory):
     """Choosing the row opens the picker and persists the selection.
 
     How a regression manifests: nothing is written, or the Game clock key is
@@ -130,12 +130,13 @@ def test_selecting_clock_writes_the_picked_key():
         picker_key="none",
         clock_fn=lambda: "rapid_10_0",
         set_clock_fn=written.append,
+        choice_memory=choice_memory,
     )
 
     assert written == ["none"]
 
 
-def test_the_lobby_redraws_clock_from_the_stored_value_after_a_pick():
+def test_the_lobby_redraws_clock_from_the_stored_value_after_a_pick(choice_memory):
     """The row shows the new clock without leaving the lobby.
 
     How a regression manifests: the label is captured once when the menu
@@ -151,6 +152,7 @@ def test_the_lobby_redraws_clock_from_the_stored_value_after_a_pick():
         picker_key="none",
         clock_fn=lambda: stored["clock"],
         set_clock_fn=set_clock,
+        choice_memory=choice_memory,
     )
 
     labels = [
@@ -161,13 +163,13 @@ def test_the_lobby_redraws_clock_from_the_stored_value_after_a_pick():
     assert labels == ["Clock\n10|0 Rapid", "Clock\nNone"]
 
 
-def test_a_lobby_with_no_clock_writer_leaves_the_row_inert():
+def test_a_lobby_with_no_clock_writer_leaves_the_row_inert(choice_memory):
     """Without an injected writer the row is drawn but changes nothing.
 
     How a regression manifests: an unwired lobby raises on selection and takes
     the menu thread down with it.
     """
-    drawn = _run_lobby(["NewGame", "Clock"])
+    drawn = _run_lobby(["NewGame", "Clock"], choice_memory=choice_memory)
 
     assert all(
         any(e.key == "Clock" for e in entries)

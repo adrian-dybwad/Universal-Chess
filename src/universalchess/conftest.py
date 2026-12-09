@@ -128,6 +128,25 @@ def private_db_session(tmp_path, monkeypatch):
     engine.dispose()
 
 
+class _DictChoiceMemory:
+    """A menu choice memory held in a dict, for tests that never reload it."""
+
+    def __init__(self):
+        self.choices = {}
+
+    def remember_choice(self, menu_id, key):
+        self.choices[menu_id] = key
+
+    def remembered_choice(self, menu_id):
+        return self.choices.get(menu_id)
+
+
+@pytest.fixture
+def choice_memory():
+    """An empty menu choice memory that writes nothing to centaur.ini."""
+    return _DictChoiceMemory()
+
+
 @pytest.fixture
 def spanish_board(monkeypatch):
     """Run the board in Spanish, and leave no cached locale behind.

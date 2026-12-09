@@ -67,7 +67,7 @@ class _ScriptedMenuManager:
         self.shown = []
         self.show_initial_indexes = []
 
-    def run_menu_loop(self, build_entries, handle_selection, _initial_index=0):
+    def run_menu_loop(self, build_entries, handle_selection, **_kwargs):
         for _ in range(self.rebuilds):
             self.built.append(build_entries())
         for selection in self.selections:
@@ -132,7 +132,7 @@ def test_row_key_round_trips():
 # --------------------------------------------------------------------------- #
 
 
-def test_add_with_single_type_skips_picker():
+def test_add_with_single_type_skips_picker(choice_memory):
     """Choosing Add with one account type runs the flow for that type directly.
 
     Why: forcing a one-item picker is friction; the single type is unambiguous.
@@ -147,11 +147,12 @@ def test_add_with_single_type_skips_picker():
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
         add_account_fn=lambda type_id: added.append(type_id),
         delete_account_fn=lambda _t, _a: None,
+        choice_memory=choice_memory,
     )
     assert added == ["lichess"]
 
 
-def test_add_with_multiple_types_shows_picker():
+def test_add_with_multiple_types_shows_picker(choice_memory):
     """With several account types, Add shows a picker and honours the choice.
 
     How the regression manifests: the picker is skipped (wrong type assumed) or
@@ -171,11 +172,12 @@ def test_add_with_multiple_types_shows_picker():
         ],
         add_account_fn=lambda type_id: added.append(type_id),
         delete_account_fn=lambda _t, _a: None,
+        choice_memory=choice_memory,
     )
     assert added == ["chesscom"]
 
 
-def test_selecting_account_confirmed_delete_removes_it():
+def test_selecting_account_confirmed_delete_removes_it(choice_memory):
     """Selecting an account then confirming Delete removes exactly that account.
 
     How the regression manifests: delete targets the wrong (type, id), deletes
@@ -193,11 +195,12 @@ def test_selecting_account_confirmed_delete_removes_it():
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
         add_account_fn=lambda _type_id: None,
         delete_account_fn=lambda t, a: deleted.append((t, a)),
+        choice_memory=choice_memory,
     )
     assert deleted == [("lichess", "magnusc")]
 
 
-def test_selecting_account_cancelled_delete_keeps_it():
+def test_selecting_account_cancelled_delete_keeps_it(choice_memory):
     """Cancelling the confirmation leaves the account untouched.
 
     How the regression manifests: the credential is removed on Cancel/BACK,
@@ -214,6 +217,7 @@ def test_selecting_account_cancelled_delete_keeps_it():
         account_type_choices=lambda: [("lichess", "Lichess", "lichess")],
         add_account_fn=lambda _type_id: None,
         delete_account_fn=lambda t, a: deleted.append((t, a)),
+        choice_memory=choice_memory,
     )
     assert deleted == []
 

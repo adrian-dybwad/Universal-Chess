@@ -89,6 +89,7 @@ from universalchess.managers.bluetooth_status_state import (
 )
 from universalchess.managers.bluez_pairing import BluezUnavailableError
 from universalchess.managers.game.resume_policy import choose_resume_target
+from universalchess.managers.menu_memory import opening_index, remember_if_row
 from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 from universalchess.menus import (
     AccountView,
@@ -264,13 +265,11 @@ _services = AppServices()
 # Each of these was a bare module flag whose test-and-clear could drop a request
 # that arrived between the two statements; see app/pending_work.py.
 _pending = PendingWork()
-# Cursor memory for the Positions menu. The menu writes the category and position
-# the user chose back through these lists, so they are held here for the life of
-# the process rather than rebuilt per call: a list rebuilt at the call site would
-# discard the write, leaving "return to the position just played" with nothing to
-# return to and sending the user back to the category list instead.
-_positions_category_index_ref: list[int] = [0]
-_positions_index_ref: list[int] = [0]
+# The category of the last position started. The Positions menu writes it back
+# through this list, so it is held here for the life of the process rather than
+# rebuilt per call: a list rebuilt at the call site would discard the write,
+# leaving "return to the position just played" with nothing to return to and
+# sending the user back to the category list instead.
 _positions_category_ref: list[str | None] = [None]
 
 # The overlays that consume board keys before the menu or the game sees them,
@@ -828,6 +827,10 @@ def _handle_web_chromecast_command(command: str, parsed: dict) -> None:
 # section: menu position is part of "the state the app was in", so it is stored
 # alongside the rest of the session rather than in a separate [MenuState] block.
 MENU_STATE_SECTION = SESSION_STATE_SECTION
+# Menu ids the main menu and the Settings list remember their last choice under,
+# matching their catalog containers.
+MAIN_MENU_ID = "main"
+SETTINGS_MENU_ID = "settings"
 
 # Seconds the app must run after applying a session restore before the crash-loop
 # guard counter is cleared. Long enough to cover the initial render and settling,
@@ -3596,16 +3599,14 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
             load_positions_config=lambda: load_positions_config(log),
             start_from_position=_start_from_position,
             show_menu=_show_menu,
-            find_entry_index=find_entry_index,
             board=board,
             log=log,
-            last_position_category_index_ref=_positions_category_index_ref,
-            last_position_index_ref=_positions_index_ref,
             last_position_category_ref=_positions_category_ref,
             return_to_last_position=return_to_last_position,
             is_game_in_progress=_has_suspended_game,
             lichess_as_player=_lichess_is_a_player,
             show_alert=_alert_position_unavailable_with_lichess,
+            choice_memory=ctx,
         )
     finally:
         ctx.leave_menu()
@@ -3641,8 +3642,11 @@ def _handle_settings(initial_selection: str | None = None):
     _record_session_view(VIEW_SETTINGS)
     ctx = _get_menu_context()
 
-    # Enter Settings menu - handles both fresh navigation and restoration
-    last_selected = ctx.enter_menu("Settings", 0)
+    # Enter Settings menu - handles both fresh navigation and restoration. A
+    # fresh entry opens on the row last chosen here.
+    last_selected = ctx.enter_menu(
+        "Settings", opening_index(_build_settings_entries(), ctx, SETTINGS_MENU_ID)
+    )
 
     # Handle initial selection for state restoration
     pending_selection = initial_selection
@@ -3670,6 +3674,7 @@ def _handle_settings(initial_selection: str | None = None):
             if any(entry.key == result for entry in entries):
                 last_selected = find_entry_index(entries, result)
                 ctx.update_index(last_selected)
+                ctx.remember_choice(SETTINGS_MENU_ID, result)
 
         # Handle settings refresh - rebuild entries with updated values
         if is_refresh_result(result):
@@ -4561,9 +4566,8 @@ def _show_main_menu() -> str:
     """
     ctx = _get_menu_context()
     entries = _build_main_menu_entries()
-    result = _show_menu(entries, initial_index=find_entry_index(entries, ctx.root_selection))
-    if any(entry.key == result for entry in entries):
-        ctx.select_root(result)
+    result = _show_menu(entries, initial_index=opening_index(entries, ctx, MAIN_MENU_ID))
+    remember_if_row(entries, ctx, MAIN_MENU_ID, result)
     return result
 
 
@@ -4711,6 +4715,7 @@ def _run_engine_manager_menu():
     return handle_engine_manager_menu(
         menu_manager=_services.menu_manager,
         log=log,
+        choice_memory=_get_menu_context(),
         handle_detail_menu=lambda engine: handle_engine_detail_menu(
             engine=engine,
             menu_manager=_services.menu_manager,
@@ -6007,6 +6012,7 @@ def _handle_lichess_menu():
         color_fn=lambda: str(_get_settings().game.lichess_color or ""),
         set_color_fn=lambda color: _save_game_setting("lichess_color", color),
         player1_color_fn=lambda: str(_get_settings().player1.color or "white"),
+        choice_memory=_get_menu_context(),
     )
 
 
@@ -6170,6 +6176,7 @@ def _handle_accounts_menu():
         account_type_choices=_type_choices,
         add_account_fn=_add,
         delete_account_fn=_delete,
+        choice_memory=_get_menu_context(),
     )
 
 

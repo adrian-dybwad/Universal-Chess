@@ -226,7 +226,7 @@ def test_a_best_effort_write_that_is_refused_is_logged_and_does_not_raise(
         pytest.param(
             lambda: MenuContext().push("Settings", 1),
             "MenuState",
-            ["indices", "path", "root"],
+            ["choices", "indices", "path"],
             id="menu-position",
         ),
         pytest.param(

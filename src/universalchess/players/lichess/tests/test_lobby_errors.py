@@ -269,7 +269,7 @@ class _ScriptedLobbyMenu:
         self.lobby_opened += 1
 
 
-def _open_lobby(menu, connections):
+def _open_lobby(menu, connections, *, choice_memory):
     """Open Lichess Settings with ``connections`` answering each connection fetch."""
     fetches = list(connections)
     accounts_opened = []
@@ -279,12 +279,15 @@ def _open_lobby(menu, connections):
         start_lichess_game_fn=lambda _config: False,
         handle_accounts_menu_fn=lambda: accounts_opened.append(True),
         log=LOG,
+        choice_memory=choice_memory,
     )
     return result, len(accounts_opened), fetches
 
 
 @pytest.mark.parametrize(("error", "message_key"), TOKEN_ERRORS)
-def test_a_token_error_offers_accounts_and_opens_the_lobby_once_fixed(error, message_key):
+def test_a_token_error_offers_accounts_and_opens_the_lobby_once_fixed(
+    choice_memory, error, message_key
+):
     """A missing or rejected token offers Accounts, then opens the lobby with the new token.
 
     Why: the lobby asked for an Accounts button on these errors and routed its
@@ -297,7 +300,9 @@ def test_a_token_error_offers_accounts_and_opens_the_lobby_once_fixed(error, mes
     menu = _ScriptedLobbyMenu([ACCOUNTS_MENU_KEY])
 
     result, accounts_opened, unused_fetches = _open_lobby(
-        menu, [(None, None, error), (_FakeConnection(), "alice", None)]
+        menu,
+        [(None, None, error), (_FakeConnection(), "alice", None)],
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -314,7 +319,7 @@ def test_a_token_error_offers_accounts_and_opens_the_lobby_once_fixed(error, mes
 
 
 @pytest.mark.parametrize(("error", "message_key"), TOKEN_ERRORS)
-def test_back_on_a_token_error_leaves_without_opening_accounts(error, message_key):
+def test_back_on_a_token_error_leaves_without_opening_accounts(choice_memory, error, message_key):
     """BACK dismisses the token error; neither Accounts nor the lobby opens.
 
     How a regression manifests: BACK is treated as Accounts (the Accounts menu
@@ -322,7 +327,9 @@ def test_back_on_a_token_error_leaves_without_opening_accounts(error, message_ke
     """
     menu = _ScriptedLobbyMenu(["BACK"])
 
-    result, accounts_opened, unused_fetches = _open_lobby(menu, [(None, None, error)])
+    result, accounts_opened, unused_fetches = _open_lobby(
+        menu, [(None, None, error)], choice_memory=choice_memory
+    )
 
     assert result is None
     assert accounts_opened == 0
@@ -331,7 +338,7 @@ def test_back_on_a_token_error_leaves_without_opening_accounts(error, message_ke
     assert menu.lobby_opened == 0
 
 
-def test_a_token_still_missing_after_accounts_shows_the_error_again():
+def test_a_token_still_missing_after_accounts_shows_the_error_again(choice_memory):
     """Leaving Accounts without a working token shows the error again, not the lobby.
 
     How a regression manifests: the lobby opens with no connection, or the
@@ -340,7 +347,9 @@ def test_a_token_still_missing_after_accounts_shows_the_error_again():
     menu = _ScriptedLobbyMenu([ACCOUNTS_MENU_KEY, "BACK"])
 
     result, accounts_opened, unused_fetches = _open_lobby(
-        menu, [(None, None, "no_token"), (None, None, "invalid_token")]
+        menu,
+        [(None, None, "no_token"), (None, None, "invalid_token")],
+        choice_memory=choice_memory,
     )
 
     assert result is None
@@ -354,7 +363,7 @@ def test_a_token_still_missing_after_accounts_shows_the_error_again():
 
 
 @pytest.mark.parametrize("break_key", ["PLAY", "CLIENT_CONNECTED", "PIECE_MOVED"])
-def test_a_break_on_a_token_error_unwinds_the_menus(break_key):
+def test_a_break_on_a_token_error_unwinds_the_menus(choice_memory, break_key):
     """A break (PLAY, an app connecting, a piece moved) on the token error is returned.
 
     How a regression manifests: the result is None, so the nested menus stay on
@@ -362,7 +371,9 @@ def test_a_break_on_a_token_error_unwinds_the_menus(break_key):
     """
     menu = _ScriptedLobbyMenu([break_key])
 
-    result, accounts_opened, _ = _open_lobby(menu, [(None, None, "no_token")])
+    result, accounts_opened, _ = _open_lobby(
+        menu, [(None, None, "no_token")], choice_memory=choice_memory
+    )
 
     assert isinstance(result, MenuSelection)
     assert result.key == break_key
@@ -372,7 +383,9 @@ def test_a_break_on_a_token_error_unwinds_the_menus(break_key):
 
 
 @pytest.mark.parametrize(("error", "message_key"), NO_CONNECTION_ERRORS)
-def test_an_error_accounts_cannot_fix_is_a_splash_without_accounts(error, message_key):
+def test_an_error_accounts_cannot_fix_is_a_splash_without_accounts(
+    choice_memory, error, message_key
+):
     """A missing library or an unreachable Lichess is a dismissible splash only.
 
     Guards the split from the token errors: Accounts cannot fix these, so
@@ -381,7 +394,9 @@ def test_an_error_accounts_cannot_fix_is_a_splash_without_accounts(error, messag
     """
     menu = _ScriptedLobbyMenu([])
 
-    result, accounts_opened, unused_fetches = _open_lobby(menu, [(None, None, error)])
+    result, accounts_opened, unused_fetches = _open_lobby(
+        menu, [(None, None, error)], choice_memory=choice_memory
+    )
 
     assert result is None
     assert accounts_opened == 0

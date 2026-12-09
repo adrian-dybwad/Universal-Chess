@@ -5,11 +5,15 @@ from collections.abc import Callable
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import is_break_result
+from universalchess.managers.menu_memory import MenuChoiceMemory, opening_index, remember_if_row
 from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 
 # Overlay / user-authored positions live in this INI section. Their names are
 # the user's, so they are never looked up in the bundle.
 CUSTOM_CATEGORY = "custom"
+
+# The category list's menu id; each category's position list adds "/<category>".
+POSITIONS_MENU_ID = "positions"
 
 # Maps a positions.ini section name to the icon shown for that category.
 # The themed endgame sections all reuse the endgame icon; any section not listed
@@ -175,18 +179,22 @@ def handle_positions_menu(
     load_positions_config: Callable[[], dict[str, dict[str, tuple[str, str]]]],
     start_from_position: Callable[[str, str, str | None], bool],
     show_menu: Callable[[list[IconMenuEntry], int], str],
-    find_entry_index: Callable[[list[IconMenuEntry], str], int],
     board,
     log,
-    last_position_category_index_ref: list[int],
-    last_position_index_ref: list[int],
     last_position_category_ref: list[str | None],
     return_to_last_position: bool = False,
     is_game_in_progress: Callable[[], bool] | None = None,
     lichess_as_player: Callable[[], bool] | None = None,
     show_alert: Callable[[str], None] | None = None,
+    *,
+    choice_memory: MenuChoiceMemory,
 ) -> bool | None:
     """Handle the Positions submenu.
+
+    The category list and each category's position list reopen on the row last
+    chosen in them, kept in ``choice_memory``. ``last_position_category_ref``
+    holds the category of the last position started, which
+    ``return_to_last_position`` opens directly when that game ends.
 
     When ``is_game_in_progress`` reports a resumable game, selecting a position
     first warns that the game will be paused: the position replaces it on the
@@ -206,7 +214,6 @@ def handle_positions_menu(
     category_entries = build_category_entries(positions)
     category_icons = CATEGORY_ICONS
 
-    last_category_index = last_position_category_index_ref[0]
     skip_category_menu = return_to_last_position and last_position_category_ref[0] is not None
 
     while True:
@@ -214,14 +221,15 @@ def handle_positions_menu(
             category_result = last_position_category_ref[0]
             skip_category_menu = False
         else:
-            category_result = show_menu(category_entries, initial_index=last_category_index)
+            category_result = show_menu(
+                category_entries,
+                initial_index=opening_index(category_entries, choice_memory, POSITIONS_MENU_ID),
+            )
             if is_break_result(category_result):
                 return category_result
             if category_result in ["BACK", "SHUTDOWN", "HELP"]:
                 return False
-
-        last_category_index = find_entry_index(category_entries, category_result)
-        last_position_category_index_ref[0] = last_category_index
+            remember_if_row(category_entries, choice_memory, POSITIONS_MENU_ID, category_result)
 
         category = category_result
         if category not in positions:
@@ -229,12 +237,11 @@ def handle_positions_menu(
 
         position_entries = build_position_entries(category, positions[category], category_icons)
 
-        if return_to_last_position and category == last_position_category_ref[0]:
-            initial_position_index = last_position_index_ref[0]
-        else:
-            initial_position_index = 0
-
-        position_result = show_menu(position_entries, initial_index=initial_position_index)
+        category_menu_id = f"{POSITIONS_MENU_ID}/{category}"
+        position_result = show_menu(
+            position_entries,
+            initial_index=opening_index(position_entries, choice_memory, category_menu_id),
+        )
 
         if is_break_result(position_result):
             return position_result
@@ -248,7 +255,7 @@ def handle_positions_menu(
             fen, hint_move = positions[category][position_result]
             display_name = localized_position_label(position_result, category=category)
             last_position_category_ref[0] = category
-            last_position_index_ref[0] = find_entry_index(position_entries, position_result)
+            remember_if_row(position_entries, choice_memory, category_menu_id, position_result)
 
             if lichess_as_player is not None and lichess_as_player():
                 if show_alert is not None:

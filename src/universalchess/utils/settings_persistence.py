@@ -4,6 +4,7 @@ Generic helpers for loading and saving settings to/from centaur.ini.
 Does not contain any knowledge of specific setting names or structures.
 """
 
+import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -209,6 +210,29 @@ def clear_section(section: str) -> None:
     Settings.write_config(config)
 
 
+def _parse_remembered_choices(saved: str) -> dict[str, str]:
+    """Read the saved menu choices; empty when none are saved or they are damaged.
+
+    All or nothing: keeping the readable entries of a damaged value could open
+    a menu on a row the user never chose there, while an empty memory only
+    opens each menu on its starting row.
+    """
+    if not saved:
+        return {}
+    try:
+        choices = json.loads(saved)
+    except ValueError:
+        choices = None
+    if not isinstance(choices, dict) or not all(
+        isinstance(menu_id, str) and isinstance(key, str) for menu_id, key in choices.items()
+    ):
+        log.warning(
+            "[MenuContext] Saved menu choices are damaged; every menu opens on its starting row"
+        )
+        return {}
+    return choices
+
+
 @dataclass
 class MenuContext:
     """Tracks menu navigation state with full path and index stack.
@@ -220,13 +244,15 @@ class MenuContext:
     Storage format in centaur.ini:
         path: "Settings/Players/Player1" (slash-separated menu names)
         indices: "2:0:1" (colon-separated indices at each level)
-        root: "Settings" (key of the main-menu row last chosen)
+        choices: '{"main": "Settings"}' (JSON: each menu's last chosen row key)
 
     Attributes:
         path_stack: List of menu names from root to current level
         index_stack: List of selected indices at each corresponding level
-        root_selection: Key of the main-menu row last chosen, or "" for none.
-            A key, not an index, because main-menu rows come and go.
+        remembered_choices: The key of the row last chosen in each menu, by menu
+            id, so a menu reopens on it after being left. Kept apart from the
+            path because leaving a menu pops its path level; a key, not an
+            index, because rows come and go.
         _nav_depth: Current navigation depth (how deep we've navigated during runtime)
         _log: Optional logger for debug output
         _section: Section name for persistence
@@ -235,7 +261,7 @@ class MenuContext:
 
     path_stack: list[str] = field(default_factory=list)
     index_stack: list[int] = field(default_factory=list)
-    root_selection: str = ""
+    remembered_choices: dict[str, str] = field(default_factory=dict)
     _nav_depth: int = field(default=0, repr=False)
     _log: Any | None = field(default=None, repr=False)
     _section: str = field(default="MenuState", repr=False)
@@ -294,10 +320,14 @@ class MenuContext:
             self.index_stack[idx] = index
             self.save()
 
-    def select_root(self, key: str) -> None:
-        """Record the main-menu row just chosen, so the main menu reopens on it."""
-        self.root_selection = key
+    def remember_choice(self, menu_id: str, key: str) -> None:
+        """Record the row just chosen in ``menu_id``, so the menu reopens on it."""
+        self.remembered_choices[menu_id] = key
         self.save()
+
+    def remembered_choice(self, menu_id: str) -> str | None:
+        """Return the key of the row last chosen in ``menu_id``, or None for none."""
+        return self.remembered_choices.get(menu_id)
 
     def current_menu(self) -> str | None:
         """Get the name of the current menu.
@@ -364,7 +394,11 @@ class MenuContext:
         try:
             save_settings(
                 self._section,
-                {"path": path, "indices": indices, "root": self.root_selection},
+                {
+                    "path": path,
+                    "indices": indices,
+                    "choices": json.dumps(self.remembered_choices, sort_keys=True),
+                },
                 broadcast=False,
             )
         except SettingsWriteError as exc:
@@ -387,7 +421,7 @@ class MenuContext:
         """
         path = load_str(section, "path", "")
         indices_str = load_str(section, "indices", "0")
-        root_selection = load_str(section, "root", "")
+        remembered_choices = _parse_remembered_choices(load_str(section, "choices", ""))
 
         # Parse path
         path_stack = path.split("/") if path else []
@@ -410,7 +444,7 @@ class MenuContext:
         ctx = cls(
             path_stack=path_stack,
             index_stack=index_stack,
-            root_selection=root_selection,
+            remembered_choices=remembered_choices,
             _log=log,
             _section=section,
         )

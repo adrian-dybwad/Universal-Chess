@@ -29,6 +29,7 @@ from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
+from universalchess.managers.menu_memory import MenuChoiceMemory, run_remembered_menu_loop
 from universalchess.services import install_resume
 from universalchess.services.install_control import get_install_control
 from universalchess.utils.holders import Lazy
@@ -70,6 +71,9 @@ CUSTOM_HEADING = "Custom"
 # Keys are not engine names so a custom engine cannot collide with them.
 SYZYGY_MENU_KEY = "syzygy"
 ENGINE_DEFAULTS_MENU_KEY = "engine_defaults"
+ENGINES_MENU_ID = "settings.engines"
+ENGINE_DEFAULTS_MENU_ID = "settings.engines.defaults"
+SYZYGY_MENU_ID = "settings.engines.syzygy"
 
 _HASH_STEPS = (16, 32, 64, 128, 256, 512, 1024)
 _THREAD_STEPS = (1, 2, 3, 4, 6, 8)
@@ -113,8 +117,12 @@ def handle_engine_defaults_menu(
     *,
     read_status: Callable[[], dict[str, Any]] | None = None,
     set_values: Callable[[dict[str, Any]], None] | None = None,
+    choice_memory: MenuChoiceMemory,
 ) -> MenuSelection | None:
-    """Detail screen: Hash, Threads, Move Overhead. Probe knobs live under Tablebases."""
+    """Detail screen: Hash, Threads, Move Overhead. Probe knobs live under Tablebases.
+
+    Reopens on the row last chosen in ``choice_memory``.
+    """
     from universalchess.services import engine_defaults
 
     read_status = read_status or engine_defaults.status
@@ -216,7 +224,14 @@ def handle_engine_defaults_menu(
                 }
             )
 
-    return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=1)
+    return run_remembered_menu_loop(
+        menu_manager,
+        build_entries,
+        handle_selection,
+        memory=choice_memory,
+        menu_id=ENGINE_DEFAULTS_MENU_ID,
+        initial_index=1,
+    )
 
 
 def tablebases_list_entry(snapshot: dict[str, Any] | None = None) -> IconMenuEntry:
@@ -260,8 +275,11 @@ def handle_syzygy_menu(
     start_download: Callable[[], tuple[bool, str]] | None = None,
     cancel_download: Callable[[], None] | None = None,
     delete_tables: Callable[[], int] | None = None,
+    choice_memory: MenuChoiceMemory,
 ) -> MenuSelection | None:
     """Detail screen: warning, use toggle, download/remove.
+
+    Reopens on the row last chosen in ``choice_memory``.
 
     Download runs in this process (the web card is the other starter). Progress
     is polled from the in-process status the service already exposes.
@@ -361,7 +379,14 @@ def handle_syzygy_menu(
             return
         return
 
-    return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=1)
+    return run_remembered_menu_loop(
+        menu_manager,
+        build_entries,
+        handle_selection,
+        memory=choice_memory,
+        menu_id=SYZYGY_MENU_ID,
+        initial_index=1,
+    )
 
 
 # Teaser length for the description shown under a row.
@@ -1163,6 +1188,8 @@ def handle_engine_manager_menu(
     log,
     handle_detail_menu: Callable[[Any], MenuSelection | None],
     read_rows: Callable[[], list[Any]] | None = None,
+    *,
+    choice_memory: MenuChoiceMemory,
 ) -> MenuSelection | None:
     """Show the engine list and open whichever engine is chosen.
 
@@ -1176,6 +1203,8 @@ def handle_engine_manager_menu(
         read_rows: Source of the shared engine rows; defaults to reading this
             device's real state. Injectable so the screen can be tested without
             an engines directory.
+        choice_memory: Keeps the row last chosen in the list and in the
+            Defaults and Tablebases screens, so each reopens on it.
 
     Returns:
         MenuSelection if break, None otherwise
@@ -1191,12 +1220,12 @@ def handle_engine_manager_menu(
 
     def handle_selection(result: MenuSelection):
         if result.key == ENGINE_DEFAULTS_MENU_KEY:
-            sub_result = handle_engine_defaults_menu(menu_manager)
+            sub_result = handle_engine_defaults_menu(menu_manager, choice_memory=choice_memory)
             if is_break_result(sub_result):
                 return sub_result
             return None
         if result.key == SYZYGY_MENU_KEY:
-            sub_result = handle_syzygy_menu(menu_manager, log)
+            sub_result = handle_syzygy_menu(menu_manager, log, choice_memory=choice_memory)
             if is_break_result(sub_result):
                 return sub_result
             return None
@@ -1213,4 +1242,10 @@ def handle_engine_manager_menu(
 
         return None
 
-    return menu_manager.run_menu_loop(build_entries, handle_selection, initial_index=0)
+    return run_remembered_menu_loop(
+        menu_manager,
+        build_entries,
+        handle_selection,
+        memory=choice_memory,
+        menu_id=ENGINES_MENU_ID,
+    )

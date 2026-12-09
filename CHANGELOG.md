@@ -3114,14 +3114,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   saves none of the keys, so a path and its indices cannot be saved out of
   step.
 
-- **The main menu always opened on PLAY**: the main menu saved its selected
-  row as an index with an empty menu path, and loading the menu position trims
-  the indices to the path's length, so the row was dropped on every load, and
-  within a run the main menu read an index nothing had stored. Backing out of
-  Settings, Positions or Lichess, or restarting, put the cursor back on PLAY.
-  The main menu now reopens on the row last chosen there, in the same run and
-  after a restart. The row is kept by name, since Lichess and Original Centaur
-  come and go, and a row no longer shown opens the menu on PLAY.
+- **Menus forgot the row last chosen in them**: each menu's selected row was
+  kept only beside its level of the menu path, and leaving a menu removes that
+  level, so the row went with it. The main menu always opened on PLAY, and
+  Settings, Lichess, Display, Sound, Connectivity, Engines and every other
+  menu opened on their first row each time they were entered. Positions kept
+  its category only until a restart, and opened a category's positions on the
+  first one unless a position game had just ended. Every navigation menu now reopens on the row last chosen in it,
+  in the same run and after a restart. The rows are remembered by name in one
+  memory saved beside the menu path, since Lichess, paired devices and
+  installed engines come and go; a row no longer shown opens the menu on its
+  usual starting row. Restarting into a menu still opens it where the cursor
+  stood at shutdown. Confirmations still open on Cancel, option lists on the
+  current value, and the screens for one engine, device or player on their
+  first row.
 
 - **A lost settings file or a refused save left no traceback**: a corrupt
   `centaur.ini` replaced from the defaults, defaults that were corrupt or

@@ -24,6 +24,9 @@ from dataclasses import dataclass
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
+from universalchess.managers.menu_memory import MenuChoiceMemory, run_remembered_menu_loop
+
+ACCOUNTS_MENU_ID = "accounts"
 
 
 @dataclass
@@ -208,8 +211,10 @@ def handle_accounts_menu(
     account_type_choices: Callable[[], list[tuple[str, str, str]]],
     add_account_fn: Callable[[str], None],
     delete_account_fn: Callable[[str, str], None],
+    *,
+    choice_memory: MenuChoiceMemory,
 ) -> MenuSelection:
-    """Multi-account Accounts menu loop.
+    """Multi-account Accounts menu loop, reopening on the account last chosen.
 
     Args:
         menu_manager: MenuManager driving the loop (and the sub-menus).
@@ -220,6 +225,7 @@ def handle_accounts_menu(
         add_account_fn: Runs the board's Add flow for a chosen type id (keyboard
             field capture + save). Injected so this module holds no keyboard code.
         delete_account_fn: Removes an account by ``(type_id, account_id)``.
+        choice_memory: Keeps the row last chosen, so the list reopens on it.
 
     """
 
@@ -245,4 +251,10 @@ def handle_accounts_menu(
             return
         return
 
-    return menu_manager.run_menu_loop(build_entries, handle_selection)
+    return run_remembered_menu_loop(
+        menu_manager,
+        build_entries,
+        handle_selection,
+        memory=choice_memory,
+        menu_id=ACCOUNTS_MENU_ID,
+    )

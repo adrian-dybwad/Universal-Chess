@@ -22,6 +22,7 @@ from typing import Any
 from universalchess.board.settings import SettingsWriteError
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_index
+from universalchess.managers.menu_memory import opening_index
 from universalchess.menus.catalog.entry_builder import node_to_entry
 from universalchess.menus.catalog.loader import get_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch, dispatch_row
@@ -414,13 +415,18 @@ def run_engine_menu(
             position (e.g. the Bluetooth Devices entry, which follows a variable
             number of dynamic status/readout rows) so focus tracks the row rather
             than a brittle index. Falls back to ``initial_index`` when no
-            selectable row matches. On restore the saved index wins over both.
+            selectable row matches. The row last chosen in this container wins
+            over both when it is shown, and on restore the saved index wins
+            over all three.
         catalog: Catalog to read children from; defaults to the shared cached
             catalog. Injectable so the loop can be tested with synthetic nodes.
         nav_context: MenuContext used to record/replay the navigation path.
             Defaults to the process-wide context injected via
             :func:`set_nav_context`; tests pass their own. ``None`` disables
-            recording so the loop is a plain show/dispatch loop.
+            recording so the loop is a plain show/dispatch loop. It also keeps
+            the row last chosen in each recordable container, so leaving a
+            menu and coming back opens it on that row; a ``restorable: false``
+            screen (a confirmation, one item's detail) remembers nothing.
 
     Returns:
         The break/exit :class:`MenuSelection` that ended the loop, or None.
@@ -463,6 +469,8 @@ def run_engine_menu(
             # Unknown key (e.g. an injected WIFI_REFRESH) or a display-only
             # provider row (a readout): nothing to dispatch, so redraw.
             return None
+        if recordable:
+            nav.remember_choice(container_id, row.key)
         outcome = dispatch_row(row, ctx)
 
         if outcome.kind == "stay":
@@ -503,7 +511,9 @@ def run_engine_menu(
             build_entries, handle_selection, initial_index=initial_index
         )
 
-    focus_index = nav.enter_menu(container_id, initial_index)
+    focus_index = nav.enter_menu(
+        container_id, opening_index(build_entries(), nav, container_id, initial_index)
+    )
     result: MenuSelection | None = None
     try:
         descended = _auto_descend_restore(nav, state, build_entries, handle_selection)
