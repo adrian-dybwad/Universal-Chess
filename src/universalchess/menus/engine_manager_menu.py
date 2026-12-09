@@ -29,7 +29,7 @@ from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import MenuSelection, is_break_result
-from universalchess.managers.menu_memory import MenuChoiceMemory, run_remembered_menu_loop
+from universalchess.managers.menu_memory import MenuCursorMemory, run_remembered_menu_loop
 from universalchess.services import install_resume
 from universalchess.services.install_control import get_install_control
 from universalchess.utils.holders import Lazy
@@ -117,11 +117,11 @@ def handle_engine_defaults_menu(
     *,
     read_status: Callable[[], dict[str, Any]] | None = None,
     set_values: Callable[[dict[str, Any]], None] | None = None,
-    choice_memory: MenuChoiceMemory,
+    cursor_memory: MenuCursorMemory,
 ) -> MenuSelection | None:
     """Detail screen: Hash, Threads, Move Overhead. Probe knobs live under Tablebases.
 
-    Reopens on the row last chosen in ``choice_memory``.
+    Reopens on the row the cursor was last on, kept in ``cursor_memory``.
     """
     from universalchess.services import engine_defaults
 
@@ -228,7 +228,7 @@ def handle_engine_defaults_menu(
         menu_manager,
         build_entries,
         handle_selection,
-        memory=choice_memory,
+        memory=cursor_memory,
         menu_id=ENGINE_DEFAULTS_MENU_ID,
         initial_index=1,
     )
@@ -275,11 +275,11 @@ def handle_syzygy_menu(
     start_download: Callable[[], tuple[bool, str]] | None = None,
     cancel_download: Callable[[], None] | None = None,
     delete_tables: Callable[[], int] | None = None,
-    choice_memory: MenuChoiceMemory,
+    cursor_memory: MenuCursorMemory,
 ) -> MenuSelection | None:
     """Detail screen: warning, use toggle, download/remove.
 
-    Reopens on the row last chosen in ``choice_memory``.
+    Reopens on the row the cursor was last on, kept in ``cursor_memory``.
 
     Download runs in this process (the web card is the other starter). Progress
     is polled from the in-process status the service already exposes.
@@ -383,7 +383,7 @@ def handle_syzygy_menu(
         menu_manager,
         build_entries,
         handle_selection,
-        memory=choice_memory,
+        memory=cursor_memory,
         menu_id=SYZYGY_MENU_ID,
         initial_index=1,
     )
@@ -1189,7 +1189,7 @@ def handle_engine_manager_menu(
     handle_detail_menu: Callable[[Any], MenuSelection | None],
     read_rows: Callable[[], list[Any]] | None = None,
     *,
-    choice_memory: MenuChoiceMemory,
+    cursor_memory: MenuCursorMemory,
 ) -> MenuSelection | None:
     """Show the engine list and open whichever engine is chosen.
 
@@ -1203,7 +1203,7 @@ def handle_engine_manager_menu(
         read_rows: Source of the shared engine rows; defaults to reading this
             device's real state. Injectable so the screen can be tested without
             an engines directory.
-        choice_memory: Keeps the row last chosen in the list and in the
+        cursor_memory: Keeps the cursor row of the list and of the
             Defaults and Tablebases screens, so each reopens on it.
 
     Returns:
@@ -1220,12 +1220,12 @@ def handle_engine_manager_menu(
 
     def handle_selection(result: MenuSelection):
         if result.key == ENGINE_DEFAULTS_MENU_KEY:
-            sub_result = handle_engine_defaults_menu(menu_manager, choice_memory=choice_memory)
+            sub_result = handle_engine_defaults_menu(menu_manager, cursor_memory=cursor_memory)
             if is_break_result(sub_result):
                 return sub_result
             return None
         if result.key == SYZYGY_MENU_KEY:
-            sub_result = handle_syzygy_menu(menu_manager, log, choice_memory=choice_memory)
+            sub_result = handle_syzygy_menu(menu_manager, log, cursor_memory=cursor_memory)
             if is_break_result(sub_result):
                 return sub_result
             return None
@@ -1246,6 +1246,6 @@ def handle_engine_manager_menu(
         menu_manager,
         build_entries,
         handle_selection,
-        memory=choice_memory,
+        memory=cursor_memory,
         menu_id=ENGINES_MENU_ID,
     )

@@ -89,7 +89,7 @@ from universalchess.managers.bluetooth_status_state import (
 )
 from universalchess.managers.bluez_pairing import BluezUnavailableError
 from universalchess.managers.game.resume_policy import choose_resume_target
-from universalchess.managers.menu_memory import opening_index, remember_if_row
+from universalchess.managers.menu_memory import remember_if_row, show_remembered_menu
 from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 from universalchess.menus import (
     AccountView,
@@ -211,7 +211,6 @@ try:
         RelayManager,
         RfcommManager,
         WebCommandInterrupt,
-        find_entry_index,
         is_break_result,
         is_play_start,
         is_refresh_result,
@@ -1912,7 +1911,11 @@ def _get_installed_engines() -> list[str]:
 # ============================================================================
 
 
-def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
+def _show_menu(
+    entries: list[IconMenuEntry],
+    initial_index: int = 0,
+    on_index_change: "Callable[[int], None] | None" = None,
+) -> str:
     """Display a menu and wait for selection.
 
     Uses the MenuManager singleton for menu management.
@@ -1921,6 +1924,7 @@ def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
     Args:
         entries: List of menu entry configurations to display
         initial_index: Index of the entry to select initially (for returning to parent menus)
+        on_index_change: Called with the new index on every cursor move.
 
     Returns:
         Selected entry key, "BACK", "HELP", "SHUTDOWN", "CLIENT_CONNECTED", or "PIECE_MOVED"
@@ -1931,7 +1935,9 @@ def _show_menu(entries: list[IconMenuEntry], initial_index: int = 0) -> str:
         initial_index = 0
 
     # MenuManager.show_menu() clears widgets and adds status bar
-    result = _services.menu_manager.show_menu(entries, initial_index=initial_index)
+    result = _services.menu_manager.show_menu(
+        entries, initial_index=initial_index, on_index_change=on_index_change
+    )
     return result.key
 
 
@@ -3593,7 +3599,7 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
 
     """
     ctx = _get_menu_context()
-    ctx.enter_menu(POSITIONS_MENU_TOKEN, 0)
+    ctx.enter_menu(POSITIONS_MENU_TOKEN)
     try:
         result = handle_positions_menu(
             load_positions_config=lambda: load_positions_config(log),
@@ -3606,7 +3612,7 @@ def _handle_positions_menu(*, return_to_last_position: bool = False) -> None:
             is_game_in_progress=_has_suspended_game,
             lichess_as_player=_lichess_is_a_player,
             show_alert=_alert_position_unavailable_with_lichess,
-            choice_memory=ctx,
+            cursor_memory=ctx,
         )
     finally:
         ctx.leave_menu()
@@ -3642,11 +3648,8 @@ def _handle_settings(initial_selection: str | None = None):
     _record_session_view(VIEW_SETTINGS)
     ctx = _get_menu_context()
 
-    # Enter Settings menu - handles both fresh navigation and restoration. A
-    # fresh entry opens on the row last chosen here.
-    last_selected = ctx.enter_menu(
-        "Settings", opening_index(_build_settings_entries(), ctx, SETTINGS_MENU_ID)
-    )
+    # Enter Settings menu - handles both fresh navigation and restoration.
+    ctx.enter_menu("Settings")
 
     # Handle initial selection for state restoration
     pending_selection = initial_selection
@@ -3654,27 +3657,14 @@ def _handle_settings(initial_selection: str | None = None):
     while _session.in_settings:
         entries = _build_settings_entries()
 
-        # If we have a pending selection from state restoration, use it
         if pending_selection:
+            # Restoring into a submenu: the cursor stood on its row when the
+            # user descended, so backing out lands on it.
             result = pending_selection
             pending_selection = None
-            # Find the index for this selection and update context
-            last_selected = find_entry_index(entries, result)
-            ctx.update_index(last_selected)
+            remember_if_row(entries, ctx, SETTINGS_MENU_ID, result)
         else:
-            result = _show_menu(entries, initial_index=last_selected)
-            # Persist the focused row only for an actual Settings entry. SHUTDOWN,
-            # BACK, HELP, break, and REFRESH are not entries (find_entry_index
-            # returns 0 for them), and on a SHUTDOWN unwind the engine submenu
-            # levels intentionally do not pop -- so _nav_depth still points at the
-            # deepest submenu. Writing index 0 at that depth would clobber the
-            # deep cursor the next launch must restore. That was the LONG_PLAY
-            # power-down regression: highlighting Devices, powering off, then
-            # relaunching landed on the status/disable button instead of Devices.
-            if any(entry.key == result for entry in entries):
-                last_selected = find_entry_index(entries, result)
-                ctx.update_index(last_selected)
-                ctx.remember_choice(SETTINGS_MENU_ID, result)
+            result = show_remembered_menu(_show_menu, entries, memory=ctx, menu_id=SETTINGS_MENU_ID)
 
         # Handle settings refresh - rebuild entries with updated values
         if is_refresh_result(result):
@@ -4552,23 +4542,19 @@ def _build_main_menu_entries():
 
 
 def _show_main_menu() -> str:
-    """Show the root Main menu on the row last chosen there, and return the selection.
+    """Show the root Main menu on the row its cursor was last on, and return the selection.
 
     The top entry relabels to RESUME when a game is suspended (managers alive)
     so PLAY resumes it, and Original Centaur is hidden when the Centaur
     software is absent -- both resolved by the engine from the shared catalog.
 
-    Because Lichess and Original Centaur come and go, the choice is kept by
-    key: a saved index would name whichever row took the old one's place, and
-    a row that is no longer shown opens the menu on the first row. Only a row
-    is remembered; BACK, SHUTDOWN, a lifted piece or a connecting app is not
-    one.
+    The cursor row is recorded as it moves, so pressing the PLAY button (which
+    selects nothing) and coming back from the game reopens the menu where the
+    cursor stood. A row that is no longer shown opens the menu on the first row.
     """
-    ctx = _get_menu_context()
-    entries = _build_main_menu_entries()
-    result = _show_menu(entries, initial_index=opening_index(entries, ctx, MAIN_MENU_ID))
-    remember_if_row(entries, ctx, MAIN_MENU_ID, result)
-    return result
+    return show_remembered_menu(
+        _show_menu, _build_main_menu_entries(), memory=_get_menu_context(), menu_id=MAIN_MENU_ID
+    )
 
 
 def _build_settings_entries():
@@ -4715,7 +4701,7 @@ def _run_engine_manager_menu():
     return handle_engine_manager_menu(
         menu_manager=_services.menu_manager,
         log=log,
-        choice_memory=_get_menu_context(),
+        cursor_memory=_get_menu_context(),
         handle_detail_menu=lambda engine: handle_engine_detail_menu(
             engine=engine,
             menu_manager=_services.menu_manager,
@@ -6012,7 +5998,7 @@ def _handle_lichess_menu():
         color_fn=lambda: str(_get_settings().game.lichess_color or ""),
         set_color_fn=lambda color: _save_game_setting("lichess_color", color),
         player1_color_fn=lambda: str(_get_settings().player1.color or "white"),
-        choice_memory=_get_menu_context(),
+        cursor_memory=_get_menu_context(),
     )
 
 
@@ -6176,7 +6162,7 @@ def _handle_accounts_menu():
         account_type_choices=_type_choices,
         add_account_fn=_add,
         delete_account_fn=_delete,
-        choice_memory=_get_menu_context(),
+        cursor_memory=_get_menu_context(),
     )
 
 

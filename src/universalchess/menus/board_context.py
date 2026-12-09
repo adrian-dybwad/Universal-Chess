@@ -22,7 +22,7 @@ from typing import Any
 from universalchess.board.settings import SettingsWriteError
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.menu import MenuResult, MenuSelection, find_entry_index
-from universalchess.managers.menu_memory import opening_index
+from universalchess.managers.menu_memory import run_remembered_menu_loop
 from universalchess.menus.catalog.entry_builder import node_to_entry
 from universalchess.menus.catalog.loader import get_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch, dispatch_row
@@ -338,19 +338,19 @@ def render_container(
 class _Descent:
     """Result of a restore auto-descent from a container.
 
-    ``result`` is the break/exit selection the deeper level returned (or None
-    when it backed out normally); ``focus_index`` is the index of the row this
-    container descended through, so it is re-focused when control returns.
+    ``result`` is the break/exit selection the deeper level returned, or None
+    when it backed out normally.
     """
 
-    __slots__ = ("focus_index", "result")
+    __slots__ = ("result",)
 
-    def __init__(self, result: MenuSelection | None, focus_index: int):
+    def __init__(self, result: MenuSelection | None):
         self.result = result
-        self.focus_index = focus_index
 
 
-def _auto_descend_restore(nav, state, build_entries, handle_selection) -> _Descent | None:
+def _auto_descend_restore(
+    nav, container_id: str, state, build_entries, handle_selection
+) -> _Descent | None:
     """Dispatch the row leading to the next saved container, if any.
 
     Peeks the saved path one level below this container. When a child row leads
@@ -358,6 +358,8 @@ def _auto_descend_restore(nav, state, build_entries, handle_selection) -> _Desce
     declarative ``restore_target`` matches (the action-driven descents into
     WiFi/Bluetooth/About) -- that row is selected programmatically, which
     recurses via :func:`run_engine_menu` and replays the rest of the chain.
+    That row is remembered as this container's cursor row first, since the
+    cursor stood on it when the user descended, so backing out lands on it.
 
     Returns a :class:`_Descent` when a descent was performed, or ``None`` when
     the saved chain is exhausted or the next token has no static child here
@@ -368,11 +370,11 @@ def _auto_descend_restore(nav, state, build_entries, handle_selection) -> _Desce
         return None
 
     build_entries()  # populate state["rows"] so handle_selection can dispatch
-    for index, row in enumerate(state["rows"]):
+    for row in state["rows"]:
         node = row.node or {}
         if node.get("target") == next_token or node.get("restore_target") == next_token:
-            result = handle_selection(MenuSelection.from_key(row.key))
-            return _Descent(result=result, focus_index=index)
+            nav.remember_row(container_id, row.key)
+            return _Descent(result=handle_selection(MenuSelection.from_key(row.key)))
     return None
 
 
@@ -415,18 +417,18 @@ def run_engine_menu(
             position (e.g. the Bluetooth Devices entry, which follows a variable
             number of dynamic status/readout rows) so focus tracks the row rather
             than a brittle index. Falls back to ``initial_index`` when no
-            selectable row matches. The row last chosen in this container wins
-            over both when it is shown, and on restore the saved index wins
-            over all three.
+            selectable row matches. The row the cursor was last on in this
+            container wins over both when it is shown.
         catalog: Catalog to read children from; defaults to the shared cached
             catalog. Injectable so the loop can be tested with synthetic nodes.
         nav_context: MenuContext used to record/replay the navigation path.
             Defaults to the process-wide context injected via
             :func:`set_nav_context`; tests pass their own. ``None`` disables
             recording so the loop is a plain show/dispatch loop. It also keeps
-            the row last chosen in each recordable container, so leaving a
-            menu and coming back opens it on that row; a ``restorable: false``
-            screen (a confirmation, one item's detail) remembers nothing.
+            the row the cursor is on in each recordable container, written on
+            every move, so leaving a menu by any means and coming back opens it
+            on that row; a ``restorable: false`` screen (a confirmation, one
+            item's detail) remembers nothing.
 
     Returns:
         The break/exit :class:`MenuSelection` that ended the loop, or None.
@@ -469,8 +471,6 @@ def run_engine_menu(
             # Unknown key (e.g. an injected WIFI_REFRESH) or a display-only
             # provider row (a readout): nothing to dispatch, so redraw.
             return None
-        if recordable:
-            nav.remember_choice(container_id, row.key)
         outcome = dispatch_row(row, ctx)
 
         if outcome.kind == "stay":
@@ -506,39 +506,33 @@ def run_engine_menu(
             return None
         return None
 
-    if not recordable:
+    if nav is None or not recordable:
         return menu_manager.run_menu_loop(
             build_entries, handle_selection, initial_index=initial_index
         )
 
-    focus_index = nav.enter_menu(
-        container_id, opening_index(build_entries(), nav, container_id, initial_index)
-    )
+    nav.enter_menu(container_id)
     result: MenuSelection | None = None
     try:
-        descended = _auto_descend_restore(nav, state, build_entries, handle_selection)
-        if descended is not None:
-            if descended.result is not None and descended.result.is_break:
-                result = descended.result
-                return result
-            # We came back from the deeper level; focus the row we drilled
-            # through so backing out lands where the user descended.
-            focus_index = descended.focus_index
-        else:
+        descended = _auto_descend_restore(nav, container_id, state, build_entries, handle_selection)
+        if descended is None:
             # Restore stopped here (saved chain exhausted or the next saved
             # container is a removed dynamic item): drop any stale deeper path
             # so this list is the truthful persisted position.
             nav.truncate_below_current()
-        # Persist the cursor on every move (not just on exit): a bare restart
-        # (SIGTERM) interrupts the blocked menu wait, so a save-on-exit would
-        # lose the live position. While this level's loop runs it is the active
-        # (deepest) menu, so nav's depth matches and update_index writes this
-        # container's index.
-        result = menu_manager.run_menu_loop(
+        elif descended.result is not None and descended.result.is_break:
+            result = descended.result
+            return result
+        # The cursor row is saved on every move, not just on exit: a bare
+        # restart (SIGTERM) interrupts the blocked menu wait, so a save-on-exit
+        # would lose it.
+        result = run_remembered_menu_loop(
+            menu_manager,
             build_entries,
             handle_selection,
-            initial_index=focus_index,
-            on_index_change=nav.update_index,
+            memory=nav,
+            menu_id=container_id,
+            initial_index=initial_index,
         )
         return result
     finally:

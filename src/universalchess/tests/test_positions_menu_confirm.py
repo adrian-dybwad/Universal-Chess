@@ -48,7 +48,7 @@ START_POS = (POSITIONS["test"]["start_pos"][0], "Start Pos", None)
 
 
 def _run(
-    show_menu, *, choice_memory, in_progress, started_calls, lichess_as_player=False, alerts=None
+    show_menu, *, cursor_memory, in_progress, started_calls, lichess_as_player=False, alerts=None
 ):
     """Drive the menu with a scripted show_menu and record callback invocations."""
 
@@ -70,11 +70,11 @@ def _run(
         is_game_in_progress=lambda: in_progress,
         lichess_as_player=lambda: lichess_as_player,
         show_alert=show_alert,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
 
-def test_a_game_in_progress_is_warned_about_then_the_position_starts(choice_memory):
+def test_a_game_in_progress_is_warned_about_then_the_position_starts(cursor_memory):
     """With a game in progress, the warning says it will be paused; confirming starts the position.
 
     Why: setting up a position replaces the game in progress. It used to ask
@@ -87,7 +87,7 @@ def test_a_game_in_progress_is_warned_about_then_the_position_starts(choice_memo
     """
     started = []
     show_menu = _ScriptedShowMenu(["test", "start_pos", "confirm"])
-    result = _run(show_menu, choice_memory=choice_memory, in_progress=True, started_calls=started)
+    result = _run(show_menu, cursor_memory=cursor_memory, in_progress=True, started_calls=started)
 
     assert result is True
     assert show_menu.menus[2] == PAUSE_WARNING_MENU
@@ -95,7 +95,7 @@ def test_a_game_in_progress_is_warned_about_then_the_position_starts(choice_memo
     assert started == [START_POS]
 
 
-def test_cancel_keeps_running_game_and_does_not_set_up(choice_memory):
+def test_cancel_keeps_running_game_and_does_not_set_up(cursor_memory):
     """Cancelling the warning must not set up the position.
 
     The player backed out, so the running game must stay as it is. The decline
@@ -106,7 +106,7 @@ def test_cancel_keeps_running_game_and_does_not_set_up(choice_memory):
     # category -> position -> cancel -> (loop) category BACK
     result = _run(
         _ScriptedShowMenu(["test", "start_pos", "cancel", "BACK"]),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
         in_progress=True,
         started_calls=started,
     )
@@ -115,7 +115,7 @@ def test_cancel_keeps_running_game_and_does_not_set_up(choice_memory):
     assert started == []
 
 
-def test_no_warning_when_no_game_in_progress(choice_memory):
+def test_no_warning_when_no_game_in_progress(cursor_memory):
     """With no game in progress, selecting a position must skip the warning.
 
     A spurious prompt would be a UX regression. Only two menus (category,
@@ -125,7 +125,7 @@ def test_no_warning_when_no_game_in_progress(choice_memory):
     started = []
     result = _run(
         _ScriptedShowMenu(["test", "start_pos"]),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
         in_progress=False,
         started_calls=started,
     )
@@ -134,7 +134,7 @@ def test_no_warning_when_no_game_in_progress(choice_memory):
     assert started == [START_POS]
 
 
-def test_break_result_in_warning_propagates_without_starting(choice_memory):
+def test_break_result_in_warning_propagates_without_starting(cursor_memory):
     """A break result (e.g. client connect) during the warning must propagate.
 
     If a client connects (or PLAY is pressed) while the warning is up, the menu
@@ -145,7 +145,7 @@ def test_break_result_in_warning_propagates_without_starting(choice_memory):
     started = []
     result = _run(
         _ScriptedShowMenu(["test", "start_pos", "CLIENT_CONNECTED"]),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
         in_progress=True,
         started_calls=started,
     )
@@ -175,7 +175,7 @@ def test_position_unavailable_with_lichess_when_a_slot_is_lichess(p1, p2, blocke
     assert position_unavailable_with_lichess(p1, p2) is blocked
 
 
-def test_lichess_player_shows_alert_and_does_not_start(choice_memory):
+def test_lichess_player_shows_alert_and_does_not_start(cursor_memory):
     """Selecting a position with Lichess as a player must alert and stay put.
 
     Why: the Positions menu would otherwise call start_from_position, which
@@ -186,7 +186,7 @@ def test_lichess_player_shows_alert_and_does_not_start(choice_memory):
     started, alerts = [], []
     result = _run(
         _ScriptedShowMenu(["test", "start_pos", "BACK"]),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
         in_progress=True,
         started_calls=started,
         lichess_as_player=True,

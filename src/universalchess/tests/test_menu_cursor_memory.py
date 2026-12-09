@@ -1,4 +1,4 @@
-"""Every navigation menu reopens on the row last chosen in it, in this run and after a restart.
+"""Every navigation menu reopens on the row its cursor was on, in this run and after a restart.
 
 Why these tests exist
 ---------------------
@@ -6,8 +6,12 @@ The row a menu opened on was kept with the menu path, so backing out of a menu
 dropped it: Settings, Lichess, Display and every other menu below the main one
 opened on their first row again. Only the main menu kept its choice, in a field
 of its own, and Positions kept its category in module variables that a restart
-lost. One memory now keeps the last chosen row of every menu, by the row's key,
-saved beside the menu path in centaur.ini.
+lost. A keyed memory then fixed backing out, but it was written only on a
+selection while the path's index stack tracked the moving cursor in the engine
+containers alone. PLAY selects nothing, so PLAY into the game and back reopened
+the main menu, Settings and the rest on the row selected before the cursor
+moved. One memory now keeps the cursor row of every menu, by the row's key,
+written on every move, and saved beside the menu path in centaur.ini.
 
 Confirmations, pickers and the screens for one engine, device or player are
 left out on purpose: a confirmation must open on Cancel, a picker opens on the
@@ -29,6 +33,8 @@ from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.managers.menu import MenuManager, MenuSelection
 from universalchess.menus.accounts_menu import AccountView, account_row_key, handle_accounts_menu
 from universalchess.menus.board_context import BoardMenuContext, run_engine_menu
+from universalchess.menus.catalog.loader import get_catalog
+from universalchess.menus.engine import applies_to_platform
 from universalchess.menus.engine_manager_menu import (
     handle_engine_defaults_menu,
     handle_engine_manager_menu,
@@ -41,7 +47,7 @@ from universalchess.utils.holders import Lazy
 from universalchess.utils.settings_persistence import MenuContext
 
 SECTION = "MenuMemoryTest"
-CHOICES_KEY = "choices"
+ROWS_KEY = "rows"
 FIRST_ROW = 0
 log = logging.getLogger(__name__)
 
@@ -72,6 +78,27 @@ def _load():
     return MenuContext.load(section=SECTION)
 
 
+@dataclass(frozen=True)
+class _Move:
+    """A scripted answer that moves the cursor onto ``key`` without choosing it."""
+
+    key: str
+
+
+def _answer(answers, keys, on_index_change):
+    """Pop the next answer, first replaying any cursor moves through ``on_index_change``.
+
+    A menu that does not pass ``on_index_change`` loses the moves, as the real
+    widget's moves would be lost.
+    """
+    answer = answers.pop(0)
+    while isinstance(answer, _Move):
+        if on_index_change is not None:
+            on_index_change(keys.index(answer.key))
+        answer = answers.pop(0)
+    return answer
+
+
 class _ScriptedMenuManager(MenuManager):
     """Answers each menu shown from a script; the inherited run_menu_loop drives it.
 
@@ -83,9 +110,10 @@ class _ScriptedMenuManager(MenuManager):
         self._answers = list(answers)
         self.shown = []
 
-    def show_menu(self, entries, initial_index=0, **_callbacks):
-        self.shown.append(([entry.key for entry in entries], initial_index))
-        return MenuSelection.from_key(self._answers.pop(0))
+    def show_menu(self, entries, initial_index=0, on_index_change=None):
+        keys = [entry.key for entry in entries]
+        self.shown.append((keys, initial_index))
+        return MenuSelection.from_key(_answer(self._answers, keys, on_index_change))
 
     def show_help(self, *_args):
         """The help card is not a menu; nothing to answer."""
@@ -181,7 +209,7 @@ def _open_lichess(menu_manager, memory):
         set_clock_fn=lambda clock: settings.update(clock=clock),
         color_fn=lambda: settings["color"],
         set_color_fn=lambda color: settings.update(color=color),
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -212,7 +240,7 @@ def _open_engine_list(menu_manager, memory):
         log,
         handle_detail_menu=lambda _engine: None,
         read_rows=lambda: [_engine_row("alpha"), _engine_row("beta")],
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -221,7 +249,7 @@ def _open_engine_defaults(menu_manager, memory):
         menu_manager,
         read_status=lambda: {"hash": 64, "hash_max_mb": 256, "threads": 1, "move_overhead": 10},
         set_values=lambda _values: None,
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -240,7 +268,7 @@ def _open_tablebases(menu_manager, memory):
         start_download=lambda: (True, ""),
         cancel_download=lambda: None,
         delete_tables=lambda: 0,
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -258,7 +286,7 @@ def _open_accounts(menu_manager, memory, accounts=ACCOUNTS):
         account_type_choices=list,
         add_account_fn=lambda _type_id: None,
         delete_account_fn=lambda _type_id, _account_id: None,
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -279,13 +307,13 @@ def _open_positions(menu_manager, memory):
     return handle_positions_menu(
         load_positions_config=lambda: POSITIONS,
         start_from_position=lambda _fen, _name, _hint: True,
-        show_menu=lambda entries, initial_index=0: (
-            menu_manager.show_menu(entries, initial_index).key
+        show_menu=lambda entries, initial_index=0, on_index_change=None: (
+            menu_manager.show_menu(entries, initial_index, on_index_change).key
         ),
         board=_Board(),
         log=log,
         last_position_category_ref=[None],
-        choice_memory=memory,
+        cursor_memory=memory,
     )
 
 
@@ -370,11 +398,11 @@ def test_a_menu_reopens_on_the_row_last_chosen_in_it(case, restarted):
 
 
 @pytest.mark.parametrize("not_a_row", ["SHUTDOWN", "PIECE_MOVED", "CLIENT_CONNECTED"])
-def test_a_result_that_is_not_a_row_keeps_the_last_choice(not_a_row):
-    """Shutting down, a lifted piece or a connecting app does not replace the choice.
+def test_a_result_that_is_not_a_row_keeps_the_cursor_row(not_a_row):
+    """Shutting down, a lifted piece or a connecting app does not replace the cursor row.
 
     How the regression manifests: the third visit opens on the first row,
-    because the non-row result was remembered as the menu's choice.
+    because the non-row result was remembered as the menu's row.
     """
     memory = _load()
     _open_accounts(_ScriptedMenuManager([SECOND_ACCOUNT, "BACK", "BACK"]), memory)
@@ -396,7 +424,7 @@ def test_a_chosen_row_no_longer_shown_opens_the_menu_on_its_own_starting_row():
     now at the old index instead of c.c, its own starting row.
     """
     memory = _load()
-    memory.remember_choice("c", "c.gone")
+    memory.remember_row("c", "c.gone")
 
     menu = _ScriptedMenuManager(["BACK"])
     _open_engine_menu(menu, memory, initial_key="c.c")
@@ -404,21 +432,102 @@ def test_a_chosen_row_no_longer_shown_opens_the_menu_on_its_own_starting_row():
     assert _opened_on(menu, 0) == "c.c"
 
 
-def test_a_restart_into_a_menu_opens_on_its_saved_cursor_not_its_last_choice():
-    """Reopening the menu the board was in at shutdown puts the cursor where it was.
+PLAY_CASES = [
+    _MenuCase("engine-menu", _open_engine_menu, (_Move("c.c"), "PLAY"), "c.c", ("BACK",)),
+    _MenuCase("lichess", _open_lichess, (_Move("Challenges"), "PLAY"), "Challenges", ("BACK",)),
+    _MenuCase(
+        "lichess-new-game",
+        _open_lichess,
+        ("NewGame", _Move("Clock"), "PLAY"),
+        "Clock",
+        ("NewGame", "BACK", "BACK"),
+        showing=1,
+    ),
+    _MenuCase("engines", _open_engine_list, (_Move("beta"), "PLAY"), "beta", ("BACK",)),
+    _MenuCase(
+        "engine-defaults", _open_engine_defaults, (_Move("overhead"), "PLAY"), "overhead", ("BACK",)
+    ),
+    _MenuCase("tablebases", _open_tablebases, (_Move("download"), "PLAY"), "download", ("BACK",)),
+    _MenuCase(
+        "accounts", _open_accounts, (_Move(SECOND_ACCOUNT), "PLAY"), SECOND_ACCOUNT, ("BACK",)
+    ),
+    _MenuCase(
+        "positions-categories", _open_positions, (_Move("Endgames"), "PLAY"), "Endgames", ("BACK",)
+    ),
+    _MenuCase(
+        "positions-in-a-category",
+        _open_positions,
+        ("Endgames", _Move("Philidor"), "PLAY"),
+        "Philidor",
+        ("Endgames", "BACK", "BACK"),
+        showing=1,
+    ),
+]
 
-    Why: the menu path saves the live cursor on every move, which is newer than
-    the last row chosen. How the regression manifests: the restored menu opens
-    on c.b, the remembered choice, instead of c.c, where the cursor stood.
+
+@pytest.mark.parametrize("restarted", [False, True], ids=["same-run", "after-restart"])
+@pytest.mark.parametrize("case", PLAY_CASES, ids=lambda case: case.name)
+def test_a_menu_left_with_play_reopens_on_the_row_the_cursor_was_on(case, restarted):
+    """PLAY from a menu and PLAY back from the game puts the cursor where it was.
+
+    Why: PLAY is not a selection, so a memory written only on a selection kept
+    the row chosen before the cursor moved, and only the engine containers
+    tracked the moving cursor. ``chosen`` is the row the cursor was moved to,
+    never selected; the menu path is cleared between the visits, as entering
+    the game does. How the regression manifests: the second visit opens on the
+    menu's own starting row, or on a row selected earlier, instead of the row
+    the cursor was moved to.
     """
     memory = _load()
-    _open_engine_menu(_ScriptedMenuManager(["c.b", "BACK"]), memory)
-    memory.restore_from_path([("c", ENGINE_ROWS.index("c.c"))])
+    first = _ScriptedMenuManager(case.first_visit)
+    left_with = case.open_menu(first, memory)
+    assert first.unanswered == []
+    assert _opened_on(first, case.showing) != case.chosen
+    assert getattr(left_with, "key", left_with) == "PLAY"
+    memory.clear()
+
+    if restarted:
+        memory = _load()
+    second = _ScriptedMenuManager(case.second_visit)
+    case.open_menu(second, memory)
+
+    assert second.unanswered == []
+    assert _opened_on(second, case.showing) == case.chosen
+
+
+def test_the_row_the_cursor_moved_to_wins_over_the_row_chosen_before_it():
+    """A cursor moved off the chosen row is remembered where it stopped.
+
+    Why: choosing a row and then moving away is the normal path to PLAY from a
+    submenu the user has just come back out of. How the regression manifests:
+    the menu reopens on c.b, the row chosen, instead of c.c, where the cursor
+    stopped.
+    """
+    memory = _load()
+    _open_engine_menu(_ScriptedMenuManager(["c.b", _Move("c.c"), "PLAY"]), memory)
+    memory.clear()
 
     menu = _ScriptedMenuManager(["BACK"])
     _open_engine_menu(menu, memory)
 
     assert _opened_on(menu, 0) == "c.c"
+
+
+@pytest.mark.parametrize("leaving", ["SHUTDOWN", "PIECE_MOVED", "CLIENT_CONNECTED"])
+def test_a_menu_left_any_other_way_reopens_on_the_row_the_cursor_was_on(leaving):
+    """Shutting down, a lifted piece or a connecting app keeps the moved cursor too.
+
+    Why: a long press of PLAY shuts the board down from the menu on screen, and
+    the next launch must open where the cursor stood. How the regression
+    manifests: after the restart the list opens on the first account.
+    """
+    memory = _load()
+    _open_accounts(_ScriptedMenuManager([_Move(SECOND_ACCOUNT), leaving]), memory)
+
+    menu = _ScriptedMenuManager(["BACK"])
+    _open_accounts(menu, _load())
+
+    assert _opened_on(menu, 0) == SECOND_ACCOUNT
 
 
 def test_a_confirmation_opens_on_its_default_row_every_time():
@@ -443,40 +552,41 @@ def test_a_confirmation_opens_on_its_default_row_every_time():
 # --------------------------------------------------------------------------
 
 
-def test_each_menu_keeps_its_own_choice_across_a_restart():
-    """Choices are kept per menu, saved, and read back by a new process.
+def test_each_menu_keeps_its_own_row_across_a_restart():
+    """Cursor rows are kept per menu, saved, and read back by a new process.
 
-    How the regression manifests: one menu's choice is returned for another
-    (a single shared slot), or a choice is missing after the reload.
+    How the regression manifests: one menu's row is returned for another
+    (a single shared slot, or one slot per path depth), or a row is missing
+    after the reload.
     """
     memory = _load()
-    memory.remember_choice("settings.display", "brightness")
-    memory.remember_choice("settings.sound", "volume")
+    memory.remember_row("settings.display", "brightness")
+    memory.remember_row("settings.sound", "volume")
 
     reloaded = _load()
 
-    assert reloaded.remembered_choice("settings.display") == "brightness"
-    assert reloaded.remembered_choice("settings.sound") == "volume"
-    assert reloaded.remembered_choice("settings.game") is None
+    assert reloaded.remembered_row("settings.display") == "brightness"
+    assert reloaded.remembered_row("settings.sound") == "volume"
+    assert reloaded.remembered_row("settings.game") is None
 
 
-def test_starting_a_game_keeps_the_choices_and_saving_one_keeps_the_path():
-    """Clearing the menu path for a game keeps every menu's choice, and vice versa.
+def test_starting_a_game_keeps_the_rows_and_saving_one_keeps_the_path():
+    """Clearing the menu path for a game keeps every menu's row, and vice versa.
 
-    Why: the choices and the path are saved in one write. How the regression
-    manifests: after the clear a remembered choice is None, or remembering a
-    choice writes an empty path over the submenu a restart should reopen.
+    Why: the rows and the path are saved in one write. How the regression
+    manifests: after the clear a remembered row is None, or remembering a row
+    writes an empty path over the submenu a restart should reopen.
     """
     memory = _load()
-    memory.enter_menu("Settings", 0)
-    memory.remember_choice("Settings", "Display")
+    memory.enter_menu("Settings")
+    memory.remember_row("Settings", "Display")
     assert _load().path_stack == ["Settings"]
 
     memory.clear()
 
     reloaded = _load()
     assert reloaded.path_stack == []
-    assert reloaded.remembered_choice("Settings") == "Display"
+    assert reloaded.remembered_row("Settings") == "Display"
 
 
 @pytest.mark.parametrize(
@@ -492,21 +602,21 @@ def test_a_damaged_saved_memory_remembers_nothing_and_says_so(ini_store, caplog,
     """A memory that cannot be read opens every menu on its starting row.
 
     Why: a hand edit or a torn write must not stop the menus, and a half-read
-    memory would open some menus on rows the user never chose there. How the
-    regression manifests: load raises, a menu reports a choice from the damaged
-    value, nothing is logged, or a new choice is not saved afterwards.
+    memory would open some menus on rows the cursor never stood on there. How
+    the regression manifests: load raises, a menu reports a row from the
+    damaged value, nothing is logged, or a new row is not saved afterwards.
     """
-    ini_store[(SECTION, CHOICES_KEY)] = saved
+    ini_store[(SECTION, ROWS_KEY)] = saved
 
     with caplog.at_level(logging.WARNING):
         memory = _load()
 
-    assert memory.remembered_choice("main") is None
-    assert memory.remembered_choice("Settings") is None
+    assert memory.remembered_row("main") is None
+    assert memory.remembered_row("Settings") is None
     assert any("menu" in record.getMessage().lower() for record in caplog.records)
 
-    memory.remember_choice("main", "Positions")
-    assert _load().remembered_choice("main") == "Positions"
+    memory.remember_row("main", "Positions")
+    assert _load().remembered_row("main") == "Positions"
 
 
 def test_a_first_launch_remembers_nothing_and_logs_nothing(caplog):
@@ -517,8 +627,53 @@ def test_a_first_launch_remembers_nothing_and_logs_nothing(caplog):
     with caplog.at_level(logging.WARNING):
         memory = _load()
 
-    assert memory.remembered_choice("main") is None
+    assert memory.remembered_row("main") is None
     assert caplog.records == []
+
+
+def _board_row_keys(catalog, container_id):
+    """The keys of the catalog rows ``container_id`` shows on the board, groups inlined.
+
+    Every row is listed whatever its ``visibleWhen``, and a ``dynamic`` node is
+    skipped: its rows come from a provider at run time.
+    """
+    keys = []
+    for child in catalog.children(container_id):
+        if not applies_to_platform(child, "board") or child.get("type") == "dynamic":
+            continue
+        if child.get("type") == "group":
+            keys.extend(_board_row_keys(catalog, child["id"]))
+        else:
+            keys.append(child.get("key", child["id"]))
+    return keys
+
+
+def _remembering_board_containers():
+    catalog = get_catalog()
+    return [
+        node["id"]
+        for node in catalog.raw_menu()["nodes"]
+        if node.get("children")
+        and node.get("type") != "group"
+        and node.get("restorable", True)
+        and applies_to_platform(node, "board")
+    ]
+
+
+@pytest.mark.parametrize("container_id", _remembering_board_containers())
+def test_every_row_of_a_remembering_menu_has_its_own_key(container_id):
+    """A menu that remembers its cursor row by key must not show two rows with one key.
+
+    Why: the cursor row is kept by key, so two rows sharing one would reopen
+    the menu on the first of them whichever the cursor was on. Rows hidden by
+    ``visibleWhen`` count too, since the condition can change while the
+    remembered key stays. ``restorable: false`` screens remember nothing and
+    are not checked. How the regression manifests: a container is reported
+    with the repeated key.
+    """
+    keys = _board_row_keys(get_catalog(), container_id)
+
+    assert [key for key in set(keys) if keys.count(key) > 1] == []
 
 
 # --------------------------------------------------------------------------
@@ -541,9 +696,9 @@ class _ScriptedShowMenu:
         self._answers = list(answers)
         self.initial_indices = []
 
-    def __call__(self, _entries, initial_index=0):
+    def __call__(self, entries, initial_index=0, on_index_change=None):
         self.initial_indices.append(initial_index)
-        return self._answers.pop(0)
+        return _answer(self._answers, [entry.key for entry in entries], on_index_change)
 
 
 def _restart_board_app(monkeypatch):
@@ -570,7 +725,8 @@ def show_main_menu(monkeypatch):
         menu = _ScriptedShowMenu(answers)
         monkeypatch.setattr(board_app, "_show_menu", menu)
         monkeypatch.setattr(board_app, "_build_main_menu_entries", lambda: _entries(rows))
-        results = [board_app._show_main_menu() for _ in answers]
+        showings = sum(not isinstance(answer, _Move) for answer in answers)
+        results = [board_app._show_main_menu() for _ in range(showings)]
         return results, menu.initial_indices
 
     return show
@@ -638,6 +794,26 @@ def test_a_main_menu_result_that_is_not_a_row_keeps_the_last_choice(show_main_me
     ]
 
 
+@pytest.mark.parametrize("restarted", [False, True], ids=["same-run", "after-restart"])
+def test_the_main_menu_left_with_play_reopens_on_the_row_the_cursor_was_on(
+    show_main_menu, board_app_menus, restarted
+):
+    """PLAY pressed on the main menu with the cursor moved keeps the cursor's row.
+
+    Why: the reported case -- PLAY into the game and PLAY back out landed on the
+    row last selected, not the row the cursor was on. How the regression
+    manifests: the second showing opens on the first row.
+    """
+    _results, initial_indices = show_main_menu([_Move("Positions"), "PLAY"])
+    assert initial_indices == [FIRST_ROW]
+    if restarted:
+        board_app_menus()
+
+    _results, initial_indices = show_main_menu(["Universal"])
+
+    assert initial_indices == [MAIN_ROWS.index("Positions")]
+
+
 class _SettingsSession:
     """The part of the app session Settings reads: whether Settings is on screen."""
 
@@ -650,27 +826,55 @@ class _SettingsSession:
         self.in_settings = False
 
 
-@pytest.mark.parametrize("restarted", [False, True], ids=["same-run", "after-restart"])
-def test_settings_reopens_on_the_row_last_chosen_in_it(monkeypatch, board_app_menus, restarted):
-    """Backing out of Settings and opening it again puts the cursor on the row chosen there.
-
-    How the regression manifests: the second visit opens on Players (index 0),
-    because backing out of Settings dropped its saved index with its path.
-    """
+@pytest.fixture
+def open_settings(monkeypatch):
+    """Return a function that opens Settings answering ``answers``; it returns
+    Settings' result and the index each showing opened on."""
     monkeypatch.setattr(board_app, "_session", _SettingsSession())
     monkeypatch.setattr(board_app, "_record_session_view", lambda _view: None)
     monkeypatch.setattr(board_app, "_build_settings_entries", lambda: _entries(SETTINGS_ROWS))
     monkeypatch.setattr(board_app, "_handle_display_menu", lambda: None)
 
-    first = _ScriptedShowMenu(["Display", "BACK"])
-    monkeypatch.setattr(board_app, "_show_menu", first)
-    board_app._handle_settings()
-    assert first.initial_indices == [FIRST_ROW, SETTINGS_ROWS.index("Display")]
+    def open_with(answers):
+        menu = _ScriptedShowMenu(answers)
+        monkeypatch.setattr(board_app, "_show_menu", menu)
+        return board_app._handle_settings(), menu.initial_indices
+
+    return open_with
+
+
+@pytest.mark.parametrize("restarted", [False, True], ids=["same-run", "after-restart"])
+def test_settings_reopens_on_the_row_last_chosen_in_it(open_settings, board_app_menus, restarted):
+    """Backing out of Settings and opening it again puts the cursor on the row chosen there.
+
+    How the regression manifests: the second visit opens on Players (index 0),
+    because backing out of Settings dropped its saved index with its path.
+    """
+    _result, initial_indices = open_settings(["Display", "BACK"])
+    assert initial_indices == [FIRST_ROW, SETTINGS_ROWS.index("Display")]
 
     if restarted:
         board_app_menus()
-    second = _ScriptedShowMenu(["BACK"])
-    monkeypatch.setattr(board_app, "_show_menu", second)
-    board_app._handle_settings()
+    _result, initial_indices = open_settings(["BACK"])
 
-    assert second.initial_indices == [SETTINGS_ROWS.index("Display")]
+    assert initial_indices == [SETTINGS_ROWS.index("Display")]
+
+
+@pytest.mark.parametrize("restarted", [False, True], ids=["same-run", "after-restart"])
+def test_settings_left_with_play_reopens_on_the_row_the_cursor_was_on(
+    open_settings, board_app_menus, restarted
+):
+    """PLAY from Settings with the cursor moved off Display keeps the cursor's row.
+
+    Why: Settings saved its row only on a selection, so PLAY into the game and
+    back reopened it on Display, the row chosen before the cursor moved. How the
+    regression manifests: the second visit opens on Display instead of Sound.
+    """
+    result, _initial_indices = open_settings(["Display", _Move("Sound"), "PLAY"])
+    assert result == "PLAY"
+
+    if restarted:
+        board_app_menus()
+    _result, initial_indices = open_settings(["BACK"])
+
+    assert initial_indices == [SETTINGS_ROWS.index("Sound")]

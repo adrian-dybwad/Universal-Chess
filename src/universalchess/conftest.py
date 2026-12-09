@@ -128,23 +128,23 @@ def private_db_session(tmp_path, monkeypatch):
     engine.dispose()
 
 
-class _DictChoiceMemory:
-    """A menu choice memory held in a dict, for tests that never reload it."""
+class _DictCursorMemory:
+    """A menu cursor memory held in a dict, for tests that never reload it."""
 
     def __init__(self):
-        self.choices = {}
+        self.rows = {}
 
-    def remember_choice(self, menu_id, key):
-        self.choices[menu_id] = key
+    def remember_row(self, menu_id, key):
+        self.rows[menu_id] = key
 
-    def remembered_choice(self, menu_id):
-        return self.choices.get(menu_id)
+    def remembered_row(self, menu_id):
+        return self.rows.get(menu_id)
 
 
 @pytest.fixture
-def choice_memory():
-    """An empty menu choice memory that writes nothing to centaur.ini."""
-    return _DictChoiceMemory()
+def cursor_memory():
+    """An empty menu cursor memory that writes nothing to centaur.ini."""
+    return _DictCursorMemory()
 
 
 @pytest.fixture

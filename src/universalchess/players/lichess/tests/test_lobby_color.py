@@ -118,7 +118,7 @@ def test_color_picker_lists_random_white_and_black():
     assert keys == ["random", "white", "black"]
 
 
-def test_selecting_color_writes_the_picked_key(choice_memory):
+def test_selecting_color_writes_the_picked_key(cursor_memory):
     """Choosing the row opens the picker and persists the selection.
 
     How a regression manifests: nothing is written, or a player-slot color
@@ -131,13 +131,13 @@ def test_selecting_color_writes_the_picked_key(choice_memory):
         picker_key="white",
         color_fn=lambda: "random",
         set_color_fn=written.append,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert written == ["white"]
 
 
-def test_the_lobby_redraws_color_from_the_stored_value_after_a_pick(choice_memory):
+def test_the_lobby_redraws_color_from_the_stored_value_after_a_pick(cursor_memory):
     """The row shows the new color without leaving the lobby.
 
     How a regression manifests: the label is captured once when the menu
@@ -153,7 +153,7 @@ def test_the_lobby_redraws_color_from_the_stored_value_after_a_pick(choice_memor
         picker_key="black",
         color_fn=lambda: stored["color"],
         set_color_fn=set_color,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     labels = [
@@ -164,13 +164,13 @@ def test_the_lobby_redraws_color_from_the_stored_value_after_a_pick(choice_memor
     assert labels == ["Color\nRandom", "Color\nBlack"]
 
 
-def test_a_lobby_with_no_color_writer_leaves_the_row_inert(choice_memory):
+def test_a_lobby_with_no_color_writer_leaves_the_row_inert(cursor_memory):
     """Without an injected writer the row is drawn but changes nothing.
 
     How a regression manifests: an unwired lobby raises on selection and takes
     the menu thread down with it.
     """
-    drawn = _run_lobby(["NewGame", "Color"], choice_memory=choice_memory)
+    drawn = _run_lobby(["NewGame", "Color"], cursor_memory=cursor_memory)
 
     assert all(
         any(e.key == "Color" for e in entries)

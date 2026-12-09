@@ -167,7 +167,7 @@ def test_the_seek_row_says_seek():
     assert entries["Seek"].label == "Seek"
 
 
-def test_play_inside_the_lobby_leaves_to_the_board(choice_memory):
+def test_play_inside_the_lobby_leaves_to_the_board(cursor_memory):
     """PLAY leaves the lobby; it does not seek or join.
 
     Why this test exists: PLAY toggles menu and board. The lobby used to
@@ -189,7 +189,7 @@ def test_play_inside_the_lobby_leaves_to_the_board(choice_memory):
         start_lichess_game_fn=lambda config: started.append(config) or True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert started == []

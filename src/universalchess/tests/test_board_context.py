@@ -619,29 +619,30 @@ def test_restore_auto_descends_saved_chain_to_deepest_level(monkeypatch):
     Why this test exists: this is the core of full-depth restore -- sitting in a
     container on restore, the engine must dispatch the child row leading to the
     next saved token, recursing until the saved path is exhausted, so the user
-    lands back in the exact deepest submenu at its saved index.
+    lands back in the exact deepest submenu. Each level it descends through
+    remembers the row it went through, so backing out lands on that row.
 
     How a regression manifests: without auto-descent the engine shows only the
     top container (restore stops at level 1); an off-by-one in the peek would
     descend into the wrong child or overshoot past the saved leaf.
     """
     nav = _nav(monkeypatch)
-    nav.restore_from_path([("root", 1), ("child", 1), ("grandchild", 0)])
+    nav.restore_from_path(["root", "child", "grandchild"])
     # Auto-descent shows grandchild first; back out through child then root.
     mm = _NavRecordingMenuManager(["BACK", "BACK", "BACK"], nav)
 
     run_engine_menu("root", _store_ctx(), mm, catalog=_nested_catalog(), nav_context=nav)
 
     # Menus are shown deepest-first as the recursion unwinds: grandchild, then
-    # child, then root. The deepest keeps its saved index (0); each ancestor
-    # focuses the row it descended through (Go/Deeper both at index 1).
+    # child, then root. The deepest opens on its first row (nothing remembered);
+    # each ancestor focuses the row it descended through (Go/Deeper, index 1).
     shown_paths = [c["path"] for c in mm.calls]
     assert shown_paths == [
         ["root", "child", "grandchild"],
         ["root", "child"],
         ["root"],
     ]
-    assert mm.calls[0]["initial_index"] == 0  # grandchild at its saved index
+    assert mm.calls[0]["initial_index"] == 0  # grandchild on its first row
     assert mm.calls[1]["initial_index"] == 1  # child focuses "Deeper"
     assert mm.calls[2]["initial_index"] == 1  # root focuses "Go"
     assert nav.path_stack == []
@@ -660,12 +661,12 @@ def test_restore_stops_when_saved_token_has_no_static_child(monkeypatch):
     """
     nav = _nav(monkeypatch)
     # "gone" is recorded below root but no root child targets it.
-    nav.restore_from_path([("root", 0), ("gone", 0)])
+    nav.restore_from_path(["root", "gone"])
     mm = _NavRecordingMenuManager(["BACK"], nav)
 
     run_engine_menu("root", _store_ctx(), mm, catalog=_nested_catalog(), nav_context=nav)
 
-    # Only root is shown (descent stopped); it sits at its saved index.
+    # Only root is shown (descent stopped), on its first row.
     assert [c["path"] for c in mm.calls] == [["root"]]
     assert mm.calls[0]["initial_index"] == 0
 
@@ -685,7 +686,7 @@ def test_restore_target_action_row_replays_action_driven_descent(monkeypatch):
     never reopen on restore.
     """
     nav = _nav(monkeypatch)
-    nav.restore_from_path([("conn", 0), ("bt", 0)])
+    nav.restore_from_path(["conn", "bt"])
 
     ctx = _store_ctx()
     mm = _NavRecordingMenuManager(["BACK", "BACK"], nav)
@@ -807,16 +808,13 @@ class _CursorMoveMenuManager:
     """Fake manager that fires the per-move persist callback, then backs out.
 
     Models the widget calling ``on_index_change`` when the user moves the cursor
-    (UP/DOWN) without selecting anything, so the engine's live-index persistence
-    can be verified without an e-paper widget. Snapshots the nav index_stack
-    immediately after the simulated move (before the exit unwind pops it).
+    (UP/DOWN) without selecting anything, so the engine's live cursor
+    persistence can be verified without an e-paper widget.
     """
 
-    def __init__(self, nav, move_to):
-        self._nav = nav
+    def __init__(self, move_to):
         self._move_to = move_to
         self.on_index_change = None
-        self.index_stack_after_move = None
 
     def run_menu_loop(
         self,
@@ -830,12 +828,14 @@ class _CursorMoveMenuManager:
         build_entries()
         if on_index_change is not None:
             on_index_change(self._move_to)
-        self.index_stack_after_move = list(self._nav.index_stack)
         return MenuSelection.from_key("BACK")
 
 
-def test_engine_persists_live_cursor_index_on_move(monkeypatch):
-    """Moving the cursor in a recordable engine menu persists the new index live.
+GO_ROW = 1  # root.t, then Go
+
+
+def test_engine_persists_live_cursor_row_on_move(monkeypatch):
+    """Moving the cursor in a recordable engine menu remembers the new row live.
 
     Why this test exists: a bare ``systemctl restart`` (SIGTERM) interrupts the
     blocked menu wait before any save-on-exit could run, so the live cursor
@@ -843,20 +843,17 @@ def test_engine_persists_live_cursor_index_on_move(monkeypatch):
     highlighting "Devices" then restarting restored the entry-focus row (the
     status/disable button at index 0) instead of "Devices".
 
-    How a regression manifests: without wiring ``on_index_change`` to
-    MenuContext.update_index, the callback is never passed to run_menu_loop
-    (``on_index_change is None``) and index_stack keeps the enter_menu default of
-    0, so index_stack_after_move stays [0] instead of the moved-to [3].
+    How a regression manifests: without an ``on_index_change`` callback wired
+    to the cursor memory, the callback is None and nothing is remembered for
+    root, so the remembered row is None instead of Go.
     """
     nav = _nav(monkeypatch)
-    mm = _CursorMoveMenuManager(nav, move_to=3)
+    mm = _CursorMoveMenuManager(move_to=GO_ROW)
 
     run_engine_menu("root", _store_ctx(), mm, catalog=_nested_catalog(), nav_context=nav)
 
-    # The engine wired a persistence callback, and firing it wrote the moved-to
-    # index at this container's depth (root -> index_stack[0]).
     assert mm.on_index_change is not None
-    assert mm.index_stack_after_move == [3]
+    assert nav.remembered_row("root") == "Go"
 
 
 def test_engine_does_not_persist_cursor_when_not_recordable(monkeypatch):
@@ -875,11 +872,12 @@ def test_engine_does_not_persist_cursor_when_not_recordable(monkeypatch):
     catalog = _nested_catalog()
     # Mark root as opting out of restore.
     catalog.get_node("root")["restorable"] = False
-    mm = _CursorMoveMenuManager(nav, move_to=3)
+    mm = _CursorMoveMenuManager(move_to=GO_ROW)
 
     run_engine_menu("root", _store_ctx(), mm, catalog=catalog, nav_context=nav)
 
     assert mm.on_index_change is None
+    assert nav.remembered_row("root") is None
 
 
 def test_row_to_entry_catalog_node_carries_footer_and_node_style():

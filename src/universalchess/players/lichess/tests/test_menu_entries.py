@@ -53,7 +53,7 @@ def test_lichess_settings_rows_are_always_in_order():
     ]
 
 
-def test_seek_new_game_opens_rated_clock_color_and_seek(choice_memory):
+def test_seek_new_game_opens_rated_clock_color_and_seek(cursor_memory):
     """Seek New Game is a submenu, not an immediate seek.
 
     Why: Rated, Clock and Color used to sit on the lobby, so posting a seek
@@ -78,7 +78,7 @@ def test_seek_new_game_opens_rated_clock_color_and_seek(choice_memory):
         start_lichess_game_fn=lambda config: started.append(config) or True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert started == []

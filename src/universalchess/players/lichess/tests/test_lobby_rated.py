@@ -118,7 +118,7 @@ def test_the_rated_row_states_what_the_next_seek_will_be(rated, expected_label, 
     assert row.selectable is True
 
 
-def test_selecting_rated_writes_the_opposite_of_the_stored_value(choice_memory):
+def test_selecting_rated_writes_the_opposite_of_the_stored_value(cursor_memory):
     """Choosing the row toggles the persisted setting.
 
     How a regression manifests: nothing is written (the row looks dead), or the
@@ -130,13 +130,13 @@ def test_selecting_rated_writes_the_opposite_of_the_stored_value(choice_memory):
         ["NewGame", "Rated"],
         rated_fn=lambda: False,
         set_rated_fn=written.append,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert written == [True]
 
 
-def test_the_lobby_redraws_rated_from_the_stored_value_after_a_toggle(choice_memory):
+def test_the_lobby_redraws_rated_from_the_stored_value_after_a_toggle(cursor_memory):
     """The row shows the new state without leaving the lobby.
 
     The value is read through the getter on every redraw, so the row reflects
@@ -153,7 +153,7 @@ def test_the_lobby_redraws_rated_from_the_stored_value_after_a_toggle(choice_mem
         ["NewGame", "Rated"],
         rated_fn=lambda: stored["rated"],
         set_rated_fn=set_rated,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     labels = [
@@ -164,14 +164,14 @@ def test_the_lobby_redraws_rated_from_the_stored_value_after_a_toggle(choice_mem
     assert labels == ["Rated\nOff", "Rated\nOn"]
 
 
-def test_a_lobby_with_no_rated_writer_leaves_the_row_inert(choice_memory):
+def test_a_lobby_with_no_rated_writer_leaves_the_row_inert(cursor_memory):
     """Without an injected writer the row is drawn but changes nothing.
 
     Matches the Account row, which is listed whether or not a binder was
     injected. How a regression manifests: an unwired lobby raises on selection
     and takes the menu thread down with it.
     """
-    drawn = _run_lobby(["NewGame", "Rated"], choice_memory=choice_memory)
+    drawn = _run_lobby(["NewGame", "Rated"], cursor_memory=cursor_memory)
 
     assert any(e.key == "Rated" for e in drawn[0]) is False
     assert all(

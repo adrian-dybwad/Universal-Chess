@@ -23,7 +23,6 @@ from universalchess.utils.settings_persistence import MenuContext
 
 CONFIG_FILE_NAME = "centaur.ini"
 SUBMENU = "Engines"
-SUBMENU_INDEX = 2
 DEFECT_MESSAGE = "defect"
 
 
@@ -43,7 +42,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings, "configfile", str(tmp_path / CONFIG_FILE_NAME))
     monkeypatch.setattr(Settings, "defconfigfile", str(tmp_path / "no-defaults.ini"))
     menu_context = MenuContext()
-    menu_context.push(SUBMENU, SUBMENU_INDEX)
+    menu_context.push(SUBMENU)
     menu_manager = _RecordingMenuManager()
     monkeypatch.setattr(board_app, "_session", Session())
     monkeypatch.setattr(board_app, "_menu_context", Lazy(lambda: menu_context))

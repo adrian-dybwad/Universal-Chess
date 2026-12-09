@@ -5,7 +5,7 @@ from collections.abc import Callable
 from universalchess.epaper.icon_menu import IconMenuEntry
 from universalchess.i18n import t
 from universalchess.managers.menu import is_break_result
-from universalchess.managers.menu_memory import MenuChoiceMemory, opening_index, remember_if_row
+from universalchess.managers.menu_memory import MenuCursorMemory, ShowMenu, show_remembered_menu
 from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 
 # Overlay / user-authored positions live in this INI section. Their names are
@@ -178,7 +178,7 @@ def build_position_entries(
 def handle_positions_menu(
     load_positions_config: Callable[[], dict[str, dict[str, tuple[str, str]]]],
     start_from_position: Callable[[str, str, str | None], bool],
-    show_menu: Callable[[list[IconMenuEntry], int], str],
+    show_menu: ShowMenu,
     board,
     log,
     last_position_category_ref: list[str | None],
@@ -187,12 +187,12 @@ def handle_positions_menu(
     lichess_as_player: Callable[[], bool] | None = None,
     show_alert: Callable[[str], None] | None = None,
     *,
-    choice_memory: MenuChoiceMemory,
+    cursor_memory: MenuCursorMemory,
 ) -> bool | None:
     """Handle the Positions submenu.
 
-    The category list and each category's position list reopen on the row last
-    chosen in them, kept in ``choice_memory``. ``last_position_category_ref``
+    The category list and each category's position list reopen on the row the
+    cursor was last on in them, kept in ``cursor_memory``. ``last_position_category_ref``
     holds the category of the last position started, which
     ``return_to_last_position`` opens directly when that game ends.
 
@@ -221,15 +221,13 @@ def handle_positions_menu(
             category_result = last_position_category_ref[0]
             skip_category_menu = False
         else:
-            category_result = show_menu(
-                category_entries,
-                initial_index=opening_index(category_entries, choice_memory, POSITIONS_MENU_ID),
+            category_result = show_remembered_menu(
+                show_menu, category_entries, memory=cursor_memory, menu_id=POSITIONS_MENU_ID
             )
             if is_break_result(category_result):
                 return category_result
             if category_result in ["BACK", "SHUTDOWN", "HELP"]:
                 return False
-            remember_if_row(category_entries, choice_memory, POSITIONS_MENU_ID, category_result)
 
         category = category_result
         if category not in positions:
@@ -238,9 +236,8 @@ def handle_positions_menu(
         position_entries = build_position_entries(category, positions[category], category_icons)
 
         category_menu_id = f"{POSITIONS_MENU_ID}/{category}"
-        position_result = show_menu(
-            position_entries,
-            initial_index=opening_index(position_entries, choice_memory, category_menu_id),
+        position_result = show_remembered_menu(
+            show_menu, position_entries, memory=cursor_memory, menu_id=category_menu_id
         )
 
         if is_break_result(position_result):
@@ -255,7 +252,6 @@ def handle_positions_menu(
             fen, hint_move = positions[category][position_result]
             display_name = localized_position_label(position_result, category=category)
             last_position_category_ref[0] = category
-            remember_if_row(position_entries, choice_memory, category_menu_id, position_result)
 
             if lichess_as_player is not None and lichess_as_player():
                 if show_alert is not None:

@@ -67,12 +67,11 @@ def test_a_menu_position_with_a_percent_sign_is_restored(config_dir):
     regression manifests: the loaded path is empty or differs.
     """
     del config_dir
-    MenuContext().push(PERCENT_MENU, 2)
+    MenuContext().push(PERCENT_MENU)
 
     restored = MenuContext.load()
 
     assert restored.path_stack == [PERCENT_MENU]
-    assert restored.index_stack == [2]
 
 
 def _remove_directory(directory, _monkeypatch):
@@ -193,7 +192,7 @@ def test_clearing_a_section_of_a_corrupt_config_recovers_it(config_dir):
 @pytest.mark.parametrize(
     "write",
     [
-        pytest.param(lambda: MenuContext().push("Settings", 1), id="menu-position"),
+        pytest.param(lambda: MenuContext().push("Settings"), id="menu-position"),
         pytest.param(lambda: SessionSnapshot().save(), id="session-snapshot"),
         pytest.param(
             lambda: root_moves_stats.record("stockfish", success=True),
@@ -224,9 +223,9 @@ def test_a_best_effort_write_that_is_refused_is_logged_and_does_not_raise(
     ("write", "section", "keys"),
     [
         pytest.param(
-            lambda: MenuContext().push("Settings", 1),
+            lambda: MenuContext().push("Settings"),
             "MenuState",
-            ["choices", "indices", "path"],
+            ["path", "rows"],
             id="menu-position",
         ),
         pytest.param(

@@ -210,49 +210,53 @@ def clear_section(section: str) -> None:
     Settings.write_config(config)
 
 
-def _parse_remembered_choices(saved: str) -> dict[str, str]:
-    """Read the saved menu choices; empty when none are saved or they are damaged.
+def _parse_remembered_rows(saved: str) -> dict[str, str]:
+    """Read the saved cursor rows; empty when none are saved or they are damaged.
 
     All or nothing: keeping the readable entries of a damaged value could open
-    a menu on a row the user never chose there, while an empty memory only
+    a menu on a row the cursor never stood on there, while an empty memory only
     opens each menu on its starting row.
     """
     if not saved:
         return {}
     try:
-        choices = json.loads(saved)
+        rows = json.loads(saved)
     except ValueError:
-        choices = None
-    if not isinstance(choices, dict) or not all(
-        isinstance(menu_id, str) and isinstance(key, str) for menu_id, key in choices.items()
+        rows = None
+    if not isinstance(rows, dict) or not all(
+        isinstance(menu_id, str) and isinstance(key, str) for menu_id, key in rows.items()
     ):
         log.warning(
-            "[MenuContext] Saved menu choices are damaged; every menu opens on its starting row"
+            "[MenuContext] Saved menu rows are damaged; every menu opens on its starting row"
         )
         return {}
-    return choices
+    return rows
 
 
 @dataclass
 class MenuContext:
-    """Tracks menu navigation state with full path and index stack.
+    """Tracks which menus are open, and the row the cursor is on in each menu.
 
-    Maintains both the menu path hierarchy (for navigation) and the selected
-    index at each level (for restoring exact cursor position). The path and
-    indices are kept in sync - each menu level has a corresponding index.
+    The path names the menus from the root to the deepest one open, so a
+    restart or a resumed game can reopen them level by level. The cursor row
+    of every menu is kept separately, by menu id, and is the only record of
+    where a menu's cursor stands: a menu opens on it whether it is entered
+    fresh, re-entered after a game, or reopened along the path.
+
+    The row is kept by key, never by index, because rows come and go (Lichess,
+    paired devices, installed engines, the custom time-control rows). An index
+    named whichever row took the old one's place. It was also kept per depth
+    of the path, so a level that wrote at the wrong depth overwrote another
+    menu's cursor, and a level popped on the way out lost its own.
 
     Storage format in centaur.ini:
-        path: "Settings/Players/Player1" (slash-separated menu names)
-        indices: "2:0:1" (colon-separated indices at each level)
-        choices: '{"main": "Settings"}' (JSON: each menu's last chosen row key)
+        path: "Settings/connectivity/bluetooth" (slash-separated menu names)
+        rows: '{"main": "Settings", "connectivity": "Bluetooth"}' (JSON)
 
     Attributes:
-        path_stack: List of menu names from root to current level
-        index_stack: List of selected indices at each corresponding level
-        remembered_choices: The key of the row last chosen in each menu, by menu
-            id, so a menu reopens on it after being left. Kept apart from the
-            path because leaving a menu pops its path level; a key, not an
-            index, because rows come and go.
+        path_stack: Menu names from the root to the deepest open menu.
+        remembered_rows: The key of the row the cursor was last on in each
+            menu, by menu id.
         _nav_depth: Current navigation depth (how deep we've navigated during runtime)
         _log: Optional logger for debug output
         _section: Section name for persistence
@@ -260,8 +264,7 @@ class MenuContext:
     """
 
     path_stack: list[str] = field(default_factory=list)
-    index_stack: list[int] = field(default_factory=list)
-    remembered_choices: dict[str, str] = field(default_factory=dict)
+    remembered_rows: dict[str, str] = field(default_factory=dict)
     _nav_depth: int = field(default=0, repr=False)
     _log: Any | None = field(default=None, repr=False)
     _section: str = field(default="MenuState", repr=False)
@@ -282,52 +285,32 @@ class MenuContext:
         """
         self._frozen = True
 
-    def push(self, menu_name: str, index: int = 0) -> None:
-        """Push a new menu level onto the navigation stack.
-
-        Args:
-            menu_name: Name of the menu being entered
-            index: Initial selected index in that menu (default 0)
-
-        """
+    def push(self, menu_name: str) -> None:
+        """Push a new menu level onto the navigation stack."""
         self.path_stack.append(menu_name)
-        self.index_stack.append(index)
         self.save()
 
-    def pop(self) -> tuple:
-        """Pop the current menu level and return to parent.
-
-        Returns:
-            Tuple of (menu_name, index) that was popped, or (None, 0) if empty
-
-        """
+    def pop(self) -> str | None:
+        """Pop the current menu level; return its name, or None when at the root."""
         if not self.path_stack:
-            return (None, 0)
+            return None
         menu_name = self.path_stack.pop()
-        index = self.index_stack.pop() if self.index_stack else 0
         self.save()
-        return (menu_name, index)
+        return menu_name
 
-    def update_index(self, index: int) -> None:
-        """Update the selected index at the current navigation depth.
+    def remember_row(self, menu_id: str, key: str) -> None:
+        """Record ``key`` as the row the cursor is on in ``menu_id``.
 
-        Args:
-            index: New selected index to store
-
+        Called on every cursor move, so an unchanged row is not written again.
         """
-        idx = self._nav_depth - 1 if self._nav_depth > 0 else 0
-        if idx < len(self.index_stack):
-            self.index_stack[idx] = index
-            self.save()
-
-    def remember_choice(self, menu_id: str, key: str) -> None:
-        """Record the row just chosen in ``menu_id``, so the menu reopens on it."""
-        self.remembered_choices[menu_id] = key
+        if self.remembered_rows.get(menu_id) == key:
+            return
+        self.remembered_rows[menu_id] = key
         self.save()
 
-    def remembered_choice(self, menu_id: str) -> str | None:
-        """Return the key of the row last chosen in ``menu_id``, or None for none."""
-        return self.remembered_choices.get(menu_id)
+    def remembered_row(self, menu_id: str) -> str | None:
+        """Return the key of the row the cursor was last on in ``menu_id``, or None."""
+        return self.remembered_rows.get(menu_id)
 
     def current_menu(self) -> str | None:
         """Get the name of the current menu.
@@ -356,19 +339,9 @@ class MenuContext:
         """
         return "/".join(self.path_stack)
 
-    def indices_str(self) -> str:
-        """Get the index stack as a colon-separated string.
-
-        Returns:
-            Indices string like "2:0:1"
-
-        """
-        return ":".join(str(i) for i in self.index_stack) if self.index_stack else "0"
-
     def clear(self) -> None:
-        """Clear the navigation stack (return to main menu)."""
+        """Clear the navigation path (return to main menu); every cursor row is kept."""
         self.path_stack.clear()
-        self.index_stack.clear()
         self._nav_depth = 0
         self.save()
 
@@ -389,23 +362,18 @@ class MenuContext:
         if self._frozen:
             return
         path = self.path_str()
-        indices = self.indices_str() if path else "0"
 
         try:
             save_settings(
                 self._section,
-                {
-                    "path": path,
-                    "indices": indices,
-                    "choices": json.dumps(self.remembered_choices, sort_keys=True),
-                },
+                {"path": path, "rows": json.dumps(self.remembered_rows, sort_keys=True)},
                 broadcast=False,
             )
         except SettingsWriteError as exc:
             log.warning("[MenuContext] Menu position not saved: %s", exc)
             return
         if self._log:
-            self._log.debug("[MenuContext] Saved: path=%s, indices=%s", path, indices)
+            self._log.debug("[MenuContext] Saved: path=%s", path)
 
     @classmethod
     def load(cls, section: str = "MenuState", log=None) -> "MenuContext":
@@ -416,72 +384,39 @@ class MenuContext:
             log: Optional logger for debug output
 
         Returns:
-            MenuContext with restored path and index stacks
+            MenuContext with the saved path and cursor rows
 
         """
         path = load_str(section, "path", "")
-        indices_str = load_str(section, "indices", "0")
-        remembered_choices = _parse_remembered_choices(load_str(section, "choices", ""))
-
-        # Parse path
-        path_stack = path.split("/") if path else []
-
-        # Parse indices
-        if indices_str:
-            try:
-                index_stack = [int(x) for x in indices_str.split(":") if x]
-            except ValueError:
-                index_stack = [0] * len(path_stack)
-        else:
-            index_stack = [0] * len(path_stack)
-
-        # Ensure stacks are same length
-        while len(index_stack) < len(path_stack):
-            index_stack.append(0)
-        while len(index_stack) > len(path_stack):
-            index_stack.pop()
-
         ctx = cls(
-            path_stack=path_stack,
-            index_stack=index_stack,
-            remembered_choices=remembered_choices,
+            path_stack=path.split("/") if path else [],
+            remembered_rows=_parse_remembered_rows(load_str(section, "rows", "")),
             _log=log,
             _section=section,
         )
 
         if log:
             if path:
-                log.info(f"[MenuContext] Loaded: path={path}, indices={indices_str}")
+                log.info(f"[MenuContext] Loaded: path={path}")
             else:
                 log.debug("[MenuContext] No saved menu state")
 
         return ctx
 
-    def get_restore_path(self) -> list[tuple]:
-        """Get the full restoration path as a list of (menu_name, index) tuples.
+    def get_restore_path(self) -> list[str]:
+        """Return the open menus' names from the root to the deepest, for a later restore."""
+        return list(self.path_stack)
 
-        Useful for programmatically navigating to a saved position.
+    def restore_from_path(self, path: list[str]) -> None:
+        """Reset navigation to a previously captured path of menu names.
 
-        Returns:
-            List of (menu_name, index) tuples from root to current position
-
+        Rewinds the runtime navigation depth to the root so a subsequent
+        re-entry (e.g. _handle_settings calling enter_menu) restores level by
+        level. Used to re-enter a submenu after a game is suspended back to the
+        full menu, mirroring startup restoration. Each level opens on its
+        remembered cursor row.
         """
-        return list(zip(self.path_stack, self.index_stack, strict=False))
-
-    def restore_from_path(self, path: list[tuple]) -> None:
-        """Reset navigation to a previously captured (menu_name, index) path.
-
-        Repopulates the path/index stacks and rewinds the runtime navigation
-        depth to the root so a subsequent re-entry (e.g. _handle_settings calling
-        enter_menu) restores level by level. Used to re-enter a submenu after a
-        game is suspended back to the full menu, mirroring startup restoration.
-
-        Args:
-            path: List of (menu_name, index) tuples from root to target level.
-
-        """
-        self.path_stack = [name for name, _ in path]
-        self.index_stack = [index for _, index in path]
+        self.path_stack = list(path)
         self._nav_depth = 0
         self.save()
 
@@ -497,7 +432,6 @@ class MenuContext:
         """
         if self._nav_depth < len(self.path_stack):
             self.path_stack = self.path_stack[: self._nav_depth]
-            self.index_stack = self.index_stack[: self._nav_depth]
             self.save()
 
     def next_restore_token(self) -> str | None:
@@ -516,58 +450,35 @@ class MenuContext:
             return self.path_stack[self._nav_depth]
         return None
 
-    def enter_menu(self, menu_name: str, default_index: int = 0) -> int:
+    def enter_menu(self, menu_name: str) -> None:
         """Enter a submenu, handling both fresh navigation and restoration.
 
         Uses _nav_depth to track current position in the navigation hierarchy.
-        If the saved path at _nav_depth matches menu_name, we're restoring and
-        return the saved index. Otherwise, we truncate the saved path and start
-        fresh navigation from this point.
-
-        Args:
-            menu_name: Name of the menu being entered
-            default_index: Index to use if not restoring (default 0)
-
-        Returns:
-            The index to use for initial selection in the submenu
-
+        If the saved path at _nav_depth names ``menu_name``, this is a restore
+        and the level is consumed. Otherwise the saved path is cut here and
+        ``menu_name`` starts a fresh navigation. Which row the menu opens on is
+        not decided here: it is the menu's remembered cursor row either way.
         """
         current_depth = self._nav_depth
+        self._nav_depth += 1
 
-        # Check if saved path has this menu at the current depth (restoration mode)
         if current_depth < len(self.path_stack) and self.path_stack[current_depth] == menu_name:
-            # Restoring - use saved index, advance nav depth
-            saved_index = (
-                self.index_stack[current_depth] if current_depth < len(self.index_stack) else 0
-            )
-            self._nav_depth += 1
             if self._log:
                 self._log.debug(
-                    f"[MenuContext] Restoring to {menu_name} with saved index {saved_index} "
-                    f"(depth now {self._nav_depth})"
+                    f"[MenuContext] Restoring to {menu_name} (depth now {self._nav_depth})"
                 )
-            return saved_index
-        # Fresh navigation or path diverged - truncate saved state and push new menu
-        self.path_stack = self.path_stack[:current_depth]
-        self.index_stack = self.index_stack[:current_depth]
+            return
 
-        # Push the new menu
-        self.path_stack.append(menu_name)
-        self.index_stack.append(default_index)
-        self._nav_depth += 1
+        self.path_stack = [*self.path_stack[:current_depth], menu_name]
         self.save()
         if self._log:
-            self._log.debug(
-                f"[MenuContext] Fresh nav to {menu_name} with index {default_index} "
-                f"(depth now {self._nav_depth})"
-            )
-        return default_index
+            self._log.debug(f"[MenuContext] Fresh nav to {menu_name} (depth now {self._nav_depth})")
 
     def leave_menu(self) -> None:
         """Leave the current submenu.
 
         Decrements navigation depth. If we were in fresh navigation mode
-        (nav_depth at end of path), also pops from the stacks.
+        (nav_depth at end of path), also pops the path.
         """
         if self._nav_depth <= 0:
             return

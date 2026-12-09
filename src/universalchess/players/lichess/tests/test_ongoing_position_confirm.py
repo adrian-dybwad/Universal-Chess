@@ -213,7 +213,7 @@ def test_a_defect_drawing_the_position_is_logged_and_join_is_still_offered(monke
     assert len(records_carrying(caplog, defect)) == 1
 
 
-def test_lobby_new_game_seeks_even_when_now_playing_exists(choice_memory):
+def test_lobby_new_game_seeks_even_when_now_playing_exists(cursor_memory):
     """Seek New Game posts a seek; leftover nowPlaying is not listed here.
 
     Ongoing Games is the explicit list. How a regression manifests: start is
@@ -237,7 +237,7 @@ def test_lobby_new_game_seeks_even_when_now_playing_exists(choice_memory):
         start_lichess_game_fn=lambda config: started.append(config) or True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert result == "START_GAME"
@@ -245,7 +245,7 @@ def test_lobby_new_game_seeks_even_when_now_playing_exists(choice_memory):
     assert started[0].mode is LichessGameMode.NEW
 
 
-def test_play_in_the_lobby_does_not_join_or_seek(choice_memory):
+def test_play_in_the_lobby_does_not_join_or_seek(cursor_memory):
     """PLAY leaves the lobby; unfinished games are Ongoing Games, not PLAY.
 
     Why: PLAY toggles menu and board. Intercepting it to join leftover
@@ -268,7 +268,7 @@ def test_play_in_the_lobby_does_not_join_or_seek(choice_memory):
         start_lichess_game_fn=lambda config: started.append(config) or True,
         handle_accounts_menu_fn=lambda: None,
         log=MagicMock(),
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
 
     assert started == []

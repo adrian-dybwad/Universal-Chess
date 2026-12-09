@@ -32,9 +32,9 @@ from universalchess.app.session import Session
 # container map; only that the mapper is consulted matters here.
 SETTINGS_ENTRY = {"connectivity": "Connectivity"}
 
-SUSPENDED_SETTINGS_PATH = [(SETTINGS_MENU_TOKEN, 0), ("connectivity", 2)]
-SUSPENDED_POSITIONS_PATH = [(POSITIONS_MENU_TOKEN, 0), ("mate-in-two", 1)]
-SUSPENDED_ROOT_PATH = [("Universal", 0)]
+SUSPENDED_SETTINGS_PATH = [SETTINGS_MENU_TOKEN, "connectivity"]
+SUSPENDED_POSITIONS_PATH = [POSITIONS_MENU_TOKEN, "mate-in-two"]
+SUSPENDED_ROOT_PATH = ["Universal"]
 
 
 def _claim(pending, session, restore):
@@ -260,7 +260,7 @@ class TestTheSuspendedMenuPath:
     ):
         # Suspended at the Settings list itself: there is no deeper token to map, and
         # asking the mapper for one would raise on an empty path.
-        session.capture_menu_path([(SETTINGS_MENU_TOKEN, 3)])
+        session.capture_menu_path([SETTINGS_MENU_TOKEN])
 
         step = _claim(pending, session, restore)
 
@@ -270,7 +270,7 @@ class TestTheSuspendedMenuPath:
     def test_an_unmappable_token_opens_the_settings_root(self, pending, session, restore):
         # A container renamed since the path was saved. Falling back to the root is
         # what keeps a stale saved path from blocking entry into Settings entirely.
-        session.capture_menu_path([(SETTINGS_MENU_TOKEN, 0), ("removed-container", 1)])
+        session.capture_menu_path([SETTINGS_MENU_TOKEN, "removed-container"])
 
         step = _claim(pending, session, restore)
 
@@ -340,7 +340,7 @@ class TestPlanningTheStartupRestore:
     def test_a_settings_root_path_carries_no_submenu(self):
         # Left on the Settings list itself: there is no deeper token to map.
         restore = plan_startup_restore(
-            [(SETTINGS_MENU_TOKEN, 1)], settings_entry_for_token=SETTINGS_ENTRY.get
+            [SETTINGS_MENU_TOKEN], settings_entry_for_token=SETTINGS_ENTRY.get
         )
 
         assert restore.to_settings

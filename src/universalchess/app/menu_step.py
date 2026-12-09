@@ -90,7 +90,7 @@ def _path_head(path: Any) -> str | None:
     """
     if not path:
         return None
-    return path[0][0]
+    return path[0]
 
 
 def plan_startup_restore(
@@ -115,9 +115,7 @@ def plan_startup_restore(
     head = _path_head(saved_menu_path)
 
     if head == SETTINGS_MENU_TOKEN:
-        submenu = (
-            settings_entry_for_token(saved_menu_path[1][0]) if len(saved_menu_path) > 1 else None
-        )
+        submenu = settings_entry_for_token(saved_menu_path[1]) if len(saved_menu_path) > 1 else None
         return StartupRestore(to_settings=True, settings_submenu=submenu)
 
     if head == POSITIONS_MENU_TOKEN:
@@ -145,7 +143,7 @@ def _suspended_menu_step(
         # can turn back into the Settings entry that reopens it. An id missing from
         # that map (a container renamed since the path was saved) opens the Settings
         # root, so a stale path cannot block entry into Settings altogether.
-        submenu = settings_entry_for_token(path[1][0]) if len(path) > 1 else None
+        submenu = settings_entry_for_token(path[1]) if len(path) > 1 else None
         return MenuStep(
             action=MenuAction.OPEN_SETTINGS,
             settings_submenu=submenu,

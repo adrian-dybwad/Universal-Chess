@@ -8,12 +8,15 @@ the menu stack unwinds and re-applies it with ``restore_from_path()`` on return.
 These tests pin that round-trip and that the navigation depth is rewound so a
 subsequent level-by-level re-entry (enter_menu) restores correctly. A regression
 here makes "pause and return" drop the user at the menu root instead of their
-last position.
+last position. Which row each reopened menu shows is the cursor memory's
+concern, tested in test_menu_cursor_memory.py.
 """
 
 import pytest
 
 from universalchess.utils.settings_persistence import MenuContext
+
+DEEP_PATH = ["Settings", "connectivity", "bluetooth", "bluetooth.devices.list"]
 
 
 @pytest.fixture
@@ -31,17 +34,32 @@ def ctx(monkeypatch):
 def test_restore_from_path_round_trips_capture(ctx):
     """restore_from_path must reproduce exactly what get_restore_path captured.
 
-    Regression manifestation: if the stacks are not repopulated faithfully, the
+    Regression manifestation: if the path is not repopulated faithfully, the
     restored menu path diverges from where the user suspended, so the wrong (or
     root) menu is shown.
     """
-    captured = [("Settings", 2), ("Display", 1)]
+    captured = ["Settings", "Display"]
 
     ctx.restore_from_path(captured)
 
-    assert ctx.path_stack == ["Settings", "Display"]
-    assert ctx.index_stack == [2, 1]
+    assert ctx.path_stack == captured
     assert ctx.get_restore_path() == captured
+
+
+def test_a_captured_path_is_not_changed_by_later_navigation(ctx):
+    """The captured path is a copy, so navigating after the capture leaves it intact.
+
+    Why: the capture is taken when PLAY is pressed and the menu stack then
+    unwinds, which pops the live path. How the regression manifests: the
+    captured list empties with the live path, and the suspended game's
+    submenu is lost.
+    """
+    ctx.restore_from_path(["Settings", "Display"])
+    captured = ctx.get_restore_path()
+
+    ctx.clear()
+
+    assert captured == ["Settings", "Display"]
 
 
 def test_restore_from_path_rewinds_nav_depth(ctx):
@@ -57,93 +75,48 @@ def test_restore_from_path_rewinds_nav_depth(ctx):
     """
     ctx._nav_depth = 5
 
-    ctx.restore_from_path([("Settings", 0)])
+    ctx.restore_from_path(["Settings", "Display"])
 
     assert ctx._nav_depth == 0
-    # And the restored level is actually re-entered in restore mode (returns the
-    # saved index and advances depth), not truncated.
-    assert ctx.enter_menu("Settings", default_index=9) == 0
+    # And the restored level is re-entered in restore mode (advances depth and
+    # keeps the deeper level), not truncated.
+    ctx.enter_menu("Settings")
     assert ctx._nav_depth == 1
+    assert ctx.path_stack == ["Settings", "Display"]
 
 
-def test_restore_from_empty_path_clears_stacks(ctx):
+def test_restore_from_empty_path_clears_the_path(ctx):
     """An empty capture (PLAY at the root menu) restores to a clean root.
 
-    Regression manifestation: stale stack entries survive and the root menu
+    Regression manifestation: stale path entries survive and the root menu
     wrongly re-enters a submenu.
     """
     ctx.path_stack = ["Settings", "Players"]
-    ctx.index_stack = [1, 2]
 
     ctx.restore_from_path([])
 
     assert ctx.path_stack == []
-    assert ctx.index_stack == []
     assert ctx.get_restore_path() == []
 
 
 def test_deep_path_round_trips_and_replays_level_by_level(ctx):
-    """A 4-level path re-enters every level in restore mode, returning each index.
+    """A 4-level path re-enters every level in restore mode.
 
     Why this test exists: full-depth menu restore replays the whole navigation
     chain (Settings -> Connectivity -> Bluetooth -> Devices), not just the first
     submenu. Each level is re-entered with enter_menu(); the engine relies on it
-    returning that level's saved index and advancing depth so the deeper level is
-    then matched too.
+    advancing depth so the deeper level is then matched too.
 
     How a regression manifests: if enter_menu stops matching at some depth (e.g.
     off-by-one in the depth check), that level truncates the saved path and the
     remaining deeper levels are lost -- restore lands short of where the user was.
     """
-    captured = [
-        ("Settings", 6),
-        ("connectivity", 1),
-        ("bluetooth", 2),
-        ("bluetooth.devices.list", 3),
-    ]
+    ctx.restore_from_path(DEEP_PATH)
 
-    ctx.restore_from_path(captured)
-
-    # Each level is re-entered in order and yields its own saved index while the
-    # nav depth advances one per level (mirrors the engine descending the chain).
-    assert ctx.enter_menu("Settings", default_index=0) == 6
-    assert ctx._nav_depth == 1
-    assert ctx.enter_menu("connectivity", default_index=0) == 1
-    assert ctx._nav_depth == 2
-    assert ctx.enter_menu("bluetooth", default_index=0) == 2
-    assert ctx._nav_depth == 3
-    assert ctx.enter_menu("bluetooth.devices.list", default_index=0) == 3
-    assert ctx._nav_depth == 4
-    # The whole chain is preserved by the round-trip.
-    assert ctx.get_restore_path() == captured
-
-
-def test_update_index_targets_current_depth_not_root(ctx):
-    """update_index writes the level at the current nav depth, not the root.
-
-    Why this test exists (LONG_PLAY power-down regression): on a SHUTDOWN unwind
-    the engine submenu levels deliberately do NOT pop (so a restart can restore
-    the full path), which leaves _nav_depth pointing at the deepest submenu when
-    control returns to the Settings shell loop. The shell must therefore NOT call
-    update_index for the non-entry SHUTDOWN result -- doing so writes that
-    result's index (0) at the deepest level and clobbers the live cursor (e.g.
-    Bluetooth focused on Devices) that the next launch must restore, landing the
-    user on the status/disable button instead. This pins the depth-targeting
-    contract that makes the shell's "only persist real entries" guard necessary.
-
-    How a regression manifests: if update_index wrote index_stack[0] (the root)
-    regardless of depth, the deep-index reasoning behind the guard would be
-    invalid; this asserts the deepest level is the write target.
-    """
-    ctx.path_stack = ["Settings", "connectivity", "bluetooth"]
-    ctx.index_stack = [1, 1, 1]  # bluetooth focused on Devices (index 1)
-    ctx._nav_depth = 3  # engine levels did not pop on the SHUTDOWN unwind
-
-    ctx.update_index(0)
-
-    # The deepest level is overwritten, not the root -- which is exactly why the
-    # shell must skip this call for a non-entry SHUTDOWN result.
-    assert ctx.index_stack == [1, 1, 0]
+    for depth, menu_name in enumerate(DEEP_PATH, start=1):
+        ctx.enter_menu(menu_name)
+        assert ctx._nav_depth == depth
+        assert ctx.path_stack == DEEP_PATH
 
 
 def test_next_restore_token_peeks_the_saved_child_at_current_depth(ctx):
@@ -160,7 +133,7 @@ def test_next_restore_token_peeks_the_saved_child_at_current_depth(ctx):
     loop; returning non-None at the leaf would try to descend past the saved
     path and land on a stale/absent row.
     """
-    ctx.restore_from_path([("Settings", 0), ("connectivity", 0), ("bluetooth", 0)])
+    ctx.restore_from_path(["Settings", "connectivity", "bluetooth"])
 
     # At the root (depth 0) the next level to descend into is "Settings".
     assert ctx.next_restore_token() == "Settings"
@@ -183,12 +156,13 @@ def test_next_restore_token_is_none_after_divergence(ctx):
     How a regression manifests: a stale token would auto-dispatch a row the user
     did not choose, hijacking live navigation after a divergence.
     """
-    ctx.restore_from_path([("Settings", 0), ("connectivity", 0)])
+    ctx.restore_from_path(["Settings", "connectivity"])
 
     # Diverge at the first level: enter a different menu than the saved one.
     ctx.enter_menu("Game")
 
     assert ctx.next_restore_token() is None
+    assert ctx.path_stack == ["Game"]
 
 
 def test_freeze_suppresses_persistence_so_shutdown_unwind_keeps_deep_path(monkeypatch):
@@ -215,9 +189,9 @@ def test_freeze_suppresses_persistence_so_shutdown_unwind_keeps_deep_path(monkey
     )
     context = MenuContext()
     # User drilled down to the deepest menu; this is the position on disk.
-    context.enter_menu("Settings", 0)
-    context.enter_menu("connectivity", 0)
-    context.enter_menu("bluetooth", 1)
+    context.enter_menu("Settings")
+    context.enter_menu("connectivity")
+    context.enter_menu("bluetooth")
     deep_path = [(k, v) for (k, v) in writes if k == "path"][-1][1]
     assert deep_path == "Settings/connectivity/bluetooth"
 

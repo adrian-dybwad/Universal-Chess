@@ -41,7 +41,7 @@ class _ScriptedMenu:
         self.built.append(build_entries())
 
 
-def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board(choice_memory):
+def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board(cursor_memory):
     """Hash above 16 MB on a low-RAM board must show the memory warning row.
 
     Why: the constrained ceiling is 64 so users can reach Claudia's min; NNUE
@@ -61,7 +61,7 @@ def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board(choice_m
             "constrained": True,
         },
         set_values=lambda _payload: True,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
     keys = [entry.key for entry in menu.built[0]]
     assert "hash_warn" in keys
@@ -78,6 +78,6 @@ def test_engine_defaults_warns_when_hash_is_high_on_a_constrained_board(choice_m
             "constrained": True,
         },
         set_values=lambda _payload: True,
-        choice_memory=choice_memory,
+        cursor_memory=cursor_memory,
     )
     assert "hash_warn" not in [entry.key for entry in quiet.built[0]]

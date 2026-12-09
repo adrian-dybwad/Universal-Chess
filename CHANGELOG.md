@@ -3114,18 +3114,25 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   saves none of the keys, so a path and its indices cannot be saved out of
   step.
 
-- **Menus forgot the row last chosen in them**: each menu's selected row was
-  kept only beside its level of the menu path, and leaving a menu removes that
-  level, so the row went with it. The main menu always opened on PLAY, and
+- **Menus forgot where their cursor was**: each menu's cursor was kept as an
+  index beside its level of the menu path, and leaving a menu removes that
+  level, so the cursor went with it. The main menu always opened on PLAY, and
   Settings, Lichess, Display, Sound, Connectivity, Engines and every other
-  menu opened on their first row each time they were entered. Positions kept
+  menu opened on their first row each time they were entered. Only the menus
+  built from the catalog (Display, Sound, Connectivity and the rest) saved
+  their cursor as it moved, so pressing PLAY to go to the game and PLAY to
+  come back reopened those where the cursor stood, while the main menu,
+  Settings, Positions, Lichess, Engines and Accounts lost it. Positions kept
   its category only until a restart, and opened a category's positions on the
-  first one unless a position game had just ended. Every navigation menu now reopens on the row last chosen in it,
-  in the same run and after a restart. The rows are remembered by name in one
-  memory saved beside the menu path, since Lichess, paired devices and
-  installed engines come and go; a row no longer shown opens the menu on its
-  usual starting row. Restarting into a menu still opens it where the cursor
-  stood at shutdown. Confirmations still open on Cancel, option lists on the
+  first one unless a position game had just ended. Every navigation menu now
+  reopens on the row its cursor was last on, however it was left -- backing
+  out, PLAY, a long press to shut down, a lifted piece or a connecting app --
+  in the same run and after a restart. One memory keeps the row of every menu
+  by its name, saved beside the menu path on every cursor move, and replaces
+  the per-level indices: an index named whichever row took the old one's
+  place when Lichess, the custom time-control rows, paired devices or
+  installed engines came and went. A row no longer shown opens the menu on its
+  usual starting row. Confirmations still open on Cancel, option lists on the
   current value, and the screens for one engine, device or player on their
   first row.
 
