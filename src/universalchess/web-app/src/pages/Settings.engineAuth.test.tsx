@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup, within, fireEvent } from '@testing-li
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Settings } from './Settings';
+import { LoginPrompt } from '../components/LoginPrompt';
 import { __resetLiveStatus, setLiveStatus } from '../stores/liveStatusStore';
 import type { EngineDefinition } from '../types/game';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
@@ -166,6 +167,7 @@ function renderSettings() {
       <Routes>
         <Route path="/settings/:tab" element={<Settings />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>
   );
 }

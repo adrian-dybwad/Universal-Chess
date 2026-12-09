@@ -111,7 +111,7 @@ export function CertificateCard() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Bumped to re-read the board after a change that kept this page usable.
   const [revision, setRevision] = useState(0);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   useEffect(() => {
     // Defined inside the effect (and guarded by ``active``) so a read already in
@@ -201,7 +201,6 @@ export function CertificateCard() {
 
   return (
     <>
-      {loginDialog}
       <Card className="mb-6">
         <CardHeader title={t('settingsPage.certificate.title')} />
         <p className="text-muted mb-4">

@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GameView } from '../components/GameView';
-import { useAuthedAction } from '../components/useAuthedAction';
+import { useLoginRetry } from '../components/useLoginRetry';
 import { ClockDisplay } from '../components/ClockDisplay';
 import { GameOverPanel } from '../components/GameOverPanel';
 import { GameAlertBanner } from '../components/GameAlertBanner';
@@ -41,7 +41,7 @@ export function LiveBoard() {
   // New Game: starts a fresh game on the board (same as the on-board players
   // menu). Requires authentication, so 401 opens the shared login dialog and
   // replays after login. Pausing an in-progress game is confirmed first.
-  const { dialog: newGameLoginDialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [newGameBusy, setNewGameBusy] = useState(false);
 
@@ -51,7 +51,7 @@ export function LiveBoard() {
     try {
       const response = await apiFetch('/api/board/new-game', { method: 'POST' });
       if (response.status === 401) {
-        onUnauthorized(runStartNewGame);
+        promptLogin(runStartNewGame);
         return;
       }
       // Success is reflected by the live game state over SSE; nothing to set here.
@@ -60,7 +60,7 @@ export function LiveBoard() {
     } finally {
       setNewGameBusy(false);
     }
-  }, [onUnauthorized]);
+  }, [promptLogin]);
 
   const onNewGameClick = useCallback(() => {
     // Confirm before pausing a game that is still in progress; a finished game
@@ -119,8 +119,6 @@ export function LiveBoard() {
 
   return (
     <>
-      {newGameLoginDialog}
-
       {confirmNewGame && (
         <div className="dialog-overlay" onClick={() => setConfirmNewGame(false)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>

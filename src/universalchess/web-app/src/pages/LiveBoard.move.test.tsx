@@ -114,6 +114,7 @@ vi.mock('../stores/gameStore', () => ({
 }));
 
 import { LiveBoard } from './LiveBoard';
+import { WithLoginPrompt } from '../test/WithLoginPrompt';
 
 function okResponse() {
   return { status: 200, ok: true, json: async () => ({ success: true }) };
@@ -152,7 +153,7 @@ describe('LiveBoard interactive move', () => {
   it('posts the played move as UCI to /api/board/move', async () => {
     // A normal (non-promotion) drop of the side-to-move pawn must post e2e4.
     // If from/to were swapped or dropped, the body would be wrong or absent.
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     let handled = false;
     act(() => {
       handled = capturedBoard!.onPieceDrop!({
@@ -176,7 +177,7 @@ describe('LiveBoard interactive move', () => {
     // The board's FEN prop must immediately reflect the pawn on e4 (placement
     // only) rather than the pre-move position. Without the optimistic frame the
     // piece would snap back to e2 and then animate to e4 when SSE arrives.
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     act(() => {
       capturedBoard!.onPieceDrop!({
         piece: { pieceType: 'wP' },
@@ -194,7 +195,7 @@ describe('LiveBoard interactive move', () => {
     // optimistic frame must be rolled back to the live position; otherwise the
     // board would show a move the game never accepted.
     apiFetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: async () => ({ success: false, error: 'Illegal move' }) });
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     act(() => {
       capturedBoard!.onPieceDrop!({
         piece: { pieceType: 'wP' },
@@ -218,7 +219,7 @@ describe('LiveBoard interactive move', () => {
     // pawn stays stranded on the illegal square e5 -- the reported bug -- until
     // history is scrubbed. apiFetch resolves success:true (default mock) to
     // reproduce the real endpoint rather than the success:false path.
-    const { rerender } = render(<LiveBoard />);
+    const { rerender } = render(<LiveBoard />, { wrapper: WithLoginPrompt });
     act(() => {
       capturedBoard!.onPieceDrop!({
         piece: { pieceType: 'wP' },
@@ -245,7 +246,7 @@ describe('LiveBoard interactive move', () => {
   it('only lets the side to move be dragged', () => {
     // With White to move, White pieces are draggable and Black pieces are not.
     // If the colour gate regressed, the opponent's pieces could be moved.
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     expect(capturedBoard!.allowDragging).toBe(true);
     expect(capturedBoard!.canDragPiece!({ piece: { pieceType: 'wP' } })).toBe(true);
     expect(capturedBoard!.canDragPiece!({ piece: { pieceType: 'bP' } })).toBe(false);
@@ -254,7 +255,7 @@ describe('LiveBoard interactive move', () => {
   it('does not allow dragging when the game is over', () => {
     // After game over nothing should be movable from the page.
     mockGameState!.game_over = true;
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     expect(capturedBoard!.allowDragging).toBe(false);
     expect(capturedBoard!.canDragPiece!({ piece: { pieceType: 'wP' } })).toBe(false);
   });
@@ -264,7 +265,7 @@ describe('LiveBoard interactive move', () => {
     // not be playable (it would target a stale position). allowDragging must be
     // false and a drop must post nothing.
     mockPosition = { moveIndex: 1, total: 3 };
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     await waitFor(() => expect(capturedBoard!.allowDragging).toBe(false));
     const handled = capturedBoard!.onPieceDrop!({
       piece: { pieceType: 'wP' },
@@ -279,7 +280,7 @@ describe('LiveBoard interactive move', () => {
     // A pawn reaching the last rank must not post immediately; it must prompt for
     // a piece and post e7e8q once Queen is chosen. Without the promotion branch
     // the move would be sent as a bare e7e8 (rejected as illegal server-side).
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     let handled = true;
     act(() => {
       handled = capturedBoard!.onPieceDrop!({
@@ -303,7 +304,7 @@ describe('LiveBoard interactive move', () => {
     // the login dialog must appear and the exact move must be replayed once the
     // user authenticates. Without the replay the authorized move would be lost.
     apiFetchMock.mockResolvedValueOnce(unauthorizedResponse());
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
 
     act(() => {
       capturedBoard!.onPieceDrop!({
@@ -330,7 +331,7 @@ describe('LiveBoard new game', () => {
     // If the confirm were skipped, clicking would replace a live game with no
     // warning; if the endpoint or method were wrong the board would not start a
     // new game. The default mockGameState has game_over=false (a live game).
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
 
     // Confirm dialog is shown and nothing is posted until the user confirms.
@@ -348,7 +349,7 @@ describe('LiveBoard new game', () => {
     // and the request posted directly. If the confirm gate fired unconditionally,
     // the confirm button would appear and no request would be sent on click.
     mockGameState!.game_over = true;
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
 
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
@@ -363,7 +364,7 @@ describe('LiveBoard new game', () => {
     // the confirm step so the 401 comes from the first request.
     mockGameState!.game_over = true;
     apiFetchMock.mockResolvedValueOnce(unauthorizedResponse());
-    render(<LiveBoard />);
+    render(<LiveBoard />, { wrapper: WithLoginPrompt });
 
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
 

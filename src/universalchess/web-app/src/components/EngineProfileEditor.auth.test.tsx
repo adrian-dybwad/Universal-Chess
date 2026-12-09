@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { EngineProfileEditor } from './EngineProfileEditor';
+import { WithLoginPrompt } from '../test/WithLoginPrompt';
 
 /**
  * Every mutation in the profile editor must be authenticated.
@@ -100,6 +101,7 @@ const postsTo = (calls: RecordedCall[], url: string) =>
 function renderEditor() {
   return render(
     <EngineProfileEditor engineName={ENGINE} displayName="Berserk" onBack={() => {}} />,
+    { wrapper: WithLoginPrompt },
   );
 }
 

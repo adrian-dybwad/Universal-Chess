@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { BoardControlPanel } from './BoardControlPanel';
+import { WithLoginPrompt } from '../test/WithLoginPrompt';
 
 /**
  * Login-and-replay for the board's remote keys.
@@ -87,7 +88,7 @@ describe('BoardControlPanel login retry', () => {
 
   it('replays the same key press after login', async () => {
     const posts = mockFetch(401);
-    render(<BoardControlPanel isOpen onClose={() => {}} />);
+    render(<BoardControlPanel isOpen onClose={() => {}} />, { wrapper: WithLoginPrompt });
     await pressKey(UP_KEY);
 
     await waitFor(() => expect(posts).toHaveLength(1));
@@ -105,7 +106,7 @@ describe('BoardControlPanel login retry', () => {
     // authenticates for that. Only the second press was authorized; sending the
     // first as well would act on the board without permission.
     const posts = mockFetch(401);
-    render(<BoardControlPanel isOpen onClose={() => {}} />);
+    render(<BoardControlPanel isOpen onClose={() => {}} />, { wrapper: WithLoginPrompt });
     await pressKey(UP_KEY);
     await waitFor(() => expect(posts).toHaveLength(1));
     fireEvent.click(await screen.findByTestId('login-cancel'));

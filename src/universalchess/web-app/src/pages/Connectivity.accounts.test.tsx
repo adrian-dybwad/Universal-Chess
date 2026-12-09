@@ -2,7 +2,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { MemoryRouter } from 'react-router';
 import { AccountsCard } from './Connectivity';
+import { LoginPrompt } from '../components/LoginPrompt';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
 
 /**
@@ -22,8 +24,13 @@ import menuSchemaFixture from '../test/fixtures/menuSchema';
 // Stands in for the real login form: one button that reports success, which is
 // what the queued accounts refetch hangs off after Sign in.
 vi.mock('../components/LoginDialog', () => ({
-  LoginDialog: ({ isOpen, onSuccess }: { isOpen: boolean; onSuccess: () => void }) =>
-    isOpen ? <button data-testid="login-submit" onClick={onSuccess}>login</button> : null,
+  LoginDialog: ({ isOpen, onSuccess, onClose }: { isOpen: boolean; onSuccess: () => void; onClose: () => void }) =>
+    isOpen ? (
+      <>
+        <button data-testid="login-submit" onClick={onSuccess}>submit</button>
+        <button data-testid="login-cancel" onClick={onClose}>cancel</button>
+      </>
+    ) : null,
 }));
 
 const menuSchema: unknown = menuSchemaFixture;
@@ -149,6 +156,15 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function renderCard() {
+  return render(
+    <MemoryRouter>
+      <AccountsCard />
+      <LoginPrompt />
+    </MemoryRouter>,
+  );
+}
+
 const lichessAccount: AccountRecord = {
   type: 'lichess',
   id: 'org:magnusc',
@@ -172,7 +188,7 @@ describe('Accounts card (multi-account)', () => {
     // can be told apart. A regression (username-only, or not rendering the
     // list) shows as a missing server:user label here.
     mockAccounts([lichessAccount]);
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByText('lichess.org:MagnusC')).toBeInTheDocument());
     expect(screen.getByText(/Connected as/i)).toBeInTheDocument();
     // A per-account delete control is present.
@@ -184,7 +200,7 @@ describe('Accounts card (multi-account)', () => {
     // and Rating Range field. A regression (hardcoded/missing fields) shows as a
     // missing labelled input here.
     mockAccounts([]);
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument());
     expect(screen.getByLabelText(/Rating Range/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Server')).toBeInTheDocument();
@@ -198,7 +214,7 @@ describe('Accounts card (multi-account)', () => {
     // list on success. A regression shows as a missing POST or the new account
     // not appearing after add.
     const { calls } = mockAccounts([]);
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText(/API Token/i), { target: { value: 'lip_secret' } });
@@ -215,7 +231,7 @@ describe('Accounts card (multi-account)', () => {
     // Why: host is selected on add, not by a game toggle. Failure: POST omits
     // host or always sends org regardless of the Server picker.
     const { calls } = mockAccounts([]);
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByLabelText('Server')).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText('Server'), { target: { value: 'dev' } });
@@ -242,7 +258,7 @@ describe('Accounts card (multi-account)', () => {
     // nothing added and no error, their typed token gone. The second POST below
     // is absent, or arrives with different fields than the first.
     const { calls } = mockAccounts([], { addUnauthorizedFirst: true });
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText(/API Token/i), { target: { value: 'lip_secret' } });
@@ -265,7 +281,7 @@ describe('Accounts card (multi-account)', () => {
     // the card must show that message, not a generic success. A regression shows
     // as a success state or a swallowed error.
     mockAccounts([], { addStatus: 409, addBody: { error: 'duplicate', message: 'An account named MagnusC already exists' } });
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/API Token/i), { target: { value: 'lip_dup' } });
     fireEvent.click(screen.getByRole('button', { name: /add account/i }));
@@ -278,7 +294,7 @@ describe('Accounts card (multi-account)', () => {
     // the wrong route being hit. Confirm is stubbed to accept the prompt.
     vi.stubGlobal('confirm', () => true);
     const { calls } = mockAccounts([lichessAccount]);
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByText('lichess.org:MagnusC')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /delete/i }));
     await waitFor(() => expect(screen.queryByText('lichess.org:MagnusC')).not.toBeInTheDocument());
@@ -301,7 +317,7 @@ describe('Accounts card load failures', () => {
     // and no Retry button while the token field is also absent -- a card that
     // looks loaded but has lost every control.
     mockAccounts([], { schemaFailures: ALWAYS_FAILS });
-    render(<AccountsCard />);
+    renderCard();
 
     await waitFor(() => expect(screen.getByText(/could not load accounts/i)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
@@ -316,7 +332,7 @@ describe('Accounts card load failures', () => {
     // /api/menu-schema GET) or the fields never returning, which is today's
     // reload-only behaviour.
     const { calls } = mockAccounts([], { schemaFailures: 1 });
-    render(<AccountsCard />);
+    renderCard();
     await waitFor(() => expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
@@ -336,22 +352,23 @@ describe('Accounts card load failures', () => {
     // must stay usable and only the list is reported as failed. The regression
     // manifests as the empty-state copy appearing for a board that holds accounts.
     mockAccounts([lichessAccount], { listStatus: 500 });
-    render(<AccountsCard />);
+    renderCard();
 
     await waitFor(() => expect(screen.getByText(/could not load accounts/i)).toBeInTheDocument());
     expect(screen.queryByText(/no accounts yet/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument();
   });
 
-  it('offers Sign in instead of claiming there are no accounts when the list is unauthorized', async () => {
-    // 401 on the list must not force a login dialog on every page load, must not
-    // show the error/Retry path, and must not claim "No accounts yet". It must
-    // offer an explicit Sign-in control (same idea as the Players Account row)
-    // so saved accounts are reachable without guessing that Add Account will
-    // prompt. The regression manifests as a blank list, an error banner, or the
-    // empty-state copy while accounts exist server-side.
+  it('offers Sign in instead of claiming there are no accounts when the list is unauthorized and the dialog is cancelled', async () => {
+    // After Cancel, a 401 on the list must not show the error/Retry path and
+    // must not claim "No accounts yet". It must offer an explicit Sign-in
+    // control (same idea as the Lichess Account row) so saved accounts are
+    // reachable without guessing that Add Account will prompt. The regression
+    // manifests as a blank list, an error banner, or the empty-state copy while
+    // accounts exist server-side.
     mockAccounts([lichessAccount], { listStatus: 401 });
-    render(<AccountsCard />);
+    renderCard();
+    fireEvent.click(await screen.findByTestId('login-cancel'));
 
     await waitFor(() => expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /add account/i })).toBeEnabled();
@@ -362,15 +379,14 @@ describe('Accounts card load failures', () => {
     expect(screen.queryByText(/no accounts yet/i)).not.toBeInTheDocument();
   });
 
-  it('lists saved accounts after Sign in succeeds on an unauthorized list', async () => {
-    // Sign in must open LoginDialog and, on success, refetch so "Connected as"
-    // appears. A regression shows as the Sign-in row sticking around after login
-    // or the list never appearing.
+  it('opens the login dialog for an unauthorized list, and lists the saved accounts after the login', async () => {
+    // The refused list must open the login dialog without the user finding a
+    // button, and on success refetch so "Connected as" appears. A regression
+    // shows as no dialog (the find fails), the Sign-in row sticking around after
+    // login, or the list never appearing.
     mockAccounts([lichessAccount], { listStatus: 401 });
-    render(<AccountsCard />);
+    renderCard();
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /^login$/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /^login$/i }));
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     await waitFor(() => expect(screen.getByText('lichess.org:MagnusC')).toBeInTheDocument());
@@ -385,7 +401,7 @@ describe('Accounts card load failures', () => {
     // none saved. The regression manifests as a blank list area or a Sign-in
     // prompt when GET /api/accounts returns [].
     mockAccounts([]);
-    render(<AccountsCard />);
+    renderCard();
 
     await waitFor(() => expect(screen.getByText(/no accounts yet/i)).toBeInTheDocument());
     expect(screen.getByLabelText(/API Token/i)).toBeInTheDocument();

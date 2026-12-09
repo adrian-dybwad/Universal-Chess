@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { CertificateCard } from './CertificateCard';
+import { WithLoginPrompt } from '../test/WithLoginPrompt';
 
 /**
  * Guards the System-tab certificate card: the opt-in router DNS suffix and the
@@ -105,7 +106,7 @@ function reissueButton(): HTMLButtonElement {
 }
 
 async function renderLoaded(): Promise<void> {
-  render(<CertificateCard />);
+  render(<CertificateCard />, { wrapper: WithLoginPrompt });
   await screen.findByText(FINGERPRINT);
 }
 
@@ -171,7 +172,7 @@ describe('CertificateCard readout', () => {
     // and crashed the whole System tab ("reading 'trim'"). Manifests as a
     // thrown render error instead of the unavailable notice.
     certificate = body as CertificatePayload;
-    render(<CertificateCard />);
+    render(<CertificateCard />, { wrapper: WithLoginPrompt });
 
     expect(await screen.findByText(/could not be read/i)).toBeInTheDocument();
   });

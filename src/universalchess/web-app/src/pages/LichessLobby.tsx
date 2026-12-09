@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CardHeader, Select } from '../components/ui';
 import { CatalogField } from '../components/CatalogField';
-import { useAuthedAction } from '../components/useAuthedAction';
+import { useLoginRetry } from '../components/useLoginRetry';
 import { ChessBoard } from '../components/ChessBoard';
 import type { AccountRecord } from '../types/accounts';
 import { catalogLabel, childrenOf, type MenuCatalog, type MenuNode } from '../types/menuCatalog';
@@ -75,7 +75,7 @@ export function LichessLobbyCard({
   onColorChange,
 }: LichessLobbyCardProps) {
   const { t } = useTranslation();
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin, requireLoginToLoad } = useLoginRetry();
   const gameState = useGameStore((state) => state.gameState);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [ongoing, setOngoing] = useState<OngoingGame[]>([]);
@@ -103,11 +103,13 @@ export function LichessLobbyCard({
     accountsState === 'failed' ||
     accountsState === 'unauthorized';
 
-  const fetchOngoing = useCallback(async () => {
+  // Both lists need a login; a refused read opens the login dialog and reads
+  // again after it, and shows Login meanwhile.
+  const fetchOngoing = useCallback(async function runFetchOngoing() {
     setOngoingState('loading');
     try {
       const r = await apiFetch('/api/lichess/ongoing');
-      if (r.status === 401) {
+      if (requireLoginToLoad(r, runFetchOngoing)) {
         setOngoing([]);
         setOngoingState('unauthorized');
         return;
@@ -127,13 +129,13 @@ export function LichessLobbyCard({
     } catch {
       setOngoingState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
-  const fetchChallenges = useCallback(async () => {
+  const fetchChallenges = useCallback(async function runFetchChallenges() {
     setChallengeState('loading');
     try {
       const r = await apiFetch('/api/lichess/challenges');
-      if (r.status === 401) {
+      if (requireLoginToLoad(r, runFetchChallenges)) {
         setChallenges([]);
         setChallengeState('unauthorized');
         return;
@@ -153,7 +155,7 @@ export function LichessLobbyCard({
     } catch {
       setChallengeState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
   useEffect(() => {
     if (!showPlayFeatures) {
@@ -175,7 +177,7 @@ export function LichessLobbyCard({
           body: JSON.stringify(body),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runStart(body, key));
+          promptLogin(() => runStart(body, key));
           return;
         }
         if (r.status === 503) {
@@ -191,7 +193,7 @@ export function LichessLobbyCard({
         setBusyKey(null);
       }
     },
-    [onUnauthorized, t],
+    [promptLogin, t],
   );
 
   const requestStart = useCallback(
@@ -222,11 +224,15 @@ export function LichessLobbyCard({
   return (
     <Card className="mb-6 lichess-lobby">
       <CardHeader title={catalogLabel(catalog, 'players.lichess')} />
-      {dialog}
       {startError && <p className="lichess-lobby-error">{startError}</p>}
 
       <LobbySection node={byId['lichess.account']}>
-        <p className="lichess-lobby-username">{username}</p>
+        {/* A name only from a list the board served: "Unknown" for a list it
+            refused read as an account the board had lost. */}
+        {accountsState === 'unauthorized' && (
+          <p className="text-muted">{t('connectivity.accounts.signIn')}</p>
+        )}
+        {accountsState === 'ready' && <p className="lichess-lobby-username">{username}</p>}
         {/* The account list is behind auth, and this picker is the only place
             it is chosen, so a 401 or a failed read offers Sign in / Retry
             rather than collapsing to a Default-only select that looks like an
@@ -234,7 +240,7 @@ export function LichessLobbyCard({
         <LobbyListState
           state={accountsState}
           onRetry={onAccountsChanged}
-          onSignIn={() => onUnauthorized(() => onAccountsChanged())}
+          onSignIn={() => promptLogin(() => onAccountsChanged())}
           emptyLabel={t('connectivity.accounts.none')}
           count={selectableAccounts.length}
         >
@@ -271,7 +277,7 @@ export function LichessLobbyCard({
             <LobbyListState
               state={ongoingState}
               onRetry={fetchOngoing}
-              onSignIn={() => onUnauthorized(() => fetchOngoing())}
+              onSignIn={() => promptLogin(() => fetchOngoing())}
               emptyLabel={t('settingsPage.lichessLobby.noOngoing')}
               count={ongoing.length}
             >
@@ -299,7 +305,7 @@ export function LichessLobbyCard({
             <LobbyListState
               state={challengeState}
               onRetry={fetchChallenges}
-              onSignIn={() => onUnauthorized(() => fetchChallenges())}
+              onSignIn={() => promptLogin(() => fetchChallenges())}
               emptyLabel={t('settingsPage.lichessLobby.noChallenges')}
               count={challenges.length}
             >

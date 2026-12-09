@@ -64,7 +64,7 @@ export function LogViewerShell<T>({
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { requireLogin, loginDialog } = useLoginRetry({
+  const { requireLogin } = useLoginRetry({
     onAbandon: () => setLoading(false),
   });
 
@@ -124,7 +124,6 @@ export function LogViewerShell<T>({
 
   return (
     <>
-      {loginDialog}
       <section>
         <h4 className="settings-group-title">{labels.title}</h4>
         <p className="text-muted mb-4">{labels.intro}</p>

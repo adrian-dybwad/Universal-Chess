@@ -148,18 +148,16 @@ describe('Settings tab fetches', () => {
     expect(urls).not.toContain('/api/accounts');
   });
 
-  it('loads engines and accounts for Players, and not the clock or the gadget', async () => {
-    // Why: the player cards need the engine list and the account list, and
-    // nothing on this tab reads the clock or the USB gadget. A missing
-    // engines request leaves the engine dropdown empty; a gadget request
-    // means Connectivity's probe ran on the wrong page.
+  it('loads engines for Players, and not the accounts, the clock or the gadget', async () => {
+    // Why: the player cards need the engine list, and nothing on this tab
+    // shows the accounts (the Lichess tab does), the clock or the USB gadget.
+    // A missing engines request leaves the engine dropdown empty; an accounts
+    // request asks a signed-out browser to log in for nothing on the page; a
+    // gadget request means Connectivity's probe ran on the wrong page.
     renderTab('/settings');
-    await waitFor(() => {
-      const urls = requestedUrls();
-      expect(urls).toContain('/api/engines/all');
-      expect(urls).toContain('/api/accounts');
-    });
+    await waitFor(() => expect(requestedUrls()).toContain('/api/engines/all'));
     const urls = requestedUrls();
+    expect(urls).not.toContain('/api/accounts');
     expect(urls).not.toContain('/api/system/time');
     expect(urls).not.toContain('/api/system/timezones');
     expect(urls).not.toContain('/api/system/usb-gadget');

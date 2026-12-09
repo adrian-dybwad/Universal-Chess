@@ -5,7 +5,7 @@ import { GameView } from '../components/GameView';
 import { PlayersLine } from '../components/PlayersLine';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
 import { SignInRequiredCard } from '../components/SignInRequiredCard';
-import { useAuthedAction } from '../components/useAuthedAction';
+import { useLoginRetry } from '../components/useLoginRetry';
 import { useGameStore } from '../stores/gameStore';
 import { isGameInProgress } from '../utils/gameProgress';
 import { apiFetch } from '../utils/api';
@@ -76,7 +76,7 @@ export function Analyze() {
 
   // Play Game: sets the board up to play from the viewed position as a recorded
   // game. A game in progress on the board is confirmed first (it would be ended).
-  const { dialog: playLoginDialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin, requireLoginToLoad } = useLoginRetry();
   const [confirmPlay, setConfirmPlay] = useState(false);
   const [playBusy, setPlayBusy] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function Analyze() {
   const liveGame = useGameStore((s) => s.gameState);
   const gameInProgress = isGameInProgress(liveGame);
 
-  const loadGame = useCallback(() => {
+  const loadGame = useCallback(function runLoadGame() {
     if (!gameId) return;
 
     setLoading(true);
@@ -112,10 +112,11 @@ export function Analyze() {
     setStartFen(null);
     setChess960(false);
 
-    // A stored game is read only with a login; a 401 resolves to null.
+    // A stored game is read only with a login; a 401 opens the login dialog,
+    // which loads the game again after it, and resolves to null.
     apiFetch(`/getpgn/${gameId}`)
       .then((res) => {
-        if (res.status === 401) return null;
+        if (requireLoginToLoad(res, runLoadGame)) return null;
         if (!res.ok) throw new Error(t('analyze.notFound'));
         return res.text();
       })
@@ -151,7 +152,7 @@ export function Analyze() {
       .catch(() => {
         /* leave positions null; the move list stays empty */
       });
-  }, [gameId, t]);
+  }, [gameId, requireLoginToLoad, t]);
 
   useEffect(() => {
     loadGame();
@@ -195,7 +196,7 @@ export function Analyze() {
         body: JSON.stringify(body),
       });
       if (response.status === 401) {
-        onUnauthorized(runPlayFromHere);
+        promptLogin(runPlayFromHere);
         return;
       }
       const data = await response.json().catch(() => ({}));
@@ -211,7 +212,7 @@ export function Analyze() {
     } finally {
       setPlayBusy(false);
     }
-  }, [viewedFen, viewedPly, positions, startFen, chess960, pgn, onUnauthorized, navigate, t]);
+  }, [viewedFen, viewedPly, positions, startFen, chess960, pgn, promptLogin, navigate, t]);
 
   const onPlayClick = useCallback(() => {
     if (!viewedFen) return;
@@ -234,7 +235,7 @@ export function Analyze() {
         method: 'POST',
       });
       if (response.status === 401) {
-        onUnauthorized(runResumeGame);
+        promptLogin(runResumeGame);
         return;
       }
       const data = await response.json().catch(() => ({}));
@@ -249,7 +250,7 @@ export function Analyze() {
     } finally {
       setResumeBusy(false);
     }
-  }, [gameId, onUnauthorized, navigate, t]);
+  }, [gameId, promptLogin, navigate, t]);
 
   const onResumeClick = useCallback(() => {
     if (gameInProgress) {
@@ -271,7 +272,7 @@ export function Analyze() {
         method: 'POST',
       });
       if (response.status === 401) {
-        onUnauthorized(runAnalyzeGame);
+        promptLogin(runAnalyzeGame);
         return;
       }
       const data = await response.json().catch(() => ({}));
@@ -284,7 +285,7 @@ export function Analyze() {
     } finally {
       setAnalyzeBusy(false);
     }
-  }, [gameId, onUnauthorized, t]);
+  }, [gameId, promptLogin, t]);
 
   // Fold each streamed result into the position it describes. Scoped to this
   // game: the live game keeps analysing during a review and shares this
@@ -332,8 +333,7 @@ export function Analyze() {
   if (signInRequired) {
     return (
       <div className="page container--lg">
-        <SignInRequiredCard message={t('analyze.signInRequired')} onSignIn={() => onUnauthorized(loadGame)} />
-        {playLoginDialog}
+        <SignInRequiredCard message={t('analyze.signInRequired')} onSignIn={() => promptLogin(loadGame)} />
       </div>
     );
   }
@@ -421,8 +421,6 @@ export function Analyze() {
 
   return (
     <>
-      {playLoginDialog}
-
       {confirmPlay && (
         <div className="dialog-overlay" onClick={() => setConfirmPlay(false)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>

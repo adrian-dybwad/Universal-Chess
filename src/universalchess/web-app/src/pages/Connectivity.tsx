@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { Button, Card, CardHeader, Input, Select, Toggle } from '../components/ui';
 import { CatalogField } from '../components/CatalogField';
 import { MenuIcon } from '../components/MenuIcon';
-import { useAuthedAction } from '../components/useAuthedAction';
+import { useLoginRetry } from '../components/useLoginRetry';
 import { UsbGadgetStatusCard } from '../components/UsbGadgetStatusCard';
 import { useRadioCapability } from '../hooks/useRadioCapability';
 import { useRetryOnReconnect } from '../hooks/useRetryOnReconnect';
@@ -261,7 +261,7 @@ function WifiCard() {
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [passwordFor, setPasswordFor] = useState<ScanNetwork | null>(null);
   const [password, setPassword] = useState('');
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin, requireLoginToLoad } = useLoginRetry();
   const liveWifi = useLiveStatus()?.wifi;
 
   const fetchStatus = useCallback(async () => {
@@ -275,13 +275,13 @@ function WifiCard() {
 
   // The saved list is behind auth and is rendered only when non-empty, so a
   // failure must be reported: silently dropping the section takes the Forget
-  // button for every saved network with it. A 401 stays quiet (the list is
-  // optional; don't force a login just to view the page), and leaves the section
-  // hidden without claiming the board has no saved networks.
-  const fetchSaved = useCallback(async () => {
+  // button for every saved network with it. A 401 opens the login dialog, which
+  // reads the list again after it; until then, and after a Cancel, the section
+  // stays hidden without claiming the board has no saved networks.
+  const fetchSaved = useCallback(async function runFetchSaved() {
     try {
       const r = await apiFetch('/api/connectivity/wifi/saved');
-      if (r.status === 401) {
+      if (requireLoginToLoad(r, runFetchSaved)) {
         setSavedState('ready');
         return;
       }
@@ -294,7 +294,7 @@ function WifiCard() {
     } catch {
       setSavedState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
   // Clearing the error on click is the only feedback that the retry started, so
   // the reset lives here rather than in the loader (which runs on mount, where
@@ -321,7 +321,7 @@ function WifiCard() {
     try {
       const r = await apiFetch('/api/connectivity/wifi/scan', { method: 'POST' });
       if (r.status === 401) {
-        onUnauthorized(runScan);
+        promptLogin(runScan);
         return;
       }
       const data = await r.json().catch(() => ({}));
@@ -331,7 +331,7 @@ function WifiCard() {
     } finally {
       setScanning(false);
     }
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   const connect = useCallback(
     async function runConnect(ssid: string, pw?: string) {
@@ -344,7 +344,7 @@ function WifiCard() {
           body: JSON.stringify({ ssid, password: pw }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runConnect(ssid, pw));
+          promptLogin(() => runConnect(ssid, pw));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -366,7 +366,7 @@ function WifiCard() {
         setPassword('');
       }
     },
-    [onUnauthorized, fetchStatus, fetchSaved, t]
+    [promptLogin, fetchStatus, fetchSaved, t]
   );
 
   const onSelectNetwork = (net: ScanNetwork) => {
@@ -392,7 +392,7 @@ function WifiCard() {
           body: JSON.stringify({ ssid }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runForget(ssid, active));
+          promptLogin(() => runForget(ssid, active));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -408,7 +408,7 @@ function WifiCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchSaved, t]
+    [promptLogin, fetchSaved, t]
   );
 
   const toggleEnabled = useCallback(
@@ -432,7 +432,7 @@ function WifiCard() {
           body: JSON.stringify({ enabled }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => toggleEnabled(enabled));
+          promptLogin(() => toggleEnabled(enabled));
           return;
         }
         setTimeout(fetchStatus, 1000);
@@ -440,13 +440,11 @@ function WifiCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchStatus, status?.connected, t]
+    [promptLogin, fetchStatus, status?.connected, t]
   );
 
   return (
     <>
-      {dialog}
-
       {passwordFor && (
         <div className="dialog-overlay" onClick={() => setPasswordFor(null)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
@@ -616,7 +614,7 @@ function BluetoothCard() {
   // Incoming pairing request from a phone/app (passkey to compare + accept/reject).
   const [incoming, setIncoming] = useState<{ passkey: string | null } | null>(null);
   const [stalePairing, setStalePairing] = useState<{ address: string; name: string } | null>(null);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
   const liveBluetooth = useLiveStatus()?.bluetooth;
 
   const fetchStatus = useCallback(async () => {
@@ -733,7 +731,7 @@ function BluetoothCard() {
     try {
       const r = await apiFetch('/api/connectivity/bluetooth/scan', { method: 'POST' });
       if (r.status === 401) {
-        onUnauthorized(runScan);
+        promptLogin(runScan);
         return;
       }
       const data = await r.json().catch(() => ({}));
@@ -743,7 +741,7 @@ function BluetoothCard() {
     } finally {
       setScanning(false);
     }
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   /** Drop the chess-app BLE/RFCOMM peer (or every Connected device if peer unknown). */
   const disconnectConnectedApp = useCallback(
@@ -781,7 +779,7 @@ function BluetoothCard() {
             body: JSON.stringify({ address }),
           });
           if (r.status === 401) {
-            onUnauthorized(runDisconnectConnectedApp);
+            promptLogin(runDisconnectConnectedApp);
             return;
           }
           const data = await r.json().catch(() => ({}));
@@ -809,7 +807,7 @@ function BluetoothCard() {
         setBusy(false);
       }
     },
-    [status, onUnauthorized, fetchStatus, t]
+    [status, promptLogin, fetchStatus, t]
   );
 
   /** POST a device action (connect/disconnect/forget/pair) and refresh status. */
@@ -824,7 +822,7 @@ function BluetoothCard() {
           body: JSON.stringify({ address }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runDeviceAction(path, address, successText, deviceName));
+          promptLogin(() => runDeviceAction(path, address, successText, deviceName));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -843,7 +841,7 @@ function BluetoothCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchStatus, t]
+    [promptLogin, fetchStatus, t]
   );
 
   const removeStalePairing = useCallback(
@@ -857,7 +855,7 @@ function BluetoothCard() {
           body: JSON.stringify({ address: device.address }),
         });
         if (forgetResponse.status === 401) {
-          onUnauthorized(() => runRemoveStalePairing(device, pairAgain));
+          promptLogin(() => runRemoveStalePairing(device, pairAgain));
           return;
         }
         const forgetData = await forgetResponse.json().catch(() => ({}));
@@ -878,7 +876,7 @@ function BluetoothCard() {
           body: JSON.stringify({ address: device.address }),
         });
         if (pairResponse.status === 401) {
-          onUnauthorized(() => runRemoveStalePairing(device, pairAgain));
+          promptLogin(() => runRemoveStalePairing(device, pairAgain));
           return;
         }
         const pairData = await pairResponse.json().catch(() => ({}));
@@ -896,7 +894,7 @@ function BluetoothCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchStatus, t]
+    [promptLogin, fetchStatus, t]
   );
 
   const toggleEnabled = useCallback(
@@ -909,7 +907,7 @@ function BluetoothCard() {
           body: JSON.stringify({ enabled }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => toggleEnabled(enabled));
+          promptLogin(() => toggleEnabled(enabled));
           return;
         }
         setTimeout(fetchStatus, 1000);
@@ -917,15 +915,13 @@ function BluetoothCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchStatus]
+    [promptLogin, fetchStatus]
   );
 
   const pairedAddresses = new Set((status?.paired ?? []).map((d) => d.address));
 
   return (
     <>
-      {dialog}
-
       {stalePairing && (
         <div className="dialog-overlay">
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
@@ -1173,7 +1169,7 @@ function ChromecastCard() {
   const [useLiveBoard, setUseLiveBoard] = useState(true);
   const [sourceState, setSourceState] = useState<LoadState>('loading');
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
 
   // Mirror the board's streaming state, read off the shared app SSE connection
   // (GameStateProvider owns the single EventSource and fans events out on the
@@ -1246,7 +1242,7 @@ function ChromecastCard() {
         });
         if (r.status === 401) {
           setUseLiveBoard(previous);
-          onUnauthorized(() => runUpdateSource(nextUseLiveBoard));
+          promptLogin(() => runUpdateSource(nextUseLiveBoard));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -1259,7 +1255,7 @@ function ChromecastCard() {
         setMessage({ kind: 'error', text: t('connectivity.chromecast.sourceError') });
       }
     },
-    [onUnauthorized, useLiveBoard, t]
+    [promptLogin, useLiveBoard, t]
   );
 
   const discover = useCallback(async function runDiscover() {
@@ -1268,7 +1264,7 @@ function ChromecastCard() {
     try {
       const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST' });
       if (r.status === 401) {
-        onUnauthorized(runDiscover);
+        promptLogin(runDiscover);
         return;
       }
       if (!r.ok) {
@@ -1283,7 +1279,7 @@ function ChromecastCard() {
     } finally {
       setDiscovering(false);
     }
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   // Start adds a device to the active set without stopping the others.
   const startCast = useCallback(
@@ -1297,7 +1293,7 @@ function ChromecastCard() {
           body: JSON.stringify({ device }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => startCast(device));
+          promptLogin(() => startCast(device));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -1306,7 +1302,7 @@ function ChromecastCard() {
         setBusy(false);
       }
     },
-    [onUnauthorized, t]
+    [promptLogin, t]
   );
 
   // Stop one device, or every device when called with no argument ("Stop all").
@@ -1320,21 +1316,20 @@ function ChromecastCard() {
           body: JSON.stringify(device ? { device } : {}),
         });
         if (r.status === 401) {
-          onUnauthorized(() => stopCast(device));
+          promptLogin(() => stopCast(device));
           return;
         }
       } finally {
         setBusy(false);
       }
     },
-    [onUnauthorized]
+    [promptLogin]
   );
 
   const activeNames = new Set(status.devices.map((d) => d.name));
 
   return (
     <>
-      {dialog}
       <Card className="mb-6">
         <CardHeader title={t('connectivity.chromecast.header')} />
 
@@ -1434,7 +1429,7 @@ function UsbGadgetCard({ catalog }: { catalog: MenuCatalog }) {
   const options = catalog.optionSets.usb_gadget_mode ?? [];
   const [mode, setMode] = useState('off');
   const [refreshKey, setRefreshKey] = useState(0);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
 
   useEffect(() => {
     void (async () => {
@@ -1465,7 +1460,7 @@ function UsbGadgetCard({ catalog }: { catalog: MenuCatalog }) {
             body: JSON.stringify({ mode: next }),
           });
           if (response.status === 401) {
-            onUnauthorized(() => {
+            promptLogin(() => {
               void submit();
             });
             return;
@@ -1477,14 +1472,13 @@ function UsbGadgetCard({ catalog }: { catalog: MenuCatalog }) {
       };
       await submit();
     },
-    [mode, onUnauthorized, t],
+    [mode, promptLogin, t],
   );
 
   if (!node) return <></>;
 
   return (
     <>
-      {dialog}
       <Card className="mb-6">
         <CardHeader title={node.label ?? t('settingsPage.usbGadget.title')} />
         <CatalogField
@@ -1558,17 +1552,16 @@ export function AccountsCard({
   const [submitting, setSubmitting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin, requireLoginToLoad } = useLoginRetry();
 
   // The account list is behind auth. On 401 at load, record `unauthorized`
   // rather than `ready` with an empty array (that used to render "No accounts
-  // yet" and hide real accounts). The card offers Sign in so the list can be
-  // fetched after login; the dialog opens only when that control is clicked,
-  // not on every anonymous page view. Mutations still use onUnauthorized too.
-  const fetchAccounts = useCallback(async () => {
+  // yet" and hide real accounts), and open the login dialog, which reads the
+  // list again after it. After a Cancel the card offers Sign in instead.
+  const fetchAccounts = useCallback(async function runFetchAccounts() {
     try {
       const r = await apiFetch('/api/accounts');
-      if (r.status === 401) {
+      if (requireLoginToLoad(r, runFetchAccounts)) {
         setAccounts([]);
         setListState('unauthorized');
         return;
@@ -1582,7 +1575,7 @@ export function AccountsCard({
     } catch {
       setListState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
   // Read the account-type definitions the Add Account form is built from. Shared
   // by the mount effect and the retry control so both take the same path.
@@ -1644,7 +1637,7 @@ export function AccountsCard({
         }),
       });
       if (r.status === 401) {
-        onUnauthorized(runAdd);
+        promptLogin(runAdd);
         return;
       }
       if (r.ok) {
@@ -1662,7 +1655,7 @@ export function AccountsCard({
     } finally {
       setSubmitting(false);
     }
-  }, [currentType, fieldValues, selectedHost, onUnauthorized, fetchAccounts, onAccountsChanged, t]);
+  }, [currentType, fieldValues, selectedHost, promptLogin, fetchAccounts, onAccountsChanged, t]);
 
   const remove = useCallback(
     async function runRemove(account: AccountRecord) {
@@ -1677,7 +1670,7 @@ export function AccountsCard({
           },
         );
         if (r.status === 401) {
-          onUnauthorized(() => runRemove(account));
+          promptLogin(() => runRemove(account));
           return;
         }
         if (r.ok) {
@@ -1692,7 +1685,7 @@ export function AccountsCard({
         setBusy(false);
       }
     },
-    [onUnauthorized, fetchAccounts, onAccountsChanged, t]
+    [promptLogin, fetchAccounts, onAccountsChanged, t]
   );
 
   const hosts = currentType?.hosts ?? [];
@@ -1724,7 +1717,7 @@ export function AccountsCard({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => onUnauthorized(() => fetchAccounts())}
+              onClick={() => promptLogin(() => fetchAccounts())}
             >
               {t('login.login')}
             </Button>
@@ -1829,7 +1822,6 @@ export function AccountsCard({
 
   return (
     <>
-      {dialog}
       {embedded ? body : <Card className="mb-6">{body}</Card>}
     </>
   );

@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Settings } from './Settings';
+import { LoginPrompt } from '../components/LoginPrompt';
 import { __resetLiveStatus } from '../stores/liveStatusStore';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
 
@@ -88,6 +89,7 @@ function renderCentaurTab() {
       <Routes>
         <Route path="/settings/:tab" element={<Settings />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>,
   );
 }

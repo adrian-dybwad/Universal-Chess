@@ -667,12 +667,11 @@ export function Settings() {
   const [originalSettings, setOriginalSettings] = useState<FormSettings>(defaultFormSettings);
   const [engines, setEngines] = useState<EngineDefinition[]>([]);
   const [installedEngines, setInstalledEngines] = useState<EngineDefinition[]>([]);
-  // Saved online accounts (GET /api/accounts), used to render the per-player
-  // account picker and default an online player's name to its account username.
-  // Behind auth. `accountsState` distinguishes a true empty store (`ready`) from
-  // an unauthenticated quiet degrade (`unauthorized`) and a hard read failure
-  // (`failed`) -- collapsing those into [] used to leave a Default-only picker
-  // that looked like "no accounts saved".
+  // Saved online accounts (GET /api/accounts), read on the Lichess tab only,
+  // whose lobby picker lists them. Behind auth. `accountsState` distinguishes a
+  // true empty store (`ready`) from a list the board refused without a login
+  // (`unauthorized`) and a hard read failure (`failed`) -- collapsing those into
+  // [] used to leave a Default-only picker that looked like "no accounts saved".
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [accountsState, setAccountsState] = useState<'loading' | 'ready' | 'failed' | 'unauthorized'>('loading');
   // Per-engine profile picker rows from /levels: {value,label} where value is
@@ -736,7 +735,7 @@ export function Settings() {
   // install/uninstall/repair, adding a custom engine, resetting profiles,
   // dismissing a failure notice, and clearing a stuck install. Each queues a
   // closure recapturing its own arguments, so they need no shared shape.
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin, requireLoginToLoad } = useLoginRetry();
   // Busy/error for the custom-engine add forms. URL installs hand off to the
   // shared install-status watcher; uploads complete in-request and refresh.
   const [customEngineBusy, setCustomEngineBusy] = useState(false);
@@ -805,15 +804,16 @@ export function Settings() {
     setCatalog(data as MenuCatalog);
   }, []);
 
-  // Auth-gated account list for the Players tab picker. Kept separate from
+  // Auth-gated account list for the Lichess tab picker. Kept separate from
   // fetchSettings so Sign in / Retry can refresh accounts without reloading the
-  // whole page. Outcomes mirror Connectivity's Accounts card: 401 is quiet
-  // (`unauthorized`, no empty claim), other errors are `failed`, success is
-  // `ready` even when the list is empty.
-  const fetchAccounts = useCallback(async () => {
+  // whole page. Outcomes mirror Connectivity's Accounts card: 401 opens the
+  // login dialog, which reads the list again after it, and is `unauthorized`
+  // (no empty claim) meanwhile; other errors are `failed`, success is `ready`
+  // even when the list is empty.
+  const fetchAccounts = useCallback(async function runFetchAccounts() {
     try {
       const r = await apiFetch('/api/accounts');
-      if (r.status === 401) {
+      if (requireLoginToLoad(r, runFetchAccounts)) {
         setAccounts([]);
         setAccountsState('unauthorized');
         return;
@@ -828,7 +828,7 @@ export function Settings() {
     } catch {
       setAccountsState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
   // Fetch the mutable settings document. Reused for the initial load and the
   // SSE refresh. Engine lists, sprite sheets, accounts, agents, and live device
@@ -1355,7 +1355,7 @@ export function Settings() {
   // tab that does not show the data must not make them.
   useEffect(() => {
     const wantsEngines = activeTab === 'players' || activeTab === 'game' || activeTab === 'engines';
-    const wantsAccounts = activeTab === 'players' || activeTab === 'lichess';
+    const wantsAccounts = activeTab === 'lichess';
     const wantsAgents = activeTab === 'game' || activeTab === 'agents';
     const wantsSprites = activeTab === 'display';
     if (wantsEngines) {
@@ -2193,8 +2193,6 @@ export function Settings() {
 
   return (
     <>
-      {loginDialog}
-
       <div className="page">
       <div className="subnav-layout settings-layout">
         <aside className="subnav-sidebar">
@@ -3465,7 +3463,7 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
   // can only claim "latest version" based on a check made now -- never a stale
   // historical one that predates a newer release.
   const [sessionChecked, setSessionChecked] = useState(false);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin, requireLoginToLoad } = useLoginRetry();
   // Set when an install is launched from this session so the status poll can
   // flip the notice to "complete" once the install finishes. The install runs
   // asynchronously and restarts the web service; the poll auto-reconnects.
@@ -3503,12 +3501,28 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
     // (mark the session checked, no network check); otherwise run a fresh check.
     // Gating the confirmation on sessionChecked is what prevents a stale or
     // missing last_check from claiming "latest version" until a check has
-    // actually completed. The check requires auth; on 401 it is skipped silently
-    // -- matching Connectivity/Accounts rather than forcing a login just to view
-    // the page -- and the confirmation stays hidden. Any other failure (the
-    // board cannot reach GitHub) must not be silent: claiming "latest version"
-    // after a failed fetch is how a USB-gadget Client board with no internet
-    // looked current. The recurring poll only refreshes status (never re-checks).
+    // actually completed. The check requires auth; a 401 opens the login dialog,
+    // which runs the check again after it, and the confirmation stays hidden
+    // until then. Any other failure (the board cannot reach GitHub) must not be
+    // silent: claiming "latest version" after a failed fetch is how a USB-gadget
+    // Client board with no internet looked current. The recurring poll only
+    // refreshes status (never re-checks).
+    const runOpenCheck = async (): Promise<void> => {
+      setChecking(true);
+      try {
+        const response = await apiFetch('/api/updates/check', { method: 'POST' });
+        if (response.ok) {
+          setSessionChecked(true);
+        } else if (!requireLoginToLoad(response, runOpenCheck)) {
+          setError(t('settingsPage.updates.checkFailed'));
+        }
+      } catch {
+        setError(t('settingsPage.updates.networkError'));
+      } finally {
+        await fetchStatus();
+        setChecking(false);
+      }
+    };
     void (async () => {
       const current = await fetchStatus();
       const lastCheckMs = current?.last_check ? Date.parse(current.last_check) : NaN;
@@ -3518,22 +3532,9 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
         setSessionChecked(true);
         return;
       }
-      setChecking(true);
-      try {
-        const response = await apiFetch('/api/updates/check', { method: 'POST' });
-        if (response.ok) {
-          setSessionChecked(true);
-        } else if (response.status !== 401) {
-          setError(t('settingsPage.updates.checkFailed'));
-        }
-      } catch {
-        setError(t('settingsPage.updates.networkError'));
-      } finally {
-        await fetchStatus();
-        setChecking(false);
-      }
+      await runOpenCheck();
     })();
-  }, [fetchStatus, t]);
+  }, [fetchStatus, requireLoginToLoad, t]);
 
   // Detect completion of an install started from this session. The install
   // succeeded once it is no longer running (is_installing false) and the
@@ -3686,8 +3687,6 @@ function UpdateManager({ catalog }: { catalog: MenuCatalog }) {
 
   return (
     <>
-      {loginDialog}
-
       <div className="update-manager">
         {/* Current Version */}
         <div className="update-version-info mb-4">
@@ -3810,7 +3809,7 @@ function PasswordChange() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   const handleSubmit = async () => {
     setError(null);
@@ -3856,7 +3855,6 @@ function PasswordChange() {
 
   return (
     <>
-      {loginDialog}
       <Card className="mb-6">
         <CardHeader title={t('settingsPage.password.title')} />
         {!isHttps ? (
@@ -4120,7 +4118,7 @@ function DebugCard() {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   useEffect(() => {
     fetch(buildApiUrl('/api/system/debug-serial'))
@@ -4216,7 +4214,6 @@ function DebugCard() {
 
   return (
     <>
-      {loginDialog}
       <section className="mt-6">
         <h4 className="settings-group-title">{t('settingsPage.debug.title')}</h4>
         <p className="text-muted mb-4">
@@ -4657,7 +4654,7 @@ function DisplayTuningCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   useEffect(() => {
     fetch(buildApiUrl('/api/system/display-tuning'))
@@ -4768,7 +4765,6 @@ function DisplayTuningCard() {
 
   return (
     <>
-      {loginDialog}
       <Card className="mb-6">
         <CardHeader title={t(copy.titleKey)} />
         <p className="text-muted mb-4">{t(copy.descriptionKey)}</p>
@@ -4867,7 +4863,7 @@ function useAuthedSystemAction() {
   // Outcome of a card action, tagged with the scope that produced it so it
   // renders inline beside that control rather than in a detached page-top banner.
   const [actionOutcome, setActionOutcome] = useState<{ scope: string; ok: boolean; text: string } | null>(null);
-  const { requireLogin, promptLogin, loginDialog } = useLoginRetry();
+  const { requireLogin, promptLogin } = useLoginRetry();
   const connectionStatus = useGameStore((state) => state.connectionStatus);
   const previousConnectionStatusRef = useRef(connectionStatus);
 
@@ -4930,7 +4926,7 @@ function useAuthedSystemAction() {
     [actionOutcome, t]
   );
 
-  return { busy, setActionOutcome, runAction, requireLogin, promptLogin, renderOutcome, loginDialog };
+  return { busy, setActionOutcome, runAction, requireLogin, promptLogin, renderOutcome };
 }
 
 
@@ -4941,12 +4937,10 @@ function useAuthedSystemAction() {
 // keeping the disruptive controls out of the way of routine settings.
 function ResetActions() {
   const { t } = useTranslation();
-  const { busy, runAction, renderOutcome, loginDialog } = useAuthedSystemAction();
+  const { busy, runAction, renderOutcome } = useAuthedSystemAction();
 
   return (
     <>
-      {loginDialog}
-
       <Card className="mb-6">
         <CardHeader title={t('settingsPage.systemActions.resetTitle')} />
         <p className="text-muted mb-4">
@@ -4980,12 +4974,10 @@ function ResetActions() {
 // self-contained.
 function PowerActions() {
   const { t } = useTranslation();
-  const { busy, runAction, renderOutcome, loginDialog } = useAuthedSystemAction();
+  const { busy, runAction, renderOutcome } = useAuthedSystemAction();
 
   return (
     <>
-      {loginDialog}
-
       <Card className="mb-6">
         <CardHeader title={t('settingsPage.systemActions.powerTitle')} />
         <p className="text-muted mb-4">
@@ -5035,7 +5027,7 @@ function PowerActions() {
 // installed; the body switches between the installed controls and the importer.
 function CentaurSettings() {
   const { t } = useTranslation();
-  const { busy, runAction, requireLogin, promptLogin, setActionOutcome, renderOutcome, loginDialog } = useAuthedSystemAction();
+  const { busy, runAction, requireLogin, promptLogin, setActionOutcome, renderOutcome } = useAuthedSystemAction();
   const [centaurAvailable, setCentaurAvailable] = useState(false);
   const [needsEpaperRecapture, setNeedsEpaperRecapture] = useState(false);
   const [centaurRunning, setCentaurRunning] = useState(false);
@@ -5427,8 +5419,6 @@ function CentaurSettings() {
     <section>
       <h2 className="page-title">{t('settingsPage.centaur.title')}</h2>
       <p className="text-muted mb-6">{t('settingsPage.centaur.description')}</p>
-
-      {loginDialog}
 
       <Card className="mb-6">
         {centaurAvailable ? (

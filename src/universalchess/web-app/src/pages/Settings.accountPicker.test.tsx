@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup, within, fireEvent, act } from '@testi
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Settings } from './Settings';
+import { LoginPrompt } from '../components/LoginPrompt';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
 import { useGameStore } from '../stores/gameStore';
 
@@ -20,15 +21,21 @@ import { useGameStore } from '../stores/gameStore';
  *
  * Auth on the list: GET /api/accounts requires credentials. A 401 must not look
  * like an empty store (only "Default account") -- that hid real accounts and gave
- * no way to sign in. A true empty authenticated list says so; unauthorized shows
- * a Sign-in control that opens LoginDialog and refetches.
+ * no way to sign in. A true empty authenticated list says so; unauthorized opens
+ * the login dialog and refetches after it, and keeps a Sign-in control for after
+ * a Cancel.
  */
 
-// Stands in for the real login form: one button that reports success, which is
-// what the queued accounts refetch hangs off after Sign in.
+// Stands in for the real login form: success, which the queued accounts
+// refetch hangs off, and cancel.
 vi.mock('../components/LoginDialog', () => ({
-  LoginDialog: ({ isOpen, onSuccess }: { isOpen: boolean; onSuccess: () => void }) =>
-    isOpen ? <button data-testid="login-submit" onClick={onSuccess}>login</button> : null,
+  LoginDialog: ({ isOpen, onSuccess, onClose }: { isOpen: boolean; onSuccess: () => void; onClose: () => void }) =>
+    isOpen ? (
+      <div data-testid="login-dialog">
+        <button data-testid="login-submit" onClick={onSuccess}>submit</button>
+        <button data-testid="login-cancel" onClick={onClose}>cancel</button>
+      </div>
+    ) : null,
 }));
 
 const menuSchema: unknown = menuSchemaFixture;
@@ -129,6 +136,7 @@ function renderSettings(tab = 'lichess') {
       <Routes>
         <Route path="/settings/:tab" element={<Settings />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>
   );
 }
@@ -241,6 +249,21 @@ describe('Lichess lobby account picker', () => {
     expect(screen.queryByLabelText('Account')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Play as /)).not.toBeInTheDocument();
   });
+
+  it('does not read the account list on the Players tab, so a signed-out browser is not asked to log in there', async () => {
+    // The list is shown on the Lichess tab only; the Players tab kept reading it
+    // from when each slot had its own picker. A refused read now opens the login
+    // dialog, so that leftover read would ask for a login for nothing on the
+    // page. How a regression manifests: GET /api/accounts is made, and the
+    // dialog opens on the Players tab.
+    const { fetchMock } = mockFetch({ type: 'lichess' }, { type: 'human' }, accountsPayload, { accountsStatus: 401 });
+    renderSettings('players');
+    await screen.findByText(/configure player names/i);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/settings')).toBe(true));
+
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/accounts')).toHaveLength(0);
+    expect(screen.queryByTestId('login-dialog')).not.toBeInTheDocument();
+  });
 });
 
 describe('Lichess lobby account picker auth and load failures', () => {
@@ -253,27 +276,28 @@ describe('Lichess lobby account picker auth and load failures', () => {
   it('does not pretend the account list is empty when GET /api/accounts is unauthorized', async () => {
     // Same false-empty class as Connectivity Accounts: a 401 used to leave the
     // picker with only "Default account", which reads as "no saved accounts" for
-    // a board that holds some. Unauthorized must offer Sign in instead, and must
-    // not list Default as if the store were empty. The regression manifests as
-    // Default-only options with no Sign-in control while accounts exist server-side.
+    // a board that holds some. Unauthorized, and the login dialog cancelled, it
+    // must offer Sign in instead, and must not list Default as if the store were
+    // empty. The regression manifests as Default-only options with no Sign-in
+    // control while accounts exist server-side.
     mockFetch({ type: 'lichess' }, { type: 'human' }, accountsPayload, { accountsStatus: 401 });
     renderSettings();
+    fireEvent.click(await screen.findByTestId('login-cancel'));
 
     await waitFor(() => expect(screen.getByRole('button', { name: /login/i })).toBeInTheDocument());
     expect(screen.queryByRole('option', { name: /default account/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'lichess.org:MagnusC' })).not.toBeInTheDocument();
   });
 
-  it('loads the account picker after Sign in succeeds', async () => {
-    // Sign in must open LoginDialog and, on success, refetch accounts so the
-    // type-scoped picker appears with the saved identities. A regression shows
-    // as the Sign-in row sticking around after login, or a Default-only select
-    // with no MagnusC option.
+  it('opens the login dialog for a refused account list, and loads the picker after the login', async () => {
+    // The refused list must open the login dialog without the user finding a
+    // button, and on success refetch accounts so the picker appears with the
+    // saved identities. A regression shows as no dialog (the find fails), the
+    // Sign-in row sticking around after login, or a Default-only select with no
+    // MagnusC option.
     mockFetch({ type: 'lichess' }, { type: 'human' }, accountsPayload, { accountsStatus: 401 });
     renderSettings();
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /login/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /login/i }));
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     const picker = await findAccountPicker();

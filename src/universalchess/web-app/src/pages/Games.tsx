@@ -47,7 +47,7 @@ interface MonthGroup {
 export function Games() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { requireLogin, promptLogin, loginDialog } = useLoginRetry();
+  const { requireLogin, promptLogin, requireLoginToLoad } = useLoginRetry();
   const [games, setGames] = useState<GameRecord[]>([]);
   // The month the user last picked; null until they pick one. Whether it is the
   // month shown is decided by activeGroup below.
@@ -61,11 +61,12 @@ export function Games() {
 
   // Read the list. Showing the spinner is the caller's decision: on mount the
   // state already starts loading, so raising it here would only be a second
-  // render of the same screen.
-  const loadGames = useCallback(async () => {
+  // render of the same screen. A refused read opens the login dialog and reads
+  // again after it; the page shows its sign-in line meanwhile.
+  const loadGames = useCallback(async function runLoadGames() {
     try {
       const response = await apiFetch('/api/games');
-      if (response.status === 401) {
+      if (requireLoginToLoad(response, runLoadGames)) {
         setGames([]);
         setListState('unauthorized');
         return;
@@ -78,7 +79,7 @@ export function Games() {
       setGames([]);
       setListState('failed');
     }
-  }, []);
+  }, [requireLoginToLoad]);
 
   // Read the list again after the user changed it, or logged in, where the list
   // on screen is stale and the spinner says so.
@@ -87,11 +88,8 @@ export function Games() {
     await loadGames();
   }, [loadGames]);
 
-  // Load once, on mount. The rule reports any effect that calls a function able
-  // to setState, without following it past the first await; every write in the
-  // loader happens after the response, so there is no cascading render to avoid.
+  // Load once, on mount.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadGames();
   }, [loadGames]);
 
@@ -358,7 +356,6 @@ export function Games() {
             onSignIn={() => promptLogin(refreshGames)}
           />
         </div>
-        {loginDialog}
       </>
     );
   }
@@ -424,8 +421,6 @@ export function Games() {
           </div>
         )}
       </div>
-
-      {loginDialog}
     </>
   );
 }

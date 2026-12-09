@@ -4,17 +4,19 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Analyze } from './Analyze';
+import { LoginPrompt } from '../components/LoginPrompt';
 
 /**
  * A stored game is behind a login. The browser signs the reads in with the
- * board's session cookie; when the board refuses, Analyze asks for a login and
- * loads the game once it succeeds.
+ * board's session cookie; when the board refuses, Analyze opens the login
+ * dialog itself and loads the game once it succeeds.
  *
  * How a regression manifests
  * --------------------------
  * A 401 shown as "Game not found" tells the user a game they just opened from
- * the list does not exist. A login that does not reload leaves the prompt up
- * after the user authenticated.
+ * the list does not exist. A page that waits for its Login button to be found
+ * leaves a sign-in line with no dialog. A login that does not reload leaves the
+ * prompt up after the user authenticated.
  */
 
 const apiFetchMock = vi.fn();
@@ -65,6 +67,7 @@ function renderAnalyze() {
       <Routes>
         <Route path="/analyze/:gameId" element={<Analyze />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>,
   );
 }
@@ -75,17 +78,17 @@ function readsOf(url: string): unknown[] {
 }
 
 describe('Analyze behind a login', () => {
-  it('asks for a login when the board refuses the game, and loads it after the login', async () => {
+  it('opens the login dialog when the board refuses the game, and loads it after the login', async () => {
+    // The game is what the page is for, so its refusal asks for the login
+    // unprompted. Without that, login-submit never appears and the find fails.
     refused = true;
     renderAnalyze();
 
     expect(await screen.findByText(SIGN_IN_PROMPT)).toBeInTheDocument();
     expect(screen.queryByText('Game not found')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('login-submit')).not.toBeInTheDocument();
 
     refused = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
     fireEvent.click(await screen.findByTestId('login-submit'));
 
     expect(await screen.findByTestId('gameview')).toBeInTheDocument();

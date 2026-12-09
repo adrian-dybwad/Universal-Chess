@@ -164,7 +164,7 @@ export function Positions() {
 
   // Both writes here are auth-gated and queue themselves for replay after a
   // login: the setup captures its entry, the save captures the typed payload.
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   // Add-position form (shown only for the Custom category).
   const [addName, setAddName] = useState('');
@@ -395,8 +395,6 @@ export function Positions() {
 
   return (
     <>
-      {loginDialog}
-
       {confirmOpen && pending && (
         <div className="dialog-overlay" onClick={() => setConfirmOpen(false)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>

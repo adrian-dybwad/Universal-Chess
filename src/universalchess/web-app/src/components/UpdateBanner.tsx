@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from './ui';
-import { useAuthedAction } from './useAuthedAction';
+import { useLoginRetry } from './useLoginRetry';
 import { apiFetch } from '../utils/api';
 import { mergeLiveStatus, useLiveStatus } from '../stores/liveStatusStore';
 import './UpdateBanner.css';
@@ -33,7 +33,7 @@ export function UpdateBanner() {
   const status = (useLiveStatus()?.updates as UpdateStatusLite | null) ?? null;
   const [installing, setInstalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
 
   const install = useCallback(async function runInstall() {
     setInstalling(true);
@@ -41,7 +41,7 @@ export function UpdateBanner() {
     try {
       const res = await apiFetch('/api/updates/install', { method: 'POST' });
       if (res.status === 401) {
-        onUnauthorized(runInstall);
+        promptLogin(runInstall);
         return;
       }
       if (!res.ok) {
@@ -57,7 +57,7 @@ export function UpdateBanner() {
     } finally {
       setInstalling(false);
     }
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   const autoOn = Boolean(status?.auto_update);
   const showInstall = autoOn && Boolean(status?.has_pending_update) && !status?.is_installing;
@@ -65,7 +65,6 @@ export function UpdateBanner() {
 
   return (
     <>
-      {dialog}
       {showInstalling && (
         <div className="update-banner update-banner--busy" role="status" aria-live="polite">
           <span className="update-banner__text">

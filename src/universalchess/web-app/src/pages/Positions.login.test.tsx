@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Positions } from './Positions';
+import { LoginPrompt } from '../components/LoginPrompt';
 
 /**
  * Login-and-replay for the two writes on the Positions page.
@@ -82,6 +83,7 @@ function renderPositions() {
       <Routes>
         <Route path="/positions/:category" element={<Positions />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>
   );
 }

@@ -4,6 +4,7 @@ import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-libra
 import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { ConnectivityPanel } from './Connectivity';
+import { LoginPrompt } from '../components/LoginPrompt';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
 import type { MenuCatalog } from '../types/menuCatalog';
 import { useGameStore } from '../stores/gameStore';
@@ -37,6 +38,17 @@ function jsonResponse(body: unknown, status = 200): JsonResponseLike {
     text: async () => JSON.stringify(body),
   };
 }
+
+// Stands in for the login form, exposing success and cancel.
+vi.mock('../components/LoginDialog', () => ({
+  LoginDialog: ({ isOpen, onSuccess, onClose }: { isOpen: boolean; onSuccess: () => void; onClose: () => void }) =>
+    isOpen ? (
+      <>
+        <button data-testid="login-submit" onClick={onSuccess}>submit</button>
+        <button data-testid="login-cancel" onClick={onClose}>cancel</button>
+      </>
+    ) : null,
+}));
 
 // jsdom has no EventSource; the panel's cards ride the shared SSE bus but the
 // app may still construct one. Provide a no-op satisfying the contract.
@@ -124,6 +136,7 @@ function renderPanel() {
   return render(
     <MemoryRouter initialEntries={['/settings/connectivity']}>
       <ConnectivityPanel catalog={menuSchemaFixture as unknown as MenuCatalog} />
+      <LoginPrompt />
     </MemoryRouter>
   );
 }
@@ -179,15 +192,29 @@ describe('WiFi saved networks load failure', () => {
     expect(callsTo(WIFI_SAVED)).toBe(2);
   });
 
-  it('stays quiet when the saved-networks list is unauthorized', async () => {
-    // 401 is a deliberate quiet degrade: viewing the page must not force a login.
-    // It is an outcome, not a failure, so it must not be swept into the new error
-    // path. The regression manifests as an error banner plus Retry on every
-    // unauthenticated page load.
-    replies[WIFI_SAVED] = [{ status: UNAUTHORIZED }];
+  it('opens the login dialog for an unauthorized saved-networks list, and lists the networks after it', async () => {
+    // The saved list carries the Forget button for each network, so its refusal
+    // asks for the login instead of dropping the section unexplained. The
+    // regression manifests as no dialog (the find fails), or the network
+    // missing after the login because the list was not read again.
+    replies[WIFI_SAVED] = [{ status: UNAUTHORIZED }, { body: { networks: [SAVED_NETWORK] } }];
     renderPanel();
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    fireEvent.click(await screen.findByTestId('login-submit'));
+
+    expect(await screen.findByText(SAVED_NETWORK.ssid)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /forget/i })).toBeInTheDocument();
+    expect(callsTo(WIFI_SAVED)).toBe(2);
+  });
+
+  it('reports no error when the saved-networks login is cancelled', async () => {
+    // 401 is an outcome, not a failure, so it must not be swept into the error
+    // path. The regression manifests as an error banner plus Retry after the
+    // user chose to stay signed out.
+    replies[WIFI_SAVED] = [{ status: UNAUTHORIZED }];
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('login-cancel'));
+
     expect(screen.queryByText(/could not load saved networks/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/saved networks/i)).not.toBeInTheDocument();

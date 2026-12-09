@@ -19,7 +19,7 @@ import {
 } from '../utils/legacyCaProbe';
 import { runTrustCheck, type TrustCheckResult } from '../utils/trustCheck';
 import { waitForServed, type ServedCertificate, type SwitchTarget } from '../utils/tlsSwitch';
-import { useAuthedAction } from './useAuthedAction';
+import { useLoginRetry } from './useLoginRetry';
 import './LegacyCaBanner.css';
 
 type LegacyState = {
@@ -75,7 +75,7 @@ export function LegacyCaBanner() {
   const [state, setState] = useState<LegacyState | null>(null);
   const [banner, setBanner] = useState<CertificateBanner>('none');
   const [phase, setPhase] = useState<SwitchPhase>('idle');
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
 
   useEffect(() => {
     let cancelled = false;
@@ -129,7 +129,7 @@ export function LegacyCaBanner() {
         method: 'POST',
       });
       if (resp.status === 401) {
-        onUnauthorized(() => switchTo(target, true));
+        promptLogin(() => switchTo(target, true));
         return;
       }
       if (!resp.ok) {
@@ -148,7 +148,7 @@ export function LegacyCaBanner() {
     }
   }
 
-  if (state === null || banner === 'none') return dialog;
+  if (state === null || banner === 'none') return null;
 
   // The install page is served over plain HTTP, the only page a browser
   // that does not trust the board's certificate can open.
@@ -240,7 +240,6 @@ export function LegacyCaBanner() {
 
   return (
     <>
-      {dialog}
       <div
         className={`legacy-ca-banner legacy-ca-banner--${banner}`}
         role={banner === 'remove-old' ? 'alert' : 'status'}

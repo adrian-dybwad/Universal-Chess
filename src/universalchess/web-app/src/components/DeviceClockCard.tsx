@@ -72,7 +72,7 @@ export function DeviceClockCard() {
   const [unavailable, setUnavailable] = useState(false);
   const [setClockError, setSetClockError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   const refresh = useCallback(async () => {
     try {
@@ -187,7 +187,6 @@ export function DeviceClockCard() {
           </div>
         </>
       )}
-      {loginDialog}
     </Card>
   );
 }

@@ -109,7 +109,7 @@ export function useBoardMove({ fen, turn, gameOver, enabled, authoritativeVersio
   // authoritative update will arrive to clear the optimistic frame, and it would
   // otherwise sit on a square it never reached.
   const revertOptimisticFrame = useCallback(() => setOptimisticFen(null), []);
-  const { requireLogin, loginDialog } = useLoginRetry({ onAbandon: revertOptimisticFrame });
+  const { requireLogin } = useLoginRetry({ onAbandon: revertOptimisticFrame });
 
   // A fresh authoritative snapshot supersedes any optimistic frame. For a legal
   // move the incoming FEN matches the frame (no visible change). For a rejected
@@ -205,8 +205,6 @@ export function useBoardMove({ fen, turn, gameOver, enabled, authoritativeVersio
 
   const overlays = (
     <>
-      {loginDialog}
-
       {promotion && (
         <div className="dialog-overlay" onClick={() => setPromotion(null)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>

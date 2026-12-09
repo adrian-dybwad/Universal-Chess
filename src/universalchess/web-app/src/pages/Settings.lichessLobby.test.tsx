@@ -4,6 +4,7 @@ import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 import { Settings } from './Settings';
+import { LoginPrompt } from '../components/LoginPrompt';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
 
 /**
@@ -18,9 +19,20 @@ import menuSchemaFixture from '../test/fixtures/menuSchema';
  */
 
 vi.mock('../components/LoginDialog', () => ({
-  LoginDialog: ({ isOpen, onSuccess }: { isOpen: boolean; onSuccess: () => void }) =>
-    isOpen ? <button data-testid="login-submit" onClick={onSuccess}>login</button> : null,
+  LoginDialog: ({ isOpen, onSuccess, onClose }: { isOpen: boolean; onSuccess: () => void; onClose: () => void }) =>
+    isOpen ? (
+      <div data-testid="login-dialog">
+        <button data-testid="login-submit" onClick={onSuccess}>login</button>
+        <button data-testid="login-cancel" onClick={onClose}>cancel</button>
+      </div>
+    ) : null,
 }));
+
+// The reads the Lichess tab makes that the board answers only with a login.
+const SIGNED_IN_READS = ['/api/accounts', '/api/lichess/ongoing', '/api/lichess/challenges'];
+
+// False models a browser the board has not signed in: every read above is 401.
+let signedIn = true;
 
 // Decorative preview board; not the subject, and react-chessboard is heavy.
 vi.mock('../components/ChessBoard', () => ({ ChessBoard: () => <div data-testid="board" /> }));
@@ -89,6 +101,7 @@ function mockLobbyFetch(options?: {
   ];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit): Promise<JsonResponseLike> => {
     const method = ((init?.method as string) ?? 'GET').toUpperCase();
+    if (!signedIn && SIGNED_IN_READS.includes(url)) return jsonResponse({}, 401);
     if (url === '/api/menu-schema') return jsonResponse(menuSchema);
     if (url === '/api/settings' && method === 'GET') return jsonResponse(settingsPayload);
     if (url === '/api/settings' && method === 'POST') return jsonResponse({ success: true });
@@ -124,6 +137,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  signedIn = true;
 });
 
 function renderLobby() {
@@ -132,9 +146,57 @@ function renderLobby() {
       <Routes>
         <Route path="/settings/:tab" element={<Settings />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>,
   );
 }
+
+/** The requests made to `url` so far. */
+function requestsTo(fetchMock: ReturnType<typeof vi.fn>, url: string): unknown[] {
+  return fetchMock.mock.calls.filter(([requested]) => requested === url);
+}
+
+describe('Settings Lichess lobby signed out', () => {
+  it('opens one login dialog for the refused reads, and fills the account and both lists after it', async () => {
+    // A browser the board has not signed in opened the tab and saw the account
+    // named "Unknown" beside a Login button, which looked like the board had
+    // lost its Lichess accounts. The tab asks for the login unprompted, once
+    // for all three reads. How a regression manifests: no dialog (the find
+    // fails), more than one, or a section still on its Login button after the
+    // login because its read was not repeated.
+    signedIn = false;
+    const { fetchMock } = mockLobbyFetch();
+    renderLobby();
+
+    await waitFor(() => {
+      for (const url of SIGNED_IN_READS) expect(requestsTo(fetchMock, url)).toHaveLength(1);
+    });
+    expect(await screen.findAllByTestId('login-dialog')).toHaveLength(1);
+
+    signedIn = true;
+    fireEvent.click(screen.getByTestId('login-submit'));
+
+    expect(await screen.findByText('Bob (1500) W')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'IN: Ann (1400)' })).toBeInTheDocument();
+    expect(document.querySelector('.lichess-lobby-username')?.textContent).toBe('Alice');
+    expect(screen.queryByRole('button', { name: 'Login' })).not.toBeInTheDocument();
+    for (const url of SIGNED_IN_READS) expect(requestsTo(fetchMock, url)).toHaveLength(2);
+  });
+
+  it('says a login is needed, not that the account is Unknown, after the dialog is cancelled', async () => {
+    // "Unknown" as the account name reads as an account the board has lost,
+    // when the board only declined to list them. How a regression manifests:
+    // "Unknown" is on the card, or the sign-in line or its Login button is gone.
+    signedIn = false;
+    mockLobbyFetch();
+    renderLobby();
+    fireEvent.click(await screen.findByTestId('login-cancel'));
+
+    expect(await screen.findByText('Sign in to see saved accounts.')).toBeInTheDocument();
+    expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Login' }).length).toBeGreaterThan(0);
+  });
+});
 
 describe('Settings Lichess lobby card', () => {
   beforeEach(() => {

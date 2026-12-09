@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuIcon } from './MenuIcon';
-import { useAuthedAction } from './useAuthedAction';
+import { useLoginRetry } from './useLoginRetry';
 import { apiFetch } from '../utils/api';
 import { useSseEvent, type SseEventPayload } from '../utils/sseBus';
 import { CAST_STATE_KEYS, type CastDevice, type CastStateName } from '../utils/chromecast';
@@ -31,7 +31,7 @@ export function CastButton() {
   const [discovering, setDiscovering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   // Live streaming state from the board, read off the shared app SSE connection
@@ -62,7 +62,7 @@ export function CastButton() {
     try {
       const r = await apiFetch('/api/connectivity/chromecast/discover', { method: 'POST' });
       if (r.status === 401) {
-        onUnauthorized(runDiscover);
+        promptLogin(runDiscover);
         return;
       }
       if (!r.ok) {
@@ -77,7 +77,7 @@ export function CastButton() {
     } finally {
       setDiscovering(false);
     }
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   // Start adds a device to the active set without stopping the others.
   const startCast = useCallback(
@@ -91,7 +91,7 @@ export function CastButton() {
           body: JSON.stringify({ device }),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runStartCast(device));
+          promptLogin(() => runStartCast(device));
           return;
         }
         const data = await r.json().catch(() => ({}));
@@ -102,7 +102,7 @@ export function CastButton() {
         setBusy(false);
       }
     },
-    [onUnauthorized, t]
+    [promptLogin, t]
   );
 
   // Stop one device, or every device when called with no argument ("Stop all").
@@ -117,7 +117,7 @@ export function CastButton() {
           body: JSON.stringify(device ? { device } : {}),
         });
         if (r.status === 401) {
-          onUnauthorized(() => runStopCast(device));
+          promptLogin(() => runStopCast(device));
           return;
         }
       } catch {
@@ -126,7 +126,7 @@ export function CastButton() {
         setBusy(false);
       }
     },
-    [onUnauthorized, t]
+    [promptLogin, t]
   );
 
   // Pressing the button toggles the popover; opening it runs a discover, which
@@ -152,7 +152,6 @@ export function CastButton() {
 
   return (
     <div className="cast-wrapper" ref={wrapperRef}>
-      {dialog}
       <button
         type="button"
         className={`navbar-control-icon cast-trigger ${isStreaming ? 'is-active' : ''}`}

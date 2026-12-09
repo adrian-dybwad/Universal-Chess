@@ -58,7 +58,7 @@ const EMPTY_STATUS: OsUpgradeStatus = {
  */
 export function OsUpgradePanel() {
   const { t } = useTranslation();
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
   const [status, setStatus] = useState<OsUpgradeStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -170,7 +170,6 @@ export function OsUpgradePanel() {
 
   return (
     <div className="os-upgrade">
-      {loginDialog}
       <h3 className="os-upgrade-title">{t('settingsPage.updates.osTitle')}</h3>
       <p className="text-muted os-upgrade-intro">{t('settingsPage.updates.osIntro')}</p>
       {lastCheckLabel && (

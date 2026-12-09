@@ -124,7 +124,7 @@ export function EngineProfileEditor({
   // Each write queues the send step it had already computed (resolved profile
   // name, sparse payload, rename target), so a login replay is identical and
   // skips the confirmations the user has already answered.
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
 
   // Opened from a mid-page engines list. Document scroll only -- scrollIntoView
   // on the editor aligns it under the sticky navbar and leaves Settings chrome
@@ -570,8 +570,6 @@ export function EngineProfileEditor({
 
   return (
     <div className="profile-editor">
-      {loginDialog}
-
       <div className="profile-editor-toolbar">
         <Button variant="secondary" size="sm" onClick={onBack}>
           {backLabel ?? t('engineProfile.back')}

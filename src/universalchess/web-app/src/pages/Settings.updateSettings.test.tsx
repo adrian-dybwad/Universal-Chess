@@ -6,6 +6,18 @@ import '@testing-library/jest-dom/vitest';
 import { Settings } from './Settings';
 import { useSettingsStore } from '../stores/settingsStore';
 import menuSchemaFixture from '../test/fixtures/menuSchema';
+import { LoginPrompt } from '../components/LoginPrompt';
+
+// Stands in for the login form, exposing success and cancel.
+vi.mock('../components/LoginDialog', () => ({
+  LoginDialog: ({ isOpen, onSuccess, onClose }: { isOpen: boolean; onSuccess: () => void; onClose: () => void }) =>
+    isOpen ? (
+      <>
+        <button data-testid="login-submit" onClick={onSuccess}>submit</button>
+        <button data-testid="login-cancel" onClick={onClose}>cancel</button>
+      </>
+    ) : null,
+}));
 
 /**
  * Guards that the System tab's update Channel + Auto Download controls are
@@ -167,6 +179,7 @@ function renderSystemTab() {
       <Routes>
         <Route path="/settings/:tab" element={<Settings />} />
       </Routes>
+      <LoginPrompt />
     </MemoryRouter>
   );
 }
@@ -281,18 +294,35 @@ describe('UpdateManager up-to-date confirmation', () => {
     ).toBeInTheDocument();
   });
 
-  it('hides the up-to-date message when the on-open check cannot run (unauthenticated)', async () => {
+  it('hides the up-to-date message when the on-open check is refused and the login cancelled', async () => {
     // Why: without a completed check the page cannot honestly claim "latest
-    // version". A 401 on the on-open check (unauthenticated device) must leave
-    // the confirmation hidden. A regression that claims up-to-date without a
-    // successful check surfaces the message here.
+    // version". A 401 on the on-open check (unauthenticated device), with the
+    // login dialog cancelled, must leave the confirmation hidden. A regression
+    // that claims up-to-date without a successful check surfaces the message.
     checkHttpStatus = 401;
     renderSystemTab();
+    fireEvent.click(await screen.findByTestId('login-cancel'));
     // The check button returns to its idle label once the on-open check settles.
     await screen.findByRole('button', { name: 'Check for Updates' });
     expect(
       screen.queryByText("You're running the latest version.")
     ).not.toBeInTheDocument();
+  });
+
+  it('opens the login dialog for a refused on-open check, and checks again after the login', async () => {
+    // Why: the confirmation is what the check is for, and it needs a login. The
+    // refusal must ask for it unprompted and run the check after it. A
+    // regression shows as no dialog (the find fails), or checkCount staying 1
+    // and the confirmation never appearing after the login.
+    checkHttpStatus = 401;
+    renderSystemTab();
+
+    const loginSubmit = await screen.findByTestId('login-submit');
+    checkHttpStatus = 200;
+    fireEvent.click(loginSubmit);
+
+    expect(await screen.findByText("You're running the latest version.")).toBeInTheDocument();
+    expect(checkCount).toBe(2);
   });
 
   it('does not claim latest version when the on-open check cannot reach the release server', async () => {

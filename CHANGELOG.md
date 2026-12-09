@@ -325,6 +325,23 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   back on when the Wi-Fi link reconnects. The root Wi-Fi helper gains a
   `power-save on|off` verb for this, covered by its existing grant.
 
+- **A signed-out browser was not asked to log in when a page needed it**:
+  content the board shows only after a login loaded quietly without one. The
+  Games and Analyze pages showed a Sign in button, the Lichess lobby listed no
+  games or challenges and named the account "Unknown", Connectivity showed no
+  saved Wi-Fi networks or Lichess accounts, and the update check on the System
+  tab stayed silent. Each component also drew its own login dialog, so two
+  refused requests on one page could open two dialogs. The app now has one
+  login dialog. A page whose content is refused opens it, every request
+  refused while it is open waits on it, and one login runs them all again.
+  - Cancel drops every waiting request. The page then keeps its Sign in
+    button and stops opening the dialog for content it loads, until another
+    page is opened; a button that needs a login still opens it.
+  - The Lichess lobby's account section says "Sign in to see saved accounts."
+    in place of "Unknown".
+  - The Players tab no longer reads the Lichess account list, which it does
+    not show, so it does not ask for a login.
+
 - **Delete selected on Games failed with HTTP 400**: `GET /api/games` sent
   each game's `id` as a JSON string (`"42"`), the Games page posted those
   values back unchanged, and `POST /api/games/delete` accepts only positive

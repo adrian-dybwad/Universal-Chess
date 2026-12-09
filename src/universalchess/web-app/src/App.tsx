@@ -10,6 +10,7 @@ import { useLiveStatus } from './stores/liveStatusStore';
 import { runningWebBuild } from './utils/webBuild';
 import { Navbar } from './components/Navbar';
 import { DocumentTitle } from './components/DocumentTitle';
+import { LoginPrompt } from './components/LoginPrompt';
 import { GameStateProvider } from './components/GameStateProvider';
 import { LiveBoard } from './pages/LiveBoard';
 import { Games } from './pages/Games';
@@ -102,6 +103,7 @@ function AppShell() {
   return (
     <>
       <DocumentTitle />
+      <LoginPrompt />
       <div className="app">
         <div className="app-chrome">
           <LegacyCaBanner />

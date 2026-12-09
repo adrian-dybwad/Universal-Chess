@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, CardHeader } from './ui';
-import { useAuthedAction } from './useAuthedAction';
+import { useLoginRetry } from './useLoginRetry';
 import { useSettingsStore } from '../stores/settingsStore';
 import { apiFetch, buildApiUrl } from '../utils/api';
 
@@ -107,7 +107,7 @@ export function UsbGadgetStatusCard({ embedded = false, refreshKey = 0 }: UsbGad
   const [status, setStatus] = useState<UsbGadgetStatus | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [rebooting, setRebooting] = useState(false);
-  const { dialog, onUnauthorized } = useAuthedAction();
+  const { promptLogin } = useLoginRetry();
 
   useEffect(() => {
     // Defined inside the effect (and guarded by ``active``) so no read that is
@@ -151,7 +151,7 @@ export function UsbGadgetStatusCard({ embedded = false, refreshKey = 0 }: UsbGad
           method: 'POST',
         });
         if (response.status === 401) {
-          onUnauthorized(() => {
+          promptLogin(() => {
             void submit();
           });
           return;
@@ -163,7 +163,7 @@ export function UsbGadgetStatusCard({ embedded = false, refreshKey = 0 }: UsbGad
       }
     };
     await submit();
-  }, [onUnauthorized, t]);
+  }, [promptLogin, t]);
 
   const modeLabel = (mode: string): string => {
     const key =
@@ -190,7 +190,6 @@ export function UsbGadgetStatusCard({ embedded = false, refreshKey = 0 }: UsbGad
 
   const body = (
     <>
-      {dialog}
       <p className={`text-muted mb-4${embedded ? ' mt-4' : ''}`}>
         {t('settingsPage.usbGadget.description')}
       </p>

@@ -83,7 +83,7 @@ interface BoardControlPanelProps {
 export function BoardControlPanel({ isOpen, onClose }: BoardControlPanelProps) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const { requireLogin, loginDialog } = useLoginRetry();
+  const { requireLogin } = useLoginRetry();
   const [confirm, setConfirm] = useState<PendingPress | null>(null);
   const [activeKey, setActiveKey] = useState<RemoteKey | null>(null);
   const [longArmed, setLongArmed] = useState(false);
@@ -208,8 +208,6 @@ export function BoardControlPanel({ isOpen, onClose }: BoardControlPanelProps) {
 
   return (
     <>
-      {loginDialog}
-
       {confirm && (
         <div className="dialog-overlay" onClick={() => setConfirm(null)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
