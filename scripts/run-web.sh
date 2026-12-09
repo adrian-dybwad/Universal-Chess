@@ -44,7 +44,9 @@ export PYTHONPATH="${REPO_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 cd "${REPO_ROOT}/src/universalchess/web"
 export FLASK_APP=app.py
-python -m flask run --host=0.0.0.0 --port=5000
+# Loopback, as the service listens: nginx and the Vite dev proxy reach it there,
+# and on another address the app is served over plain HTTP around nginx.
+python -m flask run --host=127.0.0.1 --port=5000
 
 # Deactivate when done
 deactivate

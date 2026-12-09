@@ -25,6 +25,8 @@ live crash was only visible via ``head``. That cost most of the time spent
 finding the fault above.
 """
 
+import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -38,6 +40,7 @@ UNIT_DIR = DEB_ROOT / "etc" / "systemd" / "system"
 TMPFILES_CONF = DEB_ROOT / "usr" / "lib" / "tmpfiles.d" / "universal-chess.conf"
 LOGROTATE_CONF = DEB_ROOT / "etc" / "logrotate.d" / "universal-chess"
 POSTINST = DEB_ROOT / "DEBIAN" / "postinst"
+NGINX_SITE = DEB_ROOT / "etc" / "nginx" / "sites-available" / "universal-chess-web"
 
 BOARD_UNIT = "universal-chess.service"
 WEB_UNIT = "universal-chess-web.service"
@@ -325,6 +328,47 @@ def test_log_rotation_truncates_in_place():
         "rotation must truncate in place; systemd holds the log descriptor open, "
         "so a rename leaves the service writing to the rotated file"
     )
+
+
+def _flask_run_address(unit_name: str) -> tuple:
+    """The (host, port) ``flask run`` in a unit's ExecStart listens on.
+
+    Mirrors the Flask CLI's precedence: a ``--host``/``--port`` argument, then
+    ``FLASK_RUN_HOST``/``FLASK_RUN_PORT`` from the unit's environment, then
+    Flask's own defaults of 127.0.0.1 and 5000.
+    """
+    directives = _service_directives(unit_name)
+    exec_start = directives.get("ExecStart", [])
+    assert len(exec_start) == 1, f"{unit_name} declares {len(exec_start)} ExecStart values"
+    argv = shlex.split(exec_start[0])
+    assert argv[1:4] == ["-m", "flask", "run"], f"{unit_name} does not run flask: {argv}"
+    environment = dict(
+        assignment.split("=", 1)
+        for value in directives.get("Environment", [])
+        for assignment in shlex.split(value)
+    )
+    options = dict(arg[2:].split("=", 1) for arg in argv[4:] if arg.startswith("--") and "=" in arg)
+    host = options.get("host", environment.get("FLASK_RUN_HOST", "127.0.0.1"))
+    port = options.get("port", environment.get("FLASK_RUN_PORT", "5000"))
+    return host, int(port)
+
+
+def test_the_web_service_listens_only_where_nginx_proxies_to():
+    """Flask must listen on the loopback address and port nginx forwards to.
+
+    Why this test exists: the unit ran ``flask run --host=0.0.0.0``, so anyone on
+    the network reached the app at ``http://<board>:5000`` around nginx. There
+    the whole app, its login dialog included, is served over plain HTTP, and the
+    password-change check trusts an ``X-Forwarded-Proto`` header that no nginx
+    has set. How a regression manifests: the host is 0.0.0.0 or another address,
+    or nginx proxies to a host or port the app does not listen on, which takes
+    the web interface down.
+    """
+    host, port = _flask_run_address(WEB_UNIT)
+    assert host == "127.0.0.1"
+
+    proxied = set(re.findall(r"proxy_pass\s+http://([^;/]+)", NGINX_SITE.read_text()))
+    assert proxied == {f"{host}:{port}"}
 
 
 def test_postinst_removes_stale_lgpio_notify_pipes_from_the_install_tree():

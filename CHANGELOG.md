@@ -5797,6 +5797,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   could trigger model calls. The statement endpoint now only returns what the
   board already produced, the tip endpoint is removed, and the model list
   requires authentication.
+- **The web app is no longer reachable around nginx**: Flask listened on
+  `0.0.0.0:5000`, so anyone on the network reached it at `http://<board>:5000`.
+  There the whole app was served over plain HTTP, including the login dialog,
+  so the board's Linux password crossed the network unencrypted. The password
+  change refuses plain HTTP by reading the scheme nginx forwards, and there a
+  client could send that header itself. Flask now listens only on 127.0.0.1,
+  where nginx forwards to it, and so does `scripts/run-web.sh`.
 - **Engine option probing is cached**: an unauthenticated request could start an
   engine process per call. Results are cached per engine binary and shared
   between concurrent callers, and the cache is cleared when an engine is

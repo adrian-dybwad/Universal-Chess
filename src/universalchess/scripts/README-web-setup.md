@@ -1,7 +1,7 @@
 # Universal Chess Web Service Setup
 
 ## Overview
-The web service runs Flask on port 5000 (non-privileged) and uses nginx to proxy requests from port 80.
+The web service runs Flask on 127.0.0.1:5000 (non-privileged, loopback only) and uses nginx to serve the network: HTTPS on port 443, and on port 80 only the certificate install page, which redirects everything else to HTTPS. Flask is not reachable from the network, so nothing is served over plain HTTP around nginx.
 
 ## Files Modified/Created
 
@@ -11,7 +11,7 @@ The web service runs Flask on port 5000 (non-privileged) and uses nginx to proxy
 
 ### 2. Nginx Configuration
 - **File**: `packaging/deb-root/etc/nginx/sites-available/universal-chess-web`
-- **Purpose**: Proxies requests from port 80 to Flask running on port 5000
+- **Purpose**: Proxies requests from ports 443 and 80 to Flask on 127.0.0.1:5000
 
 ### 3. Setup Script
 - **File**: `src/universalchess/scripts/enable-web-proxy.sh`
@@ -45,7 +45,7 @@ The web service runs Flask on port 5000 (non-privileged) and uses nginx to proxy
 ## Benefits
 
 - **No special privileges needed**: Flask runs on port 5000 as pi user
-- **Standard port access**: Users can access via port 80 (standard HTTP)
+- **Standard port access**: Users reach the board on the standard HTTPS port
 - **Better performance**: nginx handles static files and provides better performance
 - **Easy debugging**: Separate logs for nginx and Flask
 - **WebSocket support**: nginx configuration includes WebSocket proxy support
