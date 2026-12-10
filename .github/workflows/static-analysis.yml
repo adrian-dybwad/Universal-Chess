@@ -96,7 +96,8 @@ jobs:
         run: npm ci
 
       # The whole ruleset, XSS rules included (no-unsanitized for DOM text
-      # reinterpreted as HTML, react/no-danger for dangerouslySetInnerHTML).
+      # reinterpreted as HTML, a no-restricted-syntax entry for
+      # dangerouslySetInnerHTML; src/test/eslintXssSinks.test.ts checks both).
       # These were gated alone while the rest ran to a backlog; the backlog is
       # gone, so the gate is the same `npm run lint` the pre-commit hook runs.
       - name: Run frontend lint

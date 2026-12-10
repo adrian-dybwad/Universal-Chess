@@ -2,7 +2,6 @@ import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
-import react from 'eslint-plugin-react'
 import nounsanitized from 'eslint-plugin-no-unsanitized'
 import i18next from 'eslint-plugin-i18next'
 import i18nextDefaults from 'eslint-plugin-i18next/lib/options/defaults.js'
@@ -32,18 +31,19 @@ export default defineConfig([
       // insertAdjacentHTML, document.write, Range.createContextualFragment).
       nounsanitized.configs.recommended,
     ],
-    plugins: {
-      react,
-    },
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
     },
     rules: {
-      // React-specific XSS vector (CodeQL js/xss): dangerouslySetInnerHTML.
-      'react/no-danger': 'error',
       'no-restricted-syntax': [
         'error',
+        {
+          // React-specific XSS vector (CodeQL js/xss), on any element: a
+          // component can forward the prop to a DOM node.
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'dangerouslySetInnerHTML renders a string as HTML; render React elements instead.',
+        },
         {
           // react-i18next 17 resolves <0> against the whole object, so the
           // element is dropped and only its text renders.

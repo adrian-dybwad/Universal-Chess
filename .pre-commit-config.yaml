@@ -48,7 +48,7 @@ repos:
         types: [python]
 
       # Frontend gate: the whole ruleset, which includes the XSS rules
-      # (no-unsanitized + react/no-danger) that were once gated on their own
+      # (no-unsanitized + dangerouslySetInnerHTML) that were once gated on their own
       # while the rest ran to a backlog of 44 findings. The backlog is cleared,
       # so there is nothing left to exempt, and `--max-warnings 0` also fails on
       # an eslint-disable that has outlived the finding it was written for.
