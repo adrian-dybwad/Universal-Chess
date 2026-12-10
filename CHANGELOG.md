@@ -2120,6 +2120,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   test workers now start with `--no-experimental-webstorage`, which leaves
   jsdom's storage in place.
 
+- **The web app's libraries move to their newest compatible releases**: the
+  lockfile takes every update its version ranges allow. The bundle the board
+  serves moves React and React DOM from 19.2.7 to 19.3.1, TanStack Query to
+  5.108.7, `react-chessboard` to 5.12.4, Chart.js to 4.6.3, `i18next` to
+  26.7.2, `react-i18next` to 17.1.13, Zustand to 5.1.0, and the Inter and
+  JetBrains Mono fonts to 5.3.1. The build and test tools take patch and
+  minor releases, including Vite 7.3.8, ESLint 9.39.5 and `typescript-eslint`
+  8.75.0. `package.json` is unchanged, since every release is inside its
+  ranges.
+
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
   remainder of a day or more read as ``30:00:00`` and the seconds field
