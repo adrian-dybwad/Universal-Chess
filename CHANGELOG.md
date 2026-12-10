@@ -35,6 +35,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   npm override to keep in step with later upgrades. The separate 3.x copies
   used by other tools are outside the advisory range and unchanged.
 
+- **The web app shipped `react-router` 8.3.0, inside six advisories'
+  range (8.0.0 - 8.5.0)**: one of them applies to how the app routes, a
+  polynomial-time ReDoS in `matchPath` and `matchRoutes` trailing-slash
+  handling (`GHSA-x8j4-g9rr-8j87`), through which a crafted URL can stall
+  the tab that opens it. The other five concern server rendering, framework
+  data loading, `redirect()` and Origin validation, which a `BrowserRouter`
+  app does not use. `package.json` now requires `^8.5.4` and the lock
+  resolves 8.5.4. The same lockfile refresh moves the build tools'
+  `cross-spawn` to 7.1.2 (three Windows-only command-injection advisories)
+  and `minimatch` 11 to 11.0.12 (a low-severity cache-key bypass); neither
+  is in the bundle the board serves.
+
 - **CodeQL flagged the legacy-CA probe CORS header as HTTP response
   splitting**: `Access-Control-Allow-Origin` was set from the request
   `Origin` after an allowlist check. The probe now returns the matching
