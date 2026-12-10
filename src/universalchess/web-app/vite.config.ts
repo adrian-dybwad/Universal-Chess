@@ -159,6 +159,11 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       sourcemap: true,
+      // The browsers Vite 7 built for. Vite 8's default starts at Safari 16.4,
+      // and its CSS minifier then writes width media queries in range syntax
+      // ((width>=1024px)), which older Safari treats as never matching, so
+      // phones on iOS 16.0-16.3 would lose the responsive layout.
+      target: ['chrome107', 'edge107', 'firefox104', 'safari16'],
     },
     test: {
       // Initialize i18next once per test worker so rendered components resolve

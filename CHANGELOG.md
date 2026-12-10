@@ -2144,6 +2144,17 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   8.75.0. `package.json` is unchanged, since every release is inside its
   ranges.
 
+- **The web app is bundled by Vite 8**: the bundle the board serves is now
+  built by Rolldown and minified by Oxc and Lightning CSS, in place of Rollup
+  and esbuild, with `@vitejs/plugin-react` 6. The build still targets the
+  browsers Vite 7 did (Chrome and Edge 107, Firefox 104, Safari 16), now
+  stated in `vite.config.ts`: Vite 8's own default starts at Safari 16.4, and
+  for that target Lightning CSS writes width media queries in range syntax,
+  `(width>=1024px)`, which Safari before 16.4 treats as never matching, so
+  phones on iOS 16.0 to 16.3 would have lost the narrow-screen layout. The
+  shipped files, the service worker's precache list and the manifest are
+  otherwise the same, and the CSS keeps every rule.
+
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
   remainder of a day or more read as ``30:00:00`` and the seconds field
