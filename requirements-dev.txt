@@ -26,7 +26,7 @@ bandit==1.9.4
 # Taint-aware static analysis. Provides the path-injection ("Uncontrolled data
 # used in a path expression") detection plus broad security rule packs. Rules
 # live in .semgrep/ and the registry packs referenced by scripts/analyze.sh.
-semgrep==1.183.0
+semgrep==1.189.0
 
 # Type checker for the package code, run report-only by scripts/analyze.sh.
 # Configured in pyproject.toml [tool.mypy]. Pinned exactly for the same reason
