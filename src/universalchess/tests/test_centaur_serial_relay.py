@@ -23,6 +23,7 @@ from universalchess.services.centaur_serial.decoder import (
     KeyEvent,
     checksum,
 )
+from universalchess.services.centaur_serial.native_exit import NativeExitSequencer
 from universalchess.services.centaur_serial.relay import (
     TAP_DEVICE,
     SerialTap,
@@ -946,6 +947,99 @@ def test_threaded_tap_forwards_board_to_app_and_restores_on_stop():
     assert all(
         not t.is_alive() for t in threading.enumerate() if t.name.startswith("centaur-serial")
     )
+
+
+def _key_frame(code_bytes: bytes) -> bytes:
+    """A key-poll reply carrying ``code_bytes`` after the key signature."""
+    return build_frame(0xB1, bytes((0x00, 0x14, 0x0A, 0x05)) + code_bytes)
+
+
+BACK_UP_FRAME = _key_frame(bytes((0x00, 0x01)))
+EMPTY_KEY_POLL = build_frame(0xB1, b"")
+# The reporter's captured PLAY frames, at this file's 00 00 address.
+PLAY_DOWN_FRAME = _key_frame(bytes.fromhex("04 00 00 00 00 2a"))
+PLAY_UP_FRAME = _key_frame(bytes.fromhex("00 04 00 00 1e 7d 27"))
+SLEEP_COMMAND = build_frame(0xB2, b"\x0a")
+LED_OFF_COMMAND = build_frame(0xB0, b"\x00")
+
+
+class _MarkerAndStops:
+    """``running.info`` presence and fallback stops, set and counted by the test."""
+
+    def __init__(self) -> None:
+        self.marker_exists = True
+        self.stops = 0
+
+    def stop(self) -> None:
+        self.stops += 1
+
+
+def _native_exit_tap(state: _MarkerAndStops, **sequencer_kwargs):
+    sequencer = NativeExitSequencer(
+        running_marker_exists=lambda: state.marker_exists,
+        stop_centaur_fn=state.stop,
+        play_hold_seconds=0.0,
+        **sequencer_kwargs,
+    )
+    tap = PtyTap()
+    threaded = ThreadedSerialTap(tap, native_exit=sequencer, hold_seconds=0.0)
+    return sequencer, tap, threaded
+
+
+def test_threaded_tap_returns_through_the_native_shutdown():
+    """A held and released BACK reaches Centaur as a PLAY long press, and the sleep is dropped.
+
+    Why this test exists: the sequencer is only useful if the tap wires it in
+    four places -- the hold detector, the decoded physical events, the board ->
+    Centaur bytes, and the Centaur -> board bytes. The decoded events must come
+    from the physical stream, not the rewritten one, or the synthetic PLAY
+    would read as a physical press and abandon the return it belongs to.
+
+    How a regression manifests: Centaur receives the empty polls instead of the
+    PLAY frames (no injection, or a self-veto after the key-down), the sleep
+    reaches the board, the LED command after it is lost, or the old stop runs.
+    """
+    state = _MarkerAndStops()
+    _, tap, threaded = _native_exit_tap(state)
+    board_chunks = [BACK_DOWN_FRAME, BACK_UP_FRAME, EMPTY_KEY_POLL, EMPTY_KEY_POLL]
+    expected_at_centaur = BACK_DOWN_FRAME + BACK_UP_FRAME + PLAY_DOWN_FRAME + PLAY_UP_FRAME
+
+    threaded.start()
+    try:
+        for chunk in board_chunks:
+            tap.serial.queue(chunk)
+        at_centaur = _read_all(tap.slave_fd, min_len=len(expected_at_centaur))
+        state.marker_exists = False
+        os.write(tap.slave_fd, SLEEP_COMMAND + LED_OFF_COMMAND)
+        assert _wait_until(lambda: bytes(tap.serial.written).endswith(LED_OFF_COMMAND))
+    finally:
+        threaded.stop(timeout=2.0)
+
+    assert at_centaur == expected_at_centaur
+    assert bytes(tap.serial.written) == LED_OFF_COMMAND
+    assert state.stops == 0
+
+
+def test_threaded_tap_ticks_the_sequencer_so_the_fallback_stop_runs():
+    """With no board traffic at all, the save deadline still triggers the stop.
+
+    Why this test exists: the deadlines are checked by the relay's read loop,
+    which spins on idle reads. If only a non-empty read ticked the sequencer, a
+    silent board would leave the return waiting forever.
+
+    How a regression manifests: the stop count stays at zero.
+    """
+    state = _MarkerAndStops()
+    sequencer, _, threaded = _native_exit_tap(state, save_start_timeout_seconds=0.0)
+
+    threaded.start()
+    try:
+        sequencer.request()
+        assert _wait_until(lambda: state.stops == 1)
+    finally:
+        threaded.stop(timeout=2.0)
+
+    assert state.stops == 1
 
 
 def _read_all(fd: int, *, min_len: int, timeout: float = 1.0) -> bytes:

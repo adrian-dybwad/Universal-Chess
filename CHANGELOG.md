@@ -66,11 +66,30 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   second, and restarted `universal-chess.service` from the separate web
   process. That restart could kill the main process while SerialTap was still
   restoring `/dev/ttyS0`, leaving the node as a stale PTY link. The endpoint
-  now only stops Centaur, through the same pinned `uc-centaur-launch stop` the
-  on-board held-BACK chord uses; the blocked board process finishes UART
-  restore and restarts itself. The stop goes through the helper because direct
+  no longer restarts anything: it only ends Centaur (in translate mode through
+  the board process, as described in the next entry), and the blocked board
+  process finishes UART restore and restarts itself. When it has to stop
+  Centaur itself it uses the pinned `uc-centaur-launch stop`, because direct
   mode runs Centaur as root, where a plain `pkill` from the web service user
   is refused and Centaur would keep running while the page reported success.
+
+- **Returning from Original Centaur lost its settings, saved games and
+  clocks**: the DGT software writes them, and deletes
+  `settings/running.info`, only when Play/Pause is held to power the board
+  off. Both returns -- holding BACK on the board and Return to Universal
+  Chess on the web -- ended Centaur with SIGTERM instead, so a change made in
+  Centaur was gone at its next launch. Guillaume captured the long press on a
+  physical board ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
+  In translate mode the serial tap now replays it: one idle key reply on its
+  way to Centaur becomes the PLAY key-down and, 3.02 s later, another becomes
+  the key-up, each addressed like the reply it replaces. Once
+  `running.info` is gone the tap drops the one sleep command that follows,
+  so the board stays powered for Universal Chess. The web return reaches the
+  same sequence through the board process. A real Play/Pause press abandons
+  the return. SIGTERM is now only a fallback, through the pinned
+  `uc-centaur-launch stop`: when `running.info` is absent at the request,
+  when it is still present 15 s later, or when Centaur is still running 30 s
+  after its save. Direct mode has no tap, so it still stops Centaur.
 
 - **The Original Centaur card's running check needed `pgrep`**:
   `/api/system/centaur-status` ran `pgrep -x centaur`, and `pgrep` comes

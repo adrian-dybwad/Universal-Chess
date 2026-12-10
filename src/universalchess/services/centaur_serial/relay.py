@@ -12,7 +12,10 @@ lift/place and key events, and a held exit button can return control to UC.
 Design constraints (see the plan's risk section):
   - The forward path is a dumb, verbatim byte pump; the decoder is a passive
     observer on a copy. Framing is never allowed to gate the live board bytes, so
-    a decode bug can never corrupt or stall the board link.
+    a decode bug can never corrupt or stall the board link. The one exception is
+    the native-exit return (``native_exit.py``), whose filters replace idle key
+    replies and drop one sleep command during a return; a filter that fails is
+    switched off and the bytes are forwarded as read.
   - Translate mode may hold board->app bytes until the display gateway has
     rendered one frame (or a timeout). That hold is optional, time-bounded, and
     independent of decoding: Centaur's T5D driver crashes if a battery event
@@ -44,6 +47,7 @@ from universalchess.services.centaur_serial.decoder import (
     KeyEvent,
     PieceEvent,
 )
+from universalchess.services.centaur_serial.native_exit import NativeExitSequencer
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +84,30 @@ class SerialLike(Protocol):
 
 EventCallback = Callable[["PieceEvent | KeyEvent"], None]
 LedCallback = Callable[["LedCommand"], None]
+ByteFilter = Callable[[bytes], bytes]
+
+
+class _ForwardFilter:
+    """Apply an optional byte filter to the forward path, never letting it break the link.
+
+    A filter that raises is logged once with its traceback and switched off;
+    that chunk and every later one are forwarded as read. Its state after a
+    defect is unknown, and the board link matters more than the rewrite.
+    """
+
+    def __init__(self, filter_fn: ByteFilter | None) -> None:
+        self._filter_fn = filter_fn
+
+    def __call__(self, data: bytes) -> bytes:
+        if self._filter_fn is None:
+            return data
+        try:
+            return self._filter_fn(data)
+        except Exception:
+            # Boundary: the chunk must still reach its destination unchanged.
+            log.exception("[SerialTap] Forward filter failed; forwarding unfiltered")
+            self._filter_fn = None
+            return data
 
 
 def pump_commands(
@@ -91,6 +119,7 @@ def pump_commands(
     led_decoder: LedCommandDecoder | None = None,
     on_led: LedCallback | None = None,
     release_event: threading.Event | None = None,
+    filter_fn: ByteFilter | None = None,
 ) -> None:
     """Forward the app -> board direction verbatim until stopped.
 
@@ -110,7 +139,11 @@ def pump_commands(
     ``release_event`` is the translate-mode first-frame gate shared with
     :func:`pump_events`. This pump sets it as soon as Centaur transmits, so a
     reply to Centaur's own request is never held (see the note at the write).
+
+    ``filter_fn`` rewrites each chunk before it is written (the native-exit
+    sleep drop). The LED decoder still sees the chunk as Centaur sent it.
     """
+    forward = _ForwardFilter(filter_fn)
     while not should_stop():
         try:
             data = read_fn()
@@ -121,7 +154,7 @@ def pump_commands(
             break
         if data:
             try:
-                write_fn(data)
+                write_fn(forward(data))
             except OSError:
                 break
             # Centaur has asked the board something, so a reply is now owed and
@@ -191,6 +224,8 @@ def pump_events(
     sleep_fn: Callable[[float], None] = time.sleep,
     release_event: threading.Event | None = None,
     release_timeout_seconds: float = SERIAL_HOLD_TIMEOUT_SECONDS,
+    filter_fn: ByteFilter | None = None,
+    tick_fn: Callable[[], None] | None = None,
 ) -> None:
     """Forward the board -> app direction verbatim, decoding events on the side.
 
@@ -211,7 +246,14 @@ def pump_events(
     it: on an emulated host its startup handshake is the first board traffic, so
     the reply was held for the full timeout, the handshake failed, and Centaur
     powered off without ever painting -- the paint the hold was waiting for.
+
+    ``filter_fn`` rewrites each chunk before it is written (the native-exit
+    PLAY injection). Events are decoded from the chunk as the board sent it,
+    so an injected key is never reported as a physical one. ``tick_fn`` runs on
+    every iteration, idle or not, so a deadline passes even when the board is
+    silent.
     """
+    forward = _ForwardFilter(filter_fn)
     released = release_event is None
     while not should_stop():
         try:
@@ -223,7 +265,7 @@ def pump_events(
                 _wait_for_release(release_event, release_timeout_seconds, should_stop, clock_fn)
                 released = True
             try:
-                write_fn(data)
+                write_fn(forward(data))
             except OSError:
                 break
             now = clock_fn()
@@ -237,6 +279,8 @@ def pump_events(
         if detector is not None and detector.expired(clock_fn()):
             if on_exit is not None:
                 _safe_call(on_exit)
+        if tick_fn is not None:
+            _safe_call(tick_fn)
 
 
 def _log_led_command(command: LedCommand) -> None:
@@ -268,6 +312,17 @@ def _safe_call(fn: Callable, *args) -> None:
     except Exception:
         # Boundary: an application callback must not end the relay thread.
         log.exception("[SerialTap] Relay callback %s failed", getattr(fn, "__name__", fn))
+
+
+def _each_safely(*callbacks: EventCallback | None) -> EventCallback:
+    """One event callback that runs each given one, so a failure skips no other."""
+    present = [callback for callback in callbacks if callback is not None]
+
+    def _dispatch(event: "PieceEvent | KeyEvent") -> None:
+        for callback in present:
+            _safe_call(callback, event)
+
+    return _dispatch
 
 
 def _default_run_cmd(cmd: list[str]) -> None:
@@ -505,7 +560,12 @@ class ThreadedSerialTap:
         on_event: Optional per-event callback (e.g. web piece-in-hand feedback).
         stop_centaur_fn: Called when the exit button is held; returns control to
             UC by terminating Centaur (which unblocks the launcher and triggers
-            teardown). None disables the exit gesture.
+            teardown). None disables the exit gesture unless ``native_exit`` is
+            given.
+        native_exit: Returns through Centaur's own save-and-shutdown instead.
+            The held exit button goes to it rather than to ``stop_centaur_fn``;
+            it sees every physical event, filters both directions, and is
+            ticked on every relay loop.
         exit_button / hold_seconds: Configure the exit gesture (default: hold BACK
             for 1s).
         release_event / release_timeout_seconds: Optional first-frame hold for
@@ -520,6 +580,7 @@ class ThreadedSerialTap:
         on_event: EventCallback | None = None,
         on_led: LedCallback | None = None,
         stop_centaur_fn: Callable[[], None] | None = None,
+        native_exit: NativeExitSequencer | None = None,
         exit_button: str = "BACK",
         hold_seconds: float = 1.0,
         clock_fn: Callable[[], float] = time.monotonic,
@@ -530,6 +591,7 @@ class ThreadedSerialTap:
         self._on_event = on_event
         self._on_led = on_led
         self._stop_centaur_fn = stop_centaur_fn
+        self._native_exit = native_exit
         self._exit_button = exit_button
         self._hold_seconds = hold_seconds
         self._clock_fn = clock_fn
@@ -561,11 +623,18 @@ class ThreadedSerialTap:
             raise RuntimeError("SerialTap.setup did not open the port")
 
         decoder = EventDecoder()
+        native_exit = self._native_exit
+        on_exit = (
+            native_exit.back_hold_detected if native_exit is not None else self._stop_centaur_fn
+        )
         detector = (
             HoldToExitDetector(button=self._exit_button, hold_seconds=self._hold_seconds)
-            if self._stop_centaur_fn is not None
+            if on_exit is not None
             else None
         )
+        on_event = self._on_event
+        if native_exit is not None:
+            on_event = _each_safely(native_exit.observe, self._on_event)
 
         def read_master() -> bytes:
             return os.read(master_fd, _READ_CHUNK)
@@ -594,6 +663,7 @@ class ThreadedSerialTap:
                 "led_decoder": led_decoder,
                 "on_led": on_led,
                 "release_event": self._release_event,
+                "filter_fn": native_exit.filter_centaur_to_board if native_exit else None,
             },
             name="centaur-serial-commands",
             daemon=True,
@@ -605,10 +675,12 @@ class ThreadedSerialTap:
                 "decoder": decoder,
                 "detector": detector,
                 "clock_fn": self._clock_fn,
-                "on_event": self._on_event,
-                "on_exit": self._stop_centaur_fn,
+                "on_event": on_event,
+                "on_exit": on_exit,
                 "release_event": self._release_event,
                 "release_timeout_seconds": self._release_timeout_seconds,
+                "filter_fn": native_exit.filter_board_to_centaur if native_exit else None,
+                "tick_fn": native_exit.tick if native_exit else None,
             },
             name="centaur-serial-events",
             daemon=True,

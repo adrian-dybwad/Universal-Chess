@@ -383,6 +383,11 @@ def _report_menu_save_refused() -> None:
 # The passkey widget on screen while a keyboard pairs, or None.
 _active_passkey_widget = Cell(None)
 
+# What a web ``return_from_centaur`` does while Original Centaur runs in
+# translate mode, or None outside a session. Set by _run_centaur_translate:
+# the native-exit request while the serial tap runs, the plain stop otherwise.
+_centaur_return_handler = Cell(None)
+
 # Incoming-pairing confirmation state. The modal overlay (see _modals) shows the
 # numeric code and Pair/Reject options when a phone/app pairs to the board; the
 # lock ensures only one confirmation runs at a time.
@@ -3120,6 +3125,20 @@ def _abort_current_game() -> None:
     game_manager.abandon_current_game()
 
 
+def _handle_web_return_from_centaur() -> None:
+    """Return from a running translate-mode Centaur session, as a held BACK does.
+
+    Outside a session there is nothing to return from, so the command is
+    logged and ignored.
+    """
+    handler = _centaur_return_handler.get()
+    if handler is None:
+        log.info("[centaur-serial] return requested with no Centaur session running; ignored")
+        return
+    log.info("[centaur-serial] return requested from the web")
+    handler()
+
+
 def _on_board_command(parsed: dict) -> None:
     """Receive a web board-control command (runs on the subscriber thread).
 
@@ -3159,6 +3178,11 @@ def _on_board_command(parsed: dict) -> None:
         return
     if command == "reset_inactivity":
         board.signal_web_activity()
+        return
+    # The main loop is blocked inside the Centaur handoff, so this cannot be
+    # deferred to it; the handler only signals the tap or runs the pinned stop.
+    if command == "return_from_centaur":
+        _handle_web_return_from_centaur()
         return
     # Answer to an install request the board made. Handled here, not deferred: the
     # menu thread is blocked waiting for it, and the main loop it would be
@@ -6407,6 +6431,7 @@ def _run_centaur_translate() -> None:
 
     import subprocess  # nosec B404
 
+    from universalchess import paths
     from universalchess.paths import CENTAUR_DISPLAY_SHIM
     from universalchess.services.centaur_display import (
         DEFAULT_SOCKET_PATH,
@@ -6416,6 +6441,7 @@ def _run_centaur_translate() -> None:
     )
     from universalchess.services.centaur_serial import (
         SERIAL_HOLD_TIMEOUT_SECONDS,
+        NativeExitSequencer,
         PieceInHandTracker,
         SerialTap,
         ThreadedSerialTap,
@@ -6447,11 +6473,19 @@ def _run_centaur_translate() -> None:
     # The node is fixed (relay.TAP_DEVICE) because the root helper permits no other.
 
     def _stop_centaur() -> None:
-        # Exit gesture: terminating centaur unblocks the blocking launch_fn, which
-        # runs the normal teardown (restore port, stop gateway) and then restarts
-        # the UC service (return_to_universal_chess) so Universal Chess comes back.
-        log.info("[centaur-serial] exit chord detected; terminating centaur")
+        # Terminating centaur unblocks the blocking launch_fn, which runs the
+        # normal teardown (restore port, stop gateway) and then restarts the UC
+        # service (return_to_universal_chess) so Universal Chess comes back. It
+        # skips the DGT software's save, so it is the fallback of native_exit.
+        log.info("[centaur-serial] terminating centaur")
         subprocess.run(CENTAUR_STOP_CMD, check=False)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
+
+    # The held-BACK and web returns: press Play/Pause for Centaur so it saves
+    # and exits by itself, falling back to _stop_centaur when it cannot.
+    native_exit = NativeExitSequencer(
+        running_marker_exists=lambda: os.path.exists(paths.CENTAUR_RUNNING_MARKER),
+        stop_centaur_fn=_stop_centaur,
+    )
 
     # Piece-in-hand overlay (display-only) is gated behind a flag: it re-broadcasts
     # a lightweight pending-move overlay from this process, whereas the
@@ -6490,7 +6524,7 @@ def _run_centaur_translate() -> None:
     serial_tap = ThreadedSerialTap(
         SerialTap(),
         on_event=_on_serial_event if piece_tracker is not None else None,
-        stop_centaur_fn=_stop_centaur,
+        native_exit=native_exit,
         release_event=first_frame,
         release_timeout_seconds=SERIAL_HOLD_TIMEOUT_SECONDS,
     )
@@ -6498,13 +6532,17 @@ def _run_centaur_translate() -> None:
     def _start_serial() -> None:
         # Best-effort: the tap is an enhancement, not required for translate mode.
         # A failure restores the port (ThreadedSerialTap.start guarantees it) and
-        # is logged; centaur still runs on the real port.
+        # is logged; centaur still runs on the real port. Only a running tap can
+        # press PLAY, so only then does a web return go to native_exit.
         try:
             serial_tap.start()
         except Exception:
             log.exception("[centaur-serial] tap failed to start; continuing without it")
+            return
+        _centaur_return_handler.set(native_exit.request)
 
     def _stop_serial() -> None:
+        _centaur_return_handler.set(_stop_centaur)
         try:
             serial_tap.stop()
         except Exception:
@@ -6533,14 +6571,19 @@ def _run_centaur_translate() -> None:
         # _run_centaur_binary) so a shimmed-centaur crash is recorded, not lost.
         _run_centaur_binary(["./centaur"], cwd=centaur_dir, env=env)
 
-    launched = perform_centaur_translate_handoff(
-        software_path=CENTAUR_SOFTWARE,
-        start_gateway_fn=_start_gateway,
-        launch_fn=_launch_centaur,
-        stop_gateway_fn=server.stop,
-        start_serial_fn=_start_serial,
-        stop_serial_fn=_stop_serial,
-    )
+    # Until the tap runs, and after it stops, a web return can only stop centaur.
+    _centaur_return_handler.set(_stop_centaur)
+    try:
+        launched = perform_centaur_translate_handoff(
+            software_path=CENTAUR_SOFTWARE,
+            start_gateway_fn=_start_gateway,
+            launch_fn=_launch_centaur,
+            stop_gateway_fn=server.stop,
+            start_serial_fn=_start_serial,
+            stop_serial_fn=_stop_serial,
+        )
+    finally:
+        _centaur_return_handler.set(None)
     if not launched:
         log.error(f"Centaur executable not found at {CENTAUR_SOFTWARE}")
         return

@@ -112,6 +112,11 @@ CENTAUR_HOME = os.path.join(_HOME, "centaur")
 # path without the web process importing board/hardware modules.
 CENTAUR_SOFTWARE = os.path.join(CENTAUR_HOME, "centaur")
 
+# Present while the DGT software runs, deleted by it once its own long-PLAY
+# shutdown has saved settings, games and clocks. Its disappearance is how a
+# return from translate mode knows the save happened.
+CENTAUR_RUNNING_MARKER = os.path.join(CENTAUR_HOME, "settings", "running.info")
+
 # LD_PRELOAD shim for centaur "translate" mode: it virtualizes centaur's panel
 # (fakes the BUSY handshake, absorbs its SPI/GPIO) and forwards the DC-tagged SPI
 # stream to UC's display gateway, so centaur renders on whatever panel is fitted.

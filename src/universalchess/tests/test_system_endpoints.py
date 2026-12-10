@@ -481,22 +481,28 @@ def test_centaur_status_reflects_process_presence(
     assert json.loads(resp.data) == {"running": expected_running}
 
 
-def test_return_to_universal_only_stops_centaur_through_the_pinned_helper(client, monkeypatch):
-    """return-to-universal must stop centaur via the root helper, and must not restart UC.
+def _set_direct_mode(monkeypatch, *, enabled):
+    """Answer the endpoint's direct-mode question without reading settings."""
+    monkeypatch.setattr(
+        "universalchess.services.power.centaur_direct_mode_enabled", lambda _read: enabled
+    )
 
-    Why this test exists: two separate failures. A web-side ``systemctl
-    restart`` after a fixed delay can kill the blocked board process mid UART
-    restore, leaving ``/dev/ttyS0`` as a stale PTY link and the board stuck on
-    "Board retry N" -- so the endpoint only stops centaur and the board process
-    restores the port and restarts itself. And direct mode runs centaur as root
-    (``uc-centaur-launch launch``), so a plain ``pkill`` from the web service
-    user is refused with EPERM; only the pinned ``uc-centaur-launch stop`` can
-    signal it in both modes.
 
-    How a regression manifests: a restart argv appears beside the stop (UART
-    restore race), or the stop reverts to a bare ``pkill`` (direct-mode centaur
-    keeps running while the endpoint reports success).
+def test_return_to_universal_asks_the_board_for_centaurs_own_shutdown(client, monkeypatch):
+    """In translate mode the endpoint asks the board to return, and signals nothing.
+
+    Why this test exists: the stop helper sends SIGTERM, and Centaur saves its
+    settings, games and clock state only on its own long-PLAY shutdown, so a
+    web return lost all three. In translate mode the board process holds the
+    serial tap that can press PLAY for Centaur, and its settings subscriber
+    runs throughout the handoff, so the request goes there.
+
+    How a regression manifests: the stop helper runs (Centaur's data is lost
+    again), no ``return_from_centaur`` command is sent, or a restart argv
+    appears (the UART restore race below).
     """
+    _set_direct_mode(monkeypatch, enabled=False)
+    sent = _record_board_commands(monkeypatch, delivered=True)
     calls = []
     monkeypatch.setattr("subprocess.run", _recording_run(calls))
 
@@ -504,6 +510,48 @@ def test_return_to_universal_only_stops_centaur_through_the_pinned_helper(client
 
     assert resp.status_code == 200
     assert json.loads(resp.data)["success"] is True
+    assert sent == [("return_from_centaur", None)]
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("direct_mode", "delivered", "expected_commands"),
+    [
+        (False, False, [("return_from_centaur", None)]),
+        (True, True, []),
+    ],
+    ids=["translate-board-unreachable", "direct-mode"],
+)
+def test_return_to_universal_stops_centaur_when_the_board_cannot_return_it(
+    client, monkeypatch, direct_mode, delivered, expected_commands
+):
+    """With no tap to press PLAY, the endpoint stops Centaur through the pinned helper.
+
+    Why this test exists: direct mode runs Centaur on the real serial port
+    with no tap, and an undelivered command reaches nobody, so in both cases
+    the stop is the only way back. Direct mode runs centaur as root
+    (``uc-centaur-launch launch``), so a plain ``pkill`` from the web service
+    user is refused with EPERM; only the pinned ``uc-centaur-launch stop`` can
+    signal it. And a web-side ``systemctl restart`` after a fixed delay can
+    kill the blocked board process mid UART restore, leaving ``/dev/ttyS0`` as
+    a stale PTY link and the board stuck on "Board retry N" -- so the endpoint
+    only stops centaur and the board process restores the port and restarts
+    itself.
+
+    How a regression manifests: no stop runs (Centaur stays up while the
+    endpoint reports success), the stop reverts to a bare ``pkill``, a
+    return command is sent in direct mode, or a restart argv appears.
+    """
+    _set_direct_mode(monkeypatch, enabled=direct_mode)
+    sent = _record_board_commands(monkeypatch, delivered=delivered)
+    calls = []
+    monkeypatch.setattr("subprocess.run", _recording_run(calls))
+
+    resp = client.post("/api/system/return-to-universal")
+
+    assert resp.status_code == 200
+    assert json.loads(resp.data)["success"] is True
+    assert sent == expected_commands
     assert calls == [CENTAUR_STOP_CMD]
     assert RESTART_UNIVERSAL_CHESS_CMD not in calls
 
@@ -511,14 +559,15 @@ def test_return_to_universal_only_stops_centaur_through_the_pinned_helper(client
 def test_return_to_universal_requires_auth(monkeypatch):
     """Unauthenticated return-to-universal must be rejected with 401, doing nothing.
 
-    Why this test exists: this endpoint kills a process and restarts a system
-    service; an unauthenticated caller must not be able to disrupt the board.
+    Why this test exists: this endpoint ends the running Centaur session; an
+    unauthenticated caller must not be able to disrupt the board.
 
-    How a regression manifests: the endpoint runs the kill/restart without
-    credentials (status is not 401).
+    How a regression manifests: the endpoint runs the stop or sends the return
+    command without credentials (status is not 401).
     """
     configure_for_testing(webapp)
     monkeypatch.setattr(webapp, "signed_in_username", lambda: None)
+    sent = _record_board_commands(monkeypatch, delivered=True)
     calls = []
     monkeypatch.setattr("subprocess.run", _recording_run(calls))
     unauth = webapp.app.test_client()
@@ -527,6 +576,7 @@ def test_return_to_universal_requires_auth(monkeypatch):
 
     assert resp.status_code == 401
     assert calls == []
+    assert sent == []
 
 
 # --- Original Centaur SD-image import ----------------------------------------

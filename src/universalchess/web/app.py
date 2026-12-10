@@ -4943,35 +4943,37 @@ def api_get_centaur_status():
 @app.route("/api/system/return-to-universal", methods=["POST"])
 @requires_auth
 def api_system_return_to_universal():
-    """Stop the original Centaur software so Universal Chess can reclaim the board.
+    """End the original Centaur software so Universal Chess can reclaim the board.
 
     Requires authentication. Counterpart to run-centaur, used when centaur is
     running. While centaur runs, the Universal Chess main process is blocked
-    inside its handoff and cannot service board actions, so -- unlike
-    run-centaur, which routes through the board -- this runs entirely in the
-    independent web process:
+    inside its handoff, but its settings subscriber still receives board
+    commands, so:
 
-    1. Signal the centaur main process to exit through the pinned
-       ``uc-centaur-launch stop`` helper. Direct mode runs centaur as root, so a
-       plain ``pkill`` from this service user is refused with EPERM; the helper
-       is the same stop the on-board held-BACK chord uses, in both modes.
-    2. Let the blocked board service finish its own teardown: it restores any
-       intercepted UART node and schedules its own restart after Centaur exits.
+    1. In translate mode, send ``return_from_centaur`` to the board process. Its
+       serial tap presses Play/Pause for Centaur, so the DGT software saves its
+       settings, games and clocks and exits by itself -- the same return as a
+       held BACK, including its fallback stop when no save can be confirmed.
+    2. In direct mode there is no tap, and an undelivered command reaches
+       nobody, so stop centaur through the pinned ``uc-centaur-launch stop``
+       helper. Direct mode runs centaur as root, so a plain ``pkill`` from this
+       service user is refused with EPERM. This stop skips the DGT save.
 
-    A restart forced directly from the web process could interrupt the UART
-    restore, leaving /dev/ttyS0 pointed at an obsolete pseudo-terminal. The
-    endpoint sends only the stop request; the board process owns the restart.
-    The stop is a fixed argv with no user input, behind ``@requires_auth``.
+    Either way the blocked board service finishes its own teardown: it
+    restores any intercepted UART node and schedules its own restart after
+    Centaur exits. A restart forced directly from the web process could
+    interrupt the UART restore, leaving /dev/ttyS0 pointed at an obsolete
+    pseudo-terminal, so this endpoint never restarts anything. The stop is a
+    fixed argv with no user input, behind ``@requires_auth``.
     """
     import subprocess  # nosec B404 - fixed, trusted commands below, no user input
 
-    from universalchess.services.power import CENTAUR_STOP_CMD
+    from universalchess.board.settings import Settings
+    from universalchess.services.game_broadcast import send_board_command
+    from universalchess.services.power import CENTAUR_STOP_CMD, centaur_direct_mode_enabled
 
-    # Centaur is a child of universal-chess.service. Once it exits, the
-    # main process runs the handoff's teardown, closes SerialTap and
-    # restores /dev/ttyS0 *before* restarting itself. Do not restart the
-    # service from this separate web process: doing so after a fixed delay
-    # can kill the main process mid UART restore.
+    if not centaur_direct_mode_enabled(Settings.read) and send_board_command("return_from_centaur"):
+        return jsonify({"success": True})
     subprocess.run(CENTAUR_STOP_CMD, check=False, timeout=5)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
     return jsonify({"success": True})
 
