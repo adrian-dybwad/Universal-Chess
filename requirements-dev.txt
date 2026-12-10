@@ -18,7 +18,7 @@
 
 # Fast, broad linter (pyflakes, pycodestyle, bugbear, flake8-bandit, imports,
 # comprehensions, and many more). Configured in pyproject.toml [tool.ruff].
-ruff==0.15.17
+ruff==0.17.6
 
 # Dedicated Python security linter. Configured in pyproject.toml [tool.bandit].
 bandit==1.9.4

@@ -51,6 +51,12 @@ extend-exclude = [
     "src/universalchess/web/react-app",
 ]
 
+[tool.ruff.format]
+# Since 0.17 the formatter also rewrites the Python blocks in Markdown. The hook
+# formats only staged *.py files, so a Markdown file would pass it and fail CI's
+# whole-tree check; the blocks are illustrations, not code that runs.
+exclude = ["*.md"]
+
 [tool.ruff.lint]
 # Maximum coverage: enable every rule ruff implements. The only entries in
 # `ignore` are rules that are mutually exclusive with another enabled rule (so
