@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """The warning shown before an action replaces the game in progress.
 
 Starting another game -- a practice position, a new game, a Lichess game, a game

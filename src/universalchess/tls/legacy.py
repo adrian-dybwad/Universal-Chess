@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Retiring the on-device CA from earlier Universal Chess releases.
 
 mkcert-era boards kept a root CA and its private key on the device. That key

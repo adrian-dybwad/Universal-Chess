@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Run an optional step while the web app starts, without letting it stop the app.
 
 The web app does a few things while it is imported that the API does not depend

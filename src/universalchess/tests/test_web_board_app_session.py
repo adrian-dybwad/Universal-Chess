@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """The website's board stands in for the physical board while a chess app is connected.
 
 Why these tests exist

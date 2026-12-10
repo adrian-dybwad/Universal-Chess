@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for the systemd units and log handling the package ships.
 
 Root cause these guard: making the install tree root-owned (see

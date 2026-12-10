@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for ``scripts/copyright_headers.py``, which marks the files the owner wrote.
 
 A copyright line claims authorship, so the tool may only add one to a file in

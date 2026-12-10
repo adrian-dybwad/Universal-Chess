@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for when a source build is allowed to keep running, and when it is killed.
 
 Why this module exists: installing Rodent IV on a Raspberry Pi Zero W failed with

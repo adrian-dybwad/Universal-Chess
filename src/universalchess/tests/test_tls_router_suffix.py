@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for the router DNS suffix rules (universalchess.tls.router_suffix).
 
 The suffix adds ``<hostname>.<suffix>`` to the board's certificate. Every name

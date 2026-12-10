@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Clock belongs to the lobby, beside Rated, and lists only Board API clocks.
 
 The Game clock still offers Blitz. Board API seeks of 5+0 are rejected as

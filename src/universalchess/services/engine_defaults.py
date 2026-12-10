@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """App-wide UCI defaults shared by every engine (HIARCS-style).
 
 Hash, Threads, Move Overhead, and Syzygy probe knobs are a property of this

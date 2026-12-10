@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Validate services/build_progress.py against a real engine build on real hardware.
 
 Why this exists: the unit tests drive the tracker with synthetic process tables, so

@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for dpkg interrupted-transaction recovery (services.apt_recovery).
 
 Context: a previously killed apt/dpkg run (e.g. a manual install, an engine

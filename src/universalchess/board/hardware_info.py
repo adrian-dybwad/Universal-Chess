@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Static hardware identity: wireless chip, firmware/OS versions, display, and OS edition.
 
 Why this is separate from :mod:`universalchess.board.system_info`:

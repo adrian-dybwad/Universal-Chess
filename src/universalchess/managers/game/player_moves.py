@@ -1,3 +1,11 @@
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Player move submission and completion helpers for GameManager.
 
 This module extracts the player-submitted move handling pipeline from `GameManager`:

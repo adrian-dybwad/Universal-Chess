@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """SPI command helpers shared by the replacement-panel drivers.
 
 The Centaur reset pulse (high, 2 ms low, high) is the one the stock drivers

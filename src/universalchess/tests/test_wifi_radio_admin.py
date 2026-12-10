@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for the board-side Wi-Fi radio toggle (epaper.wifi_info).
 
 The enable/disable pair now routes through the pinned ``uc-wifi-admin`` helper via

@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Original DGT Stockfish: the engine the Original Centaur software shipped with.
 
 The DGT SD image carries a 2018 Stockfish build at ``engines/stockfish``, which

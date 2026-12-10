@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """How the Millennium simulator handles failing Bluetooth calls and defects.
 
 The simulator is a standalone developer tool that serves BLE and RFCOMM like a

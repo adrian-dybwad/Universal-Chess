@@ -1,3 +1,11 @@
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """WiFi utility functions for the board's e-paper scan/connect/password UX.
 
 The actual system calls (iwlist scan, nmcli connect, profile cleanup) live in

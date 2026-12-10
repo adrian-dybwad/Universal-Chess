@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for the UI-agnostic Bluetooth web helpers (connectivity.bluetooth).
 
 These helpers wrap bt-admin (radio toggle) and BluezPairingManager (adapter

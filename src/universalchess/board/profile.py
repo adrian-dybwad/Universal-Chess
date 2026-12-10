@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Hardware profile derived from the device-tree model string.
 
 Universal Chess grew up on Raspberry Pi BCM numbering, gpiozero, SPI1.0, and

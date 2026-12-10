@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Generate the seven-segment ``clock_digits.bmp`` sheet for the e-paper clock.
 
 Layout matches the Centaur CLOCK_FONT contract used by

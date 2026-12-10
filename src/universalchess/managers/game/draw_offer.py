@@ -1,5 +1,7 @@
 # Draw Offer Decision
 #
+# Copyright (C) 2026 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
 #

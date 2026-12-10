@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Run ``board.eventsThread`` in the test's own thread on a fake clock.
 
 The controller is scripted: each ``(at_seconds, action)`` step runs once on the

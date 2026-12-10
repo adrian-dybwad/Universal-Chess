@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Choosing which deferred repair the main loop performs while a game is running.
 
 Callback threads leave work in :class:`~universalchess.app.pending_work.PendingWork`

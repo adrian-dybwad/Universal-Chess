@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Orchestrate decompress -> loop-mount -> extract -> install of a Centaur image.
 
 The privileged loop-mount/umount (root) and gzip decompression are injected so

@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """How the e-paper Manager reports failures while tearing widgets and the panel down.
 
 ``widget.stop()`` runs each widget's own cleanup, so a failure there is a

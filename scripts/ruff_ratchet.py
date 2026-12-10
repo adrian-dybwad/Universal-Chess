@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Fail when a file gains ruff findings, and lower the baseline when it loses them.
 
 The full ruff ruleset (``select = ["ALL"]``) is a report-only backlog, so new code

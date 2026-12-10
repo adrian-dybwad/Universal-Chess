@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """UC-side endpoint of the centaur display-translation gateway.
 
 Receives centaur's DC-tagged SPI stream from the LD_PRELOAD shim over a unix

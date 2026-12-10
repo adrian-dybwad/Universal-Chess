@@ -1,5 +1,7 @@
 # Assistants Module
 #
+# Copyright (C) 2025 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
 #

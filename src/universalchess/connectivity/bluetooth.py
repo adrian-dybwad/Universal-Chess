@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """UI-agnostic Bluetooth operations for the web app (status, scan, manage paired).
 
 These read/manage operations talk to BlueZ over the system D-Bus via

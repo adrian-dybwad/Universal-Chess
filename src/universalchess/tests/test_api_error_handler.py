@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """HTTP contract for unexpected errors in the web app's routes.
 
 Routes do not catch ``Exception`` themselves. An unexpected error reaches Flask,

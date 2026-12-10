@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Map decoded piece events to a piece-in-hand overlay for the web UI.
 
 The serial tap can see a piece leave the board (LIFT) before it lands (PLACE).

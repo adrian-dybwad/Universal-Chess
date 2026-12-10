@@ -1,3 +1,11 @@
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """The System -> Info readout: device details as paged name/value fields.
 
 Info shows on the board what the web System Information card shows -- host

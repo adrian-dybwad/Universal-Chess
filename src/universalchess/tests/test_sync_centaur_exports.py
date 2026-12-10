@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """``sync_centaur.__all__`` names only attributes the module defines.
 
 Why this test exists: ``__all__`` listed ``DGT_BUS_SEND_CHANGES`` and

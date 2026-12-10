@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """How Bluetooth pairing and its on-board prompts report a failure.
 
 The board shows a keyboard's passkey, asks Pair/Reject for an incoming pairing,

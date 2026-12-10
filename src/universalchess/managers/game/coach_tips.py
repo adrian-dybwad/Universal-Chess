@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Coach statement for a *hinted* move (a tip), with an in-memory cache.
 
 When the user asks for a hint, the board/analysis surfaces the engine's best move.

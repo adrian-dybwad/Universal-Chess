@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Record proxy-reconstructed Centaur games into Universal Chess's database.
 
 Replaces the patched ``stockfish_pi.real``'s built-in SQLite logging (which

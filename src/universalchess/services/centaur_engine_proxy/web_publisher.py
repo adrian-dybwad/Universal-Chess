@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Mirror proxy-reconstructed Centaur game state to Universal Chess's web UI.
 
 During Original Centaur play the game runs entirely inside the Centaur process,

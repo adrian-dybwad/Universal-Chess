@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """UC must stop polling the board before the original Centaur takes the UART.
 
 Measured on an Orange Pi Zero 2W: after the ``Exec format error`` was fixed and

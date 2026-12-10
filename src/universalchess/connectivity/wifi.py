@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """UI-agnostic WiFi operations (scan, connect, saved networks, forget, status).
 
 Pure wrappers over ``iw``/``iwlist``/``nmcli``/``iwgetid`` returning plain data, with no

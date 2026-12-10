@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Seven-segment bitmap digits for the e-paper chess clock.
 
 The sheet ``clock_digits.bmp`` is a 1-bit image of 208×24 px: thirteen 16×24

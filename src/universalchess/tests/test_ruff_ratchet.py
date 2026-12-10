@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for ``scripts/ruff_ratchet.py``, the gate that keeps the ruff backlog from growing.
 
 The full ruleset is report-only, so new code could add findings to the backlog

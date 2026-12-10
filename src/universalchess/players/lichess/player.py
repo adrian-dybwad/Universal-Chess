@@ -1,5 +1,7 @@
 # Lichess Player
 #
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
 #

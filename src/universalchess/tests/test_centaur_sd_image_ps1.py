@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Source contract for tools/centaur-import/make-centaur-image.ps1.
 
 The Windows imager cannot be driven end-to-end here (raw PhysicalDrive

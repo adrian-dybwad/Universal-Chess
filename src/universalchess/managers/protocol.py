@@ -1,10 +1,9 @@
 # Protocol Manager
 #
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
-#
-# This project started as a fork of DGTCentaur Mods by EdNekebno
-# ( https://github.com/EdNekebno/DGTCentaur )
 #
 # Manages player integrations, assistant management, and game callbacks.
 # Protocol emulation (Millennium, Pegasus, Chessnut) is now handled by

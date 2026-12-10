@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Color belongs to the lobby, beside Clock, and is White, Black, or Random.
 
 Players → Swap Sides still swaps sides for engine games. A lobby Seek

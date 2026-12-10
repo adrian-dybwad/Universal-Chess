@@ -1,3 +1,11 @@
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Game over widget displaying winner, termination reason, and final times.
 
 This widget occupies the same screen area as the clock widget (y=144, height=72).

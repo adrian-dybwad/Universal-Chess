@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for how the Centaur serial dev proxy grants and returns the real UART.
 
 The proxy moves ``/dev/ttyS0`` aside and opens it as the login user. It used to

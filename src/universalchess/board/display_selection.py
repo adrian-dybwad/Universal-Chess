@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Pure decision logic for choosing the e-paper display driver at startup.
 
 The board ships with the UC8151D driver (DGT Centaur V2 panel). A V1 panel uses

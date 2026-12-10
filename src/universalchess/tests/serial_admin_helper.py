@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Load the ``uc-centaur-serial-admin`` root helper as a module for tests.
 
 The helper is an extensionless script under ``scripts/``, so it cannot be

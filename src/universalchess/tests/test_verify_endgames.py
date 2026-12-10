@@ -1,3 +1,11 @@
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Tests for tools/dev-tools/verify_endgames.py, which checks positions.ini endgames.
 
 The tool asks the Lichess tablebase for each curated endgame's result. It runs
