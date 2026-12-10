@@ -20,7 +20,7 @@
     "chart.js": "^4.5.1",
     "i18next": "^27.2.11",
     "react": "^19.2.7",
-    "react-chartjs-2": "^5.3.1",
+    "react-chartjs-2": "^6.0.0",
     "react-chessboard": "^5.8.6",
     "react-dom": "^19.2.7",
     "react-i18next": "^18.0.3",
