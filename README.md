@@ -28,6 +28,7 @@ Universal Chess exists thanks to the people and projects below.
 - **[Adrian Dybwad](https://github.com/adrian-dybwad)** — Creator and lead developer.
 - **[Cursor](https://cursor.com)** — AI pair programming used throughout development.
 - **Bartolomé Acosta Urrea** — A special thank you for motivation, extensive testing and hands-on help refining the application (**bartok1981** on discord).
+- **Guillaume ([Yogilours](https://github.com/Yogilours))** — Diagnosed, and tested on a physical V2 Centaur, the fixes that let Original Centaur return — including writing the root helper that parks and restores the board's serial port — to Universal Chess from the BACK button and the web with its settings and games saved; brought back the original DGT Stockfish; and found the e-paper BUSY timeout that left the panel white ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
 - **[DGTCentaur Mods](https://github.com/EdNekebno/DGTCentaur)** — The project Universal Chess is built on, originally created by Ed Nekebno and community contributors.
 
 Special thanks to all the open source chess engine authors whose work makes this project possible.

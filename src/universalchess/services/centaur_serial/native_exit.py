@@ -20,8 +20,12 @@ the serial tap, makes a return look like that long press instead:
    file gone and drops the one sleep command that follows, so the board stays
    powered for Universal Chess instead of switching off.
 
-The key frames reproduce a capture from a physical board (issue #9) and are
-addressed with the address of the reply they replace, since boards differ.
+Guillaume (@Yogilours) worked this return out and tested it on a physical V2
+Centaur: what ``running.info`` signals, the serial frames of a physical long
+press, and letting the DGT software save and exit by itself with only its sleep
+command dropped (https://github.com/adrian-dybwad/Universal-Chess/issues/9).
+The key frames reproduce that capture and are addressed with the address of the
+reply they replace, since boards differ.
 
 A real Play/Pause press always wins: it abandons the return and nothing is
 dropped or stopped, because the owner is powering off or pausing. When a save

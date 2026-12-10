@@ -292,8 +292,10 @@ UC8151D_BWR_RED_INVERTED = False
 
 # Maximum time to wait for the panel BUSY line to signal idle before giving up.
 # Every UC8151D wait uses it, full refresh included, and a full refresh holds
-# BUSY longer when the panel is cold: a V2 Centaur measured 5.6s warm and 8.0s
-# at 7 C, so a 5s ceiling aborted healthy refreshes and left the panel white.
+# BUSY longer when the panel is cold: Guillaume (@Yogilours) measured a V2
+# Centaur at 5.6s warm and 8.0s at 7 C, so a 5s ceiling aborted healthy
+# refreshes and left the panel white
+# (https://github.com/adrian-dybwad/Universal-Chess/issues/9).
 # Otherwise it is reached only when the panel never releases BUSY -- e.g. a DGT
 # Centaur V1 panel whose BUSY polarity is inverted, or no panel attached. Left
 # unbounded, ReadBusy() spins forever and wedges the display thread during

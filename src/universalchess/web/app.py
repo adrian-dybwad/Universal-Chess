@@ -4964,7 +4964,9 @@ def api_system_return_to_universal():
     restores any intercepted UART node and schedules its own restart after
     Centaur exits. A restart forced directly from the web process could
     interrupt the UART restore, leaving /dev/ttyS0 pointed at an obsolete
-    pseudo-terminal, so this endpoint never restarts anything. The stop is a
+    pseudo-terminal, so this endpoint never restarts anything; Guillaume
+    (@Yogilours) found that race on a physical board
+    (https://github.com/adrian-dybwad/Universal-Chess/issues/9). The stop is a
     fixed argv with no user input, behind ``@requires_auth``.
     """
     import subprocess  # nosec B404 - fixed, trusted commands below, no user input

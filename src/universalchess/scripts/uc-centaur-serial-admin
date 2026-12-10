@@ -1,4 +1,13 @@
 #!/usr/bin/python3
+# Copyright (C) 2026 Guillaume (@Yogilours)
+# Copyright (C) 2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Restricted root helper for the translate-mode serial tap on /dev/ttyS0.
 
 Invoked by the board through a single pinned, passwordless sudo grant the
@@ -19,6 +28,12 @@ unexpected node is not -- fail closed.
 
 Callers use ``sudo -n`` so a missing grant fails fast rather than hanging on a
 password prompt the service has no terminal to answer.
+
+Written by Guillaume (@Yogilours), who traced held BACK's failure on a stock
+board to the missing grants and the unchecked commands: the whitelist, the node
+checks and the restore reconciliation are his BACK-v2 helper from
+https://github.com/adrian-dybwad/Universal-Chess/issues/9, here with this
+docstring, type annotations and formatting added.
 """
 from __future__ import annotations
 

@@ -843,6 +843,8 @@ fi
 # sudo to exactly this one pinned script, whose whitelist is the boundary.
 # Without it, on a stock board the tap dies with "a terminal is required to
 # read the password" / missing /dev/ttyS0.real and BACK does nothing.
+# The helper and this grant are Guillaume's (@Yogilours), from
+# https://github.com/adrian-dybwad/Universal-Chess/issues/9.
 echo -e "::: Configuring sudoers for Original Centaur serial tap"
 CENTAUR_SERIAL_HELPER="${DGTCM_PATH}/scripts/uc-centaur-serial-admin"
 if [ -f "$CENTAUR_SERIAL_HELPER" ]; then

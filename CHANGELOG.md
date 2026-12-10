@@ -19,7 +19,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   UC8151D driver bounds every BUSY wait -- init, full refresh and partial
   refresh -- with `BUSY_TIMEOUT_SECONDS`, which was five seconds on the
   assumption that a full refresh holds BUSY for well under a second.
-  Guillaume instrumented a V2 Centaur and measured the first full refresh at
+  Guillaume ([@Yogilours](https://github.com/Yogilours)) instrumented a V2
+  Centaur, found the timeout, and measured the first full refresh at
   5.6 s warm and 8.0 s after 30 minutes at 7 °C
   ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)), so
   the wait gave up mid-refresh, the scheduler logged "BUSY not released
@@ -85,7 +86,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   package grants passwordless sudo on and which accepts only that whitelist
   (including a restore that reconciles a udev-recreated duplicate UART
   instead of overwriting an unrelated node). Callers use `sudo -n` and
-  surface failures instead of swallowing them.
+  surface failures instead of swallowing them. Guillaume
+  ([@Yogilours](https://github.com/Yogilours)) reported the failure from a
+  stock board, traced it to the missing grants and the unchecked
+  `subprocess.run`, and wrote the helper -- its whitelist, node checks and
+  restore reconciliation ship as written, with a new docstring and type
+  annotations -- along with the scoped sudoers rule
+  ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
 
 - **Web "Return to Universal Chess" left the board on "Board retry N"**:
   after the serial tap worked, the web endpoint signalled Centaur, slept one
@@ -98,14 +105,24 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   Centaur itself it uses the pinned `uc-centaur-launch stop`, because direct
   mode runs Centaur as root, where a plain `pkill` from the web service user
   is refused and Centaur would keep running while the page reported success.
+  Guillaume ([@Yogilours](https://github.com/Yogilours)) found the race on a
+  physical board, with `/dev/ttyS0` still linked to a PTY while the UART sat
+  at `/dev/ttyS0.real`, and proposed leaving the restart to the board process
+  ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
 
 - **Returning from Original Centaur lost its settings, saved games and
   clocks**: the DGT software writes them, and deletes
   `settings/running.info`, only when Play/Pause is held to power the board
   off. Both returns -- holding BACK on the board and Return to Universal
   Chess on the web -- ended Centaur with SIGTERM instead, so a change made in
-  Centaur was gone at its next launch. Guillaume captured the long press on a
-  physical board ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
+  Centaur was gone at its next launch. Guillaume
+  ([@Yogilours](https://github.com/Yogilours)) worked this return out on a
+  physical board -- what `running.info` signals, the serial frames of the long
+  press, and letting the DGT software save and exit by itself with only its
+  sleep command dropped -- along with the safeguards kept here: a real
+  Play/Pause press wins, unrecognised traffic passes through untouched, and
+  split or grouped frames are handled
+  ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)).
   In translate mode the serial tap now replays it: one idle key reply on its
   way to Centaur becomes the PLAY key-down and, 3.02 s later, another becomes
   the key-up, each addressed like the reply it replaces. Once
@@ -806,7 +823,11 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   in 2018 (`engines/stockfish` in the imported Original Centaur) is now a
   catalog engine. It can be chosen on the Original Centaur card, for a
   player, and for Hand+Brain, so Centaur can keep its original play while
-  every other engine stays selectable. Importing Original Centaur adds it to
+  every other engine stays selectable. Guillaume
+  ([@Yogilours](https://github.com/Yogilours)) brought the original engine
+  back for Original Centaur on a physical board, run with the Hash and
+  MultiPV Centaur asks for, and shared the patch
+  ([issue #9](https://github.com/adrian-dybwad/Universal-Chess/issues/9)). Importing Original Centaur adds it to
   the engine list. It is a link to the imported binary rather than a copy,
   so a re-import updates it, and uninstalling removes only the link. Until
   Original Centaur is imported, its card says to import it first. The engine
