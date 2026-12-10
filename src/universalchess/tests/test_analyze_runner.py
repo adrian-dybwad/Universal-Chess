@@ -36,9 +36,11 @@ BLOCKING_TOOLS = (
 RUFF_BASELINE = REPO_ROOT / "ruff-baseline.json"
 # A module inside a package with no finding under the full ruleset, and the same
 # module with one unused import. Neither path is in the baseline, so any finding
-# in it is a rise.
-NO_FINDINGS_SOURCE = '"""Sample."""\n\nVALUE = 1\n'
-ONE_FINDING_SOURCE = '"""Sample."""\n\nimport os\n\nVALUE = 1\n'
+# in it is a rise. The full ruleset includes CPY001 since ruff 0.17, so both
+# carry a notice.
+SAMPLE_NOTICE = "# Copyright 2026 Sample Author\n"
+NO_FINDINGS_SOURCE = f'{SAMPLE_NOTICE}"""Sample."""\n\nVALUE = 1\n'
+ONE_FINDING_SOURCE = f'{SAMPLE_NOTICE}"""Sample."""\n\nimport os\n\nVALUE = 1\n'
 UNFORMATTED_SOURCE = "x = ( 1,2 )\n"
 FORMATTED_SOURCE = "x = (1, 2)\n"
 # One sample per rule family the correctness gate selects, each formatted and
