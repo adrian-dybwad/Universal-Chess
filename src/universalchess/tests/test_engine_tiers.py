@@ -52,11 +52,13 @@ EXPECTED_TIERS = {
     "maia": "specialty",
     "worstfish": "specialty",
     "drawfish": "specialty",
+    "dgt-stockfish": "specialty",
 }
 
 # Engines that exist for how they play rather than how well, so they carry no
-# rating at all.
-UNRATED = ("maia", "worstfish", "drawfish")
+# rating at all. Original DGT Stockfish is here for the original Centaur play,
+# and DGT never published which Stockfish version it shipped.
+UNRATED = ("maia", "worstfish", "drawfish", "dgt-stockfish")
 
 
 def test_every_catalog_engine_resolves_to_a_published_tier():

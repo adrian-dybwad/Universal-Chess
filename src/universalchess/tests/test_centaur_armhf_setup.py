@@ -40,9 +40,13 @@ import pytest
 _HELPER = Path(__file__).resolve().parents[1] / "scripts" / "centaur-armhf-setup"
 
 ARMHF_RUNTIME_PKG = "libc6:armhf"
+# The C++ runtime DGT's 2018 Stockfish build links against. The centaur binary
+# does not need it, so a host could run Original Centaur and still fail to
+# start its engine.
+ARMHF_CXX_RUNTIME_PKG = "libstdc++6:armhf"
 CROSS_PACKAGES = ("gcc-arm-linux-gnueabihf", "libc6-dev-armhf-cross")
 QEMU_PKG = "qemu-user-static"
-ALL_ARMHF = (ARMHF_RUNTIME_PKG, *CROSS_PACKAGES)
+ALL_ARMHF = (ARMHF_RUNTIME_PKG, ARMHF_CXX_RUNTIME_PKG, *CROSS_PACKAGES)
 
 # What a POSIX shell returns when execve refuses a file that does exist.
 EXEC_FORMAT_ERROR_STATUS = 126
@@ -248,7 +252,7 @@ def test_native_armhf_host_is_a_no_op(helper_env):
 
 
 def test_already_provisioned_compat_host_does_not_install_qemu(helper_env):
-    """Pi OS 64-bit with the three armhf packages present is done.
+    """Pi OS 64-bit with every armhf package present is done.
 
     Failure: qemu-user-static is installed on every arm64 board, including
     ones that already run armhf ELF natively, or qemu-arm is registered and
@@ -280,6 +284,27 @@ def test_compat_host_installs_armhf_runtime_without_qemu(helper_env):
     assert QEMU_PKG not in installed
     assert not _binfmt_reloads(calls)
     assert _qemu_arm_conf(tmp_path) is None
+
+
+def test_a_host_provisioned_before_the_dgt_engine_gets_the_cxx_runtime(helper_env):
+    """A board that imported Centaur before the DGT engine was offered gains libstdc++.
+
+    Why this test exists: Original DGT Stockfish is a C++ armhf binary, and
+    every earlier import provisioned only libc6:armhf and the cross toolchain.
+    Re-running the import on such a board must add the one missing package
+    and nothing else.
+
+    How a regression manifests: no install runs (the engine fails to start
+    with a missing libstdc++.so.6), or the already-present packages are
+    reinstalled.
+    """
+    env, _, _ = helper_env
+    env["UC_TEST_INSTALLED"] = " ".join(p for p in ALL_ARMHF if p != ARMHF_CXX_RUNTIME_PKG)
+
+    proc, calls = _run(env)
+
+    assert proc.returncode == 0, proc.stderr
+    assert _apt_install_packages(calls) == [ARMHF_CXX_RUNTIME_PKG]
 
 
 def test_no_kernel_config_on_the_host_does_not_pull_qemu_onto_a_pi(helper_env):

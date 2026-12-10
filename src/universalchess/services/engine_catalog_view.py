@@ -40,13 +40,15 @@ CUSTOM_ENGINE_TIER = "specialty"
 class InstallStateReader(Protocol):
     """The part of the engine manager this view needs.
 
-    Narrowed to four questions so a caller -- or a test -- can answer them
+    Narrowed to these questions so a caller -- or a test -- can answer them
     without constructing the install machinery.
     """
 
     def is_installed(self, engine_name: str) -> bool: ...
 
     def needs_repair(self, engine_name: str) -> bool: ...
+
+    def install_blocked_reason(self, engine_name: str) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -150,7 +152,11 @@ def _catalog_row(
     # counts once its binary exists. An engine whose nets are missing is still
     # installed -- it surfaces Repair, not Install -- but is not usable for play.
     installed = engine.is_system_package or engine_manager.is_installed(name)
-    unsupported_reason = arch_unsupported_reason(engine, arch, has_neon=has_neon)
+    # The architecture reason first: a block names something the user can do,
+    # which is no help for an engine this CPU cannot run at all.
+    unsupported_reason = arch_unsupported_reason(
+        engine, arch, has_neon=has_neon
+    ) or engine_manager.install_blocked_reason(name)
 
     return EngineRow(
         name=name,

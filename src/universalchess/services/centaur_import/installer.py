@@ -146,6 +146,14 @@ SETTINGS_PARTITION_UNREADABLE_EVENT = (
     "without them."
 )
 
+# Event Log copy when the import succeeded but the DGT Stockfish it carries
+# could not be added to the engine list. Centaur still runs; only the engine
+# choice is missing, and installing it by hand is the remedy.
+ORIGINAL_ENGINE_NOT_ADDED_EVENT = (
+    "Original Centaur was imported, but its DGT Stockfish could not be added "
+    "to the engine list. Install Original DGT Stockfish from Settings > Chess Engines."
+)
+
 # Event Log copy when a handoff actually exited with Invalid epaper definition
 # file (classify_centaur_exit). That launch did fail; same recapture remedy.
 EPAPER_RECAPTURE_EVENT = (
@@ -571,6 +579,7 @@ def install_from_image(
     install_hook: Callable | None = None,
     ensure_runtime: Callable = ensure_armhf_support,
     stage_callback: Callable | None = None,
+    install_original_engine: Callable[[], bool] | None = None,
 ) -> InstallResult:
     """Install the Centaur app from a gzip ext4 image into ``dest``.
 
@@ -597,6 +606,14 @@ def install_from_image(
     long, otherwise-silent phase on a 64-bit host is INSTALLING_ARMHF (the apt run
     inside ``ensure_runtime``); it is reported before that call.
 
+    ``install_original_engine`` adds the image's own DGT Stockfish to the UC
+    engine list (injected for tests; defaults to installing the catalog's
+    ``dgt-stockfish``, which links to the binary under ``CENTAUR_HOME``). It
+    runs only when the image carries ``engines/stockfish`` and returns whether
+    the engine was added. A False is logged as a warning and does not fail
+    the import: Centaur runs without it, and the engine can be installed by
+    hand.
+
     Every stage and every failure is also written to the persistent event log
     (Settings > System). Live progress disappears with the page and with the
     process, so after the fact there was no way to place a stalled or killed
@@ -619,6 +636,8 @@ def install_from_image(
         from universalchess.services.centaur_engine_proxy.hook import install_engine_hook
 
         install_hook = install_engine_hook
+    if install_original_engine is None:
+        install_original_engine = _install_dgt_stockfish
     image_path = Path(image_path)
     dest = Path(dest)
     tmp_dir = Path(tmp_dir)
@@ -758,6 +777,10 @@ def install_from_image(
     report(ImportStage.CONFIGURING, "Configuring engine proxy...")
     with _step("Install engine proxy hook", ENGINE_HOOK_FAILED_MSG):
         install_hook(dest / "engines")
+    # Offer the image's own Stockfish as a UC engine. After the hook, which
+    # replaces only engines/stockfish_pi, so engines/stockfish is the DGT binary.
+    if (dest / "engines" / "stockfish").is_file() and not install_original_engine():
+        log_import_event(ORIGINAL_ENGINE_NOT_ADDED_EVENT, level="warning")
     # A freshly imported tree has no settings/factory.info, so Centaur would boot
     # into the factory Test Screen. Seed the marker so the import yields a board
     # that boots straight to play (see ensure_factory_marker for the full why).
@@ -778,6 +801,22 @@ def install_from_image(
         duration_ms=int((time.monotonic() - started_at) * 1000),
     )
     return InstallResult(app_dir=str(app_dir), installed_path=str(dest), file_count=file_count)
+
+
+def _install_dgt_stockfish() -> bool:
+    """Add Original DGT Stockfish to the engine list; True once it is installed.
+
+    A manager of its own, as the web install endpoint uses: install state
+    lives on the instance, so sharing one would reset the progress, error and
+    stop flag of an engine install the user has running.
+
+    Imported here, not at module level: the engine manager pulls in the whole
+    engine install stack, which the rest of the import does not need.
+    """
+    from universalchess.managers.engine_manager import EngineManager
+    from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
+
+    return EngineManager().install_engine(DGT_STOCKFISH_ENGINE_NAME)
 
 
 def _install_app_dir(app_dir: Path, dest: Path, copytree: Callable) -> None:

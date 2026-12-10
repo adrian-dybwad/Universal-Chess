@@ -37,6 +37,7 @@ from universalchess.services.centaur_import.installer import (
     DAMAGED_FILESYSTEM_MSG,
     EPAPER_SETTINGS_INCOMPLETE_EVENT,
     MOUNT_HELPER,
+    ORIGINAL_ENGINE_NOT_ADDED_EVENT,
     SETTINGS_PARTITION_UNREADABLE_EVENT,
     _gunzip_to,
     ensure_armhf_support,
@@ -61,13 +62,15 @@ def _make_app_tree(
     *,
     cruft: bool = False,
     binary_text: str = _BINARY_READING_EPAPER_INFO,
+    dgt_engine: bool = False,
 ) -> Path:
     """Create a realistic Centaur app directory under ``base``.
 
     Mirrors the official DGT Buildroot layout: an executable ``centaur`` next to
     ``engines/`` and ``fonts/``. ``cruft=True`` adds the debug files the import
     is expected to strip. ``binary_text`` selects which DGT build the binary
-    stands for.
+    stands for. ``dgt_engine=True`` adds ``engines/stockfish``, the 2018 DGT
+    Stockfish build the real images carry beside the ``stockfish_pi`` wrapper.
     """
     app = base / subdir
     (app / "engines").mkdir(parents=True)
@@ -77,6 +80,8 @@ def _make_app_tree(
     binary.chmod(0o755)
     (app / "engines" / "stockfish_pi").write_text("#!engine\n")
     (app / "engines" / "stockfish_pi").chmod(0o755)
+    if dgt_engine:
+        (app / "engines" / "stockfish").write_bytes(b"\x7fELF dgt stockfish")
     (app / "fonts" / "Font.ttf").write_bytes(b"\x00\x01")
     if cruft:
         (app / "core.1234").write_bytes(b"\x7fELFcoredump")
@@ -249,11 +254,13 @@ class _FakeMounter:
         cruft: bool = True,
         populate: bool = True,
         binary_text: str = _BINARY_READING_EPAPER_INFO,
+        dgt_engine: bool = False,
     ):
         self.mount_root = Path(mount_root)
         self.cruft = cruft
         self.populate = populate
         self.binary_text = binary_text
+        self.dgt_engine = dgt_engine
         self.calls: list[str] = []
         self.commands: list[list] = []
 
@@ -268,6 +275,7 @@ class _FakeMounter:
                 subdir="home/pi/centaur",
                 cruft=self.cruft,
                 binary_text=self.binary_text,
+                dgt_engine=self.dgt_engine,
             )
         elif verb == "stage":
             # `stage <src> <dst>`: copy the detected app dir to the staging dir,
@@ -294,6 +302,9 @@ def _install(tmp_path, **overrides):
     # dedicated tests). Tests that care pass their own ``ensure_runtime``.
     ensure_runtime = overrides.pop("ensure_runtime", lambda _runner: True)
     decompress = overrides.pop("decompress", _fake_decompress)
+    # Adding the DGT engine to the catalog writes under /opt; tests that care
+    # pass their own.
+    install_original_engine = overrides.pop("install_original_engine", lambda: True)
     return runner, install_from_image(
         image,
         dest,
@@ -302,6 +313,7 @@ def _install(tmp_path, **overrides):
         runner=runner,
         decompress=decompress,
         ensure_runtime=ensure_runtime,
+        install_original_engine=install_original_engine,
         **overrides,
     )
 
@@ -447,6 +459,85 @@ def test_install_from_image_installs_engine_proxy_hook(tmp_path):
     assert hook.is_file()
     assert os.access(hook, os.X_OK)
     assert "universalchess.services.centaur_engine_proxy" in hook.read_text()
+
+
+class _OriginalEngineInstaller:
+    """Records each call, and whether the DGT engine was in place when it came."""
+
+    def __init__(self, dest: Path, *, succeeds: bool = True) -> None:
+        self._engine = dest / "engines" / "stockfish"
+        self._succeeds = succeeds
+        self.engine_present_at_call: list[bool] = []
+
+    def __call__(self) -> bool:
+        self.engine_present_at_call.append(self._engine.is_file())
+        return self._succeeds
+
+
+def test_an_image_with_the_dgt_engine_adds_it_to_the_engine_list(tmp_path):
+    """Importing an image that carries DGT's Stockfish installs it as a UC engine.
+
+    Why this test exists: Original DGT Stockfish is a link to the imported
+    binary. Without this step the user would have to find it in the engine
+    list and install it by hand after every import. It must run after the copy
+    and exec bits, or the link would point at a file that is not there yet.
+
+    How a regression manifests: the installer is not called, called more than
+    once, or called before ``engines/stockfish`` is in place.
+    """
+    dest = tmp_path / "dest" / "centaur"
+    installer = _OriginalEngineInstaller(dest)
+
+    _install(
+        tmp_path,
+        dest=dest,
+        runner=_FakeMounter(tmp_path / "mnt", dgt_engine=True),
+        install_original_engine=installer,
+    )
+
+    assert installer.engine_present_at_call == [True]
+    assert os.access(dest / "engines" / "stockfish", os.X_OK)
+
+
+def test_an_image_without_the_dgt_engine_adds_nothing(tmp_path):
+    """No ``engines/stockfish`` in the image, no attempt to add the engine.
+
+    Why this test exists: an install attempt with no binary fails, and a failed
+    attempt logs a warning -- on every import of an image that never had the
+    engine.
+
+    How a regression manifests: the installer is called.
+    """
+    dest = tmp_path / "dest" / "centaur"
+    installer = _OriginalEngineInstaller(dest)
+
+    _install(tmp_path, dest=dest, install_original_engine=installer)
+
+    assert installer.engine_present_at_call == []
+
+
+def test_a_failed_dgt_engine_install_is_logged_and_the_import_succeeds(tmp_path, recorded_events):
+    """The import is about Original Centaur; the engine list entry is extra.
+
+    Why this test exists: Original Centaur runs whether or not its engine is
+    also offered to UC games, so failing the import over it would take away
+    the part that works. The failure still has to be visible.
+
+    How a regression manifests: CentaurImportError is raised, or no warning
+    names the failure.
+    """
+    dest = tmp_path / "dest" / "centaur"
+    installer = _OriginalEngineInstaller(dest, succeeds=False)
+
+    _, result = _install(
+        tmp_path,
+        dest=dest,
+        runner=_FakeMounter(tmp_path / "mnt", dgt_engine=True),
+        install_original_engine=installer,
+    )
+
+    assert Path(result.installed_path) == dest
+    assert ORIGINAL_ENGINE_NOT_ADDED_EVENT in _warnings(recorded_events())
 
 
 # ---------------------------------------------------------------------------

@@ -35,6 +35,7 @@ from dataclasses import dataclass
 import pytest
 
 from universalchess.managers.engine_manager import ENGINES
+from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
 from universalchess.services.engine_catalog_view import build_engine_rows
 
 # The two tokens get_current_arch() produces. Deliberately not 'aarch64' or
@@ -77,16 +78,20 @@ class _FakeEngineManager:
     condition it is about.
     """
 
-    def __init__(self, installed=(), needs_repair=(), missing_nets=None):
+    def __init__(self, installed=(), needs_repair=(), missing_nets=None, blocked=None):
         self._installed = set(installed)
         self._needs_repair = set(needs_repair)
         self._missing_nets = missing_nets or {}
+        self._blocked = blocked or {}
 
     def is_installed(self, name: str) -> bool:
         return name in self._installed
 
     def needs_repair(self, name: str) -> bool:
         return name in self._needs_repair
+
+    def install_blocked_reason(self, name: str) -> str | None:
+        return self._blocked.get(name)
 
     def can_repair(self, name: str) -> bool:
         return name in self._missing_nets
@@ -290,6 +295,45 @@ class TestThisDeviceDecidesWhatCanBeInstalled:
 
         assert row.supported is True
         assert row.unsupported_reason is None
+
+    def test_an_engine_blocked_on_this_device_says_why(self):
+        """A blocked install reads as unsupported, with the manager's reason.
+
+        Why: Original DGT Stockfish runs on every architecture the board has,
+        yet cannot be installed until Original Centaur is imported, because it
+        is a link to the imported binary. The list must show that reason in
+        place of an Install button that would fail.
+
+        How a regression manifests: the row is supported with no reason, so
+        pressing Install returns a bare failure.
+        """
+        reason = "Import Original Centaur first."
+        manager = _FakeEngineManager(blocked={DGT_STOCKFISH_ENGINE_NAME: reason})
+
+        blocked = row_named(build_rows(engine_manager=manager), DGT_STOCKFISH_ENGINE_NAME)
+        unaffected = row_named(build_rows(engine_manager=manager), SUPPORTED_ENGINE)
+
+        assert blocked.supported is False
+        assert blocked.unsupported_reason == reason
+        assert unaffected.supported is True
+        assert unaffected.unsupported_reason is None
+
+    def test_the_architecture_reason_wins_over_a_block(self):
+        """An engine this CPU cannot run reports that, not a fixable block.
+
+        Why: a block names something the user can do; on an engine the board
+        cannot run at all, that advice would send them to import Centaur for an
+        engine that would still not install.
+
+        How a regression manifests: the row's reason is the block text.
+        """
+        unsupported_32 = next(r for r in build_rows(arch=ARCH_32) if not r.supported)
+        block = "Import Original Centaur first."
+        manager = _FakeEngineManager(blocked={unsupported_32.name: block})
+
+        row = row_named(build_rows(engine_manager=manager, arch=ARCH_32), unsupported_32.name)
+
+        assert row.unsupported_reason == unsupported_32.unsupported_reason
 
 
 class TestBrokenAndPausedEnginesAreVisibleInTheList:

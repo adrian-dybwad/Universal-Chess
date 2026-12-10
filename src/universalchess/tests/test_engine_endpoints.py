@@ -860,6 +860,7 @@ EXPECTED_LICENSES = {
     "reckless": "AGPL-3.0",
     "worstfish": "GPL-3.0",
     "drawfish": "GPL-3.0",
+    "dgt-stockfish": "GPL-3.0",
 }
 INSTALLED_SOURCE_URL = (
     "https://example.invalid/releases/download/engines-1/claudia-arm64-source.tar.gz"

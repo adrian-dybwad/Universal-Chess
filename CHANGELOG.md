@@ -756,6 +756,30 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   System and Check for OS updates (the control that refreshes apt indexes)
   instead of a generic network hint with no in-app next step.
 
+- **Original DGT Stockfish as an engine**: the Stockfish build DGT shipped
+  in 2018 (`engines/stockfish` in the imported Original Centaur) is now a
+  catalog engine. It can be chosen on the Original Centaur card, for a
+  player, and for Hand+Brain, so Centaur can keep its original play while
+  every other engine stays selectable. Importing Original Centaur adds it to
+  the engine list. It is a link to the imported binary rather than a copy,
+  so a re-import updates it, and uninstalling removes only the link. Until
+  Original Centaur is imported, its card says to import it first. The engine
+  proxy caps every engine at Hash 16 MB and MultiPV 1, which kept Centaur's
+  hint to one move where the original showed the three best. With this
+  engine selected, the proxy passes the Hash 128 and MultiPV 10 Centaur asks
+  for, as the original software ran it on the same boards. Every other
+  engine keeps the cap. On 64-bit boards the import now also installs
+  `libstdc++6:armhf`, the C++ runtime this binary links against; `centaur`
+  itself does not need it, so the 32-bit runtime installed until now was not
+  enough to start the engine. Installing the engine from the engine list runs
+  the same runtime step, because a board imported before it got a link to a
+  binary that failed with `libstdc++.so.6: cannot open shared object file`.
+  The install then starts the engine once and removes the link again if it
+  does not start, so the engine is never offered in a state where it cannot
+  run. When the engine exits at startup, the Centaur engine proxy logs one
+  error and ends the session with the engine's exit status, where it used to
+  crash with a `BrokenPipeError` traceback.
+
 - **Handing over to the original Centaur stops UC's own board polling**: once
   the binary could execute, every launch still bounced straight back to the
   menu. Centaur's startup handshake failed four times with `Initial PING:

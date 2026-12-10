@@ -38,12 +38,15 @@ from universalchess.services.centaur_engine_proxy import (
 from universalchess.services.centaur_engine_proxy.hook import render_launcher
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
+    CENTAUR_REQUESTED_LIMITS,
     MEMORY_SAFE_HASH_MAX_MB,
+    MEMORY_SAFE_LIMITS,
     MEMORY_SAFE_MULTIPV_MAX,
     allows_setoption,
     ensure_info_multipv,
     info_line_has_pv,
     is_uci_engine_output_line,
+    memory_limits_for,
     parse_advertised_option_name,
     parse_bestmove,
     synthetic_info_for_move,
@@ -54,6 +57,7 @@ from universalchess.services.centaur_engine_proxy.proxy import (
 )
 from universalchess.services.centaur_engine_proxy.proxy import main as proxy_main
 from universalchess.services.centaur_engine_proxy.tracker import START_FEN
+from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
 
 # ---------------------------------------------------------------------------
 # Option rewriting (memory-safety floor)
@@ -840,6 +844,195 @@ def test_run_proxy_does_not_synthesize_info_when_engine_already_sent_a_pv():
     assert "multipv 1 pv e7e5" in to_centaur  # inserted on the real info line
     assert synthetic_info_for_move("e7e5") not in to_centaur
     assert "score cp 30" in to_centaur
+
+
+# ---------------------------------------------------------------------------
+# Per-engine memory limits (Original DGT Stockfish honours Centaur's request)
+# ---------------------------------------------------------------------------
+
+# What Centaur sends every engine it starts.
+CENTAUR_HASH_REQUEST = "setoption name Hash value 128"
+CENTAUR_MULTIPV_REQUEST = "setoption name MultiPV value 10"
+
+# Engines that keep the memory floor. Stockfish is the NNUE build the floor was
+# set for; ct800 and drawfish stand for a foreign engine and a derived one.
+FLOORED_ENGINES = ["stockfish", "ct800", "drawfish"]
+
+
+@pytest.mark.parametrize(
+    ("engine_name", "expected"),
+    [(DGT_STOCKFISH_ENGINE_NAME, CENTAUR_REQUESTED_LIMITS)]
+    + [(name, MEMORY_SAFE_LIMITS) for name in FLOORED_ENGINES],
+)
+def test_only_the_original_dgt_engine_is_exempt_from_the_memory_floor(engine_name, expected):
+    """The 2018 DGT Stockfish runs with what Centaur asks; every other engine is floored.
+
+    Why this test exists: the floor exists because modern NNUE Stockfish grows
+    past the board's memory at Centaur's Hash 128 / MultiPV 10. The DGT build is
+    the engine the original software shipped with those settings, and its
+    MultiPV is what Centaur's three-best-moves hint needs.
+
+    How a regression manifests: the DGT engine is floored (the hint shows one
+    move again), or another engine is unfloored (it can run the board out of
+    memory).
+    """
+    assert memory_limits_for(engine_name) == expected
+
+
+def test_run_proxy_forwards_centaurs_hash_and_multipv_unchanged_when_unfloored():
+    """Under the DGT engine's limits, Centaur's Hash and MultiPV reach it as sent.
+
+    Why this test exists: the limits only matter if the forwarding path applies
+    them. MultiPV 10 is how Centaur gets the candidate moves its hint shows.
+
+    How a regression manifests: either line arrives clamped to the floor.
+    """
+    centaur_in = [
+        "uci\n",
+        f"{CENTAUR_HASH_REQUEST}\n",
+        f"{CENTAUR_MULTIPV_REQUEST}\n",
+        "isready\n",
+    ]
+    engine_in = _Capture()
+
+    run_proxy(
+        centaur_in,
+        _Capture(),
+        engine_in,
+        ["uciok\n", "readyok\n"],
+        memory_limits=CENTAUR_REQUESTED_LIMITS,
+    )
+
+    forwarded = engine_in.text()
+    assert f"{CENTAUR_HASH_REQUEST}\n" in forwarded
+    assert f"{CENTAUR_MULTIPV_REQUEST}\n" in forwarded
+
+
+def test_build_config_setoptions_leaves_configured_values_unclamped_when_unfloored():
+    """A profile's own Hash/MultiPV are not clamped for the DGT engine either.
+
+    Why this test exists: the injected profile options go out after Centaur's
+    setoptions, so a clamped profile value would override the unclamped one
+    Centaur sent and bring the floor back by another route.
+
+    How a regression manifests: the rendered lines carry the floor values.
+    """
+    lines = build_config_setoptions({"Hash": 128, "MultiPV": 10}, CENTAUR_REQUESTED_LIMITS)
+
+    assert CENTAUR_HASH_REQUEST in lines
+    assert CENTAUR_MULTIPV_REQUEST in lines
+
+
+class _FakeEngineProcess:
+    """Stands in for the engine subprocess ``main`` starts."""
+
+    def __init__(self, *_args, **_kwargs) -> None:
+        self.stdin = _Capture()
+        self.stdout = iter(())
+        self.stderr = iter(())
+        self.returncode = 0
+
+    def wait(self) -> int:
+        return self.returncode
+
+
+@pytest.mark.parametrize(
+    ("engine_name", "expected_limits", "expected_hash_line"),
+    [
+        (DGT_STOCKFISH_ENGINE_NAME, CENTAUR_REQUESTED_LIMITS, CENTAUR_HASH_REQUEST),
+        ("stockfish", MEMORY_SAFE_LIMITS, f"setoption name Hash value {MEMORY_SAFE_HASH_MAX_MB}"),
+    ],
+)
+@pytest.mark.usefixtures("restored_root_logging")
+def test_proxy_main_applies_the_configured_engines_memory_limits(
+    monkeypatch, engine_name, expected_limits, expected_hash_line
+):
+    """``main`` picks the limits from the configured engine, for both input routes.
+
+    Why this test exists: the limits are chosen per launch from the Original
+    Centaur card's engine. If ``main`` passed the default to either Centaur's
+    stream or the injected profile options, the DGT engine would still be
+    floored on the board while every unit above passed.
+
+    How a regression manifests: the limits handed to ``run_proxy`` or the
+    injected Hash line do not match the configured engine.
+    """
+    proxy_module = "universalchess.services.centaur_engine_proxy.proxy"
+    monkeypatch.setattr(
+        "universalchess.services.centaur_engine_proxy.config.load_proxy_config",
+        lambda _read: ProxyConfig(engine_name=engine_name, options={"Hash": 128}),
+    )
+    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: "/fake/engine")
+    monkeypatch.setattr("subprocess.Popen", _FakeEngineProcess)
+    monkeypatch.setattr(f"{proxy_module}.build_recorder", lambda: None)
+    monkeypatch.setattr(f"{proxy_module}.build_publisher", lambda: None)
+    runs = []
+    monkeypatch.setattr(f"{proxy_module}.run_proxy", lambda *_args, **kwargs: runs.append(kwargs))
+
+    assert proxy_main() == 0
+
+    assert len(runs) == 1
+    assert runs[0]["memory_limits"] == expected_limits
+    assert expected_hash_line in runs[0]["inject_options"]
+
+
+# What a shell reports for a program the loader could not start, as the DGT
+# engine did without libstdc++.
+ENGINE_COULD_NOT_START_STATUS = 127
+
+
+class _BrokenPipe(_Capture):
+    """Engine stdin after the engine has exited: every write raises."""
+
+    def write(self, _s):
+        raise BrokenPipeError(32, "Broken pipe")
+
+
+class _EngineThatExited(_FakeEngineProcess):
+    """An engine process that died at startup."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.stdin = _BrokenPipe()
+        self.returncode = ENGINE_COULD_NOT_START_STATUS
+
+
+# A crashed engine: the status a process killed by SIGSEGV reports.
+def test_proxy_main_ends_the_session_when_the_engine_has_exited(monkeypatch, caplog):
+    """An engine that is gone ends the proxy with one error and the engine's status.
+
+    Why this test exists: Centaur's first ``uci`` went to an engine that had
+    already failed to load, and the write's ``BrokenPipeError`` escaped
+    ``run_proxy`` as a traceback in Centaur's log, beside the engine's own
+    loader error, with the proxy exiting 1 whatever the engine reported.
+
+    How a regression manifests: ``main`` raises, returns something other than
+    the engine's status, keeps reading Centaur's input after the pipe broke,
+    or logs no error (or more than one) saying the engine exited.
+    """
+    proxy_module = "universalchess.services.centaur_engine_proxy.proxy"
+    # main() replaces the root handlers, caplog's among them; where the
+    # records go is covered by test_the_proxy_process_logs_to_stderr_only.
+    monkeypatch.setattr(f"{proxy_module}.setup_logging", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        "universalchess.services.centaur_engine_proxy.config.load_proxy_config",
+        lambda _read: ProxyConfig(engine_name="stockfish", options={}),
+    )
+    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: "/fake/engine")
+    monkeypatch.setattr("subprocess.Popen", _EngineThatExited)
+    monkeypatch.setattr(f"{proxy_module}.build_recorder", lambda: None)
+    monkeypatch.setattr(f"{proxy_module}.build_publisher", lambda: None)
+    centaur_in = iter(["uci\n", "isready\n"])
+    monkeypatch.setattr("sys.stdin", centaur_in)
+    monkeypatch.setattr("sys.stdout", _Capture())
+
+    with caplog.at_level(logging.ERROR):
+        assert proxy_main() == ENGINE_COULD_NOT_START_STATUS
+
+    assert next(centaur_in) == "isready\n"
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert "engine exited" in errors[0].getMessage()
 
 
 # ---------------------------------------------------------------------------

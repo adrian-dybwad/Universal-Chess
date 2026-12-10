@@ -2,7 +2,8 @@
 
 Centaur execs ``engines/stockfish_pi`` and speaks UCI to it. This proxy takes
 that path: it forwards UCI both ways to a configured UC engine, enforces the
-memory-safety floor on Hash/MultiPV, injects the user's configured options, and
+memory-safety floor on Hash/MultiPV (for every engine but Original DGT
+Stockfish, see ``memory_limits_for``), injects the user's configured options, and
 reconstructs+records the game from Centaur's ``position`` stream -- so Centaur
 can use any engine with no modified binary and its games land in UC's database.
 
@@ -22,11 +23,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from universalchess.board.logging import log, setup_logging
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
+    MEMORY_SAFE_LIMITS,
+    MemoryLimits,
     allows_setoption,
     build_config_setoptions,
     ensure_info_multipv,
     info_line_has_pv,
     is_uci_engine_output_line,
+    memory_limits_for,
     parse_advertised_option_name,
     parse_bestmove,
     rewrite_setoption_line,
@@ -59,6 +63,7 @@ def run_proxy(
     publisher=None,
     inject_options: Iterable[str] = (),
     debug: bool = False,
+    memory_limits: MemoryLimits = MEMORY_SAFE_LIMITS,
 ) -> None:
     """Forward UCI between Centaur and the engine, recording the game.
 
@@ -71,7 +76,8 @@ def run_proxy(
       reconstructed board is mirrored to the web via ``publisher`` (fen.log +
       broadcast); a recording or publish failure is logged and swallowed so it
       never breaks play;
-    - Centaur's ``setoption`` lines are rewritten to the memory floor before
+    - Centaur's ``setoption`` lines are rewritten to ``memory_limits`` (the
+      memory floor unless the engine is exempt) before
       forwarding; names the engine did not advertise in its ``uci`` handshake
       are dropped (Centaur always sends Stockfish's options; other engines exit
       on them). Engine stdout that is not UCI (banners, "No such option") is
@@ -212,11 +218,11 @@ def run_proxy(
                             f"bestmove {move} (terminal)",
                         )
 
-    pump = threading.Thread(target=pump_engine, name="centaur-proxy-engine-pump", daemon=True)
-    pump.start()
-
     injected = False
-    for raw in centaur_in:
+
+    def forward_centaur_line(raw: str) -> None:
+        """Forward one Centaur command; raises BrokenPipeError once the engine has exited."""
+        nonlocal injected
         line = raw.rstrip("\n")
         stripped = line.strip()
         lowered = stripped.lower()
@@ -247,11 +253,25 @@ def run_proxy(
             with advertised_lock:
                 names = set(advertised_names)
             if not allows_setoption(names, line):
-                continue
-            out_line = rewrite_setoption_line(line)
+                return
+            out_line = rewrite_setoption_line(line, memory_limits)
         else:
             out_line = line
         _write_line(engine_in, out_line)
+
+    pump = threading.Thread(target=pump_engine, name="centaur-proxy-engine-pump", daemon=True)
+    pump.start()
+
+    try:
+        for raw in centaur_in:
+            forward_centaur_line(raw)
+    except BrokenPipeError:
+        # Every write while forwarding goes to the engine, so a broken pipe
+        # means it has exited -- typically at startup, with the reason on its
+        # stderr, which main() logs. Nothing further Centaur sends can be
+        # answered, so the session ends here. No traceback: the stack says
+        # nothing about why the engine exited.
+        log.error("centaur-proxy: the engine exited; ending the session")  # noqa: TRY400
 
     # The engine may already have exited, so the final flush meets a broken pipe.
     with contextlib.suppress(BrokenPipeError):
@@ -338,7 +358,8 @@ def main() -> int:
     tracker = PositionTracker()
     recorder = build_recorder()
     publisher = build_publisher()
-    inject_options = build_config_setoptions(config.options)
+    memory_limits = memory_limits_for(config.engine_name)
+    inject_options = build_config_setoptions(config.options, memory_limits)
 
     try:
         run_proxy(
@@ -351,6 +372,7 @@ def main() -> int:
             publisher=publisher,
             inject_options=inject_options,
             debug=debug,
+            memory_limits=memory_limits,
         )
     finally:
         proc.wait()

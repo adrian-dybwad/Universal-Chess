@@ -2,7 +2,10 @@
 # Root helper that provisions everything a 64-bit (arm64) host needs to run the
 # imported Centaur binary under Universal Chess. Centaur is a 32-bit armhf ELF,
 # so on arm64 it needs:
-#   - the armhf runtime  (libc6:armhf) so the binary can execute at all, and
+#   - the armhf runtime  (libc6:armhf) so the binary can execute at all,
+#   - the armhf C++ runtime (libstdc++6:armhf) that DGT's own Stockfish build
+#     (engines/stockfish) links against -- centaur does not need it, so without
+#     it Original Centaur starts but its original engine does not, and
 #   - the armhf cross toolchain (gcc-arm-linux-gnueabihf + libc6-dev-armhf-cross)
 #     so the display "translate" shim (spishim.so) can be built for centaur's
 #     armhf ABI on this aarch64 host.
@@ -59,16 +62,18 @@
 set -u
 
 # Fixed package set. libc6:armhf pulls the loader plus the core C library the
-# binary and shim need at run time; gcc-arm-linux-gnueabihf + libc6-dev-armhf-cross
-# are the cross toolchain the shim build invokes on this host. Only libc6:armhf is
-# a foreign-arch (armhf) package; the two cross packages are native (arm64) and
-# need no foreign architecture. qemu-user-static is installed only when the
+# binary and shim need at run time; libstdc++6:armhf is the C++ runtime of DGT's
+# Stockfish build; gcc-arm-linux-gnueabihf + libc6-dev-armhf-cross are the cross
+# toolchain the shim build invokes on this host. libc6:armhf and libstdc++6:armhf
+# are the foreign-arch (armhf) packages; the two cross packages are native
+# (arm64) and need no foreign architecture. qemu-user-static is installed only when the
 # host is measured unable to exec AArch32. Additional armhf libraries
 # Centaur may need surface later as a clear "cannot open shared object" and can
 # be appended here.
 ARMHF_RUNTIME_PKG="libc6:armhf"
+ARMHF_CXX_RUNTIME_PKG="libstdc++6:armhf"
 QEMU_PKG="qemu-user-static"
-REQUIRED_PACKAGES="$ARMHF_RUNTIME_PKG gcc-arm-linux-gnueabihf libc6-dev-armhf-cross"
+REQUIRED_PACKAGES="$ARMHF_RUNTIME_PKG $ARMHF_CXX_RUNTIME_PKG gcc-arm-linux-gnueabihf libc6-dev-armhf-cross"
 
 # Where libc6:armhf installs the AArch32 dynamic loader. /lib is a symlink to
 # /usr/lib on a merged-/usr image, but both are listed so an unmerged one still

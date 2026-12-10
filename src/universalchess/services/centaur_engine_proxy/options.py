@@ -11,6 +11,9 @@ transforms so they are unit-tested directly.
 """
 
 import re
+from dataclasses import dataclass
+
+from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
 
 # Memory-safety caps for a low-RAM board (~512 MB). Centaur requests Hash 128 +
 # MultiPV 10, which makes modern NNUE Stockfish grow past available memory and
@@ -20,11 +23,36 @@ import re
 MEMORY_SAFE_HASH_MAX_MB = 16
 MEMORY_SAFE_MULTIPV_MAX = 1
 
+
+@dataclass(frozen=True)
+class MemoryLimits:
+    """Ceilings for an engine's ``Hash`` (MB) and ``MultiPV``; None leaves one unclamped."""
+
+    hash_max_mb: int | None
+    multipv_max: int | None
+
+
+MEMORY_SAFE_LIMITS = MemoryLimits(
+    hash_max_mb=MEMORY_SAFE_HASH_MAX_MB, multipv_max=MEMORY_SAFE_MULTIPV_MAX
+)
+# What Centaur sends passes through. Only for the 2018 DGT Stockfish, which the
+# original software shipped with Hash 128 / MultiPV 10 on the same boards, and
+# whose MultiPV is how Centaur gets the candidate moves its hint shows.
+CENTAUR_REQUESTED_LIMITS = MemoryLimits(hash_max_mb=None, multipv_max=None)
+
+
+def memory_limits_for(engine_name: str) -> MemoryLimits:
+    """Return the limits for the engine the Original Centaur card has selected."""
+    if engine_name == DGT_STOCKFISH_ENGINE_NAME:
+        return CENTAUR_REQUESTED_LIMITS
+    return MEMORY_SAFE_LIMITS
+
+
 # Option advertisements shown to Centaur in place of the real engine's list.
 # Centaur always execs stockfish_pi and then setoptions Hash 128, MultiPV 10,
 # and Skill Level; python-chess 0.x rejects a setoption above the advertised
 # max, so those maxima must be at least what Centaur sends. The proxy still
-# clamps Hash/MultiPV when forwarding to the real engine.
+# clamps Hash/MultiPV when forwarding, to the engine's ``memory_limits_for``.
 CENTAUR_FACE_HASH_MAX_MB = 128
 CENTAUR_FACE_MULTIPV_MAX = 10
 CENTAUR_FACE_SKILL_MAX = 20
@@ -40,37 +68,44 @@ _SETOPTION_RE = re.compile(
 )
 
 
-def _clamp_int(raw_value: str, ceiling: int) -> str:
-    """Clamp an integer-valued option to ``ceiling``; pass through if unparsable.
+def _clamp_int(raw_value: str, ceiling: int | None) -> str:
+    """Clamp an integer-valued option to ``ceiling``; pass through if unparsable or None.
 
     A non-numeric value is left untouched -- the engine, not the proxy, is the
     authority on rejecting malformed option values.
     """
+    if ceiling is None:
+        return raw_value
     try:
         return str(min(int(raw_value), ceiling))
     except (TypeError, ValueError):
         return raw_value
 
 
-def rewrite_setoption_line(line: str) -> str:
-    """Apply the memory-safety floor to a single ``setoption`` line.
+def _clamp_memory_option(name: str, value: str, limits: MemoryLimits) -> str | None:
+    """``value`` clamped by ``limits`` if ``name`` is Hash or MultiPV, else None."""
+    lname = name.lower()
+    if lname == "hash":
+        return _clamp_int(value, limits.hash_max_mb)
+    if lname == "multipv":
+        return _clamp_int(value, limits.multipv_max)
+    return None
 
-    Caps ``Hash`` and ``MultiPV`` to their memory-safe maxima and leaves every
-    other option unchanged. Non-setoption lines are returned verbatim. The match
-    is case-insensitive because UCI option names are case-insensitive in practice
+
+def rewrite_setoption_line(line: str, limits: MemoryLimits = MEMORY_SAFE_LIMITS) -> str:
+    """Apply ``limits`` to a single ``setoption`` line.
+
+    Caps ``Hash`` and ``MultiPV`` to the limits and leaves every other option
+    unchanged. Non-setoption lines are returned verbatim. The match is
+    case-insensitive because UCI option names are case-insensitive in practice
     and Centaur's casing must not let an oversized value slip through.
     """
     match = _SETOPTION_RE.match(line)
     if not match:
         return line
     name = match.group("name").strip()
-    value = match.group("value").strip()
-    lname = name.lower()
-    if lname == "hash":
-        value = _clamp_int(value, MEMORY_SAFE_HASH_MAX_MB)
-    elif lname == "multipv":
-        value = _clamp_int(value, MEMORY_SAFE_MULTIPV_MAX)
-    else:
+    value = _clamp_memory_option(name, match.group("value").strip(), limits)
+    if value is None:
         return line
     return f"setoption name {name} value {value}"
 
@@ -221,13 +256,13 @@ def allows_setoption(advertised_names: set, line: str) -> bool:
     return name.lower() in advertised_names
 
 
-def build_config_setoptions(options: dict) -> list:
+def build_config_setoptions(options: dict, limits: MemoryLimits = MEMORY_SAFE_LIMITS) -> list:
     """Build ``setoption`` lines for the user's configured engine options.
 
     ``options`` maps UCI option name -> value (str/int/bool). Booleans are
     emitted as UCI's lowercase ``true``/``false``. ``Hash`` and ``MultiPV`` are
-    clamped to the memory-safe maxima here too, so a configured value can lower
-    but never raise the ceiling. Order is stable (sorted) for deterministic
+    clamped to ``limits`` here too, so a configured value can lower but never
+    raise the ceiling. Order is stable (sorted) for deterministic
     output and tests. None values are skipped. When 3–5-piece Syzygy tables
     are installed and enabled, ``SyzygyPath`` is added unless the caller
     already set one.
@@ -245,10 +280,8 @@ def build_config_setoptions(options: dict) -> list:
             rendered = "true" if value else "false"
         else:
             rendered = str(value)
-        lname = name.lower()
-        if lname == "hash":
-            rendered = _clamp_int(rendered, MEMORY_SAFE_HASH_MAX_MB)
-        elif lname == "multipv":
-            rendered = _clamp_int(rendered, MEMORY_SAFE_MULTIPV_MAX)
+        clamped = _clamp_memory_option(name, rendered, limits)
+        if clamped is not None:
+            rendered = clamped
         lines.append(f"setoption name {name} value {rendered}")
     return lines

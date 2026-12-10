@@ -5103,7 +5103,8 @@ function CentaurSettings() {
   // Centaur engine-proxy config (translate mode): which UC engine Centaur drives
   // and its profile -- a generated "Profile-<hex>", or the reserved "Default",
   // chosen exactly like a player's profile. The profile resolves to UCI options
-  // server-side; Hash is clamped to the memory floor there too.
+  // server-side; the proxy clamps Hash to the memory floor for every engine but
+  // Original DGT Stockfish, which gets the Hash and MultiPV Centaur asks for.
   const [engineList, setEngineList] = useState<{ value: string; label: string }[]>([]);
   const [centaurEngine, setCentaurEngine] = useState('stockfish');
   const [centaurLevel, setCentaurLevel] = useState('Default');

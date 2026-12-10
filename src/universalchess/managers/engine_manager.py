@@ -75,6 +75,7 @@ from universalchess.services.build_progress import (
     ReportedBuildProgress,
     read_process_table,
 )
+from universalchess.services.dgt_stockfish import DGT_STOCKFISH_BINARY, DGT_STOCKFISH_ENGINE_NAME
 from universalchess.services.download_progress import (
     DownloadProgress,
     DownloadProgressReader,
@@ -626,6 +627,14 @@ class EngineDefinition:
     # architectures). Mutually exclusive with is_system_package and with having
     # a repo_url (there is nothing to fetch or build).
     is_bundled: bool = False
+    # Absolute path of a binary another install provides (Original DGT
+    # Stockfish, from the Original Centaur import). Installing links
+    # engines/<name> to it; nothing is fetched, built or copied, and uninstall
+    # removes only the link. None for every engine that installs its own binary.
+    imported_binary_path: str | None = None
+    # The binary is 32-bit ARM, so on a 64-bit board installing first runs the
+    # Centaur import's armhf runtime helper (a no-op where it is not needed).
+    needs_armhf_runtime: bool = False
     clone_with_submodules: bool = False  # Use --recurse-submodules when cloning
     # Git tag/branch/commit to build. None tracks the repo's default branch (master).
     # Pin a specific release tag when the default branch is a moving target whose
@@ -779,6 +788,47 @@ def engine_supports_arch(engine: "EngineDefinition", arch: str) -> bool:
 
     """
     return engine.supported_archs is None or arch in engine.supported_archs
+
+
+# Install errors for an imported engine. Both name a remedy reachable from the
+# engine list; the import's own armhf message says to retry the import.
+ARMHF_RUNTIME_FAILED_MSG = (
+    "Could not install the 32-bit support Original DGT Stockfish needs on this "
+    "board. In Settings > System, use Check for OS updates, then install it again."
+)
+IMPORTED_ENGINE_DOES_NOT_START_MSG = (
+    "{display_name} does not start on this board ({reason}). Re-import Original "
+    "Centaur, then install it again."
+)
+
+
+def _provision_armhf_runtime() -> bool:
+    """Run the Centaur import's armhf runtime helper; True once the runtime is in place.
+
+    The helper's failure is already written to the event log, with apt's
+    output, before it raises; the caller only needs the outcome. Imported here
+    because the import package depends on this module.
+    """
+    from universalchess.services.centaur_import.installer import (
+        CentaurImportError,
+        ensure_armhf_support,
+    )
+
+    try:
+        ensure_armhf_support()
+    except CentaurImportError:
+        return False
+    return True
+
+
+def _probe_engine(engine_path: str) -> list[object]:
+    """Launch the engine at ``engine_path`` and return its UCI options.
+
+    Imported here because ``uci_schema`` depends on this module.
+    """
+    from universalchess.services import uci_schema
+
+    return uci_schema.probe_options(engine_path)
 
 
 def arch_unsupported_reason(
@@ -1680,6 +1730,31 @@ ENGINES = {
         estimated_install_minutes=0,
         has_prebuilt=False,
     ),
+    # === IMPORTED (provided by the Original Centaur install) ===
+    # The 2018 Stockfish build the DGT software shipped with. Installing links
+    # to the imported binary, so it is offered only after Original Centaur has
+    # been imported (see install_blocked_reason). It is a 32-bit ARM binary:
+    # on a 64-bit board it runs through the armhf runtime the import provisions.
+    DGT_STOCKFISH_ENGINE_NAME: EngineDefinition(
+        name=DGT_STOCKFISH_ENGINE_NAME,
+        display_name="Original DGT Stockfish",
+        summary="Centaur's own engine",
+        description="The Stockfish build DGT shipped with the original Centaur software in 2018, taken from the imported Original Centaur install. Choosing it for Original Centaur gives the original play and the original three-move hint; it can also play in Universal Chess games and Hand+Brain. Available once Original Centaur has been imported.",
+        license_id="GPL-3.0",
+        repo_url=None,
+        info_url="https://stockfishchess.org",
+        build_commands=[],
+        binary_path="",
+        is_system_package=False,
+        package_name=None,
+        extra_files=[],
+        dependencies=[],
+        imported_binary_path=DGT_STOCKFISH_BINARY,
+        needs_armhf_runtime=True,
+        supported_archs=frozenset({"arm64", "armhf"}),
+        estimated_install_minutes=0,
+        has_prebuilt=False,
+    ),
 }
 
 
@@ -1779,6 +1854,8 @@ class EngineManager:
         record_store: EngineInstallRecordStore | None = None,
         tag_cache: GitHubTagCacheStore | None = None,
         signature_verifier: SignatureVerifier = sqv_verifies,
+        provision_armhf_runtime: Callable[[], bool] = _provision_armhf_runtime,
+        probe_engine: Callable[[str], list[object]] = _probe_engine,
     ):
         """Initialize the engine manager.
 
@@ -1793,9 +1870,18 @@ class EngineManager:
             signature_verifier: Checks a prebuilt release's manifest signature
                 against the shipped keyring. Defaults to sqv; injectable because
                 sqv and the keyring exist only on a board.
+            provision_armhf_runtime: Installs the 32-bit runtime an engine with
+                ``needs_armhf_runtime`` requires; returns whether it is in
+                place. Injectable because the real one runs apt through sudo.
+            probe_engine: Launches an engine by path and returns its options,
+                raising ``uci_schema.EngineProbeError`` when it does not start.
+                Used to confirm an imported engine runs before its install
+                succeeds; injectable because a test binary cannot run.
 
         """
         self.engines_dir = Path(engines_dir)
+        self._provision_armhf_runtime = provision_armhf_runtime
+        self._probe_engine = probe_engine
         self.build_tmp = Path(BUILD_TMP)
         self._record_store = record_store if record_store is not None else INSTALL_RECORD_STORE
         self._tag_cache = tag_cache if tag_cache is not None else TAG_CACHE_STORE
@@ -1866,6 +1952,8 @@ class EngineManager:
                 f"[EngineManager] is_installed: {engine_name} (system package) = {is_installed}, path={system_path}"
             )
             return is_installed
+        if engine.imported_binary_path:
+            return self._imported_link_is_live(engine)
         # Check if binary exists in engines directory. Most engines are a
         # single file at engines_dir/engine_name; custom-script engines
         # (repo_url=None, e.g. Maia) install into a subdirectory and their
@@ -1895,6 +1983,26 @@ class EngineManager:
             f"[EngineManager] is_installed: {engine_name} = {is_installed} (exists={exists}, executable={executable}, path={engine_path})"
         )
         return is_installed
+
+    def _imported_link_is_live(self, engine: EngineDefinition) -> bool:
+        """Whether ``engines/<name>`` links to the engine's imported binary, and it runs.
+
+        Not resolved through ``safe_under_base``: that guard follows the link
+        and rejects it, because the target lies outside the engines dir by
+        design. Nothing here is request-derived -- the link name and the
+        target both come from the catalog entry -- so the link is compared
+        with the catalog target directly.
+        """
+        link = self.engines_dir / engine.name
+        target = engine.imported_binary_path
+        live = (
+            link.is_symlink()
+            and os.path.realpath(link) == os.path.realpath(target)
+            and Path(target).is_file()
+            and os.access(target, os.X_OK)
+        )
+        log.debug(f"[EngineManager] is_installed: {engine.name} (imported) = {live}")
+        return live
 
     def is_available(self, engine_name: str) -> bool:
         """Whether an engine can be selected to play.
@@ -2217,7 +2325,9 @@ class EngineManager:
         # cannot build on this CPU (e.g. Berserk on 32-bit ARM) would fall through
         # to a source build and fail with a confusing downstream compiler error.
         arch = self._get_arch()
-        unsupported = arch_unsupported_reason(engine, arch, has_neon=host_has_neon())
+        unsupported = arch_unsupported_reason(
+            engine, arch, has_neon=host_has_neon()
+        ) or self.install_blocked_reason(engine_name)
         if unsupported is not None:
             self._install_error = unsupported
             log.warning(f"[EngineManager] install_engine: {unsupported}")
@@ -2258,6 +2368,11 @@ class EngineManager:
                     f"[EngineManager] install_engine: Writing bundled launcher for '{engine_name}'"
                 )
                 success = self._install_bundled(engine, update_progress)
+            elif engine.imported_binary_path:
+                log.info(
+                    f"[EngineManager] install_engine: Linking imported binary for '{engine_name}'"
+                )
+                success = self._install_imported(engine, update_progress)
             elif (
                 engine.has_prebuilt
                 and use_prebuilt
@@ -2551,6 +2666,86 @@ class EngineManager:
             f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES
         )
         return True
+
+    def _install_imported(
+        self, engine: EngineDefinition, update_progress: Callable[..., None]
+    ) -> bool:
+        """Install an engine another install provides, by linking ``engines/<name>`` to it.
+
+        A link, not a copy: re-importing Original Centaur replaces the binary,
+        and a copy would keep playing the old one. An existing entry at the
+        link path is replaced.
+
+        The engine is launched through the link before the install succeeds,
+        and the link is removed again if it does not start. Without that, a
+        board missing the 32-bit C++ runtime got an installed engine whose
+        first game failed with ``libstdc++.so.6: cannot open shared object
+        file`` and ended the Centaur session. The post-install profile seed is
+        no substitute: it skips the launch when a profile config exists, and
+        its failure does not fail the install.
+
+        Args:
+            engine: Engine definition with ``imported_binary_path`` set.
+            update_progress: Callback for progress messages (msg, stage, fraction).
+
+        Returns:
+            True once the link is in place and the engine starts through it.
+
+        """
+        from universalchess.services.engine_registry import sanitize_reason_code
+        from universalchess.services.uci_schema import EngineProbeError
+
+        if engine.needs_armhf_runtime:
+            # The long step on a 64-bit board (apt); the import names it the same way.
+            update_progress("Installing 32-bit support...", InstallStage.INSTALLING_FILES)
+            if not self._provision_armhf_runtime():
+                self._install_error = ARMHF_RUNTIME_FAILED_MSG
+                return False
+        update_progress(f"Installing {engine.display_name}...", InstallStage.INSTALLING_FILES)
+        log.info(
+            f"[EngineManager] _install_imported: Linking '{engine.name}' to "
+            f"{engine.imported_binary_path}"
+        )
+        self.engines_dir.mkdir(parents=True, exist_ok=True)
+        link = self.engines_dir / engine.name
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(engine.imported_binary_path)
+        try:
+            self._probe_engine(str(link))
+        except EngineProbeError as probe_error:
+            link.unlink()
+            # Warning: install_engine reports the failed install as the error.
+            log.warning(
+                f"[EngineManager] _install_imported: '{engine.name}' does not start: {probe_error}"
+            )
+            self._install_error = IMPORTED_ENGINE_DOES_NOT_START_MSG.format(
+                display_name=engine.display_name,
+                reason=sanitize_reason_code(probe_error.reason_code),
+            )
+            return False
+        update_progress(
+            f"{engine.display_name} installed successfully", InstallStage.INSTALLING_FILES
+        )
+        return True
+
+    def install_blocked_reason(self, engine_name: str) -> str | None:
+        """Why an engine cannot be installed on this board yet, or None.
+
+        Separate from :func:`arch_unsupported_reason`: the architecture can run
+        the engine, but something the user can provide is missing. Today that
+        is only an imported engine whose provider has not been imported.
+        """
+        engine = ENGINES.get(engine_name)
+        if engine is None or not engine.imported_binary_path:
+            return None
+        binary = engine.imported_binary_path
+        if Path(binary).is_file() and os.access(binary, os.X_OK):
+            return None
+        return (
+            f"{engine.display_name} comes from the Original Centaur software. "
+            f"Import Original Centaur first, then install it."
+        )
 
     def _notices_dir(self, engine_name: str) -> Path:
         """Where a prebuilt ``engine_name``'s license notices are kept on the board."""
@@ -4007,7 +4202,10 @@ class EngineManager:
                 )
         else:
             # Single-file engine: remove the binary and any declared extra files.
-            if install_path.exists():
+            # exists() follows a link, so a link whose target is gone (an
+            # imported engine after its provider was removed) is checked for
+            # separately; unlink() removes the link and never its target.
+            if install_path.exists() or install_path.is_symlink():
                 try:
                     install_path.unlink()
                 except OSError as e:

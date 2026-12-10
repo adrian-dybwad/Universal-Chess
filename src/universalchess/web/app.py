@@ -4882,7 +4882,8 @@ def api_set_centaur_engine():
     engine's profile options (see :func:`_resolve_centaur_engine_options`) and
     persisted -- the level for re-selection and the resolved options as a JSON
     string the proxy reads at its next launch. The proxy still clamps Hash/MultiPV
-    to the memory floor, so nothing here can push the board into an OOM.
+    to the memory floor for every engine except Original DGT Stockfish, which is
+    given what Centaur asks for (see ``memory_limits_for``).
     """
     from universalchess.services.centaur_engine_proxy.config import (
         CONFIG_SECTION,
