@@ -39,6 +39,7 @@ import pathlib
 import pytest
 
 from universalchess.epaper.splash_screen import SplashScreen
+from universalchess.managers.engine_manager import ENGINES
 from universalchess.resources import (
     ResourceLoader,
     get_resource_loader,
@@ -56,6 +57,9 @@ LOCALES = ["en", "de", "es", "fr", "nl", "pl", "it", "ru", "tr"]
 TAGLINE_KEY = "splash.tagline"
 PRESS_PLAY_KEY = "power.press_play"
 HOLD_BACK_KEY = "splash.centaur_hold_back"
+# Splashes that name Original Centaur's configured engine.
+ENGINE_SPLASH_KEYS = ["splash.centaur_engine_failed", "splash.centaur_engine_missing"]
+LONGEST_ENGINE_NAME = max((engine.display_name for engine in ENGINES.values()), key=len)
 
 
 @pytest.fixture
@@ -186,6 +190,34 @@ def test_the_centaur_exit_hint_is_never_truncated(code):
     )
     assert _overflowing_lines(message) == [], (
         f"{code}: hint lines wider than the {message.width}px column: {_overflowing_lines(message)}"
+    )
+
+
+@pytest.mark.usefixtures("bundled_fonts")
+@pytest.mark.parametrize("key", ENGINE_SPLASH_KEYS)
+@pytest.mark.parametrize("code", LOCALES)
+def test_the_centaur_engine_splashes_are_never_truncated(code, key):
+    """The engine-stopped and engine-missing splashes show the whole engine name.
+
+    Why this test exists: these splashes are how the board says Original
+    Centaur's engine is the problem, and the name is the part the user acts on
+    -- it is the engine to reinstall or replace. The name is interpolated, so
+    it is measured with the longest catalog engine name, the worst case the
+    panel has to hold.
+
+    How a regression manifests: a translation or a longer engine name wraps
+    past the message band, so the engine name or the line after it is dropped.
+    """
+    message_text = _bundle(code)[key].format(engine=LONGEST_ENGINE_NAME)
+    message = _splash(message_text)._text_widget
+
+    assert _needed_height(message) <= message.height, (
+        f"{code}: {key} {message_text!r} needs "
+        f"{_needed_height(message)}px in a {message.height}px band"
+    )
+    assert _overflowing_lines(message) == [], (
+        f"{code}: {key} lines wider than the {message.width}px column: "
+        f"{_overflowing_lines(message)}"
     )
 
 

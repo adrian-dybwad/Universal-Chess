@@ -35,6 +35,11 @@ from universalchess.services.centaur_engine_proxy import (
     rewrite_setoption_line,
     run_proxy,
 )
+from universalchess.services.centaur_engine_proxy.config import resolve_engine_command
+from universalchess.services.centaur_engine_proxy.failure import (
+    ENGINE_FAILED_COMMAND,
+    EXIT_STATUS_PARAM,
+)
 from universalchess.services.centaur_engine_proxy.hook import render_launcher
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
@@ -932,7 +937,7 @@ class _FakeEngineProcess:
         self.stderr = iter(())
         self.returncode = 0
 
-    def wait(self) -> int:
+    def wait(self, timeout=None) -> int:  # noqa: ARG002 - Popen.wait's keyword, which the proxy passes
         return self.returncode
 
 
@@ -998,6 +1003,104 @@ class _EngineThatExited(_FakeEngineProcess):
 
 
 # A crashed engine: the status a process killed by SIGSEGV reports.
+ENGINE_CRASHED_STATUS = -11
+# Upper bound on how long a fake stream waits for the event that ends it, so a
+# regression fails the test instead of hanging the suite.
+FAKE_STREAM_TIMEOUT_SECONDS = 5
+
+
+def _silent_until(event: threading.Event):
+    """Engine or Centaur stream that stays open, saying nothing, until ``event`` is set."""
+    event.wait(timeout=FAKE_STREAM_TIMEOUT_SECONDS)
+    yield from ()
+
+
+class _EngineThatCrashed(_FakeEngineProcess):
+    """An engine that died mid-search: its output ends, but writes still succeed."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.returncode = ENGINE_CRASHED_STATUS
+
+
+class _StdinThatEnds(_Capture):
+    """Engine stdin that sets ``ended`` when sent ``quit`` or closed."""
+
+    def __init__(self, ended: threading.Event) -> None:
+        super().__init__()
+        self._ended = ended
+
+    def write(self, s):
+        super().write(s)
+        if s.strip() == "quit":
+            self._ended.set()
+
+    def close(self):
+        self._ended.set()
+
+
+def _live_engine(output_lines=()):
+    """Return engine stdin and stdout for an engine that runs until its stdin closes.
+
+    A finished list as the engine's output reads as an engine that exited, so
+    tests that count the proxy's log records use this to keep the engine alive
+    until the proxy stops it.
+    """
+    ended = threading.Event()
+
+    def _output():
+        yield from output_lines
+        yield from _silent_until(ended)
+
+    return _StdinThatEnds(ended), _output()
+
+
+class _EngineThatQuits(_FakeEngineProcess):
+    """A healthy engine: its output stays open until it is sent ``quit`` or its stdin closes."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        ended = threading.Event()
+        self.stdin = _StdinThatEnds(ended)
+        self.stdout = _silent_until(ended)
+
+
+def _run_proxy_main_against(monkeypatch, engine_process, centaur_lines, on_board_command=None):
+    """Run ``main`` with the engine process faked; return Centaur's input and the board commands.
+
+    The board-command socket is the boundary faked here: the list records each
+    ``(command, params)`` the proxy sends to the board process, which in a real
+    session is the only party that can end a Centaur that has stopped
+    responding. ``on_board_command`` runs after each one is recorded, where the
+    board would act on it.
+    """
+    proxy_module = "universalchess.services.centaur_engine_proxy.proxy"
+    # main() replaces the root handlers, caplog's among them; where the
+    # records go is covered by test_the_proxy_process_logs_to_stderr_only.
+    monkeypatch.setattr(f"{proxy_module}.setup_logging", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        "universalchess.services.centaur_engine_proxy.config.load_proxy_config",
+        lambda _read: ProxyConfig(engine_name="stockfish", options={}),
+    )
+    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: "/fake/engine")
+    monkeypatch.setattr("subprocess.Popen", engine_process)
+    monkeypatch.setattr(f"{proxy_module}.build_recorder", lambda: None)
+    monkeypatch.setattr(f"{proxy_module}.build_publisher", lambda: None)
+    board_commands = []
+
+    def _send(command, params=None):
+        board_commands.append((command, params))
+        if on_board_command is not None:
+            on_board_command()
+        return True
+
+    monkeypatch.setattr("universalchess.services.game_broadcast.send_board_command", _send)
+    centaur_in = iter(centaur_lines)
+    monkeypatch.setattr("sys.stdin", centaur_in)
+    monkeypatch.setattr("sys.stdout", _Capture())
+    return centaur_in, board_commands
+
+
 def test_proxy_main_ends_the_session_when_the_engine_has_exited(monkeypatch, caplog):
     """An engine that is gone ends the proxy with one error and the engine's status.
 
@@ -1010,21 +1113,7 @@ def test_proxy_main_ends_the_session_when_the_engine_has_exited(monkeypatch, cap
     the engine's status, keeps reading Centaur's input after the pipe broke,
     or logs no error (or more than one) saying the engine exited.
     """
-    proxy_module = "universalchess.services.centaur_engine_proxy.proxy"
-    # main() replaces the root handlers, caplog's among them; where the
-    # records go is covered by test_the_proxy_process_logs_to_stderr_only.
-    monkeypatch.setattr(f"{proxy_module}.setup_logging", lambda **_kwargs: None)
-    monkeypatch.setattr(
-        "universalchess.services.centaur_engine_proxy.config.load_proxy_config",
-        lambda _read: ProxyConfig(engine_name="stockfish", options={}),
-    )
-    monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: "/fake/engine")
-    monkeypatch.setattr("subprocess.Popen", _EngineThatExited)
-    monkeypatch.setattr(f"{proxy_module}.build_recorder", lambda: None)
-    monkeypatch.setattr(f"{proxy_module}.build_publisher", lambda: None)
-    centaur_in = iter(["uci\n", "isready\n"])
-    monkeypatch.setattr("sys.stdin", centaur_in)
-    monkeypatch.setattr("sys.stdout", _Capture())
+    centaur_in, _ = _run_proxy_main_against(monkeypatch, _EngineThatExited, ["uci\n", "isready\n"])
 
     with caplog.at_level(logging.ERROR):
         assert proxy_main() == ENGINE_COULD_NOT_START_STATUS
@@ -1033,6 +1122,106 @@ def test_proxy_main_ends_the_session_when_the_engine_has_exited(monkeypatch, cap
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
     assert "engine exited" in errors[0].getMessage()
+
+
+def test_proxy_main_tells_the_board_when_the_engine_has_exited(monkeypatch):
+    """An engine that died mid-session is reported to the board, with its status.
+
+    Why this test exists: the DGT Centaur software does not exit when its
+    engine does -- it waits, before painting anything, so the launch splash
+    stayed on the panel with no way back but holding BACK. The proxy is the
+    only process that sees the engine die, and the board process is the only
+    one that can stop Centaur and put Universal Chess back; without this report
+    the board never learns the session is dead.
+
+    How a regression manifests: no command is sent (the splash sticks again),
+    more than one is sent (the board stops Centaur twice), or the status is
+    missing or wrong (the Event Log entry cannot say how the engine ended).
+    """
+    _, board_commands = _run_proxy_main_against(monkeypatch, _EngineThatExited, ["uci\n"])
+
+    proxy_main()
+
+    assert board_commands == [
+        (ENGINE_FAILED_COMMAND, {EXIT_STATUS_PARAM: ENGINE_COULD_NOT_START_STATUS})
+    ]
+
+
+def test_proxy_main_tells_the_board_when_the_engine_crashes_while_centaur_waits(monkeypatch):
+    """An engine whose output ends while Centaur waits is reported, though no write fails.
+
+    Why this test exists: while Centaur waits for a reply (a ``bestmove``, a
+    ``readyok``) it sends nothing, so an engine that crashes then never
+    produces a broken pipe. The
+    only sign is the engine's output ending. Centaur keeps waiting until the
+    board stops it, which is what ends its input here.
+
+    How a regression manifests: no report is sent and the fake Centaur input
+    waits out its timeout (the board, in a real session, never learns the
+    engine died), or the report is sent more than once or without the crash
+    status.
+    """
+    board_stopped_centaur = threading.Event()
+
+    def _centaur_waiting_for_a_reply():
+        # isready, not go: the first go waits for uciok before injecting options.
+        yield "isready\n"
+        yield from _silent_until(board_stopped_centaur)
+
+    _, board_commands = _run_proxy_main_against(
+        monkeypatch,
+        _EngineThatCrashed,
+        _centaur_waiting_for_a_reply(),
+        on_board_command=board_stopped_centaur.set,
+    )
+
+    proxy_main()
+
+    assert board_commands == [(ENGINE_FAILED_COMMAND, {EXIT_STATUS_PARAM: ENGINE_CRASHED_STATUS})]
+
+
+ENGINE_PUMP_THREAD = "centaur-proxy-engine-pump"
+
+
+def _centaur_that_quits_and_waits():
+    """Centaur sending ``quit``, then holding its input open until the engine output is drained.
+
+    The input stays open until the proxy's engine-output thread has finished,
+    so the engine's exit is seen while Centaur's input is still open, and only
+    the ``quit`` can mark the exit as expected.
+    """
+    yield "uci\n"
+    yield "quit\n"
+    for thread in threading.enumerate():
+        if thread.name == ENGINE_PUMP_THREAD:
+            thread.join(timeout=FAKE_STREAM_TIMEOUT_SECONDS)
+
+
+@pytest.mark.parametrize(
+    "centaur_lines",
+    [
+        pytest.param(_centaur_that_quits_and_waits, id="centaur-sends-quit"),
+        pytest.param(lambda: iter(["uci\n"]), id="centaur-closes-its-input"),
+    ],
+)
+def test_proxy_main_reports_nothing_when_centaur_ends_the_session(monkeypatch, centaur_lines):
+    """A session Centaur ended itself is not reported as an engine failure.
+
+    Why this test exists: every normal exit from Original Centaur ends with
+    Centaur sending ``quit`` or closing the proxy's input, after which the
+    engine exits and its output ends. Reporting that as a failure would have
+    the board stop a Centaur that is shutting down anyway and put an engine
+    error on the panel and in the Event Log after every ordinary game.
+
+    How a regression manifests: ``board_commands`` is not empty, because the
+    report is sent whenever the engine's output ends instead of only when it
+    ends before Centaur was done.
+    """
+    _, board_commands = _run_proxy_main_against(monkeypatch, _EngineThatQuits, centaur_lines())
+
+    assert proxy_main() == 0
+
+    assert board_commands == []
 
 
 # ---------------------------------------------------------------------------
@@ -1047,14 +1236,12 @@ def test_resolve_engine_command_uses_configured_uc_engine(monkeypatch):
     the resolved path as the command to exec. A regression here would launch the
     wrong (or no) engine.
     """
-    from universalchess.services.centaur_engine_proxy import proxy as proxy_mod
-
     monkeypatch.setattr(
         "universalchess.paths.get_engine_path",
         lambda name: "/opt/universalchess/engines/stockfish" if name == "stockfish" else None,
     )
     cfg = ProxyConfig(engine_name="stockfish", options={})
-    assert proxy_mod._resolve_engine_command(cfg) == ["/opt/universalchess/engines/stockfish"]
+    assert resolve_engine_command(cfg) == ["/opt/universalchess/engines/stockfish"]
 
 
 def test_resolve_engine_command_returns_none_when_engine_missing(monkeypatch):
@@ -1064,13 +1251,13 @@ def test_resolve_engine_command_returns_none_when_engine_missing(monkeypatch):
     Stockfish, so an unresolved engine means a real misconfiguration and must
     surface as a clear error, not silently play the SD's old engine. This pins
     that there is no fallback path -- if one were reintroduced, this returns a
-    command instead of None and the test fails.
+    command instead of None and the test fails. The board's launch check calls
+    the same function, so the two cannot disagree about whether the engine
+    exists.
     """
-    from universalchess.services.centaur_engine_proxy import proxy as proxy_mod
-
     monkeypatch.setattr("universalchess.paths.get_engine_path", lambda _name: None)
     cfg = ProxyConfig(engine_name="does-not-exist", options={})
-    assert proxy_mod._resolve_engine_command(cfg) is None
+    assert resolve_engine_command(cfg) is None
 
 
 # ---------------------------------------------------------------------------
@@ -1507,8 +1694,7 @@ def test_a_refused_database_write_stops_recording_only_until_the_next_game(caplo
             "position startpos moves d2d4\n",
         ],
         _Capture(),
-        _Capture(),
-        [],
+        *_live_engine(),
         tracker=PositionTracker(),
         recorder=GameRecorder(session, source="centaur", models=models),
         publisher=CentaurStatePublisher(cap.write_fen_log, cap.broadcast),
@@ -1555,14 +1741,14 @@ def test_a_position_that_cannot_be_followed_is_logged_and_still_forwarded(
     How a regression manifests: run_proxy raises, the lines after the position
     are not forwarded, or the traceback is on the wrong one of the two.
     """
-    engine_in = _Capture()
+    engine_in, engine_out = _live_engine()
     caplog.set_level(logging.INFO)
 
     run_proxy(
         [f"{ILLEGAL_POSITION}\n", "isready\n"],
         _Capture(),
         engine_in,
-        [],
+        engine_out,
         tracker=tracker_class(),
     )
 
@@ -1588,8 +1774,7 @@ def test_a_defect_following_the_engines_move_still_forwards_its_output(caplog):
     run_proxy(
         [],
         centaur_out,
-        _Capture(),
-        ["bestmove e7e5\n", "readyok\n"],
+        *_live_engine(["bestmove e7e5\n", "readyok\n"]),
         tracker=_TrackerWhoseEngineMoveRaises(),
     )
 

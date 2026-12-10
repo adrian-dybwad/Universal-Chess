@@ -55,3 +55,27 @@ def load_proxy_config(read_setting_fn: Callable[[str, str, str], str]) -> ProxyC
     except (TypeError, ValueError):
         options = {}
     return ProxyConfig(engine_name=engine, options=options)
+
+
+def resolve_engine_command(config: ProxyConfig) -> list[str] | None:
+    """Resolve the configured UC engine executable to run.
+
+    The whole point of the hook is that Centaur plays a UC engine, and UC always
+    ships Stockfish, so the configured engine is expected to resolve. There is
+    deliberately no fallback to the SD's original ``stockfish_pi``: keeping a
+    second engine just for a case that should not happen means carrying a stale
+    binary and a code path that is exercised only when something is already
+    misconfigured. If the configured engine cannot be resolved, return None so
+    the caller fails loudly with the engine name -- a clear, actionable error is
+    better than silently playing a different (old) engine.
+
+    The board's launch check calls this too, before tearing Universal Chess
+    down, so the board and the proxy cannot disagree about whether the engine
+    exists.
+    """
+    from universalchess.paths import get_engine_path
+
+    engine_path = get_engine_path(config.engine_name)
+    if engine_path:
+        return [engine_path]
+    return None

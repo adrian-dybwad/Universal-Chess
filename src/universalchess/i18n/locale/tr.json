@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Yükleniyor...\n\nDönmek için BACK tut",
   "splash.ready": "Hazır!",
   "splash.shim_build_failed": "Shim derlemesi başarısız",
+  "splash.centaur_engine_failed": "{engine}\ndurdu\n\nDönülüyor...",
+  "splash.centaur_engine_missing": "{engine}\nyüklü değil",
   "splash.tagline": "Hediyenin atına bakılmaz",
   "game_over.result.white_wins": "Beyaz kazandı",
   "game_over.result.black_wins": "Siyah kazandı",

@@ -241,6 +241,8 @@ if TYPE_CHECKING:
 
     from universalchess.epaper.paged_dialog import PagedDialogWidget
     from universalchess.menus.board_context import BoardMenuContext
+    from universalchess.services.centaur_engine_proxy.config import ProxyConfig
+    from universalchess.services.centaur_engine_proxy.failure import EngineFailureMonitor
     from universalchess.services.game_gapfill import GameGapFiller
 
 # Global state
@@ -387,6 +389,14 @@ _active_passkey_widget = Cell(None)
 # translate mode, or None outside a session. Set by _run_centaur_translate:
 # the native-exit request while the serial tap runs, the plain stop otherwise.
 _centaur_return_handler = Cell(None)
+
+# The running Original Centaur session's EngineFailureMonitor, or None outside
+# a session. Set by both launch modes for the length of the handoff.
+_centaur_engine_failure = Cell(None)
+
+# How long a splash saying why Original Centaur was not launched stays up
+# before the menu returns.
+LAUNCH_REFUSAL_SPLASH_SECONDS = 3
 
 # Incoming-pairing confirmation state. The modal overlay (see _modals) shows the
 # numeric code and Pair/Reject options when a phone/app pairs to the board; the
@@ -3139,6 +3149,19 @@ def _handle_web_return_from_centaur() -> None:
     handler()
 
 
+def _handle_centaur_engine_failure(parsed: dict) -> None:
+    """End a running Original Centaur session whose engine the proxy saw exit.
+
+    Outside a session there is nothing to end, so the report is logged and
+    ignored: it comes over a socket that outlives every session.
+    """
+    monitor = _centaur_engine_failure.get()
+    if monitor is None:
+        log.info("[centaur] engine failure reported with no Centaur session running; ignored")
+        return
+    monitor.report(parsed)
+
+
 def _on_board_command(parsed: dict) -> None:
     """Receive a web board-control command (runs on the subscriber thread).
 
@@ -3183,6 +3206,11 @@ def _on_board_command(parsed: dict) -> None:
     # deferred to it; the handler only signals the tap or runs the pinned stop.
     if command == "return_from_centaur":
         _handle_web_return_from_centaur()
+        return
+    from universalchess.services.centaur_engine_proxy.failure import ENGINE_FAILED_COMMAND
+
+    if command == ENGINE_FAILED_COMMAND:
+        _handle_centaur_engine_failure(parsed)
         return
     # Answer to an install request the board made. Handled here, not deferred: the
     # menu thread is blocked waiting for it, and the main loop it would be
@@ -6270,6 +6298,71 @@ def _run_centaur_binary(cmd, *, cwd, env=None):
     return result.returncode
 
 
+def _stop_original_centaur() -> None:
+    """Terminate the running Original Centaur through the pinned root helper.
+
+    The helper runs as root, so it also ends direct mode's root Centaur. It
+    skips the DGT software's save, so it is the fallback of the native exit.
+    """
+    import subprocess  # nosec B404
+
+    from universalchess.services.power import CENTAUR_STOP_CMD
+
+    log.info("[centaur] terminating centaur")
+    subprocess.run(CENTAUR_STOP_CMD, check=False)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
+
+
+def _configured_centaur_engine() -> "ProxyConfig":
+    """Return the Original Centaur card's engine config, as the engine proxy reads it."""
+    from universalchess.board.settings import Settings
+    from universalchess.services.centaur_engine_proxy.config import load_proxy_config
+
+    return load_proxy_config(Settings.read)
+
+
+def _start_engine_failure_monitor() -> "EngineFailureMonitor":
+    """Register a new session's EngineFailureMonitor and return it.
+
+    The engine is named from the board's own setting, never from the proxy's
+    report.
+    """
+    from universalchess.managers.engine_manager import engine_display_name
+    from universalchess.services.centaur_engine_proxy.failure import EngineFailureMonitor
+    from universalchess.services.event_log import log_event
+
+    monitor = EngineFailureMonitor(
+        engine_display_name(_configured_centaur_engine().engine_name),
+        stop_centaur_fn=_stop_original_centaur,
+        log_event_fn=log_event,
+    )
+    _centaur_engine_failure.set(monitor)
+    return monitor
+
+
+def _centaur_exit_splash_text(monitor: "EngineFailureMonitor") -> str:
+    """Return what the panel says once Centaur has exited, as Universal Chess restarts."""
+    if monitor.failed:
+        return t("splash.centaur_engine_failed", engine=monitor.engine_display_name)
+    return t("splash.returning")
+
+
+def _hold_launch_refusal_splash(message: str, description: str) -> None:
+    """Show why Original Centaur was not launched, long enough to be read.
+
+    Nothing has been torn down, so the menu returns when the caller does.
+    """
+    board.display_manager.clear_widgets(addStatusBar=False)
+    promise = board.display_manager.add_widget(
+        SplashScreen(
+            board.display_manager.update,
+            message=message,
+            leave_room_for_status_bar=False,
+        )
+    )
+    wait_for_render(promise, 10.0, description)
+    time.sleep(LAUNCH_REFUSAL_SPLASH_SECONDS)
+
+
 def _run_centaur() -> None:
     """Launch the original DGT Centaur software.
 
@@ -6335,7 +6428,7 @@ def _run_centaur() -> None:
         except Exception:
             # Boundary: the restart below must run whatever went wrong here.
             log.exception("Could not reacquire the panel after centaur exited")
-        show_fullscreen_splash(board.display_manager, t("splash.returning"))
+        show_fullscreen_splash(board.display_manager, _centaur_exit_splash_text(engine_failure))
 
         # Centaur has exited; restart this service so Universal Chess comes back
         # (a plain `stop` would leave the board dead -- see return_to_universal_chess).
@@ -6347,12 +6440,16 @@ def _run_centaur() -> None:
     # The handoff releases the e-paper (SPI fd + GPIO lines) BEFORE launching
     # centaur so the two processes do not contend for the panel. board.cleanup()
     # above released only the serial port.
-    launched = perform_centaur_handoff(
-        display_manager=board.display_manager,
-        software_path=CENTAUR_SOFTWARE,
-        launch_fn=_launch_centaur,
-        on_centaur_exit_fn=_return_to_universal,
-    )
+    engine_failure = _start_engine_failure_monitor()
+    try:
+        launched = perform_centaur_handoff(
+            display_manager=board.display_manager,
+            software_path=CENTAUR_SOFTWARE,
+            launch_fn=_launch_centaur,
+            on_centaur_exit_fn=_return_to_universal,
+        )
+    finally:
+        _centaur_engine_failure.set(None)
     if not launched:
         log.error(f"Centaur executable not found at {CENTAUR_SOFTWARE}")
         return
@@ -6397,16 +6494,7 @@ def _run_centaur_translate() -> None:
         ensure_display_shim()
     except ShimBuildError as e:
         log.warning("Centaur display shim unavailable; aborting translate launch: %s", e)
-        board.display_manager.clear_widgets(addStatusBar=False)
-        err = board.display_manager.add_widget(
-            SplashScreen(
-                board.display_manager.update,
-                message=t("splash.shim_build_failed"),
-                leave_room_for_status_bar=False,
-            )
-        )
-        wait_for_render(err, 10.0, "Shim build failure splash")
-        time.sleep(3)
+        _hold_launch_refusal_splash(t("splash.shim_build_failed"), "Shim build failure splash")
         return
 
     # This splash names the held-BACK exit gesture, and it is the only chance to:
@@ -6447,7 +6535,6 @@ def _run_centaur_translate() -> None:
         ThreadedSerialTap,
     )
     from universalchess.services.power import (
-        CENTAUR_STOP_CMD,
         perform_centaur_translate_handoff,
         return_to_universal_chess,
     )
@@ -6472,19 +6559,14 @@ def _run_centaur_translate() -> None:
     # the real UART while the tap also held it, starving centaur until it hung.
     # The node is fixed (relay.TAP_DEVICE) because the root helper permits no other.
 
-    def _stop_centaur() -> None:
-        # Terminating centaur unblocks the blocking launch_fn, which runs the
-        # normal teardown (restore port, stop gateway) and then restarts the UC
-        # service (return_to_universal_chess) so Universal Chess comes back. It
-        # skips the DGT software's save, so it is the fallback of native_exit.
-        log.info("[centaur-serial] terminating centaur")
-        subprocess.run(CENTAUR_STOP_CMD, check=False)  # noqa: S603  # nosec B603 - pinned helper argv, no shell, no user input
-
+    # Terminating centaur unblocks the blocking launch_fn, which runs the normal
+    # teardown (restore port, stop gateway) and then restarts the UC service
+    # (return_to_universal_chess) so Universal Chess comes back.
     # The held-BACK and web returns: press Play/Pause for Centaur so it saves
-    # and exits by itself, falling back to _stop_centaur when it cannot.
+    # and exits by itself, falling back to the plain stop when it cannot.
     native_exit = NativeExitSequencer(
         running_marker_exists=lambda: os.path.exists(paths.CENTAUR_RUNNING_MARKER),
-        stop_centaur_fn=_stop_centaur,
+        stop_centaur_fn=_stop_original_centaur,
     )
 
     # Piece-in-hand overlay (display-only) is gated behind a flag: it re-broadcasts
@@ -6542,7 +6624,7 @@ def _run_centaur_translate() -> None:
         _centaur_return_handler.set(native_exit.request)
 
     def _stop_serial() -> None:
-        _centaur_return_handler.set(_stop_centaur)
+        _centaur_return_handler.set(_stop_original_centaur)
         try:
             serial_tap.stop()
         except Exception:
@@ -6572,7 +6654,8 @@ def _run_centaur_translate() -> None:
         _run_centaur_binary(["./centaur"], cwd=centaur_dir, env=env)
 
     # Until the tap runs, and after it stops, a web return can only stop centaur.
-    _centaur_return_handler.set(_stop_centaur)
+    _centaur_return_handler.set(_stop_original_centaur)
+    engine_failure = _start_engine_failure_monitor()
     try:
         launched = perform_centaur_translate_handoff(
             software_path=CENTAUR_SOFTWARE,
@@ -6584,6 +6667,7 @@ def _run_centaur_translate() -> None:
         )
     finally:
         _centaur_return_handler.set(None)
+        _centaur_engine_failure.set(None)
     if not launched:
         log.error(f"Centaur executable not found at {CENTAUR_SOFTWARE}")
         return
@@ -6595,7 +6679,7 @@ def _run_centaur_translate() -> None:
     # board having crashed. Translate mode still owns the panel here (it never
     # released it), and e-ink holds the image with no power, so this stays up
     # across the restart until UC's own startup splash replaces it.
-    show_fullscreen_splash(board.display_manager, t("splash.returning"))
+    show_fullscreen_splash(board.display_manager, _centaur_exit_splash_text(engine_failure))
 
     # centaur has exited; restart this service so Universal Chess comes back (a
     # plain `stop` would leave the board dead -- see return_to_universal_chess).
@@ -6603,6 +6687,33 @@ def _run_centaur_translate() -> None:
         run_fn=lambda cmd: subprocess.run(cmd, check=False),  # noqa: S603  # nosec B603 - fixed restart argv, no shell, no user input
         exit_fn=sys.exit,
     )
+
+
+def _refuse_launch_if_engine_missing() -> bool:
+    """Refuse the launch when Original Centaur's engine does not resolve.
+
+    Returns True when the launch was refused. Runs before any teardown, with
+    the engine proxy's own resolution: Centaur starts its engine before
+    painting and waits forever when it cannot, so a launch without one would
+    leave the launch splash up with Universal Chess stopped. A refusal names
+    the engine on the panel and in the Event Log.
+    """
+    from universalchess.managers.engine_manager import engine_display_name
+    from universalchess.services.centaur_engine_proxy.config import resolve_engine_command
+    from universalchess.services.centaur_engine_proxy.failure import engine_missing_event
+    from universalchess.services.event_log import log_event
+
+    config = _configured_centaur_engine()
+    if resolve_engine_command(config) is not None:
+        return False
+    engine = engine_display_name(config.engine_name)
+    message = engine_missing_event(engine)
+    log.warning("[centaur] %s", message)
+    log_event("centaur", message, level="warning")
+    _hold_launch_refusal_splash(
+        t("splash.centaur_engine_missing", engine=engine), "Missing engine splash"
+    )
+    return True
 
 
 def _launch_original_centaur() -> None:
@@ -6626,6 +6737,9 @@ def _launch_original_centaur() -> None:
     from universalchess.services import get_system_service
     from universalchess.services.centaur_import import ensure_factory_marker
     from universalchess.services.power import centaur_direct_mode_enabled
+
+    if _refuse_launch_if_engine_missing():
+        return
 
     # Stop UC's own board polling before centaur is given the UART, for both
     # modes: SystemPollingService asks the controller for DGT_SEND_BATTERY_INFO

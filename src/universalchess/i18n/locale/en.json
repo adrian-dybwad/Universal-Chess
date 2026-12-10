@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Loading...\n\nHold BACK to return",
   "splash.ready": "Ready!",
   "splash.shim_build_failed": "Shim build failed",
+  "splash.centaur_engine_failed": "{engine}\nstopped\n\nReturning...",
+  "splash.centaur_engine_missing": "{engine}\nis not installed",
   "splash.tagline": "Look a gift horse in the mouth",
   "game_over.result.white_wins": "White wins",
   "game_over.result.black_wins": "Black wins",

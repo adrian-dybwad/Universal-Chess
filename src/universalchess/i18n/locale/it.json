@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Caricamento...\n\nTieni BACK\nper tornare",
   "splash.ready": "Pronto!",
   "splash.shim_build_failed": "Build shim fallita",
+  "splash.centaur_engine_failed": "{engine}\nsi è fermato\n\nRitorno...",
+  "splash.centaur_engine_missing": "{engine}\nnon è installato",
   "splash.tagline": "A caval donato non si guarda in bocca",
   "game_over.result.white_wins": "Vincono i bianchi",
   "game_over.result.black_wins": "Vincono i neri",

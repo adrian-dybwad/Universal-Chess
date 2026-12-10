@@ -53,15 +53,20 @@ def handoff(monkeypatch):
 
     Returns the ordered call log. Everything that would touch hardware, settings
     or the filesystem is replaced, so the only thing under test is the order of
-    "stop polling" against "launch centaur".
+    "stop polling" against "launch centaur". Settings read as their defaults,
+    and the configured engine resolves, so the launch's engine check passes.
     """
+    from universalchess import paths
     from universalchess.board import settings as settings_module
     from universalchess.services import centaur_import, power
 
     calls = []
 
     monkeypatch.setattr(centaur_import, "ensure_factory_marker", lambda: None)
-    monkeypatch.setattr(settings_module.Settings, "read", staticmethod(dict))
+    monkeypatch.setattr(
+        settings_module.Settings, "read", staticmethod(lambda _section, _key, default: default)
+    )
+    monkeypatch.setattr(paths, "get_engine_path", lambda _name: "/opt/universalchess/engines/x")
 
     def _translate():
         calls.append(LAUNCH_TRANSLATE)

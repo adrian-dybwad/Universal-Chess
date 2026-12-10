@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Ładowanie...\n\nPrzytrzymaj BACK,\naby wrócić",
   "splash.ready": "Gotowe!",
   "splash.shim_build_failed": "Błąd kompilacji shima",
+  "splash.centaur_engine_failed": "{engine}\nzatrzymał się\n\nPowrót...",
+  "splash.centaur_engine_missing": "{engine}\nnie jest zainstalowany",
   "splash.tagline": "Darowanemu koniowi zajrzyj w zęby",
   "game_over.result.white_wins": "Białe wygrywają",
   "game_over.result.black_wins": "Czarne wygrywają",

@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Загрузка...\n\nДержи BACK, чтобы вернуться",
   "splash.ready": "Готово!",
   "splash.shim_build_failed": "Сборка шима не удалась",
+  "splash.centaur_engine_failed": "{engine}\nостановился\n\nВозврат...",
+  "splash.centaur_engine_missing": "{engine}\nне установлен",
   "splash.tagline": "Дарёному коню в зубы не смотрят",
   "game_over.result.white_wins": "Белые победили",
   "game_over.result.black_wins": "Чёрные победили",

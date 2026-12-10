@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Lade...\n\nBACK halten\nzum Zurückkehren",
   "splash.ready": "Bereit!",
   "splash.shim_build_failed": "Shim-Build\nfehlgeschlagen",
+  "splash.centaur_engine_failed": "{engine}\nwurde beendet\n\nKehre zurück...",
+  "splash.centaur_engine_missing": "{engine}\nist nicht installiert",
   "splash.tagline": "Dem geschenkten Gaul ins Maul geschaut",
   "game_over.result.white_wins": "Weiß gewinnt",
   "game_over.result.black_wins": "Schwarz gewinnt",

@@ -21,6 +21,10 @@ from collections.abc import Callable, Iterable
 from sqlalchemy.exc import SQLAlchemyError
 
 from universalchess.board.logging import log, setup_logging
+from universalchess.services.centaur_engine_proxy.failure import (
+    ENGINE_FAILED_COMMAND,
+    EXIT_STATUS_PARAM,
+)
 from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_FACE_OPTION_LINES,
     MEMORY_SAFE_LIMITS,
@@ -46,6 +50,11 @@ from universalchess.services.centaur_engine_proxy.tracker import (
 )
 from universalchess.services.centaur_engine_proxy.web_publisher import CentaurStatePublisher
 
+# How long the failure report waits for an engine whose output has ended to
+# exit, so the report can carry its status. An engine closes its output as it
+# exits, so the wait is normally immediate.
+ENGINE_EXIT_WAIT_SECONDS = 2
+
 
 def _write_line(stream, line: str) -> None:
     stream.write(line if line.endswith("\n") else line + "\n")
@@ -64,6 +73,7 @@ def run_proxy(
     inject_options: Iterable[str] = (),
     debug: bool = False,
     memory_limits: MemoryLimits = MEMORY_SAFE_LIMITS,
+    on_engine_exit: Callable[[], None] | None = None,
 ) -> None:
     """Forward UCI between Centaur and the engine, recording the game.
 
@@ -104,10 +114,38 @@ def run_proxy(
     tracker without redeploying; enable it with ``UC_CENTAUR_PROXY_DEBUG`` (see
     ``main``).
 
-    Returns when Centaur closes its input; the engine's stdin is then closed so
-    it exits, and the pump thread is drained.
+    ``on_engine_exit`` is called once if the engine exits before Centaur is
+    done with it -- before Centaur sends ``quit`` or closes its input. Two
+    signs are watched because either can come alone: a write that meets a
+    broken pipe (Centaur sent a command), and the engine's output ending
+    (Centaur is waiting for a reply and sends nothing). The DGT software does
+    not exit when its engine does, so this report is what lets the board end
+    the session.
+
+    Returns when Centaur closes its input, or at once if the engine has exited;
+    the engine's stdin is then closed so it exits, and the pump thread is
+    drained.
     """
     inject_options = list(inject_options)
+    # Set before the engine is told to stop, so the exit that follows is not
+    # taken for a failure.
+    centaur_finished = threading.Event()
+    engine_exit_lock = threading.Lock()
+    engine_exit_noted = False
+
+    def note_engine_exit() -> None:
+        """Log and report, once, an engine that exited before Centaur finished."""
+        nonlocal engine_exit_noted
+        with engine_exit_lock:
+            if engine_exit_noted or centaur_finished.is_set():
+                return
+            engine_exit_noted = True
+        # No traceback: the reason the engine exited is on its stderr, which
+        # main() logs; the proxy's stack says nothing about it.
+        log.error("centaur-proxy: the engine exited before Centaur was done; ending the session")
+        if on_engine_exit is not None:
+            on_engine_exit()
+
     state_lock = threading.Lock()
     advertised_names: set = set()
     advertised_lock = threading.Lock()
@@ -217,6 +255,8 @@ def run_proxy(
                             lambda move=move: tracker.apply_terminal_engine_move(move),
                             f"bestmove {move} (terminal)",
                         )
+        # The engine's output ends only when the engine exits.
+        note_engine_exit()
 
     injected = False
 
@@ -226,6 +266,9 @@ def run_proxy(
         line = raw.rstrip("\n")
         stripped = line.strip()
         lowered = stripped.lower()
+
+        if lowered == "quit":
+            centaur_finished.set()
 
         if not injected and lowered.startswith("go"):
             uciok_seen.wait(timeout=5.0)
@@ -267,36 +310,15 @@ def run_proxy(
             forward_centaur_line(raw)
     except BrokenPipeError:
         # Every write while forwarding goes to the engine, so a broken pipe
-        # means it has exited -- typically at startup, with the reason on its
-        # stderr, which main() logs. Nothing further Centaur sends can be
-        # answered, so the session ends here. No traceback: the stack says
-        # nothing about why the engine exited.
-        log.error("centaur-proxy: the engine exited; ending the session")  # noqa: TRY400
+        # means it has exited -- typically at startup. Nothing further Centaur
+        # sends can be answered, so the session ends here.
+        note_engine_exit()
+    centaur_finished.set()
 
     # The engine may already have exited, so the final flush meets a broken pipe.
     with contextlib.suppress(BrokenPipeError):
         engine_in.close()
     pump.join(timeout=5)
-
-
-def _resolve_engine_command(config) -> list | None:
-    """Resolve the configured UC engine executable to run.
-
-    The whole point of the hook is that Centaur plays a UC engine, and UC always
-    ships Stockfish, so the configured engine is expected to resolve. There is
-    deliberately no fallback to the SD's original ``stockfish_pi``: keeping a
-    second engine just for a case that should not happen means carrying a stale
-    binary and a code path that is exercised only when something is already
-    misconfigured. If the configured engine cannot be resolved, return None so
-    the caller fails loudly with the engine name -- a clear, actionable error is
-    better than silently playing a different (old) engine.
-    """
-    from universalchess.paths import get_engine_path
-
-    engine_path = get_engine_path(config.engine_name)
-    if engine_path:
-        return [engine_path]
-    return None
 
 
 def main() -> int:
@@ -318,7 +340,10 @@ def main() -> int:
     setup_logging(log_file_path="", log_level=logging.INFO, console_stream=sys.stderr)
 
     from universalchess.board.settings import Settings
-    from universalchess.services.centaur_engine_proxy.config import load_proxy_config
+    from universalchess.services.centaur_engine_proxy.config import (
+        load_proxy_config,
+        resolve_engine_command,
+    )
 
     # Opt-in per-move position-stream trace (off by default; see run_proxy). Set
     # UC_CENTAUR_PROXY_DEBUG=1 in Centaur's launch env to capture the stream for
@@ -331,7 +356,7 @@ def main() -> int:
     )
 
     config = load_proxy_config(Settings.read)
-    engine_cmd = _resolve_engine_command(config)
+    engine_cmd = resolve_engine_command(config)
     if engine_cmd is None:
         log.error("centaur-proxy: no engine available (configured '%s')", config.engine_name)
         return 1
@@ -373,10 +398,31 @@ def main() -> int:
             inject_options=inject_options,
             debug=debug,
             memory_limits=memory_limits,
+            on_engine_exit=lambda: _report_engine_failure(proc),
         )
     finally:
         proc.wait()
     return proc.returncode or 0
+
+
+def _report_engine_failure(proc) -> None:
+    """Tell the board process that Centaur's engine has exited, with its status.
+
+    Best-effort: if the board cannot be reached the session still ends when
+    the user holds BACK, so a failed send is a warning and nothing more. The
+    status is ``None`` when the engine closed its output but has not exited
+    within ``ENGINE_EXIT_WAIT_SECONDS``.
+    """
+    import subprocess  # nosec B404 - only waits on the engine process already started
+
+    from universalchess.services.game_broadcast import send_board_command
+
+    try:
+        exit_status = proc.wait(timeout=ENGINE_EXIT_WAIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        exit_status = None
+    if not send_board_command(ENGINE_FAILED_COMMAND, {EXIT_STATUS_PARAM: exit_status}):
+        log.warning("centaur-proxy: could not tell the board that the engine exited")
 
 
 def build_recorder() -> GameRecorder | None:

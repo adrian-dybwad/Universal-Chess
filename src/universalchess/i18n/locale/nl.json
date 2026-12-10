@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Laden...\n\nHoud BACK vast\nom terug te keren",
   "splash.ready": "Klaar!",
   "splash.shim_build_failed": "Shim-build mislukt",
+  "splash.centaur_engine_failed": "{engine}\nis gestopt\n\nTerugkeren...",
+  "splash.centaur_engine_missing": "{engine}\nis niet geïnstalleerd",
   "splash.tagline": "Een gegeven paard in de bek gekeken",
   "game_over.result.white_wins": "Wit wint",
   "game_over.result.black_wins": "Zwart wint",

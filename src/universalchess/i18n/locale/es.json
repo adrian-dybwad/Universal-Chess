@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Cargando...\n\nMantén BACK\npara volver",
   "splash.ready": "¡Listo!",
   "splash.shim_build_failed": "Fallo al compilar\nel adaptador",
+  "splash.centaur_engine_failed": "{engine}\nse detuvo\n\nVolviendo...",
+  "splash.centaur_engine_missing": "{engine}\nno está instalado",
   "splash.tagline": "Mírale el diente a este caballo regalado",
   "game_over.result.white_wins": "Ganan las blancas",
   "game_over.result.black_wins": "Ganan las negras",

@@ -29,7 +29,6 @@ are asserted to show different messages.
 
 import inspect
 import logging
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -37,8 +36,10 @@ from universalchess import i18n
 from universalchess.app import board_app
 from universalchess.services.centaur_serial.relay import ThreadedSerialTap
 from universalchess.tests.centaur_translate_fixture import (
+    REACQUIRE,
     RESTART,
     SPLASH,
+    fake_direct_handoff,
     fake_translate_handoff,
 )
 
@@ -47,7 +48,6 @@ RETURNING_KEY = "splash.returning"
 # one direct mode keeps because it has no gesture to offer.
 HOLD_BACK_KEY = "splash.centaur_hold_back"
 LOADING_KEY = "splash.loading"
-REACQUIRE = "reacquire"
 
 
 def _start_splash_messages():
@@ -115,43 +115,11 @@ def test_no_returning_splash_when_the_centaur_binary_is_missing(translate_handof
 def direct_handoff(monkeypatch):
     """Run ``_run_centaur`` with the panel faked and centaur never executed.
 
-    The handoff stand-in keeps the real contract -- release the panel, then run
-    the exit hook -- because the splash lives inside that hook, so mocking the
-    handoff away entirely would test nothing. ``launch_fn`` is deliberately not
-    called: starting centaur is not what these tests are about.
-
-    Returns the ordered call log.
+    See ``fake_direct_handoff``: the splash lives inside the exit hook, so the
+    handoff keeps that contract. ``launch_fn`` is deliberately not called:
+    starting centaur is not what these tests are about.
     """
-    from universalchess.services import power
-
-    calls = []
-
-    fake_board = MagicMock()
-    fake_board.display_manager.reacquire_hardware.side_effect = lambda: calls.append(
-        (REACQUIRE, None)
-    )
-    monkeypatch.setattr(board_app, "board", fake_board)
-    monkeypatch.setattr(board_app, "SplashScreen", MagicMock())
-    monkeypatch.setattr(board_app.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(board_app, "t", lambda key, **_kw: key)
-
-    def _splash(_manager, message, **_kwargs):
-        calls.append((SPLASH, message))
-        return True
-
-    monkeypatch.setattr(board_app, "show_fullscreen_splash", _splash)
-
-    def _handoff(display_manager, on_centaur_exit_fn, **_kw):
-        display_manager.release_hardware()
-        on_centaur_exit_fn()
-        return True
-
-    monkeypatch.setattr(power, "perform_centaur_handoff", _handoff)
-    monkeypatch.setattr(
-        power, "return_to_universal_chess", lambda **_kw: calls.append((RESTART, None))
-    )
-
-    return calls, fake_board
+    return fake_direct_handoff(monkeypatch)
 
 
 def test_direct_mode_takes_the_panel_back_before_painting_the_splash(direct_handoff):

@@ -155,6 +155,8 @@
   "splash.centaur_hold_back": "Chargement...\n\nMaintenir BACK\npour revenir",
   "splash.ready": "Prêt !",
   "splash.shim_build_failed": "Échec de compilation\nde l'adaptateur",
+  "splash.centaur_engine_failed": "{engine}\ns'est arrêté\n\nRetour...",
+  "splash.centaur_engine_missing": "{engine}\nn'est pas installé",
   "splash.tagline": "Regardez les dents de ce cheval donné",
   "game_over.result.white_wins": "Les blancs gagnent",
   "game_over.result.black_wins": "Les noirs gagnent",

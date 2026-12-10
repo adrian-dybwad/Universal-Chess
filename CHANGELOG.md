@@ -91,6 +91,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   when it is still present 15 s later, or when Centaur is still running 30 s
   after its save. Direct mode has no tap, so it still stops Centaur.
 
+- **Original Centaur stayed on its launch splash when its engine could not
+  run**: the DGT software starts its engine before it paints anything, and
+  when that engine exits it neither paints nor exits. With Original DGT
+  Stockfish missing `libstdc++.so.6`, the panel kept the launch splash,
+  Universal Chess stayed stopped, and holding BACK first waited out a save
+  Centaur would never make. The Centaur engine proxy now tells the board
+  process when the engine exits before Centaur has finished with it, whether
+  a command to the engine fails or the engine's output ends while Centaur
+  waits for a reply. The board then stops Centaur through the pinned
+  `uc-centaur-launch stop`, in both modes. The panel names the engine that
+  stopped as Universal Chess comes back, and the Event Log records the
+  engine, its exit status, and where to reinstall or replace it. The engine
+  name comes from the board's own Original Centaur setting, and only an
+  integer exit status is read from the report. A report with no session
+  running is ignored. Before tearing anything down, the launch now also
+  checks, with the proxy's own lookup, that the configured engine is
+  installed. If it is not, the launch is refused, the panel names the
+  missing engine for three seconds, the Event Log says how to fix it, and
+  the menu returns with Universal Chess still running.
+
 - **The Original Centaur card's running check needed `pgrep`**:
   `/api/system/centaur-status` ran `pgrep -x centaur`, and `pgrep` comes
   from `procps`, which the package does not depend on. On a system without
@@ -778,7 +798,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   does not start, so the engine is never offered in a state where it cannot
   run. When the engine exits at startup, the Centaur engine proxy logs one
   error and ends the session with the engine's exit status, where it used to
-  crash with a `BrokenPipeError` traceback.
+  crash with a `BrokenPipeError` traceback, and the board returns to
+  Universal Chess (see the Fixed entry on the launch splash).
 
 - **Handing over to the original Centaur stops UC's own board polling**: once
   the binary could execute, every launch still bounced straight back to the
