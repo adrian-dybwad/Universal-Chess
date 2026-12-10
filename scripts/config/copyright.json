@@ -1,0 +1,11 @@
+{
+  "holder": "Adrian Dybwad",
+  "outside_origin": {
+    "src/universalchess/epaper/framework/waveshare/epd2in9d.py": "Waveshare driver, MIT licence",
+    "src/universalchess/epaper/framework/waveshare/epdconfig.py": "Waveshare driver, MIT licence",
+    "src/universalchess/epaper/framework/waveshare/epd2in9_ssd1680.py": "Waveshare LUTs and GxEPD2 init sequence",
+    "src/universalchess/epaper/framework/waveshare/epd2in9_ssd1685.py": "GxEPD2 / Good Display init sequence",
+    "src/universalchess/epaper/framework/waveshare/epd2in9_jd7966x.py": "GxEPD2 / Good Display init sequence",
+    "src/universalchess/epaper/framework/waveshare/waveform_profiles.py": "waveform LUTs transcribed from vendor drivers"
+  }
+}

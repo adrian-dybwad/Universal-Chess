@@ -64,6 +64,25 @@ is what makes `--strict` wirable to a hook without blocking legitimate work.
 
 See **[docs/releasing.md](../docs/releasing.md)** for complete documentation.
 
+## Copyright Headers
+
+| Script | Purpose |
+|--------|---------|
+| `copyright_headers.py` | Add a copyright line to the Python files the owner wrote: every surviving line by one of the owner's identities, and nothing copied in from outside the repository |
+
+```bash
+git config --add uc.copyright.owner you@example.com   # once per clone, per identity
+scripts/copyright_headers.py --dry-run                # report the plan (default)
+scripts/copyright_headers.py --apply path/to/new.py   # mark named files only
+```
+
+The owner's identities live in the clone's local git config, so no address is
+committed. `scripts/config/copyright.json` names the holder and the files blame
+cannot judge, because their code came from outside the repository (vendor
+drivers, transcribed tables). Code pasted in from elsewhere is invisible to
+blame as well; give such a file a credit line by hand, as `managers/ble.py`
+does, and list it in `THIRD_PARTY_NOTICES.md`.
+
 ## Build Scripts
 
 | Script | Purpose |
