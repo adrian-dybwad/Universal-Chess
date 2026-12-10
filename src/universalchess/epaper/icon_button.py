@@ -1,3 +1,15 @@
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
+# This file is part of the Universal-Chess project
+# ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# The knight outline in IconButtonWidget._draw_knight_icon is sampled from
+# Colin M.L. Burnett's chess knight (Wikimedia Commons, Chess_ndt45.svg), used
+# under its BSD-style license; see THIRD_PARTY_NOTICES.md.
+#
+# Licensed under the GNU General Public License v3.0 or later.
+# See LICENSE.md for details.
+
 """Icon button widget for e-paper display.
 
 A single button with an icon and label, designed for large touch-friendly
@@ -1058,7 +1070,8 @@ class IconButtonWidget(Widget):
     ):
         """Draw a chess knight icon.
 
-        Uses path coordinates derived from python-chess (GPL-3.0+) SVG assets.
+        Uses path coordinates from Colin M.L. Burnett's knight (the
+        Chess_ndt45.svg piece python-chess also ships); see the file header.
         The original SVG viewBox is 45x45, scaled to fit the icon size.
         Points are sampled from the bezier curves in the original SVG paths.
 
@@ -1073,14 +1086,14 @@ class IconButtonWidget(Widget):
 
         """
         half = size // 2
-        s = size / 45.0  # Scale factor (python-chess uses 45x45 viewBox)
+        s = size / 45.0  # Scale factor (the SVG uses a 45x45 viewBox)
 
         # Offset to center the 45x45 coordinate system in our icon area
         ox = x - half
         oy = y - half
 
         def pt(px: float, py: float) -> tuple:
-            """Convert python-chess SVG coordinate to icon coordinate."""
+            """Convert an SVG coordinate to an icon coordinate."""
             if face_right:
                 # Mirror horizontally: x' = 45 - x (flip around center of 45x45)
                 px = 45.0 - px
@@ -1226,8 +1239,8 @@ class IconButtonWidget(Widget):
     ):
         """Draw the Universal/PLAY logo using pre-rendered knight bitmap.
 
-        Uses a high-quality bitmap rendered from the python-chess knight SVG
-        for crisp rendering at any size. Selected does not invert the horse:
+        Pastes the horse-head logo (``knight_logo.bmp``) cached at this size by
+        :func:`set_knight_logo`. Selected does not invert the horse:
         the bitmap stays black, enclosed face and neck stay white, and a 1px
         white ring around the silhouette keeps the dithered fill from
         touching the profile.

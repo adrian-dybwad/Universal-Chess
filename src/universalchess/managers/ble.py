@@ -1,7 +1,15 @@
 # BLE Manager
 #
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
+#
+# The BlueZ D-Bus scaffolding (the interface constants and the _Application,
+# _Service, _Characteristic and _Advertisement classes) follows BlueZ's
+# test/example-gatt-server and test/example-advertisement (LGPL-2.1-or-later),
+# used here under the GPL as section 3 of the LGPL permits; see
+# THIRD_PARTY_NOTICES.md.
 #
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.

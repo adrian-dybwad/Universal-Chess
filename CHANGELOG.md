@@ -59,6 +59,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   handshake still only reads peer certificate bytes for an exact DER
   match).
 
+- **Code taken from BlueZ and Colin M.L. Burnett was not credited**: the BLE
+  manager (`managers/ble.py`) and the Chessnut, Millennium and Pegasus BLE
+  simulators carry the D-Bus scaffolding of BlueZ's
+  `test/example-gatt-server` and `test/example-advertisement` scripts, which
+  are LGPL-2.1-or-later: the interface constants, `find_adapter`, and the
+  `Application`, `Service`, `Characteristic` and `Advertisement` classes.
+  The knight on the board's Original Centaur menu row is drawn from points
+  sampled from Burnett's chess knight (`Chess_ndt45.svg`). Nothing in the
+  repository named either source. `THIRD_PARTY_NOTICES.md` now lists those
+  files: the BlueZ code under a new Code section, used under the GPL as
+  section 3 of the LGPL v2.1 permits, and the knight under the existing
+  Cburnett entry's BSD-style licence. Each file's header says which part
+  came from where.
+
 - **Held BACK in Original Centaur translate mode did nothing on a stock
   board**: the serial tap that watches for the gesture parks `/dev/ttyS0`
   behind a PTY with bare `sudo mv` / `stty` / `ln` / `fuser`, and the package

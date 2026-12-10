@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 # Chessnut Air BLE Simulator
 #
+# Copyright (C) 2025-2026 Adrian Dybwad
+#
 # This file is part of the Universal-Chess project
 # ( https://github.com/adrian-dybwad/Universal-Chess )
 #
 # This project started as a fork of DGTCentaur Mods by EdNekebno
 # ( https://github.com/EdNekebno/DGTCentaur )
+#
+# The BlueZ D-Bus scaffolding (the interface constants, find_adapter, the
+# Application, Service, Characteristic and Advertisement classes, and their
+# registration) follows BlueZ's test/example-gatt-server and
+# test/example-advertisement (LGPL-2.1-or-later), used here under the GPL as
+# section 3 of the LGPL permits; see THIRD_PARTY_NOTICES.md.
 #
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
