@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useLoginRetry } from './useLoginRetry';
 import { apiFetch, buildApiUrl } from '../utils/api';
 import { useSseEvent, type SseEventPayload } from '../utils/sseBus';
@@ -217,7 +217,11 @@ export function BoardControlPanel({ isOpen, onClose }: BoardControlPanelProps) {
             </div>
             <div className="dialog-body">
               <p className="dialog-description">
-                {t('boardControl.confirmBodyPre')}<strong>{t('boardControl.playLabel')}</strong>{t('boardControl.confirmBodyPost')}
+                <Trans
+                  i18nKey="boardControl.confirmBody"
+                  values={{ button: t('boardControl.playLabel') }}
+                  components={[<strong key="button" />]}
+                />
               </p>
             </div>
             <div className="dialog-footer">

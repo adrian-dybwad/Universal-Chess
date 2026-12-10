@@ -2155,6 +2155,18 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   shipped files, the service worker's precache list and the manifest are
   otherwise the same, and the CSS keeps every rule.
 
+- **The web app translates through i18next 27 and react-i18next 18**:
+  i18next 27 renders an empty translation as the fallback language's, where 26
+  rendered nothing. Two confirmation dialogs -- powering the board off from
+  Board Control, and setting up a position during a game -- built their
+  sentence from a fragment before the bold name and one after it, and Turkish
+  names the button first, so its leading fragment was empty and the power-off
+  confirmation would have read "Holding Play düğmesini ...". Each sentence is
+  now a single translation with the name marked inside it, so every language
+  places the name itself, and a test fails on any empty translation. A custom
+  position's name stays text inside the sentence even when it contains markup.
+  Every language renders as before.
+
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
   remainder of a day or more read as ``30:00:00`` and the seconds field

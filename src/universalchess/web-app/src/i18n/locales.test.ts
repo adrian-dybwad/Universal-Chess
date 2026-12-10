@@ -9,6 +9,7 @@ import {
   baseKey,
   leafKeys,
   requiredCategories,
+  stringAt,
 } from '../test/localeBundles';
 
 /**
@@ -105,5 +106,19 @@ describe('shipped locale bundles', () => {
       .filter(({ en: e, other }) => e.join() !== other.join());
 
     expect(mismatched).toEqual([]);
+  });
+
+  it.each(SHIPPED)('leave no translation empty (%s)', (code) => {
+    // i18next 27 treats an empty string as a missing translation and falls back
+    // to English, so a fragment a language leaves empty on purpose renders
+    // English words inside that language's sentence. Turkish put the bold word
+    // first in the board power-off confirmation and so left the text before it
+    // empty, which rendered as "Holding Play düğmesini ...". A sentence whose
+    // word order varies by language is one key with `<Trans>` components.
+    //
+    // How a regression manifests: the empty keys are listed by path.
+    const empty = leafKeys(LOCALES[code]).filter((path) => stringAt(LOCALES[code], path) === '');
+
+    expect(empty).toEqual([]);
   });
 });

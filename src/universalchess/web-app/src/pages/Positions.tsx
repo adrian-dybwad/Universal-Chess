@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Card } from '../components/ui';
 import { BoardUnreachableCard } from '../components/BoardUnreachableCard';
 import { useLoginRetry } from '../components/useLoginRetry';
@@ -32,18 +33,11 @@ function prettify(name: string): string {
     .join(' ');
 }
 
-function categoryLabel(
-  t: (key: string, options?: { defaultValue: string }) => string,
-  id: string,
-): string {
+function categoryLabel(t: TFunction, id: string): string {
   return t(`positions.category.${id}`, { defaultValue: prettify(id) });
 }
 
-function positionLabel(
-  t: (key: string, options?: { defaultValue: string }) => string,
-  name: string,
-  category: string,
-): string {
+function positionLabel(t: TFunction, name: string, category: string): string {
   // Overlay names are the user's; a packaged translation must not claim them.
   if (category === 'custom') return prettify(name);
   return t(`positions.item.${name}`, { defaultValue: prettify(name) });
@@ -404,9 +398,11 @@ export function Positions() {
             </div>
             <div className="dialog-body">
               <p className="dialog-description">
-                {t('positions.confirmBodyPre')}
-                <strong>{positionLabel(t, pending.name, activeCategory?.name ?? '')}</strong>
-                {t('positions.confirmBodyPost')}
+                <Trans
+                  i18nKey="positions.confirmBody"
+                  values={{ name: positionLabel(t, pending.name, activeCategory?.name ?? '') }}
+                  components={[<strong key="name" />]}
+                />
               </p>
             </div>
             <div className="dialog-footer">

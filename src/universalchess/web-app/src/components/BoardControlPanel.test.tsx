@@ -20,11 +20,15 @@ vi.mock('./LoginDialog', () => ({
   LoginDialog: () => null,
 }));
 
+import i18n from '../i18n';
 import { BoardControlPanel } from './BoardControlPanel';
 import { publishSseEvent, __resetSseBus } from '../utils/sseBus';
 
 const WAITING_TEXT = "Waiting for the board's screen";
 const FIRST_FRAME_MTIME = 1712345679.25;
+const PRESS_START_MS = 1_000_000;
+// Far past the panel's long-press threshold, so the release counts as a hold.
+const HOLD_MS = 10_000;
 
 beforeEach(() => {
   __resetSseBus();
@@ -36,8 +40,10 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture = vi.fn();
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
+  await i18n.changeLanguage('en');
 });
 
 describe('BoardControlPanel', () => {
@@ -122,6 +128,31 @@ describe('BoardControlPanel', () => {
     const [path, init] = apiFetchMock.mock.calls[0];
     expect(path).toBe('/api/board/key');
     expect(JSON.parse(init.body)).toEqual({ key: 'BACK', long_press: false });
+  });
+
+  it.each([
+    ['en', "Holding Play starts the board's shutdown countdown, just like on the device. The board will power off."],
+    ['tr', 'Play düğmesini basılı tutmak, cihazdaki gibi tahtanın kapanma geri sayımını başlatır. Tahta kapanır.'],
+  ])('confirms a long PLAY press with one %s sentence naming the button in bold', async (language, sentence) => {
+    // The confirmation was assembled from a fragment before the bold button
+    // name and one after it. Turkish names the button first, so its leading
+    // fragment was empty, and i18next 27 renders an empty translation as the
+    // English one: the Turkish dialog read "Holding Play düğmesini ...".
+    // The whole description is compared, so English words leaking into a
+    // translation, or the bold name dropping out, both fail here.
+    await i18n.changeLanguage(language);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(PRESS_START_MS);
+    render(<BoardControlPanel isOpen onClose={() => {}} />);
+    const play = screen.getByRole('button', { name: i18n.t('boardControl.keyPlay') });
+
+    fireEvent.pointerDown(play, { pointerId: 1 });
+    now.mockReturnValue(PRESS_START_MS + HOLD_MS);
+    fireEvent.pointerUp(play, { pointerId: 1 });
+
+    const description = document.querySelector('.dialog-description');
+    expect(description?.textContent).toBe(sentence);
+    expect(description?.querySelector('strong')?.textContent).toBe(i18n.t('boardControl.playLabel'));
+    expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
   it('closes via the close button', () => {
