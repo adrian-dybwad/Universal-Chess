@@ -30,6 +30,8 @@
   "alert.check": "ÉCHEC",
   "alert.your_queen": "VOTRE\nDAME",
   "alert.engine_waits": "MOTEUR ATTEND\nTICK : JOUER",
+  "hint_list.header": "Indice {first}-{last} sur {total}",
+  "hint_list.tick_for_tip": "TICK : conseil",
   "game.new_game_pause": "Nouvelle partie\n(pause actuelle)",
   "game.client_connected": "{client}\nconnecté",
   "game.app_connected": "App Bluetooth\nconnectée",

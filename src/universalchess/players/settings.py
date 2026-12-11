@@ -24,6 +24,7 @@ from universalchess.managers.game.coach_settings import (
     resolve_effective,
     writes_for_effective,
 )
+from universalchess.managers.hint_lines import HINT_MULTIPV_DEFAULT
 from universalchess.utils.settings_persistence import (
     has_setting,
     load_section,
@@ -384,6 +385,11 @@ class GameSettings:
             for a reviewed move. 1 (default) sends no alternatives (current
             behavior); higher values run a multi-line analysis so the coach can
             reference better/alternative moves.
+        hint_multipv: Number of moves (1-10, default 10) the ``?`` hint offers.
+            The best move shows at once, then one MultiPV search's moves are
+            listed with their evaluations in the board area, three to a page,
+            for UP/DOWN to select and TICK to ask the coach about; 1 shows the
+            best move alone, with the coach's tip.
         text_size: Display text size ("small", "medium", or "large", default
             "medium") scaling the e-paper coach panel and move-list fonts. Medium
             leaves existing layouts unchanged.
@@ -432,6 +438,7 @@ class GameSettings:
     coach_base_url_custom: str = ""
     coach_id: str = "auto"
     coach_multipv: int = 1
+    hint_multipv: int = HINT_MULTIPV_DEFAULT
     _log: Any | None = field(default=None, repr=False)
 
     def _coach_storage(self) -> dict[str, str]:
@@ -536,6 +543,7 @@ class GameSettings:
             "coach_provider": self.coach_provider,
             "coach_id": self.coach_id,
             "coach_multipv": self.coach_multipv,
+            "hint_multipv": self.hint_multipv,
         }
         for key in per_provider_keys():
             data[key] = getattr(self, key, "")
@@ -631,6 +639,7 @@ class GameSettings:
             coach_base_url_custom=coach.get("coach_base_url_custom", ""),
             coach_id=data["coach_id"],
             coach_multipv=data["coach_multipv"],
+            hint_multipv=data["hint_multipv"],
             _log=log,
         )
         # Overlay any namespaced slots that are not declared dataclass fields --

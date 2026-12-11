@@ -18,6 +18,7 @@ took advances it.
 
 from types import SimpleNamespace
 
+import chess
 import pytest
 
 from universalchess.app import board_app
@@ -29,6 +30,9 @@ from universalchess.app.modals import Modals
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import AppState, Session
 from universalchess.board import board
+from universalchess.managers.game.coach_coordinator import LOADING_TEXT, UNAVAILABLE_TEXT
+from universalchess.managers.hint_lines import HintLines, HintMove
+from universalchess.state.chess_game import reset_chess_game
 
 # In a game, UP and DOWN are offered to the move list first and fall through to
 # the controller when no move is selected, so DOWN reaches the controller without
@@ -79,6 +83,16 @@ class _DisplayManager:
         self._menu_active = menu_active
         self.seen = []
         self.coach_pages_requested = 0
+        # The ? hint: what step_hint and open_hint_tip answer, the move
+        # request_hint produces, and what the router asked for.
+        self.hint_step_result = None
+        self.hint_tip_result = None
+        self.hint_best_move = None
+        self.hint_steps = []
+        self.analysis_steps = []
+        self.hint_lines_shown = []
+        self.hint_tips_opened = []
+        self.hint_tips_shown = []
 
     def is_menu_active(self):
         return self._menu_active
@@ -96,8 +110,26 @@ class _DisplayManager:
     def is_hint_showing(self):
         return False
 
-    def step_analysis_selection(self, _direction):
+    def step_hint(self, direction):
+        self.hint_steps.append(direction)
+        return self.hint_step_result
+
+    def step_analysis_selection(self, direction):
+        self.analysis_steps.append(direction)
         return False
+
+    def request_hint(self, _board_obj, on_hint):
+        on_hint(self.hint_best_move)
+
+    def show_hint_lines(self, board_obj, best_move, line_count, *, tip_available):
+        self.hint_lines_shown.append((board_obj.fen(), best_move, line_count, tip_available))
+
+    def open_hint_tip(self, loading_text):
+        self.hint_tips_opened.append(loading_text)
+        return self.hint_tip_result
+
+    def show_hint_tip(self, hint, text):
+        self.hint_tips_shown.append((hint, text))
 
     def cleanup(self, **kwargs):
         pass
@@ -277,6 +309,7 @@ class TestTickWhileTheEngineWaits:
 
         assert runtime.protocol.game_manager.engines_let_move == 1
         assert runtime.display.coach_pages_requested == 0
+        assert runtime.display.hint_tips_opened == []
         assert runtime.controller.seen == []
 
     def test_tick_pages_the_coach_when_no_engine_waits(self, app):
@@ -289,6 +322,157 @@ class TestTickWhileTheEngineWaits:
 
         assert runtime.protocol.game_manager.engines_let_move == 0
         assert runtime.display.coach_pages_requested == 1
+
+
+class _HumanPlayer:
+    """A player who leaves ? to the engine hint (not Hand+Brain)."""
+
+    def help_key_result(self, _board):
+        return None
+
+
+E4 = chess.Move.from_uci("e2e4")
+D4 = chess.Move.from_uci("d2d4")
+SHOWING_D4 = HintLines(fen=chess.STARTING_FEN, entries=(HintMove(E4), HintMove(D4)), index=1)
+
+
+def _in_game_with_hint(app, monkeypatch, *, line_count=None, coach_configured=True):
+    """On the game screen, with the hint's coach remarks recorded instead of fetched.
+
+    Each recorded request is ``(fen, move_uci, keyword arguments)``.
+    """
+    reset_chess_game()
+    runtime = _in_game(app)
+    player_manager = SimpleNamespace(get_current_player=lambda _board: _HumanPlayer())
+    runtime.protocol = SimpleNamespace(
+        game_manager=SimpleNamespace(
+            player_manager=player_manager, engine_waits_after_takeback=False
+        )
+    )
+    coach_requests = []
+    monkeypatch.setattr(
+        app,
+        "_show_hint_coach_async",
+        lambda _display, fen, move_uci, **kwargs: coach_requests.append((fen, move_uci, kwargs)),
+    )
+    monkeypatch.setattr(
+        app, "_coach_config", lambda: SimpleNamespace(is_configured=lambda: coach_configured)
+    )
+    if line_count is not None:
+        monkeypatch.setattr(app, "_game_settings_dict", lambda: {"hint_multipv": line_count})
+    return runtime, coach_requests
+
+
+class TestHintMoves:
+    @pytest.mark.parametrize(
+        ("coach_configured", "tip_available"),
+        [(True, True), (False, False)],
+        ids=["coach", "no-coach"],
+    )
+    def test_help_lists_the_setting_s_moves_and_leaves_the_tip_to_tick(
+        self, app, monkeypatch, coach_configured, tip_available
+    ):
+        # The hint_multipv game setting is the number of moves ? offers, and the
+        # list names TICK only when a coach can answer it. With a list, the tip
+        # waits for TICK on the selected move. If the router drops the count, the
+        # hint offers a fixed count whatever the menu says; if it still fetches a
+        # tip, the coach panel covers the list the player asked for.
+        line_count = 7
+        runtime, coach_requests = _in_game_with_hint(
+            app, monkeypatch, line_count=line_count, coach_configured=coach_configured
+        )
+        runtime.display.hint_best_move = E4
+
+        app.key_callback(board.Key.HELP)
+
+        assert runtime.display.hint_lines_shown == [
+            (chess.STARTING_FEN, E4, line_count, tip_available)
+        ]
+        assert coach_requests == []
+
+    def test_help_with_a_setting_of_one_shows_the_tip_at_once(self, app, monkeypatch):
+        # A single-move hint has no list, so the tip still arrives on its own, as
+        # it did before the list existed. Regression manifests as the setting of
+        # 1 losing its coach tip.
+        runtime, coach_requests = _in_game_with_hint(app, monkeypatch, line_count=1)
+        runtime.display.hint_best_move = E4
+
+        app.key_callback(board.Key.HELP)
+
+        assert runtime.display.hint_lines_shown == [(chess.STARTING_FEN, E4, 1, False)]
+        assert coach_requests == [(chess.STARTING_FEN, "e2e4", {})]
+
+    @pytest.mark.parametrize(
+        ("key", "direction"), [(board.Key.DOWN, 1), (board.Key.UP, -1)], ids=["down", "up"]
+    )
+    def test_up_down_step_a_showing_hint_instead_of_the_move_list(
+        self, app, monkeypatch, key, direction
+    ):
+        # While a multi-move hint shows, UP/DOWN pick the next or previous move
+        # and fetch no tip, which waits for TICK. If the move list took the key,
+        # the hint's further moves could never be seen; a fetch per step would
+        # spend a coach request on every move the player passes over.
+        runtime, coach_requests = _in_game_with_hint(app, monkeypatch)
+        runtime.display.hint_step_result = SHOWING_D4
+
+        app.key_callback(key)
+
+        assert runtime.display.hint_steps == [direction]
+        assert runtime.display.analysis_steps == []
+        assert runtime.controller.seen == []
+        assert coach_requests == []
+
+    def test_up_down_step_the_move_list_when_no_hint_moves_are_showing(self, app, monkeypatch):
+        # step_hint answers None with no hint or a single-move hint, and the keys
+        # keep their move-list review. If the router consumed them anyway, the
+        # move list would stop responding.
+        runtime, coach_requests = _in_game_with_hint(app, monkeypatch)
+
+        app.key_callback(board.Key.DOWN)
+
+        assert runtime.display.hint_steps == [1]
+        assert runtime.display.analysis_steps == [1]
+        assert coach_requests == []
+
+    def test_tick_opens_the_coach_tip_for_the_selected_hint_move(self, app, monkeypatch):
+        # TICK on the list shows the loading text at once and fetches the tip for
+        # the selected move, delivered through show_hint_tip so a late tip for a
+        # move no longer selected is dropped. Regression manifests as TICK paging
+        # or refreshing instead, the tip fetched for another move, or the tip
+        # shown without the selection check.
+        runtime, coach_requests = _in_game_with_hint(app, monkeypatch)
+        runtime.display.hint_tip_result = SHOWING_D4
+
+        app.key_callback(board.Key.TICK)
+
+        assert runtime.display.hint_tips_opened == [LOADING_TEXT]
+        assert runtime.display.coach_pages_requested == 0
+        [(fen, move_uci, kwargs)] = coach_requests
+        assert (fen, move_uci) == (chess.STARTING_FEN, "d2d4")
+        assert kwargs["unavailable_text"] == UNAVAILABLE_TEXT
+        kwargs["show"]("Claim the centre.")
+        assert runtime.display.hint_tips_shown == [(SHOWING_D4, "Claim the centre.")]
+
+    @pytest.mark.parametrize(
+        ("coach_configured", "tips_opened"),
+        [(True, [LOADING_TEXT]), (False, [])],
+        ids=["no-hint-or-tip-already-open", "no-coach"],
+    )
+    def test_tick_pages_when_there_is_no_tip_to_open(
+        self, app, monkeypatch, coach_configured, tips_opened
+    ):
+        # With no hint, a tip already open, or no coach, TICK keeps paging the
+        # coach text (or refreshing). Regression manifests as TICK doing nothing,
+        # or touching the board area with no coach to fill it.
+        runtime, coach_requests = _in_game_with_hint(
+            app, monkeypatch, coach_configured=coach_configured
+        )
+
+        app.key_callback(board.Key.TICK)
+
+        assert runtime.display.hint_tips_opened == tips_opened
+        assert runtime.display.coach_pages_requested == 1
+        assert coach_requests == []
 
 
 class TestKeysThatReachNobody:

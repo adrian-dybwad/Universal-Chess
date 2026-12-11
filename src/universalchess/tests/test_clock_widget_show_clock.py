@@ -22,12 +22,12 @@ How a regression manifests
 """
 
 from contextlib import ExitStack, contextmanager
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.time_control import TimeControl
+from universalchess.tests.fake_game_state import fake_game_state
 
 
 @contextmanager
@@ -40,11 +40,7 @@ def painted_display(*, timed: bool, show_clock: bool):
     """
     reset_chess_clock()
     service = ChessClockService()
-    fake_game = SimpleNamespace(
-        on_alert_clear=lambda *_a, **_k: None,
-        set_position=lambda *_a, **_k: None,
-        refresh_alerts=lambda: None,
-    )
+    fake_game = fake_game_state()
     panel = MagicMock()
     clock = MagicMock()
     spec = TimeControl.sudden_death_minutes(5) if timed else TimeControl.sudden_death_minutes(0)

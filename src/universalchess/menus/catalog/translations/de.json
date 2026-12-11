@@ -130,6 +130,9 @@
     "coach_multipv": {
       "1": "1 (aus)"
     },
+    "hint_multipv": {
+      "1": "1 (nur der beste)"
+    },
     "notation": {
       "figurine": "Figurinen (♘f3)",
       "san": "Standard (Nf3)",
@@ -528,6 +531,11 @@
       "boardLabel": "Varianten\n{value}",
       "help": "Anzahl der Kandidatenzüge der Engine, die der Coach für einen Zug betrachtet. Höhere Werte erlauben Vorschläge für Alternativen, kosten aber zusätzliche Analyse; 1 schaltet Alternativen ab."
     },
+    "hint.multipv": {
+      "label": "Tippzüge",
+      "boardLabel": "Tippzüge\n{value}",
+      "help": "Wie viele Züge der ?-Tipp anbietet. Der beste Zug erscheint sofort, danach werden alle mit ihrer Bewertung anstelle des Bretts aufgelistet, drei pro Seite. DOWN und UP wählen einen Zug, TICK fragt den Coach danach. Mehr Züge lassen die Engine für jeden Tipp länger rechnen; 1 zeigt nur den besten Zug mit dem Tipp des Coachs."
+    },
     "game.ponder": {
       "label": "Permanentes Denken",
       "boardLabel": "Perm. Denken",
@@ -549,6 +557,9 @@
     },
     "group.game.analysis": {
       "label": "Analyse"
+    },
+    "group.game.hint": {
+      "label": "Tipp"
     },
     "group.game.pondering": {
       "label": "Permanentes Denken"

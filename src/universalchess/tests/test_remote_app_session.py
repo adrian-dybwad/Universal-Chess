@@ -38,6 +38,7 @@ from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import ChessGameState, get_chess_game, reset_chess_game
 from universalchess.state.time_control import TimeControl
+from universalchess.tests.fake_game_state import fake_game_state
 from universalchess.utils.led import LedCallbacks
 
 START_OCCUPANCY = bytearray([1] * 16 + [0] * 32 + [1] * 16)
@@ -126,10 +127,7 @@ def board_app_display(clock, monkeypatch):
     from universalchess.app import board_app
     from universalchess.managers.display import DisplayManager
 
-    fake_game = SimpleNamespace(
-        on_alert_clear=lambda *_a, **_k: None,
-        set_position=lambda *_a, **_k: None,
-    )
+    fake_game = fake_game_state()
     with (
         patch.object(DisplayManager, "_init_widgets"),
         patch.object(display_module, "get_chess_game", return_value=fake_game),

@@ -336,6 +336,7 @@ interface FormSettings {
     coach_provider: string;
     coach_id: string;
     coach_multipv: number;
+    hint_multipv: number;
   };
   lichess: {
     range: string;
@@ -363,6 +364,30 @@ interface FormSettings {
     usb_gadget_mode: string;
   };
 }
+
+interface IntRange {
+  min: number;
+  max: number;
+  fallback: number;
+}
+
+// Coach MultiPV (candidate lines). 1 disables alternatives.
+const COACH_MULTIPV: IntRange = { min: 1, max: 5, fallback: 1 };
+// Moves the ? hint offers on UP/DOWN; mirrors HINT_MULTIPV_* in managers/hint_lines.py.
+const HINT_MULTIPV: IntRange = { min: 1, max: 10, fallback: 10 };
+
+/** Parse a persisted integer string, held to ``range``; unparseable reads as its fallback. */
+function parseIntInRange(value: string | undefined, range: IntRange): number {
+  const parsed = parseInt(value ?? '', 10);
+  if (Number.isNaN(parsed)) return range.fallback;
+  return Math.min(range.max, Math.max(range.min, parsed));
+}
+
+// The game keys stored as integers but edited as string selects.
+const GAME_INT_SELECTS: Partial<Record<keyof FormSettings['game'], IntRange>> = {
+  coach_multipv: COACH_MULTIPV,
+  hint_multipv: HINT_MULTIPV,
+};
 
 const defaultFormSettings: FormSettings = {
   player1: { type: 'human', name: '', color: 'white', engine: 'stockfish', elo: 'Default', hand_brain_mode: 'normal', think_time: 5 },
@@ -400,7 +425,8 @@ const defaultFormSettings: FormSettings = {
     text_size: 'medium',
     coach_provider: 'none',
     coach_id: 'off',
-    coach_multipv: 1,
+    coach_multipv: COACH_MULTIPV.fallback,
+    hint_multipv: HINT_MULTIPV.fallback,
   },
   lichess: { range: '', username: '' },
   sound: { enabled: true, key_press: true, game_events: true, piece_events: true, errors: true },
@@ -432,18 +458,6 @@ const DATABASE_URI_EXAMPLES = [
   { uri: 'postgresql://user:pass@host:5432/dbname', engineKey: 'settingsPage.gameDatabase.postgresql' },
   { uri: 'mysql://user:pass@host:3306/dbname', engineKey: 'settingsPage.gameDatabase.mysql' },
 ] as const;
-
-// Bounds for coach MultiPV (candidate lines). 1 disables alternatives.
-const COACH_MULTIPV_MIN = 1;
-const COACH_MULTIPV_MAX = 5;
-const COACH_MULTIPV_DEFAULT = 1;
-
-/** Parse a persisted coach_multipv string into a clamped integer value. */
-function parseCoachMultipv(value: string | undefined): number {
-  const parsed = parseInt(value ?? '', 10);
-  if (Number.isNaN(parsed)) return COACH_MULTIPV_DEFAULT;
-  return Math.min(COACH_MULTIPV_MAX, Math.max(COACH_MULTIPV_MIN, parsed));
-}
 
 /**
  * How a settings save ended. `refused` is the board asking for a login, which
@@ -507,7 +521,8 @@ function parseRawSettings(data: SettingsData): FormSettings {
       text_size: data.game?.text_size || 'medium',
       coach_provider: data.game?.coach_provider || 'none',
       coach_id: data.game?.coach_id || 'off',
-      coach_multipv: parseCoachMultipv(data.game?.coach_multipv),
+      coach_multipv: parseIntInRange(data.game?.coach_multipv, COACH_MULTIPV),
+      hint_multipv: parseIntInRange(data.game?.hint_multipv, HINT_MULTIPV),
     },
     lichess: {
       range: data.lichess?.range || '',
@@ -2051,10 +2066,11 @@ export function Settings() {
     'game',
     (key) => (formSettings.game as unknown as Record<string, FieldValue>)[key],
     (key, value) => {
-      // coach_multipv is the one numeric key edited as a string select; coerce it
-      // to the int the backend stores. Toggles arrive as booleans and selects as
-      // strings, matching what the hand-built rows persisted.
-      const coerced = key === 'coach_multipv' ? parseCoachMultipv(String(value)) : value;
+      // The integer keys are edited as string selects; coerce them to the int
+      // the backend stores. Toggles arrive as booleans and selects as strings,
+      // matching what the hand-built rows persisted.
+      const intRange = GAME_INT_SELECTS[key as keyof FormSettings['game']];
+      const coerced = intRange ? parseIntInRange(String(value), intRange) : value;
       updateFormSettings('game', { [key]: coerced } as unknown as Partial<FormSettings['game']>);
     },
   );
@@ -5104,7 +5120,8 @@ function CentaurSettings() {
   // and its profile -- a generated "Profile-<hex>", or the reserved "Default",
   // chosen exactly like a player's profile. The profile resolves to UCI options
   // server-side; the proxy clamps Hash to the memory floor for every engine but
-  // Original DGT Stockfish, which gets the Hash and MultiPV Centaur asks for.
+  // Original DGT Stockfish, which gets the Hash Centaur asks for. Every engine
+  // gets the MultiPV Centaur sends for its level.
   const [engineList, setEngineList] = useState<{ value: string; label: string }[]>([]);
   const [centaurEngine, setCentaurEngine] = useState('stockfish');
   const [centaurLevel, setCentaurLevel] = useState('Default');

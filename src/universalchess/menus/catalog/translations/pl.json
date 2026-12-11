@@ -130,6 +130,9 @@
     "coach_multipv": {
       "1": "1 (wył.)"
     },
+    "hint_multipv": {
+      "1": "1 (tylko najlepszy)"
+    },
     "notation": {
       "figurine": "Figurowa (♘f3)",
       "san": "Standardowa (Nf3)",
@@ -528,6 +531,11 @@
       "boardLabel": "Warianty\n{value}",
       "help": "Liczba kandydujących ruchów silnika, które trener bierze pod uwagę przy jednym ruchu. Wyższe wartości pozwalają mu proponować alternatywy, ale kosztują dodatkową analizę; 1 wyłącza alternatywy."
     },
+    "hint.multipv": {
+      "label": "Ruchy podpowiedzi",
+      "boardLabel": "Podpowiedzi\n{value}",
+      "help": "Ile ruchów oferuje podpowiedź ?. Najlepszy ruch pojawia się od razu, potem wszystkie są wypisane z oceną zamiast planszy, po trzy na stronę. DOWN i UP wybierają ruch, a TICK pyta o niego trenera. Więcej ruchów wydłuża liczenie silnika przy każdej podpowiedzi; 1 pokazuje tylko najlepszy ruch, z radą trenera."
+    },
     "game.ponder": {
       "label": "Stałe myślenie",
       "boardLabel": "Stałe\nmyślenie",
@@ -549,6 +557,9 @@
     },
     "group.game.analysis": {
       "label": "Analiza"
+    },
+    "group.game.hint": {
+      "label": "Podpowiedź"
     },
     "group.game.pondering": {
       "label": "Stałe myślenie"

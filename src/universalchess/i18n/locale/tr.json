@@ -30,6 +30,8 @@
   "alert.check": "ŞAH",
   "alert.your_queen": "SENİN\nVEZİRİN",
   "alert.engine_waits": "MOTOR BEKLİYOR\nTICK: OYNA",
+  "hint_list.header": "İpucu {first}-{last} / {total}",
+  "hint_list.tick_for_tip": "TICK: koç tavsiyesi",
   "game.new_game_pause": "Yeni oyun\n(mevcudu duraklat)",
   "game.client_connected": "{client}\nbağlandı",
   "game.app_connected": "Bluetooth uygulaması\nbağlandı",

@@ -30,6 +30,8 @@
   "alert.check": "CHECK",
   "alert.your_queen": "YOUR\nQUEEN",
   "alert.engine_waits": "ENGINE WAITS\nTICK TO PLAY",
+  "hint_list.header": "Hint {first}-{last} of {total}",
+  "hint_list.tick_for_tip": "TICK: Coach's tip",
   "game.new_game_pause": "New Game\n(pause current)",
   "game.client_connected": "{client}\nconnected",
   "game.app_connected": "Bluetooth app\nconnected",

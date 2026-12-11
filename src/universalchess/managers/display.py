@@ -41,6 +41,7 @@ from universalchess.epaper.coach_text import CoachTextWidget
 from universalchess.epaper.framework.render_wait import wait_for_render
 from universalchess.epaper.game_analysis import GameAnalysisWidget
 from universalchess.epaper.game_over import GameOverWidget
+from universalchess.epaper.hint_list import HintListPage, HintListRow, HintListWidget
 from universalchess.epaper.icon_menu import IconMenuEntry, IconMenuWidget
 from universalchess.epaper.move_list import MoveListWidget
 from universalchess.epaper.setup_status import SetupStatusWidget
@@ -50,6 +51,12 @@ from universalchess.i18n import t
 from universalchess.managers.game_layout import (
     clock_widget_visible,
     compute_clock_analysis_layout,
+)
+from universalchess.managers.hint_lines import (
+    HINT_LINES_ANALYSIS_SECONDS,
+    HINT_MULTIPV_MIN,
+    HintLines,
+    format_hint_score,
 )
 from universalchess.managers.pause_warning import CANCEL_INDEX, pause_warning_entries
 from universalchess.menus.client_connected_confirm import (
@@ -100,6 +107,11 @@ def _stop_analysis_service() -> None:
     get_analysis_service().stop()
 
 
+def _run_on_daemon_thread(work: Callable[[], None]) -> None:
+    """Run ``work`` on its own daemon thread so a key press never waits on it."""
+    threading.Thread(target=work, name="hint-lines", daemon=True).start()
+
+
 class DisplayManager:
     """Manager for game display widgets.
 
@@ -132,6 +144,26 @@ class DisplayManager:
     # How long the "Draw declined" splash stays up before the board is rebuilt
     # and play resumes.
     _DRAW_DECLINED_MESSAGE_SECONDS = 1.5
+    # The ? hint's moves for UP/DOWN, replaced on every hint (see show_hint_lines).
+    _hint_lines: HintLines | None = None
+    # True while a hint's coach statement occupies the board-area coach panel.
+    # Kept separate from analysis-review's use of the same panel so a played move
+    # or ? toggle clears only the hint's panel and gives the board area back to the
+    # hint's list, the review comment it interrupted, or the board.
+    _hint_coach_active = False
+    # The last move-review statement pushed to the panel. Saved so that a hint tip
+    # shown on top of an active review can restore the review comment when the tip
+    # is dismissed, rather than only the board.
+    _review_coach_text = ""
+    # Whether TICK can open a coach tip for the listed hint, named in the list's footer.
+    _hint_tip_available = False
+    # The (fen, move) a TICK-opened coach tip describes, or None when no such tip is
+    # open; a tip landing for any other move is dropped (see show_hint_tip).
+    _hint_tip_for: tuple[str, chess.Move] | None = None
+    # Board-area list of the hint's moves; built with the other game widgets.
+    hint_list_widget: HintListWidget | None = None
+    # Runs the hint's MultiPV search off the key thread.
+    _run_in_background = staticmethod(_run_on_daemon_thread)
 
     def __init__(
         self,
@@ -208,17 +240,7 @@ class DisplayManager:
         self._show_board = show_board
         self._show_clock = show_clock
         self._show_graph = show_graph
-        # True while a hint's coach statement occupies the board-area coach panel
-        # (board hidden). Kept separate from analysis-review's use of the same
-        # panel so a played move / ? toggle clears only the hint's panel and
-        # restores the board (or the review comment it interrupted). Cleared on
-        # alert-clear (a move resolves the hint).
-        self._hint_coach_active = False
-        # The last move-review statement pushed to the panel. Saved so that a hint
-        # tip shown on top of an active review can restore the review comment when
-        # the tip is dismissed, rather than only the board.
-        self._review_coach_text = ""
-        self._game_state.on_alert_clear(self._on_hint_alert_cleared)
+        self._observe_hint_position()
         # Move-history notation for the move-list widget;
         # refreshed from settings in _reload_display_settings before each rebuild.
         self._notation = "figurine"
@@ -237,6 +259,9 @@ class DisplayManager:
         # A ``?`` press awaiting the analysis of a specific position, as
         # (fen, callback). Only the most recent request is held; see request_hint.
         self._pending_hint = None
+        # Guards _hint_lines, because the hint's MultiPV search lands on a
+        # background thread.
+        self._hint_lines_lock = threading.Lock()
         self.alert_widget = None
         self.game_over_widget = None
         # Invoked with the selected ply (or None) so the coach coordinator can
@@ -612,6 +637,11 @@ class DisplayManager:
         )
         board.display_manager.add_widget(self.coach_text_widget)
 
+        # The ? hint's move list shares the board area; hidden until a hint offers
+        # more than one move (see _sync_board_area).
+        self.hint_list_widget = HintListWidget(0, 16, 128, 128, board.display_manager.update)
+        board.display_manager.add_widget(self.hint_list_widget)
+
         # A move-history selection shrinks the clock and grows the move list
         # (compact layout), hides the board, and shows the coach text for the
         # selected ply; home (selection 0) restores the full layout and the
@@ -823,7 +853,10 @@ class DisplayManager:
         return None
 
     def show_hint(self, move) -> None:
-        """Show a hint move on the display and LEDs.
+        """Show a single hint move on the display and LEDs (a Hand+Brain hint).
+
+        Drops the moves of any earlier ``?`` hint and their list, so UP/DOWN
+        cannot replace this move with one of those.
 
         Args:
             move: chess.Move object to show as hint
@@ -831,7 +864,179 @@ class DisplayManager:
         """
         if not move:
             return
+        with self._hint_lines_lock:
+            self._hint_lines = None
+            self._render_hint(move, None)
+            self._sync_board_area()
 
+    def show_hint_lines(
+        self,
+        board_obj: chess.Board,
+        best_move: chess.Move,
+        line_count: int,
+        *,
+        tip_available: bool,
+    ) -> None:
+        """Show the ``?`` hint's best move now and fetch its next-best moves.
+
+        The best move goes on the strip and LEDs at once. When ``line_count`` is
+        above 1, one MultiPV search for that many lines runs on the analysis
+        engine in the background; when it lands, the moves are listed with their
+        evaluations in place of the board diagram, the strip is labelled ``n/N``,
+        and ``step_hint`` moves the selection. Lines that land after the hint was
+        dismissed or replaced by another hint are dropped, and a search that
+        fails leaves the best move alone on the strip.
+
+        Args:
+            board_obj: chess.Board of the hinted position (the game board).
+            best_move: The best move, already known from the background analysis.
+            line_count: Number of moves to offer (``hint_multipv``).
+            tip_available: Whether TICK opens a coach tip, named in the list's footer.
+
+        """
+        shown = HintLines.single(board_obj.fen(), best_move)
+        with self._hint_lines_lock:
+            self._hint_lines = shown
+            self._hint_tip_available = tip_available
+            self._render_hint(best_move, None)
+            self._sync_board_area()
+        handle = self._analysis_engine_handle
+        if line_count <= HINT_MULTIPV_MIN or handle is None:
+            return
+        search_board = board_obj.copy()
+        self._run_in_background(
+            lambda: self._add_hint_lines(handle, search_board, shown, line_count)
+        )
+
+    def _add_hint_lines(
+        self, handle: EngineHandle, board_obj: chess.Board, shown: HintLines, line_count: int
+    ) -> None:
+        """Run the hint's MultiPV search and list its moves if the hint is still up."""
+        try:
+            # Full strength for the same reason as get_hint_move: the handle is
+            # pooled, and a reduced-ELO opponent may have weakened it.
+            infos = handle.analyse(
+                board_obj,
+                chess.engine.Limit(time=HINT_LINES_ANALYSIS_SECONDS),
+                multipv=line_count,
+                options=handle.full_strength_options(),
+            )
+        except (chess.engine.EngineError, TimeoutError) as e:
+            log.warning("[DisplayManager] No further hint moves from the engine: %r", e)
+            return
+        lines = shown.with_engine_lines(infos, line_count)
+        with self._hint_lines_lock:
+            if self._shown_hint_lines() is not shown:
+                return
+            self._hint_lines = lines
+            # The selected move is the one already shown, so only the label changes
+            # on the strip and the LEDs are not flashed again.
+            self.alert_widget.set_hint_position_label(lines.position_label)
+            self._show_hint_page(lines)
+            self._sync_board_area()
+        log.info("[DisplayManager] Hint offers %d moves", len(lines.entries))
+
+    def step_hint(self, direction: int) -> HintLines | None:
+        """Select the hint's next (1) or previous (-1) move, wrapping at the ends.
+
+        The strip, the LEDs and the list's selection follow the selected move.
+        While a TICK-opened coach tip covers the list, the key closes the tip and
+        returns to the list without stepping, so the LEDs stay on the move the
+        tip described.
+
+        Returns:
+            The hint with the selected move as ``current``, or None when no
+            multi-move hint for the position on the board is showing; the key
+            then keeps its other meaning.
+
+        """
+        with self._hint_lines_lock:
+            lines = self._shown_hint_lines()
+            if lines is None:
+                return None
+            if self._hint_tip_for is not None:
+                self.hide_hint_coach()
+                return lines
+            if not lines.offers_alternatives:
+                return None
+            lines = lines.step(direction)
+            self._hint_lines = lines
+            self._render_hint(lines.current, lines.position_label)
+            self._show_hint_page(lines)
+        return lines
+
+    def open_hint_tip(self, loading_text: str) -> HintLines | None:
+        """Cover the board area with the coach tip panel for the selected hint move.
+
+        Called on TICK. ``loading_text`` shows until the caller delivers the tip
+        through ``show_hint_tip``, so the key answers at once although the tip
+        takes a network round trip.
+
+        Returns:
+            The hint whose selected move the tip is for, or None when no hint for
+            the position on the board is showing or a coach panel is already up
+            (TICK then pages it).
+
+        """
+        with self._hint_lines_lock:
+            lines = self._shown_hint_lines()
+            if lines is None or self._hint_coach_active:
+                return None
+            self._hint_tip_for = (lines.fen, lines.current)
+            self.show_hint_coach(loading_text)
+        return lines
+
+    def show_hint_tip(self, hint: HintLines, text: str) -> None:
+        """Show ``text`` as the tip for ``hint``'s selected move if its panel is still up for it.
+
+        By the time a tip arrives, UP/DOWN may have returned to the list or the
+        hint may be gone; the tip is dropped then, so the panel never describes
+        a move other than the one on the LEDs.
+        """
+        with self._hint_lines_lock:
+            if self._hint_tip_for != (hint.fen, hint.current) or self.coach_text_widget is None:
+                return
+            self.coach_text_widget.set_text(text)
+
+    def _shown_hint_lines(self) -> HintLines | None:
+        """Return the hint's moves while that hint is on the strip for the position on the board."""
+        lines = self._hint_lines
+        if lines is None or not self.is_hint_showing() or lines.fen != self._game_state.board.fen():
+            return None
+        return lines
+
+    def _show_hint_page(self, lines: HintLines) -> None:
+        """Put the selected move's page of the hint on the board-area list."""
+        if self.hint_list_widget is None:
+            return
+        board_obj = self._game_state.board
+        first_rank = lines.page_first_rank
+        rows = tuple(
+            HintListRow(
+                rank=first_rank + offset,
+                move_text=format_move(board_obj, entry.move, self._notation),
+                score_text=format_hint_score(entry.score, board_obj.turn),
+            )
+            for offset, entry in enumerate(lines.page)
+        )
+        header = t(
+            "hint_list.header",
+            first=first_rank,
+            last=first_rank + len(rows) - 1,
+            total=len(lines.entries),
+        )
+        self.hint_list_widget.set_page(
+            HintListPage(
+                header=header,
+                rows=rows,
+                selected_row=lines.page_row,
+                white_side=board_obj.turn == chess.WHITE,
+                footer=t("hint_list.tick_for_tip") if self._hint_tip_available else None,
+            )
+        )
+
+    def _render_hint(self, move: chess.Move, position_label: str | None) -> None:
+        """Put ``move`` and its position label on the alert strip and LEDs."""
         if self.alert_widget:
             # Format the hint in the selected notation. format_move needs the
             # position before the move; the hint is for the current position, so
@@ -843,8 +1048,10 @@ class DisplayManager:
             from_sq = move.from_square
             to_sq = move.to_square
 
-            self.alert_widget.show_hint(move_text, from_sq, to_sq, white_side=white_side)
-            log.info(f"[DisplayManager] Showing hint: {move_text}")
+            self.alert_widget.show_hint(
+                move_text, from_sq, to_sq, white_side=white_side, position_label=position_label
+            )
+            log.info("[DisplayManager] Showing hint: %s %s", move_text, position_label or "")
 
     def show_engine_waits(self) -> None:
         """Show the engine-wait alert (GameManager.on_engine_wait)."""
@@ -864,64 +1071,81 @@ class DisplayManager:
         """Hide a currently displayed move hint (the ? key toggles it off).
 
         Only hides when a hint is showing, so a concurrent CHECK/QUEEN alert is
-        never dismissed by the ? key. Also clears the hint's coach panel so the
-        board is restored together with the hint move.
+        never dismissed by the ? key. Also drops the hint's list and coach panel
+        so the board area is restored together with the hint move.
         """
         if self.alert_widget is not None and self.alert_widget.is_showing_hint():
             self.alert_widget.hide()
-            self.hide_hint_coach()
+            self._forget_hint()
             log.info("[DisplayManager] Hint toggled off")
 
     def show_hint_coach(self, text: str) -> None:
         """Show a hinted move's coach statement in the board-area coach panel.
 
         Reuses the coach-text panel (also used for move review) to display the
-        coaching remark for the hinted move, hiding the chess board while shown -
-        the physical board still shows the move via the hint LEDs and the alert
-        strip still shows the move text. The panel header is switched to the tip
-        label so it reads clearly as the hint's tip, distinct from a move-review
-        comment. It is shown even while a move is selected in the analysis review
-        (which shares the panel): the review comment is saved and restored when
-        the tip is dismissed. Thread-safe: the text blit and show are display-safe
-        and this is called from the coach worker thread.
+        coaching remark for the hinted move, covering the board diagram or the
+        hint's list while shown - the physical board still shows the move via the
+        hint LEDs and the alert strip still shows the move text. The panel header
+        is switched to the tip label so it reads clearly as the hint's tip,
+        distinct from a move-review comment. It is shown even while a move is
+        selected in the analysis review (which shares the panel): the review
+        comment is saved and restored when the tip is dismissed. Thread-safe: the
+        text blit and show are display-safe and this is called from the coach
+        worker thread.
         """
         if not text or self.coach_text_widget is None:
             return
         self._hint_coach_active = True
         self.coach_text_widget.set_header(self._TIP_HEADER)
         self.coach_text_widget.set_text(text)
-        if self.chess_board_widget is not None:
-            self.chess_board_widget.hide()
-        self.coach_text_widget.show()
+        self._sync_board_area()
 
     def hide_hint_coach(self) -> None:
-        """Hide the hint's coach panel, restoring the board or review comment.
+        """Hide the hint's coach panel, giving the board area back to what it covered.
 
         No-op unless a hint coach panel is active. When an analysis-review
         selection is active (owns the same panel), the saved review comment is
-        restored under the review header and the board stays hidden. Otherwise
-        the panel is hidden and the board is restored (subject to the board being
-        enabled in settings).
+        restored under the review header; the panel that then owns the board
+        area is chosen by ``_sync_board_area``.
         """
         if not self._hint_coach_active:
             return
         self._hint_coach_active = False
-        review_active = (
-            self.move_list_widget is not None and self.move_list_widget.selected_ply() is not None
-        )
-        if review_active:
-            # Restore the review comment that the tip interrupted; the review owns
-            # the hidden-board layout, so the panel stays visible.
-            if self.coach_text_widget is not None:
-                self.coach_text_widget.set_header(self._REVIEW_HEADER)
-                self.coach_text_widget.set_text(self._review_coach_text)
-                self.coach_text_widget.show()
-            return
+        self._hint_tip_for = None
         if self.coach_text_widget is not None:
             self.coach_text_widget.set_header(self._REVIEW_HEADER)
-            self.coach_text_widget.hide()
-        if self._show_board and self.chess_board_widget is not None:
-            self.chess_board_widget.show()
+            if self.is_move_review_active():
+                # Restore the review comment that the tip interrupted.
+                self.coach_text_widget.set_text(self._review_coach_text)
+        self._sync_board_area()
+
+    def _sync_board_area(self) -> None:
+        """Show the one panel that owns the board area and hide the others.
+
+        The hint's coach tip, the hint's move list, the move-review comment and
+        the board diagram share the 128x128 region under the status bar. The tip
+        is on top; then the list, while a multi-move hint is on the strip; then
+        the review comment, while a played move is selected; otherwise the board
+        diagram, when enabled in settings. Panels are hidden before one is shown
+        so two are never visible together.
+        """
+        tip = self._hint_coach_active
+        lines = self._hint_lines
+        listing = (
+            not tip and lines is not None and lines.offers_alternatives and self.is_hint_showing()
+        )
+        review = not tip and not listing and self.is_move_review_active()
+        panels = (
+            (self.hint_list_widget, listing),
+            (self.coach_text_widget, tip or review),
+            (self.chess_board_widget, self._show_board and not (tip or listing or review)),
+        )
+        for widget, visible in panels:
+            if widget is not None and not visible:
+                widget.hide()
+        for widget, visible in panels:
+            if widget is not None and visible:
+                widget.show()
 
     def page_coach_text(self) -> bool:
         """Advance the coach panel to its next page if a statement is on screen.
@@ -942,14 +1166,32 @@ class DisplayManager:
             return False
         return coach.next_page()
 
-    def _on_hint_alert_cleared(self) -> None:
-        """Clear the hint coach panel when the alert is cleared (e.g. a move made).
+    def _observe_hint_position(self) -> None:
+        """Forget the hint when the game leaves its position.
 
-        The alert widget hides itself on this same event; mirroring it here keeps
-        the hint's coach panel from lingering over the board after the hinted
-        position is left.
+        After every move the game state raises exactly one of CHECK, YOUR QUEEN
+        or alert-clear, and each replaces the hint on the alert strip.
         """
-        self.hide_hint_coach()
+        self._game_state.on_alert_clear(self._on_hint_position_left)
+        self._game_state.on_check(self._on_hint_position_left)
+        self._game_state.on_queen_threat(self._on_hint_position_left)
+
+    def _on_hint_position_left(self, *_alert: object) -> None:
+        """Drop the hint's moves, list and coach panel after a move.
+
+        Runs before the alert strip replaces the hint (this observer registers
+        first), so it does not consult the strip; mirroring the strip here keeps
+        the list and the tip from lingering over the board in a position they do
+        not describe.
+        """
+        self._forget_hint()
+
+    def _forget_hint(self) -> None:
+        """Drop the hint's moves and coach panel and give the board area back."""
+        with self._hint_lines_lock:
+            self._hint_lines = None
+            self.hide_hint_coach()
+            self._sync_board_area()
 
     def step_analysis_selection(self, direction: int) -> bool:
         """Step the move-list widget's ply selection via the UP/DOWN keys.
@@ -1035,12 +1277,13 @@ class DisplayManager:
         Show Analysis is on. A selected ply: shrink the clock / grow the move
         list, hide the eval panel and board, show the coach-text panel, and
         notify the coach coordinator so it resolves the statement for that ply.
+        A showing hint's list or coach tip keeps the board area either way (see
+        _sync_board_area).
         """
         reviewing = selection != 0
         self._apply_compact_layout(reviewing)
 
         ply = self.move_list_widget.selected_ply() if self.move_list_widget else None
-        coach = self.coach_text_widget
         if ply is None:
             if self.move_list_widget is not None:
                 self.move_list_widget.hide()
@@ -1048,20 +1291,14 @@ class DisplayManager:
                 self.analysis_widget.show()
             elif self.analysis_widget is not None:
                 self.analysis_widget.hide()
-            if coach is not None:
-                coach.hide()
-            # Only restore the board if the board is enabled in settings.
-            if self._show_board and self.chess_board_widget is not None:
-                self.chess_board_widget.show()
         else:
             if self.analysis_widget is not None:
                 self.analysis_widget.hide()
             if self.move_list_widget is not None:
                 self.move_list_widget.show()
-            if self.chess_board_widget is not None:
-                self.chess_board_widget.hide()
-            if coach is not None:
-                coach.show()
+        # The board area goes to the review comment while a ply is selected and
+        # back to the board on home, unless a hint's list or tip owns it.
+        self._sync_board_area()
 
         if self._coach_selection_callback is not None:
             self._coach_selection_callback(ply)
@@ -2014,9 +2251,9 @@ class DisplayManager:
         _teardown_step("stopping the clock service", self._clock.stop)
         _teardown_step("stopping the analysis service", _stop_analysis_service)
 
-        # Unsubscribe the hint-coach alert-clear observer so a rebuilt manager
-        # does not accumulate stale observers on the game-state singleton.
-        self._game_state.remove_observer(self._on_hint_alert_cleared)
+        # Unsubscribe the hint observer so a rebuilt manager does not accumulate
+        # stale observers on the game-state singleton.
+        self._game_state.remove_observer(self._on_hint_position_left)
 
         # Release analysis engine handle back to registry
         if self._analysis_engine_handle:

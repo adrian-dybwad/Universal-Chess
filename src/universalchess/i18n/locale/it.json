@@ -30,6 +30,8 @@
   "alert.check": "SCACCO",
   "alert.your_queen": "LA TUA\nDONNA",
   "alert.engine_waits": "MOTORE ATTENDE\nTICK: GIOCA",
+  "hint_list.header": "Mosse {first}-{last} di {total}",
+  "hint_list.tick_for_tip": "TICK: consiglio",
   "game.new_game_pause": "Nuova partita\n(pausa attuale)",
   "game.client_connected": "{client}\nconnesso",
   "game.app_connected": "App Bluetooth\nconnessa",

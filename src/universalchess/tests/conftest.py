@@ -8,7 +8,6 @@
 
 """Fixtures shared by the tests in this directory."""
 
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -16,6 +15,7 @@ import pytest
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.time_control import TimeControl
+from universalchess.tests.fake_game_state import fake_game_state
 
 
 @pytest.fixture
@@ -28,10 +28,7 @@ def display_manager_factory():
     """
     reset_chess_clock()
     service = ChessClockService()
-    fake_game = SimpleNamespace(
-        on_alert_clear=lambda *_a, **_k: None,
-        set_position=lambda *_a, **_k: None,
-    )
+    fake_game = fake_game_state()
     import universalchess.managers.display as display_module
     from universalchess.managers.display import DisplayManager
 

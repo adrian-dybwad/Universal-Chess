@@ -1722,6 +1722,37 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - The change applies to a game in progress, from either surface, without a
     restart: a warning already on screen comes down at the next display refresh.
 
+- **The ? hint lists the next-best moves with their evaluations**: the hint
+  showed one move, the engine's best, with no way to see what else was
+  playable -- the multi-move hint the original Centaur gives. Settings -> Game
+  -> Hint now carries "Hint moves", 1 to 10 and 10 by default, on the web page
+  and the board's own Game menu.
+  - The best move still appears at once on the alert strip and LEDs, from the
+    background analysis. Pressing ? also starts one MultiPV search on the
+    analysis engine for that many moves, at full strength and for 2 seconds.
+  - When it lands, the moves replace the board diagram as a list, three to a
+    page: a header such as "Hint 1-3 of 10", then each move's rank, the move,
+    and its evaluation from the side to move (+0.31, M3, -M2). The list is in
+    the engine's order; the move already lit stays selected wherever it ranks,
+    so the LEDs do not change under the player, and if the search does not
+    rank it at all it stays first with no evaluation.
+  - DOWN and UP move the selection, shown inverted as in the move list, turn
+    the page after the third move, and wrap at both ends; the strip ("2/10")
+    and the LEDs follow the selected move. Without a multi-move hint on screen,
+    UP and DOWN step the move list as before.
+  - With a coach set up, the list's footer reads "TICK: Coach's tip", and TICK
+    shows "Coaching..." at once, then the coach's remark on the selected move;
+    DOWN or UP returns to the list. A remark that arrives after another move
+    was selected is dropped. A waiting engine still takes TICK first.
+  - The list and tip leave with the hint: on ? again, and on any move,
+    including one that gives check. A hint during move review covers the
+    review comment, which returns when the hint goes. A position with fewer
+    legal moves offers fewer, and a search that fails, or lands after the hint
+    was dismissed or replaced, leaves the hint as it is.
+  - 1 shows the best move alone, runs no extra search, and shows the coach's
+    remark on its own as before. A stored value outside 1 to 10 is held to that
+    range. A Hand+Brain player's hint stays a single move, as before.
+
 - **Move times in exported games**: An exported game carried the moves and
   nothing about the time they took, so a game reviewed later gave no sign of
   where the player burned their clock. Each move now carries the time it took,

@@ -23,6 +23,8 @@ attributes these methods touch, so the test needs no hardware, engine, or widget
 construction -- it exercises the pure panel-swap logic in isolation.
 """
 
+import threading
+
 from universalchess.managers.display import DisplayManager
 
 
@@ -69,6 +71,8 @@ def _manager(*, show_board=True, review_ply=None):
     manager.chess_board_widget = _FakeWidget()
     manager.chess_board_widget.visible = True  # board is up during play
     manager.analysis_widget = None
+    manager.alert_widget = None
+    manager._hint_lines_lock = threading.Lock()
     manager.move_list_widget = _FakeAnalysis(review_ply)
     manager._show_board = show_board
     manager._hint_coach_active = False
@@ -158,7 +162,7 @@ def test_alert_cleared_hides_panel():
     # does not linger over the board in the new position.
     manager = _manager()
     manager.show_hint_coach("Center control.")
-    manager._on_hint_alert_cleared()
+    manager._on_hint_position_left()
     assert manager._hint_coach_active is False
     assert manager.coach_text_widget.visible is False
     assert manager.chess_board_widget.visible is True

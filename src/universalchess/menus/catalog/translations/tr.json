@@ -130,6 +130,9 @@
     "coach_multipv": {
       "1": "1 (kapalı)"
     },
+    "hint_multipv": {
+      "1": "1 (yalnızca en iyisi)"
+    },
     "notation": {
       "figurine": "Figürlü (♘f3)",
       "san": "Standart (Nf3)",
@@ -528,6 +531,11 @@
       "boardLabel": "Varyantlar\n{value}",
       "help": "Koçun bir hamle için baktığı motor aday hamle sayısı. Daha yüksek değerler alternatif önerir ama ekstra analiz ister; 1 alternatifleri kapatır."
     },
+    "hint.multipv": {
+      "label": "İpucu hamleleri",
+      "boardLabel": "İpucu\n{value}",
+      "help": "? ipucunun kaç hamle sunduğu. En iyi hamle hemen görünür, ardından tümü değerlendirmeleriyle tahtanın yerinde sayfa başına üç hamle olarak listelenir. DOWN ve UP bir hamle seçer, TICK koça o hamleyi sorar. Daha fazla hamle motorun her ipucu için daha uzun hesaplamasına yol açar; 1 yalnızca en iyi hamleyi koçun tavsiyesiyle gösterir."
+    },
     "game.ponder": {
       "label": "Sürekli düşünme",
       "boardLabel": "Sürek. düşün.",
@@ -549,6 +557,9 @@
     },
     "group.game.analysis": {
       "label": "Analiz"
+    },
+    "group.game.hint": {
+      "label": "İpucu"
     },
     "group.game.pondering": {
       "label": "Sürekli düşünme"

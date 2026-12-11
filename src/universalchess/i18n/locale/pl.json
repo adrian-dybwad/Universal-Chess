@@ -30,6 +30,8 @@
   "alert.check": "SZACH",
   "alert.your_queen": "TWÓJ\nHETMAN",
   "alert.engine_waits": "SILNIK CZEKA\nTICK: GRAJ",
+  "hint_list.header": "Ruchy {first}-{last} z {total}",
+  "hint_list.tick_for_tip": "TICK: rada trenera",
   "game.new_game_pause": "Nowa partia\n(wstrzymaj obecną)",
   "game.client_connected": "Połączono:\n{client}",
   "game.app_connected": "Połączono\naplikację Bluetooth",

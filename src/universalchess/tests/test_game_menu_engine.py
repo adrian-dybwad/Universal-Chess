@@ -23,6 +23,7 @@ row per agent; and the per-agent detail rows (visibility by model kind and
 base-URL requirement, the secret-hiding API-key label, and the live model select).
 """
 
+from universalchess.managers.hint_lines import HINT_MULTIPV_DEFAULT
 from universalchess.menus.board_context import BoardMenuContext
 from universalchess.menus.catalog.loader import load_catalog
 from universalchess.menus.engine import MenuRow, build_rows, dispatch, resolve_icon
@@ -86,6 +87,8 @@ def _game_ctx(
         # platforms; back their binds so their rows render.
         "ponder": ponder,
         "coach_multipv": coach_multipv,
+        # The Hint group's move-count select renders its value in the label.
+        "hint_multipv": HINT_MULTIPV_DEFAULT,
         "notation": notation,
         "chess960": chess960,
         "coach_provider": coach_provider,
@@ -230,12 +233,12 @@ def test_game_menu_rows_and_engine_visibility():
     """Game flattens its groups into one ordered row list, gating analysis rows.
 
     Why this test exists: the unified Game menu is now built from ``group`` nodes
-    (Chess Clock, Variant, In-Game Alerts, Analysis, Pondering, Coach, Move
+    (Chess Clock, Variant, In-Game Alerts, Analysis, Hint, Pondering, Coach, Move
     History) that the board inlines transparently, in declared order. With no
     preset the clock group shows the master Preset row, the base-minutes row, and
     Engine Move Delay; the Analysis Engine and Analysis Time rows appear only when
-    Live Analysis is on (via ``visibleWhen``); the Your Queen warning, Pondering,
-    Coach persona, Agent, Candidate lines, and Notation always render. How a
+    Live Analysis is on (via ``visibleWhen``); the Your Queen warning, Hint moves,
+    Pondering, Coach persona, Agent, Candidate lines, and Notation always render. How a
     regression manifests: a group stops flattening (its rows vanish), the order
     drifts, or the analysis rows show while off (dead rows) / never show while on.
     """
@@ -247,6 +250,7 @@ def test_game_menu_rows_and_engine_visibility():
         "Chess960",
         "QueenAlert",
         "enabled",
+        "hint_multipv",
         "ponder",
         "coach_id",
         "coach_provider",
@@ -266,6 +270,7 @@ def test_game_menu_rows_and_engine_visibility():
         "enabled",
         "engine",
         "time",
+        "hint_multipv",
         "ponder",
         "coach_id",
         "coach_provider",

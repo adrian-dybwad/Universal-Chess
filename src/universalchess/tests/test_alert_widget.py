@@ -42,7 +42,7 @@ SHIPPED_LOCALES = sorted(
 IN_CHECK_FEN = "3r2nr/1p1k1pbp/p2pp1p1/2p5/P1P1P3/2N3Pq/1PnP1P1N/R1B1KQ1R w KQ - 4 16"
 
 
-def _make_widget():
+def _make_widget(led_from_to_hint_callback=None):
     """Build an AlertWidget with a mock game state and a recording update callback.
 
     Returns (widget, updates) where updates is a list appended to on every
@@ -54,7 +54,15 @@ def _make_widget():
     def update_cb(full=False, immediate=False):
         updates.append((full, immediate))
 
-    widget = AlertWidget(0, 144, 128, 40, update_cb, game_state=game_state)
+    widget = AlertWidget(
+        0,
+        144,
+        128,
+        40,
+        update_cb,
+        game_state=game_state,
+        led_from_to_hint_callback=led_from_to_hint_callback,
+    )
     return widget, updates
 
 
@@ -145,6 +153,68 @@ def test_hint_renders_figurine_text_without_a_sprite_sheet():
     widget.render(img)
 
     assert img.getextrema() == (0, 255)  # move drawn, not a blank panel
+
+
+# Columns at the strip's right edge, inside its 1px border: the hint's position
+# label sits there, and a short centered move ("e2e4" at the hint font) never
+# reaches them.
+LABEL_COLUMNS = range(108, 127)
+
+
+def _has_ink_in_columns(img, columns):
+    """True when any pixel in ``columns`` between the border rows is black."""
+    return any(img.getpixel((x, y)) == 0 for x in columns for y in range(1, img.height - 1))
+
+
+def _rendered(widget):
+    """The strip as ``widget`` draws it now."""
+    img = Image.new("1", (widget.width, widget.height), 255)
+    widget.render(img)
+    return img
+
+
+@pytest.mark.parametrize(
+    ("label", "expect_ink"), [(None, False), ("2/10", True)], ids=["no-label", "label"]
+)
+def test_hint_position_label_draws_at_the_right_edge(label, expect_ink):
+    """The n/N label of a multi-move hint is drawn beside the move.
+
+    Why: UP/DOWN step through the hint's moves and the label says which one is
+    shown. A single-move hint has no label and must look as it always did.
+
+    How the regression manifests: the label never draws (no ink at the right
+    edge with a label) or a single-move hint gains a stray label (ink without).
+    """
+    widget, _ = _make_widget()
+    widget.show_hint("e2e4", 12, 28, position_label=label)
+
+    assert _has_ink_in_columns(_rendered(widget), LABEL_COLUMNS) is expect_ink
+
+
+def test_setting_the_hint_label_redraws_without_flashing_the_leds():
+    """Relabelling a shown hint draws the label, refreshes, and leaves the LEDs alone.
+
+    Why: the hint's further moves arrive a moment after ?, and only the label
+    changes then.
+
+    How the regression manifests: a second LED flash (the board looks like it is
+    offering a new move), no refresh request (the panel keeps the unlabelled
+    strip), or no label in the drawn strip.
+    """
+    flashes = []
+
+    def flash(from_sq, _to_sq, _repeat):
+        flashes.append(from_sq)
+
+    widget, updates = _make_widget(led_from_to_hint_callback=flash)
+    widget.show_hint("e2e4", 12, 28)
+    updates.clear()
+
+    widget.set_hint_position_label("1/10")
+
+    assert len(updates) >= 1
+    assert flashes == [12]
+    assert _has_ink_in_columns(_rendered(widget), LABEL_COLUMNS)
 
 
 def test_is_showing_hint_only_true_for_a_visible_hint():

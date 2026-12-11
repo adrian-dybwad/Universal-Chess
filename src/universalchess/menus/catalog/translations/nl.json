@@ -130,6 +130,9 @@
     "coach_multipv": {
       "1": "1 (uit)"
     },
+    "hint_multipv": {
+      "1": "1 (alleen de beste)"
+    },
     "notation": {
       "figurine": "Figuren (♘f3)",
       "san": "Standaard (Nf3)",
@@ -528,6 +531,11 @@
       "boardLabel": "Varianten\n{value}",
       "help": "Het aantal kandidaatzetten van de motor dat de coach voor een zet bekijkt. Hogere waarden laten hem alternatieven voorstellen, maar kosten extra analyse; 1 zet alternatieven uit."
     },
+    "hint.multipv": {
+      "label": "Hintzetten",
+      "boardLabel": "Hintzetten\n{value}",
+      "help": "Hoeveel zetten de ?-hint aanbiedt. De beste zet verschijnt meteen, daarna staan ze allemaal met hun evaluatie in een lijst in plaats van het bord, drie per pagina. DOWN en UP kiezen een zet, TICK vraagt de coach erover. Meer zetten laten de motor per hint langer rekenen; 1 toont alleen de beste zet, met de tip van de coach."
+    },
     "game.ponder": {
       "label": "Permanent nadenken",
       "boardLabel": "Permanent\nnadenken",
@@ -549,6 +557,9 @@
     },
     "group.game.analysis": {
       "label": "Analyse"
+    },
+    "group.game.hint": {
+      "label": "Hint"
     },
     "group.game.pondering": {
       "label": "Permanent nadenken"

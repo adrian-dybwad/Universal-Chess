@@ -132,6 +132,9 @@
     "coach_multipv": {
       "1": "1 (desactivado)"
     },
+    "hint_multipv": {
+      "1": "1 (solo la mejor)"
+    },
     "notation": {
       "figurine": "Figuras (♘f3)",
       "san": "Estándar (Nf3)",
@@ -530,6 +533,11 @@
       "boardLabel": "Líneas\n{value}",
       "help": "Número de jugadas candidatas del motor que el entrenador considera para una jugada. Valores más altos permiten sugerir alternativas pero cuestan análisis extra; 1 desactiva las alternativas."
     },
+    "hint.multipv": {
+      "label": "Jugadas de la pista",
+      "boardLabel": "Pista\n{value}",
+      "help": "Cuántas jugadas ofrece la pista ?. La mejor jugada aparece al instante y luego todas se listan con su evaluación en lugar del tablero, tres por página. DOWN y UP eligen una jugada y TICK le pregunta al entrenador por ella. Más jugadas hacen que el motor calcule más tiempo cada pista; 1 muestra solo la mejor jugada, con el consejo del entrenador."
+    },
     "game.ponder": {
       "label": "Rumiar",
       "boardLabel": "Rumiar",
@@ -544,6 +552,7 @@
     "group.game.variant": { "label": "Variante" },
     "group.game.alerts": { "label": "Avisos en partida" },
     "group.game.analysis": { "label": "Análisis" },
+    "group.game.hint": { "label": "Pista" },
     "group.game.pondering": { "label": "Rumiar" },
     "group.game.coach": { "label": "Entrenador" },
     "group.game.history": { "label": "Historial de jugadas" },

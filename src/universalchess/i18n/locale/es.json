@@ -30,6 +30,8 @@
   "alert.check": "JAQUE",
   "alert.your_queen": "TU\nDAMA",
   "alert.engine_waits": "MOTOR ESPERA\nTICK: JUGAR",
+  "hint_list.header": "Pista {first}-{last} de {total}",
+  "hint_list.tick_for_tip": "TICK: consejo",
   "game.new_game_pause": "Nueva partida\n(pausar actual)",
   "game.client_connected": "{client}\nconectado",
   "game.app_connected": "App Bluetooth\nconectada",

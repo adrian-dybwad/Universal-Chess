@@ -87,7 +87,9 @@ from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_RFCOMM,
 )
 from universalchess.managers.bluez_pairing import BluezUnavailableError
+from universalchess.managers.game.coach_coordinator import LOADING_TEXT, UNAVAILABLE_TEXT
 from universalchess.managers.game.resume_policy import choose_resume_target
+from universalchess.managers.hint_lines import HINT_MULTIPV_MIN, hint_line_count
 from universalchess.managers.menu_memory import remember_if_row, show_remembered_menu
 from universalchess.managers.pause_warning import PAUSE_CONFIRM_KEY, confirm_pausing_running_game
 from universalchess.menus import (
@@ -4248,7 +4250,14 @@ def _wire_coach_coordinator(display_manager, game_manager):
     return coordinator
 
 
-def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> None:
+def _show_hint_coach_async(
+    display_manager,
+    fen_before: str,
+    move_uci: str,
+    *,
+    show: "Callable[[str], None] | None" = None,
+    unavailable_text: str | None = None,
+) -> None:
     """Generate the hinted move's coach statement off-thread and show it.
 
     The hint itself (LEDs + move text on the alert strip) appears immediately;
@@ -4256,7 +4265,11 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
     the ? keypress never blocks on the network, then shown in the board-area coach
     panel. A repeated identical hint (same position + recommended move) reuses the
     in-memory cached statement so pressing ? again is free. No-op when the coach
-    is unconfigured or the statement can't be produced.
+    is unconfigured.
+
+    ``show`` receives the statement (default: the display's show_hint_coach). A
+    statement that can't be produced shows nothing, unless ``unavailable_text``
+    is given: a panel already showing a loading text needs it replaced.
     """
     from universalchess.managers.game import coach_tips
 
@@ -4281,17 +4294,20 @@ def _show_hint_coach_async(display_manager, fen_before: str, move_uci: str) -> N
     chess960 = bool(get_chess_game().chess960)
 
     coach_tips.show_tip_async(
-        lambda: coach_tips.get_tip_statement(
-            config,
-            fen_before,
-            move_uci,
-            notation=notation,
-            persona=persona,
-            persona_key=persona_key,
-            language=language,
-            chess960=chess960,
+        lambda: (
+            coach_tips.get_tip_statement(
+                config,
+                fen_before,
+                move_uci,
+                notation=notation,
+                persona=persona,
+                persona_key=persona_key,
+                language=language,
+                chess960=chess960,
+            )
+            or unavailable_text
         ),
-        display_manager.show_hint_coach,
+        show if show is not None else display_manager.show_hint_coach,
     )
 
 
@@ -7390,21 +7406,12 @@ def _route_game_key(key_id) -> bool:
         _suspend_game()
         return True
 
-    if key_id in (board.Key.UP, board.Key.DOWN) and _game.display:
-        # UP/DOWN step the move-list widget's ply selection (selection 0 = the
-        # board, with the eval panel shown if analysis is on; 1..N select a played
-        # move and replace the board with that move's coach statement), wrapping
-        # around. Consumed whenever the move list took the step; otherwise the key
-        # continues to the game below.
-        direction = -1 if key_id == board.Key.UP else 1
-        if _game.display.step_analysis_selection(direction):
-            # Persist the reviewed move so a restart reopens the same coach panel
-            # (or the board when back on home).
-            _record_session_view(
-                VIEW_GAME,
-                analysis_selection=_game.display.current_analysis_selection(),
-            )
-            return True
+    if (
+        key_id in (board.Key.UP, board.Key.DOWN)
+        and _game.display
+        and _step_hint_or_move_list(-1 if key_id == board.Key.UP else 1)
+    ):
+        return True
 
     if _game.controller:
         _game.controller.on_key_event(key_id)
@@ -7430,7 +7437,11 @@ def _show_move_hint() -> None:
     shows and dismisses the tip. A Hand+Brain player answers the key itself;
     otherwise the tip reuses the background analysis for this position and may
     arrive after this returns, because ? pressed before the search finishes is
-    held by request_hint and called back once the result lands.
+    held by request_hint and called back once the result lands. The
+    ``hint_multipv`` game setting is how many moves the hint then lists in the
+    board area (see _step_hint_or_move_list). With a list, the coach's tip waits
+    for TICK on the selected move (see _open_hint_tip); a single-move hint shows
+    its tip on its own.
     """
     if _game.display and _game.display.is_hint_showing():
         _game.display.hide_hint()
@@ -7454,28 +7465,86 @@ def _show_move_hint() -> None:
                 _show_hint_coach_async(_game.display, game_board.fen(), help_result.show_move.uci())
             return
 
-    hint_fen = game_board.fen()
+    hint_board = game_board.copy()
+    hint_fen = hint_board.fen()
+    line_count = hint_line_count(_game_settings_dict()["hint_multipv"])
+
+    lists_moves = line_count > HINT_MULTIPV_MIN
+    tip_on_tick = lists_moves and _coach_config().is_configured()
 
     def _on_hint_ready(hint_move):
-        _game.display.show_hint(hint_move)
+        _game.display.show_hint_lines(hint_board, hint_move, line_count, tip_available=tip_on_tick)
         log.info(f"[App] Hint: {hint_move.uci()}")
-        # Add the AI coach's remark about the recommended move.
-        _show_hint_coach_async(_game.display, hint_fen, hint_move.uci())
+        if not lists_moves:
+            # Add the AI coach's remark about the recommended move.
+            _show_hint_coach_async(_game.display, hint_fen, hint_move.uci())
 
     _game.display.request_hint(game_board, _on_hint_ready)
 
 
+def _step_hint_or_move_list(direction: int) -> bool:
+    """Step the showing ? hint's moves, else the move list; True when either stepped.
+
+    UP (-1) and DOWN (1) move the selection in a multi-move hint's list while it
+    is on the strip, or return from its coach tip to the list; no tip is fetched
+    for a move stepped over. Otherwise they step the move-list
+    widget's ply selection (selection 0 = the board, with the eval panel shown
+    if analysis is on; 1..N select a played move and replace the board with that
+    move's coach statement), wrapping around. False lets the key continue to the
+    game.
+    """
+    hint = _game.display.step_hint(direction)
+    if hint is not None:
+        log.info("[App] Hint move: %s", hint.current.uci())
+        return True
+    if _game.display.step_analysis_selection(direction):
+        # Persist the reviewed move so a restart reopens the same coach panel
+        # (or the board when back on home).
+        _record_session_view(
+            VIEW_GAME,
+            analysis_selection=_game.display.current_analysis_selection(),
+        )
+        return True
+    return False
+
+
 def _handle_tick_in_game() -> None:
-    """Let a waiting engine move, otherwise page the coach text or refresh.
+    """Let a waiting engine move, else open the hint's coach tip, else page or refresh.
 
     After its reply is taken back by hand the engine waits, and the alert strip
-    says TICK lets it move, so that comes before TICK's coach paging.
+    says TICK lets it move, so that comes before TICK's other meanings.
     """
     game_manager = _game.protocol.game_manager if _game.protocol is not None else None
     if game_manager is not None and game_manager.engine_waits_after_takeback:
         game_manager.let_waiting_engine_move()
         return
+    if _game.display and _open_hint_tip(_game.display):
+        return
     _page_coach_text_or_refresh()
+
+
+def _open_hint_tip(display_manager: "DisplayManager") -> bool:
+    """Open the coach's tip for the selected ? hint move; True when TICK opened one.
+
+    The panel shows the loading text at once and the tip is fetched off-thread,
+    delivered through show_hint_tip so it is dropped if another move is selected
+    by then. False with no coach configured, no hint showing, or a coach panel
+    already up, so TICK keeps paging or refreshing.
+    """
+    if not _coach_config().is_configured():
+        return False
+    hint = display_manager.open_hint_tip(LOADING_TEXT)
+    if hint is None:
+        return False
+    log.info("[App] Coach tip for hint move: %s", hint.current.uci())
+    _show_hint_coach_async(
+        display_manager,
+        hint.fen,
+        hint.current.uci(),
+        show=lambda text: display_manager.show_hint_tip(hint, text),
+        unavailable_text=UNAVAILABLE_TEXT,
+    )
+    return True
 
 
 def _page_coach_text_or_refresh() -> None:

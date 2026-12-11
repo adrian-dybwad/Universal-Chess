@@ -130,6 +130,9 @@
     "coach_multipv": {
       "1": "1 (off)"
     },
+    "hint_multipv": {
+      "1": "1 (solo la migliore)"
+    },
     "notation": {
       "figurine": "Figure (♘f3)",
       "san": "Standard (Nf3)",
@@ -529,6 +532,11 @@
       "boardLabel": "Linee\n{value}",
       "help": "Numero di mosse candidate del motore che il Coach considera per una mossa. Valori più alti permettono alternative ma costano analisi extra; 1 disattiva le alternative."
     },
+    "hint.multipv": {
+      "label": "Mosse suggerite",
+      "boardLabel": "Suggerite\n{value}",
+      "help": "Quante mosse offre il suggerimento ?. La mossa migliore appare subito, poi tutte vengono elencate con la loro valutazione al posto della scacchiera, tre per pagina. DOWN e UP scelgono una mossa e TICK chiede all'allenatore un parere. Più mosse fanno calcolare il motore più a lungo per ogni suggerimento; 1 mostra solo la mossa migliore, con il consiglio dell'allenatore."
+    },
     "game.ponder": {
       "label": "Riflessione permanente",
       "boardLabel": "Rifl. perm.",
@@ -550,6 +558,9 @@
     },
     "group.game.analysis": {
       "label": "Analisi"
+    },
+    "group.game.hint": {
+      "label": "Suggerimento"
     },
     "group.game.pondering": {
       "label": "Riflessione permanente"

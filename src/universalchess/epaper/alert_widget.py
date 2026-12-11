@@ -61,6 +61,10 @@ class AlertWidget(Widget):
 
     # Font (and figurine sprite) size for the hint move text.
     HINT_FONT_SIZE = 28
+    # The "2/10" label of a multi-move hint, and the space kept on each side of
+    # it (to the strip's right border and to the move).
+    HINT_LABEL_FONT_SIZE = 12
+    HINT_LABEL_MARGIN = 4
     # Two lines of the engine-wait text must fit the 40px strip in every language.
     ENGINE_WAITS_FONT_SIZE = 16
 
@@ -95,6 +99,7 @@ class AlertWidget(Widget):
         self._target_square = None  # Square index (0-63) of threatened piece
         self._hint_text_value = ""  # Hint move text in the selected notation
         self._hint_white_side = True  # Mover color of the hint (for figurine art)
+        self._hint_position_label = None  # "2/10" for a multi-move hint, else None
         self.visible = False  # Hidden by default (uses base class attribute)
 
         # LED callback for hints (slow, dim)
@@ -245,7 +250,12 @@ class AlertWidget(Widget):
         self._show_with_refresh()
 
     def show_hint(
-        self, move_text: str, from_square: int, to_square: int, white_side: bool = True
+        self,
+        move_text: str,
+        from_square: int,
+        to_square: int,
+        white_side: bool = True,
+        position_label: str | None = None,
     ) -> None:
         """Show move hint with the suggested move in the selected notation.
 
@@ -257,11 +267,14 @@ class AlertWidget(Widget):
             to_square: Square index (0-63) of the target square
             white_side: True if the mover is White (selects white/black piece art
                 for any figurine glyph in the move text).
+            position_label: Which of the hint's moves this is ("2/10"), drawn at
+                the right edge; None for a single-move hint.
 
         """
         self._alert_type = self.ALERT_HINT
         self._hint_text_value = move_text
         self._hint_white_side = white_side
+        self._hint_position_label = position_label
         self._attacker_square = from_square
         self._target_square = to_square
         self._is_black_threatened = False  # Not used for hints
@@ -273,6 +286,15 @@ class AlertWidget(Widget):
 
         # Force re-render: the alert may already be visible when the hint content
         # changes, where Widget.show() alone would not refresh.
+        self._show_with_refresh()
+
+    def set_hint_position_label(self, position_label: str | None) -> None:
+        """Relabel the shown hint ("1/10") without flashing the LEDs again.
+
+        The hint's further moves arrive after its best move is already on the
+        strip and LEDs; a second flash would read as a new hint on the board.
+        """
+        self._hint_position_label = position_label
         self._show_with_refresh()
 
     def is_showing_hint(self) -> bool:
@@ -382,23 +404,47 @@ class AlertWidget(Widget):
 
         Uses the shared move_render helper so figurine hints match the analysis
         move list. Non-figurine notations (SAN/LAN/UCI) contain no glyphs and draw
-        as plain centered text.
+        as plain centered text. A multi-move hint's position label ("2/10") sits
+        at the right edge on the move's baseline and the move centers in the
+        width left of it; the label is drawn last on a white box so a long move
+        cannot cover it.
         """
         from universalchess.resources import get_font
 
         from . import move_render
+
+        label = self._hint_position_label
+        label_area_width = 0
+        if label:
+            label_font = get_font(self.HINT_LABEL_FONT_SIZE)
+            label_width = round(draw.textlength(label, font=label_font))
+            label_area_width = label_width + 2 * self.HINT_LABEL_MARGIN
 
         text = self._hint_text_value
         font = get_font(self.HINT_FONT_SIZE)
         glyph_size = self.HINT_FONT_SIZE
         sheet = move_render.sprite_sheet()
 
+        move_area_width = self.width - label_area_width
         width = move_render.measure_move_string(draw, text, font, glyph_size)
         ascent, descent = font.getmetrics()
         line_height = max(ascent + descent, glyph_size)
-        x = max(0, (self.width - width) // 2)
+        x = max(0, (move_area_width - width) // 2)
         y = max(0, (self.height - line_height) // 2)
 
         move_render.draw_move_string(
             sprite, draw, x, y, text, self._hint_white_side, font, glyph_size, sheet
         )
+
+        if label:
+            draw.rectangle(
+                [(self.width - label_area_width, 1), (self.width - 2, self.height - 2)], fill=255
+            )
+            # On the move's baseline, so the label reads as part of the same line.
+            draw.text(
+                (self.width - self.HINT_LABEL_MARGIN - label_width, y + ascent),
+                label,
+                font=label_font,
+                fill=0,
+                anchor="ls",
+            )

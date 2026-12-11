@@ -30,6 +30,8 @@
   "alert.check": "SCHAAK",
   "alert.your_queen": "JE\nDAME",
   "alert.engine_waits": "ENGINE WACHT\nTICK: SPELEN",
+  "hint_list.header": "Hint {first}-{last} van {total}",
+  "hint_list.tick_for_tip": "TICK: tip van coach",
   "game.new_game_pause": "Nieuwe partij\n(huidige pauzeren)",
   "game.client_connected": "{client}\nverbonden",
   "game.app_connected": "Bluetooth-app\nverbonden",

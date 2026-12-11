@@ -23,7 +23,6 @@ After ``set_clock``, ``is_running`` is False, or remaining 1785 becomes 1800
 when the widgets are built.
 """
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -33,6 +32,7 @@ from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import reset_chess_game
 from universalchess.state.time_control import TimeControl
+from universalchess.tests.fake_game_state import fake_game_state
 from universalchess.utils.led import LedCallbacks
 
 
@@ -117,11 +117,7 @@ def test_deferred_widget_paint_keeps_lichess_remaining():
     """
     reset_chess_clock()
     service = ChessClockService()
-    fake_game = SimpleNamespace(
-        on_alert_clear=lambda *_a, **_k: None,
-        set_position=lambda *_a, **_k: None,
-        refresh_alerts=lambda: None,
-    )
+    fake_game = fake_game_state()
     panel = MagicMock()
     widget = MagicMock()
 

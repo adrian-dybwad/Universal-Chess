@@ -30,6 +30,8 @@
   "alert.check": "ШАХ",
   "alert.your_queen": "ТВОЙ\nФЕРЗЬ",
   "alert.engine_waits": "ДВИЖОК ЖДЁТ\nTICK: ХОД",
+  "hint_list.header": "Ходы {first}-{last} из {total}",
+  "hint_list.tick_for_tip": "TICK: совет тренера",
   "game.new_game_pause": "Новая партия\n(пауза текущей)",
   "game.client_connected": "Подключено:\n{client}",
   "game.app_connected": "Подключено\nBluetooth-приложение",

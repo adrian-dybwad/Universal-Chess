@@ -132,6 +132,9 @@
     "coach_multipv": {
       "1": "1 (désactivé)"
     },
+    "hint_multipv": {
+      "1": "1 (le meilleur seul)"
+    },
     "notation": {
       "figurine": "Figurines (♘f3)",
       "san": "Standard (Nf3)",
@@ -530,6 +533,11 @@
       "boardLabel": "Lignes\n{value}",
       "help": "Nombre de coups candidats du moteur que l'entraîneur considère pour un coup. Des valeurs plus élevées permettent de suggérer des alternatives mais coûtent une analyse supplémentaire ; 1 désactive les alternatives."
     },
+    "hint.multipv": {
+      "label": "Coups de l'indice",
+      "boardLabel": "Indice\n{value}",
+      "help": "Nombre de coups proposés par l'indice ?. Le meilleur coup s'affiche aussitôt, puis tous sont listés avec leur évaluation à la place de l'échiquier, trois par page. DOWN et UP choisissent un coup, et TICK demande l'avis du coach. Plus de coups font calculer le moteur plus longtemps pour chaque indice ; 1 n'affiche que le meilleur coup, avec le conseil du coach."
+    },
     "game.ponder": {
       "label": "Réfléchir",
       "boardLabel": "Réfléchir",
@@ -544,6 +552,7 @@
     "group.game.variant": { "label": "Variante" },
     "group.game.alerts": { "label": "Alertes en partie" },
     "group.game.analysis": { "label": "Analyse" },
+    "group.game.hint": { "label": "Indice" },
     "group.game.pondering": { "label": "Réfléchir" },
     "group.game.coach": { "label": "Entraîneur" },
     "group.game.history": { "label": "Historique des coups" },

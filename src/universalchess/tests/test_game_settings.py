@@ -25,6 +25,7 @@ How the regression manifests
 import pytest
 
 import universalchess.players.settings as settings_mod
+from universalchess.managers.hint_lines import HINT_MULTIPV_DEFAULT
 from universalchess.players.settings import (
     ANALYSIS_TIME_PRESETS,
     GameSettings,
@@ -238,6 +239,29 @@ def test_load_reads_stored_coach_multipv(monkeypatch):
     settings = GameSettings.load("game", {})
     assert settings.coach_multipv == 4
     assert settings.to_dict()["coach_multipv"] == 4
+
+
+def test_hint_multipv_defaults_to_ten():
+    # The ? hint offers ten moves by default, the count Original Centaur uses at
+    # Friendly and Challenging. A missing field raises KeyError; a wrong default
+    # shows a different number of moves on a fresh install.
+    settings = GameSettings(section="game")
+    assert settings.to_dict()["hint_multipv"] == HINT_MULTIPV_DEFAULT == 10
+
+
+def test_load_reads_stored_hint_multipv(monkeypatch):
+    # load() must surface a persisted hint move count as an int; otherwise the
+    # menu choice is inert and the hint always offers the default. The fake omits
+    # hint_multipv from explicit defaults to prove load() seeds the read default.
+    def fake_load_section(_section, defaults):
+        data = dict(defaults)
+        data["hint_multipv"] = 3
+        return data
+
+    monkeypatch.setattr(settings_mod, "load_section", fake_load_section)
+    settings = GameSettings.load("game", {})
+    assert settings.hint_multipv == 3
+    assert settings.to_dict()["hint_multipv"] == 3
 
 
 def test_lichess_clock_defaults_to_rapid_10_0():

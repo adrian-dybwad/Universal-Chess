@@ -30,6 +30,8 @@
   "alert.check": "SCHACH",
   "alert.your_queen": "IHRE\nDAME",
   "alert.engine_waits": "ENGINE WARTET\nTICK: ZIEHEN",
+  "hint_list.header": "Tipp {first}-{last} von {total}",
+  "hint_list.tick_for_tip": "TICK: Tipp vom Coach",
   "game.new_game_pause": "Neue Partie\n(diese pausieren)",
   "game.client_connected": "{client}\nverbunden",
   "game.app_connected": "Bluetooth-App\nverbunden",
