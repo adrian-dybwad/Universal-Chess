@@ -10,8 +10,9 @@
 
 Centaur execs ``engines/stockfish_pi`` and speaks UCI to it. This proxy takes
 that path: it forwards UCI both ways to a configured UC engine, enforces the
-memory-safety floor on Hash/MultiPV (for every engine but Original DGT
-Stockfish, see ``memory_limits_for``), injects the user's configured options, and
+memory-safety floor on Hash (for every engine but Original DGT Stockfish, see
+``memory_limits_for``) while passing Centaur's per-level MultiPV through,
+injects the user's configured options, and
 reconstructs+records the game from Centaur's ``position`` stream -- so Centaur
 can use any engine with no modified binary and its games land in UC's database.
 

@@ -23,30 +23,28 @@ from dataclasses import dataclass
 
 from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
 
-# Memory-safety caps for a low-RAM board (~512 MB). Centaur requests Hash 128 +
-# MultiPV 10, which makes modern NNUE Stockfish grow past available memory and
-# crash on the first search (taking the display down with it). These are the
-# previous bash wrapper's values, kept as a hard ceiling: configured values may
-# lower them but never raise them.
+# Memory-safety cap for a low-RAM board (~415 MB). Centaur requests Hash 128,
+# and NNUE Stockfish 17.1 already peaks near 170 MB at Hash 16 on a Pi Zero 2 W.
+# Configured values may lower the cap but never raise it.
+#
+# MultiPV is not capped. Centaur sets it per level (10 at Friendly and
+# Challenging, 3 at Expert) for its hint and for choosing the computer's move
+# among the candidate lines, and it costs search depth, not memory: peak RSS
+# measured the same at MultiPV 1 and 3.
 MEMORY_SAFE_HASH_MAX_MB = 16
-MEMORY_SAFE_MULTIPV_MAX = 1
 
 
 @dataclass(frozen=True)
 class MemoryLimits:
-    """Ceilings for an engine's ``Hash`` (MB) and ``MultiPV``; None leaves one unclamped."""
+    """Ceiling for an engine's ``Hash`` in MB; None leaves it unclamped."""
 
     hash_max_mb: int | None
-    multipv_max: int | None
 
 
-MEMORY_SAFE_LIMITS = MemoryLimits(
-    hash_max_mb=MEMORY_SAFE_HASH_MAX_MB, multipv_max=MEMORY_SAFE_MULTIPV_MAX
-)
-# What Centaur sends passes through. Only for the 2018 DGT Stockfish, which the
-# original software shipped with Hash 128 / MultiPV 10 on the same boards, and
-# whose MultiPV is how Centaur gets the candidate moves its hint shows.
-CENTAUR_REQUESTED_LIMITS = MemoryLimits(hash_max_mb=None, multipv_max=None)
+MEMORY_SAFE_LIMITS = MemoryLimits(hash_max_mb=MEMORY_SAFE_HASH_MAX_MB)
+# Centaur's Hash passes through. Only for the 2018 DGT Stockfish, which the
+# original software shipped with Hash 128 on the same boards.
+CENTAUR_REQUESTED_LIMITS = MemoryLimits(hash_max_mb=None)
 
 
 def memory_limits_for(engine_name: str) -> MemoryLimits:
@@ -57,16 +55,17 @@ def memory_limits_for(engine_name: str) -> MemoryLimits:
 
 
 # Option advertisements shown to Centaur in place of the real engine's list.
-# Centaur always execs stockfish_pi and then setoptions Hash 128, MultiPV 10,
-# and Skill Level; python-chess 0.x rejects a setoption above the advertised
-# max, so those maxima must be at least what Centaur sends. The proxy still
-# clamps Hash/MultiPV when forwarding, to the engine's ``memory_limits_for``.
+# Centaur always execs stockfish_pi and then setoptions Hash 128 and a MultiPV
+# of up to 10; python-chess 0.x rejects a setoption above the advertised max,
+# so those maxima must be at least what Centaur sends. The proxy still clamps
+# Hash when forwarding, to the engine's ``memory_limits_for``.
 CENTAUR_FACE_HASH_MAX_MB = 128
+CENTAUR_FACE_MULTIPV_DEFAULT = 1
 CENTAUR_FACE_MULTIPV_MAX = 10
 CENTAUR_FACE_SKILL_MAX = 20
 CENTAUR_FACE_OPTION_LINES = (
     f"option name Hash type spin default {MEMORY_SAFE_HASH_MAX_MB} min 1 max {CENTAUR_FACE_HASH_MAX_MB}",
-    f"option name MultiPV type spin default {MEMORY_SAFE_MULTIPV_MAX} min 1 max {CENTAUR_FACE_MULTIPV_MAX}",
+    f"option name MultiPV type spin default {CENTAUR_FACE_MULTIPV_DEFAULT} min 1 max {CENTAUR_FACE_MULTIPV_MAX}",
     f"option name Skill Level type spin default {CENTAUR_FACE_SKILL_MAX} min 0 max {CENTAUR_FACE_SKILL_MAX}",
 )
 
@@ -91,20 +90,17 @@ def _clamp_int(raw_value: str, ceiling: int | None) -> str:
 
 
 def _clamp_memory_option(name: str, value: str, limits: MemoryLimits) -> str | None:
-    """``value`` clamped by ``limits`` if ``name`` is Hash or MultiPV, else None."""
-    lname = name.lower()
-    if lname == "hash":
+    """``value`` clamped by ``limits`` if ``name`` is Hash, else None."""
+    if name.lower() == "hash":
         return _clamp_int(value, limits.hash_max_mb)
-    if lname == "multipv":
-        return _clamp_int(value, limits.multipv_max)
     return None
 
 
 def rewrite_setoption_line(line: str, limits: MemoryLimits = MEMORY_SAFE_LIMITS) -> str:
     """Apply ``limits`` to a single ``setoption`` line.
 
-    Caps ``Hash`` and ``MultiPV`` to the limits and leaves every other option
-    unchanged. Non-setoption lines are returned verbatim. The match is
+    Caps ``Hash`` to the limits and leaves every other option, MultiPV
+    included, unchanged. Non-setoption lines are returned verbatim. The match is
     case-insensitive because UCI option names are case-insensitive in practice
     and Centaur's casing must not let an oversized value slip through.
     """
@@ -268,12 +264,13 @@ def build_config_setoptions(options: dict, limits: MemoryLimits = MEMORY_SAFE_LI
     """Build ``setoption`` lines for the user's configured engine options.
 
     ``options`` maps UCI option name -> value (str/int/bool). Booleans are
-    emitted as UCI's lowercase ``true``/``false``. ``Hash`` and ``MultiPV`` are
-    clamped to ``limits`` here too, so a configured value can lower but never
-    raise the ceiling. Order is stable (sorted) for deterministic
-    output and tests. None values are skipped. When 3–5-piece Syzygy tables
-    are installed and enabled, ``SyzygyPath`` is added unless the caller
-    already set one.
+    emitted as UCI's lowercase ``true``/``false``. ``Hash`` is clamped to
+    ``limits`` here too, so a configured value can lower but never raise the
+    ceiling. ``MultiPV`` is never emitted: these lines go out after Centaur's
+    own setoptions, and Centaur sets MultiPV for each level itself. Order is
+    stable (sorted) for deterministic output and tests. None values are
+    skipped. When 3–5-piece Syzygy tables are installed and enabled,
+    ``SyzygyPath`` is added unless the caller already set one.
     """
     from universalchess.services import engine_defaults, syzygy
 
@@ -282,7 +279,7 @@ def build_config_setoptions(options: dict, limits: MemoryLimits = MEMORY_SAFE_LI
     lines = []
     for name in sorted(options):
         value = options[name]
-        if value is None:
+        if value is None or name.lower() == "multipv":
             continue
         if isinstance(value, bool):
             rendered = "true" if value else "false"

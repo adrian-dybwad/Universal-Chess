@@ -10,7 +10,7 @@
 
 Replaces the engine binary Centaur execs (``engines/stockfish_pi``) with a
 UC-owned UCI proxy that forwards to any configured UC engine, enforces a
-memory-safety floor on Hash/MultiPV, injects configured options, and records
+memory-safety floor on Hash, injects configured options, and records
 Centaur's games into UC's database -- eliminating the need for the modified
 Stockfish branch DGT Centaur ships.
 """
@@ -21,7 +21,6 @@ from universalchess.services.centaur_engine_proxy.config import (
 )
 from universalchess.services.centaur_engine_proxy.options import (
     MEMORY_SAFE_HASH_MAX_MB,
-    MEMORY_SAFE_MULTIPV_MAX,
     allows_setoption,
     build_config_setoptions,
     is_uci_engine_output_line,
@@ -41,7 +40,6 @@ from universalchess.services.centaur_engine_proxy.web_publisher import (
 
 __all__ = [
     "MEMORY_SAFE_HASH_MAX_MB",
-    "MEMORY_SAFE_MULTIPV_MAX",
     "CentaurStatePublisher",
     "GameRecorder",
     "GameUpdate",

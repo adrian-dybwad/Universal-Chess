@@ -4881,9 +4881,10 @@ def api_set_centaur_engine():
     Body: {"engine": str, "level": str}. The level is resolved server-side to the
     engine's profile options (see :func:`_resolve_centaur_engine_options`) and
     persisted -- the level for re-selection and the resolved options as a JSON
-    string the proxy reads at its next launch. The proxy still clamps Hash/MultiPV
-    to the memory floor for every engine except Original DGT Stockfish, which is
-    given what Centaur asks for (see ``memory_limits_for``).
+    string the proxy reads at its next launch. The proxy still clamps Hash to the
+    memory floor for every engine except Original DGT Stockfish, which is given
+    what Centaur asks for (see ``memory_limits_for``); every engine gets the
+    MultiPV Centaur sends for its level.
     """
     from universalchess.services.centaur_engine_proxy.config import (
         CONFIG_SECTION,

@@ -154,6 +154,26 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   missing engine for three seconds, the Event Log says how to fix it, and
   the menu returns with Universal Chess still running.
 
+- **Original Centaur's hint showed one move instead of the three best, and
+  its Friendly and Challenging levels played the engine's best move**: the
+  Centaur engine proxy clamped every MultiPV Centaur sent to 1 for every
+  engine but Original DGT Stockfish. Centaur sets MultiPV per level -- 10 at
+  Friendly and Challenging, 3 at Expert, captured from its UCI stream on a
+  board -- and resends it on every level change. Its hint draws the top
+  lines, and Friendly and Challenging choose the computer's move among the
+  candidate lines, so with one line the hint had one move and those levels
+  had nothing to choose from. The clamp came from a wrapper written while
+  the engine was crashing, on the theory that MultiPV ran the board out of
+  memory; the crash was a missing NNUE network file, and on a Pi Zero 2 W
+  Stockfish 17.1 at Hash 16 MB peaks at 161-176 MB whether MultiPV is 1 or 3.
+  The proxy now passes Centaur's MultiPV through unchanged for every engine,
+  and it no longer sends a MultiPV from the engine profile, which would have
+  replaced Centaur's choice for the whole session. Hash stays capped at
+  16 MB. Searching more lines costs depth: in two seconds Stockfish 17.1
+  reaches 10-11 plies instead of 13 in a middlegame at three lines. Engines
+  that do not advertise MultiPV never receive it, and Drawfish and Worstfish
+  print only a best move, so their hint remains one move.
+
 - **The Original Centaur card's running check needed `pgrep`**:
   `/api/system/centaur-status` ran `pgrep -x centaur`, and `pgrep` comes
   from `procps`, which the package does not depend on. On a system without
@@ -831,13 +851,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the engine list. It is a link to the imported binary rather than a copy,
   so a re-import updates it, and uninstalling removes only the link. Until
   Original Centaur is imported, its card says to import it first. The engine
-  proxy caps every engine at Hash 16 MB and MultiPV 1, which kept Centaur's
-  hint to one move where the original showed the three best. With this
-  engine selected, the proxy passes the Hash 128 and MultiPV 10 Centaur asks
-  for, as the original software ran it on the same boards. Every other
-  engine keeps the cap. On 64-bit boards the import now also installs
-  `libstdc++6:armhf`, the C++ runtime this binary links against; `centaur`
-  itself does not need it, so the 32-bit runtime installed until now was not
+  proxy caps every other engine at Hash 16 MB; with this engine selected it
+  passes the Hash 128 Centaur asks for, as the original software ran it on
+  the same boards. Every engine gets the MultiPV Centaur sends for its level
+  (see the Fixed entry on Centaur's hint). On 64-bit boards the import now
+  also installs `libstdc++6:armhf`, the C++ runtime this binary links
+  against; `centaur` itself does not need it, so the 32-bit runtime installed
+  until now was not
   enough to start the engine. Installing the engine from the engine list runs
   the same runtime step, because a board imported before it got a link to a
   binary that failed with `libstdc++.so.6: cannot open shared object file`.

@@ -9,7 +9,7 @@
 """Tests for the Centaur UCI engine proxy.
 
 The proxy replaces the modified Stockfish Centaur ships: it forwards UCI to any
-configured UC engine, enforces a memory-safety floor on Hash/MultiPV, injects
+configured UC engine, enforces a memory-safety floor on Hash, injects
 configured options, and reconstructs+records Centaur's games into UC's database.
 
 These tests pin each layer: the pure option/position transforms, the DB recorder
@@ -54,7 +54,6 @@ from universalchess.services.centaur_engine_proxy.options import (
     CENTAUR_REQUESTED_LIMITS,
     MEMORY_SAFE_HASH_MAX_MB,
     MEMORY_SAFE_LIMITS,
-    MEMORY_SAFE_MULTIPV_MAX,
     allows_setoption,
     ensure_info_multipv,
     info_line_has_pv,
@@ -83,11 +82,9 @@ from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
         # Hash above the cap is clamped; this is the crash the floor prevents
         # (Centaur asks for 128 MB, which OOMs NNUE Stockfish on the board).
         ("setoption name Hash value 128", f"setoption name Hash value {MEMORY_SAFE_HASH_MAX_MB}"),
-        # MultiPV above the cap is clamped to 1.
-        (
-            "setoption name MultiPV value 10",
-            f"setoption name MultiPV value {MEMORY_SAFE_MULTIPV_MAX}",
-        ),
+        # MultiPV is Centaur's per-level choice and costs depth, not memory, so
+        # it passes through unchanged.
+        ("setoption name MultiPV value 10", "setoption name MultiPV value 10"),
         # A value already within the cap is preserved (no needless rewrite).
         ("setoption name Hash value 8", "setoption name Hash value 8"),
         # Case-insensitive: Centaur's casing must not let an oversized value pass.
@@ -99,8 +96,8 @@ from universalchess.services.dgt_stockfish import DGT_STOCKFISH_ENGINE_NAME
     ],
 )
 def test_rewrite_setoption_enforces_memory_floor(line, expected):
-    # Guards the memory-safety contract: only Hash/MultiPV are capped, only when
-    # over the cap, regardless of casing; everything else is untouched.
+    # Guards the memory-safety contract: only Hash is capped, only when over the
+    # cap, regardless of casing; everything else, MultiPV included, is untouched.
     assert rewrite_setoption_line(line) == expected
 
 
@@ -863,9 +860,12 @@ def test_run_proxy_does_not_synthesize_info_when_engine_already_sent_a_pv():
 # Per-engine memory limits (Original DGT Stockfish honours Centaur's request)
 # ---------------------------------------------------------------------------
 
-# What Centaur sends every engine it starts.
+# What Centaur sends, captured on a board: Hash 128 when it starts the engine,
+# and a MultiPV for each level -- 10 at Friendly and Challenging, 3 at Expert --
+# sent again whenever the level changes.
 CENTAUR_HASH_REQUEST = "setoption name Hash value 128"
 CENTAUR_MULTIPV_REQUEST = "setoption name MultiPV value 10"
+CENTAUR_EXPERT_MULTIPV_REQUEST = "setoption name MultiPV value 3"
 
 # Engines that keep the memory floor. Stockfish is the NNUE build the floor was
 # set for; ct800 and drawfish stand for a foreign engine and a derived one.
@@ -878,16 +878,14 @@ FLOORED_ENGINES = ["stockfish", "ct800", "drawfish"]
     + [(name, MEMORY_SAFE_LIMITS) for name in FLOORED_ENGINES],
 )
 def test_only_the_original_dgt_engine_is_exempt_from_the_memory_floor(engine_name, expected):
-    """The 2018 DGT Stockfish runs with what Centaur asks; every other engine is floored.
+    """The 2018 DGT Stockfish gets the Hash Centaur asks for; every other engine is floored.
 
     Why this test exists: the floor exists because modern NNUE Stockfish grows
-    past the board's memory at Centaur's Hash 128 / MultiPV 10. The DGT build is
-    the engine the original software shipped with those settings, and its
-    MultiPV is what Centaur's three-best-moves hint needs.
+    past the board's memory at Centaur's Hash 128. The DGT build is the engine
+    the original software shipped with Hash 128, and it fits.
 
-    How a regression manifests: the DGT engine is floored (the hint shows one
-    move again), or another engine is unfloored (it can run the board out of
-    memory).
+    How a regression manifests: the DGT engine's Hash arrives clamped, or
+    another engine is unfloored (it can run the board out of memory).
     """
     assert memory_limits_for(engine_name) == expected
 
@@ -896,9 +894,9 @@ def test_run_proxy_forwards_centaurs_hash_and_multipv_unchanged_when_unfloored()
     """Under the DGT engine's limits, Centaur's Hash and MultiPV reach it as sent.
 
     Why this test exists: the limits only matter if the forwarding path applies
-    them. MultiPV 10 is how Centaur gets the candidate moves its hint shows.
+    them.
 
-    How a regression manifests: either line arrives clamped to the floor.
+    How a regression manifests: either line arrives clamped.
     """
     centaur_in = [
         "uci\n",
@@ -921,19 +919,80 @@ def test_run_proxy_forwards_centaurs_hash_and_multipv_unchanged_when_unfloored()
     assert f"{CENTAUR_MULTIPV_REQUEST}\n" in forwarded
 
 
-def test_build_config_setoptions_leaves_configured_values_unclamped_when_unfloored():
-    """A profile's own Hash/MultiPV are not clamped for the DGT engine either.
+def test_build_config_setoptions_leaves_configured_hash_unclamped_when_unfloored():
+    """A profile's own Hash is not clamped for the DGT engine either.
 
     Why this test exists: the injected profile options go out after Centaur's
     setoptions, so a clamped profile value would override the unclamped one
     Centaur sent and bring the floor back by another route.
 
-    How a regression manifests: the rendered lines carry the floor values.
+    How a regression manifests: the rendered Hash line carries the floor value.
     """
-    lines = build_config_setoptions({"Hash": 128, "MultiPV": 10}, CENTAUR_REQUESTED_LIMITS)
+    lines = build_config_setoptions({"Hash": 128}, CENTAUR_REQUESTED_LIMITS)
 
     assert CENTAUR_HASH_REQUEST in lines
-    assert CENTAUR_MULTIPV_REQUEST in lines
+
+
+def _multipv_lines(lines) -> list:
+    return [line for line in lines if line.lower().startswith("setoption name multipv")]
+
+
+@pytest.mark.parametrize("engine_name", [DGT_STOCKFISH_ENGINE_NAME, *FLOORED_ENGINES])
+def test_run_proxy_passes_centaurs_multipv_for_each_level_to_every_engine(engine_name):
+    """Every MultiPV Centaur sends reaches the engine unchanged, in order.
+
+    Why this test exists: Centaur picks MultiPV per level (10 at Friendly and
+    Challenging, 3 at Expert) and resends it on each level change. Its hint
+    shows the top lines and its Friendly and Challenging levels choose the
+    computer's move among them, so the engine must search what Centaur asked
+    for. MultiPV costs depth, not memory (peak RSS measured the same at 1 and 3
+    on a Pi Zero 2 W), so no engine has it clamped. A profile MultiPV injected
+    at the first ``go`` would replace Centaur's choice for the whole session.
+
+    How a regression manifests: the engine sees a clamped value (1 or 3 where
+    Centaur sent 10), the profile's MultiPV, or Expert's 3 is missing.
+    """
+    limits = memory_limits_for(engine_name)
+    engine_in = _Capture()
+
+    run_proxy(
+        [
+            "uci\n",
+            f"{CENTAUR_MULTIPV_REQUEST}\n",
+            "isready\n",
+            "position startpos\n",
+            "go movetime 2000\n",
+            f"{CENTAUR_EXPERT_MULTIPV_REQUEST}\n",
+            "isready\n",
+        ],
+        _Capture(),
+        engine_in,
+        ["uciok\n", "readyok\n", "readyok\n"],
+        inject_options=build_config_setoptions({"MultiPV": 1}, limits),
+        memory_limits=limits,
+    )
+
+    assert _multipv_lines(engine_in.text().splitlines()) == [
+        CENTAUR_MULTIPV_REQUEST,
+        CENTAUR_EXPERT_MULTIPV_REQUEST,
+    ]
+
+
+@pytest.mark.parametrize("limits", [MEMORY_SAFE_LIMITS, CENTAUR_REQUESTED_LIMITS])
+def test_build_config_setoptions_never_sends_a_configured_multipv(limits):
+    """A MultiPV in the profile options is left out of the injected setoptions.
+
+    Why this test exists: Centaur sets MultiPV for each level itself; the
+    injected options go out after Centaur's own setoptions and would replace
+    that choice. Other configured options are still sent.
+
+    How a regression manifests: a MultiPV line appears in the output, or the
+    other configured option is dropped with it.
+    """
+    lines = build_config_setoptions({"MultiPV": 5, "Threads": 2}, limits)
+
+    assert _multipv_lines(lines) == []
+    assert "setoption name Threads value 2" in lines
 
 
 class _FakeEngineProcess:
