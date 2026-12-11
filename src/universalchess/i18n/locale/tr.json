@@ -29,7 +29,7 @@
   "move_list.header": "Hamle  {current}/{total}",
   "alert.check": "ŞAH",
   "alert.your_queen": "SENİN\nVEZİRİN",
-  "alert.engine_waits": "MOTOR BEKLİYOR\nTICK: OYNA",
+  "alert.engine_waits": "MOTOR BEKLER\nTICK: OYNA",
   "hint_list.header": "İpucu {first}-{last} / {total}",
   "hint_list.tick_for_tip": "TICK: koç tavsiyesi",
   "game.new_game_pause": "Yeni oyun\n(mevcudu duraklat)",

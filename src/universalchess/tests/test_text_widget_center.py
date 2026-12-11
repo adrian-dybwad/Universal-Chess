@@ -25,19 +25,9 @@ inward of it, and its ink midpoint sits many pixels left of the widget
 center (block alignment, not a 1-bit threshold wobble).
 """
 
-import pathlib
-
-import pytest
 from PIL import Image
 
 from universalchess.epaper.text import Justify, Overflow, TextWidget
-from universalchess.resources import (
-    ResourceLoader,
-    get_resource_loader,
-    set_resource_loader,
-)
-
-RES_DIR = str(pathlib.Path(__file__).resolve().parents[1] / "resources")
 
 # Lichess waiting splash: first line is much shorter. FIT keeps wrap=False
 # because both lines already fit, which is the paint path that left-aligned.
@@ -50,15 +40,6 @@ LINE_HEIGHT = FONT_SIZE + 2
 # midline depending on the freetype build Pillow bundles. Block-aligned
 # newlines are tens of pixels off; 3px still distinguishes those.
 CENTER_INK_SLACK_PX = 3
-
-
-@pytest.fixture
-def bundled_fonts():
-    """TrueType measurements; PIL's default bitmap font ignores font_size."""
-    previous = get_resource_loader()
-    set_resource_loader(ResourceLoader(RES_DIR))
-    yield
-    set_resource_loader(previous)
 
 
 def _widget(
@@ -105,7 +86,6 @@ def _line_ink(sprite: Image.Image, line_index: int, line_height: int = LINE_HEIG
     return _ink_x_range(sprite, line_index * line_height, (line_index + 1) * line_height)
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 def test_centered_explicit_newlines_center_each_line():
     """A short line above a longer one must each sit on the widget midline.
 
@@ -133,7 +113,6 @@ def test_centered_explicit_newlines_center_each_line():
     assert first[0] > second[0] + 5
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 def test_centered_word_wrapped_lines_stay_on_the_midline():
     """Word-wrapped FIT already painted per line; that path must stay centered.
 
@@ -165,7 +144,6 @@ def test_centered_word_wrapped_lines_stay_on_the_midline():
         assert abs(midpoint - center) <= CENTER_INK_SLACK_PX
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 def test_left_justified_explicit_newlines_share_a_left_edge():
     """LEFT must still stack lines on one origin; centering is per-justify.
 

@@ -474,7 +474,9 @@ def test_the_engine_wait_text_fits_the_alert_strip_in_every_language(locale):
     Why: the strip is 128 by 40 pixels and the text names the TICK key, so a
     line cut off at the edge hides the instruction. How the regression
     manifests: the locale's text has a line wider than the strip, or more
-    lines than its height holds at the wait font size.
+    lines than its height holds at the wait font size. Measured with the
+    board's font; PIL's default font ignores the size and passed Italian and
+    Turkish lines that overflow the strip on the board.
     """
     widget, _ = _make_widget()
     font = get_font(AlertWidget.ENGINE_WAITS_FONT_SIZE)

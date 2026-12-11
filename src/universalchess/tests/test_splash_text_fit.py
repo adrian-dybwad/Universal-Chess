@@ -30,10 +30,12 @@ Why the real font matters
 -------------------------
 ``get_font(size)`` falls back to ``ImageFont.load_default()`` when no
 ``ResourceLoader`` is registered, and that default ignores the requested size --
-it is a fixed ~10px bitmap font. Every measurement taken without the
-``bundled_fonts`` fixture is therefore against the wrong font and will report
-that everything fits. That is exactly how all three faults above passed review,
-via ``scripts/measure_locale_fit.py``, which registered no loader.
+it is a fixed ~10px bitmap font. A measurement taken without a loader is
+therefore against the wrong font and will report that everything fits. That is
+exactly how all three faults above passed review, via
+``scripts/measure_locale_fit.py``, which registered no loader. The autouse
+``bundled_fonts`` fixture in ``conftest.py`` registers the bundled loader for
+every test.
 
 How a regression manifests
 --------------------------
@@ -48,12 +50,6 @@ import pytest
 
 from universalchess.epaper.splash_screen import SplashScreen
 from universalchess.managers.engine_manager import ENGINES
-from universalchess.resources import (
-    ResourceLoader,
-    get_resource_loader,
-    set_resource_loader,
-)
-from universalchess.tests.test_text_overflow import RES_DIR
 
 LOCALE_DIR = pathlib.Path(__file__).resolve().parents[1] / "i18n" / "locale"
 
@@ -68,15 +64,6 @@ HOLD_BACK_KEY = "splash.centaur_hold_back"
 # Splashes that name Original Centaur's configured engine.
 ENGINE_SPLASH_KEYS = ["splash.centaur_engine_failed", "splash.centaur_engine_missing"]
 LONGEST_ENGINE_NAME = max((engine.display_name for engine in ENGINES.values()), key=len)
-
-
-@pytest.fixture
-def bundled_fonts():
-    """Measure with the bundled TrueType face, not PIL's default bitmap font."""
-    previous = get_resource_loader()
-    set_resource_loader(ResourceLoader(RES_DIR))
-    yield
-    set_resource_loader(previous)
 
 
 def _bundle(code):
@@ -113,7 +100,6 @@ def _overflowing_lines(widget):
     return [line for line in lines if line and widget._text_len(line, widget._font) > widget.width]
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
 def test_shutdown_message_never_reaches_the_battery(code):
     """The shutdown prompt must not draw over the battery icon.
@@ -147,7 +133,6 @@ def test_shutdown_message_never_reaches_the_battery(code):
     )
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
 def test_the_tagline_is_never_truncated(code):
     """Every word of the byline must be drawn, not dropped off its band.
@@ -174,7 +159,6 @@ def test_the_tagline_is_never_truncated(code):
     )
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
 def test_the_centaur_exit_hint_is_never_truncated(code):
     """The held-BACK hint must survive translation intact.
@@ -201,7 +185,6 @@ def test_the_centaur_exit_hint_is_never_truncated(code):
     )
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("key", ENGINE_SPLASH_KEYS)
 @pytest.mark.parametrize("code", LOCALES)
 def test_the_centaur_engine_splashes_are_never_truncated(code, key):
@@ -229,7 +212,6 @@ def test_the_centaur_engine_splashes_are_never_truncated(code, key):
     )
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 @pytest.mark.parametrize("code", LOCALES)
 def test_a_message_under_a_tagline_gets_only_the_room_that_is_left(code):
     """The message widget must be sized to the space below the byline.

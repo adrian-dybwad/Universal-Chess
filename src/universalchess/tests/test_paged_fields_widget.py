@@ -26,8 +26,6 @@ from universalchess.epaper.paged_fields import FieldPart, PagedFieldsWidget
 from universalchess.epaper.paged_text import NavigationHint
 from universalchess.resources import get_font
 
-pytestmark = pytest.mark.usefixtures("bundled_fonts")
-
 WIDTH = 112
 HEIGHT = 222
 

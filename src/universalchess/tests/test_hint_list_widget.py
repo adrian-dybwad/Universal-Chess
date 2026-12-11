@@ -31,17 +31,11 @@ from PIL import Image
 from universalchess import i18n
 from universalchess.epaper import chess_board
 from universalchess.epaper.hint_list import HintListPage, HintListRow, HintListWidget
-from universalchess.resources import (
-    ResourceLoader,
-    get_font,
-    get_resource_loader,
-    set_resource_loader,
-)
+from universalchess.resources import get_font
 
 SHIPPED_LOCALES = sorted(
     path.stem for path in (Path(i18n.__file__).parent / "locale").glob("*.json")
 )
-RES_DIR = str(Path(__file__).resolve().parents[1] / "resources")
 
 # The longest moves the list can show: a capturing, checking promotion in each
 # notation, figurine using the queen glyph, beside the widest evaluation text.
@@ -58,20 +52,17 @@ THREE_ROWS = (
 
 
 @pytest.fixture(autouse=True)
-def bundled_resources():
-    """Measure and draw with the board's font and piece sprites.
+def bundled_sprites(bundled_fonts):
+    """Draw with the board's font and piece sprites.
 
-    Without a loader, PIL's default bitmap font is used: it ignores the font
-    size, so every fit check would pass whatever the widget's sizes. The piece
-    sprite is wider than the letter drawn when no sheet is installed.
+    The piece sprite is wider than the letter drawn when no sheet is installed,
+    so the fit checks need the real sheet as well as the real font.
     """
-    previous_loader = get_resource_loader()
     previous_sheet = chess_board.chess_sprites()
-    loader = ResourceLoader(RES_DIR)
-    set_resource_loader(loader)
-    chess_board.set_chess_sprites(loader.get_chess_sprites(loader.DEFAULT_SPRITE_SHEET))
+    chess_board.set_chess_sprites(
+        bundled_fonts.get_chess_sprites(bundled_fonts.DEFAULT_SPRITE_SHEET)
+    )
     yield
-    set_resource_loader(previous_loader)
     chess_board.set_chess_sprites(previous_sheet)
 
 

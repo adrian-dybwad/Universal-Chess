@@ -32,6 +32,7 @@ import pytest
 from PIL import Image
 
 from universalchess.clock_format import format_clock_time
+from universalchess.epaper import clock_digits
 from universalchess.epaper.chess_clock import ChessClockWidget
 from universalchess.epaper.text import TextWidget
 from universalchess.i18n import t
@@ -57,16 +58,27 @@ def clock_state():
 
 
 def _drawn_texts(monkeypatch, timed_mode):
-    """Render a ChessClockWidget once and return the text of every drawn TextWidget."""
+    """Render a ChessClockWidget once and return every string it draws, in order.
+
+    Times reach the panel two ways: seven-segment digits from the bundled sheet,
+    which is how the board draws them, and a TextWidget fallback when no sheet
+    loads. Both are recorded, so a time drawn as digits cannot slip past.
+    """
     drawn = []
     original_draw_on = TextWidget.draw_on
+    original_draw_digits = clock_digits.draw
 
     def recording_draw_on(self, *args, **kwargs):
         if self.text:
             drawn.append(self.text)
         return original_draw_on(self, *args, **kwargs)
 
+    def recording_draw_digits(sprite, x, y, text, *args, **kwargs):
+        drawn.append(text)
+        return original_draw_digits(sprite, x, y, text, *args, **kwargs)
+
     monkeypatch.setattr(TextWidget, "draw_on", recording_draw_on)
+    monkeypatch.setattr(clock_digits, "draw", recording_draw_digits)
     widget = ChessClockWidget(
         0,
         0,

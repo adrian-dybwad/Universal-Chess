@@ -29,18 +29,8 @@ from PIL import Image, ImageDraw
 from universalchess import i18n
 from universalchess.epaper.game_over import GameOverWidget
 from universalchess.epaper.text_scale import scale_font
-from universalchess.resources import ResourceLoader, get_resource_loader, set_resource_loader
-from universalchess.tests.test_text_overflow import RES_DIR
 
 FRENCH_WHITE_WINS = "Les blancs gagnent"
-
-
-@pytest.fixture
-def bundled_fonts():
-    previous = get_resource_loader()
-    set_resource_loader(ResourceLoader(RES_DIR))
-    yield
-    set_resource_loader(previous)
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +59,6 @@ def _ink(sprite: Image.Image) -> int:
     return sum(1 for pixel in sprite.getdata() if pixel == 0)
 
 
-@pytest.mark.usefixtures("bundled_fonts")
 def test_french_winner_is_fully_visible(monkeypatch):
     """French "Les blancs gagnent" must not lose glyphs to the 128px edge.
 

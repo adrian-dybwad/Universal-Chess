@@ -8,14 +8,35 @@
 
 """Fixtures shared by the tests in this directory."""
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
+from universalchess.resources import ResourceLoader, get_resource_loader, set_resource_loader
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.time_control import TimeControl
 from universalchess.tests.fake_game_state import fake_game_state
+
+RESOURCES_DIR = str(Path(__file__).resolve().parents[1] / "resources")
+
+
+@pytest.fixture(autouse=True)
+def bundled_fonts():
+    """Draw with the board's bundled font and clock-digit sheet in every test.
+
+    Without a registered loader, get_font returns PIL's default bitmap font, which
+    ignores the requested size, and the clock draws times as text, not the digits
+    the board shows. A fit check then passes whatever the text or the font size.
+    It is autouse because an opt-in fixture was repeatedly left off fit tests.
+    Yields the registered loader, for tests that also need the bundled sprites.
+    """
+    previous = get_resource_loader()
+    loader = ResourceLoader(RESOURCES_DIR)
+    set_resource_loader(loader)
+    yield loader
+    set_resource_loader(previous)
 
 
 @pytest.fixture

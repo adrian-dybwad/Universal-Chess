@@ -313,6 +313,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   the attributes a user reads or hears (`aria-label`, `title`,
   `placeholder`, `alt`, `label`), so new text must go through the bundles.
 
+- **The engine-wait alert ran off the strip in Italian and Turkish**: the
+  check that each language's ENGINE WAITS text fits the 128-pixel alert strip
+  measured it with Pillow's built-in font, which ignores the requested size,
+  so it passed whatever the text. On the board's own font "MOTORE ATTENDE" is
+  133 pixels wide and "MOTOR BEKLİYOR" 130, so both lost letters at the edges.
+  They now read "ATTESA MOTORE" and "MOTOR BEKLER", and the check, with the
+  other text-fit checks for the board's panels, measures with the board's
+  font.
+
 - **The removal page told browsers that had the new certificate to install
   it**: `/cert-cleanup` ended its opening text with "Install the new device
   certificate from the install page after removing the CA" and linked back to

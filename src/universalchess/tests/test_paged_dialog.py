@@ -22,8 +22,6 @@ from universalchess.epaper.info_dialog import InfoDialogWidget
 from universalchess.epaper.paged_fields import FieldPart
 from universalchess.i18n import t
 
-pytestmark = pytest.mark.usefixtures("bundled_fonts")
-
 PANEL_WIDTH = 128
 PANEL_HEIGHT = 296
 

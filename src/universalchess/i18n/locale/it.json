@@ -29,7 +29,7 @@
   "move_list.header": "Mossa  {current}/{total}",
   "alert.check": "SCACCO",
   "alert.your_queen": "LA TUA\nDONNA",
-  "alert.engine_waits": "MOTORE ATTENDE\nTICK: GIOCA",
+  "alert.engine_waits": "ATTESA MOTORE\nTICK: GIOCA",
   "hint_list.header": "Mosse {first}-{last} di {total}",
   "hint_list.tick_for_tip": "TICK: consiglio",
   "game.new_game_pause": "Nuova partita\n(pausa attuale)",
