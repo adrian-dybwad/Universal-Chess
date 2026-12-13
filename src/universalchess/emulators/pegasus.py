@@ -58,7 +58,9 @@ COMMANDS: dict[str, CommandSpec] = {
     "TRADEMARK": CommandSpec(0x47, 0x92),
     "VERSION": CommandSpec(0x4D, 0x93),
     "BOARD_DUMP": CommandSpec(0x42, 0x86),
-    "BATTERY_STATUS": CommandSpec(0x32, 0xA0),
+    # 0x4C ('L'), as the DGT app sends it. Not 0x32: that byte is square 50 in an
+    # LED packet, and a short command is taken as soon as its byte arrives.
+    "BATTERY_STATUS": CommandSpec(0x4C, 0xA0),
     "UNKNOWN_44": CommandSpec(0x44),
 }
 

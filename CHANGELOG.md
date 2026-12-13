@@ -3015,6 +3015,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   reply to an app that is not subscribed is logged as a warning naming the
   app and the size of the dropped reply.
 
+- **The DGT app's battery request went unanswered, and an LED on c2 was
+  taken for one**: the Pegasus emulator listened for the battery request on
+  `0x32`, but the DGT app sends `0x4C` (as the Pegasus simulator and sniffer
+  built from a real board define it), so the app waited on a reply that
+  never came. A short Pegasus command is acted on as soon as its byte
+  arrives, so `0x32` inside an LED packet -- square 50 in Pegasus order,
+  which is c2 -- sent a battery status and did not light the square. The
+  battery request is now `0x4C`, and an LED packet naming c2 lights it.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --
