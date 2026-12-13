@@ -4719,6 +4719,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   for example on opening its settings. The reply is now `i0055mm`, a newline,
   and the checksum of both, as the Millennium simulator already sent it.
 
+- **The ChessLink app showed an empty board until a piece was moved**: E²ROM
+  address `02` sets when a ChessLink board sends `s` status reports unasked,
+  and its default, `0`, sends one after every scan, so the app never asks with
+  `S`. The emulator answered a read of `02` with `00` but sent a status only on
+  a lift or place. After the app's first command it now sends the position
+  once when the report mode is `0` or `2` (periodic), then on every change as
+  before. An app that opens by choosing reports only on `S` or on change, as
+  HIARCS does with `W0203`, or by sending `S`, gets no extra report.
+
 - **The Pegasus emulator hid its defects behind a failed serial port**: it
   caught every exception lighting the app's LEDs and logged it at info, and
   caught every exception parsing the app's bytes, logging an error with the
