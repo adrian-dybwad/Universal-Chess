@@ -32,6 +32,7 @@ import logging
 import threading
 from typing import NamedTuple
 
+import chess
 import pytest
 
 from universalchess.app.app_services import AppServices
@@ -44,6 +45,9 @@ from universalchess.managers.bluetooth_status_state import (
     BluetoothStatusState,
 )
 from universalchess.menus.client_connected_confirm import NEW_GAME_KEY
+from universalchess.state.chess_game import get_chess_game, reset_chess_game
+
+FIRST_MOVE = "e2e4"
 
 
 class Client(NamedTuple):
@@ -153,7 +157,15 @@ def board(monkeypatch):
     board_app.protocol = protocol
     board_app.status = status
     board_app.session = session
-    return board_app
+    reset_chess_game()
+    yield board_app
+    reset_chess_game()
+
+
+def _enter_a_game_with_a_move_played(board):
+    """Put the board in a game that has something to pause: one move played."""
+    board.session.enter_game()
+    get_chess_game().push_move(chess.Move.from_uci(FIRST_MOVE))
 
 
 @pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
@@ -209,7 +221,7 @@ class TestAClientConnectingDuringAGame:
         monkeypatch.setattr("universalchess.app.board_app._game.display", display)
         torn_down = []
         monkeypatch.setattr(board, "_cleanup_game", lambda: torn_down.append(True))
-        board._session.enter_game()
+        _enter_a_game_with_a_move_played(board)
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
@@ -235,7 +247,7 @@ class TestAClientConnectingDuringAGame:
         rebuilt = []
         monkeypatch.setattr(board, "_cleanup_game", lambda: torn_down.append(True))
         monkeypatch.setattr(board, "_start_game_mode", lambda *_a, **_k: rebuilt.append(True))
-        board.session.enter_game()
+        _enter_a_game_with_a_move_played(board)
 
         _on_client_connected(client.transport, emulator=client.emulator)
 
@@ -250,7 +262,7 @@ class TestAClientConnectingDuringAGame:
         # The handover waits for the answer. Doing it here would let the app drive a
         # game the user is about to keep playing on the board.
         monkeypatch.setattr(board, "_show_ble_connection_confirm", lambda _client: None)
-        board._session.enter_game()
+        _enter_a_game_with_a_move_played(board)
 
         board._on_client_connected(client.transport, emulator=client.emulator)
 
@@ -267,13 +279,35 @@ class TestAClientConnectingDuringAGame:
         monkeypatch.setattr("universalchess.app.board_app._game.display", None)
         torn_down = []
         monkeypatch.setattr(board, "_cleanup_game", lambda: torn_down.append(True))
-        board.session.enter_game()
+        _enter_a_game_with_a_move_played(board)
 
         _on_client_connected(client.transport, emulator=client.emulator)
 
         assert board.controller.remote_activated
         assert board.protocol.app_connected
         assert torn_down == []
+
+
+@pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)
+class TestAClientConnectingAtTheStartOfAGame:
+    def test_with_no_move_played_the_app_gets_the_board_without_a_question(
+        self, board, monkeypatch, client
+    ):
+        # A game with no move played has nothing to pause, yet the board asked
+        # "New Game (pause current)" over the start position, and answering it
+        # paused an empty game. The app is handed the board directly. How a
+        # regression manifests: the display is asked, a new game is started, or
+        # the controller and protocol are not told.
+        display = _FakeGameDisplay(answer=NEW_GAME_KEY)
+        monkeypatch.setattr("universalchess.app.board_app._game.display", display)
+        board.session.enter_game()
+
+        _on_client_connected(client.transport, emulator=client.emulator)
+
+        assert display.asked_about == []
+        assert board.protocol.new_games_started == 0
+        assert board.controller.remote_activated
+        assert board.protocol.app_connected
 
 
 @pytest.mark.parametrize("client", CLIENTS, ids=CLIENT_IDS)

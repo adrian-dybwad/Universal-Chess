@@ -121,6 +121,7 @@ from universalchess.players.settings import (
     AllSettings,
     default_player_name,
 )
+from universalchess.state.chess_game import get_chess_game
 from universalchess.utils.holders import Cell, Lazy
 from universalchess.utils.positions import (
     load_positions_config,
@@ -6850,9 +6851,10 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     log.info(f"[Client] Connected over {transport} ({label})")
     _record_client_link(transport, emulator)
 
-    # Case 1: a game is already running - ask before pausing it. The controller
-    # handover waits for the answer, so it is not done here.
-    if _session.in_game and _game.protocol is not None:
+    # Case 1: a game with a move played is running - ask before pausing it. The
+    # controller handover waits for the answer, so it is not done here. A game
+    # with no move played has nothing to pause and is handed over in Case 4.
+    if _session.in_game and _game.protocol is not None and get_chess_game().is_game_in_progress:
         log.info("[Client] Connected while in game - showing confirmation dialog")
         _show_ble_connection_confirm(emulator)
         return
@@ -6873,8 +6875,10 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
         _pending.ble_client.request(label)
         return
 
-    # Case 4: the game screen is up but its protocol does not exist yet. Hand the
-    # board over now, or it goes on driving itself and ignores the connected app.
+    # Case 4: the game screen is up with no move played, or before its protocol
+    # exists. Hand the board over now, or it goes on driving itself and ignores
+    # the connected app.
+    log.info("[Client] Connected with no move played - handing the board to the app")
     _hand_board_to_app()
 
 

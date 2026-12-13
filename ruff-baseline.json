@@ -382,7 +382,7 @@
   "src/universalchess/tests/test_chess_notation.py": {"PT006": 1},
   "src/universalchess/tests/test_chromecast_endpoints.py": {"EM101": 1, "PLC0415": 3, "SLF001": 1, "TRY003": 1},
   "src/universalchess/tests/test_chromecast_service.py": {"SLF001": 12},
-  "src/universalchess/tests/test_client_connection_routing.py": {"PLC0415": 1, "SLF001": 28},
+  "src/universalchess/tests/test_client_connection_routing.py": {"PLC0415": 1, "SLF001": 26},
   "src/universalchess/tests/test_clock_admin_helper.py": {"PT006": 2},
   "src/universalchess/tests/test_clock_digits.py": {"FBT001": 1, "PLC0415": 6, "PT006": 1, "PT011": 1, "RUF002": 1, "RUF003": 4},
   "src/universalchess/tests/test_clock_endpoint.py": {"PLC0415": 1},

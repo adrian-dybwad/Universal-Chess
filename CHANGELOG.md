@@ -3034,6 +3034,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   position, the game screen replaces the question, and the app keeps its
   seat and session.
 
+- **A chess app connecting at the start of a game was asked to pause a game
+  with no moves**: the question appeared whenever the game screen was up, so
+  an app that connected over the starting position, before any move, got
+  "New Game (pause current)" for a game with nothing to pause, and had to
+  answer it before the app was given the board. The question is now asked
+  only once a move has been played; before that the app is handed the board
+  directly.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --
