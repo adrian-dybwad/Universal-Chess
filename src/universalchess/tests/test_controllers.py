@@ -678,16 +678,72 @@ class TestControllerManagerProtocolDetection(unittest.TestCase):
 
     UNRECOGNISED_BYTE = 0xFF
     EMPTY_PAYLOAD_LENGTH = 0
+    SESSION_STARTED = True
 
     def setUp(self):
         # A Chessnut INIT packet is detected on its second byte and sends no reply.
         self.chessnut_init_packet = (CMD_INIT, self.EMPTY_PAYLOAD_LENGTH)
         self.client_chessnut = ProtocolManager.CLIENT_CHESSNUT
-        self.manager = ControllerManager(MagicMock())
+        self.game_manager = MagicMock()
+        self.detected = []
+        self.manager = ControllerManager(self.game_manager)
         self.manager.create_local_controller()
-        self.remote = self.manager.create_remote_controller()
+        self.remote = self.manager.create_remote_controller(
+            protocol_detected_callback=self.detected.append
+        )
         self.remote.set_client_type_hint(self.client_chessnut)
         self.manager.activate_local()
+
+    def _send_chessnut_init(self):
+        for byte_value in self.chessnut_init_packet:
+            self.manager.receive_bluetooth_data(byte_value)
+
+    def test_a_held_hand_over_detects_the_app_but_keeps_the_board_until_released(self):
+        """While the board asks whether the app may end the game, the app waits.
+
+        Why: an app that connected mid-game was handed the game as soon as its
+        protocol was recognised, while the question was still on screen, so a
+        move played and taken back before answering reached HIARCS. Detection
+        still runs, so the app's handshake is answered, but the session, the
+        seat swap and the remote controller wait for the answer.
+
+        How the regression manifests: the remote is active, the session is
+        started, or the app is seated before release; or after release the
+        remote is not active, or the session or seat swap is skipped or doubled.
+        """
+        self.manager.hold_remote()
+
+        self._send_chessnut_init()
+
+        assert self.remote.is_protocol_detected is True
+        assert self.manager.is_local_active is True
+        assert self.manager.is_remote_active is False
+        self.game_manager.set_remote_app_session.assert_not_called()
+        assert self.detected == []
+
+        self.manager.activate_remote()
+
+        assert self.manager.is_remote_active is True
+        self.game_manager.set_remote_app_session.assert_called_once_with(self.SESSION_STARTED)
+        assert self.detected == [self.client_chessnut]
+
+    def test_an_app_that_leaves_during_the_question_does_not_hold_the_next_one(self):
+        """A disconnect ends the hold, so the next app is handed the board.
+
+        Why: the hold belongs to the app the question was about. Kept past its
+        disconnect, the next app to connect would be recognised and never get
+        the board, with no question on screen to release it.
+
+        How the regression manifests: after the disconnect, a recognised packet
+        leaves the local controller active.
+        """
+        self.manager.hold_remote()
+        self.manager.on_bluetooth_disconnected()
+
+        self._send_chessnut_init()
+
+        assert self.manager.is_remote_active is True
+        assert self.detected == [self.client_chessnut]
 
     def test_protocol_packet_activates_remote(self):
         """A recognised packet hands the game to the app.

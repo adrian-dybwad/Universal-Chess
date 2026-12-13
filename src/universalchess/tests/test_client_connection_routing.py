@@ -69,20 +69,37 @@ CLIENTS = [
 CLIENT_IDS = [client.transport for client in CLIENTS]
 
 
+HOLD = "hold"
+HAND_OVER = "hand_over"
+NEW_GAME = "new_game"
+
+
 class FakeController:
-    def __init__(self):
+    """The controller manager; ``order`` records holds and hand-overs."""
+
+    def __init__(self, order):
+        self.order = order
+        self.held = False
         self.remote_activated = False
         self.told_disconnected = False
 
+    def hold_remote(self):
+        self.held = True
+        self.order.append(HOLD)
+
     def activate_remote(self):
         self.remote_activated = True
+        self.order.append(HAND_OVER)
 
     def on_bluetooth_disconnected(self):
         self.told_disconnected = True
 
 
 class FakeProtocol:
-    def __init__(self):
+    """The protocol manager; ``order`` records new games."""
+
+    def __init__(self, order):
+        self.order = order
         self.app_connected = False
         self.app_disconnected = False
         self.new_games_started = 0
@@ -99,6 +116,7 @@ class FakeProtocol:
 
     def start_new_game(self):
         self.new_games_started += 1
+        self.order.append(NEW_GAME)
 
 
 DIALOG_ANSWER_TIMEOUT_SECONDS = 5
@@ -138,8 +156,9 @@ def board(monkeypatch):
     """
     from universalchess.app import board_app
 
-    controller = FakeController()
-    protocol = FakeProtocol()
+    order = []
+    controller = FakeController(order)
+    protocol = FakeProtocol(order)
     status = BluetoothStatusState(broadcast=lambda *_a, **_k: None)
 
     session = Session()
@@ -155,6 +174,7 @@ def board(monkeypatch):
 
     board_app.controller = controller
     board_app.protocol = protocol
+    board_app.order = order
     board_app.status = status
     board_app.session = session
     reset_chess_game()
@@ -238,9 +258,10 @@ class TestAClientConnectingDuringAGame:
         # app, already past it, waited for reports the board never sent: on the
         # board a Millennium session went silent and Black went back to the
         # engine. The new game starts in place, as one does when the pieces are
-        # set to the start during a session. How a regression manifests: the
-        # game is torn down or rebuilt, no new game is started, or the protocol
-        # is replaced or not handed the app.
+        # set to the start during a session, after the hand-over: the app hears
+        # of the new game only once it has the board. How a regression
+        # manifests: the game is torn down or rebuilt, no new game is started,
+        # it starts before the hand-over, or the protocol is not handed the app.
         display = _FakeGameDisplay(answer=NEW_GAME_KEY)
         monkeypatch.setattr("universalchess.app.board_app._game.display", display)
         torn_down = []
@@ -254,19 +275,21 @@ class TestAClientConnectingDuringAGame:
         assert board.protocol.answered.wait(timeout=DIALOG_ANSWER_TIMEOUT_SECONDS)
         assert torn_down == []
         assert rebuilt == []
-        assert board.protocol.new_games_started == 1
+        assert board.order == [HOLD, HAND_OVER, NEW_GAME]
         assert board.protocol.app_connected
-        assert board.controller.remote_activated
 
-    def test_the_controller_is_not_handed_over_behind_the_dialog(self, board, monkeypatch, client):
-        # The handover waits for the answer. Doing it here would let the app drive a
-        # game the user is about to keep playing on the board.
+    def test_the_controller_is_held_behind_the_dialog(self, board, monkeypatch, client):
+        # The handover waits for the answer. Recognising the app's protocol
+        # handed it the game while the question was up, so a move played and
+        # taken back before answering reached HIARCS; the controller is held
+        # until the answer. How a regression manifests: no hold, or a hand-over
+        # before the answer.
         monkeypatch.setattr(board, "_show_ble_connection_confirm", lambda _client: None)
         _enter_a_game_with_a_move_played(board)
 
-        board._on_client_connected(client.transport, emulator=client.emulator)
+        _on_client_connected(client.transport, emulator=client.emulator)
 
-        assert not board.controller.remote_activated
+        assert board.order == [HOLD]
 
     def test_with_no_display_the_app_gets_the_board_and_the_game_is_kept(
         self, board, monkeypatch, client
@@ -305,8 +328,7 @@ class TestAClientConnectingAtTheStartOfAGame:
         _on_client_connected(client.transport, emulator=client.emulator)
 
         assert display.asked_about == []
-        assert board.protocol.new_games_started == 0
-        assert board.controller.remote_activated
+        assert board.order == [HAND_OVER]
         assert board.protocol.app_connected
 
 

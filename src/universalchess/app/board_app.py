@@ -6852,10 +6852,13 @@ def _on_client_connected(transport: str, *, emulator: str | None = None) -> None
     _record_client_link(transport, emulator)
 
     # Case 1: a game with a move played is running - ask before pausing it. The
-    # controller handover waits for the answer, so it is not done here. A game
-    # with no move played has nothing to pause and is handed over in Case 4.
+    # controller is held until the answer, so recognising the app's protocol
+    # does not hand it the game behind the question. A game with no move played
+    # has nothing to pause and is handed over in Case 4.
     if _session.in_game and _game.protocol is not None and get_chess_game().is_game_in_progress:
         log.info("[Client] Connected while in game - showing confirmation dialog")
+        if _game.controller:
+            _game.controller.hold_remote()
         _show_ble_connection_confirm(emulator)
         return
 
@@ -6937,7 +6940,9 @@ def _show_ble_connection_confirm(emulator: str | None):
 
     The new game starts in place on the same game, as a start-position reset
     does. Tearing the game down and building another gave the app emulators
-    that never saw its handshake, so it went silent.
+    that never saw its handshake, so it went silent. It starts after the
+    hand-over, which releases the controller held for the question: before
+    it, the new-game event would not reach the app.
 
     Args:
         emulator: The board the app is speaking as, or None when it names none
@@ -6947,13 +6952,13 @@ def _show_ble_connection_confirm(emulator: str | None):
 
     def _on_confirm_result(result: str):
         """Handle confirmation dialog result."""
+        _hand_board_to_app()
         if result == NEW_GAME_KEY:
             log.info("[BLE] User chose to pause the game and start a new one")
             if _game.protocol:
                 _game.protocol.start_new_game()
         else:
             log.info("[BLE] User cancelled - keeping current game")
-        _hand_board_to_app()
 
     if _game.display is None:
         log.info("[BLE] No display to ask on - keeping the game for the app")

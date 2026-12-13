@@ -3042,6 +3042,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   only once a move has been played; before that the app is handed the board
   directly.
 
+- **A chess app that connected mid-game took the game while the board was
+  still asking about it**: recognising the app's protocol handed it the
+  game at once, so with the question on screen the app's seat was already
+  swapped in and moves made on the board went to the app -- a move played
+  and taken back before answering reached HIARCS. The board now holds the
+  game until the question is answered. The app's handshake is still
+  answered meanwhile, so it does not time out, and a disconnect during the
+  question ends the hold so the next app is handed the board as usual.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --

@@ -49,6 +49,10 @@ class ControllerManager:
         self._remote: RemoteController | None = None
         self._protocol_detected_listener: Callable[[str], None] | None = None
         self._active: GameController | None = None
+        # See hold_remote. The client type is a protocol recognised while held,
+        # whose session and seat swap wait for activate_remote.
+        self._remote_held = False
+        self._held_client_type: str | None = None
 
         # Callback when controller changes
         self._on_controller_change: Callable | None = None
@@ -169,9 +173,39 @@ class ControllerManager:
         still seated, and a session would leave it playing with no correction,
         no LEDs, and a frozen clock for a client that may not be a chess app.
         """
+        if self._remote_held:
+            log.info(
+                "[ControllerManager] %s protocol detected - holding the board for the answer",
+                client_type,
+            )
+            self._held_client_type = client_type
+            return
+        self._start_app_session(client_type)
+
+    def _start_app_session(self, client_type: str) -> None:
         self._game_manager.set_remote_app_session(True)
         if self._protocol_detected_listener:
             self._protocol_detected_listener(client_type)
+
+    def hold_remote(self) -> None:
+        """Keep the game from the connecting app until activate_remote releases it.
+
+        For the question asked when an app connects during a game. Detection
+        still runs, so the app's handshake is answered and it does not time
+        out, but recognising its protocol neither activates the remote
+        controller nor starts the session or seats the app. Without the hold
+        the app was handed the game while the question was on screen, and a
+        move played and taken back before answering reached it. A disconnect
+        ends the hold.
+        """
+        self._remote_held = True
+
+    def _release_hold(self) -> str | None:
+        """End a hold, returning the client type recognised during it, if any."""
+        client_type = self._held_client_type
+        self._remote_held = False
+        self._held_client_type = None
+        return client_type
 
     def activate_local(self) -> None:
         """Activate the local controller.
@@ -194,12 +228,16 @@ class ControllerManager:
             self._on_controller_change(False)
 
     def activate_remote(self) -> None:
-        """Activate the remote controller.
+        """Activate the remote controller, releasing any hold.
 
-        Stops the local controller if active.
+        Stops the local controller if active. A protocol recognised during a
+        hold starts its session and seats the app here.
         """
+        held_client_type = self._release_hold()
         if self._active is self._remote:
             log.debug("[ControllerManager] Remote already active")
+            if held_client_type is not None:
+                self._start_app_session(held_client_type)
             return
 
         if self._active:
@@ -209,7 +247,9 @@ class ControllerManager:
         if self._remote:
             self._remote.start()
             log.info("[ControllerManager] Activated RemoteController")
-            if self._remote.is_protocol_detected:
+            if held_client_type is not None:
+                self._start_app_session(held_client_type)
+            elif self._remote.is_protocol_detected:
                 self._game_manager.set_remote_app_session(True)
 
         if self._on_controller_change:
@@ -290,7 +330,12 @@ class ControllerManager:
             result = self._remote.detect_protocol(byte_value)
 
         # If protocol was detected, activate remote controller
-        if result and self._remote.is_protocol_detected and self._active is not self._remote:
+        if (
+            result
+            and self._remote.is_protocol_detected
+            and self._active is not self._remote
+            and not self._remote_held
+        ):
             log.info("[ControllerManager] Bluetooth protocol detected, activating remote")
             self.activate_remote()
 
@@ -301,8 +346,10 @@ class ControllerManager:
 
         Reactivates local controller, recreates emulators for next connection,
         and requests a move from the current player (in case an engine player
-        was just restored and it's their turn).
+        was just restored and it's their turn). Ends a hold, which belonged to
+        the app that left.
         """
+        self._release_hold()
         if self._remote:
             self._remote.stop()
             self._remote.reset_emulators()
