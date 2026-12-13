@@ -40,12 +40,28 @@ def _passthrough_decorator(*_args, **_kwargs):
     return lambda function: function
 
 
+def _recording_signal(*_args, **_kwargs):
+    """``dbus.service.signal``: emitting appends ``(object, name, args)`` to ``bus.signals``."""
+
+    def decorate(function):
+        def emit(self, *args):
+            function(self, *args)
+            bus = getattr(self, "_exported_on", None)
+            if bus is not None:
+                bus.signals.append((self, function.__name__, args))
+
+        return emit
+
+    return decorate
+
+
 class _DBusObject:
     """``dbus.service.Object``, exporting itself on ``conn`` at ``object_path`` as D-Bus does."""
 
     def __init__(self, conn=None, object_path=None, *_args, **_kwargs):
         if conn is not None and object_path is not None:
             conn.exported[str(object_path)] = self
+            self._exported_on = conn
 
 
 class BlueZ:
@@ -112,13 +128,15 @@ def dbus_modules(bluez: BlueZ, mainloop: MainLoop) -> dict[str, ModuleType]:
     """Stand-ins for ``dbus`` and ``gi``, serving ``bluez`` and running ``mainloop``.
 
     ``SystemBus()`` returns one bus, whose ``exported`` maps each object path to
-    the object exported there.
+    the object exported there and whose ``signals`` lists every signal an
+    exported object emitted, in order.
     """
     dbus = ModuleType("dbus")
     bus = SimpleNamespace(
         get_object=lambda *_args: bluez,
         add_signal_receiver=lambda *_args, **_kwargs: None,
         exported={},
+        signals=[],
     )
     dbus.SystemBus = lambda **_kwargs: bus
     dbus.Interface = lambda obj, _interface: obj
@@ -131,7 +149,7 @@ def dbus_modules(bluez: BlueZ, mainloop: MainLoop) -> dict[str, ModuleType]:
     service = ModuleType("dbus.service")
     service.Object = _DBusObject
     service.method = _passthrough_decorator
-    service.signal = _passthrough_decorator
+    service.signal = _recording_signal
     dbus.service = service
     dbus_mainloop = ModuleType("dbus.mainloop")
     glib = ModuleType("dbus.mainloop.glib")

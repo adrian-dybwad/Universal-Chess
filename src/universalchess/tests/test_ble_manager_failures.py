@@ -14,6 +14,11 @@ A defect in either callback is logged with its traceback, so it can be found.
 BlueZ refusing to drop an advertisement while the manager stops is expected
 (the adapter may be going away) and is a warning.
 
+A reply to an app fails silently when the manager believes the app is not
+subscribed. BlueZ keeps a bonded phone's subscriptions across reconnects, so
+whether a characteristic is notifying is BlueZ's to say, through StartNotify
+and StopNotify, and a reply that cannot be sent is a warning.
+
 The manager is loaded over the fakes in ``bluez_fakes`` and started there, and
 the tests reach its characteristics and agent the way BlueZ does: by the
 object paths exported on the bus and registered with BlueZ.
@@ -22,6 +27,7 @@ object paths exported on the bus and registered with BlueZ.
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 import pytest
 
@@ -250,16 +256,21 @@ def test_a_defect_subscribing_to_status_signals_is_logged_and_ble_still_starts(
     assert len(records_carrying(caplog, error)) == 1
 
 
-def _device_connected_signal(bus_modules, start_manager, status_state):
-    """Start a manager, returning its PropertiesChanged receiver."""
+def _start_with_properties_receiver(bus_modules, start_manager, status_state):
+    """Start a manager, returning it and its PropertiesChanged receiver."""
     receivers = {}
 
     def subscribe(callback, **match):
         receivers[match["signal_name"]] = callback
 
     _subscribe_with(bus_modules, subscribe)
-    start_manager(status_state=status_state)
-    return receivers["PropertiesChanged"]
+    manager = start_manager(status_state=status_state)
+    return manager, receivers["PropertiesChanged"]
+
+
+def _device_connected_signal(bus_modules, start_manager, status_state):
+    """Start a manager, returning its PropertiesChanged receiver."""
+    return _start_with_properties_receiver(bus_modules, start_manager, status_state)[1]
 
 
 def test_a_connected_device_whose_name_cannot_be_read_is_listed_by_its_address(
@@ -360,3 +371,142 @@ def test_an_adapter_helper_that_cannot_run_is_a_warning(ble, monkeypatch, caplog
     warnings = records_at(caplog, "WARNING")
     assert len(warnings) == 1
     assert str(error) in warnings[0].getMessage()
+
+
+class _App(NamedTuple):
+    """An emulated board's characteristics: the one the app subscribes to, and the one it writes."""
+
+    notify_uuid: str
+    write_uuid: str
+
+
+APPS = {
+    "millennium": _App(MILLENNIUM_UUIDS["tx"], MILLENNIUM_UUIDS["rx"]),
+    "pegasus": _App(NORDIC_UUIDS["tx"], NORDIC_UUIDS["rx"]),
+    "chessnut": _App(CHESSNUT_UUIDS["op_rx"], CHESSNUT_UUIDS["op_tx"]),
+}
+# The Millennium version request, and the board's answer to it.
+APP_REQUEST = [0xD6]
+BOARD_REPLY = bytes([0x76, 0x31, 0x32, 0x33, 0x34, 0x37, 0x32])
+
+
+class _Phone:
+    """One bonded phone, connecting and dropping as BlueZ reports it."""
+
+    def __init__(self, on_properties_changed):
+        self._on_properties_changed = on_properties_changed
+
+    def connects(self):
+        self._on_properties_changed("org.bluez.Device1", {"Connected": True}, [], path=DEVICE_PATH)
+
+    def drops(self):
+        self._on_properties_changed("org.bluez.Device1", {"Connected": False}, [], path=DEVICE_PATH)
+
+
+def _notifications(bus_modules, characteristic):
+    """The values ``characteristic`` sent to the app, in order."""
+    return [
+        args[1]["Value"]
+        for emitter, name, args in bus_modules["dbus"].SystemBus().signals
+        if emitter is characteristic and name == "PropertiesChanged"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("returning", "between"),
+    [
+        pytest.param("millennium", "pegasus", id="millennium-after-pegasus"),
+        pytest.param("millennium", "chessnut", id="millennium-after-chessnut"),
+        pytest.param("pegasus", "millennium", id="pegasus-after-millennium"),
+        pytest.param("pegasus", "chessnut", id="pegasus-after-chessnut"),
+    ],
+)
+def test_an_app_back_on_a_kept_subscription_receives_the_boards_replies(
+    bus_modules, start_manager, returning, between
+):
+    """An app that reconnects without a new StartNotify still receives the board's replies.
+
+    Why: a bonded phone dropped without StopNotify, and when it came back BlueZ
+    restored the subscription without StartNotify. The manager had meanwhile
+    cleared the returning app's notifying flag when the other app connected, so
+    every reply was dropped: HIARCS asked for the version five times a second
+    for two minutes, and the DGT app stalled after the serial number.
+
+    The drops are what BlueZ reported on the board (Device1 Connected false, no
+    StopNotify); the precondition asserts below confirm each one ended the session.
+
+    How a regression manifests: the returning app's characteristic sends nothing.
+    """
+    manager, on_properties_changed = _start_with_properties_receiver(
+        bus_modules, start_manager, _status_state()
+    )
+    phone = _Phone(on_properties_changed)
+    returning_notify = _characteristic(bus_modules, APPS[returning].notify_uuid)
+
+    phone.connects()
+    returning_notify.StartNotify()
+    phone.drops()
+    assert not manager.connected
+    phone.connects()
+    _characteristic(bus_modules, APPS[between].notify_uuid).StartNotify()
+    phone.drops()
+    assert not manager.connected
+    phone.connects()
+    _characteristic(bus_modules, APPS[returning].write_uuid).WriteValue(APP_REQUEST, {})
+
+    manager.send_notification(BOARD_REPLY)
+
+    assert manager.client_type == returning
+    assert _notifications(bus_modules, returning_notify) == [list(BOARD_REPLY)]
+
+
+@pytest.mark.parametrize("app", ["millennium", "pegasus", "chessnut"])
+def test_a_reply_to_an_app_that_never_subscribed_is_a_warning(
+    bus_modules, start_manager, caplog, app
+):
+    """A reply the manager drops because the app is not subscribed is one warning naming the app.
+
+    Why: the drop was silent, after the application had logged the reply as
+    sent, so a board whose replies never reached the app read as healthy.
+
+    How a regression manifests: no warning, or a notification sent anyway.
+    """
+    manager = start_manager()
+    _characteristic(bus_modules, APPS[app].write_uuid).WriteValue(APP_REQUEST, {})
+    caplog.clear()
+
+    manager.send_notification(BOARD_REPLY)
+
+    warnings = records_at(caplog, "WARNING")
+    assert len(warnings) == 1
+    assert app in warnings[0].getMessage().lower()
+    assert _notifications(bus_modules, _characteristic(bus_modules, APPS[app].notify_uuid)) == []
+
+
+def test_an_unsubscribe_from_an_app_not_in_session_leaves_the_session(bus_modules, start_manager):
+    """StopNotify on the other board's characteristic does not end the connected app's session.
+
+    Why: notifying now follows BlueZ alone, so a characteristic left notifying
+    by an earlier app (HIARCS, dropped without StopNotify) stays so while the
+    DGT app is connected. BlueZ unsubscribing it must not disconnect DGT. This
+    guards the client check in StopNotify that keeping BlueZ's state requires;
+    before that change the flag was cleared on the next connect, which hid it.
+
+    How a regression manifests: the manager reports disconnected, or a
+    different client.
+    """
+    manager, on_properties_changed = _start_with_properties_receiver(
+        bus_modules, start_manager, _status_state()
+    )
+    phone = _Phone(on_properties_changed)
+    millennium_notify = _characteristic(bus_modules, APPS["millennium"].notify_uuid)
+    phone.connects()
+    millennium_notify.StartNotify()
+    phone.drops()
+    phone.connects()
+    _characteristic(bus_modules, APPS["pegasus"].notify_uuid).StartNotify()
+
+    millennium_notify.StopNotify()
+
+    assert manager.connected
+    assert manager.client_type == "pegasus"

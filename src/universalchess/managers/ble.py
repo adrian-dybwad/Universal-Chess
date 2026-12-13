@@ -277,20 +277,12 @@ class BleManager:
         self._heal_poll_interval_seconds = 5.0
 
     def report_client_connected(self, client_type: str) -> None:
-        """Record a client connecting, as reported by one of this manager's characteristics."""
-        # Reset other protocol states
-        if client_type == self.CLIENT_MILLENNIUM:
-            if self._nordic_tx:
-                self._nordic_tx.notifying = False
-        elif client_type == self.CLIENT_PEGASUS:
-            if self._millennium_tx:
-                self._millennium_tx.notifying = False
-        elif client_type == self.CLIENT_CHESSNUT:
-            if self._millennium_tx:
-                self._millennium_tx.notifying = False
-            if self._nordic_tx:
-                self._nordic_tx.notifying = False
+        """Record a client connecting, as reported by one of this manager's characteristics.
 
+        The other boards' characteristics keep their notifying state: it is
+        BlueZ's, and clearing it here dropped every reply to an app that came
+        back on a subscription BlueZ had kept, without a new StartNotify.
+        """
         self.connected = True
         self.client_type = client_type
         self._ble_ads_paused_while_connected = False
@@ -393,7 +385,10 @@ class BleManager:
     def send_notification(self, data: bytes):
         """Send data to the connected BLE client.
 
-        Routes to the appropriate characteristic based on client_type.
+        Routes to the characteristic of the board the client speaks as. A reply
+        to an app not subscribed to it cannot be sent and is a warning: the
+        caller has already logged it as sent, so a silent drop made a board
+        whose replies never reached the app read as healthy.
 
         Args:
             data: Data bytes to send
@@ -403,23 +398,28 @@ class BleManager:
             log.debug("[BleManager] send_notification: Not connected, skipping")
             return
 
+        characteristic = self._notify_characteristic_for(data)
+        if characteristic is None or not characteristic.notifying:
+            log.warning(
+                "[BleManager] %s app is not subscribed to notifications - %d-byte reply dropped",
+                self.client_type,
+                len(data),
+            )
+            return
+        characteristic.send_notification(data)
+
+    def _notify_characteristic_for(self, data: bytes):
+        """Return the characteristic that carries ``data`` to the connected client, or None."""
         if self.client_type == self.CLIENT_MILLENNIUM:
-            if self._millennium_tx and self._millennium_tx.notifying:
-                self._millennium_tx.send_notification(data)
-
-        elif self.client_type == self.CLIENT_PEGASUS:
-            if self._nordic_tx and self._nordic_tx.notifying:
-                self._nordic_tx.send_notification(data)
-
-        elif self.client_type == self.CLIENT_CHESSNUT:
-            # Route based on data type
-            if len(data) > 0 and data[0] == 0x01:
-                # FEN notification
-                if self._chessnut_fen and self._chessnut_fen.notifying:
-                    self._chessnut_fen.send_notification(data)
-            # Other responses (battery, etc.)
-            elif self._chessnut_op_rx and self._chessnut_op_rx.notifying:
-                self._chessnut_op_rx.send_notification(data)
+            return self._millennium_tx
+        if self.client_type == self.CLIENT_PEGASUS:
+            return self._nordic_tx
+        if self.client_type == self.CLIENT_CHESSNUT:
+            # A FEN goes on its own characteristic; every other response (battery, etc.) on op RX.
+            if data[:1] == b"\x01":
+                return self._chessnut_fen
+            return self._chessnut_op_rx
+        return None
 
     def find_adapter(self):
         """Find the first Bluetooth adapter."""
@@ -1444,19 +1444,56 @@ class _ChessnutOperationTXCharacteristic(_AppWriteCharacteristic):
     CLIENT_TYPE = BleManager.CLIENT_CHESSNUT
 
 
-class _MillenniumTXCharacteristic(_Characteristic):
-    """Millennium TX characteristic - sends data to client."""
+class _AppNotifyCharacteristic(_Characteristic):
+    """A characteristic a chess app subscribes to for the board's replies, for one emulated board.
+
+    Whether it is notifying is BlueZ's to say. BlueZ keeps a bonded phone's
+    subscription when the link drops, calling neither StopNotify then nor
+    StartNotify when the phone returns, so the flag can outlive the session
+    that set it. Subscribing marks the app connected. Unsubscribing ends the
+    session only when this board's app is the one in it: a subscription an
+    earlier app left behind can be dropped while another app is connected.
+    A subclass names the characteristic's ``UUID``, its ``FLAGS`` and the
+    ``CLIENT_TYPE`` it serves.
+    """
+
+    UUID: str
+    FLAGS: tuple[str, ...] = ("notify",)
+    CLIENT_TYPE: str
 
     def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(
-            self,
-            bus,
-            index,
-            MILLENNIUM_UUIDS["tx"],
-            ["read", "write", "write-without-response", "notify"],
-            service,
-        )
+        _Characteristic.__init__(self, bus, index, self.UUID, list(self.FLAGS), service)
         self._manager = manager
+
+    def StartNotify(self):
+        log.info("[BleManager] %s app subscribed to notifications", self.CLIENT_TYPE)
+        self.notifying = True
+        self._manager.report_client_connected(self.CLIENT_TYPE)
+
+    def StopNotify(self):
+        if not self.notifying:
+            return
+        self.notifying = False
+        if self._manager.client_type != self.CLIENT_TYPE:
+            log.info(
+                "[BleManager] %s app unsubscribed while %s is in session",
+                self.CLIENT_TYPE,
+                self._manager.client_type,
+            )
+            return
+        log.info("[BleManager] %s client disconnected", self.CLIENT_TYPE)
+        self._manager.report_client_disconnected()
+
+
+class _MillenniumTXCharacteristic(_AppNotifyCharacteristic):
+    """Millennium TX characteristic - sends data to client."""
+
+    UUID = MILLENNIUM_UUIDS["tx"]
+    FLAGS = ("read", "write", "write-without-response", "notify")
+    CLIENT_TYPE = BleManager.CLIENT_MILLENNIUM
+
+    def __init__(self, bus, index, service, manager: BleManager):
+        super().__init__(bus, index, service, manager)
         self._cached_value = bytearray([0])
 
     def ReadValue(self, _options):
@@ -1466,18 +1503,6 @@ class _MillenniumTXCharacteristic(_Characteristic):
 
     def WriteValue(self, value, options):
         pass
-
-    def StartNotify(self):
-        log.info("[BleManager] Millennium TX StartNotify - client subscribing")
-        self.notifying = True
-        self._manager.report_client_connected(BleManager.CLIENT_MILLENNIUM)
-
-    def StopNotify(self):
-        if not self.notifying:
-            return
-        log.info("[BleManager] Millennium client disconnected")
-        self.notifying = False
-        self._manager.report_client_disconnected()
 
     def send_notification(self, data):
         if not self.notifying:
@@ -1523,24 +1548,11 @@ class _MillenniumService(_Service):
 # ============================================================================
 
 
-class _NordicTXCharacteristic(_Characteristic):
+class _NordicTXCharacteristic(_AppNotifyCharacteristic):
     """Nordic TX characteristic - sends data to Pegasus client."""
 
-    def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, NORDIC_UUIDS["tx"], ["notify"], service)
-        self._manager = manager
-
-    def StartNotify(self):
-        log.info("[BleManager] Nordic TX StartNotify - Pegasus client subscribing")
-        self.notifying = True
-        self._manager.report_client_connected(BleManager.CLIENT_PEGASUS)
-
-    def StopNotify(self):
-        if not self.notifying:
-            return
-        log.info("[BleManager] Pegasus client disconnected")
-        self.notifying = False
-        self._manager.report_client_disconnected()
+    UUID = NORDIC_UUIDS["tx"]
+    CLIENT_TYPE = BleManager.CLIENT_PEGASUS
 
 
 class _NordicUARTService(_Service):
@@ -1567,24 +1579,11 @@ class _ChessnutFENCharacteristic(_Characteristic):
         self._manager = manager
 
 
-class _ChessnutOperationRXCharacteristic(_Characteristic):
+class _ChessnutOperationRXCharacteristic(_AppNotifyCharacteristic):
     """Chessnut Operation RX Characteristic - sends responses."""
 
-    def __init__(self, bus, index, service, manager: BleManager):
-        _Characteristic.__init__(self, bus, index, CHESSNUT_UUIDS["op_rx"], ["notify"], service)
-        self._manager = manager
-
-    def StartNotify(self):
-        log.info("[BleManager] Chessnut OP RX StartNotify - client subscribing")
-        self.notifying = True
-        self._manager.report_client_connected(BleManager.CLIENT_CHESSNUT)
-
-    def StopNotify(self):
-        if not self.notifying:
-            return
-        log.info("[BleManager] Chessnut client disconnected")
-        self.notifying = False
-        self._manager.report_client_disconnected()
+    UUID = CHESSNUT_UUIDS["op_rx"]
+    CLIENT_TYPE = BleManager.CLIENT_CHESSNUT
 
 
 class _ChessnutFENService(_Service):

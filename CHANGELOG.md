@@ -3000,6 +3000,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   across the board_app re-record, and Connectivity's Connected app row has
   Disconnect.
 
+- **A Bluetooth chess app that came back after a dropped link got no replies
+  from the board**: when an app connected, the board cleared the
+  notification subscription of the other emulated boards' reply
+  characteristics, on the assumption that every app subscribes again when
+  it returns. BlueZ keeps a bonded device's subscription across a dropped
+  link and calls neither StopNotify nor StartNotify, so an app that had
+  used Millennium before Pegasus (or the reverse) came back to a board that
+  dropped every reply without a log line: HIARCS and ChessLink repeated the
+  version request for minutes, and the DGT app stopped after asking for the
+  serial number and reported "Unexpected Error". The subscription is now
+  changed only by BlueZ's StartNotify and StopNotify; a StopNotify from a
+  board the app in session is not using no longer ends that session; and a
+  reply to an app that is not subscribed is logged as a warning naming the
+  app and the size of the dropped reply.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --
