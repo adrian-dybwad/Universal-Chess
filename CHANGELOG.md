@@ -4709,6 +4709,16 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   echoing it. Both now echo, and read back, the value written. The emulator
   still applies neither setting to the board.
 
+- **HIARCS Chess Explorer never received a move from the board and then
+  crashed**: the reply to the identity command `I` is variable-length text
+  ended by a newline, with the checksum covering that newline. The emulator
+  sent `i0055mm` and its checksum with no newline. HIARCS stores identity bytes
+  until it sees a newline, so it treated every later reply, including each
+  67-byte position report, as more identity text. It never read a move, and
+  after a few reports it wrote past its 300-byte identity buffer and crashed,
+  for example on opening its settings. The reply is now `i0055mm`, a newline,
+  and the checksum of both, as the Millennium simulator already sent it.
+
 - **The Pegasus emulator hid its defects behind a failed serial port**: it
   caught every exception lighting the app's LEDs and logged it at info, and
   caught every exception parsing the app's bytes, logging an error with the

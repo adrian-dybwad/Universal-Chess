@@ -1002,12 +1002,17 @@ class Millennium:
 
         I / i – identity
 
+        The identity text is variable length, so a newline ends it and the
+        checksum covers that newline. HIARCS Chess Explorer stores identity
+        bytes until it sees the newline; without it, every later reply is
+        appended to its identity buffer, no move is read, and it crashes.
+
         Args:
             _payload: Unused; this command carries no payload.
 
         """
         identity = "0055mm"
-        self.encode_millennium_command("i" + identity)
+        self.encode_millennium_command("i" + identity + "\n")
         return False
 
     def handle_millennium(self, packet_type, payload):
