@@ -460,7 +460,7 @@ class GameManager:
     def _update_game_result(self, result_string: str, termination: str, context: str = ""):
         """Update game result in database and trigger event callback."""
         # Only update database if game has been properly initialized
-        # This prevents database operations with invalid game ID (game_db_id = -1) before _reset_game() is called
+        # This prevents database operations with invalid game ID (game_db_id = -1) before start_new_game() is called
         if self.database_session is not None and self.game_db_id >= 0:
             with database_write(self.database_session, f"{context}: saving the game result"):
                 updated = update_game_result(
@@ -915,7 +915,7 @@ class GameManager:
             board_size=BOARD_SIZE,
             chess_board=self.chess_board,
             chess_board_to_state_fn=self._chess_board_to_state,
-            reset_game_fn=self._reset_game,
+            reset_game_fn=self.start_new_game,
             exit_correction_mode_fn=self._exit_correction_mode,
             provide_correction_guidance_fn=self._provide_correction_guidance,
             game_is_over=self._game_state.is_game_over,
@@ -1164,7 +1164,7 @@ class GameManager:
                 "resetting to the opening instead of midgame correction"
             )
             self._resyncing_physical_board = False
-            self._reset_game()
+            self.start_new_game()
             return
         log.info(
             f"[GameManager] Pieces disagree with the game after {reason} - "
@@ -1243,7 +1243,7 @@ class GameManager:
             return
         if start_action == "new_game":
             log.info("[GameManager._handle_piece_event_without_player] Starting position detected")
-            self._reset_game()
+            self.start_new_game()
             return
 
         if expected_state is not None and current_state is not None:
@@ -1779,7 +1779,7 @@ class GameManager:
                 log.info(
                     "[GameManager._on_player_error] Starting position detected - resetting game"
                 )
-                self._reset_game()
+                self.start_new_game()
                 return
 
             # Check for takeback (board matches previous position)
@@ -2042,23 +2042,24 @@ class GameManager:
                 return True
         return False
 
-    def _reset_game(self):
-        """Pause the current game and reset to the starting position.
+    def start_new_game(self) -> None:
+        """Pause the current game and start a new one from the starting position.
 
-        When a player sets up pieces in the starting position, this indicates
-        they want a new game. The game being played is paused, not abandoned:
-        its row keeps a NULL result so it stays resumable from Games, as every
-        game replaced by another one does. All in-memory state from that game
-        is cleaned up. A new game is created in the database only when the
-        first move is made.
+        Runs when a player sets the pieces to the start, and when the player
+        answers an app's connection with a new game. The game is replaced on
+        this manager, so a connected app keeps its session: rebuilding the game
+        instead gave the app emulators that never saw its handshake.
+
+        The game being played is paused, not abandoned: its row keeps a NULL
+        result so it stays resumable from Games, as every game replaced by
+        another one does. All in-memory state from that game is cleaned up. A
+        new game is created in the database only when the first move is made.
         """
-        log.warning(
-            "[GameManager._reset_game] Starting position detected - pausing current game and cleaning up state"
-        )
+        log.warning("[GameManager.start_new_game] Pausing the current game and starting a new one")
 
         # Step 1: Exit correction mode if active (clean up any correction state)
         if self.correction_mode.is_active:
-            log.info("[GameManager._reset_game] Exiting correction mode before reset")
+            log.info("[GameManager.start_new_game] Exiting correction mode before reset")
             self._exit_correction_mode(resume_play=False)
 
         # Step 2: Clean up any pending database transactions from previous game
@@ -2071,7 +2072,7 @@ class GameManager:
                 self.database_session, "Rolling back the previous game's pending changes"
             ):
                 self.database_session.rollback()
-                log.debug("[GameManager._reset_game] Rolled back pending database transactions")
+                log.debug("[GameManager.start_new_game] Rolled back pending database transactions")
 
         # Step 3: Reset all game state
         self.move_state.reset()  # Clear move state (source square, legal moves, forced moves, etc.)
@@ -2095,7 +2096,7 @@ class GameManager:
         # New game will be created when first move is made
         self.game_db_id = -1
         log.info(
-            "[GameManager._reset_game] Reset game_db_id to -1 - new game will be created on first move"
+            "[GameManager.start_new_game] Reset game_db_id to -1 - new game will be created on first move"
         )
 
         # Note: _game_state.reset() already notified observers
@@ -2112,7 +2113,7 @@ class GameManager:
         board.beep(board.SOUND_GENERAL, event_type="game_event")
 
         log.info(
-            "[GameManager._reset_game] Game paused and reset complete - ready for new game (will be created on first move)"
+            "[GameManager.start_new_game] Game paused and reset complete - ready for new game (will be created on first move)"
         )
 
     def _game_thread(self, event_callback, move_callback, key_callback, takeback_callback):

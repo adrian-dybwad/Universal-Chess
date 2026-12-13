@@ -22,14 +22,17 @@ stop_lichess / CLIENT_LICHESS return, so main keeps a provider-named API.
 """
 
 import inspect
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, create_autospec
 
 import chess
 
+from universalchess.managers.game.game_manager import GameManager
 from universalchess.managers.protocol import ProtocolManager
+from universalchess.players.engine import EnginePlayer
 from universalchess.players.human import HumanPlayer
 from universalchess.players.lichess import LichessPlayer
 from universalchess.players.manager import PlayerManager
+from universalchess.players.remote_app import RemoteAppPlayer
 
 
 def test_protocol_manager_does_not_import_lichess_plugin():
@@ -109,6 +112,32 @@ def test_is_app_connected_is_only_board_protocols():
     assert protocol.is_app_connected() is True
 
 
+def test_a_new_game_keeps_the_app_seat_and_starts_on_the_same_game_manager():
+    """The connect dialog's new game must reuse the manager the app is talking to.
+
+    Why: board_app starts the new game through the protocol it hands the app
+    to; tearing the game down instead left the app on emulators that never saw
+    its handshake. The game manager is autospecced, so the call fails here if
+    either class loses the method, which board_app's fake protocol cannot show.
+
+    How the regression manifests: AttributeError on either class, no call to
+    GameManager.start_new_game, or the app's seat reverts to the engine.
+    """
+    game_manager = create_autospec(GameManager, instance=True)
+    protocol = ProtocolManager(game_manager=game_manager)
+    engine = EnginePlayer()
+    engine.start = lambda: True
+    engine.stop = lambda: None
+    protocol.set_player_manager(PlayerManager(HumanPlayer(), engine))
+    protocol.on_protocol_detected(ProtocolManager.CLIENT_MILLENNIUM)
+
+    protocol.start_new_game()
+
+    game_manager.start_new_game.assert_called_once_with()
+    assert isinstance(protocol.player_manager.get_player(chess.BLACK), RemoteAppPlayer)
+    assert protocol.is_millennium is True
+
+
 def test_pegasus_detect_swaps_engine_for_the_named_app_seat_and_restores_on_disconnect():
     """Pegasus detect must seat the app's player named Pegasus, then restore the engine.
 
@@ -123,10 +152,6 @@ def test_pegasus_detect_swaps_engine_for_the_named_app_seat_and_restores_on_disc
 
     Engine start/stop are stubbed so this does not launch Stockfish.
     """
-    from universalchess.players.engine import EnginePlayer
-    from universalchess.players.human import HumanPlayer
-    from universalchess.players.remote_app import RemoteAppPlayer
-
     game_manager = MagicMock()
     protocol = ProtocolManager(game_manager=game_manager)
     engine = EnginePlayer()

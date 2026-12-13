@@ -18,7 +18,7 @@ physical start is the board catching up.
 
 A local game already at start (takeback to ply 0, or never moved) must still
 reset: matching start was treated as catch-up, so the clock kept running and
-``_reset_game`` (double beep) never ran. The same continue path left a finished
+``start_new_game`` (double beep) never ran. The same continue path left a finished
 opening (flag/resign at start) with ``is_game_over`` set so later moves aborted.
 """
 
@@ -60,7 +60,7 @@ def test_physical_start_is_a_new_game_for_a_local_game_already_at_start():
     """Home-rank on a local opening must reset even when occupancy already matches.
 
     Why: takeback to ply 0 (or never moving) left the clock running at start.
-    Matching occupancy returned continue, so ``_reset_game`` never ran -- no
+    Matching occupancy returned continue, so ``start_new_game`` never ran -- no
     double beep, clock kept counting.
 
     How the regression manifests: continue while allow_matching_continue is False.
@@ -81,7 +81,7 @@ def test_physical_start_is_a_new_game_when_the_finished_game_is_already_at_start
     """Home-rank after a flag/resign at the opening must clear the ended game.
 
     Why: takeback to ply 0 left the clock running; White flagged with the board
-    still at start. Matching occupancy returned continue, so ``_reset_game``
+    still at start. Matching occupancy returned continue, so ``start_new_game``
     never cleared ``TIME_FORFEIT`` and every legal move aborted as game-over.
 
     How the regression manifests: continue (or None) while game_is_over is True.

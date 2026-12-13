@@ -6931,6 +6931,10 @@ def _show_ble_connection_confirm(emulator: str | None):
     the game is kept and the app gets the board. Returning without it left the
     app connected to a board that ignored it.
 
+    The new game starts in place on the same game, as a start-position reset
+    does. Tearing the game down and building another gave the app emulators
+    that never saw its handshake, so it went silent.
+
     Args:
         emulator: The board the app is speaking as, or None when it names none
             (RFCOMM).
@@ -6941,8 +6945,8 @@ def _show_ble_connection_confirm(emulator: str | None):
         """Handle confirmation dialog result."""
         if result == NEW_GAME_KEY:
             log.info("[BLE] User chose to pause the game and start a new one")
-            _cleanup_game()
-            _start_game_mode()
+            if _game.protocol:
+                _game.protocol.start_new_game()
         else:
             log.info("[BLE] User cancelled - keeping current game")
         _hand_board_to_app()

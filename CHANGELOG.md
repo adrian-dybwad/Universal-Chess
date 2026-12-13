@@ -3024,6 +3024,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   which is c2 -- sent a battery status and did not light the square. The
   battery request is now `0x4C`, and an LED packet naming c2 lights it.
 
+- **Starting a new game when a chess app connected mid-game left the app
+  talking to nothing**: answering "New Game (pause current)" tore the game
+  down and built another, whose emulators had never seen the app's
+  handshake, so the app waited on reports the board never sent and the
+  board put its engine back in the app's seat. The new game now starts in
+  place, as one does when the pieces are set to the start during a
+  session: the current game is paused, the board returns to the starting
+  position, and the app keeps its seat and session.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --

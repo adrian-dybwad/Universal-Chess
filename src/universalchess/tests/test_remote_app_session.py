@@ -33,6 +33,7 @@ pytest.importorskip("chess")
 
 import chess
 
+from universalchess.managers.events import EVENT_NEW_GAME
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
@@ -49,6 +50,8 @@ BASE_SECONDS = BASE_MINUTES * 60
 TIMED_CONTROL = TimeControl.fischer_minutes(BASE_MINUTES, INCREMENT_SECONDS)
 UNTIMED_CONTROL = TimeControl.sudden_death_minutes(0)
 SESSION_MOVES = ("e2e4", "e7e5")
+PAUSED_GAME_DB_ID = 42
+NO_GAME_DB_ID = -1
 
 
 def _recording_led(calls):
@@ -351,6 +354,33 @@ def test_session_exit_resets_when_physical_board_is_already_at_start(gm, monkeyp
 
     assert gm.correction_mode.is_active is False
     assert gm.chess_board.fen() == chess.STARTING_FEN
+
+
+def test_a_new_game_chosen_mid_session_starts_in_place_and_keeps_the_session(gm):
+    """Choosing a new game when an app connects must not end the app's session.
+
+    Why: the board's answer to the connect dialog tore the game down and built
+    another, whose emulators never saw the app's handshake, so the app went
+    silent. The new game now starts on the same manager, as one does when the
+    pieces are set to the start.
+
+    How the regression manifests: the moves survive, the session flag is
+    dropped, the paused game's id is reused for the next move, or no new-game
+    event reaches the clock and the app.
+    """
+    gm.set_remote_app_session(True)
+    _play(gm, SESSION_MOVES)
+    gm.game_db_id = PAUSED_GAME_DB_ID
+    events = []
+    gm.event_callback = events.append
+
+    gm.start_new_game()
+
+    assert gm.chess_board.fen() == chess.STARTING_FEN
+    assert gm.chess_board.move_stack == []
+    assert gm.is_remote_app_session is True
+    assert gm.game_db_id == NO_GAME_DB_ID
+    assert events == [EVENT_NEW_GAME]
 
 
 def test_resync_after_web_play_resets_when_physical_board_is_at_start(gm, monkeypatch):

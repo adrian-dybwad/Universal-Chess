@@ -295,6 +295,14 @@ class ProtocolManager:
         if self._player_manager:
             self._player_manager.clear_pending_moves()
 
+    def start_new_game(self) -> None:
+        """Pause the current game and start a new one, keeping the app session.
+
+        The app's seat and emulators are untouched; the app hears of the new
+        game through the game manager's new-game event.
+        """
+        self.game_manager.start_new_game()
+
     def on_protocol_detected(self, client_type: str):
         """Called when a BLE protocol is detected.
 

@@ -43,6 +43,7 @@ from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_RFCOMM,
     BluetoothStatusState,
 )
+from universalchess.menus.client_connected_confirm import NEW_GAME_KEY
 
 
 class Client(NamedTuple):
@@ -80,6 +81,7 @@ class FakeProtocol:
     def __init__(self):
         self.app_connected = False
         self.app_disconnected = False
+        self.new_games_started = 0
         # Set when the in-game confirmation's answer hands the app over; the
         # dialog waits for that answer on its own thread.
         self.answered = threading.Event()
@@ -90,6 +92,9 @@ class FakeProtocol:
 
     def on_app_disconnected(self):
         self.app_disconnected = True
+
+    def start_new_game(self):
+        self.new_games_started += 1
 
 
 DIALOG_ANSWER_TIMEOUT_SECONDS = 5
@@ -211,6 +216,34 @@ class TestAClientConnectingDuringAGame:
         assert board.protocol.answered.wait(timeout=DIALOG_ANSWER_TIMEOUT_SECONDS)
         assert display.asked_about == [client.emulator]
         assert torn_down == []
+        assert board.controller.remote_activated
+
+    def test_a_new_game_starts_in_place_so_the_app_keeps_its_session(
+        self, board, monkeypatch, client
+    ):
+        # Choosing the new game tore the game down and built another, whose
+        # controller had new emulators that never saw the app's handshake. The
+        # app, already past it, waited for reports the board never sent: on the
+        # board a Millennium session went silent and Black went back to the
+        # engine. The new game starts in place, as one does when the pieces are
+        # set to the start during a session. How a regression manifests: the
+        # game is torn down or rebuilt, no new game is started, or the protocol
+        # is replaced or not handed the app.
+        display = _FakeGameDisplay(answer=NEW_GAME_KEY)
+        monkeypatch.setattr("universalchess.app.board_app._game.display", display)
+        torn_down = []
+        rebuilt = []
+        monkeypatch.setattr(board, "_cleanup_game", lambda: torn_down.append(True))
+        monkeypatch.setattr(board, "_start_game_mode", lambda *_a, **_k: rebuilt.append(True))
+        board.session.enter_game()
+
+        _on_client_connected(client.transport, emulator=client.emulator)
+
+        assert board.protocol.answered.wait(timeout=DIALOG_ANSWER_TIMEOUT_SECONDS)
+        assert torn_down == []
+        assert rebuilt == []
+        assert board.protocol.new_games_started == 1
+        assert board.protocol.app_connected
         assert board.controller.remote_activated
 
     def test_the_controller_is_not_handed_over_behind_the_dialog(self, board, monkeypatch, client):
