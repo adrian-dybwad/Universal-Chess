@@ -200,6 +200,11 @@ class ControllerManager:
         """
         self._remote_held = True
 
+    @property
+    def is_remote_held(self) -> bool:
+        """Whether a hold is waiting for activate_remote; a disconnect ends it."""
+        return self._remote_held
+
     def _release_hold(self) -> str | None:
         """End a hold, returning the client type recognised during it, if any."""
         client_type = self._held_client_type

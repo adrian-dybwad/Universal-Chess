@@ -716,6 +716,7 @@ class TestControllerManagerProtocolDetection(unittest.TestCase):
         self._send_chessnut_init()
 
         assert self.remote.is_protocol_detected is True
+        assert self.manager.is_remote_held is True
         assert self.manager.is_local_active is True
         assert self.manager.is_remote_active is False
         self.game_manager.set_remote_app_session.assert_not_called()
@@ -723,6 +724,7 @@ class TestControllerManagerProtocolDetection(unittest.TestCase):
 
         self.manager.activate_remote()
 
+        assert self.manager.is_remote_held is False
         assert self.manager.is_remote_active is True
         self.game_manager.set_remote_app_session.assert_called_once_with(self.SESSION_STARTED)
         assert self.detected == [self.client_chessnut]
@@ -734,11 +736,14 @@ class TestControllerManagerProtocolDetection(unittest.TestCase):
         disconnect, the next app to connect would be recognised and never get
         the board, with no question on screen to release it.
 
-        How the regression manifests: after the disconnect, a recognised packet
-        leaves the local controller active.
+        How the regression manifests: the manager still reports the hold after
+        the disconnect (so a late answer hands the game to the app that left),
+        or a recognised packet afterwards leaves the local controller active.
         """
         self.manager.hold_remote()
         self.manager.on_bluetooth_disconnected()
+
+        assert self.manager.is_remote_held is False
 
         self._send_chessnut_init()
 

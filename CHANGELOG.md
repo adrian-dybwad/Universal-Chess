@@ -3051,6 +3051,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   answered meanwhile, so it does not time out, and a disconnect during the
   question ends the hold so the next app is handed the board as usual.
 
+- **Answering the mid-game question after the app had disconnected stopped
+  the engine**: the answer still handed the game to the app, so the local
+  controller was stopped for an app that was gone, the engine never moved
+  again, and the clock the question paused stayed paused. An answer given
+  after the app left now keeps the game with its opponent and resumes the
+  clock; New Game no longer clears the clock's menu pause on its way out, so
+  the kept game can resume it, and the new game's clock reset clears it.
+
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
   before the pieces were set). After takeback to ply 0 -- or never moving --

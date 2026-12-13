@@ -1511,8 +1511,11 @@ class DisplayManager:
         """Reset the chess clock to initial time and stop it.
 
         Called when a new game starts to reset clock state.
-        The clock will not start until the first move is made.
+        The clock will not start until the first move is made. A reset clock
+        is no longer paused for a menu, so a later resume_clock_after_menu
+        leaves it stopped instead of starting the new game's clock.
         """
+        self._clock_paused_for_menu = False
         self._clock.reset()
         self.sync_clock_refresh_mode()
         log.info(f"[DisplayManager] Clock reset: {self._time_control_spec.describe()}")
@@ -1811,10 +1814,10 @@ class DisplayManager:
                 (king-lift resign menu, which must never trigger a shutdown).
             results_replacing_screen: Results whose handler puts something else
                 on screen -- the pause warning, then a rebuilt game -- so the
-                board is not rebuilt and a clock paused for the menu stays
-                paused for it. The client-connected question passes none: its
-                New Game starts the next game on this screen, and skipping the
-                rebuild there left the question on the panel for good.
+                board is not rebuilt. The client-connected question passes
+                none: its New Game starts the next game on this screen, and
+                skipping the rebuild there left the question on the panel for
+                good.
 
         """
         log.info(f"[DisplayManager] Menu result: {result}")
@@ -1855,13 +1858,15 @@ class DisplayManager:
         # Resume a clock paused for this overlay only when returning to live
         # play on the same game. Resign/draw end the game (their handlers stop
         # the clock) and exit powers off, so those outcomes clear the guard
-        # flag without resuming. A result replacing the screen keeps it: for
-        # new_game the pause warning follows, and either the new game tears
-        # these managers down or Cancel returns to this game and resumes the
-        # clock the move list paused.
+        # flag without resuming. new_game keeps it for the answer's handler:
+        # from the BACK menu the pause warning follows and either the new game
+        # tears these managers down or Cancel resumes the clock the move list
+        # paused; from the client-connected question the new game's
+        # reset_clock clears it, or the handler resumes it when the app left
+        # before the answer and the game is kept.
         if result in ("cancel", "takeback"):
             self.resume_clock_after_menu()
-        elif result not in results_replacing_screen:
+        elif result != "new_game":
             self._clock_paused_for_menu = False
 
         if self._menu_result_callback:

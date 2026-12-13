@@ -6944,6 +6944,11 @@ def _show_ble_connection_confirm(emulator: str | None):
     hand-over, which releases the controller held for the question: before
     it, the new-game event would not reach the app.
 
+    An answer given after the app disconnected keeps the game and resumes the
+    clock the question paused: the disconnect ended the hold, and handing the
+    game over then stopped the local controller for an app that was gone, so
+    the engine never moved again.
+
     Args:
         emulator: The board the app is speaking as, or None when it names none
             (RFCOMM).
@@ -6952,6 +6957,11 @@ def _show_ble_connection_confirm(emulator: str | None):
 
     def _on_confirm_result(result: str):
         """Handle confirmation dialog result."""
+        if _game.controller is not None and not _game.controller.is_remote_held:
+            log.info("[BLE] The app left before the answer (%s) - keeping the game", result)
+            if _game.display is not None:
+                _game.display.resume_clock_after_menu()
+            return
         _hand_board_to_app()
         if result == NEW_GAME_KEY:
             log.info("[BLE] User chose to pause the game and start a new one")

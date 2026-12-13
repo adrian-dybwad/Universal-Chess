@@ -101,15 +101,15 @@ def test_the_clock_is_paused_until_the_question_is_answered(monkeypatch, menus, 
 
     Why: the decision is not the mover's thinking time. New Game starts the
     next game on this screen, so the board is redrawn but the paused game's
-    clock is not restarted, now or by a later menu's resume; keeping the game
+    clock is not restarted here: the new game resets it, or, when the app left
+    before the answer, the answer's handler resumes it. Keeping the game
     returns to it, so the board is redrawn and the clock restarts. LONG_PLAY
     must not power the board off from this question.
 
     How the regression manifests: the callback sees another result, the clock
-    is never paused, it restarts for New Game (at once or on the next menu
-    resume) or stays stopped for Cancel, or the question stays on screen after
-    either answer -- on the board, New Game left it there, and every key only
-    refreshed it.
+    is never paused, it restarts for New Game or stays stopped for Cancel, or
+    the question stays on screen after either answer -- on the board, New
+    Game left it there, and every key only refreshed it.
     """
     paints = []
 
@@ -131,5 +131,38 @@ def test_the_clock_is_paused_until_the_question_is_answered(monkeypatch, menus, 
     assert built.clock.resume.called is outcome.clock_resumed
     assert (len(paints) > paints_before_answer) is outcome.board_repainted
     assert built.manager.is_menu_active() is False
+
+
+@pytest.mark.parametrize(
+    ("after_new_game", "clock_resumed"),
+    [
+        pytest.param(lambda manager: manager.reset_clock(), False, id="new-game-started"),
+        pytest.param(lambda _manager: None, True, id="game-kept-after-the-app-left"),
+    ],
+)
+def test_the_questions_pause_ends_with_the_new_games_reset_or_resumes(
+    monkeypatch, menus, after_new_game, clock_resumed
+):
+    """After New Game, the clock the question paused is reset or resumed, never both.
+
+    Why: New Game hands the paused clock to the answer's handler. The new game
+    resets it, and a reset clock is no longer paused for a menu, so a later
+    menu's resume must not restart it. When the app left before the answer the
+    game is kept, and the handler's resume must restart the clock the question
+    stopped, or a timed game stays frozen.
+
+    How the regression manifests: resume_clock_after_menu restarts the clock
+    after the new game's reset, or leaves it paused when the game is kept.
+    """
+    built = build_display_manager(monkeypatch)
+    built.clock.is_running = True
+    built.clock.is_paused = False
+    built.clock.pause.side_effect = lambda: setattr(built.clock, "is_paused", True)
+    built.manager.show_client_connected_confirm(CLIENT_CHESSNUT, menus.on_result)
+    menus.opened[0].select(NEW_GAME_KEY)
+    assert menus.answered.wait(MENU_WAIT_SECONDS)
+
+    after_new_game(built.manager)
     built.manager.resume_clock_after_menu()
-    assert built.clock.resume.call_count == int(outcome.clock_resumed)
+
+    assert built.clock.resume.called is clock_resumed

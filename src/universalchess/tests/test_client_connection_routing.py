@@ -36,7 +36,7 @@ import chess
 import pytest
 
 from universalchess.app.app_services import AppServices
-from universalchess.app.board_app import _on_client_connected
+from universalchess.app.board_app import _on_client_connected, _on_client_disconnected
 from universalchess.app.pending_work import PendingWork
 from universalchess.app.session import Session
 from universalchess.managers.bluetooth_status_state import (
@@ -44,7 +44,7 @@ from universalchess.managers.bluetooth_status_state import (
     TRANSPORT_RFCOMM,
     BluetoothStatusState,
 )
-from universalchess.menus.client_connected_confirm import NEW_GAME_KEY
+from universalchess.menus.client_connected_confirm import CANCEL_KEY, NEW_GAME_KEY
 from universalchess.state.chess_game import get_chess_game, reset_chess_game
 
 FIRST_MOVE = "e2e4"
@@ -83,15 +83,21 @@ class FakeController:
         self.remote_activated = False
         self.told_disconnected = False
 
+    @property
+    def is_remote_held(self):
+        return self.held
+
     def hold_remote(self):
         self.held = True
         self.order.append(HOLD)
 
     def activate_remote(self):
+        self.held = False
         self.remote_activated = True
         self.order.append(HAND_OVER)
 
     def on_bluetooth_disconnected(self):
+        self.held = False
         self.told_disconnected = True
 
 
@@ -136,6 +142,23 @@ class _FakeGameDisplay:
     def show_client_connected_confirm(self, emulator, on_result):
         self.asked_about.append(emulator)
         on_result(self.answer)
+
+
+class _UnansweredGameDisplay:
+    """The game display with the in-game confirmation still up; ``answer`` gives the reply later."""
+
+    def __init__(self):
+        self._on_result = None
+        self.menu_pause_resumes = 0
+
+    def show_client_connected_confirm(self, _emulator, on_result):
+        self._on_result = on_result
+
+    def answer(self, result):
+        self._on_result(result)
+
+    def resume_clock_after_menu(self):
+        self.menu_pause_resumes += 1
 
 
 class FakeMenuManager:
@@ -290,6 +313,28 @@ class TestAClientConnectingDuringAGame:
         _on_client_connected(client.transport, emulator=client.emulator)
 
         assert board.order == [HOLD]
+
+    @pytest.mark.parametrize("answer", [NEW_GAME_KEY, CANCEL_KEY])
+    def test_an_answer_after_the_app_left_keeps_the_game(self, board, monkeypatch, client, answer):
+        # The question can outlive the app it asks about. Answering it then
+        # handed the game to the app that had gone, which stopped the local
+        # controller, so the engine never moved again; New Game also paused a
+        # game for nobody. A late answer keeps the game on the board and
+        # resumes the clock the question paused. How a regression manifests: a
+        # hand-over, a new game, the protocol told an app connected after the
+        # disconnect, or the clock left paused.
+        display = _UnansweredGameDisplay()
+        monkeypatch.setattr("universalchess.app.board_app._game.display", display)
+        _enter_a_game_with_a_move_played(board)
+        _on_client_connected(client.transport, emulator=client.emulator)
+        _on_client_disconnected()
+
+        display.answer(answer)
+
+        assert board.order == [HOLD]
+        assert board.protocol.app_connected is False
+        assert board.controller.told_disconnected
+        assert display.menu_pause_resumes == 1
 
     def test_with_no_display_the_app_gets_the_board_and_the_game_is_kept(
         self, board, monkeypatch, client
