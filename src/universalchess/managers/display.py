@@ -82,6 +82,10 @@ _PROMOTION_CHOICES = (
     ("n", "piece.knight"),
 )
 
+# The in-game menus' New Game hands the screen on: the pause warning follows,
+# and confirming it rebuilds the game.
+_NEW_GAME_REPLACES_SCREEN = frozenset({"new_game"})
+
 # Starting position FEN
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -1765,7 +1769,14 @@ class DisplayManager:
         log.info(f"[DisplayManager] Promotion selected: {selected_piece[0]}")
         return selected_piece[0]
 
-    def _finalize_menu_selection(self, menu, result: str, *, shutdown_result: str) -> None:
+    def _finalize_menu_selection(
+        self,
+        menu,
+        result: str,
+        *,
+        shutdown_result: str,
+        results_replacing_screen: frozenset[str] = _NEW_GAME_REPLACES_SCREEN,
+    ) -> None:
         """Finalize a non-blocking game menu after the user makes a selection.
 
         Shared completion path for the BACK menu and the king-lift resign menu.
@@ -1798,6 +1809,12 @@ class DisplayManager:
             shutdown_result: Result to report when the SHUTDOWN key was pressed.
                 "exit" powers the device off (BACK menu); "cancel" ignores it
                 (king-lift resign menu, which must never trigger a shutdown).
+            results_replacing_screen: Results whose handler puts something else
+                on screen -- the pause warning, then a rebuilt game -- so the
+                board is not rebuilt and a clock paused for the menu stays
+                paused for it. The client-connected question passes none: its
+                New Game starts the next game on this screen, and skipping the
+                rebuild there left the question on the panel for good.
 
         """
         log.info(f"[DisplayManager] Menu result: {result}")
@@ -1830,26 +1847,33 @@ class DisplayManager:
                 result = "cancel"
 
         # Rebuild the board (and its GameOverWidget) before the callback for
-        # every on-board outcome; shutdown and new_game skip it. See docstring.
-        if result not in ("exit", "new_game"):
+        # every on-board outcome; shutdown and results_replacing_screen skip
+        # it. See docstring.
+        if result != "exit" and result not in results_replacing_screen:
             self._init_widgets()
 
         # Resume a clock paused for this overlay only when returning to live
         # play on the same game. Resign/draw end the game (their handlers stop
         # the clock) and exit powers off, so those outcomes clear the guard
-        # flag without resuming. new_game keeps it: the pause warning follows,
-        # and either the new game tears these managers down or Cancel returns
-        # to this game and resumes the clock the move list paused.
+        # flag without resuming. A result replacing the screen keeps it: for
+        # new_game the pause warning follows, and either the new game tears
+        # these managers down or Cancel returns to this game and resumes the
+        # clock the move list paused.
         if result in ("cancel", "takeback"):
             self.resume_clock_after_menu()
-        elif result != "new_game":
+        elif result not in results_replacing_screen:
             self._clock_paused_for_menu = False
 
         if self._menu_result_callback:
             self._menu_result_callback(result)
 
     def _finish_menu_when_selected(
-        self, menu: IconMenuWidget, *, shutdown_result: str, description: str
+        self,
+        menu: IconMenuWidget,
+        *,
+        shutdown_result: str,
+        description: str,
+        results_replacing_screen: frozenset[str] = _NEW_GAME_REPLACES_SCREEN,
     ) -> None:
         """Finish ``menu`` on a worker thread once the user selects an entry.
 
@@ -1860,13 +1884,19 @@ class DisplayManager:
             menu: The activated, non-blocking menu widget.
             shutdown_result: Passed to :meth:`_finalize_menu_selection`.
             description: Names the menu in the log.
+            results_replacing_screen: Passed to :meth:`_finalize_menu_selection`.
 
         """
 
         def wait_for_selection() -> None:
             try:
                 result = menu.wait_for_result()
-                self._finalize_menu_selection(menu, result, shutdown_result=shutdown_result)
+                self._finalize_menu_selection(
+                    menu,
+                    result,
+                    shutdown_result=shutdown_result,
+                    results_replacing_screen=results_replacing_screen,
+                )
             except Exception:
                 # Thread boundary: the menu is cancelled and the game goes on.
                 log.exception("[DisplayManager] Error finishing the %s", description)
@@ -2143,7 +2173,10 @@ class DisplayManager:
         # LONG_PLAY is handled globally as shutdown; if it reached this overlay
         # it must dismiss, not power off.
         self._finish_menu_when_selected(
-            confirm_menu, shutdown_result="cancel", description="client-connected confirmation"
+            confirm_menu,
+            shutdown_result="cancel",
+            description="client-connected confirmation",
+            results_replacing_screen=frozenset(),
         )
 
     def _open_overlay_menu(

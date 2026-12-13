@@ -83,30 +83,33 @@ class Outcome(NamedTuple):
     board_repainted: bool
 
 
-GAME_REPLACED = Outcome(NEW_GAME_KEY, clock_resumed=False, board_repainted=False)
+GAME_RESTARTED = Outcome(NEW_GAME_KEY, clock_resumed=False, board_repainted=True)
 GAME_KEPT = Outcome(CANCEL_KEY, clock_resumed=True, board_repainted=True)
 
 
 @pytest.mark.parametrize(
     ("answer", "outcome"),
     [
-        pytest.param(NEW_GAME_KEY, GAME_REPLACED, id="new-game"),
+        pytest.param(NEW_GAME_KEY, GAME_RESTARTED, id="new-game"),
         pytest.param(CANCEL_KEY, GAME_KEPT, id="cancel"),
         pytest.param("BACK", GAME_KEPT, id="back"),
         pytest.param("SHUTDOWN", GAME_KEPT, id="long-play"),
     ],
 )
 def test_the_clock_is_paused_until_the_question_is_answered(monkeypatch, menus, answer, outcome):
-    """The clock stops while the player decides; keeping the game brings the board back.
+    """The clock stops while the player decides; either answer brings the board back.
 
-    Why: the decision is not the mover's thinking time. New Game tears this
-    game down, so its clock must stay stopped and its board is not redrawn;
-    keeping the game returns to it, so the board is redrawn and the clock
-    restarts. LONG_PLAY must not power the board off from this question.
+    Why: the decision is not the mover's thinking time. New Game starts the
+    next game on this screen, so the board is redrawn but the paused game's
+    clock is not restarted, now or by a later menu's resume; keeping the game
+    returns to it, so the board is redrawn and the clock restarts. LONG_PLAY
+    must not power the board off from this question.
 
     How the regression manifests: the callback sees another result, the clock
-    is never paused, it restarts for New Game or stays stopped for Cancel, or
-    the board is redrawn for New Game or left off screen after Cancel.
+    is never paused, it restarts for New Game (at once or on the next menu
+    resume) or stays stopped for Cancel, or the question stays on screen after
+    either answer -- on the board, New Game left it there, and every key only
+    refreshed it.
     """
     paints = []
 
@@ -128,3 +131,5 @@ def test_the_clock_is_paused_until_the_question_is_answered(monkeypatch, menus, 
     assert built.clock.resume.called is outcome.clock_resumed
     assert (len(paints) > paints_before_answer) is outcome.board_repainted
     assert built.manager.is_menu_active() is False
+    built.manager.resume_clock_after_menu()
+    assert built.clock.resume.call_count == int(outcome.clock_resumed)

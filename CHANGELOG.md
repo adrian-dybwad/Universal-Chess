@@ -3031,7 +3031,8 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   board put its engine back in the app's seat. The new game now starts in
   place, as one does when the pieces are set to the start during a
   session: the current game is paused, the board returns to the starting
-  position, and the app keeps its seat and session.
+  position, the game screen replaces the question, and the app keeps its
+  seat and session.
 
 - **Home-rank setup at a local opening did nothing**: matching start was
   always treated as board catch-up (meant for a Lichess seek that connected
