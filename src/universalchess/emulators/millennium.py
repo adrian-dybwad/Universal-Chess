@@ -46,14 +46,6 @@ from universalchess.utils.led import (
 _EMULATOR = "Millennium"
 # ASCII hex digits that encode one byte (an E²ROM address or value) on the wire.
 _HEX_DIGITS_PER_BYTE = 2
-# E²ROM address 02 sets when the board sends s reports unasked, in bits b2-b0;
-# unwritten it is 0.
-_REPORT_MODE_ADDRESS = 0x02
-_REPORT_MODE_DEFAULT = 0x00
-_REPORT_MODE_BITS = 0x07
-# Report modes in which a real board reports whether or not a piece moves:
-# 0 after every scan, 2 at the period in address 03.
-_REPORT_MODES_WITHOUT_CHANGE = frozenset({0x00, 0x02})
 
 # LED commands -> Patterns seen from Android chess with an original millennium:
 # AA = slow flash - used to indicate the start of a game on two bottom corner LEDS.
@@ -265,7 +257,6 @@ class Millennium:
         self.manager = manager
         # E²ROM address -> the value the last W to it acknowledged; read back by R.
         self._eeprom: dict[int, int] = {}
-        self._first_command_answered = False
         self._app_leds = AppLedPainter(
             lambda: manager_guides_board(self.manager),
             lambda: manager_guidance_count(self.manager),
@@ -1106,7 +1097,6 @@ class Millennium:
                 f"[Universal] Handling Millennium packet: packet_type={packet_type}, payload={payload}"
             )
             self.handle_millennium(packet_type, payload)
-            self._report_status_after_first_command(packet_type)
             return True
         if packet_type is not None:
             # Only log error for complete non-Millennium packets (not for incomplete packets) - this should never happen
@@ -1117,28 +1107,6 @@ class Millennium:
             )
 
         return False
-
-    def _report_status_after_first_command(self, packet_type: int) -> None:
-        """Send the position once, after the session's first command is answered.
-
-        In report modes 0 and 2 a real board sends ``s`` reports whether or not
-        a piece moves, so an app such as ChessLink never sends ``S`` and waits
-        for one; without this report it shows an empty board until a piece is
-        moved. An ``S`` is already answered with the position, and with no game
-        manager there is no position to report.
-
-        Args:
-            packet_type: The type byte of the command just answered.
-
-        """
-        if self._first_command_answered:
-            return
-        self._first_command_answered = True
-        if chr(packet_type) == "S" or self.manager is None:
-            return
-        report_mode = self._eeprom.get(_REPORT_MODE_ADDRESS, _REPORT_MODE_DEFAULT)
-        if report_mode & _REPORT_MODE_BITS in _REPORT_MODES_WITHOUT_CHANGE:
-            self._send_board_status()
 
     def reset_parser(self):
         """Reset the packet parser state.

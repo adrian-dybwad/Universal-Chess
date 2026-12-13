@@ -76,11 +76,8 @@ def manager():
 
 @pytest.fixture
 def emulator(manager):
-    """An emulator mid-session: the first command and the position report after it are done."""
     sent = []
     built = Millennium(sendMessage_callback=sent.append, manager=manager)
-    send(built, "V")
-    sent.clear()
     built.sent = sent
     return built
 
