@@ -3020,6 +3020,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   square the app lights is now lit, and two are drawn from-to only when they
   are not exactly the lifted pieces.
 
+- **The board drew a Millennium app's move backwards**: the from-to arrow
+  took its direction from the order the emulator lists lit squares, file by
+  file from a1, not from the move, so ChessLink's g8f6 ran from f6 to g8 and
+  every Black pawn push ran up the board. A straight two-square move such as
+  e7e5 also lights the square between, so it showed as three squares with no
+  direction. The arrow now runs from the source to the destination of the
+  move the lights decode to.
+
 - **After castling against a connected app, the app's reply never showed on
   the board**: the board records a castle as soon as the king lands, so a
   Chessnut reply lit before the rook moved found the rook out of place and

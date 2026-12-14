@@ -672,8 +672,9 @@ class Millennium:
             lit_squares = self.fully_lit_squares_from_led_array(led)
             chess_indexes = [self.square_to_index(square) for square in lit_squares]
             log.info(f"[Millennium] L packet: chess_indexes={chess_indexes}")
-            as_move = len(chess_indexes) == 2 and not self._echoes_lifted_pieces(chess_indexes)
-            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes, as_move=as_move))
+            move = self._lit_move(lit_leds)
+            arrow = None if self._echoes_lifted_pieces(chess_indexes) else move
+            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes, arrow))
 
         else:
             log.warning(
@@ -683,8 +684,8 @@ class Millennium:
         self.encode_millennium_command("l")
         # After the acknowledgement: playing the app's move sends a board status,
         # which must not arrive as the reply to this LED command.
-        if lit_leds and self.manager is not None:
-            self._indicate_app_move(lit_leds)
+        if move is not None:
+            self.manager.indicate_app_move({move.from_square, move.to_square})
 
     def _echoes_lifted_pieces(self, chess_indexes: list) -> bool:
         """Whether the lit squares are exactly the pieces the user has lifted.
@@ -697,18 +698,20 @@ class Millennium:
         return set(chess_indexes) == self.manager.lifted_squares()
 
     @staticmethod
-    def _paint_lit_squares(chess_indexes: list, *, as_move: bool) -> None:
-        """Light the fully lit squares of an L packet: from-to for a move, else each square.
+    def _paint_lit_squares(chess_indexes: list, arrow: chess.Move | None) -> None:
+        """Light an L packet: ``arrow`` from its square to its destination, else each lit square.
 
-        None lit turns the LEDs off. A single square (a lifted piece echoed) is
-        lit like any other.
+        The arrow's direction comes from the decoded move: the lit squares are
+        listed file by file from a1, so their order is not the move's (g8f6
+        lists f6 first). None lit turns the LEDs off; a single square (a lifted
+        piece echoed) is lit like any other.
         """
         intensity = get_led_intensity_from_settings()
-        if as_move:
+        if arrow is not None:
             drive = partial(
                 board.ledFromTo,
-                chess_indexes[0],
-                chess_indexes[1],
+                arrow.from_square,
+                arrow.to_square,
                 intensity=intensity,
                 speed=LED_SPEED_NORMAL,
                 repeat=0,
@@ -730,14 +733,16 @@ class Millennium:
         """Turn all board LEDs off."""
         drive_leds(_EMULATOR, "Turning off LEDs", board.ledsOff)
 
-    def _indicate_app_move(self, lit_leds: set) -> None:
-        """Hand the from/to of the move the app lit to the game manager.
+    def _lit_move(self, lit_leds: set) -> chess.Move | None:
+        """Decode the from/to of the move the app lit; None when the LEDs describe no single one.
 
         Decoded from the corner LEDs, not from fully lit squares: on a
         two-square straight move (e7e5, e1g1) all four corners of the square
         between are lit too, so fully lit squares would name three squares.
-        Nothing is handed over when the LEDs describe no single from/to.
+        The move carries no promotion piece, which the lights do not show.
         """
+        if not lit_leds or self.manager is None:
+            return None
         moves = find_moves_lighting(
             lit_leds,
             self.manager.get_fen(),
@@ -745,9 +750,9 @@ class Millennium:
         )
         pairs = {(move.from_square, move.to_square) for move in moves}
         if len(pairs) != 1:
-            return
+            return None
         from_square, to_square = pairs.pop()
-        self.manager.indicate_app_move({from_square, to_square})
+        return chess.Move(from_square, to_square)
 
     def handle_x(self, _payload):
         """Handle packet type 'X' - all LEDs off.
