@@ -26,6 +26,7 @@ import pytest
 
 from universalchess.epaper.orientation import (
     EpaperOrientation,
+    app_session_orientation,
     color_is_black,
     epaper_orientation,
     seated_human_color,
@@ -84,6 +85,30 @@ def test_seated_human_color_is_the_solo_person_at_the_board(p1_type, p1_color, p
     Black on P2), or two humans return a colour so the panel turns.
     """
     assert seated_human_color(p1_type, p1_color, p2_type) == expect
+
+
+@pytest.mark.parametrize(
+    ("player1_color", "app_plays_white", "expect"),
+    [
+        # The user plays Black against an app on White.
+        ("white", True, EpaperOrientation(board_from_black=True, face_far_end=True)),
+        ("black", True, EpaperOrientation(board_from_black=True, face_far_end=False)),
+        # The user plays White against an app on Black.
+        ("white", False, EpaperOrientation(board_from_black=False, face_far_end=False)),
+        ("black", False, EpaperOrientation(board_from_black=False, face_far_end=True)),
+    ],
+)
+def test_app_session_orientation_faces_the_colour_the_app_does_not_play(
+    player1_color, app_plays_white, expect
+):
+    """Against a connected app the user is the one seated player, on the other colour.
+
+    Why: the e-paper kept the setup's orientation for a whole ChessLink game
+    the user played as Black with White at the e-paper. Failure: the diagram
+    is drawn from the app's colour, or the panel turns for a user sitting at
+    the e-paper end.
+    """
+    assert app_session_orientation(player1_color, app_plays_white=app_plays_white) == expect
 
 
 def test_slot_is_seated_is_human_or_hand_brain():

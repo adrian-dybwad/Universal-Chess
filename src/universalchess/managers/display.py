@@ -348,6 +348,18 @@ class DisplayManager:
         self._sync_panel_content_rotation()
         get_diagram_orientation().set_board_from_black(self._flip_board)
 
+    def reorient(self, *, board_from_black: bool, face_far_end: bool) -> None:
+        """Turn a game already on screen to another seat.
+
+        The board and clock widgets take their side when built, so a change
+        rebuilds them after :meth:`set_orientation`. An unchanged orientation
+        does nothing: the rebuild clears the panel with a full refresh.
+        """
+        if (bool(board_from_black), bool(face_far_end)) == (self._flip_board, self._face_far_end):
+            return
+        self.set_orientation(board_from_black=board_from_black, face_far_end=face_far_end)
+        self.show_game_widgets()
+
     def _sync_panel_content_rotation(self) -> None:
         """Point the panel at the seated player, or restore the menu orientation.
 

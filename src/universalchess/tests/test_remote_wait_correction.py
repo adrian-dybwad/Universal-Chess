@@ -24,6 +24,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import chess
+import pytest
 
 from universalchess.managers.game.correction_mode import CorrectionMode
 from universalchess.managers.game.field_events import FieldEventContext, process_field_event
@@ -257,6 +258,44 @@ def test_correction_transcribe_of_pending_with_other_mismatch_executes_pending()
     assert current[chess.A6] == 1
     assert expected[chess.B8] == 1
     assert expected[chess.A6] == 0
+
+
+@pytest.mark.parametrize(
+    ("player_type", "accepted"),
+    [
+        pytest.param(PlayerType.HUMAN, True, id="human-forms-its-own-move"),
+        pytest.param(PlayerType.ENGINE, False, id="engine-not-yet-replied"),
+        pytest.param(PlayerType.REMOTE, False, id="app-or-lichess-not-yet-sent"),
+    ],
+)
+def test_correction_takes_a_legal_layout_as_a_move_only_for_a_side_that_forms_its_own(
+    player_type: PlayerType, *, accepted: bool
+) -> None:
+    """Correction must not play a layout for a side still waiting for its move.
+
+    Why: the wait guard above refuses a legal layout for an engine, Lichess or
+    app turn, but correction mode accepted the same layout with no such check.
+    In a ChessLink game the user's d7d5 for the app's seat entered correction,
+    and setting the pawn down on d5 again played it although the app never
+    lit it. How a regression manifests: on_player_move_fn is called with e7e5
+    for the engine or remote turn, or is not called for the human turn.
+    """
+    chess_board = _after_e4()
+    after = chess_board.copy()
+    after.push(chess.Move.from_uci("e7e5"))
+    correction_mode = CorrectionMode()
+    correction_mode.enter()
+    ctx, on_player_move_fn, *_rest = _ctx(
+        chess_board,
+        physical=_presence(after),
+        correction_mode=correction_mode,
+        player_type=player_type,
+    )
+
+    process_field_event(ctx, piece_event=1, field=chess.E5, time_in_seconds=0.1)
+
+    assert on_player_move_fn.called is accepted
+    assert chess_board.move_stack == [chess.Move.from_uci("e2e4")]
 
 
 def test_human_turn_still_accepts_legal_occupancy() -> None:

@@ -2965,6 +2965,31 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   emulators hold the app's LED commands and paint the latest one with the
   first piece event after correction ends.
 
+- **Playing Black in a connected app refused every move the user made, and
+  the e-paper stayed facing White**: no Millennium, Pegasus or Chessnut
+  message says which colour the app plays, so the app's seat was always the
+  colour of the engine it replaced in the board's setup. With the setup
+  Human White against an engine on Black and the user on Black in ChessLink,
+  the app's White moves went through the user's seat, and each Black move
+  the user made was refused into correction as a move the app had not lit.
+  The e-paper took its orientation from the setup alone, so it never turned
+  for the user on Black. The app lights only its own moves, so a full move
+  lit for the side that is not the app's seat now moves the app to that
+  side and the user's player to the other; a single lit square, such as the
+  echo of a lifted piece, moves nothing. The e-paper turns to the colour
+  the user plays whenever the app's seat changes, and back to the setup's
+  orientation when the app disconnects, when the setup's players also
+  return to their own colours.
+
+- **Correction mode played a legal layout for a side still waiting for its
+  move**: outside correction, a legal layout made for an engine, Lichess or
+  connected-app turn before that move arrives is refused, but correction
+  mode accepted the same layout with no such check. In a ChessLink game the
+  user's d7d5 for the app's seat entered correction, and setting the pawn
+  down on d5 again recorded d7d5 though the app had never played it.
+  Correction now accepts a matching layout as a move only on a turn whose
+  player forms its own moves from the board.
+
 - **After castling against a connected app, the app's reply never showed on
   the board**: the board records a castle as soon as the king lands, so a
   Chessnut reply lit before the rook moved found the rook out of place and

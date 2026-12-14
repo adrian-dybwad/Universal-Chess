@@ -84,6 +84,14 @@ class ProtocolManager:
         # Tuple of (color, original_player) or None if no swap has occurred.
         self._original_player: tuple | None = None
 
+        # Colour the connected app's seat holds now; None with no app seat.
+        # Starts as the replaced engine's colour and follows the app's lights.
+        self._app_color: chess.Color | None = None
+        # on_app_color_change(color | None): the app's seat changed colour, or
+        # (None) the app left. The e-paper turns to the user from it.
+        self._on_app_color_change: Callable[[chess.Color | None], None] | None = None
+        game_manager.on_app_color_found = self._on_app_color_found
+
         # Protocol detection flags (set by RemoteController callback)
         self.is_millennium = False
         self.is_pegasus = False
@@ -176,6 +184,10 @@ class ProtocolManager:
     def set_on_promotion_needed(self, callback):
         """Set callback for promotion selection. Callback(is_white) -> piece_symbol."""
         self.game_manager.on_promotion_needed = callback
+
+    def set_on_app_color_change(self, callback: Callable[[chess.Color | None], None]) -> None:
+        """Set callback for the app's seat colour: on connect, on a seat move, None on leaving."""
+        self._on_app_color_change = callback
 
     def receive_key(self, key_id):
         """Receive a key event from the app coordinator and forward to GameManager.
@@ -349,7 +361,7 @@ class ProtocolManager:
 
                 # Store original player for restoration on disconnect
                 self._original_player = (color, original_player)
-                self.game_manager.set_remote_app_color(color)
+                self._set_app_color(color)
 
                 color_name = "White" if color == chess.WHITE else "Black"
                 log.info(
@@ -358,6 +370,29 @@ class ProtocolManager:
                 break
         else:
             log.debug("[ProtocolManager] No engine player to swap - already human vs human")
+
+    def _on_app_color_found(self, color: chess.Color) -> None:
+        """Move the app's seat to ``color``, the side its lights show it plays.
+
+        The user's player takes the other colour. No app seat (no engine was
+        replaced) or the seat already there changes nothing.
+        """
+        if self._original_player is None or self._player_manager is None:
+            return
+        if color == self._app_color:
+            return
+        self._player_manager.swap_sides()
+        self._set_app_color(color)
+        log.info("[ProtocolManager] The app plays %s; seats swapped", chess.COLOR_NAMES[color])
+
+    def _set_app_color(self, color: chess.Color | None) -> None:
+        """Record the app's seat colour in the game and report a change."""
+        if color == self._app_color:
+            return
+        self._app_color = color
+        self.game_manager.set_remote_app_color(color)
+        if self._on_app_color_change is not None:
+            self._on_app_color_change(color)
 
     def on_app_disconnected(self):
         """Called when app disconnects - restore original player.
@@ -373,6 +408,11 @@ class ProtocolManager:
         if self._original_player and self._player_manager:
             color, original_player = self._original_player
 
+            # The app's lights moved it off the replaced engine's colour: put
+            # the user's player back on its own before the engine returns.
+            if self._app_color is not None and self._app_color != color:
+                self._player_manager.swap_sides()
+
             # Get current player name for logging
             current_player = self._player_manager.get_player(color)
 
@@ -385,7 +425,10 @@ class ProtocolManager:
             )
 
             self._original_player = None
-        self.game_manager.set_remote_app_color(None)
+        # Reported only when the app held a seat: a Lichess game has no engine
+        # to replace, and turning the panel to the setup would undo the colour
+        # Lichess assigned.
+        self._set_app_color(None)
 
         # Reset protocol detection flags
         self.is_millennium = False

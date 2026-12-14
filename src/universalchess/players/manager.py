@@ -422,6 +422,15 @@ class PlayerManager:
             f"Black={black_player.name}"
         )
 
+    def swap_sides(self) -> None:
+        """Move each player to the other colour, without stop/start, and relabel the names.
+
+        A connected app shows which colour it plays only by the moves it
+        lights, which may be the other side from the slot it replaced.
+        """
+        self.reassign_slots(self._black_player, self._white_player)
+        self._update_players_state()
+
     def get_current_player(self, board: chess.Board) -> Player:
         """Get the player whose turn it is.
 

@@ -220,20 +220,41 @@ def test_app_promotion_reply_becomes_the_pending_arrow(gm, pending_arrows):
     assert _arrows(pending_arrows) == ["b2b1"]
 
 
-def test_reply_lit_for_a_side_the_app_does_not_hold_becomes_the_pending_arrow(gm, pending_arrows):
-    """A single legal move on a side not seated by the app is shown, not played.
+def test_reply_lit_with_no_app_seat_becomes_the_pending_arrow(gm, pending_arrows):
+    """With no recorded app seat (no engine was replaced) the mover is unknown.
 
-    An app may light a hint for the user's own move, and with no recorded app seat
-    (no engine was replaced) the mover is unknown. Either way the move is the
-    user's to make, so it is offered as the arrow. Regression: the hint is played
-    for the user (stack grows).
+    The move is offered as the arrow for the user to drag. Regression: it is
+    played (stack grows), or no arrow is posted.
     """
-    _web_play_with_app(gm, app_color=chess.WHITE)
+    _web_play_with_app(gm, app_color=None)
 
     gm.indicate_app_move({chess.E7, chess.E5})
 
     assert _stack(gm) == ["e2e4"]
     assert _arrows(pending_arrows) == ["e7e5"]
+
+
+def test_reply_lit_for_the_other_side_moves_the_app_there_and_plays(gm, pending_arrows):
+    """The app lights only its own moves, so Black's move lit means the app plays Black.
+
+    The seat comes from the setup's engine colour, which need not be the colour
+    the user gave the app. Regression: the found colour is not reported, or the
+    reply stays an arrow instead of being played for the app's new seat.
+    """
+    found = []
+
+    def move_app_seat(color):
+        found.append(color)
+        gm.set_remote_app_color(color)
+
+    gm.on_app_color_found = move_app_seat
+    _web_play_with_app(gm, app_color=chess.WHITE)
+
+    gm.indicate_app_move({chess.E7, chess.E5})
+
+    assert found == [chess.BLACK]
+    assert _stack(gm) == ["e2e4", "e7e5"]
+    assert _arrows(pending_arrows) == []
 
 
 def test_undecodable_indication_changes_nothing(gm, pending_arrows):

@@ -165,6 +165,10 @@ class GameManager:
         # Colour the connected app plays, when it replaced an engine; None when
         # unknown. Only a move lit for this seat is taken as the app's move.
         self._remote_app_color: chess.Color | None = None
+        # on_app_color_found(color): the app lit a move for ``color``, the side
+        # that is not its recorded seat, so it plays that side. The handler
+        # moves the seat (set_remote_app_color) before the move is handed over.
+        self.on_app_color_found = None
 
         # Set when the first physical touch after web play, during a remote-app
         # session, finds the pieces behind the game. Until correction completes,
@@ -1656,18 +1660,25 @@ class GameManager:
         Only during a remote-app session. The lights are read back into legal
         moves; anything but a single from/to is ignored.
 
+        The app lights only its own moves, and the seat it was given is the
+        engine's colour in the setup, which need not be the colour the user
+        gave the app. A from/to lit for the side that is not the recorded seat
+        is reported to ``on_app_color_found``, which moves the seat there
+        before the move is handed over. Single squares (a lifted piece echoed)
+        name no move and move nothing.
+
         With the physical board in charge, a from/to lit while the app's
         recorded seat is to move becomes that seat's pending move (see
         RemoteAppPlayer): the user must transcribe exactly it. A promotion
-        stays without a piece, which the user picks when it is played. Lights
-        on the user's turn, or with no recorded seat, are not the app's move.
+        stays without a piece, which the user picks when it is played. With no
+        recorded seat, lights are not the app's move.
 
         While the web board leads:
 
         - one move, for the app's recorded seat: played at once, as an engine
           reply is in local web play;
-        - one from/to that is not the app's to play (a hint for the user's own
-          move, or no recorded seat), or a promotion (the lights carry no piece):
+        - one from/to that is not the app's to play (no recorded seat), or a
+          promotion (the lights carry no piece):
           posted as the web's pending arrow without a piece letter, so the user
           drags it and the web board's picker chooses the piece.
         """
@@ -1679,6 +1690,19 @@ class GameManager:
         squares = {(move.from_square, move.to_square) for move in candidates}
         if len(squares) != 1:
             return
+        mover = self.chess_board.turn
+        if (
+            self._remote_app_color is not None
+            and mover != self._remote_app_color
+            and self.on_app_color_found is not None
+        ):
+            log.info(
+                "[GameManager.indicate_app_move] The app lit %s for %s, so it plays %s",
+                candidates[0].uci(),
+                chess.COLOR_NAMES[mover],
+                chess.COLOR_NAMES[mover],
+            )
+            self.on_app_color_found(mover)
         if not self._web_move_mode:
             self._hand_app_move_to_its_seat(candidates)
             return

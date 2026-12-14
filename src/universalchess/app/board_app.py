@@ -2185,7 +2185,11 @@ def _start_game_mode(
             awaiting_opponent=lichess_session.awaiting_opponent,
         )
 
-    from universalchess.epaper.orientation import epaper_orientation, seated_human_color
+    from universalchess.epaper.orientation import (
+        app_session_orientation,
+        epaper_orientation,
+        seated_human_color,
+    )
 
     # Lichess: the stream names the seated colour later, so the waiting splash
     # stays facing player 1. Local: a solo human on the far side turns the
@@ -2472,6 +2476,19 @@ def _start_game_mode(
     # authenticates on this thread; wiring the handler afterwards left BACK
     # swallowed (remote ply-0 owns the key, but on_back_pressed was still None).
     _game.protocol.set_on_promotion_needed(_game.display.show_promotion_menu)
+
+    def _face_the_apps_opponent(app_color: chess.Color | None) -> None:
+        """Turn the e-paper to the user against a connected app; to the setup once it leaves."""
+        turned = (
+            orientation
+            if app_color is None
+            else app_session_orientation(p1.color, app_plays_white=app_color == chess.WHITE)
+        )
+        _game.display.reorient(
+            board_from_black=turned.board_from_black, face_far_end=turned.face_far_end
+        )
+
+    _game.protocol.set_on_app_color_change(_face_the_apps_opponent)
     if is_position_game:
         _game.protocol.set_on_back_pressed(_on_position_game_back)
     elif lichess_session is not None:

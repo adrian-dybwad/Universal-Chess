@@ -584,14 +584,17 @@ def process_field_event(
                     ctx.provide_correction_guidance_fn(current_state, expected_state)
                 return
 
-        # Human (and any non-pending) move: occupancy that uniquely matches a
-        # legal resulting position is a completed move, even if this PLACE is
-        # on a path square that is not a legal destination. Pending moves are
-        # excluded so an engine/Lichess destination is not replaced by a
-        # different legal occupancy. Exit correction here rather than via
+        # Human move: occupancy that uniquely matches a legal resulting
+        # position is a completed move, even if this PLACE is on a path square
+        # that is not a legal destination. Pending moves are excluded so an
+        # engine/Lichess destination is not replaced by a different legal
+        # occupancy, and so is an engine, Lichess or app turn still waiting
+        # for its move: a refused d7d5 for a ChessLink app's seat, set down on
+        # d5 again, was played here though the app never lit it (the same
+        # guard as the wait check below). Exit correction here rather than via
         # GameManager._exit_correction_mode: that helper re-prompts the side
         # to move, and execute_complete_move already switched the turn.
-        if pending_move is None and piece_event == 1:
+        if pending_move is None and piece_event == 1 and _side_to_move_forms_own_moves(ctx):
             source_square = getattr(ctx.move_state, "source_square", INVALID_SQUARE)
             submitted_move = find_legal_move_matching_occupancy(
                 ctx.chess_board,

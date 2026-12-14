@@ -81,3 +81,13 @@ def epaper_orientation(player1_color: str, seated_color: str | None = None) -> E
         board_from_black=seated_black,
         face_far_end=seated_black != p1_black,
     )
+
+
+def app_session_orientation(player1_color: str, *, app_plays_white: bool) -> EpaperOrientation:
+    """Diagram and panel turn against a connected chess app.
+
+    The user is the one seated player and plays the colour the app does not,
+    whatever the setup's slots say: the app takes a seat by the colour it
+    lights moves for, not by the slot it replaced.
+    """
+    return epaper_orientation(player1_color, "black" if app_plays_white else "white")

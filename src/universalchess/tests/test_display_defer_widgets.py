@@ -19,6 +19,11 @@ when the stream connects.
 
 from unittest.mock import MagicMock
 
+import pytest
+
+import universalchess.managers.display as display_module
+from universalchess.state.diagram_orientation import get_diagram_orientation
+
 
 def test_default_construction_paints_game_widgets(display_manager_factory):
     """A normal game start still paints the board in the constructor.
@@ -60,8 +65,6 @@ def test_face_far_end_rotates_the_whole_panel_180(display_manager_factory, monke
     How the regression manifests: face_far_end never asks for content rotation
     180, board_from_black rotates it, or leaving the game leaves it at 180.
     """
-    import universalchess.managers.display as display_module
-
     panel = MagicMock()
     monkeypatch.setattr(display_module.board, "display_manager", panel)
     dm, _ = display_manager_factory(defer_widgets=True)
@@ -86,11 +89,57 @@ def test_constructor_face_far_end_rotates_without_diagram_from_black(
     How the regression manifests: face_far_end=True at construction asks for
     rotation 0, or flip_board=True asks for 180.
     """
-    import universalchess.managers.display as display_module
-
     panel = MagicMock()
     monkeypatch.setattr(display_module.board, "display_manager", panel)
     display_manager_factory(defer_widgets=True, face_far_end=True)
     panel.set_content_rotation.assert_called_with(180)
     display_manager_factory(defer_widgets=True, flip_board=True)
     panel.set_content_rotation.assert_called_with(0)
+
+
+@pytest.fixture
+def diagram_side_restored():
+    """Put the published diagram side back, so a test that turns it leaks nothing."""
+    orientation = get_diagram_orientation()
+    before = orientation.board_from_black
+    yield
+    orientation.set_board_from_black(before)
+
+
+@pytest.mark.usefixtures("diagram_side_restored")
+def test_reorienting_mid_game_turns_the_panel_and_repaints_the_widgets(
+    display_manager_factory, monkeypatch
+):
+    """A connected app found to play White turns the game to the user on Black.
+
+    Why: the board and clock widgets take their side when they are built, so
+    setting the orientation alone left a game already on screen drawn from
+    White, with the panel facing the e-paper end.
+
+    How the regression manifests: the panel is not asked for rotation 180, the
+    widgets are not built again, or the diagram side is not published to the
+    web board.
+    """
+    panel = MagicMock()
+    monkeypatch.setattr(display_module.board, "display_manager", panel)
+    dm, init = display_manager_factory()
+
+    dm.reorient(board_from_black=True, face_far_end=True)
+
+    panel.set_content_rotation.assert_called_with(180)
+    assert init.call_count == 2
+    assert get_diagram_orientation().board_from_black is True
+
+
+def test_reorienting_to_the_side_already_shown_repaints_nothing(display_manager_factory):
+    """Reporting the app's seat when it matches the setup must not flash the panel.
+
+    Why: every app connection reports its seat, and rebuilding the widgets
+    clears the panel with a full refresh. How the regression manifests: the
+    widgets are built a second time.
+    """
+    dm, init = display_manager_factory()
+
+    dm.reorient(board_from_black=False, face_far_end=False)
+
+    init.assert_called_once()
