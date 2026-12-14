@@ -613,10 +613,27 @@ class GameManager:
                 delete_last_move(self.database_session)
                 clear_game_result(self.database_session, self.game_db_id)
 
+        game_was_over = self._game_state.is_game_over
         self._game_state.pop_move()
+        if game_was_over and not self._game_state.is_game_over:
+            self._restart_clock_for_reopened_game()
         if self.takeback_callback is not None:
             self.takeback_callback()
         return True
+
+    def _restart_clock_for_reopened_game(self) -> None:
+        """Run a timed clock again once a takeback has undone the move that ended the game.
+
+        The app stops the clock when the game ends and starts it only on a
+        game's first turn, so without this a reopened timed game was played on
+        with neither side's time running. A connected app keeps the clock
+        during its session, so it is left to the app.
+        """
+        if not self._clock_service.timed_mode or self._clock_service.kept_by_app:
+            return
+        self._clock_service.start()
+        if self.on_clock_started is not None:
+            self.on_clock_started()
 
     def _guide_physical_board_after_takeback(self) -> None:
         """Correct the pieces toward the truncated game, or end a correction they satisfy.

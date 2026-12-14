@@ -4248,6 +4248,15 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   ask the side to move for a move, so an engine whose reply was taken back
   still waits while the human takes back their own move.
 
+- **A timed game reopened by a takeback was played on with the clock
+  stopped**: Taking back the move that ended a game clears its result, hides
+  the game-over panel and shows the clock again, but the clock itself did not
+  run. The app stops it when the game ends and starts it only on a game's
+  first turn, so after taking back a mate or stalemate neither side's time
+  ran for the rest of the game. A takeback that reopens a finished timed game
+  now starts the clock again. During a connected app's session the app keeps
+  the clock, so it is left to the app.
+
 - **Taking a move back by hand played the wrong-move sound**: A physical
   takeback starts by lifting the piece the last move landed with, which
   belongs to the side not to move. That lift was read as a mistake: it
