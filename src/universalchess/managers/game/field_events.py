@@ -540,6 +540,10 @@ def process_field_event(
         # This prevents a deadlock where an unrelated bump triggers correction mode mid-sequence,
         # and then placing the forced move on the correct target never gets accepted because
         # correction mode compares against the pre-move logical state.
+        #
+        # The board then matches the game, so correction ends, silently as in
+        # the occupancy branch below. Left on, it lasted until the next move
+        # was accepted, and the emulators held back any app lights until then.
         if (
             pending_move is not None and piece_event == 1  # PLACE
         ):
@@ -557,6 +561,7 @@ def process_field_event(
                         f"{pending_move.uci()} - executing pending move directly"
                     )
                     ctx.execute_pending_move_fn(pending_move)
+                    ctx.correction_mode.exit()
                     return
 
             # The indicated ply was transcribed but another piece is still

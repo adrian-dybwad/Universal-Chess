@@ -2975,11 +2975,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   The e-paper took its orientation from the setup alone, so it never turned
   for the user on Black. The app lights only its own moves, so a full move
   lit for the side that is not the app's seat now moves the app to that
-  side and the user's player to the other; a single lit square, such as the
-  echo of a lifted piece, moves nothing. The e-paper turns to the colour
-  the user plays whenever the app's seat changes, and back to the setup's
-  orientation when the app disconnects, when the setup's players also
-  return to their own colours.
+  side and the user's player to the other. ChessLink echoes the squares of
+  lifted pieces, so lights that are exactly the pieces off the board move
+  nothing, even when two of them make a move: the queen on d1 and the king
+  on e1, lifted for Kxd1, light e1d1 for White. The e-paper turns to the
+  colour the user plays whenever the app's seat changes, and back to the
+  setup's orientation when the app disconnects, when the setup's players
+  also return to their own colours.
 
 - **Correction mode played a legal layout for a side still waiting for its
   move**: outside correction, a legal layout made for an engine, Lichess or
@@ -2989,6 +2991,21 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   down on d5 again recorded d7d5 though the app had never played it.
   Correction now accepts a matching layout as a move only on a turn whose
   player forms its own moves from the board.
+
+- **Correction stayed on after the opponent's move was completed from it**:
+  when a wrong move for an engine, Lichess or connected-app turn was moved
+  on to the square that player asked for, the board played the move but
+  kept correction on until the next move was accepted, and the Millennium,
+  Pegasus and Chessnut emulators held back the app's lights for that time.
+  Playing the waited-for move from correction now ends correction.
+
+- **An opponent's capture did not play when its pieces were lifted before it
+  arrived**: a capture plays from the board once its captured piece has been
+  lifted, but only lifts made after the move was waiting counted. With both
+  pieces already in hand while an engine was thinking or a Lichess reply was
+  on its way, the arriving move entered correction and setting the piece
+  down on its square did nothing until a piece was lifted and set down
+  again. Pieces of the move already off the board now count as lifted.
 
 - **After castling against a connected app, the app's reply never showed on
   the board**: the board records a castle as soon as the king lands, so a

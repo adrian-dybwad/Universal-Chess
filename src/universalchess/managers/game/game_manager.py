@@ -1464,7 +1464,18 @@ class GameManager:
         """
         if self._web_move_mode or self._resyncing_physical_board:
             return self._chess_board_to_state(self.chess_board)
-        return board.getChessState()
+        return self._physical_occupancy()
+
+    def _physical_occupancy(self) -> Sequence[int] | None:
+        """Read the physical board's occupancy (chess order); None when it cannot be read.
+
+        A board with no controller (and tests without one) has no bus and
+        raises AttributeError; a failed poll returns None.
+        """
+        try:
+            return board.getChessState()
+        except AttributeError:
+            return None
 
     def set_remote_app_color(self, color: chess.Color | None) -> None:
         """Record the colour the connected app plays, or None when unknown."""
@@ -1664,8 +1675,10 @@ class GameManager:
         engine's colour in the setup, which need not be the colour the user
         gave the app. A from/to lit for the side that is not the recorded seat
         is reported to ``on_app_color_found``, which moves the seat there
-        before the move is handed over. Single squares (a lifted piece echoed)
-        name no move and move nothing.
+        before the move is handed over. ChessLink echoes the squares of lifted
+        pieces: lights that are exactly the pieces off the board are no move
+        and move nothing, though two of them can read as one (the queen on d1
+        and the king on e1, lifted for Kxd1, light e1d1 for White).
 
         With the physical board in charge, a from/to lit while the app's
         recorded seat is to move becomes that seat's pending move (see
@@ -1685,6 +1698,13 @@ class GameManager:
         if not self._remote_app_session:
             return
         if self._game_state.is_game_over:
+            return
+        lit_squares = set(lit_squares)
+        if lit_squares and lit_squares == self._lifted_squares():
+            log.info(
+                "[GameManager.indicate_app_move] Lights %s echo the lifted pieces; no move",
+                sorted(chess.square_name(square) for square in lit_squares),
+            )
             return
         candidates = find_indicated_moves(lit_squares, self.chess_board.fen())
         squares = {(move.from_square, move.to_square) for move in candidates}
@@ -1715,6 +1735,18 @@ class GameManager:
         log.info(f"[GameManager.indicate_app_move] Offering {arrow} on the web board")
         set_pending_move(arrow)
         self._game_state.notify_position_change()
+
+    def _lifted_squares(self) -> set[int]:
+        """Squares where the game has a piece and the leading board reads empty.
+
+        Empty while the web board leads, as ``reported_occupancy`` is then the
+        game. An unreadable board yields no squares: an echo cannot be told
+        apart then, so lights are read as a move.
+        """
+        occupancy = self.reported_occupancy()
+        if occupancy is None:
+            return set()
+        return {square for square in self.chess_board.piece_map() if not occupancy[square]}
 
     def _hand_app_move_to_its_seat(self, candidates: list) -> None:
         """Make the lit move the pending move of the app's seat, when that seat is to move.
@@ -1866,6 +1898,7 @@ class GameManager:
 
         # Set up forced move state so correction mode can restore LEDs
         self.move_state.set_computer_move(move.uci(), forced=True)
+        self._count_pending_move_lifts_already_made(move)
 
         # The engine has "pressed its clock": stop its clock and hand off to the
         # human after the configured grace delay, even though the move is still
@@ -1882,12 +1915,7 @@ class GameManager:
         # correction then compares to the pre-move board so it asks them to
         # undo the correctly moved piece. Unreadable occupancy (no controller
         # in tests, a failed poll) must not swallow the pending indication.
-        try:
-            physical = board.getChessState()
-        except AttributeError:
-            # Tests (and a board with no controller) have no bus; occupancy is
-            # unreadable, so the pending from-to indication must still paint.
-            physical = None
+        physical = self._physical_occupancy()
         expected = self._chess_board_to_state(self.chess_board)
         if (
             physical is not None
@@ -1907,6 +1935,21 @@ class GameManager:
             f"[GameManager._on_pending_move] Calling ledFromTo({move.from_square}, {move.to_square})"
         )
         self.led.from_to(move.from_square, move.to_square, repeat=0)
+
+    def _count_pending_move_lifts_already_made(self, move: chess.Move) -> None:
+        """Record the pending move's pieces that are already off the board as lifted.
+
+        Field events record the source and capture-square lifts only once a move
+        is pending. When the user lifted them before it arrived (an engine still
+        thinking, a Lichess reply not yet heard), the capture could not play from
+        the board, so setting the piece down on its square did nothing until a
+        piece was lifted and set down again.
+        """
+        lifted = self._lifted_squares()
+        if move.from_square in lifted:
+            self.move_state.pending_move_source_lifted = move.from_square
+        if self.chess_board.is_capture(move) and move.to_square in lifted:
+            self.move_state.record_capture_square_event(move.to_square)
 
     def _begin_engine_move_clock_handoff(self) -> None:
         """Start the engine-move clock hand-off for a pending local-engine move.

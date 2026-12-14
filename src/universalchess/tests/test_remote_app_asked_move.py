@@ -33,6 +33,10 @@ engine Black and the user playing Black in ChessLink, the app played White: its
 moves went through the user's seat, every Black move the user made was refused
 as not the app's, and the e-paper stayed facing White. The app lights only its
 own moves, so a full move lit for the other side moves the app to that side.
+ChessLink also echoes the squares of lifted pieces: with the queen on d1 and the
+king on e1 both in the user's hand, d1 and e1 read as Kxd1 for White, so lights
+that are exactly the lifted pieces are no move. Playing the asked move from
+correction ends correction.
 
 How a regression manifests
 --------------------------
@@ -41,7 +45,9 @@ pending move is missing or replaced mid-ply; a wrong move leaves correction
 inactive or writes no guidance LEDs; a lit promotion cannot be played;
 correction stays active after the castle's rook is placed, or the app's reply
 is not painted again; the app stays on the setup's engine colour after lighting
-a move for the other side, or the setup's players are not back after it leaves.
+a move for the other side, or the setup's players are not back after it leaves;
+the echo of two lifted pieces moves the app's seat; correction stays on after
+the asked move.
 """
 
 from types import SimpleNamespace
@@ -66,7 +72,7 @@ from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_clock import reset_chess_clock
 from universalchess.state.chess_game import reset_chess_game
 from universalchess.state.players import get_players_state
-from universalchess.tests.physical_pieces import PhysicalPieces, slide
+from universalchess.tests.physical_pieces import PhysicalPieces, lift, place, slide
 from universalchess.utils.led import LedCallbacks
 
 USER_MOVE = chess.Move.from_uci("e2e4")
@@ -85,6 +91,9 @@ LED_INTENSITY = 5
 APP_OPENS_AS_WHITE = chess.Move.from_uci("d2d4")
 USERS_BLACK_REPLY = chess.Move.from_uci("d7d5")
 APPS_SECOND_WHITE_MOVE = chess.Move.from_uci("c2c4")
+# The ChessLink game after the app's 3...Qxd1+: the user takes the queen with the king.
+QUEEN_CHECKS_ON_D1_FEN = "rnb1kbnr/ppp1pppp/8/8/2P5/8/PP2PPPP/RNBqKBNR w KQkq - 0 4"
+KING_TAKES_QUEEN = chess.Move.from_uci("e1d1")
 
 
 def _lit(move):
@@ -166,6 +175,12 @@ def protocol(gm, setup_players):
     return manager
 
 
+def _start_from(gm, pieces, fen):
+    """Set the game and the physical pieces to ``fen``."""
+    gm._game_state.set_position(fen)  # noqa: SLF001 - no public setter for a mid-game position
+    pieces.board = chess.Board(fen)
+
+
 def _connect_millennium_app(gm, protocol):
     protocol.on_protocol_detected(ProtocolManager.CLIENT_MILLENNIUM)
     gm.set_remote_app_session(True)
@@ -184,8 +199,7 @@ def app_seat(gm, protocol):
 @pytest.fixture
 def king_castled(gm, pieces, app_seat):
     """The user has put the king on g1; UC has recorded e1g1, the rook is on h1."""
-    gm._game_state.set_position(CASTLE_READY_FEN)
-    pieces.board = chess.Board(CASTLE_READY_FEN)
+    _start_from(gm, pieces, CASTLE_READY_FEN)
     slide(gm, pieces, KING_CASTLES)
     assert gm.chess_board.move_stack == [KING_CASTLES]
     return app_seat
@@ -277,6 +291,28 @@ def test_after_correction_the_asked_move_is_still_the_one_played(gm, pieces, led
     slide(gm, pieces, APP_ASKED_MOVE)
 
     assert gm.chess_board.move_stack == [USER_MOVE, APP_ASKED_MOVE]
+
+
+def test_moving_on_from_a_refused_move_to_the_asked_square_plays_it_and_ends_correction(
+    gm, pieces, app_to_move
+):
+    """c7c6 refused, then the pawn slid on to c5: c7c5 is played and correction ends.
+
+    The board matches the asked move once the pawn is on c5, so correction plays
+    it, but it stayed on until the user's next move was accepted. The emulators
+    hold the app's lights back during correction, so a reply lit in that window
+    was not shown. Regression: correction is still active, c7c5 is missing from
+    move_stack, or the seat still holds it as pending.
+    """
+    gm.indicate_app_move(_lit(APP_ASKED_MOVE))
+    slide(gm, pieces, ONE_SQUARE_SHORT)
+    assert gm.correction_mode.is_active is True
+
+    slide(gm, pieces, chess.Move(ONE_SQUARE_SHORT.to_square, APP_ASKED_MOVE.to_square))
+
+    assert gm.chess_board.move_stack == [USER_MOVE, APP_ASKED_MOVE]
+    assert app_to_move.pending_move is None
+    assert gm.correction_mode.is_active is False
 
 
 @pytest.mark.usefixtures("app_to_move")
@@ -398,6 +434,32 @@ def test_a_lit_square_that_is_no_move_leaves_the_app_on_its_seat(gm, protocol, a
     assert app_seat.pending_move is None
 
 
+def test_lights_echoing_the_two_lifted_pieces_of_the_users_capture_are_no_move(
+    gm, pieces, protocol, app_seat
+):
+    """The ChessLink game: the user lifts the queen on d1 and the king, and it lights d1 and e1.
+
+    Those squares also make Kxd1, so the echo was read as the app playing it for
+    White: the seats swapped, e1d1 became the app's pending move, and the app
+    was sent the queen on d1 and no king until the king was lifted and set down
+    again. Regression: the app's player is on White, a move is pending, the
+    user's Kxd1 is missing from move_stack, or correction is active.
+    """
+    _start_from(gm, pieces, QUEEN_CHECKS_ON_D1_FEN)
+    lift(gm, pieces, KING_TAKES_QUEEN.to_square)
+    lift(gm, pieces, KING_TAKES_QUEEN.from_square)
+
+    gm.indicate_app_move(_lit(KING_TAKES_QUEEN))
+
+    assert protocol.player_manager.get_player(chess.BLACK) is app_seat
+    assert app_seat.pending_move is None
+
+    place(gm, pieces, KING_TAKES_QUEEN.to_square)
+
+    assert gm.chess_board.move_stack == [KING_TAKES_QUEEN]
+    assert gm.correction_mode.is_active is False
+
+
 def test_the_apps_colour_is_reported_on_connect_seat_move_and_disconnect(gm, protocol):
     """The e-paper turns to the user from these reports, so each change is one.
 
@@ -442,8 +504,7 @@ def test_a_lit_promotion_is_played_with_the_piece_the_user_picks(gm, pieces):
     Regression: the pawn push is refused (no piece), the promotion picker is
     never asked, or a piece other than the picked one is recorded.
     """
-    gm._game_state.set_position(PROMOTION_FEN)
-    pieces.board = chess.Board(PROMOTION_FEN)
+    _start_from(gm, pieces, PROMOTION_FEN)
     asked = []
     gm.on_promotion_needed = lambda is_white: asked.append(is_white) or CHOSEN_PROMOTION
     from_square, to_square = APP_PROMOTION_SQUARES

@@ -10,9 +10,10 @@
 
 ``MoveRequestRecordingPlayer`` is a human whose move requests are logged.
 ``ScriptedEngine`` answers each move request with the next move of a script,
-reported as a pending move the human makes on the board, as an engine's is.
-Both log each request's side to move to a shared list, so a test sees who was
-asked to move and when.
+reported as a pending move the human makes on the board, as an engine's is;
+``HeldReplyEngine`` reports each one only when the test says so. All log each
+request's side to move to a shared list, so a test sees who was asked to move
+and when.
 """
 
 import chess
@@ -37,8 +38,8 @@ class ScriptedEngine(MoveRequestRecordingPlayer):
     """An engine whose replies are ``script``, one per move request.
 
     A request while a reply is pending is ignored, as ``EnginePlayer`` ignores
-    it; a takeback clears the pending reply, as ``EnginePlayer.on_takeback``
-    does. A request after the script runs out is logged and answers nothing.
+    it; playing the reply from the board or a takeback clears it, as
+    ``EnginePlayer`` does. A request after the script runs out is logged and answers nothing.
     """
 
     def __init__(self, script: list[chess.Move], requests: list[chess.Color]):
@@ -56,9 +57,20 @@ class ScriptedEngine(MoveRequestRecordingPlayer):
 
     def _do_request_move(self, board: chess.Board) -> None:
         super()._do_request_move(board)
-        if self._pending is None and self._script:
-            self._pending = self._script.pop(0)
-            self._pending_move_callback(self._pending)
+        if self._has_reply_coming() or not self._script:
+            return
+        self._answer(self._script.pop(0))
+
+    def _has_reply_coming(self) -> bool:
+        return self._pending is not None
+
+    def _answer(self, move: chess.Move) -> None:
+        self._pending = move
+        self._pending_move_callback(move)
+
+    def on_pending_move_played_from_board(self) -> None:
+        self._pending = None
+        super().on_pending_move_played_from_board()
 
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         super().on_move_made(move, board)
@@ -66,3 +78,26 @@ class ScriptedEngine(MoveRequestRecordingPlayer):
 
     def on_takeback(self, _board: chess.Board) -> None:
         self._pending = None
+
+
+class HeldReplyEngine(ScriptedEngine):
+    """A ``ScriptedEngine`` that reports each reply only when ``reply`` is called.
+
+    Stands in for an engine still thinking, or a Lichess opponent not yet
+    heard from, while the user handles pieces on the board.
+    """
+
+    def __init__(self, script: list[chess.Move], requests: list[chess.Color]):
+        super().__init__(script, requests)
+        self._held: chess.Move | None = None
+
+    def _has_reply_coming(self) -> bool:
+        return super()._has_reply_coming() or self._held is not None
+
+    def _answer(self, move: chess.Move) -> None:
+        self._held = move
+
+    def reply(self) -> None:
+        """Report the held reply as the pending move."""
+        move, self._held = self._held, None
+        super()._answer(move)

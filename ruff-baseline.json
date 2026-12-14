@@ -579,7 +579,7 @@
   "src/universalchess/tests/test_red_plane_compositing.py": {"FBT002": 4, "PT009": 16, "SLF001": 8},
   "src/universalchess/tests/test_refresh_policy.py": {"ERA001": 1, "ISC004": 1, "PLR0913": 1, "PLR0917": 1, "PT006": 2},
   "src/universalchess/tests/test_release_signing_workflow.py": {"PT018": 1},
-  "src/universalchess/tests/test_remote_app_asked_move.py": {"E501": 1, "SLF001": 7},
+  "src/universalchess/tests/test_remote_app_asked_move.py": {"E501": 1, "SLF001": 5},
   "src/universalchess/tests/test_remote_app_session.py": {"C408": 1, "PLC0415": 17, "PT018": 2, "SLF001": 30},
   "src/universalchess/tests/test_remote_apply_system_files.py": {"FBT002": 1},
   "src/universalchess/tests/test_remote_clock_sync.py": {"PLC0415": 4, "SLF001": 23},
