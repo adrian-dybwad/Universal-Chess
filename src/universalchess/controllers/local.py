@@ -302,6 +302,13 @@ class LocalController(GameController):
         if self._game_manager.is_game_over:
             return
 
+        if self._game_manager.is_guiding_indicated_move:
+            log.debug(
+                "[LocalController] Pieces still following the indicated move - "
+                "the game asks the side to move once they show it"
+            )
+            return
+
         chess_board = self._game_manager.chess_board
         log.debug("[LocalController] Requesting move from current player")
         self._player_manager.request_move(chess_board)
@@ -380,12 +387,13 @@ class LocalController(GameController):
             # new-game and time-forfeit steps with no handler of its own.
             log.exception("[LocalController] Error in _on_game_event")
 
-    def _on_move_made(self, move) -> None:
+    def _on_move_made(self, move, board_after_move: chess.Board) -> None:
         """Handle move events from GameManager subscription.
 
-        Notifies players of moves made on the board. A failure raises to
-        GameManager's move-callback handler, which logs it with its traceback
-        and still runs the steps after the callback.
+        Notifies players of moves made on the board, with the board as that
+        move left it: a reply may already be in the live game by the time this
+        runs. A failure raises to GameManager's move-callback handler, which
+        logs it with its traceback and still runs the steps after the callback.
         """
         log.debug(f"[LocalController] _on_move_made: {move}")
 
@@ -393,7 +401,7 @@ class LocalController(GameController):
             chess_move = (
                 chess.Move.from_uci(str(move)) if not isinstance(move, chess.Move) else move
             )
-            self._player_manager.on_move_made(chess_move, self._game_manager.chess_board)
+            self._player_manager.on_move_made(chess_move, board_after_move)
 
         # Forward to RemoteController for Bluetooth sync
         if self._event_forward_callback:

@@ -2377,7 +2377,7 @@ def _start_game_mode(
         black_player=black_player,
         status_callback=lambda msg: log.info(f"[Player] {msg}"),
     )
-    # Wires move_callback, error_callback, and pending_move_callback to GameManager
+    # Wires move_callback, error_callback, and indicated_move_callback to GameManager
     _game.protocol.set_player_manager(player_manager)
 
     # A draw offered from the back menu is an offer, not an automatic agreement:
@@ -2613,8 +2613,8 @@ def _start_game_mode(
 
     _game.display.set_on_flag(_on_flag)
 
-    # Set up resume callback to restore pending move LEDs
-    _game.display.set_on_resume(game_manager.restore_pending_move_leds)
+    # Set up resume callback to relight the board guidance
+    _game.display.set_on_resume(game_manager.restore_board_guidance)
 
     # Wire up event callback to handle game events
     from universalchess.managers import EVENT_BLACK_TURN, EVENT_NEW_GAME, EVENT_WHITE_TURN

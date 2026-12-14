@@ -58,8 +58,8 @@ class HandBrainPhase(Enum):
     COMPUTING_SUGGESTION: (NORMAL mode) Engine computing piece type suggestion.
     WAITING_HUMAN_MOVE: (NORMAL mode) Suggestion shown, waiting for human to move.
     WAITING_PIECE_SELECTION: (REVERSE mode) Waiting for human to lift/replace a piece.
-    COMPUTING_MOVE: (REVERSE mode) Engine finding best move with selected piece type.
-    WAITING_EXECUTION: (REVERSE mode) Move computed, waiting for human to execute.
+    COMPUTING_MOVE: (REVERSE mode) Engine finding best move with selected piece type;
+        a different piece may still be selected. The move found is played at once.
     """
 
     IDLE = auto()
@@ -67,7 +67,6 @@ class HandBrainPhase(Enum):
     WAITING_HUMAN_MOVE = auto()
     WAITING_PIECE_SELECTION = auto()
     COMPUTING_MOVE = auto()
-    WAITING_EXECUTION = auto()
 
 
 @dataclass
@@ -120,9 +119,10 @@ class HandBrainPlayer(Player):
 
     REVERSE mode:
     - Human lifts any piece of the type they want to move, then replaces it
-    - Engine then finds the best move using only that piece type
-    - The computed move is displayed via LEDs
-    - Human executes the engine's chosen move on the board
+    - Engine then finds the best move using only that piece type; until it
+      does, another piece may be selected instead
+    - The move found is played at once, as any engine's move is, and the
+      game guides the pieces to it
 
     Thread Safety:
     - start() spawns initialization thread
@@ -178,12 +178,8 @@ class HandBrainPlayer(Player):
         self._selected_piece_type: chess.PieceType | None = None
         self._selection_lifted_square: int | None = None
         self._opponent_lifted_square: int | None = None  # Track opponent piece lifts for correction
-        self._pending_move: chess.Move | None = None
         self._piece_squares_led_callback: PieceSquaresLedCallback | None = None
         self._invalid_selection_flash_callback: InvalidSelectionFlashCallback | None = None
-        # Tracks whether the user has started executing the pending move (lifted the source square).
-        # Used to decide whether piece events in WAITING_EXECUTION are execution vs reselection bumps.
-        self._reverse_execution_started = False
 
         # UCI options loaded from config file
         self._uci_options: dict[str, str] = {}
@@ -217,11 +213,6 @@ class HandBrainPlayer(Player):
     def elo_section(self) -> str:
         """ELO section being used."""
         return self._hb_config.elo_section
-
-    @property
-    def pending_move(self) -> chess.Move | None:
-        """The computed move waiting to be executed (REVERSE mode only)."""
-        return self._pending_move
 
     @property
     def phase(self) -> HandBrainPhase:
@@ -608,7 +599,6 @@ class HandBrainPlayer(Player):
         """Start turn in REVERSE mode: wait for human to select piece type."""
         log.info("[HandBrain] REVERSE mode turn started - waiting for piece selection")
 
-        self._pending_move = None
         self._selected_piece_type = None
         self._selection_lifted_square = None
         self._opponent_lifted_square = None
@@ -810,7 +800,7 @@ class HandBrainPlayer(Player):
         if len(legal_moves) == 1:
             move = legal_moves[0]
             log.info(f"[HandBrain] Only one {piece_name} move: {move.uci()}")
-            self._set_pending_move(move)
+            self._hand_over_move(move)
             return
 
         # Multiple moves - try root_moves first (faster), fall back to per-move analysis
@@ -849,7 +839,7 @@ class HandBrainPlayer(Player):
                         compute_generation == self._compute_generation
                         and self._selected_piece_type == piece_type
                     ):
-                        self._set_pending_move(move)
+                        self._hand_over_move(move)
                     return
 
                 # Engine did NOT respect root_moves - record failure
@@ -872,7 +862,7 @@ class HandBrainPlayer(Player):
                         compute_generation == self._compute_generation
                         and self._selected_piece_type == piece_type
                     ):
-                        self._set_pending_move(best_move)
+                        self._hand_over_move(best_move)
                 else:
                     # Last resort fallback
                     log.warning("[HandBrain] Per-move analysis failed, using first legal move")
@@ -880,7 +870,7 @@ class HandBrainPlayer(Player):
                         compute_generation == self._compute_generation
                         and self._selected_piece_type == piece_type
                     ):
-                        self._set_pending_move(legal_moves[0])
+                        self._hand_over_move(legal_moves[0])
 
             except ENGINE_CALL_ERRORS as e:
                 log.warning("[HandBrain] Engine failed computing move: %s", e)
@@ -1017,68 +1007,33 @@ class HandBrainPlayer(Player):
         piece_squares = set(self._get_squares_with_piece_type(board, piece_type, board.turn))
         return [move for move in board.legal_moves if move.from_square in piece_squares]
 
-    def _set_pending_move(self, move: chess.Move) -> None:
-        """Set the computed move and notify for LED display (REVERSE mode).
+    def _hand_over_move(self, move: chess.Move) -> None:
+        """Hand the computed move to the game, which plays it at once (REVERSE mode).
+
+        The turn's selection is over once the move is played. A move the game
+        refuses leaves the selection open, so another piece can be chosen.
 
         Args:
             move: The computed best move.
 
         """
-        self._pending_move = move
-        self._phase = HandBrainPhase.WAITING_EXECUTION
-
-        # Reset lifted squares for execution tracking
-        self._lifted_squares = []
-
         piece_name = "piece"
         if self._selected_piece_type:
             piece_name = chess.piece_name(self._selected_piece_type).capitalize()
 
-        self._report_status(f"Move {piece_name}: {move.uci()}")
-
-        # Notify for LED display
-        if self._pending_move_callback:
-            self._pending_move_callback(move)
-
-    def _handle_reverse_mode_execution(self, move: chess.Move) -> None:
-        """Validate formed move matches the computed move (REVERSE mode).
-
-        Args:
-            move: The formed move from piece events.
-
-        """
-        log.debug(f"[HandBrain] REVERSE move formed: {move.uci()}")
-        self._reverse_execution_started = False
-
-        if self._pending_move is None:
-            log.warning("[HandBrain] Move formed but no pending move")
-            self._report_error("move_mismatch")
+        self._phase = HandBrainPhase.IDLE
+        self._lifted_squares = []
+        self._selection_lifted_square = None
+        if self._state == PlayerState.THINKING:
+            self._set_state(PlayerState.READY)
+        if self._submit_indicated_move(move):
+            self._report_status(f"Move {piece_name}: {move.uci()}")
+            self._selected_piece_type = None
             return
-
-        # Handle destination-only move (missed lift event)
-        if move.from_square == move.to_square:
-            if move.to_square == self._pending_move.to_square:
-                log.warning("[HandBrain] MISSED LIFT RECOVERY: accepting destination-only move")
-                if self._move_callback:
-                    self._move_callback(self._pending_move)
-                return
-            log.warning("[HandBrain] Destination-only move mismatch")
-            self._report_error("move_mismatch")
-            return
-
-        # Check if move matches (ignoring promotion)
-        if (
-            move.from_square == self._pending_move.from_square
-            and move.to_square == self._pending_move.to_square
-        ):
-            log.info(f"[HandBrain] REVERSE move matches: {self._pending_move.uci()}")
-            if self._move_callback:
-                self._move_callback(self._pending_move)
-        else:
-            log.warning(
-                f"[HandBrain] Move mismatch: got {move.uci()}, expected {self._pending_move.uci()}"
-            )
-            self._report_error("move_mismatch")
+        log.warning(f"[HandBrain] The game did not play {move.uci()} - select again")
+        self._phase = HandBrainPhase.WAITING_PIECE_SELECTION
+        self._set_state(PlayerState.THINKING)
+        self._report_status("Lift piece to select type")
 
     # =========================================================================
     # Piece Event Handling (delegates based on mode and phase)
@@ -1148,28 +1103,6 @@ class HandBrainPlayer(Player):
             # to change the constrained piece type. Stale compute results are ignored via
             # _compute_generation checks in _compute_constrained_move().
             self._handle_reverse_piece_selection(event_type, square, board)
-        elif self._phase == HandBrainPhase.WAITING_EXECUTION:
-            if event_type == "lift":
-                if self._pending_move is not None and square == self._pending_move.from_square:
-                    # Normal execution path: user lifted the source piece.
-                    self._reverse_execution_started = True
-                    super().on_piece_event(event_type, square, board)
-                    return
-
-                # Reselection path: user bumped a different square than the pending move source.
-                piece = board.piece_at(square)
-                if piece is not None and piece.color == board.turn:
-                    self._pending_move = None
-                    self._lifted_squares = []
-                    self._reverse_execution_started = False
-                self._handle_reverse_piece_selection(event_type, square, board)
-                return
-
-            # For place events: only forward to base if a source lift was forwarded.
-            if self._reverse_execution_started:
-                super().on_piece_event(event_type, square, board)
-            else:
-                self._handle_reverse_piece_selection(event_type, square, board)
         else:
             # Unexpected phase - still call base class for error detection
             # and correction mode triggering
@@ -1183,7 +1116,9 @@ class HandBrainPlayer(Player):
 
         Delegates to mode-specific handling. If a move is formed during an
         unexpected phase (e.g., during engine computation), reports an error
-        to trigger correction mode rather than processing the move.
+        to trigger correction mode rather than processing the move. In REVERSE
+        mode the engine's move is played when found, so a move formed on the
+        board is never this seat's.
 
         Args:
             move: The formed move.
@@ -1202,11 +1137,7 @@ class HandBrainPlayer(Player):
                     f"[HandBrain] NORMAL mode: move formed during unexpected phase {self._phase.name}, triggering error"
                 )
                 self._report_error("unexpected_move")
-        # REVERSE mode
-        elif self._phase == HandBrainPhase.WAITING_EXECUTION:
-            self._handle_reverse_mode_execution(move)
         else:
-            # Move formed during unexpected phase (IDLE, COMPUTING_MOVE, etc.)
             log.warning(
                 f"[HandBrain] REVERSE mode: move formed during unexpected phase {self._phase.name}, triggering error"
             )
@@ -1216,52 +1147,25 @@ class HandBrainPlayer(Player):
     # Game Event Handlers
     # =========================================================================
 
-    def on_pending_move_played_from_board(self) -> None:
-        """Forget the computed move the game is playing from the board; see the base hook."""
-        self._pending_move = None
-        super().on_pending_move_played_from_board()
-
     def on_move_made(self, move: chess.Move, _board: chess.Board) -> None:
         """Notification that a move was made.
 
         This is called for EVERY move (both this player's and opponent's).
-        We only reset to IDLE if this was our own move being confirmed
-        (i.e., we were waiting for execution). If we're already waiting
-        for piece selection (our turn just started), we must preserve that phase.
-
-        The key insight: `_do_request_move` may be called BEFORE this callback
-        arrives for the opponent's move due to async processing. So if we're
-        in WAITING_PIECE_SELECTION, that means our turn has already started
-        and we should NOT reset to IDLE.
+        If we're already waiting for piece selection (our turn just started),
+        that phase is preserved: ``_do_request_move`` may be called BEFORE this
+        callback arrives for the opponent's move due to async processing.
         """
         log.info(
             f"[HandBrain] on_move_made: {move.uci()}, prev_phase={self._phase.name}, state={self._state.name}"
         )
 
-        # Only reset phase if we were waiting for our move to be executed
-        # (WAITING_EXECUTION means it was OUR move being confirmed)
-        # If phase is WAITING_PIECE_SELECTION, our turn has already started
-        # via _do_request_move, so preserve it.
-        if self._phase == HandBrainPhase.WAITING_EXECUTION:
-            self._pending_move = None
-            self._suggested_piece_type = None
-            self._suggested_best_move = None
-            self._selected_piece_type = None
-            self._phase = HandBrainPhase.IDLE
-            self._lifted_squares = []
-            log.debug("[HandBrain] Our move confirmed, reset to IDLE")
-        elif self._phase == HandBrainPhase.WAITING_PIECE_SELECTION:
-            # Our turn already started, don't reset
+        if self._phase == HandBrainPhase.WAITING_PIECE_SELECTION:
             log.debug(
                 "[HandBrain] Turn already started (WAITING_PIECE_SELECTION), preserving phase"
             )
         else:
-            # Other phases (IDLE, COMPUTING_*) - opponent's move, just clear pending
-            self._pending_move = None
             self._lifted_squares = []
-            log.debug(
-                f"[HandBrain] Move notification in phase {self._phase.name}, cleared pending state"
-            )
+            log.debug(f"[HandBrain] Move notification in phase {self._phase.name}")
 
         if self._state == PlayerState.THINKING:
             self._set_state(PlayerState.READY)
@@ -1270,7 +1174,7 @@ class HandBrainPlayer(Player):
     def on_new_game(self) -> None:
         """Notification that a new game is starting."""
         log.info("[HandBrain] New game - resetting")
-        self._pending_move = None
+        self._compute_generation += 1
         self._suggested_piece_type = None
         self._suggested_best_move = None
         self._selected_piece_type = None
@@ -1344,18 +1248,11 @@ class HandBrainPlayer(Player):
                 self._report_status(f"Computing {piece_name} move...")
             else:
                 self._report_status("Computing...")
-        elif self._phase == HandBrainPhase.WAITING_EXECUTION:
-            # Re-trigger pending move callback to restore LEDs
-            if self._pending_move and self._pending_move_callback:
-                self._pending_move_callback(self._pending_move)
-            if self._selected_piece_type and self._pending_move:
-                piece_name = chess.piece_name(self._selected_piece_type).capitalize()
-                self._report_status(f"Move {piece_name}: {self._pending_move.uci()}")
 
     def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred."""
         log.debug("[HandBrain] Takeback - resetting phase")
-        self._pending_move = None
+        self._compute_generation += 1
         self._suggested_piece_type = None
         self._suggested_best_move = None
         self._selected_piece_type = None
@@ -1365,13 +1262,14 @@ class HandBrainPlayer(Player):
         self._pending_piece_events = []
 
     def clear_pending_move(self) -> None:
-        """Clear any pending move (for external app takeover)."""
-        if self._pending_move is not None:
-            log.info(f"[HandBrain] Clearing pending move: {self._pending_move.uci()}")
-            self._pending_move = None
-            self._phase = HandBrainPhase.IDLE
-            self._lifted_squares = []
-            self._pending_piece_events = []
+        """Discard a REVERSE move still being computed (an app takes over, or the game ended)."""
+        if self._phase != HandBrainPhase.COMPUTING_MOVE:
+            return
+        log.info("[HandBrain] Discarding the move being computed")
+        self._compute_generation += 1
+        self._phase = HandBrainPhase.IDLE
+        self._lifted_squares = []
+        self._pending_piece_events = []
 
     def get_info(self) -> dict:
         """Get information about this player for display."""

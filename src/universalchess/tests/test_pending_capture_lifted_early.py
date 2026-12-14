@@ -6,24 +6,22 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-"""An opponent's capture plays on placement when its pieces were lifted before it arrived.
+"""An opponent's capture is made on placement when its pieces were lifted before it arrived.
 
 Why this test exists
 --------------------
-A pending capture plays from the board only once its capture square has been
-lifted, and its source lift lets a placement complete it during correction.
-Both were recorded only for lifts made after the move was pending. When the
-user had already lifted the two pieces (an engine still thinking, a Lichess
-reply not yet heard), the arriving move entered correction, as the board no
-longer matched the position before it, and setting the piece down on the
-capture square matched nothing: the move stayed pending until a piece was
-lifted and set down again. In a ChessLink game the king sat on d1, unrecorded,
-while the app was sent the queen on d1 and no king.
+When the user had already lifted the two pieces (an engine still thinking, a
+Lichess reply not yet heard), the arriving capture found the board short of
+both, and setting the piece down on the capture square matched nothing: the
+move waited until a piece was lifted and set down again. In a ChessLink game
+the king sat on d1, unrecorded, while the app was sent the queen on d1 and no
+king. The game now plays the capture when it arrives; the board already shows
+it but for the capturing piece, so its placement completes the move.
 
 How a regression manifests
 --------------------------
-``move_stack`` lacks the capture after the piece is set down, or correction is
-still active.
+``move_stack`` lacks the capture, or correction is still active after the
+piece is set down.
 """
 
 import chess
@@ -38,7 +36,7 @@ from universalchess.tests.physical_pieces import (
     place,
     play,
 )
-from universalchess.tests.scripted_players import HeldReplyEngine
+from universalchess.tests.scripted_players import HeldIndicatingEngine
 
 USERS_FIRST = chess.Move.from_uci("e2e4")
 ENGINES_FIRST = chess.Move.from_uci("d7d5")
@@ -53,12 +51,12 @@ def pieces():
 
 @pytest.fixture
 def engine():
-    return HeldReplyEngine([ENGINES_FIRST, ENGINE_TAKES_ON_E4], [])
+    return HeldIndicatingEngine([ENGINES_FIRST, ENGINE_TAKES_ON_E4], [])
 
 
 @pytest.fixture
 def gm(monkeypatch, pieces, engine):
-    """1.e4 d5 2.Nc3 played; the engine's 2...dxe4 is held, not yet reported."""
+    """1.e4 d5 2.Nc3 played; the engine's 2...dxe4 is held, not yet handed to the game."""
     manager = game_manager_on(monkeypatch, pieces, takebacks=[])
     players = PlayerManager(HumanPlayer(), engine)
     players.start()
@@ -81,6 +79,7 @@ def test_setting_the_piece_down_plays_a_capture_whose_pieces_were_lifted_first(g
     lift(gm, pieces, ENGINE_TAKES_ON_E4.from_square)
 
     engine.reply()
+    assert gm.chess_board.move_stack[-1] == ENGINE_TAKES_ON_E4
     place(gm, pieces, ENGINE_TAKES_ON_E4.to_square)
 
     assert gm.chess_board.move_stack == [

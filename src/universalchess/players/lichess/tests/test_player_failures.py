@@ -467,15 +467,15 @@ def test_a_failing_game_over_callback_is_logged_and_the_player_stops(make_player
 def test_a_defect_showing_the_opponents_move_is_not_reported_as_an_invalid_move(
     make_player, caplog
 ):
-    """The pending-move callback raising is a defect, not a bad move from Lichess.
+    """The indicated-move callback raising is a defect, not a bad move from Lichess.
 
-    Why: parsing the move and lighting it shared one handler, so a bug in the
-    LED callback was logged as "Invalid move from Lichess". How the regression
+    Why: parsing the move and showing it shared one handler, so a bug in the
+    game's handling was logged as "Invalid move from Lichess". How the regression
     manifests: that message appears, or no record carries the defect's exc_info.
     """
     player, _client = _ongoing(make_player, [_game_full("e2e4"), _game_state("e2e4 e7e5")])
-    defect = GameDefectError("led bug")
-    player.set_pending_move_callback(_raise(defect))
+    defect = GameDefectError("game bug")
+    player.set_indicated_move_callback(_raise(defect))
 
     assert player.start()
     assert _wait_until(lambda: records_carrying(caplog, defect))

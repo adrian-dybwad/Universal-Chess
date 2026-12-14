@@ -28,7 +28,6 @@ These tests drive the real lift/place pipeline
   the move is NOT pushed and correction mode is entered.
 - A rook moved first is just a rook move; a following king move is NOT rescued
   into a castle (the deleted "late castling" behaviour must stay deleted).
-- The same holds while an engine move is pending (vs-engine).
 """
 
 import chess
@@ -116,7 +115,6 @@ class _Game:
         self.board_module = _FakeBoard(self.physical)
         self.flashes = []
         self.correction_calls = 0
-        self.pending_move: chess.Move | None = None
 
         self.led = LedCallbacks(
             from_to=lambda *_a, **_k: None,
@@ -134,9 +132,6 @@ class _Game:
         self.player.set_move_callback(self._on_player_move)
 
     # -- player_manager protocol used by field_events --
-    def get_current_pending_move(self, _board: chess.Board) -> chess.Move | None:
-        return self.pending_move
-
     # -- wiring --
     def _enter_correction(self) -> None:
         self.correction_calls += 1
@@ -178,7 +173,6 @@ class _Game:
             on_piece_event_fn=lambda et, sq, b: self.player.on_piece_event(et, sq, b),
             on_player_move_fn=self._on_player_move,
             handle_king_lift_resign_fn=lambda _field: None,
-            execute_pending_move_fn=lambda _m: None,
             check_takeback_fn=lambda: False,
             get_kings_in_center_menu_active_fn=lambda: False,
             set_kings_in_center_menu_active_fn=lambda _v: None,
@@ -300,36 +294,6 @@ def test_full_kingside_sequence_completes_without_wrong_move_beep():
     assert not g.wrong_move_beeped
     # Two piece-place confirmations: king, then rook.
     assert g.board_module.beeps.count((_FakeBoard.SOUND_GENERAL, "piece_event")) == 2
-
-
-def test_rook_follow_completes_even_while_engine_move_pending():
-    """The rook-follow completes even when an engine move is pending.
-
-    Why: after the human castles, the engine (to move) produces a pending move.
-    The human then slides the rook to f1. That completion must be recognised
-    ahead of the pending-move "wrong piece" guard, with no SOUND_WRONG_MOVE.
-
-    How the regression manifests: the rook lift is treated as "wrong piece
-    during forced move" -> SOUND_WRONG_MOVE and correction mode.
-    """
-    g = _Game()
-
-    g.lift(chess.E1)
-    g.place(chess.G1)
-    # Engine (black) now has a pending reply.
-    g.pending_move = chess.Move.from_uci("e8g8")
-
-    g.lift(chess.H1)
-    g.place(chess.F1)
-
-    assert g.move_state.castling_rook_pending is None
-    assert g.correction_calls == 0
-    assert not g.wrong_move_beeped
-
-
-# ---------------------------------------------------------------------------
-# Invalid castling must be rejected (no rights / through check / king-onto-rook)
-# ---------------------------------------------------------------------------
 
 
 def test_castling_without_rights_is_rejected():

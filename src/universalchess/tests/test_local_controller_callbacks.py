@@ -109,8 +109,11 @@ def test_a_defect_handling_a_move_raises_to_the_game_manager(controller, game_ma
     defect = TypeError("defect forwarding the move")
     controller.set_event_forward_callback(_raise(defect))
 
+    board_after_move = chess.Board()
+    board_after_move.push_uci(MOVE_UCI)
+
     with pytest.raises(TypeError) as raised:
-        game_manager.move_callback(MOVE_UCI)
+        game_manager.move_callback(MOVE_UCI, board_after_move)
 
     assert raised.value is defect
     assert records_carrying(caplog, defect) == []

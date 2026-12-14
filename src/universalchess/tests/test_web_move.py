@@ -10,12 +10,13 @@
 
 A move made from the web Board Control page is applied as a fully complete move
 that decouples the physical board: correction mode is suppressed, engine replies
-auto-apply, and the first real piece event re-arms normal physical behavior.
+are not guided on the board, and the first real piece event re-arms normal
+physical behavior.
 
 These tests pin that policy at the GameManager boundary. Heavy execution helpers
-(_execute_complete_move, _execute_pending_move_directly, _process_field_event)
-are replaced with recorders so each test isolates the new branch decision rather
-than the (separately tested) move-execution machinery.
+(_execute_complete_move, _process_field_event) are replaced with recorders so
+each test isolates the new branch decision rather than the (separately tested)
+move-execution machinery.
 """
 
 import pytest
@@ -162,75 +163,35 @@ def test_receive_field_disarms_web_mode(gm, monkeypatch):
     assert processed == [(0, chess.E2, 1.5)]
 
 
-def test_on_pending_move_auto_applies_while_web_mode_armed(gm, monkeypatch):
-    """While web mode is armed, an engine reply must auto-apply, not wait.
+@pytest.mark.parametrize(
+    ("web_mode_armed", "guided_on_the_board"),
+    [
+        pytest.param(True, False, id="web-board-leads"),
+        pytest.param(False, True, id="physical-play"),
+    ],
+)
+def test_an_indicated_move_is_guided_on_the_board_only_when_the_web_board_does_not_lead(
+    gm, monkeypatch, web_mode_armed, guided_on_the_board
+):
+    """An engine's move is played at once; the pieces are guided to it only in physical play.
 
-    In remote play the human never touches the board, so an engine's pending
-    move must be executed for them. If the web-mode branch regressed, the move
-    would be shown as a pending LED guide (execute_pending stays empty) and the
-    game would stall waiting for a physical placement that never comes.
+    In remote play the human never touches the board, so guiding the pieces
+    would leave correction on with no one to make the move. In physical play
+    the human makes it on the board. How a regression manifests: the move is
+    not in move_stack, correction guides the pieces while the web board leads,
+    or does not guide them in physical play.
     """
-    executed = []
-    monkeypatch.setattr(gm, "_execute_pending_move_directly", lambda m: executed.append(m))
-    gm.continue_loaded_game_on_web_board()
-
-    move = chess.Move.from_uci("e7e5")
-    gm._on_pending_move(move)
-
-    assert [m.uci() for m in executed] == ["e7e5"]
-
-
-def test_on_pending_move_waits_when_web_mode_disarmed(gm, monkeypatch):
-    """With web mode off, an engine reply must NOT auto-apply.
-
-    Physical play must keep its normal contract: the engine move is displayed
-    and the human plays it on the board. If the branch fired unconditionally,
-    every engine move would auto-apply even during physical play.
-    """
-    executed = []
-    monkeypatch.setattr(gm, "_execute_pending_move_directly", lambda m: executed.append(m))
-    gm._web_move_mode = False
-
-    gm._on_pending_move(chess.Move.from_uci("e7e5"))
-
-    assert executed == []
-
-
-def test_on_pending_move_enters_correction_when_physical_board_mismatches(gm, monkeypatch):
-    """A Lichess/engine ply must not overwrite an already-wrong physical board.
-
-    Why: from-to LEDs replaced correction guidance, the user transcribed the
-    indicated ply, and correction then compared to the pre-move position so
-    it asked them to undo that ply instead of the piece that was out of place.
-    How a regression manifests: led.from_to is called (the pending indication)
-    and correction_mode stays inactive.
-    """
-    empty = bytearray(64)
     monkeypatch.setattr(
         "universalchess.managers.game.game_manager.board.getChessState",
-        lambda: empty,
+        lambda: None,
     )
-    from_to_calls = []
-    gm.set_led_callbacks(
-        LedCallbacks(
-            from_to=lambda *a, **k: from_to_calls.append((a, k)),
-            array=lambda *_a, **_k: None,
-            single=lambda *_a, **_k: None,
-            off=lambda *_a, **_k: None,
-            from_to_hint=lambda *_a, **_k: None,
-            array_hint=lambda *_a, **_k: None,
-            array_fast=lambda *_a, **_k: None,
-            from_to_fast=lambda *_a, **_k: None,
-            single_fast=lambda *_a, **_k: None,
-        )
-    )
-    gm._web_move_mode = False
+    gm._web_move_mode = web_mode_armed
 
-    gm._on_pending_move(chess.Move.from_uci("e7e5"))
+    assert gm.apply_indicated_move(chess.Move.from_uci("e2e4")) is True
 
-    assert gm.correction_mode.is_active is True
-    assert from_to_calls == []
-    assert gm.move_state.is_forced_move is True
+    assert [m.uci() for m in gm.chess_board.move_stack] == ["e2e4"]
+    assert gm.is_guiding_indicated_move is guided_on_the_board
+    assert gm._web_move_mode is web_mode_armed
 
 
 def test_post_move_validation_skipped_while_web_mode_armed(gm, monkeypatch):

@@ -10,15 +10,13 @@
 
 When a piece is "bumped" (lifted and replaced on the same square) in reverse
 hand-brain mode, it selects the piece type. This test verifies that a second
-bump changes the selection, and if a move has already been computed, the
-engine recalculates for the new piece type.
-
-Test Scenarios:
-1. Re-selection during COMPUTING_MOVE phase (engine still thinking)
-2. Re-selection during WAITING_EXECUTION phase (move already computed)
+bump changes the selection while the engine is still computing. Once the move
+is found it is handed to the game at once, as every non-human seat's move is,
+so there is no later phase in which to reselect.
 """
 
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -37,6 +35,13 @@ from universalchess.players.hand_brain import (
 from universalchess.tests.engine_fixture import engine_binary, wait_until
 from universalchess.tests.hand_brain_fixture import start_on
 
+GATE_TIMEOUT_SECONDS = 5.0
+
+
+def _game_plays_it(_move: chess.Move) -> bool:
+    """An indicated-move callback for a game that plays every move it is handed."""
+    return True
+
 
 class MockEngine:
     """Mock UCI engine that returns configurable moves."""
@@ -46,10 +51,14 @@ class MockEngine:
         self.play_call_count = 0
         self.configure_called = False
         self._configured_options = {}
+        # When set, play() waits for it: an engine still computing.
+        self.gate: threading.Event | None = None
 
     def play(self, board, _limit, root_moves=None):
-        """Return the next configured move or first legal move."""
+        """Return the next configured move or first legal move, once ``gate`` opens."""
         self.play_call_count += 1
+        if self.gate is not None:
+            self.gate.wait(timeout=GATE_TIMEOUT_SECONDS)
 
         result = MagicMock()
         if self.play_results and self.play_call_count <= len(self.play_results):
@@ -113,6 +122,13 @@ class _StartedOnMockEngine(unittest.TestCase):
         self.engine_path = str(engine_binary(Path(directory.name)))
         self.handle = MockEngineHandle()
 
+    def _hold_engine(self) -> threading.Event:
+        """Keep every search running until the returned event is set (set on cleanup)."""
+        gate = threading.Event()
+        self.addCleanup(gate.set)
+        self.handle.engine.gate = gate
+        return gate
+
 
 class TestReverseModeReselection(_StartedOnMockEngine):
     """Test cases for piece type re-selection in reverse hand-brain mode."""
@@ -130,175 +146,87 @@ class TestReverseModeReselection(_StartedOnMockEngine):
         return start_on(self.handle, config)
 
     def test_reselection_during_computing_move_changes_piece_type(self):
-        """Test that bumping a different piece during COMPUTING_MOVE changes selection.
+        """Bumping a bishop while the knight's move is computed plays a bishop move.
 
-        Scenario:
-        1. User bumps a knight (lift e4, place e4) - knight selected
-        2. Engine starts computing knight moves
-        3. User bumps a bishop (lift c4, place c4) before engine finishes
-        4. Engine should now compute bishop moves instead
-
-        Expected: selected_piece_type should change to bishop.
-        Failure: The second bump is ignored, knight move is computed.
+        Reselection is possible only while the engine computes, since the move
+        found is handed to the game at once. The engine is held mid-search so
+        the bishop bump lands in COMPUTING_MOVE. Regression: the selection stays
+        knight, or the knight search's stale result is handed to the game
+        (``indicated`` holds a knight move, or two moves).
         """
-        from universalchess.players.hand_brain import HandBrainPhase
-
         player = self._create_player()
-
-        # Set up callbacks
-        move_callback = MagicMock()
-        pending_move_callback = MagicMock()
-        led_callback = MagicMock()
-
-        player.set_move_callback(move_callback)
-        player.set_pending_move_callback(pending_move_callback)
-        player.set_piece_squares_led_callback(led_callback)
-
-        # Create position with knight on e4 and bishop on c4
+        indicated = []
+        player.set_indicated_move_callback(lambda move: indicated.append(move) or True)
+        player.set_piece_squares_led_callback(MagicMock())
         board = chess.Board()
         board.set_piece_at(chess.E4, chess.Piece(chess.KNIGHT, chess.WHITE))
         board.set_piece_at(chess.C4, chess.Piece(chess.BISHOP, chess.WHITE))
+        gate = self._hold_engine()
 
-        # Start the turn
         player._do_request_move(board)
-
-        assert player._phase == HandBrainPhase.WAITING_PIECE_SELECTION
-
-        # Bump knight on e4 (select knight)
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
-
-        # Engine should start computing - force phase to COMPUTING_MOVE
-        # (In real usage the thread would set this, but we simulate)
-        player._phase = HandBrainPhase.COMPUTING_MOVE
-        player._selected_piece_type = chess.KNIGHT
-
-        # Now bump bishop on c4 BEFORE engine finishes (during COMPUTING_MOVE)
+        assert player._phase == HandBrainPhase.COMPUTING_MOVE
         player.on_piece_event("lift", chess.C4, board)
         player.on_piece_event("place", chess.C4, board)
+        assert player._selected_piece_type == chess.BISHOP
+        gate.set()
+        wait_until(lambda: indicated)
 
-        # The selected piece type should change to bishop
-        assert player._selected_piece_type == chess.BISHOP, (
-            f"Expected BISHOP, got {chess.piece_name(player._selected_piece_type) if player._selected_piece_type else None}"
-        )
+        assert len(indicated) == 1
+        assert board.piece_type_at(indicated[0].from_square) == chess.BISHOP
 
-    def test_reselection_during_waiting_execution_recalculates_move(self):
-        """Test that bumping a different piece during WAITING_EXECUTION recalculates.
+    def test_the_computed_move_is_handed_to_the_game_as_soon_as_it_is_found(self):
+        """REVERSE's move for the bumped knight goes to the game when the engine finds it.
 
-        Scenario:
-        1. User bumps a knight - knight selected
-        2. Engine computes and displays knight move (e.g., Ne4-f6)
-        3. User changes their mind, bumps a rook instead
-        4. Engine should recalculate and display best rook move
-
-        Expected: pending_move should change to a rook move.
-        Failure: The second bump is ignored, knight move remains pending.
+        Every non-human seat's move now enters the game when it is indicated
+        and correction guides the pieces after it, so REVERSE no longer holds
+        its move while the user makes it, and reselection is possible only
+        while the engine computes. Regression: ``indicated`` stays empty (the
+        move is still held as the seat's pending move), holds the move more
+        than once, or the engine is asked for a second move.
         """
-        from universalchess.players.hand_brain import HandBrainPhase
-
         player = self._create_player()
-
-        # Set up callbacks
-        pending_moves_received = []
-
-        def pending_move_callback(move):
-            pending_moves_received.append(move)
-
-        player.set_pending_move_callback(pending_move_callback)
+        indicated = []
+        player.set_indicated_move_callback(indicated.append)
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-
-        # Create position: knight on e4, rook on a1
-        # Knight can go to f6, rook can go to a8
         board = chess.Board("8/8/8/8/4N3/8/8/R3K2R w KQ - 0 1")
-
-        # Configure mock engine to return different moves for each call
-        # First call: return knight move
-        # Second call: return rook move
         knight_move = chess.Move(chess.E4, chess.F6)
-        rook_move = chess.Move(chess.A1, chess.A8)
-        self.handle.engine.play_results = [knight_move, rook_move]
+        self.handle.engine.play_results = [knight_move]
 
-        # Start the turn
         player._do_request_move(board)
-
-        # Bump knight on e4 (select knight)
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
+        wait_until(lambda: indicated)
 
-        # Wait for engine computation to complete
-        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
+        assert indicated == [knight_move]
+        assert self.handle.engine.play_call_count == 1
 
-        # Should be waiting for execution with knight move pending
-        assert player._phase == HandBrainPhase.WAITING_EXECUTION, (
-            f"Expected WAITING_EXECUTION, got {player._phase.name}"
-        )
-        assert player._pending_move is not None, "No pending move after knight selection"
-        first_pending_move = player._pending_move
+    def test_a_move_the_game_refuses_leaves_the_selection_open(self):
+        """The game refusing REVERSE's move lets the user select a piece again.
 
-        # Now bump rook on a1 to change selection
-        player.on_piece_event("lift", chess.A1, board)
-        player.on_piece_event("place", chess.A1, board)
-
-        # Wait for the recalculation to replace the knight move
-        wait_until(
-            lambda: (
-                player._phase == HandBrainPhase.WAITING_EXECUTION
-                and player._pending_move != first_pending_move
-            )
-        )
-
-        # The pending move should now be a rook move
-        assert player._selected_piece_type == chess.ROOK, (
-            f"Expected ROOK, got {chess.piece_name(player._selected_piece_type) if player._selected_piece_type else None}"
-        )
-        assert player._pending_move is not None, "No pending move after rook re-selection"
-
-        # Verify that the move changed (it should be from the rook, not knight)
-        assert player._pending_move.from_square == chess.A1, (
-            f"Expected move from a1, got {chess.square_name(player._pending_move.from_square)}"
-        )
-
-    def test_bump_same_piece_type_during_waiting_execution_no_change(self):
-        """Test that bumping same piece type doesn't restart computation.
-
-        If user bumps a knight while knight is already selected, there's no
-        need to recalculate.
-
-        Expected: No additional engine calls, same move remains pending.
-        Failure: Unnecessary recalculation occurs.
+        The game refuses a move it cannot play now (the game ended meanwhile,
+        or the previous move is still being shown). Regression: the phase stays
+        IDLE and the turn is stuck with no move and no way to select one.
         """
-        from universalchess.players.hand_brain import HandBrainPhase
-
         player = self._create_player()
+        handed = []
+        player.set_indicated_move_callback(lambda move: handed.append(move) and False)
         player.set_piece_squares_led_callback(MagicMock())
-        player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
-
-        # Position with two knights
-        board = chess.Board("8/8/8/8/4N3/8/8/4K2N w - - 0 1")
-
+        player.set_status_callback(MagicMock())
+        board = chess.Board("8/8/8/8/4N3/8/8/R3K2R w KQ - 0 1")
         knight_move = chess.Move(chess.E4, chess.F6)
-        self.handle.engine.play_results = [knight_move, knight_move]
+        self.handle.engine.play_results = [knight_move]
 
-        # Start turn and select knight
         player._do_request_move(board)
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
+        wait_until(lambda: handed)
 
-        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
-
-        # Bump the OTHER knight (h1) - same piece TYPE
-        player.on_piece_event("lift", chess.H1, board)
-        player.on_piece_event("place", chess.H1, board)
-
-        # Let any recalculation settle so its thread does not outlive the test
-        wait_until(lambda: player._phase == HandBrainPhase.WAITING_EXECUTION)
-
-        # Should NOT trigger recalculation since same piece type
-        # (This is optional optimization - may or may not be implemented)
-        # For now, we just verify the selection is still knight
-        assert player._selected_piece_type == chess.KNIGHT
+        assert handed == [knight_move]
+        assert player._phase == HandBrainPhase.WAITING_PIECE_SELECTION
+        assert player._state == PlayerState.THINKING
 
 
 class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
@@ -336,7 +264,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
 
         player.set_piece_squares_led_callback(led_callback)
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         # Position: knight on e4, two bishops on c4 and f4
         board = chess.Board()
@@ -344,14 +272,13 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         board.set_piece_at(chess.C4, chess.Piece(chess.BISHOP, chess.WHITE))
         board.set_piece_at(chess.F4, chess.Piece(chess.BISHOP, chess.WHITE))
 
+        self._hold_engine()
         player._do_request_move(board)
 
         # Select knight first
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
-
-        player._phase = HandBrainPhase.COMPUTING_MOVE
-        player._selected_piece_type = chess.KNIGHT
+        assert player._phase == HandBrainPhase.COMPUTING_MOVE
 
         led_squares_received.clear()
 
@@ -366,18 +293,18 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
     def test_opponent_piece_during_reselection_ignored(self):
         """Test that bumping opponent's piece during re-selection is ignored.
 
-        If user accidentally bumps an opponent's piece while trying to change
-        their selection, it should not affect the current selection.
+        If user accidentally bumps an opponent's piece while the engine computes
+        the selected type's move, it should not affect the current selection.
 
-        Expected: selected_piece_type unchanged, status message shown.
-        Failure: Selection changed or error triggered.
+        Expected: selected_piece_type unchanged.
+        Failure: Selection changed to the opponent's piece type.
         """
         from universalchess.players.hand_brain import HandBrainPhase
 
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         status_messages = []
 
@@ -391,15 +318,13 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         board.set_piece_at(chess.E4, chess.Piece(chess.KNIGHT, chess.WHITE))
         board.set_piece_at(chess.D5, chess.Piece(chess.BISHOP, chess.BLACK))
 
+        self._hold_engine()
         player._do_request_move(board)
 
         # Select knight
         player.on_piece_event("lift", chess.E4, board)
         player.on_piece_event("place", chess.E4, board)
-
-        player._phase = HandBrainPhase.WAITING_EXECUTION
-        player._selected_piece_type = chess.KNIGHT
-        player._pending_move = chess.Move(chess.E4, chess.F6)
+        assert player._phase == HandBrainPhase.COMPUTING_MOVE
 
         # Try to bump opponent's bishop
         player.on_piece_event("lift", chess.D5, board)
@@ -408,9 +333,6 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         # Selection should remain knight
         assert player._selected_piece_type == chess.KNIGHT, (
             "Selection changed after bumping opponent's piece"
-        )
-        assert player._pending_move == chess.Move(chess.E4, chess.F6), (
-            "Pending move changed after bumping opponent's piece"
         )
 
     def test_piece_placed_on_wrong_square_triggers_correction_mode(self):
@@ -427,7 +349,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         errors_received = []
 
@@ -471,7 +393,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         status_messages = []
 
@@ -500,52 +422,6 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
             f"Expected 'Lift piece to select type', got '{status_messages[0]}'"
         )
 
-    def test_correction_mode_exit_restores_waiting_execution_leds(self):
-        """Test that on_correction_mode_exit re-triggers pending move callback.
-
-        When correction mode exits while the player is in WAITING_EXECUTION
-        with a computed move, the pending move callback should be re-triggered
-        to restore LEDs.
-
-        Expected: pending_move_callback called with the pending move.
-        Failure: Callback not called or called with wrong move.
-        """
-        player = self._create_player()
-        player.set_piece_squares_led_callback(MagicMock())
-        player.set_move_callback(MagicMock())
-        player.set_status_callback(MagicMock())
-
-        pending_moves = []
-
-        def pending_move_callback(move):
-            pending_moves.append(move)
-
-        player.set_pending_move_callback(pending_move_callback)
-
-        board = chess.Board()
-        board.set_piece_at(chess.E4, chess.Piece(chess.KNIGHT, chess.WHITE))
-
-        player._do_request_move(board)
-
-        # Simulate computed move and set phase
-        player._phase = HandBrainPhase.WAITING_EXECUTION
-        player._selected_piece_type = chess.KNIGHT
-        player._pending_move = chess.Move(chess.E4, chess.F6)
-
-        # Clear pending moves list
-        pending_moves.clear()
-
-        # Simulate correction mode exit
-        player.on_correction_mode_exit()
-
-        # Pending move callback should be called
-        assert len(pending_moves) == 1, (
-            f"Expected 1 pending move callback, got {len(pending_moves)}"
-        )
-        assert pending_moves[0] == chess.Move(chess.E4, chess.F6), (
-            f"Expected e4f6, got {pending_moves[0].uci()}"
-        )
-
     def test_opponent_piece_lift_triggers_correction_mode(self):
         """Test that lifting an opponent's piece triggers correction mode immediately.
 
@@ -559,7 +435,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         errors_received = []
 
@@ -600,7 +476,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         errors_received = []
 
@@ -650,7 +526,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
         player.set_status_callback(MagicMock())
 
         flash_calls = []
@@ -709,7 +585,7 @@ class TestReverseModeReselectionEdgeCases(_StartedOnMockEngine):
         player = self._create_player()
         player.set_piece_squares_led_callback(MagicMock())
         player.set_move_callback(MagicMock())
-        player.set_pending_move_callback(MagicMock())
+        player.set_indicated_move_callback(_game_plays_it)
 
         board = chess.Board()
         board.set_piece_at(chess.E4, chess.Piece(chess.KNIGHT, chess.WHITE))

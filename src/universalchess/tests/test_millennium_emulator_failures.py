@@ -63,7 +63,10 @@ def board_stub(monkeypatch):
 
 @pytest.fixture
 def manager():
-    """GameManager stand-in after e2e4, whose pieces stand where the game has them."""
+    """GameManager stand-in after e2e4, whose pieces stand where the game has them.
+
+    It plays none of the lit moves, so the emulator paints them.
+    """
     stub = MagicMock()
     stub.get_fen.return_value = AFTER_E4_FEN
     stub.reported_occupancy.return_value = [
@@ -71,6 +74,7 @@ def manager():
     ]
     stub.is_guiding_physical_board = False
     stub.board_guidance_count = 0
+    stub.indicate_app_move.return_value = False
     return stub
 
 
@@ -130,15 +134,20 @@ def test_a_defect_lighting_the_app_leds_is_raised(emulator, board_stub, command)
     """A defect while lighting the app's LEDs reaches the transport.
 
     Why: the packet handler caught every exception and logged one line, so a
-    defect left the board dark with no traceback. How the regression
-    manifests: the command is reported handled instead of raising.
+    defect left the board dark with no traceback. The lights are painted
+    after the acknowledgement, once the game has said whether it plays them
+    as the app's move, so the acknowledgement is already sent. How the
+    regression manifests: the command is reported handled instead of raising.
     """
     text = command(emulator)
     board_stub.error = EmulatorDefectError("defect lighting the LEDs")
 
     with pytest.raises(EmulatorDefectError):
         send(emulator, text)
-    assert emulator.sent == []
+    if text[0] == "L":
+        assert emulator.sent == [_acknowledgement(text[0])]
+    else:
+        assert emulator.sent == []
 
 
 def test_a_manager_that_cannot_give_its_position_raises_and_nothing_is_sent(emulator, manager):

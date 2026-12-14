@@ -27,12 +27,15 @@ app sends a steady indication once, so the emulator repaints its latest command
 whenever the manager's guidance count shows guidance has run since that command
 was painted.
 
+Lights of a move the game itself played are the exception: correction shows
+that move, so the emulator forgets them instead of holding them.
+
 How a regression manifests
 --------------------------
 Board LED calls are recorded while guiding (the app overwrote the guidance); the
 app's lights never return after correction, whether they arrived during it or
 before it began; a command painted at once is painted again on the next piece
-event.
+event; the lights of a move the game played are painted at all.
 """
 
 from unittest.mock import MagicMock
@@ -91,12 +94,17 @@ def board_stub(monkeypatch):
 
 @pytest.fixture
 def manager():
-    """GameManager stand-in after e2e4; not guiding the pieces until a test says so."""
+    """GameManager stand-in after e2e4; not guiding the pieces until a test says so.
+
+    It plays none of the lit moves (``indicate_app_move`` is False) unless a
+    test says so: lights the game does not show itself are the app's to paint.
+    """
     stub = MagicMock()
     stub.get_fen.return_value = AFTER_E4_FEN
     stub.reported_occupancy.return_value = list(OCCUPANCY_AFTER_E4)
     stub.is_guiding_physical_board = False
     stub.board_guidance_count = 0
+    stub.indicate_app_move.return_value = False
     return stub
 
 
@@ -222,6 +230,32 @@ def test_lights_painted_before_guidance_began_are_repainted_when_it_ends(
 
     assert expected
     assert board_stub.calls == expected
+
+
+@pytest.mark.parametrize(("emulator_class", "send_lights"), EMULATORS)
+def test_lights_of_a_move_the_game_played_are_never_painted(
+    emulator_class, send_lights, manager, board_stub
+):
+    """The game played the lit e7e5 and guides it; its lights are painted neither now nor after.
+
+    Earlier lights, painted before, must not come back either. Regression:
+    board_stub.calls holds the app's lights after the command, or after the
+    first piece event once the guidance has ended.
+    """
+    emulator = emulator_class(sendMessage_callback=MagicMock(), manager=manager)
+    send_lights(emulator, ())
+    board_stub.calls.clear()
+    manager.indicate_app_move.return_value = True
+
+    send_lights(emulator, APP_REPLY_SQUARES)
+    _start_guidance(manager)
+    assert board_stub.calls == []
+
+    manager.is_guiding_physical_board = False
+    emulator.handle_manager_event(EVENT_PLACE_PIECE, PIECE_PLACE, chess.E5, None)
+
+    assert board_stub.calls == []
+    manager.indicate_app_move.assert_called_once()
 
 
 @pytest.mark.parametrize("emulator_class,send_lights", EMULATORS)

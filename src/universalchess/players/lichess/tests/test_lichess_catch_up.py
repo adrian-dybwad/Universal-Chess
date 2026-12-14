@@ -12,15 +12,15 @@ Why these tests exist
 ---------------------
 The Board API's first ``gameFull`` for an ongoing game carries every UCI
 already played. ``_sync_server_moves`` treated any change as "the last ply is
-a pending remote move to replicate from the opening". The logical board
+a remote move to replicate from the opening". The logical board
 stayed at start, correction LEDs never ran, and the last ply was either
 ignored (if it was ours) or lit as a single forced move that is illegal from
 the opening.
 
 How a regression manifests
 --------------------------
-A multi-ply first snapshot creates a pending move for only the last UCI and
-never calls the catch-up callback, so the physical board is never asked to
+A multi-ply first snapshot indicates only the last UCI and never calls the
+catch-up callback, so the physical board is never asked to
 set up the live position.
 """
 
@@ -37,36 +37,35 @@ ONGOING = "e2e4 e7e5 g1f3 b8c6"
 def _player():
     player = LichessPlayer()
     player._player_is_white = True
-    pending = []
+    indicated = []
     caught = []
-    player._pending_move_callback = lambda m: pending.append(m)
+    player.set_indicated_move_callback(lambda m: indicated.append(m) or True)
     player.set_history_catch_up_callback(lambda ucis: caught.append(list(ucis)))
-    return player, pending, caught
+    return player, indicated, caught
 
 
-def test_a_multi_ply_first_snapshot_catches_up_instead_of_pending_the_last_move():
+def test_a_multi_ply_first_snapshot_catches_up_instead_of_indicating_the_last_move():
     """Joining mid-game must replay the whole list, not light only the last ply.
 
-    How the regression manifests: pending is Nf3 and catch-up is empty, so the
+    How the regression manifests: Nf3 is indicated and catch-up is empty, so the
     board stays at the opening.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
 
     player._sync_server_moves(ONGOING)
 
     assert caught == [ONGOING.split()]
-    assert pending == []
-    assert player._pending_move is None
+    assert indicated == []
     assert player._last_processed_moves == ONGOING
 
 
-def test_a_single_opponent_ply_still_becomes_pending():
+def test_a_single_opponent_ply_is_still_indicated():
     """Live play still replicates one new opponent move on the physical board.
 
     How the regression manifests: catch-up fires for e7e5, so the user is
     asked to rebuild the position instead of playing the one move.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
     player._last_processed_moves = "e2e4"
     player._remote_moves = "e2e4"
     player._move_snapshot_seen = True
@@ -74,8 +73,7 @@ def test_a_single_opponent_ply_still_becomes_pending():
     player._sync_server_moves("e2e4 e7e5")
 
     assert caught == []
-    assert pending == [chess.Move.from_uci("e7e5")]
-    assert player._pending_move == chess.Move.from_uci("e7e5")
+    assert indicated == [chess.Move.from_uci("e7e5")]
 
 
 def test_a_one_ply_first_snapshot_of_our_move_still_catches_up():
@@ -85,33 +83,31 @@ def test_a_one_ply_first_snapshot_of_our_move_still_catches_up():
     path treated it as an echo, so the logical board stayed at the opening
     and later opponent plies were applied from the wrong position.
 
-    How the regression manifests: catch-up is empty and pending is empty.
+    How the regression manifests: catch-up is empty and nothing is indicated.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
 
     player._sync_server_moves("f2f4")
 
     assert caught == [["f2f4"]]
-    assert pending == []
-    assert player._pending_move is None
+    assert indicated == []
     assert player._last_processed_moves == "f2f4"
 
 
-def test_opening_snapshot_then_one_opponent_ply_is_still_pending():
+def test_opening_snapshot_then_one_opponent_ply_is_still_indicated():
     """A new game starts empty; the first live ply is one forced move.
 
     How the regression manifests: catching up e2e4 asks for a full setup
     instead of lighting the one opponent move from the opening.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
     player._player_is_white = False
 
     player._sync_server_moves("")
     player._sync_server_moves("e2e4")
 
     assert caught == []
-    assert pending == [chess.Move.from_uci("e2e4")]
-    assert player._pending_move == chess.Move.from_uci("e2e4")
+    assert indicated == [chess.Move.from_uci("e2e4")]
 
 
 def test_game_full_with_empty_moves_then_our_ply_is_echo_not_catch_up():
@@ -132,7 +128,7 @@ def test_game_full_with_empty_moves_then_our_ply_is_echo_not_catch_up():
     How the regression manifests: catch-up is ``[["e2e4"]]`` for our own
     first move instead of an ignored echo.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
     player._player_is_white = True
     player._set_state(PlayerState.READY)
     player.color = chess.BLACK
@@ -147,7 +143,7 @@ def test_game_full_with_empty_moves_then_our_ply_is_echo_not_catch_up():
 
     player._client.board.make_move.assert_called_once_with("g1", "e2e4")
     assert caught == []
-    assert pending == []
+    assert indicated == []
     assert player._last_processed_moves == "e2e4"
 
 
@@ -157,11 +153,11 @@ def test_catch_up_does_not_need_local_colour():
     How the regression manifests: colour-unknown defers like a single ply and
     never catches up, so joining as either side leaves the opening.
     """
-    player, pending, caught = _player()
+    player, indicated, caught = _player()
     player._player_is_white = None
 
     player._sync_server_moves(ONGOING)
 
     assert caught == [ONGOING.split()]
-    assert pending == []
+    assert indicated == []
     assert player._last_processed_moves == ONGOING

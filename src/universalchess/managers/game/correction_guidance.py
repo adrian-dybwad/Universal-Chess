@@ -25,6 +25,7 @@ from universalchess.board.logging import log
 from universalchess.utils.led import LedCallbacks
 
 from .move_state import BOARD_WIDTH, CENTER_SQUARES
+from .transcription import PieceStep, Removal, Transcription
 
 
 def compute_state_deltas(
@@ -192,9 +193,52 @@ def provide_correction_guidance(
         )
 
 
+def provide_transcription_guidance(  # noqa: PLR0913 - keyword-only; each collaborator is injected
+    *,
+    led: LedCallbacks,
+    chess_board: chess.Board,
+    transcription: Transcription,
+    current_state: Sequence[int],
+    get_linear_sum_assignment_fn: Callable[[], Callable | None],
+    on_kings_in_center: Callable[[], None] | None,
+    on_kings_in_center_detected: Callable[[], None],
+) -> bool:
+    """Light the next step of the move the pieces follow, or the pieces off it first.
+
+    A piece off the move's squares is a mistake and is guided as any misplaced
+    piece, with the fast lights, before the move. The move itself is shown as
+    a move: its next piece's from/to, or the en-passant pawn still to remove.
+
+    Returns:
+        True when pieces off the move were guided (a mistake), False when the
+        move's next step was shown.
+
+    """
+    missing, extra = transcription.strays(current_state)
+    if missing or extra:
+        provide_correction_guidance(
+            led=led,
+            chess_board=chess_board,
+            current_state=current_state,
+            expected_state=transcription.stray_target(current_state),
+            get_linear_sum_assignment_fn=get_linear_sum_assignment_fn,
+            on_kings_in_center=on_kings_in_center,
+            on_kings_in_center_detected=on_kings_in_center_detected,
+        )
+        return True
+    led.off()
+    step = transcription.next_step(current_state)
+    if isinstance(step, PieceStep):
+        led.from_to(step.origin, step.landing, repeat=0)
+    elif isinstance(step, Removal):
+        led.single(step.square, repeat=0)
+    return False
+
+
 __all__ = [
     "check_kings_in_center_from_state",
     "choose_guidance_pair",
     "compute_state_deltas",
     "provide_correction_guidance",
+    "provide_transcription_guidance",
 ]

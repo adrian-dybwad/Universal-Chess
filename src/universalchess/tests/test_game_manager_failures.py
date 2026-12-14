@@ -145,7 +145,7 @@ def test_a_failing_move_save_is_logged_rolled_back_and_the_move_still_reported(
     session = _FakeSession()
     gm.database_session = session
     reported = []
-    gm.move_callback = reported.append
+    gm.move_callback = lambda uci, _board_after_move: reported.append(uci)
     monkeypatch.setattr(game_manager_module, "persist_move_and_maybe_create_game", _raise(defect))
 
     _play(gm, "e2e4")
@@ -167,7 +167,7 @@ def test_a_failing_rollback_is_logged_beside_the_save_failure(gm, monkeypatch, c
     rollback_error = RollbackError("connection gone")
     gm.database_session = _FakeSession(rollback_error=rollback_error)
     reported = []
-    gm.move_callback = reported.append
+    gm.move_callback = lambda uci, _board_after_move: reported.append(uci)
     monkeypatch.setattr(
         game_manager_module, "persist_move_and_maybe_create_game", _raise(save_error)
     )
@@ -190,7 +190,7 @@ def test_a_failing_move_callback_is_logged_and_the_game_still_ends(gm, caplog):
     """
     defect = GameDefectError("display bug")
 
-    def callback(uci):
+    def callback(uci, _board_after_move):
         if uci == FOOLS_MATE[-1]:
             raise defect
 

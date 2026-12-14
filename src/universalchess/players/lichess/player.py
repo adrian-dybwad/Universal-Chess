@@ -247,11 +247,9 @@ class LichessPlayer(Player):
     Lichess server via HTTP streaming.
 
     Move Flow (when it's this player's turn):
-    1. Stream receives move from server, stores as pending_move
-    2. Notifies via lichess_move_callback for LED display
-    3. on_piece_event() forms move from lift/place
-    4. If move matches pending_move - submits via move_callback
-    5. If move doesn't match - board needs correction, no submission
+    1. Stream receives move from server
+    2. The move is indicated to the game, which plays it at once
+    3. The game guides the pieces to it on the physical board
 
     Joining a game that already has several plies is not that flow: the first
     snapshot catches up the logical board and asks for a physical setup.
@@ -261,8 +259,7 @@ class LichessPlayer(Player):
     - start() authenticates and begins seek/stream
     - Event and poll threads attach a seek-take even if seek() never returns
     - Incoming challenges are offered on a worker so the event loop stays free
-    - Stream thread receives remote moves and stores them
-    - Piece events validate execution and submit
+    - Stream thread receives remote moves and indicates them to the game
     """
 
     def __init__(
@@ -328,16 +325,13 @@ class LichessPlayer(Player):
         self._last_processed_moves: str = ""
         # Distinguishes "no snapshot yet" from "opening snapshot, moves still
         # empty". A first snapshot with our own last ply must catch up; a live
-        # first ply after an empty gameFull must stay on the pending path.
+        # first ply after an empty gameFull must stay a live remote move.
         self._move_snapshot_seen: bool = False
         # (ply count after the move, UCI) of the local move this board posted
         # and whose echo has not arrived. Only that ply is an echo: the same
         # account can move from lichess.org or the app, and colour alone
         # cannot tell those plies from this board's.
         self._sent_move: tuple[int, str] | None = None
-
-        # Pending move from server (for validation)
-        self._pending_move: chess.Move | None = None
 
         # Threading
         self._should_stop = threading.Event()
@@ -364,18 +358,13 @@ class LichessPlayer(Player):
 
     @property
     def player_type(self) -> PlayerType:
-        """Moves arrive from outside; the local human transcribes them."""
+        """Moves arrive from outside; the game plays them and guides the pieces."""
         return PlayerType.REMOTE
 
     @property
     def requires_rebuild_on_new_game(self) -> bool:
         """Still attached to the remote game after a local board-reset."""
         return True
-
-    @property
-    def pending_move(self) -> chess.Move | None:
-        """The move from Lichess server waiting to be executed on the board."""
-        return self._pending_move
 
     @property
     def game_id(self) -> str | None:
@@ -655,9 +644,8 @@ class LichessPlayer(Player):
         return True
 
     def _do_request_move(self, _board: chess.Board) -> None:
-        """Request a move from this player.
+        """Request a move from this player: the opponent's move arrives from the server.
 
-        If a pending move exists (received from server), displays LEDs.
         Resets piece event tracking for the new turn.
 
         Args:
@@ -665,62 +653,19 @@ class LichessPlayer(Player):
 
         """
         self._lifted_squares = []
-
-        if self._pending_move:
-            log.info(f"[LichessPlayer] Displaying pending move: {self._pending_move.uci()}")
-            if self._pending_move_callback:
-                self._pending_move_callback(self._pending_move)
-        else:
-            log.debug("[LichessPlayer] request_move called - waiting for server move")
-
-    def _on_move_formed(self, move: chess.Move) -> None:
-        """Validate formed move matches server's move.
-
-        Only submits if the move matches the pending move from server.
-        If it doesn't match, the board state is wrong and needs correction.
-
-        Handles destination-only moves (from_square == to_square) which indicate
-        a missed lift event. If the destination matches the pending move's to_square,
-        we trust the move was executed correctly.
-
-        Args:
-            move: The formed move from piece events.
-
-        """
-        log.debug(f"[LichessPlayer] Move formed: {move.uci()}")
-
-        if self._pending_move is None:
-            # No move from server yet - user moved pieces prematurely
-            log.warning("[LichessPlayer] Move formed but no pending move from server")
-            self._report_error("move_mismatch")
-            return
-
-        if self._submit_if_transcribes(move, self._pending_move):
-            return
-
-        # Doesn't match - board needs correction
-        log.warning(
-            f"[LichessPlayer] Move {move.uci()} does not match server {self._pending_move.uci()}"
-        )
-        self._report_error("move_mismatch")
-
-    def on_pending_move_played_from_board(self) -> None:
-        """Forget the server move the game is playing from the board; see the base hook."""
-        self._pending_move = None
-        super().on_pending_move_played_from_board()
+        log.debug("[LichessPlayer] request_move called - waiting for server move")
 
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made on the board.
 
-        Clears pending state. For the local player's moves, sends to Lichess.
+        For the local player's moves, sends to Lichess.
 
         Args:
             move: The move that was made.
-            board: Board state after the move.
+            board: Board state after the move, not the live game: the
+                opponent's reply may already be in it.
 
         """
-        # Clear pending state
-        self._pending_move = None
         self._lifted_squares = []
 
         # If this was the remote player's move (this player's move), don't send to server
@@ -744,17 +689,8 @@ class LichessPlayer(Player):
             log.debug(f"[LichessPlayer] Our move executed: {move.uci()}")
 
     def on_takeback(self, _board: chess.Board) -> None:
-        """Notification that a takeback occurred.
-
-        Clear any pending move since the position has changed and the
-        server's move is no longer valid.
-        """
-        if self._pending_move is not None:
-            log.info(f"[LichessPlayer] Takeback - clearing pending move {self._pending_move.uci()}")
-            self._pending_move = None
-            self._lifted_squares = []
-        else:
-            log.debug("[LichessPlayer] Takeback - no pending move to clear")
+        """Forget the pieces lifted for the position the takeback undid."""
+        self._lifted_squares = []
 
     def _send_move_to_server(self, move: chess.Move) -> None:
         """Send a move to the Lichess server, retrying while Lichess cannot take it.
@@ -794,7 +730,6 @@ class LichessPlayer(Player):
         clock opponent waiting in the abandoned Lichess game.
         """
         log.info("[LichessPlayer] New game notification - leaving remote game")
-        self._pending_move = None
         self._lifted_squares = []
         self.leave_remote_game()
 
@@ -1593,8 +1528,8 @@ class LichessPlayer(Player):
         """Apply Lichess remaining times (milliseconds or timedelta).
 
         Remaining and whose clock is running come from the same packet: the
-        move list names the side Lichess started, even while that ply is
-        still pending on the physical board.
+        move list names the side Lichess started, even before that ply has
+        reached the local game.
 
         The callback always gets the ticking side. Retrying a TypeError without
         it, for a two-argument callback, also re-ran a callback whose own body
@@ -1622,7 +1557,6 @@ class LichessPlayer(Player):
         self._remote_moves = moves
         if removed:
             log.info(f"[LichessPlayer] Server took back {removed} half-move(s)")
-            self._pending_move = None
             remaining = len(moves.split()) if moves else 0
             if self._remote_takeback_callback:
                 self._remote_takeback_callback(remaining)
@@ -1636,9 +1570,8 @@ class LichessPlayer(Player):
             # gap). A single own ply on rejoin used to be ignored as an echo,
             # which left the logical board at the opening so later opponent
             # moves were applied from the wrong position. Live one-ply
-            # replication still uses the pending path below.
+            # replication is played as the opponent's move below.
             log.info(f"[LichessPlayer] Catching up {len(added)} half-move(s)")
-            self._pending_move = None
             if self._history_catch_up_callback:
                 self._history_catch_up_callback(added)
             self._last_processed_moves = moves
@@ -1667,7 +1600,7 @@ class LichessPlayer(Player):
         # has been parsed (_player_is_white set) the move cannot be classified as
         # the opponent's move vs an echo of our own. Defer WITHOUT consuming it
         # (leave _last_processed_moves unchanged) so it is re-evaluated once the
-        # colour is known, rather than fabricating a possibly-self-echo pending move.
+        # colour is known, rather than playing a possible echo of our own move.
         if self._player_is_white is None:
             log.warning(
                 f"[LichessPlayer] Deferring remote move {last_move}: local colour not yet known"
@@ -1687,28 +1620,26 @@ class LichessPlayer(Player):
                 log.debug(f"[LichessPlayer] Ignoring echo of local move: {last_move}")
                 return
             log.info(f"[LichessPlayer] Local move made off the board: {last_move}")
-            self._pending_move = None
             if self._history_catch_up_callback:
                 self._history_catch_up_callback([last_move])
             return
 
         log.info(f"[LichessPlayer] Remote move from server: {last_move}")
-        self._hold_remote_move(last_move)
+        self._play_remote_move(last_move)
 
-    def _hold_remote_move(self, uci: str) -> None:
-        """Hold the opponent's move until piece events confirm it, and light it.
+    def _play_remote_move(self, uci: str) -> None:
+        """Hand the opponent's move to the game, which plays it and guides the pieces to it.
 
-        Only parsing is guarded: a defect in the LED callback was once reported
-        as an invalid move from Lichess.
+        Only parsing is guarded: a defect in the game's handling was once
+        reported as an invalid move from Lichess.
         """
         try:
             move = chess.Move.from_uci(uci)
         except ValueError as e:
             log.error(f"[LichessPlayer] Invalid move from Lichess: {uci}: {e}")  # noqa: TRY400 - malformed server data, not a defect
             return
-        self._pending_move = move
-        if self._pending_move_callback:
-            self._pending_move_callback(move)
+        if not self._submit_indicated_move(move):
+            log.warning(f"[LichessPlayer] The game did not play the server's {uci}")
 
     def _check_game_status(self, status, winner=None):
         """Check game status and handle game end conditions.

@@ -13,11 +13,8 @@ Background / why these tests exist
 When it is the remote side's turn, lifting one of their pieces looks like a
 legal move start (that colour has legal moves). Occupancy that matches a legal
 resulting position was then accepted as a local ply, so an opponent pawn
-nudged e7-e5 never entered correction. When the server later sent a different
-(or the same) move, from-to LEDs overwrote any remaining mismatch, the user
-transcribed that ply, and correction compared to the *pre-move* board: it
-asked them to put the correctly moved piece back and never pointed at the
-piece that was actually out of place.
+nudged e7-e5 never entered correction, and the logical board held a ply the
+server never sent.
 """
 
 from types import SimpleNamespace
@@ -40,18 +37,10 @@ def _presence(board: chess.Board) -> bytearray:
 
 
 class _RemotePlayerManager:
-    """Side to move is a remote/engine player waiting for (or holding) a pending ply."""
+    """Side to move is a remote/engine player waiting for its ply."""
 
-    def __init__(
-        self,
-        pending_move: chess.Move | None = None,
-        player_type: PlayerType = PlayerType.REMOTE,
-    ):
-        self._pending_move = pending_move
-        self._player = SimpleNamespace(player_type=player_type, pending_move=pending_move)
-
-    def get_current_pending_move(self, _board: chess.Board):
-        return self._pending_move
+    def __init__(self, player_type: PlayerType = PlayerType.REMOTE):
+        self._player = SimpleNamespace(player_type=player_type)
 
     def get_current_player(self, _board: chess.Board):
         return self._player
@@ -66,18 +55,14 @@ def _after_e4() -> chess.Board:
 def _ctx(
     chess_board: chess.Board,
     *,
-    pending_move: chess.Move | None = None,
     physical: bytearray | None = None,
     move_state: MoveState | None = None,
     correction_mode: CorrectionMode | None = None,
     player_type: PlayerType = PlayerType.REMOTE,
-    execute_pending_move_fn=None,
 ):
     on_player_move_fn = Mock(return_value=False)
     enter_correction_mode_fn = Mock()
     provide_correction_guidance_fn = Mock()
-    if execute_pending_move_fn is None:
-        execute_pending_move_fn = Mock()
     handle_field_event_in_correction_mode_fn = Mock()
     on_piece_event_fn = Mock()
 
@@ -92,7 +77,7 @@ def _ctx(
         chess_board=chess_board,
         move_state=move_state if move_state is not None else MoveState(),
         correction_mode=correction_mode if correction_mode is not None else CorrectionMode(),
-        player_manager=_RemotePlayerManager(pending_move, player_type),
+        player_manager=_RemotePlayerManager(player_type),
         board_module=board_module,
         led=Mock(),
         event_callback=None,
@@ -103,7 +88,6 @@ def _ctx(
         on_piece_event_fn=on_piece_event_fn,
         on_player_move_fn=on_player_move_fn,
         handle_king_lift_resign_fn=Mock(),
-        execute_pending_move_fn=execute_pending_move_fn,
         check_takeback_fn=Mock(return_value=False),
         get_kings_in_center_menu_active_fn=lambda: False,
         set_kings_in_center_menu_active_fn=lambda _v: None,
@@ -118,7 +102,6 @@ def _ctx(
         on_player_move_fn,
         enter_correction_mode_fn,
         provide_correction_guidance_fn,
-        execute_pending_move_fn,
         handle_field_event_in_correction_mode_fn,
         board_module,
     )
@@ -210,54 +193,6 @@ def test_waiting_remote_put_back_does_not_enter_correction() -> None:
 
     enter_correction.assert_not_called()
     on_player_move_fn.assert_not_called()
-
-
-def test_correction_transcribe_of_pending_with_other_mismatch_executes_pending() -> None:
-    """Transcribing the indicated ply while another piece is out of place must apply it.
-
-    Why: correction compares to the pre-move board. Occupancy after e7e5 with
-    the knight still on a6 does not match post-pending, so the PLACE was
-    treated as a remaining mismatch and Hungarian guided e5 back to e7.
-    How a regression manifests: the pending ply is not on the logical board, or
-    guidance still has e5 extra / e7 missing (undoing the transcribed ply)
-    instead of a6 extra / b8 missing.
-    """
-    chess_board = _after_e4()
-    pending = chess.Move.from_uci("e7e5")
-    after = chess_board.copy()
-    after.push(pending)
-    physical = _presence(after)
-    physical[chess.B8] = 0
-    physical[chess.A6] = 1
-
-    def execute(move: chess.Move) -> None:
-        chess_board.push(move)
-
-    correction_mode = CorrectionMode()
-    correction_mode.enter()
-    move_state = MoveState()
-    ctx, _on_move, _enter, guidance, execute_pending, handle_correction, board_module = _ctx(
-        chess_board,
-        pending_move=pending,
-        physical=physical,
-        move_state=move_state,
-        correction_mode=correction_mode,
-        execute_pending_move_fn=execute,
-    )
-
-    process_field_event(ctx, piece_event=0, field=chess.E7, time_in_seconds=0.0)
-    assert move_state.pending_move_source_lifted == chess.E7
-
-    process_field_event(ctx, piece_event=1, field=chess.E5, time_in_seconds=0.1)
-
-    assert chess_board.peek() == pending
-    assert all(call.args[0] != 1 for call in handle_correction.call_args_list)
-    current, expected = guidance.call_args[0]
-    assert expected[chess.E5] == 1
-    assert expected[chess.E7] == 0
-    assert current[chess.A6] == 1
-    assert expected[chess.B8] == 1
-    assert expected[chess.A6] == 0
 
 
 @pytest.mark.parametrize(

@@ -166,38 +166,15 @@ def test_app_reply_plays_immediately_after_a_web_move(gm):
     assert gm.web_events == [(PIECE_LIFT, chess.E7, "e7e5"), (PIECE_PLACE, chess.E5, "e7e5")]
 
 
-def _app_connected_physical_play(gm):
-    """App on Black, White's e2e4 made on the physical board (no web move)."""
-    gm.set_remote_app_session(True)
-    gm.set_remote_app_color(chess.BLACK)
-    assert gm._on_player_move(chess.Move.from_uci("e2e4")) is True
+def test_lights_are_not_read_as_an_app_reply_without_an_app(gm, pending_arrows):
+    """Without an app there is no app reply to read; the engine path handles replies.
 
-
-def _web_move_without_app(gm):
-    """White's e2e4 played on the web board with no app connected."""
+    Regression: a reply is played (stack grows) or an arrow is posted for
+    lights no app sent.
+    """
     assert gm.submit_web_move("e2e4") is True
 
-
-@pytest.mark.parametrize(
-    "reach_black_to_move",
-    [
-        pytest.param(_app_connected_physical_play, id="physical-play-with-app"),
-        pytest.param(_web_move_without_app, id="web-move-without-app"),
-    ],
-)
-def test_app_reply_is_left_to_the_board_outside_web_play_with_an_app(
-    gm, pending_arrows, reach_black_to_move
-):
-    """The decode acts only when an app is connected and the web board leads.
-
-    During physical play with an app the user transcribes the reply as before;
-    without an app there is no app reply to read (the engine path handles it).
-    Regression: a reply is played (stack grows) or an arrow is posted while the
-    user is still expected to move the piece on the board.
-    """
-    reach_black_to_move(gm)
-
-    gm.indicate_app_move({chess.E7, chess.E5})
+    assert gm.indicate_app_move({chess.E7, chess.E5}) is False
 
     assert _stack(gm) == ["e2e4"]
     assert _arrows(pending_arrows) == []
@@ -297,7 +274,7 @@ def test_engine_reply_auto_played_on_the_web_board_is_reported_as_piece_events(g
     gm.submit_web_move("e2e4")
     gm.web_events.clear()
 
-    gm._on_pending_move(chess.Move.from_uci("e7e5"))
+    assert gm.apply_indicated_move(chess.Move.from_uci("e7e5")) is True
 
     assert gm.web_events == [(PIECE_LIFT, chess.E7, "e7e5"), (PIECE_PLACE, chess.E5, "e7e5")]
 

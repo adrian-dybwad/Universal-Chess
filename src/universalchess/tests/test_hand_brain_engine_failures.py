@@ -213,11 +213,14 @@ def test_candidates_the_engine_cannot_analyse_are_skipped(caplog, tmp_path):
     failure = chess.engine.EngineError("engine rejected the position")
     handle = _Handle(play_move=NOT_A_KNIGHT_MOVE, analyse_failure=failure)
     player, _statuses = _player(handle, HandBrainMode.REVERSE, tmp_path)
+    indicated = []
+    player.set_indicated_move_callback(lambda move: indicated.append(move) or True)
 
     _select_knight(player)
 
-    assert wait_until(lambda: player.pending_move is not None)
-    assert chess.Board().piece_type_at(player.pending_move.from_square) == chess.KNIGHT
+    assert wait_until(lambda: indicated)
+    assert len(indicated) == 1
+    assert chess.Board().piece_type_at(indicated[0].from_square) == chess.KNIGHT
     assert handle.analysed == KNIGHT_MOVE_COUNT
     failed_candidates = [r for r in _hand_brain_problems(caplog) if str(failure) in r.getMessage()]
     assert [r.levelname for r in failed_candidates] == ["WARNING"] * KNIGHT_MOVE_COUNT
@@ -233,10 +236,12 @@ def test_a_defect_analysing_a_candidate_is_logged_and_asks_for_another_selection
     defect = TypeError("defect reading the score")
     handle = _Handle(play_move=NOT_A_KNIGHT_MOVE, analyse_failure=defect)
     player, statuses = _player(handle, HandBrainMode.REVERSE, tmp_path)
+    indicated = []
+    player.set_indicated_move_callback(lambda move: indicated.append(move) or True)
 
     _select_knight(player)
 
     assert wait_until(lambda: SELECT_AGAIN_STATUS in statuses)
-    assert player.pending_move is None
+    assert indicated == []
     assert handle.analysed == 1
     assert len(records_carrying(caplog, defect)) == 1

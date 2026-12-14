@@ -19,6 +19,7 @@ from collections.abc import Callable, Sequence
 from universalchess.board.logging import log
 from universalchess.state.chess_game import ChessGameState
 
+from .correction_mode import CorrectionMode
 from .starting_position import interpret_physical_start
 
 
@@ -122,4 +123,65 @@ def handle_field_event_in_correction_mode(
             provide_correction_guidance_fn(current_physical_state, current_expected_state)
 
 
-__all__ = ["handle_field_event_in_correction_mode"]
+def handle_field_event_in_transcription(  # noqa: PLR0913 - keyword-only; each collaborator is injected
+    *,
+    piece_event: int,
+    field: int,
+    correction_mode: CorrectionMode,
+    board_module: object,
+    reset_game_fn: Callable[[], None],
+    complete_fn: Callable[[], None],
+    guide_fn: Callable[[Sequence[int]], None],
+    game_is_over: bool = False,
+) -> None:
+    """Follow the pieces toward the move correction is showing.
+
+    The move is complete once the board shows it and each of its pieces was
+    set down where it lands (see ``Transcription.is_complete``); ``complete_fn``
+    then ends the correction. Until then ``guide_fn`` lights the next step, or
+    the pieces off the move first. A piece set down off the move where none
+    belongs sounds the wrong-move tone once, until the board is back on the
+    move. The pieces set out in the starting position start a new game, as in
+    any correction.
+    """
+    transcription = correction_mode.transcription
+    is_place = piece_event == 1
+    if is_place:
+        time.sleep(0.05)
+
+    occupancy = board_module.getChessState()
+    board_size = len(transcription.after_occupancy)
+    if occupancy is None or len(occupancy) != board_size:
+        return
+
+    start_action = interpret_physical_start(
+        current_state=occupancy,
+        board_size=board_size,
+        expected_logical_state=bytearray(transcription.after_occupancy),
+        game_is_over=game_is_over,
+    )
+    if start_action == "new_game":
+        log.warning(
+            "[GameManager.transcription] Starting position set up while showing %s"
+            " - starting a new game",
+            transcription.move.uci(),
+        )
+        reset_game_fn()
+        return
+
+    if is_place:
+        transcription.record_placement(field, occupancy)
+    if transcription.is_complete(occupancy):
+        complete_fn()
+        return
+
+    missing, extra = transcription.strays(occupancy)
+    if not (missing or extra):
+        correction_mode.error_signalled = False
+    elif is_place and field in extra and not correction_mode.error_signalled:
+        board_module.beep(board_module.SOUND_WRONG_MOVE, event_type="error")
+        correction_mode.error_signalled = True
+    guide_fn(occupancy)
+
+
+__all__ = ["handle_field_event_in_correction_mode", "handle_field_event_in_transcription"]

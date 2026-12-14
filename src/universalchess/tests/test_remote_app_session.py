@@ -533,11 +533,10 @@ def test_disconnect_returns_the_panel_to_clock_driven_refresh_for_a_resumed_cloc
     assert panel.defer_to_clock == [False, True]
 
 
-# Recorded on the board: Stockfish had computed d7d5 for Black when HIARCS
-# connected over Millennium; the app then played g8f6 and, later, d7d5 itself.
+# Recorded on the board: HIARCS connected over Millennium after 1.d4 against
+# Stockfish, then played g8f6 and, later, d7d5 itself.
 MOVE_BEFORE_SESSION = "d2d4"
-ENGINE_REPLY_BEFORE_SESSION = "d7d5"
-SESSION_MOVES_AFTER_ENGINE_REPLY = ("g8f6", "c2c3", "d7d5", "a2a4")
+HIARCS_SESSION_MOVES = ("g8f6", "c2c3", "d7d5", "a2a4")
 
 
 def _occupancy(chess_board, lifted_square=None):
@@ -576,13 +575,11 @@ def physical_board(gm, monkeypatch):
 
 
 @pytest.fixture
-def engine_with_reply_pending_at_connect(gm, physical_board):  # noqa: ARG001 - occupancy first
-    """Human White v. Stockfish Black, Stockfish's d7d5 pending when the app connects.
+def game_after_an_app_session(gm, physical_board):  # noqa: ARG001 - occupancy first
+    """Human White v. Stockfish Black; an app connects after 1.d4, plays, and leaves.
 
-    Engine start is stubbed so no Stockfish process is launched; the computed
-    reply is set directly, as the engine's think thread would. Yields
-    ``(protocol, engine)`` after the app has connected, played the session
-    moves, and disconnected.
+    Engine start is stubbed so no Stockfish process is launched. Returns the
+    protocol manager after the app has disconnected.
     """
     from universalchess.managers.protocol import ProtocolManager
     from universalchess.players.engine import EnginePlayer
@@ -594,48 +591,27 @@ def engine_with_reply_pending_at_connect(gm, physical_board):  # noqa: ARG001 - 
     protocol = ProtocolManager(game_manager=gm)
     protocol.set_player_manager(PlayerManager(HumanPlayer(), engine))
     _play(gm, [MOVE_BEFORE_SESSION])
-    engine._pending_move = chess.Move.from_uci(ENGINE_REPLY_BEFORE_SESSION)
 
     protocol.on_protocol_detected(ProtocolManager.CLIENT_MILLENNIUM)
     gm.set_remote_app_session(True)
-    _play(gm, SESSION_MOVES_AFTER_ENGINE_REPLY)
+    _play(gm, HIARCS_SESSION_MOVES)
     protocol.on_app_disconnected()
     gm.set_remote_app_session(False)
-    return protocol, engine
+    return protocol
 
 
-def test_restored_engine_holds_no_reply_computed_before_the_session(
-    engine_with_reply_pending_at_connect,
-):
-    """The engine put back on disconnect must not keep a reply for an old position.
-
-    The engine sat out the session holding the d7d5 it had computed before the
-    app connected, and it is not told about the moves the app played. Restored
-    with that move still pending, it ignored the take-over request ("Already
-    have pending move") so the board never played, and the board's move logic
-    treated d7d5 as the move Black still had to make.
-
-    Regression: the restored engine's pending_move is d7d5 instead of None.
-    """
-    protocol, engine = engine_with_reply_pending_at_connect
-
-    restored = protocol.player_manager.get_player(chess.BLACK)
-    assert restored is engine
-    assert restored.pending_move is None
-
-
-@pytest.mark.usefixtures("engine_with_reply_pending_at_connect")
+@pytest.mark.usefixtures("game_after_an_app_session")
 def test_lifting_and_replacing_a_piece_after_disconnect_leaves_correction(gm, physical_board):
     """Putting a lifted piece back after an app session must end correction.
 
-    With d7d5 still pending, lifting a4 entered correction as a "wrong piece
-    lifted" for d7d5, and replacing it ran the pending-move transcription,
-    which pushed d7d5 onto a board where it is illegal. The error aborted the
+    The restored engine once held a reply computed before the session: lifting
+    a4 entered correction as a "wrong piece lifted" for it, and replacing it
+    pushed that reply onto a board where it is illegal. The error aborted the
     place handler before correction could exit, so every later touch re-entered
     guidance and the game never left correction.
 
     Regression: correction_mode.is_active is True after the place, or the
-    place raises "push() expects move to be pseudo-legal ... d7d5".
+    place raises.
     """
     from universalchess.board.piece_events import PIECE_LIFT, PIECE_PLACE
 

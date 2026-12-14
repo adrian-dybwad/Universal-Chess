@@ -6,23 +6,23 @@
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
 
-"""Thread-safety tests for EnginePlayer pending-move / thinking state.
+"""Thread-safety tests for EnginePlayer thinking state and the move it indicates.
 
 Background / why these tests exist
 ----------------------------------
 The engine computes its move on a background thread (handle.play blocks for the
-move's time limit). Meanwhile the game thread can clear the pending move
-(on_move_made / on_takeback / on_new_game / clear_pending_move) and can issue new
-move requests. _pending_move and _thinking are shared between these threads.
+move's time limit). Meanwhile the game thread can invalidate the search
+(on_takeback / on_new_game / clear_pending_move) and can issue new move
+requests. _thinking and the search generation are shared between these threads.
 
 Previously the lock guarded only _engine_handle, so:
 - an in-flight computation that finished AFTER a takeback / external clear would
-  resurrect a now-invalid pending move (and fire the LED callback for it);
-- the "already thinking / already have pending" guard in _do_request_move was a
-  non-atomic check-then-act.
+  hand a now-invalid move to the game;
+- the "already thinking" guard in _do_request_move was a non-atomic
+  check-then-act.
 
 These tests pin the cancellation contract: a computation invalidated mid-flight
-must discard its result, while the normal path still produces the pending move,
+must discard its result, while the normal path still indicates its move once,
 and a duplicate request while thinking must not start a second computation. The
 blocking fake handle makes the interleaving deterministic (no sleeps/races).
 """
@@ -37,7 +37,6 @@ from universalchess.players.engine import EnginePlayer, PlayerState
 from universalchess.tests.engine_fixture import (
     FakeEngineRegistry,
     start_engine_player,
-    wait_until,
 )
 
 E2E4 = chess.Move.from_uci("e2e4")
@@ -78,42 +77,40 @@ def started(tmp_path):
     return start
 
 
-def test_normal_result_sets_pending_and_fires_callback(started):
-    """The success path stores the move and notifies once.
+def test_normal_result_is_indicated_once(started):
+    """The success path hands the move to the game once.
 
     Why: baseline so the cancellation tests below cannot pass by simply never
     delivering moves.
 
-    How the regression manifests: _pending_move stays None or the callback does
-    not fire exactly once.
+    How the regression manifests: the indicated-move callback does not fire
+    exactly once.
     """
     handle = _BlockingHandle(E2E4)
     handle.release.set()  # do not block
     player = started(handle)
     notified = []
-    player._pending_move_callback = lambda m: notified.append(m)
+    player.set_indicated_move_callback(lambda m: notified.append(m) or True)
 
     player._do_request_move(chess.Board())
     player._think_thread.join(timeout=3)
 
-    assert player._pending_move == E2E4
     assert notified == [E2E4]
 
 
 def test_stale_result_discarded_after_takeback(started):
-    """A computation finishing after a takeback must not resurrect a pending move.
+    """A computation finishing after a takeback must not hand its move to the game.
 
     Why: the takeback invalidated the position; the engine's move for the old
     position is no longer valid and must be dropped.
 
-    How the regression manifests: _pending_move becomes E2E4 again and the LED
-    callback fires for it, so the player is prompted to play a move for a position
-    that no longer exists.
+    How the regression manifests: the indicated-move callback fires with E2E4,
+    a move for a position that no longer exists.
     """
     handle = _BlockingHandle(E2E4)
     player = started(handle)
     notified = []
-    player._pending_move_callback = lambda m: notified.append(m)
+    player.set_indicated_move_callback(lambda m: notified.append(m) or True)
     board = chess.Board()
 
     player._do_request_move(board)
@@ -122,7 +119,6 @@ def test_stale_result_discarded_after_takeback(started):
     handle.release.set()
     player._think_thread.join(timeout=3)
 
-    assert player._pending_move is None
     assert notified == []
 
 
@@ -130,15 +126,15 @@ def test_stale_result_discarded_after_clear_pending_move(started):
     """A computation finishing after an external clear must be discarded too.
 
     Why: clear_pending_move runs when an external app takes over control; an
-    in-flight engine result must not reinstate a pending move behind its back.
+    in-flight engine result must not be played behind its back.
 
-    How the regression manifests: _pending_move becomes E2E4 and the callback
-    fires after the takeover cleared it.
+    How the regression manifests: the indicated-move callback fires with E2E4
+    after the takeover cleared it.
     """
     handle = _BlockingHandle(E2E4)
     player = started(handle)
     notified = []
-    player._pending_move_callback = lambda m: notified.append(m)
+    player.set_indicated_move_callback(lambda m: notified.append(m) or True)
     board = chess.Board()
 
     player._do_request_move(board)
@@ -147,7 +143,6 @@ def test_stale_result_discarded_after_clear_pending_move(started):
     handle.release.set()
     player._think_thread.join(timeout=3)
 
-    assert player._pending_move is None
     assert notified == []
 
 
@@ -162,6 +157,8 @@ def test_second_request_while_thinking_is_ignored(started):
     """
     handle = _BlockingHandle(E2E4)
     player = started(handle)
+    notified = []
+    player.set_indicated_move_callback(lambda m: notified.append(m) or True)
     board = chess.Board()
 
     player._do_request_move(board)
@@ -171,7 +168,7 @@ def test_second_request_while_thinking_is_ignored(started):
     player._think_thread.join(timeout=3)
 
     assert handle.play_calls == 1
-    assert player._pending_move == E2E4
+    assert notified == [E2E4]
 
 
 def test_on_move_made_does_not_cancel_in_flight_think(started):
@@ -180,18 +177,17 @@ def test_on_move_made_does_not_cancel_in_flight_think(started):
     Why: when the opponent's move switches the turn to the engine, the controller
     starts the engine thinking (request_move) and also notifies on_move_made for
     that same move; these race. on_move_made is a normal completion, not a
-    position invalidation, so it must only clear the consumed pending move - it
-    must NOT abort the in-flight computation for the engine's own turn.
+    position invalidation, so it must NOT abort the in-flight computation for
+    the engine's own turn.
 
     How the regression manifests: if on_move_made invalidates (bumps the think
     generation), the engine computes its move but discards it as "superseded",
-    so the engine never plays its turn - _pending_move stays None and the LED
-    callback never fires.
+    so the engine never plays its turn - the indicated-move callback never fires.
     """
     handle = _BlockingHandle(E2E4)
     player = started(handle)
     notified = []
-    player._pending_move_callback = lambda m: notified.append(m)
+    player.set_indicated_move_callback(lambda m: notified.append(m) or True)
     board = chess.Board()
 
     player._do_request_move(board)  # engine starts thinking for its turn
@@ -201,54 +197,7 @@ def test_on_move_made_does_not_cancel_in_flight_think(started):
     handle.release.set()
     player._think_thread.join(timeout=3)
 
-    assert player._pending_move == E2E4
     assert notified == [E2E4]
-
-
-def _board_after(*ucis: str) -> chess.Board:
-    board = chess.Board()
-    for uci in ucis:
-        board.push_uci(uci)
-    return board
-
-
-# The White engine answers 1.d4 d5 with e2e4. The opponent's d7d5 is announced
-# with White to move; the engine's own e2e4 is announced with Black to move.
-_ENGINE_TURN_PLIES = ("d2d4", "d7d5")
-
-
-@pytest.mark.parametrize(
-    ("announced", "board_after_announced", "expected_pending"),
-    [
-        pytest.param("d7d5", _board_after(*_ENGINE_TURN_PLIES), E2E4, id="opponent-move"),
-        pytest.param("e2e4", _board_after(*_ENGINE_TURN_PLIES, "e2e4"), None, id="own-move"),
-    ],
-)
-def test_on_move_made_after_think_finished(
-    started, announced, board_after_announced, expected_pending
-):
-    """A finished reply survives the opponent's move notice and is consumed by its own.
-
-    Why: the engine can answer before the notice of the opponent's move that
-    started its turn arrives -- an only legal move, as with Drawfish's h2g1 on the
-    board, returns in milliseconds. The "still thinking" guard in on_move_made
-    covered only an unfinished search, so that notice cleared the reply. Its LEDs
-    stayed lit but receive_field saw no pending move and put the transcribed
-    reply into correction mode on every attempt. The own-move case keeps the fix
-    from holding a played reply as still pending.
-
-    How the regression manifests: opponent-move finds the pending move None (the
-    notice cleared it); own-move finds e2e4 still pending after it was played.
-    """
-    handle = _BlockingHandle(E2E4)
-    handle.release.set()
-    player = started(handle)
-
-    player.request_move(_board_after(*_ENGINE_TURN_PLIES))
-    assert wait_until(lambda: player.pending_move is not None and not player.is_thinking)
-    player.on_move_made(chess.Move.from_uci(announced), board_after_announced)
-
-    assert player.pending_move == expected_pending
 
 
 def test_ponder_config_forwards_ponder_and_game_token_and_omits_options(started):

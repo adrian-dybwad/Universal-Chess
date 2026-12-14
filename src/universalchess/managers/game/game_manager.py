@@ -17,7 +17,7 @@
 
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import chess
 
@@ -41,8 +41,11 @@ from universalchess.state import get_chess_game
 from universalchess.state.chess_game import ChessGameState
 from universalchess.utils.led import NOOP_LED_CALLBACKS, LedCallbacks
 
-from .correction_flow import handle_field_event_in_correction_mode
-from .correction_guidance import provide_correction_guidance
+from .correction_flow import (
+    handle_field_event_in_correction_mode,
+    handle_field_event_in_transcription,
+)
+from .correction_guidance import provide_correction_guidance, provide_transcription_guidance
 from .correction_mode import CorrectionMode
 from .database import (
     clear_game_result,
@@ -70,6 +73,7 @@ from .move_state import (
 )
 from .player_moves import (
     PlayerMoveContext,
+    ask_promotion_piece,
     check_and_handle_promotion,
     complete_destination_only_move,
     execute_complete_move,
@@ -78,6 +82,7 @@ from .player_moves import (
 from .post_move import handle_game_end, validate_physical_board_after_move
 from .starting_position import interpret_physical_start, is_starting_position_state
 from .task_worker import GameTaskWorker
+from .transcription import PieceStep, Transcription
 
 # Board constants
 BOARD_SIZE = 64
@@ -104,6 +109,8 @@ class GameManager:
     _remote_app_session = False
     _resyncing_physical_board = False
     _board_guidance_count = 0
+    _playing_move = False
+    _indicated_move_waiting = None
 
     def __init__(
         self,
@@ -112,6 +119,7 @@ class GameManager:
         practice: bool = False,
         task_worker: GameTaskWorker | None = None,
         clock_service: ChessClockService | None = None,
+        prompt_worker: GameTaskWorker | None = None,
     ):
         """Initialize GameManager.
 
@@ -123,6 +131,10 @@ class GameManager:
             task_worker: Runs post-move work in order. Defaults to a
                 GameTaskWorker thread; it is started here either way.
             clock_service: The game clock. Defaults to the process-wide service.
+            prompt_worker: Asks the user for the piece of a promotion an app
+                lit. The lights arrive on the Bluetooth thread and the answer
+                takes as long as the user does, so the question runs here.
+                Defaults to its own GameTaskWorker thread; started here either way.
 
         """
         # Game state - holds the authoritative chess.Board
@@ -141,6 +153,16 @@ class GameManager:
 
         self.move_state = MoveState()
         self.correction_mode = CorrectionMode()
+
+        # Serializes piece events with moves indicated from other threads (an
+        # engine's search, a Lichess stream, an app's lights).
+        self._game_lock = threading.RLock()
+        # True while a move is being played. A move indicated meanwhile (an
+        # engine answering inside that move's turn switch) waits in
+        # _indicated_move_waiting and is played once the first move is done, so
+        # every listener hears the two moves in the order they were played.
+        self._playing_move = False
+        self._indicated_move_waiting: chess.Move | None = None
 
         # Chessnut setup mode: when True, physical lift/place events are tracked as
         # a board setup by the Chessnut emulator (not interpreted as chess moves).
@@ -169,6 +191,10 @@ class GameManager:
         # that is not its recorded seat, so it plays that side. The handler
         # moves the seat (set_remote_app_color) before the move is handed over.
         self.on_app_color_found = None
+        # (fen, from_square, to_square) of the app's lit promotion while the
+        # user is asked for its piece; None otherwise. Cleared when the session
+        # starts or ends, so an answer given after that plays nothing.
+        self._app_promotion_asked: tuple[str, int, int] | None = None
 
         # Set when the first physical touch after web play, during a remote-app
         # session, finds the pieces behind the game. Until correction completes,
@@ -279,6 +305,12 @@ class GameManager:
         )
         self._task_worker.start()
         log.debug("[GameManager] Task worker started")
+        self._prompt_worker = (
+            prompt_worker
+            if prompt_worker is not None
+            else GameTaskWorker(stop_event=self._stop_event, name="GameManager-PromptWorker")
+        )
+        self._prompt_worker.start()
 
         # An evaluation arrives after the move row is already written, so the
         # row is backfilled from this callback rather than read at insert time.
@@ -329,6 +361,10 @@ class GameManager:
 
         Ends an engine's wait after a takeback: whatever asks the side to move
         here, the engine is no longer waiting once it is asked.
+
+        The side to move is not asked while the pieces are still being moved to
+        show the move just played (``is_guiding_indicated_move``): its own
+        move could not be made on the board yet. It is asked once they show it.
         """
         self._set_engine_wait(waiting=False)
         if self.event_callback is not None:
@@ -346,8 +382,22 @@ class GameManager:
         # playable, so is_game_over -- not chess_board.is_game_over() -- is the
         # authoritative check. Without it, an engine opponent would be asked to
         # compute a reply for a finished game.
+        if not self.is_guiding_indicated_move:
+            self._request_move_from_side_to_move()
+
+    def _request_move_from_side_to_move(self) -> None:
         if self._player_manager and not self._game_state.is_game_over:
             self._player_manager.request_move(self.chess_board)
+
+    @property
+    def is_guiding_indicated_move(self) -> bool:
+        """Whether the pieces are being moved to show a move the game already played.
+
+        An engine's, a remote opponent's or an app's move is played when it is
+        indicated; correction then guides the pieces to it. Until they show it
+        the side to move is not asked for its move.
+        """
+        return self.correction_mode.transcription is not None
 
     @property
     def engine_waits_after_takeback(self) -> bool:
@@ -533,9 +583,16 @@ class GameManager:
         """Check if a takeback is in progress by comparing board states.
 
         After each piece placement, checks if the current board state matches
-        the previous state (before the last move). If it matches, executes the takeback.
-        This handles all takeback scenarios regardless of piece placement order,
-        whenever ``_physical_takeback_allowed`` permits one.
+        the position before the last move the pieces were meant to show. If it
+        matches, executes the takeback. This handles all takeback scenarios
+        regardless of piece placement order, whenever
+        ``_physical_takeback_allowed`` permits one.
+
+        A move indicated by an engine, a remote opponent or an app is in the
+        game before the pieces show it (``_shown_board``). Until then the
+        pieces stand where they stood before it, which is not a takeback of it;
+        putting back the user's own move instead takes back both, as if the
+        reply had never been played. That also reopens a game the reply ended.
         """
         if not self._physical_takeback_allowed():
             return False
@@ -548,20 +605,20 @@ class GameManager:
             )
             return False
 
-        # Get expected previous state from logical chess board (the authority).
-        # A copy, so the check does not modify the game; the move stack is not
-        # empty (checked above), so the pop has a move to undo.
-        board_copy = self.chess_board.copy()
-        board_copy.pop()
-        previous_state = self._chess_board_to_state(board_copy)
+        # The shown board has a move to undo (checked above).
+        before_last_shown = self._shown_board()
+        unshown_plies = len(self.chess_board.move_stack) - len(before_last_shown.move_stack)
+        before_last_shown.pop()
+        previous_state = self._chess_board_to_state(before_last_shown)
 
         # Check if current board state matches previous state
         if ChessGameState.states_match(current_state, previous_state):
             log.info(
                 "[GameManager._check_takeback] Takeback detected - board state matches previous state"
             )
-            if not self._pop_one_takeback():
-                return False
+            for _ in range(unshown_plies + 1):
+                if not self._pop_one_takeback():
+                    return False
             board.beep(board.SOUND_GENERAL, event_type="game_event")
             # Post-takeback validation uses low-priority queue to avoid blocking polling.
             # If the queue is busy, validation is skipped - the takeback was already
@@ -581,18 +638,28 @@ class GameManager:
         the server. Not while the pieces are being set up for a game that was
         just loaded: setting up 1.e4 e5 2.Nf3 in order passes through the
         position after 1.e4 e5, which is a step of the setup, not an undo.
+        Not when the only move is one the pieces are still being moved to show.
         """
-        if self.takeback_callback is None or len(self.chess_board.move_stack) == 0:
+        if self.takeback_callback is None or len(self._shown_board().move_stack) == 0:
             return False
         if self._player_manager is not None and not self._player_manager.supports_takeback:
             return False
         return not (self.correction_mode.is_active and self.correction_mode.is_setup)
+
+    def _shown_board(self) -> chess.Board:
+        """Return a copy of the game without the move the pieces are still being moved to show."""
+        shown = self.chess_board.copy()
+        if self.is_guiding_indicated_move:
+            shown.pop()
+        return shown
 
     def _pop_one_takeback(self) -> bool:
         """Undo the last move in game state, the database, and via takeback_callback.
 
         Shared by the physical one-move takeback and takeback_to_ply. Does not
         beep or enter correction -- those happen once after the last pop.
+        Ends the guidance toward a move the pieces were still following: that
+        move, or the one before it, is the one being undone.
 
         Returns:
             True if a move was popped, False if the stack was empty.
@@ -603,6 +670,8 @@ class GameManager:
 
         self.led.off()
         self.move_state.reset()
+        if self.is_guiding_indicated_move:
+            self.correction_mode.exit()
 
         # Remove last move from database and clear any recorded game result.
         # Taking back the deciding move means the game is no longer over, so
@@ -867,17 +936,8 @@ class GameManager:
                 self.on_terminal_position(result_string, termination)
             return
 
-        # Restore forced move LEDs if needed
-        if self.move_state.is_forced_move and self.move_state.computer_move_uci:
-            if len(self.move_state.computer_move_uci) >= MIN_UCI_MOVE_LENGTH:
-                from_sq, to_sq = self._uci_to_squares(self.move_state.computer_move_uci)
-                if from_sq is not None and to_sq is not None:
-                    self.led.from_to(from_sq, to_sq, repeat=0)
-                    log.info(
-                        f"[GameManager._exit_correction_mode] Restored forced move LEDs: {self.move_state.computer_move_uci}"
-                    )
         # Apply pending hint move if set (from position loading)
-        elif self._pending_hint_squares is not None:
+        if self._pending_hint_squares is not None:
             from_sq, to_sq = self._pending_hint_squares
             self.led.from_to_hint(from_sq, to_sq, repeat=0)
             log.info(
@@ -886,7 +946,7 @@ class GameManager:
             # Clear the hint after showing it once
             self._pending_hint_squares = None
         elif resume_play:
-            # No forced move or pending hint - trigger turn event so engine can move
+            # No pending hint - trigger turn event so engine can move
             # if it's the engine's turn. This handles resuming games where the engine
             # needs to make a move after the board is corrected.
             self._switch_turn_with_event()
@@ -902,15 +962,15 @@ class GameManager:
         # observers when push_move is called, so no explicit call needed here
 
     def _provide_correction_guidance(self, current_state, expected_state):
-        """Provide LED guidance to correct misplaced pieces using Hungarian algorithm."""
+        """Provide LED guidance to correct misplaced pieces using Hungarian algorithm.
 
-        def _on_kings_in_center_detected():
-            self._exit_correction_mode()
-            self.led.off()
-            self.move_state.reset()
-            self._kings_in_center_menu_active = True
-            self.on_kings_in_center()
-
+        While the pieces follow an indicated move, ``expected_state`` (the game
+        with that move made) is not where they are going piece by piece: the
+        move is guided step by step instead, after any piece off it.
+        """
+        if self.is_guiding_indicated_move:
+            self._guide_transcription(current_state)
+            return
         provide_correction_guidance(
             led=self.led,
             chess_board=self.chess_board,
@@ -918,18 +978,71 @@ class GameManager:
             expected_state=expected_state,
             get_linear_sum_assignment_fn=_get_linear_sum_assignment,
             on_kings_in_center=self.on_kings_in_center,
-            on_kings_in_center_detected=_on_kings_in_center_detected,
+            on_kings_in_center_detected=self._on_kings_in_center_detected,
         )
 
-    def _handle_field_event_in_correction_mode(self, piece_event: int):
+    def _guide_transcription(self, current_state) -> None:
+        provide_transcription_guidance(
+            led=self.led,
+            chess_board=self.chess_board,
+            transcription=self.correction_mode.transcription,
+            current_state=current_state,
+            get_linear_sum_assignment_fn=_get_linear_sum_assignment,
+            on_kings_in_center=self.on_kings_in_center,
+            on_kings_in_center_detected=self._on_kings_in_center_detected,
+        )
+
+    def _on_kings_in_center_detected(self) -> None:
+        self._exit_correction_mode()
+        self.led.off()
+        self.move_state.reset()
+        self._kings_in_center_menu_active = True
+        self.on_kings_in_center()
+
+    def _complete_transcription(self) -> None:
+        """End correction once the pieces show the indicated move, then ask the side to move.
+
+        One confirmation sound, and a flash where the move's last piece landed,
+        as for a move made by hand. The move was already played, so nothing is
+        played or announced here (``_exit_correction_mode`` would report a
+        finished game a second time).
+        """
+        transcription = self.correction_mode.transcription
+        log.info(f"[GameManager] The pieces show {transcription.move.uci()}")
+        board.beep(board.SOUND_GENERAL, event_type="piece_event")
+        self.led.off()
+        self.led.single_fast(transcription.last_landing, repeat=1)
+        self.correction_mode.exit()
+        self._resyncing_physical_board = False
+        self.move_state.source_square = INVALID_SQUARE
+        self.move_state.legal_destination_squares = []
+        self._request_move_from_side_to_move()
+        if self._player_manager:
+            self._player_manager.get_current_player(self.chess_board).on_correction_mode_exit()
+
+    def _handle_field_event_in_correction_mode(self, piece_event: int, field: int):
         """Handle field events during correction mode.
 
         Validates physical board against logical board (self.chess_board).
         The logical board is the authority - physical board must conform to it.
+        While the pieces follow an indicated move, they are guided along it
+        (``handle_field_event_in_transcription``).
 
         Note: When sliding pieces, sensors may briefly show incorrect states.
         A small delay allows sensors to settle before polling board state.
         """
+        if self.is_guiding_indicated_move:
+            handle_field_event_in_transcription(
+                piece_event=piece_event,
+                field=field,
+                correction_mode=self.correction_mode,
+                board_module=board,
+                reset_game_fn=self.start_new_game,
+                complete_fn=self._complete_transcription,
+                guide_fn=self._guide_transcription,
+                game_is_over=self._game_state.is_game_over,
+            )
+            return
         handle_field_event_in_correction_mode(
             piece_event=piece_event,
             board_module=board,
@@ -1024,6 +1137,10 @@ class GameManager:
         # Captured now. The task runs later, after a physical piece event may
         # have cleared web-move mode, and resume must see how THIS move was played.
         web_play = self._web_move_mode
+        # Captured now too: an indicated reply can be played before the task
+        # runs, and a seat deciding from the board whose move this was (Lichess
+        # posts only its user's moves) must see the board this move left.
+        board_after_move = self.chess_board.copy()
 
         def execute_tasks():
             # 1. Database operations
@@ -1061,7 +1178,7 @@ class GameManager:
             # 3. Move callback (updates display, forwards to emulators)
             if self.move_callback is not None:
                 try:
-                    self.move_callback(move_uci)
+                    self.move_callback(move_uci, board_after_move)
                 except Exception:
                     # Application code: the board check and game end below still run.
                     log.exception("[GameManager.async] Error in move callback")
@@ -1088,10 +1205,14 @@ class GameManager:
             # Skip while a remote chess app is connected: that app owns the
             # live game, and a lagged occupancy scan would enter correction
             # after every accepted move.
+            #
+            # Skip while the pieces follow an indicated move: they lag the game
+            # on purpose, and correction is already guiding them along it.
             if (
                 self.move_state.castling_rook_pending is None
                 and not self._web_move_mode
                 and not self._remote_app_session
+                and not self.is_guiding_indicated_move
             ):
                 validate_physical_board_after_move(
                     board_module=board,
@@ -1198,7 +1319,11 @@ class GameManager:
         self._provide_correction_guidance(current_state, expected_state)
 
     def _process_field_event(self, piece_event: int, field: int, time_in_seconds: float):
-        ctx = FieldEventContext(
+        with self._game_lock:
+            process_field_event(self._field_event_context(), piece_event, field, time_in_seconds)
+
+    def _field_event_context(self) -> FieldEventContext:
+        return FieldEventContext(
             chess_board=self.chess_board,
             move_state=self.move_state,
             correction_mode=self.correction_mode,
@@ -1215,7 +1340,6 @@ class GameManager:
             else (lambda *_: None),
             on_player_move_fn=self._on_player_move,
             handle_king_lift_resign_fn=self._handle_king_lift_resign,
-            execute_pending_move_fn=self._execute_pending_move_directly,
             check_takeback_fn=self._check_takeback,
             get_kings_in_center_menu_active_fn=lambda: self._kings_in_center_menu_active,
             set_kings_in_center_menu_active_fn=lambda v: setattr(
@@ -1232,7 +1356,6 @@ class GameManager:
             physical_takeback_allowed_fn=self._physical_takeback_allowed,
             seat_app_against_users_opening_fn=self._seat_app_against_users_opening,
         )
-        process_field_event(ctx, piece_event, field, time_in_seconds)
 
     def _handle_piece_event_without_player(self, field: int) -> None:
         """Handle piece events when no player is active.
@@ -1366,8 +1489,8 @@ class GameManager:
         # Wire error callback - players report errors like place-without-lift
         player_manager.set_error_callback(self._on_player_error)
 
-        # Wire pending move callback - for LED display when engine/lichess has a move
-        player_manager.set_pending_move_callback(self._on_pending_move)
+        # An engine's, remote opponent's or app's move is played when indicated
+        player_manager.set_indicated_move_callback(self.apply_indicated_move)
 
         # Set initial game_info with player names
         # This ensures games are recorded with proper player names (engine names, etc.)
@@ -1467,20 +1590,26 @@ class GameManager:
     def is_withholding_physical_board(self) -> bool:
         """Whether physical piece events must be kept from the connected app.
 
-        True while the pieces are being put back after web play. The app's board
-        is the web board's position; the corrections are not moves.
+        True while the pieces are being put back after web play, and, during a
+        session, while they are moved to show a move the game already played
+        (the app's own, ``is_guiding_indicated_move``). The app's board is the
+        game's position, told to it when the move was played; moving the
+        pieces after it is not a move.
         """
-        return self._resyncing_physical_board
+        return self._resyncing_physical_board or (
+            self._remote_app_session and self.is_guiding_indicated_move
+        )
 
     def reported_occupancy(self):
         """Occupancy (chess order, 0=a1) of the board that currently leads.
 
-        While the web board leads, or the pieces are being put back after web
-        play, that is the game position: the physical pieces lag it on purpose
-        and reporting them would tell an app the web moves were taken back.
-        Otherwise it is the physical board.
+        While the web board leads, or the physical events are withheld
+        (``is_withholding_physical_board``), that is the game position: the
+        physical pieces lag it on purpose and reporting them would tell an app
+        the moves it was told of were taken back. Otherwise it is the physical
+        board.
         """
-        if self._web_move_mode or self._resyncing_physical_board:
+        if self._web_move_mode or self.is_withholding_physical_board:
             return self._chess_board_to_state(self.chess_board)
         return self._physical_occupancy()
 
@@ -1536,6 +1665,7 @@ class GameManager:
         # A resync belongs to one session: on connect any correction is dropped
         # below, and on disconnect a mismatch re-enters plain local correction.
         self._resyncing_physical_board = False
+        self._app_promotion_asked = None
         try:
             board.ledsOff()
         except OSError as e:
@@ -1564,49 +1694,142 @@ class GameManager:
 
         log.info(f"[GameManager] remote_app_session = {active}")
 
-    def _execute_complete_move(self, move: chess.Move) -> None:
+    def _execute_complete_move(self, move: chess.Move, *, made_on_board: bool = True) -> None:
         """Execute a complete move submitted by a player (delegates to player_moves)."""
-        ctx = self._build_player_move_context()
-        execute_complete_move(ctx, move)
-
-    def _execute_pending_move_directly(self, move: chess.Move) -> None:
-        """Execute a pending move directly based on board state validation.
-
-        Called when the physical board state matches the expected state after
-        the pending move, regardless of what piece events were received.
-        This handles nudges, missed lifts, or any other event sequence noise.
-
-        Clears the player's pending move and lifted squares state before
-        executing to ensure clean state.
-
-        A promotion pending without a piece (a connected app's lights carry
-        none) asks the user for the piece before it is played.
-
-        Args:
-            move: The pending move to execute.
-
-        """
-        log.info(
-            f"[GameManager._execute_pending_move_directly] Executing move {move.uci()} based on board state"
-        )
-        if move.promotion is None:
-            move = self._check_and_handle_promotion(move) or move
-        # Clear player's pending state to prevent double-execution
-        if self._player_manager:
-            current_player = self._player_manager.get_current_player(self.chess_board)
-            if current_player:
-                current_player.on_pending_move_played_from_board()
-
-        # Clear pending move source tracking
-        self.move_state.pending_move_source_lifted = -1
-
-        # Execute the move
-        self._execute_complete_move(move)
+        with self._game_lock:
+            self._while_playing_a_move(
+                lambda: execute_complete_move(
+                    self._build_player_move_context(), move, made_on_board=made_on_board
+                )
+            )
 
     def _on_player_move(self, move: chess.Move) -> bool:
         """Callback when a player submits a move (delegates to player_moves)."""
-        ctx = self._build_player_move_context()
-        return on_player_move(ctx, move)
+        with self._game_lock:
+            return self._while_playing_a_move(
+                lambda: on_player_move(self._build_player_move_context(), move)
+            )
+
+    def _while_playing_a_move[Result](self, play: Callable[[], Result]) -> Result:
+        """Run ``play``, then the move indicated while it ran, if any; return what ``play`` returns.
+
+        Playing a move asks the next side to move before the move's post-move
+        work (its record, the seats' notices, the app's events) is queued. An
+        engine answering inside that request would otherwise be played first,
+        and every listener would hear the reply before the move it answers.
+        """
+        if self._playing_move:
+            return play()
+        self._playing_move = True
+        try:
+            result = play()
+        finally:
+            self._playing_move = False
+        waiting, self._indicated_move_waiting = self._indicated_move_waiting, None
+        if waiting is not None and self._indicated_move_refusal(waiting) is None:
+            self._play_indicated_move(waiting)
+        return result
+
+    def apply_indicated_move(self, move: chess.Move, color: chess.Color | None = None) -> bool:
+        """Play a move indicated by an engine, a remote opponent or an app, then guide the pieces to it.
+
+        The move enters the game at once, so the e-paper, the web board, the
+        record and the clock show it while the pieces are still moved; the
+        pieces are guided to it as correction (``is_guiding_indicated_move``).
+        While the web board leads, the move is played as on the web board.
+
+        Args:
+            move: The indicated move, with its promotion piece.
+            color: The colour of the seat that indicated it; None when the
+                caller already checked the side to move.
+
+        Returns:
+            True when the move was played (or will be, once the move being
+            played finishes); False when the game is over, a move is still
+            being shown, ``color`` is not to move, or the move is illegal.
+
+        """
+        with self._game_lock:
+            refusal = self._indicated_move_refusal(move, color)
+            if refusal is not None:
+                log.warning(
+                    f"[GameManager.apply_indicated_move] Not playing {move.uci()}: {refusal}"
+                )
+                return False
+            if self._playing_move:
+                self._indicated_move_waiting = move
+                return True
+            self._play_indicated_move(move)
+            return True
+
+    def _indicated_move_refusal(
+        self, move: chess.Move, color: chess.Color | None = None
+    ) -> str | None:
+        """Why an indicated move cannot be played now, or None when it can."""
+        if self._game_state.is_game_over:
+            return "the game is over"
+        if self.is_guiding_indicated_move or self._indicated_move_waiting is not None:
+            return "the pieces are still being moved to show the previous indicated move"
+        if color is not None and color != self.chess_board.turn:
+            return f"{chess.COLOR_NAMES[color]} is not to move"
+        if move not in self.chess_board.legal_moves:
+            return "it is not legal in this position"
+        return None
+
+    def _play_indicated_move(self, move: chess.Move) -> None:
+        """Play ``move``, then guide the pieces to it.
+
+        During an app session the app is told of the move by the piece events
+        a board would report for it, as for a move played on the web board: it
+        is in the game before the pieces follow, and their moves are withheld
+        (``is_withholding_physical_board``).
+        """
+        if self._web_move_mode:
+            log.info(f"[GameManager] Web board leads - playing {move.uci()} on it")
+            self._play_on_web_board(move, self._execute_complete_move)
+            return
+        log.info(f"[GameManager] Playing indicated {move.uci()}; guiding the pieces to it")
+        mover = self.chess_board.turn
+        events = piece_events_for_move(self.chess_board, move)
+        self.correction_mode.begin_transcription(
+            Transcription(self.chess_board, move, self._take_castling_rook_still_to_move())
+        )
+        self._execute_complete_move(move, made_on_board=False)
+        self._begin_engine_move_grace(mover)
+        if self._remote_app_session:
+            self._report_web_piece_events(events)
+        occupancy = self._physical_occupancy()
+        if occupancy is None:
+            return
+        if self.correction_mode.transcription.is_complete(occupancy):
+            self._complete_transcription()
+            return
+        self._guide_transcription(occupancy)
+
+    def _take_castling_rook_still_to_move(self) -> tuple[PieceStep, ...]:
+        """Take the user's castling rook, when a reply is played before it followed the king.
+
+        The rook becomes the first step the pieces are guided through, as a
+        move rather than as a piece out of place.
+        """
+        rook = self.move_state.castling_rook_pending
+        if rook is None:
+            return ()
+        self.move_state.castling_rook_pending = None
+        return (PieceStep(*rook),)
+
+    def _begin_engine_move_grace(self, mover: chess.Color) -> None:
+        """Pause both clocks for the configured grace after a local engine's move is played.
+
+        The engine "pressed its clock" as its move was played; the user's clock
+        starts once the grace ends. Only for timed games with a local engine
+        as the mover: a remote opponent's and an app's timing is their own.
+        """
+        if not self._clock_service.timed_mode or self._player_manager is None:
+            return
+        if self._player_manager.get_player(mover).player_type != PlayerType.ENGINE:
+            return
+        self._clock_service.begin_engine_move_grace()
 
     def submit_web_move(self, uci: str) -> bool:
         """Apply a move played from the web Control page.
@@ -1615,8 +1838,8 @@ class GameManager:
         it is validated as a legal move for the side to move and then executed
         through the same path an on-board move uses. It also arms web-move mode so
         the physical board is decoupled until the user next touches a real piece
-        (see receive_field): correction mode is suppressed for this move and any
-        engine/non-human reply auto-applies (see _on_pending_move).
+        (see receive_field): correction mode is suppressed for this move and an
+        indicated reply is not guided on the pieces (see _play_indicated_move).
 
         Unlike a physical move, an illegal or out-of-turn web move fails cleanly
         (no beep, no correction mode) because there is no physical board to
@@ -1663,7 +1886,7 @@ class GameManager:
         self._play_on_web_board(move, self._execute_complete_move)
         return True
 
-    def _play_on_web_board(self, move: chess.Move, execute) -> None:
+    def _play_on_web_board(self, move: chess.Move, execute: Callable[[chess.Move], object]) -> None:
         """Play ``move`` as the web board, then report its piece events.
 
         Arms web-move mode, runs ``execute(move)``, and passes the lift/place
@@ -1674,6 +1897,10 @@ class GameManager:
         events = piece_events_for_move(self.chess_board, move)
         self._web_move_mode = True
         execute(move)
+        self._report_web_piece_events(events)
+
+    def _report_web_piece_events(self, events: Iterable[tuple[int, int]]) -> None:
+        """Pass a played move's lift/place ``events`` to on_web_piece_event, if set."""
         if self.on_web_piece_event is None:
             return
         for piece_event, field in events:
@@ -1681,9 +1908,9 @@ class GameManager:
                 self.on_web_piece_event(piece_event, field)
             except Exception:
                 # Application code: the rest of the move's events still go out.
-                log.exception("[GameManager._play_on_web_board] on_web_piece_event failed")
+                log.exception("[GameManager._report_web_piece_events] on_web_piece_event failed")
 
-    def indicate_app_move(self, lit_squares: Iterable[int]) -> None:
+    def indicate_app_move(self, lit_squares: Iterable[int]) -> bool:
         """Act on the squares a connected app lit for its move.
 
         Only during a remote-app session. The lights are read back into legal
@@ -1693,41 +1920,42 @@ class GameManager:
         engine's colour in the setup, which need not be the colour the user
         gave the app. A from/to lit for the side that is not the recorded seat
         is reported to ``on_app_color_found``, which moves the seat there
-        before the move is handed over. ChessLink echoes the squares of lifted
+        before the move is played. ChessLink echoes the squares of lifted
         pieces: lights that are exactly the pieces off the board are no move
         and move nothing, though two of them can read as one (the queen on d1
         and the king on e1, lifted for Kxd1, light e1d1 for White).
 
-        With the physical board in charge, a from/to lit while the app's
-        recorded seat is to move becomes that seat's pending move (see
-        RemoteAppPlayer): the user must transcribe exactly it. A promotion
-        stays without a piece, which the user picks when it is played. With no
-        recorded seat, lights are not the app's move.
+        A from/to lit while the app's recorded seat is to move is the app's
+        move, played at once like an engine's (``apply_indicated_move``):
+        with the physical board in charge, correction then guides the pieces
+        to it; while the web board leads, it is played on the web board. The
+        lights carry no promotion piece, so for a lit promotion the user is
+        asked for the piece first (``_ask_app_promotion``). The app repeats its
+        lights; those of the move it last played, or of the promotion being
+        asked, play nothing more. While the pieces are still being moved to
+        show the app's move, no other lights are a move. With no recorded
+        seat, lights are not the app's move.
 
-        While the web board leads:
+        While the web board leads, one from/to that is not the app's to play
+        (no recorded seat), or a promotion, is posted as the web's pending
+        arrow without a piece letter, so the user drags it and the web board's
+        picker chooses the piece.
 
-        - one move, for the app's recorded seat: played at once, as an engine
-          reply is in local web play;
-        - one from/to that is not the app's to play (no recorded seat), or a
-          promotion (the lights carry no piece):
-          posted as the web's pending arrow without a piece letter, so the user
-          drags it and the web board's picker chooses the piece.
+        Returns:
+            True when the lights are the app's move and the game shows it
+            itself: played now, played already, or to be played once its
+            promotion piece is picked. The emulator then does not paint them;
+            painted, they would show a move already made once the pieces show it.
+
         """
         if not self._remote_app_session:
-            return
-        if self._game_state.is_game_over:
-            return
+            return False
         lit_squares = set(lit_squares)
-        if lit_squares and lit_squares == self.lifted_squares():
-            log.info(
-                "[GameManager.indicate_app_move] Lights %s echo the lifted pieces; no move",
-                sorted(chess.square_name(square) for square in lit_squares),
-            )
-            return
-        candidates = find_indicated_moves(lit_squares, self.chess_board.fen())
-        squares = {(move.from_square, move.to_square) for move in candidates}
-        if len(squares) != 1:
-            return
+        if self._lights_show_the_apps_move(lit_squares):
+            return True
+        candidates = self._app_move_candidates(lit_squares)
+        if not candidates:
+            return False
         mover = self.chess_board.turn
         if (
             self._remote_app_color is not None
@@ -1741,24 +1969,97 @@ class GameManager:
                 chess.COLOR_NAMES[mover],
             )
             self.on_app_color_found(mover)
-        if not self._web_move_mode:
-            self._hand_app_move_to_its_seat(candidates)
-            return
-        if len(candidates) == 1 and self.chess_board.turn == self._remote_app_color:
-            log.info(f"[GameManager.indicate_app_move] Playing the app's {candidates[0].uci()}")
-            self._play_on_web_board(candidates[0], self._execute_complete_move)
-            return
-        from_square, to_square = squares.pop()
-        arrow = chess.Move(from_square, to_square).uci()
+        seat_to_move = self.chess_board.turn == self._remote_app_color
+        offered_on_the_web = self._web_move_mode and not (seat_to_move and len(candidates) == 1)
+        if offered_on_the_web:
+            self._offer_on_the_web_board(candidates[0])
+        if offered_on_the_web or not seat_to_move:
+            return False
+        if len(candidates) > 1:
+            self._ask_app_promotion(candidates[0])
+            return True
+        log.info(f"[GameManager.indicate_app_move] Playing the app's {candidates[0].uci()}")
+        return self.apply_indicated_move(candidates[0], self._remote_app_color)
+
+    def _app_move_candidates(self, lit_squares: set[int]) -> list[chess.Move]:
+        """Return the legal moves ``lit_squares`` name as one from/to, or none when they are no move.
+
+        Several moves share a from/to only as the pieces of one promotion.
+        Lights are no move while the game is over or the pieces are still
+        being moved to show a move, and when they are exactly the lifted pieces.
+        """
+        if self._game_state.is_game_over or self.is_guiding_indicated_move:
+            return []
+        if lit_squares and lit_squares == self.lifted_squares():
+            log.info(
+                "[GameManager.indicate_app_move] Lights %s echo the lifted pieces; no move",
+                sorted(chess.square_name(square) for square in lit_squares),
+            )
+            return []
+        candidates = find_indicated_moves(lit_squares, self.chess_board.fen())
+        if len({(move.from_square, move.to_square) for move in candidates}) != 1:
+            return []
+        return candidates
+
+    def _offer_on_the_web_board(self, lit: chess.Move) -> None:
+        """Post ``lit``'s from/to, without a promotion piece, as the web's pending arrow."""
+        arrow = chess.Move(lit.from_square, lit.to_square).uci()
         log.info(f"[GameManager.indicate_app_move] Offering {arrow} on the web board")
         set_pending_move(arrow)
         self._game_state.notify_position_change()
+
+    def _lights_show_the_apps_move(self, lit_squares: set[int]) -> bool:
+        """Whether ``lit_squares`` are the from/to of the app's last move, or of its promotion being asked."""
+        asked = self._app_promotion_asked
+        if (
+            asked is not None
+            and asked[0] == self.chess_board.fen()
+            and lit_squares == {asked[1], asked[2]}
+        ):
+            return True
+        if self._remote_app_color is None or self.chess_board.turn == self._remote_app_color:
+            return False
+        if not self.chess_board.move_stack:
+            return False
+        last = self.chess_board.peek()
+        return lit_squares == {last.from_square, last.to_square}
+
+    def _ask_app_promotion(self, lit: chess.Move) -> None:
+        """Ask the user which piece the app's lit promotion makes, then play it.
+
+        The lights carry no piece and the app's move is played when lit, so
+        the piece is asked for then, on the prompt worker. An answer given
+        after the session started or ended again, or after the position
+        changed, plays nothing: the game it was asked for is gone.
+        """
+        asked = (self.chess_board.fen(), lit.from_square, lit.to_square)
+        if self._app_promotion_asked == asked:
+            return
+        self._app_promotion_asked = asked
+        color = self._remote_app_color
+        log.info(f"[GameManager._ask_app_promotion] Asking for the piece of the app's {lit.uci()}")
+
+        def ask() -> None:
+            piece_type = ask_promotion_piece(
+                self._build_player_move_context(), is_white=color == chess.WHITE
+            )
+            move = chess.Move(lit.from_square, lit.to_square, promotion=piece_type)
+            with self._game_lock:
+                if self._app_promotion_asked != asked or self.chess_board.fen() != asked[0]:
+                    log.info(
+                        f"[GameManager._ask_app_promotion] {move.uci()} was asked for a game since left"
+                    )
+                    return
+                self._app_promotion_asked = None
+                self.apply_indicated_move(move, color)
+
+        self._prompt_worker.submit(ask)
 
     def _seat_app_against_users_opening(self) -> bool:
         """Move the app's seat to the other colour when the user opens for the app's side.
 
         Called for a legal move made on the board while the app's seat is to
-        move and has nothing pending. The app lights only its own moves, so an
+        move and has not lit its move. The app lights only its own moves, so an
         app on Black lights nothing before White moves and its lights cannot
         correct a seat left on White (from the setup or an earlier game). With
         no move played, an app on White would already have lit its opening, so
@@ -1796,19 +2097,6 @@ class GameManager:
         if occupancy is None:
             return set()
         return {square for square in self.chess_board.piece_map() if not occupancy[square]}
-
-    def _hand_app_move_to_its_seat(self, candidates: list) -> None:
-        """Make the lit move the pending move of the app's seat, when that seat is to move.
-
-        ``candidates`` share one from/to. Several of them are the promotion
-        pieces, which the lights cannot tell apart, so the move is handed over
-        without one.
-        """
-        if self._player_manager is None or self.chess_board.turn != self._remote_app_color:
-            return
-        first = candidates[0]
-        move = first if len(candidates) == 1 else chess.Move(first.from_square, first.to_square)
-        self._player_manager.get_player(self._remote_app_color).indicate_move(move)
 
     def _complete_destination_only_move(self, destination: int) -> chess.Move | None:
         """Complete a destination-only move by finding the source square (delegates to player_moves)."""
@@ -1854,15 +2142,6 @@ class GameManager:
 
         if error_type == "piece_returned":
             # Piece placed back on same square - not an error, just cancel the attempt
-            # If the current player has a pending move (engine/Lichess), re-display it
-            if self._player_manager:
-                pending = self._player_manager.get_current_pending_move(self.chess_board)
-                if pending:
-                    log.debug(
-                        f"[GameManager._on_player_error] Re-displaying pending move: {pending.uci()}"
-                    )
-                    self.led.from_to(pending.from_square, pending.to_square, repeat=0)
-                    return
             self.led.off()
             return
 
@@ -1920,107 +2199,6 @@ class GameManager:
         expected_state = self._chess_board_to_state(self.chess_board)
         if current_state is not None and expected_state is not None:
             self._provide_correction_guidance(current_state, expected_state)
-
-    def _on_pending_move(self, move: chess.Move) -> None:
-        """Handle pending move from engine/Lichess player.
-
-        Called when a non-human player has computed/received a move
-        that needs to be executed on the physical board.
-        Sets up the forced move state and lights up the from/to squares as a
-        guide, unless the physical board already mismatches -- then correction
-        stays up and from-to is restored when it exits.
-        Also broadcasts the pending move to the web interface.
-
-        Args:
-            move: The pending move to display.
-
-        """
-        log.info(f"[GameManager._on_pending_move] Pending move: {move.uci()}")
-
-        # In web-move mode the human is playing from the browser and never touches
-        # the board, so an engine/Lichess reply must be applied for them instead of
-        # waiting as a pending move on the physical board. Execute it directly.
-        if self._web_move_mode:
-            log.info(f"[GameManager._on_pending_move] Web-move mode - auto-applying {move.uci()}")
-            self._play_on_web_board(move, self._execute_pending_move_directly)
-            return
-
-        # Set up forced move state so correction mode can restore LEDs
-        self.move_state.set_computer_move(move.uci(), forced=True)
-        self._count_pending_move_lifts_already_made(move)
-
-        # The engine has "pressed its clock": stop its clock and hand off to the
-        # human after the configured grace delay, even though the move is still
-        # being physically transcribed. Only for timed local-engine opponents.
-        self._begin_engine_move_clock_handoff()
-
-        # Broadcast pending move to web interface (shown as blue arrow)
-        set_pending_move(move.uci())
-        # Trigger a position update to send the pending move to clients
-        self._game_state.notify_position_change()
-
-        # A piece already out of place must stay in correction. Lighting from-to
-        # here overwrites that guidance, the user transcribes this ply, and
-        # correction then compares to the pre-move board so it asks them to
-        # undo the correctly moved piece. Unreadable occupancy (no controller
-        # in tests, a failed poll) must not swallow the pending indication.
-        physical = self._physical_occupancy()
-        expected = self._chess_board_to_state(self.chess_board)
-        if (
-            physical is not None
-            and expected is not None
-            and not ChessGameState.states_match(physical, expected)
-        ):
-            log.warning(
-                "[GameManager._on_pending_move] Physical board does not match; "
-                "holding pending LEDs until the position is corrected"
-            )
-            if not self.correction_mode.is_active:
-                self._enter_correction_mode()
-            self._provide_correction_guidance(physical, expected)
-            return
-
-        log.debug(
-            f"[GameManager._on_pending_move] Calling ledFromTo({move.from_square}, {move.to_square})"
-        )
-        self.led.from_to(move.from_square, move.to_square, repeat=0)
-
-    def _count_pending_move_lifts_already_made(self, move: chess.Move) -> None:
-        """Record the pending move's pieces that are already off the board as lifted.
-
-        Field events record the source and capture-square lifts only once a move
-        is pending. When the user lifted them before it arrived (an engine still
-        thinking, a Lichess reply not yet heard), the capture could not play from
-        the board, so setting the piece down on its square did nothing until a
-        piece was lifted and set down again.
-        """
-        lifted = self.lifted_squares()
-        if move.from_square in lifted:
-            self.move_state.pending_move_source_lifted = move.from_square
-        if self.chess_board.is_capture(move) and move.to_square in lifted:
-            self.move_state.record_capture_square_event(move.to_square)
-
-    def _begin_engine_move_clock_handoff(self) -> None:
-        """Start the engine-move clock hand-off for a pending local-engine move.
-
-        When a local engine shows its move, its clock should stop and the human's
-        clock should start after a short grace delay (the engine "pressed its
-        clock"), rather than counting the engine's time through the whole
-        transcription window. Gated to timed games with a local engine as the
-        pending mover -- Lichess/remote opponents (whose pending move this hook
-        also handles) keep their own server/board timing, and untimed games have
-        no clock to hand off. The receiving (human) side is the color not on move,
-        since the engine's move has not been transcribed yet.
-        """
-        if not self._clock_service.timed_mode:
-            return
-        if self._player_manager is None:
-            return
-        mover = self._player_manager.get_current_player(self.chess_board)
-        if mover.player_type != PlayerType.ENGINE:
-            return
-        receiving_color = "black" if self.chess_board.turn == chess.WHITE else "white"
-        self._clock_service.begin_opponent_turn(receiving_color)
 
     def handle_resign(self, resigning_color: chess.Color = None) -> None:
         """Handle game resignation.
@@ -2358,63 +2536,19 @@ class GameManager:
         if self.on_time_control is not None:
             self.on_time_control(time_control)
 
-    def computer_move(self, uci_move: str, forced: bool = True):
-        """Set the computer move that the player is expected to make.
+    def restore_board_guidance(self) -> None:
+        """Light the correction guidance again, after a suspended game is resumed.
 
-        Validates that the move is legal at the current position and that the game
-        is not already over before setting up the forced move.
+        Suspending turns the LEDs off. While the pieces are being guided (to an
+        indicated move, or misplaced pieces back) the guidance is lit again from
+        where they stand; otherwise nothing is lit.
         """
-        # Check if game is already over. Uses the authoritative game state so a
-        # time forfeit / resignation / draw agreement (which leaves the board
-        # playable) also blocks setting up a forced move.
-        if self._game_state.is_game_over:
-            log.warning(
-                "[GameManager.computer_move] Attempted to set forced move after game ended. "
-                f"Result: {self._game_state.result}, Termination: {self._game_state.termination}"
-            )
+        if not self.correction_mode.is_active:
             return
-
-        # Validate move UCI format
-        if not self.move_state.set_computer_move(uci_move, forced):
-            return
-
-        # Validate that the move is legal at the current position
-        # This prevents illegal moves from being set up, which would fail when executed
-        try:
-            move = chess.Move.from_uci(uci_move)
-            if move not in self.chess_board.legal_moves:
-                log.error(
-                    f"[GameManager.computer_move] Illegal move: {uci_move}. Legal moves: {list(self.chess_board.legal_moves)[:10]}..."
-                )
-                board.beep(board.SOUND_WRONG_MOVE, event_type="error")
-                return
-        except ValueError as e:
-            log.error(  # noqa: TRY400 - a malformed move from a player, not a defect
-                f"[GameManager.computer_move] Invalid move UCI format: {uci_move}. Error: {e}"
-            )
-            board.beep(board.SOUND_WRONG_MOVE, event_type="error")
-            return
-
-        # Light up LEDs to indicate the move
-        from_sq, to_sq = self._uci_to_squares(uci_move)
-        if from_sq is not None and to_sq is not None:
-            self.led.from_to(from_sq, to_sq, repeat=0)
-
-    def restore_pending_move_leds(self) -> None:
-        """Restore LEDs for pending computer move.
-
-        Called when resuming from pause to restore the move indicator LEDs
-        if a computer/engine move is waiting for the player to execute.
-        """
-        if self.move_state.is_forced_move and self.move_state.computer_move_uci:
-            uci_move = self.move_state.computer_move_uci
-            if len(uci_move) >= MIN_UCI_MOVE_LENGTH:
-                from_sq, to_sq = self._uci_to_squares(uci_move)
-                if from_sq is not None and to_sq is not None:
-                    self.led.from_to(from_sq, to_sq, repeat=0)
-                    log.info(
-                        f"[GameManager.restore_pending_move_leds] Restored LEDs for {uci_move}"
-                    )
+        current_state = self._physical_occupancy()
+        expected_state = self._chess_board_to_state(self.chess_board)
+        if current_state is not None and expected_state is not None:
+            self._provide_correction_guidance(current_state, expected_state)
 
     def resign_game(self, side_resigning: int):
         """Handle game resignation."""

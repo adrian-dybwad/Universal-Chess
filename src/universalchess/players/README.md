@@ -13,30 +13,24 @@ sourced (`HUMAN`, `ENGINE`, `REMOTE`), not a catalog of providers.
 
 ### Unified Move Flow
 
-All players follow the same flow:
+A move reaches the game in one of two ways, by who decides it:
 
-1. `request_move()` is called when it's the player's turn
-2. Player receives piece events via `on_piece_event()`
-3. Player forms a move from lift/place events
-4. Player submits the move via `move_callback`
-5. GameManager validates and executes (or enters correction mode)
+- **HumanPlayer** forms a move from the lift/place events it receives via
+  `on_piece_event()` and submits it via `move_callback`. The move may be legal
+  or illegal - GameManager validates it, or enters correction mode.
 
-The difference is in how each player processes piece events:
+- **EnginePlayer**, **LichessPlayer** and a Hand+Brain REVERSE seat decide a
+  move off the board and indicate it via `indicated_move_callback`. The game
+  plays it at once, so the e-paper, the web board, the record and the clock
+  show it, then guides the pieces to it in correction mode. The callback
+  returns False when the game refuses the move (game over, a previous move
+  still being shown, the wrong side to move, or illegal).
 
-- **HumanPlayer**: Forms a move from any lift/place sequence and submits it.
-  The move may be legal or illegal - GameManager validates.
+### Indicated Move Callback
 
-- **EnginePlayer**: Has a computed pending move. Only submits if piece events
-  match the pending move. If they don't match, the board needs correction.
-
-- **LichessPlayer**: Has a pending move from the server. Only submits if piece
-  events match. If they don't match, the board needs correction.
-
-### Pending Move Callback
-
-For Engine and Lichess players, when they have a move ready (computed or from
-server), they call `pending_move_callback`. This is used for LED display to
-show the user what move to execute on the physical board.
+`PlayerManager` passes each indicated move with the indicating seat's colour
+to `indicated_move_callback` (wired to `GameManager.apply_indicated_move`).
+Players call it through `Player._submit_indicated_move()`.
 
 ### Resignation
 
@@ -48,7 +42,7 @@ that color (if that player can resign).
 
 1. Create player(s)
 2. Create `PlayerManager` with white and black players
-3. Set callbacks: `move_callback`, `pending_move_callback`, `status_callback`
+3. Set callbacks: `move_callback`, `indicated_move_callback`, `status_callback`
 4. Call `player_manager.start()` to initialize all players
 5. During game:
    - `request_move(board)` when it's a player's turn
@@ -98,13 +92,12 @@ black = EnginePlayer(config)
 manager = PlayerManager(
     white, black,
     move_callback=on_move,
-    pending_move_callback=on_pending_move  # For LED display
+    indicated_move_callback=game_manager.apply_indicated_move,
 )
 manager.start()
 
-# When it's engine's turn, it computes a move
-# pending_move_callback is called with the move for LED display
-# Piece events confirm execution, then move is submitted via move_callback
+# When it's the engine's turn, it computes a move and indicates it;
+# the game plays it at once and guides the pieces to it
 ```
 
 ### Lichess Online Game
@@ -126,12 +119,12 @@ human = HumanPlayer()
 manager = PlayerManager(
     human, lichess,
     move_callback=on_move,
-    pending_move_callback=on_pending_move
+    indicated_move_callback=game_manager.apply_indicated_move,
 )
 manager.start()
 
-# Lichess move arrives via stream, pending_move_callback shows LEDs
-# Piece events confirm execution, move is submitted via move_callback
+# The opponent's move arrives via the stream and is indicated;
+# the game plays it at once and guides the pieces to it
 ```
 
 ## Module Structure
@@ -149,14 +142,14 @@ manager.start()
 This module replaces the old `opponents/` module with a unified player
 abstraction. Key design principles:
 
-1. **All players are equal**: Every player receives piece events and submits
-   moves via callback. No special cases.
+1. **All players are equal**: Every player receives piece events; a move
+   decided on the board is submitted, one decided off it is indicated.
 
 2. **Move validation is centralized**: GameManager validates all moves,
    regardless of source. Players just submit moves.
 
-3. **Pending moves for guidance**: Engine/Lichess players have pending moves
-   that must be matched. The `pending_move_callback` enables LED display.
+3. **Indicated moves are played at once**: the game holds the move as soon as
+   it is decided; correction mode shows it on the pieces.
 
 4. **Board-level concerns stay in GameManager**: Correction mode, resign
    detection, castling tracking are board features, not player features.

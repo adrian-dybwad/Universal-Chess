@@ -27,8 +27,9 @@ from universalchess.board.logging import log
 class GameTaskWorker:
     """Runs queued callables sequentially on a background thread."""
 
-    def __init__(self, stop_event: threading.Event):
+    def __init__(self, stop_event: threading.Event, name: str = "GameManager-TaskWorker"):
         self._stop_event = stop_event
+        self._name = name
         self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._thread: threading.Thread | None = None
 
@@ -53,7 +54,7 @@ class GameTaskWorker:
                 finally:
                     self._queue.task_done()
 
-        self._thread = threading.Thread(target=worker, daemon=True, name="GameManager-TaskWorker")
+        self._thread = threading.Thread(target=worker, daemon=True, name=self._name)
         self._thread.start()
 
     def submit(self, task: Callable[[], None]) -> None:

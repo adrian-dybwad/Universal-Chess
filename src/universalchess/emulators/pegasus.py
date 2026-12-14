@@ -219,11 +219,18 @@ class Pegasus:
             log.info(
                 f"[Pegasus LED packet] speed={ledspeed} mode={mode} intensity={intensity} hw={fields_hw} -> board={fields_board}"
             )
+            # The app's move is shown by the game's own guidance once played,
+            # so its lights are not painted.
+            if (
+                fields_board
+                and self.manager is not None
+                and self.manager.indicate_app_move(fields_board)
+            ):
+                self._app_leds.forget()
+                return
             self._app_leds.paint(
                 lambda: self._paint_fields(fields_board, intensity, ledspeed, mode)
             )
-            if fields_board and self.manager is not None:
-                self.manager.indicate_app_move(fields_board)
         else:
             log.info(f"[Pegasus LED packet] unsupported mode={payload[0]}")
 

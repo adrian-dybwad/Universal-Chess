@@ -8,12 +8,12 @@
 # Abstract base class for all players. A player is an entity that makes
 # moves in a chess game. Each game has two players (White and Black).
 #
-# All players receive piece events and submit moves via callback:
-# - Human: constructs moves from piece events
-# - Engine: computes moves, piece events confirm execution
-# - Remote: receives moves from outside, piece events confirm execution
+# Players hand their moves to the game in one of two ways:
+# - Human: constructs moves from piece events and submits them
+# - Engine and Remote: indicate a move, which the game plays at once; the
+#   pieces are then moved to show it under the game's correction guidance
 #
-# The game validates all submitted moves the same way.
+# The game validates every move the same way.
 #
 # Licensed under the GNU General Public License v3.0 or later.
 # See LICENSE.md for details.
@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 import chess
+
+from universalchess.board.logging import log
 
 
 class PlayerState(Enum):
@@ -50,10 +52,11 @@ class PlayerType(Enum):
     """How this side's move is sourced. Not a catalog of who exists.
 
     HUMAN: Constructed from physical board interactions.
-    ENGINE: Computed locally; the human transcribes it on the board.
+    ENGINE: Computed locally; played when indicated, then moved on the board.
     REMOTE: Arrives from outside (an online server, a networked human);
-            the local human transcribes it. Providers (Lichess, later
-            Chess.com) are implementations, not members of this enum.
+            played when indicated, then moved on the board. Providers
+            (Lichess, later Chess.com) are implementations, not members of
+            this enum.
     """
 
     HUMAN = auto()
@@ -98,12 +101,14 @@ class Player(ABC):
     has two players (White and Black), and on each turn the appropriate
     player provides a move.
 
-    All players submit moves via the move_callback. The difference is
-    how they determine what move to submit:
+    How a player hands over its move:
 
     - HumanPlayer: Constructs a move from piece events (lift A, place B)
-    - EnginePlayer: Computes a move, then validates piece events match
-    - Remote: Receives a move from outside, validates piece events match
+      and submits it through the move callback.
+    - EnginePlayer and remote players: compute or receive a move and
+      indicate it through :meth:`_submit_indicated_move`. The game plays it
+      at once; correction then guides the pieces to show it, the same for
+      every such player.
 
     Key Methods:
     - request_move(): Called when it's this player's turn
@@ -113,9 +118,9 @@ class Player(ABC):
 
     Move Flow:
     1. request_move() is called when it's this player's turn
-    2. on_piece_event() is called for each lift/place event
-    3. Player determines a move and calls move_callback
-    4. Game validates the move and executes it (or enters correction mode)
+    2. A human's piece events form a move, submitted via move_callback; an
+       engine or remote player indicates its move instead
+    3. Game validates the move and plays it (or enters correction mode)
 
     Thread Safety:
     Players may be called from multiple threads. Implementations should
@@ -137,7 +142,7 @@ class Player(ABC):
 
         # Callbacks set by the game coordinator
         self._move_callback: Callable[[chess.Move], bool] | None = None
-        self._pending_move_callback: Callable[[chess.Move], None] | None = None
+        self._indicated_move_callback: Callable[[chess.Move], bool] | None = None
         self._status_callback: Callable[[str], None] | None = None
         self._error_callback: Callable[[str], None] | None = None
         self._ready_callback: Callable[[], None] | None = None
@@ -281,21 +286,6 @@ class Player(ABC):
         """
         return None
 
-    @property
-    def pending_move(self) -> chess.Move | None:
-        """The pending move this player wants executed on the board.
-
-        For engine/Lichess players, this is the computed/received move
-        waiting for the human to execute on the physical board.
-
-        For human players, this is always None (humans decide as they move).
-
-        Returns:
-            The pending move, or None if no move is pending.
-
-        """
-        return None
-
     # =========================================================================
     # Callback Management
     # =========================================================================
@@ -315,21 +305,19 @@ class Player(ABC):
         """
         self._move_callback = callback
 
-    def set_pending_move_callback(self, callback: Callable[[chess.Move], None]) -> None:
-        """Set callback for when player has a pending move to display.
+    def set_indicated_move_callback(self, callback: Callable[[chess.Move], bool]) -> None:
+        """Set the callback that hands this player's indicated move to the game.
 
-        Called when the player has determined what move should be made,
-        before piece events confirm execution. Used for LED display.
-
-        - Human: Not used (no pending move - they're deciding)
-        - Engine: Called when engine finishes computing
-        - Lichess: Called when server sends a move
+        An engine calls it when it finishes computing, Lichess when the server
+        sends the opponent's move, Hand+Brain REVERSE when its move for the
+        chosen piece is found. Humans form their moves from piece events and
+        do not use it.
 
         Args:
-            callback: Function to call with the pending move (for LEDs).
+            callback: Function(move) -> bool; True when the game played the move.
 
         """
-        self._pending_move_callback = callback
+        self._indicated_move_callback = callback
 
     def set_status_callback(self, callback: Callable[[str], None]) -> None:
         """Set callback for status updates.
@@ -411,8 +399,6 @@ class Player(ABC):
 
             # Process queued move request
             if self._pending_board is not None:
-                from universalchess.board.logging import log
-
                 log.info(f"[Player] {self.name} now ready, processing queued move request")
                 pending_board = self._pending_board
                 self._pending_board = None
@@ -473,8 +459,6 @@ class Player(ABC):
         """
         # Queue the request if still initializing
         if self._state == PlayerState.INITIALIZING:
-            from universalchess.board.logging import log
-
             log.info(f"[Player] {self.name} still initializing, queueing move request")
             self._pending_board = board.copy()
             return
@@ -492,8 +476,6 @@ class Player(ABC):
             self._pending_board = None
 
         if self._state != PlayerState.READY:
-            from universalchess.board.logging import log
-
             log.warning(f"[Player] {self.name} request_move called but state is {self._state}")
             return
 
@@ -565,8 +547,6 @@ class Player(ABC):
                 # Place without any lifts - likely the lift event was missed.
                 # Submit a destination-only move (from_square == to_square signals this).
                 # GameManager will find the source by comparing board state to game state.
-                from universalchess.board.logging import log
-
                 log.warning(
                     f"[Player.on_piece_event] Place without lift on {chess.square_name(square)} - submitting destination-only move"
                 )
@@ -592,8 +572,6 @@ class Player(ABC):
                         # Remove the placed-back square and continue waiting for the actual move.
                         # E.g., for capture b4xc3 with accidental b3 nudge:
                         #   LIFT(b4), LIFT(c3), LIFT(b3), PLACE(b3) -> just remove b3, wait for PLACE(c3)
-                        from universalchess.board.logging import log
-
                         log.info(
                             f"[Player.on_piece_event] Piece returned to {chess.square_name(square)} with {len(self._lifted_squares)} lifts - treating as nudge"
                         )
@@ -609,64 +587,35 @@ class Player(ABC):
                 self._on_move_formed(chess.Move(from_sq, square))
 
     def _on_move_formed(self, move: chess.Move) -> None:
-        """Called when a move is formed from piece events.
+        """Called when a move is formed from piece events on this side's turn.
 
-        Default implementation submits via move_callback.
-        Subclasses can override to add validation (e.g., engine/Lichess
-        checking if the move matches their expected move).
+        A human's formed move is submitted via move_callback. An engine's or
+        remote player's move comes only from its indication, so a move made on
+        the board for it before it indicates one is reported as a mismatch.
 
         Args:
             move: The formed move.
 
         """
+        if self.player_type != PlayerType.HUMAN:
+            log.warning(f"[Player] {self.name}: {move.uci()} made on the board before it moved")
+            self._report_error("move_mismatch")
+            return
         if self._move_callback:
             self._move_callback(move)
 
-    def _submit_if_transcribes(self, move: chess.Move, pending: chess.Move) -> bool:
-        """Submit ``pending`` when the formed ``move`` is its transcription.
-
-        The from/to must match; the promotion piece is taken from ``pending``
-        (the board cannot sense it). A destination-only move (from == to, a
-        missed lift) matches on the destination alone.
+    def _submit_indicated_move(self, move: chess.Move) -> bool:
+        """Hand ``move`` to the game, which plays it at once if it is legal.
 
         Returns:
-            True when ``move`` transcribes ``pending`` (it was submitted),
-            False when it is some other move.
+            True when the game played the move, False when it refused it or no
+            game is listening.
 
         """
-        from universalchess.board.logging import log
-
-        if move.from_square == move.to_square:
-            matches = move.to_square == pending.to_square
-        else:
-            matches = (move.from_square, move.to_square) == (pending.from_square, pending.to_square)
-        if not matches:
+        if self._indicated_move_callback is None:
+            log.warning(f"[Player] {self.name}: no game to hand {move.uci()} to")
             return False
-        log.info(f"[Player] {self.name}: {move.uci()} transcribes pending {pending.uci()}")
-        if self._move_callback:
-            self._move_callback(pending)
-        else:
-            log.warning(f"[Player] {self.name}: no move callback set, cannot submit move")
-        return True
-
-    def indicate_move(self, move: chess.Move) -> None:  # noqa: B027 - optional hook, a no-op unless overridden
-        """Take ``move`` as the move this side wants transcribed on the board.
-
-        No-op for players that decide or compute their own moves. A seat played
-        by a connected chess app overrides this: the app's lights are its only
-        way to say which move it played.
-        """
-
-    def on_pending_move_played_from_board(self) -> None:
-        """Forget the pending move and lifted squares: the game is playing it from the board.
-
-        Called when the physical position already shows the pending move, so the
-        game plays it without waiting for the piece events to form it. Clearing
-        here stops those events from playing it a second time. Unlike
-        ``clear_pending_move`` (an app taking over), the player's turn state is
-        left for ``on_move_made`` to settle.
-        """
-        self._lifted_squares = []
+        return bool(self._indicated_move_callback(move))
 
     @abstractmethod
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:

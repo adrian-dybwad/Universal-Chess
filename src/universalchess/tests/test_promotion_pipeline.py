@@ -114,7 +114,6 @@ class _Game:
         self.physical = self.game_state.to_piece_presence_state()
         self.board_module = _FakeBoard(self.physical)
         self.correction_calls = 0
-        self.pending_move: chess.Move | None = None
 
         self.promotion_choice = promotion_choice
         self.promotion_calls: list[bool] = []
@@ -142,9 +141,6 @@ class _Game:
         return self.promotion_choice
 
     # -- player_manager protocol used by field_events --
-    def get_current_pending_move(self, _board: chess.Board) -> chess.Move | None:
-        return self.pending_move
-
     def _enter_correction(self) -> None:
         self.correction_calls += 1
         self.correction_mode.enter()
@@ -186,7 +182,6 @@ class _Game:
             on_piece_event_fn=lambda et, sq, b: self.player.on_piece_event(et, sq, b),
             on_player_move_fn=self._on_player_move,
             handle_king_lift_resign_fn=lambda _field: None,
-            execute_pending_move_fn=lambda _m: None,
             check_takeback_fn=lambda: False,
             get_kings_in_center_menu_active_fn=lambda: False,
             set_kings_in_center_menu_active_fn=lambda _v: None,

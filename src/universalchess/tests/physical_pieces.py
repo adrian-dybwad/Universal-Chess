@@ -66,13 +66,15 @@ def game_manager_on(
     takebacks: list[int],
     leds: LedCallbacks | None = None,
     beeps: list[int] | None = None,
+    **manager_options,
 ) -> GameManager:
     """A GameManager whose board reads ``pieces``; events and tasks run at once.
 
     Each takeback appends the remaining move count to ``takebacks``. That
     callback stands in for the one ``subscribe_game`` installs, without which
     takeback detection is off, and ``_is_ready`` for the running game thread.
-    Each beep's sound is appended to ``beeps`` when one is given. The caller
+    Each beep's sound is appended to ``beeps`` when one is given.
+    ``manager_options`` go to the GameManager as keyword arguments. The caller
     sets the players and unsubscribes.
     """
     reset_chess_game()
@@ -83,7 +85,9 @@ def game_manager_on(
     )
     monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.getChessState", pieces.occupancy)
     monkeypatch.setattr(f"{GAME_MANAGER_BOARD}.getChessStateLowPriority", pieces.occupancy)
-    manager = GameManager(save_to_database=False, task_worker=ImmediateTaskWorker())
+    manager = GameManager(
+        save_to_database=False, task_worker=ImmediateTaskWorker(), **manager_options
+    )
     manager.set_led_callbacks(leds if leds is not None else silent_leds())
     manager.takeback_callback = lambda: takebacks.append(len(manager.chess_board.move_stack))
     manager._is_ready = True  # noqa: SLF001 - the game thread's ready flag, no public setter
@@ -114,10 +118,14 @@ def drop(gm, pieces, square, piece):
 
 
 def play(gm, pieces, move):
-    """Make ``move`` by hand: a captured piece is lifted first, a castle's rook follows the king."""
-    board = gm.chess_board
-    captured_square = _captured_square(board, move)
-    rook_move = _castling_rook_move(board, move)
+    """Make ``move`` by hand: a captured piece is lifted first, a castle's rook follows the king.
+
+    The capture and the rook are read from where the pieces stand, not from
+    the game, which already holds a move indicated by an engine or app before
+    a hand makes it. Castling is the standard king-two-files move.
+    """
+    captured_square = _square_emptied_by_capture(pieces.board, move)
+    rook_move = _standard_castling_rook_move(pieces.board, move)
     if captured_square is not None:
         lift(gm, pieces, captured_square)
     slide(gm, pieces, move)
@@ -148,8 +156,33 @@ def _captured_square(board, move):
 def _castling_rook_move(board, move):
     if not board.is_castling(move):
         return None
-    rank = chess.square_rank(move.from_square)
-    if board.is_kingside_castling(move):
+    return _rook_move_for_king_on(move)
+
+
+def _square_emptied_by_capture(placement, move):
+    """The square ``move`` captures on, read from placement: its destination, or en passant."""
+    if placement.piece_at(move.to_square) is not None:
+        return move.to_square
+    mover = placement.piece_at(move.from_square)
+    crosses_files = chess.square_file(move.from_square) != chess.square_file(move.to_square)
+    if mover is not None and mover.piece_type == chess.PAWN and crosses_files:
+        return chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))
+    return None
+
+
+def _standard_castling_rook_move(placement, move):
+    """The rook's move when ``move`` is a king moving two files, from piece placement alone."""
+    mover = placement.piece_at(move.from_square)
+    if mover is None or mover.piece_type != chess.KING:
+        return None
+    if abs(chess.square_file(move.from_square) - chess.square_file(move.to_square)) != 2:
+        return None
+    return _rook_move_for_king_on(move)
+
+
+def _rook_move_for_king_on(castle):
+    rank = chess.square_rank(castle.from_square)
+    if chess.square_file(castle.to_square) > chess.square_file(castle.from_square):
         return chess.Move(chess.square(7, rank), chess.square(5, rank))
     return chess.Move(chess.square(0, rank), chess.square(3, rank))
 

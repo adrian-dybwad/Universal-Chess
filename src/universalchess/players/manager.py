@@ -33,10 +33,9 @@ class PlayerManager:
     - Notifies both players of moves made
     - Manages player lifecycle (start/stop)
 
-    All players receive piece events and submit moves via callback.
-    The difference is how they process events:
-    - Human: Forms move from lift/place, submits any move
-    - Engine/Lichess: Has pending move, only submits if events match
+    A human's piece events form its moves, submitted via the move callback.
+    An engine or remote player indicates its move instead; the game plays it
+    at once and guides the pieces after it.
 
     Example:
         # Setup
@@ -45,7 +44,7 @@ class PlayerManager:
 
         manager = PlayerManager(white_player, black_player)
         manager.set_move_callback(on_move)
-        manager.set_pending_move_callback(on_pending_move)  # For LED display
+        manager.set_indicated_move_callback(on_indicated_move)
         manager.start()
 
         # On each turn
@@ -65,7 +64,7 @@ class PlayerManager:
         white_player: Player,
         black_player: Player,
         move_callback: Callable[[chess.Move], bool] | None = None,
-        pending_move_callback: Callable[[chess.Move], None] | None = None,
+        indicated_move_callback: Callable[[chess.Move, chess.Color], bool] | None = None,
         status_callback: Callable[[str], None] | None = None,
         error_callback: Callable[[str], None] | None = None,
         ready_callback: Callable[[], None] | None = None,
@@ -76,7 +75,8 @@ class PlayerManager:
             white_player: The player for White.
             black_player: The player for Black.
             move_callback: Called when any player submits a move.
-            pending_move_callback: Called when a player has a pending move (for LEDs).
+            indicated_move_callback: Called with an engine's or remote player's
+                move and its colour; True when the game played it.
             status_callback: Called with status messages.
             error_callback: Called when a player reports an error (e.g., place without lift).
             ready_callback: Called when all players are ready.
@@ -85,7 +85,7 @@ class PlayerManager:
         self._white_player = white_player
         self._black_player = black_player
         self._move_callback = move_callback
-        self._pending_move_callback = pending_move_callback
+        self._indicated_move_callback = indicated_move_callback
         self._status_callback = status_callback
         self._error_callback = error_callback
         self._ready_callback = ready_callback
@@ -113,10 +113,9 @@ class PlayerManager:
             self._white_player.set_move_callback(self._move_callback)
             self._black_player.set_move_callback(self._move_callback)
 
-        # Pending move callback - for LED display
-        if self._pending_move_callback:
-            self._white_player.set_pending_move_callback(self._pending_move_callback)
-            self._black_player.set_pending_move_callback(self._pending_move_callback)
+        if self._indicated_move_callback:
+            self._white_player.set_indicated_move_callback(self._indicated_by(self._white_player))
+            self._black_player.set_indicated_move_callback(self._indicated_by(self._black_player))
 
         # Status callback
         if self._status_callback:
@@ -175,18 +174,30 @@ class PlayerManager:
         self._white_player.set_move_callback(callback)
         self._black_player.set_move_callback(callback)
 
-    def set_pending_move_callback(self, callback: Callable[[chess.Move], None]) -> None:
-        """Set callback for when a player has a pending move to display.
+    def set_indicated_move_callback(
+        self, callback: Callable[[chess.Move, chess.Color], bool]
+    ) -> None:
+        """Set the callback that receives an engine's or remote player's move.
 
-        Used for LED display. Called when engine computes or server sends.
+        Each player's indication reaches ``callback`` with the colour the player
+        holds at that moment, so the game can refuse a move from the side that
+        is not to move (a result computed before a takeback or a seat swap).
 
         Args:
-            callback: Function(move) called for LED display.
+            callback: Function(move, color) -> bool; True when the game played it.
 
         """
-        self._pending_move_callback = callback
-        self._white_player.set_pending_move_callback(callback)
-        self._black_player.set_pending_move_callback(callback)
+        self._indicated_move_callback = callback
+        self._white_player.set_indicated_move_callback(self._indicated_by(self._white_player))
+        self._black_player.set_indicated_move_callback(self._indicated_by(self._black_player))
+
+    def _indicated_by(self, player: Player) -> Callable[[chess.Move], bool]:
+        def forward(move: chess.Move) -> bool:
+            if self._indicated_move_callback is None:
+                return False
+            return self._indicated_move_callback(move, player.color)
+
+        return forward
 
     def set_ready_callback(self, callback: Callable[[], None]) -> None:
         """Set callback for when all players are ready.
@@ -265,9 +276,10 @@ class PlayerManager:
         self._black_player.stop()
 
     def clear_pending_moves(self) -> None:
-        """Clear any pending moves from both players.
+        """Discard any move a player is still computing or has yet to hand over.
 
-        Called when an external app connects and takes over game control.
+        Called when an external app connects and takes over game control, and
+        when the game ends, so a result arriving later is not played.
         """
         for player in [self._white_player, self._black_player]:
             if hasattr(player, "clear_pending_move"):
@@ -377,8 +389,8 @@ class PlayerManager:
         # Wire callbacks to new player
         if self._move_callback:
             player.set_move_callback(self._move_callback)
-        if self._pending_move_callback:
-            player.set_pending_move_callback(self._pending_move_callback)
+        if self._indicated_move_callback:
+            player.set_indicated_move_callback(self._indicated_by(player))
         if self._status_callback:
             player.set_status_callback(self._status_callback)
         if self._error_callback:
@@ -442,21 +454,6 @@ class PlayerManager:
 
         """
         return self.get_player(board.turn)
-
-    def get_current_pending_move(self, board: chess.Board) -> chess.Move | None:
-        """Get the pending move from the current player, if any.
-
-        For engine/Lichess players, this returns the computed move waiting
-        to be executed on the physical board. For humans, returns None.
-
-        Args:
-            board: Current board position.
-
-        Returns:
-            The pending move, or None if no move is pending.
-
-        """
-        return self.get_current_player(board).pending_move
 
     def request_move(self, board: chess.Board) -> None:
         """Request a move from the current player.

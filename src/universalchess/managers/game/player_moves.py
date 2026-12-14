@@ -148,8 +148,15 @@ def _abort_move_attempt(ctx: PlayerMoveContext) -> None:
         ctx.provide_correction_guidance_fn(current_state, expected_state)
 
 
-def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
-    """Execute a complete move submitted by a player (behavior-identical to prior GameManager impl).
+def execute_complete_move(
+    ctx: PlayerMoveContext, move: chess.Move, *, made_on_board: bool = True
+) -> None:
+    """Play a complete move: push it, switch the turn, and queue the post-move work.
+
+    ``made_on_board`` is False for a move indicated by an engine, a remote
+    opponent or an app: the pieces have not moved yet, so there is nothing to
+    confirm with a sound and flash, and no castling rook to follow the king.
+    Correction guides the pieces to it instead.
 
     The game-over guard consults the authoritative ``game_state.is_game_over``
     (board terminal OR an external result such as a time forfeit, resignation, or
@@ -175,7 +182,7 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
 
     # Castling is the king's two-square move; capture the rook-follow before the
     # push so the rook physically following the king is recognised as completion.
-    rook_follow = _castling_rook_move(ctx.chess_board, move)
+    rook_follow = _castling_rook_move(ctx.chess_board, move) if made_on_board else None
 
     # Checked here, not by catching push_move's ValueError: push_move notifies
     # observers after the board has taken the move, so an error from one of them
@@ -186,12 +193,13 @@ def execute_complete_move(ctx: PlayerMoveContext, move: chess.Move) -> None:
         return
     ctx.game_state.push_move(move)
 
-    ctx.led.off()
-    # Move/place confirmation beep: fires with the place-confirmation flash on the
-    # target square, so it is categorised as a piece_event (controlled by the
-    # Sound menu's "Piece Events" switch), not a game_event (check/checkmate).
-    ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
-    ctx.led.single_fast(target_square, repeat=1)
+    if made_on_board:
+        ctx.led.off()
+        # Move/place confirmation beep: fires with the place-confirmation flash on the
+        # target square, so it is categorised as a piece_event (controlled by the
+        # Sound menu's "Piece Events" switch), not a game_event (check/checkmate).
+        ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
+        ctx.led.single_fast(target_square, repeat=1)
 
     fen_after_move = str(ctx.chess_board.fen())
 
@@ -305,33 +313,40 @@ def check_and_handle_promotion(ctx: PlayerMoveContext, move: chess.Move) -> ches
         return None
 
     log.info(f"[GameManager._check_and_handle_promotion] Promotion detected for {move.uci()}")
-    ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="game_event")
-
-    ctx.set_is_showing_promotion_fn(True)
-    try:
-        if ctx.on_promotion_needed_fn:
-            promotion_choice = ctx.on_promotion_needed_fn(is_white_promotion)
-        else:
-            log.warning(
-                "[GameManager._check_and_handle_promotion] No promotion callback, defaulting to queen"
-            )
-            promotion_choice = "q"
-    finally:
-        ctx.set_is_showing_promotion_fn(False)
-
-    promotion_map = {
-        "q": chess.QUEEN,
-        "r": chess.ROOK,
-        "b": chess.BISHOP,
-        "n": chess.KNIGHT,
-    }
-    promotion_piece = promotion_map.get(str(promotion_choice).lower(), chess.QUEEN)
-
+    promotion_piece = ask_promotion_piece(ctx, is_white=is_white_promotion)
     promotion_move = chess.Move(move.from_square, move.to_square, promotion=promotion_piece)
     log.info(
         f"[GameManager._check_and_handle_promotion] Created promotion move: {promotion_move.uci()}"
     )
     return promotion_move
+
+
+_PROMOTION_PIECES = {
+    "q": chess.QUEEN,
+    "r": chess.ROOK,
+    "b": chess.BISHOP,
+    "n": chess.KNIGHT,
+}
+
+
+def ask_promotion_piece(ctx: PlayerMoveContext, *, is_white: bool) -> chess.PieceType:
+    """Beep and ask the user which piece a pawn promotes to; blocks until answered.
+
+    A queen when no one can be asked, or the answer is not a promotion piece.
+    """
+    ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="game_event")
+    ctx.set_is_showing_promotion_fn(True)
+    try:
+        if ctx.on_promotion_needed_fn:
+            promotion_choice = ctx.on_promotion_needed_fn(is_white)
+        else:
+            log.warning(
+                "[GameManager.ask_promotion_piece] No promotion callback, defaulting to queen"
+            )
+            promotion_choice = "q"
+    finally:
+        ctx.set_is_showing_promotion_fn(False)
+    return _PROMOTION_PIECES.get(str(promotion_choice).lower(), chess.QUEEN)
 
 
 def on_player_move(ctx: PlayerMoveContext, move: chess.Move) -> bool:

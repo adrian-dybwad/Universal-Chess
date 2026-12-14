@@ -129,9 +129,9 @@ describe('interpolateClock', () => {
   });
 
   it('does not age either side during the engine hand-off grace window', () => {
-    // begin_opponent_turn() briefly reports no active side while the engine's
-    // move is transcribed onto the board. Neither clock may move then, or the
-    // web would bill the hand-off delay to a player the board is not charging.
+    // begin_engine_move_grace() briefly reports no active side after the
+    // engine's move is played. Neither clock may move then, or the web would
+    // bill the hand-off delay to a player the board is not charging.
     const clock = makeClock({ active_color: null });
     const { white, black } = interpolateClock(clock, CLIENT_RECEIVED_AT_MS + 10_000);
     expect(white).toBe(300);

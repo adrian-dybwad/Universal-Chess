@@ -58,11 +58,12 @@ def board_stub(monkeypatch):
 
 @pytest.fixture
 def manager():
-    """GameManager stand-in after e2e4."""
+    """GameManager stand-in after e2e4; it plays no lit move, so the emulator paints them."""
     stub = MagicMock()
     stub.get_fen.return_value = AFTER_E4_FEN
     stub.is_guiding_physical_board = False
     stub.board_guidance_count = 0
+    stub.indicate_app_move.return_value = False
     return stub
 
 

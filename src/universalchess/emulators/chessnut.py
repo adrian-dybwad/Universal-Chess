@@ -543,10 +543,16 @@ class Chessnut:
                     "start position - not entering setup mode"
                 )
 
-        # Normal move indicator (or all-off) - existing behavior.
+        # Normal move indicator (or all-off). The app's move is shown by the
+        # game's own guidance once played, so its lights are not painted.
+        if (
+            squares_to_light
+            and self.manager is not None
+            and self.manager.indicate_app_move(squares_to_light)
+        ):
+            self._app_leds.forget()
+            return
         self._app_leds.paint(lambda: self._paint_move_indicator(squares_to_light))
-        if squares_to_light and self.manager is not None:
-            self.manager.indicate_app_move(squares_to_light)
 
     @staticmethod
     def _paint_move_indicator(squares_to_light) -> None:

@@ -49,7 +49,7 @@ from universalchess.tests.physical_pieces import (
     slide,
     take_back_by_hand,
 )
-from universalchess.tests.scripted_players import MoveRequestRecordingPlayer, ScriptedEngine
+from universalchess.tests.scripted_players import IndicatingEngine, MoveRequestRecordingPlayer
 
 WRONG_MOVE = board_module.SOUND_WRONG_MOVE
 E4 = chess.Move.from_uci("e2e4")
@@ -97,7 +97,7 @@ def make_gm(monkeypatch, pieces, takebacks, lit, beeps):
     """Build the GameManager for ``white`` and ``black``; players are started.
 
     Takebacks reach the players as ``LocalController._on_takeback`` passes them
-    on, so an engine's pending reply is cleared.
+    on.
     """
     managers = []
 
@@ -245,25 +245,24 @@ def test_the_last_moved_piece_can_still_be_captured_by_lifting_it_first(two_huma
 def test_taking_a_move_back_while_the_engine_reply_is_shown_plays_no_wrong_move_sound(
     make_gm, pieces, takebacks, beeps, requests
 ):
-    """With the engine's reply lit for the human to make, 1.e4 is still taken back quietly.
+    """With the engine's reply in the game but not yet made, 1.e4 is still taken back quietly.
 
-    The e4 pawn is not the piece the pending reply moves, so its lift was
-    read as the wrong piece for that move. How the regression manifests:
-    ``SOUND_WRONG_MOVE`` at the lift, 1.e4 left on the board, or the engine's
-    reply still pending after the takeback.
+    The e4 pawn is not the piece the reply moves, so its lift was read as the
+    wrong piece for that move. The pieces never showed 1...e5, so the e4 pawn
+    back on e2 takes back both moves. How the regression manifests:
+    ``SOUND_WRONG_MOVE`` at the lift, or a move left on the board.
     """
-    engine = ScriptedEngine([E5], requests)
-    gm = make_gm(HumanPlayer(), engine)
+    gm = make_gm(HumanPlayer(), IndicatingEngine([E5], requests))
     play(gm, pieces, E4)
-    assert engine.pending_move == E5
+    assert gm.chess_board.move_stack == [E4, E5]
     beeps.clear()
 
-    take_back_by_hand(gm, pieces)
+    slide(gm, pieces, chess.Move(E4.to_square, E4.from_square))
 
     assert WRONG_MOVE not in beeps
     assert gm.chess_board.move_stack == []
-    assert takebacks == [0]
-    assert engine.pending_move is None
+    assert takebacks == [1, 0]
+    assert gm.correction_mode.is_active is False
 
 
 def test_returning_the_opponents_lichess_move_is_signalled_at_the_lift(make_gm, pieces, beeps):

@@ -122,12 +122,11 @@ class FieldEventContext:
     event_callback: Callable | None
     enter_correction_mode_fn: Callable[[], None]
     provide_correction_guidance_fn: Callable[[object, object], None]
-    handle_field_event_in_correction_mode_fn: Callable[[int], None]
+    handle_field_event_in_correction_mode_fn: Callable[[int, int], None]  # (piece_event, field)
     handle_piece_event_without_player_fn: Callable[[int], None]
     on_piece_event_fn: Callable[[str, int, chess.Board], None]
     on_player_move_fn: Callable[[chess.Move], bool]
     handle_king_lift_resign_fn: Callable[[int], None]
-    execute_pending_move_fn: Callable[[chess.Move], None]
     check_takeback_fn: Callable[[], bool]
 
     # Menu state and callbacks
@@ -206,24 +205,17 @@ def _lift_may_begin_takeback(
     ctx: FieldEventContext,
     field: int,
     piece_color: chess.Color | None,
-    pending_move: chess.Move | None,
 ) -> bool:
     """Whether this lift is the last move's piece, lifted as the first step of a takeback.
 
     Not when a move is under way (the side to move lifted its piece, so this is
-    the piece it captures), not for a square the pending engine or Lichess move
-    uses, and not when no physical takeback is allowed.
+    the piece it captures), and not when no physical takeback is allowed.
     """
     if piece_color is None or piece_color == ctx.chess_board.turn:
         return False
     if field not in _last_move_origins(ctx.chess_board):
         return False
     if getattr(ctx.move_state, "source_square", INVALID_SQUARE) != INVALID_SQUARE:
-        return False
-    if pending_move is not None and (
-        ctx.move_state.pending_move_source_lifted != INVALID_SQUARE
-        or field in (pending_move.from_square, pending_move.to_square)
-    ):
         return False
     return ctx.physical_takeback_allowed_fn()
 
@@ -274,8 +266,6 @@ def _place_is_noise_on_matching_board(ctx: FieldEventContext) -> bool:
     swallow a real PLACE.
     """
     if getattr(ctx.move_state, "source_square", INVALID_SQUARE) != INVALID_SQUARE:
-        return False
-    if getattr(ctx.move_state, "pending_move_source_lifted", INVALID_SQUARE) != INVALID_SQUARE:
         return False
     expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
     physical_state = ctx.board_module.getChessState()
@@ -360,10 +350,12 @@ def process_field_event(
     # ===========================================================================
     # CASTLING ROOK-FOLLOW: after the king's two-square move the rook must be
     # physically moved to its castling square. That follow-up is the completion of
-    # the castle, not a new move - recognise it here (before the pending-move and
-    # no-legal-moves guards, which would otherwise see the rook as an illegal piece
-    # on the opponent's turn). Any interaction other than the expected rook move is
-    # treated as invalid and handed to correction mode.
+    # the castle, not a new move - recognise it here (before the no-legal-moves
+    # guard, which would otherwise see the rook as an illegal piece on the
+    # opponent's turn). Any interaction other than the expected rook move is
+    # treated as invalid and handed to correction mode. A reply indicated before
+    # the rook moved takes the rook into the move it guides (see
+    # GameManager._take_castling_rook_still_to_move), so this is not armed then.
     # ===========================================================================
     rook_pending = getattr(ctx.move_state, "castling_rook_pending", None)
     if rook_pending is not None:
@@ -382,9 +374,9 @@ def process_field_event(
                 f"[process_field_event] Castling completed: rook placed on {chess.square_name(rook_to)}"
             )
             if ctx.correction_mode.is_active:
-                # The opponent's reply arrived before the rook moved and found
-                # it out of place; the placed rook may be all correction awaits.
-                ctx.handle_field_event_in_correction_mode_fn(piece_event)
+                # A correction began before the rook moved; the placed rook
+                # may be all it awaits.
+                ctx.handle_field_event_in_correction_mode_fn(piece_event, field)
                 return
             ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
             ctx.led.off()
@@ -402,50 +394,8 @@ def process_field_event(
         _enter_physical_correction(ctx)
         return
 
-    def _pending_move_context():
-        """Build pending-move context safely.
-
-        This function centralizes all pending-move derived flags so they stay consistent
-        and avoids dereferencing ctx.player_manager when not present.
-        """
-        if not ctx.player_manager:
-            return None, False, None
-        pending = ctx.player_manager.get_current_pending_move(ctx.chess_board)
-        is_capture = pending is not None and ctx.chess_board.is_capture(pending)
-        capture_sq = pending.to_square if is_capture else None
-        return pending, is_capture, capture_sq
-
-    def _physical_matches_expected_after_pending_move(
-        *,
-        pending: chess.Move,
-        require_capture_square_event: bool,
-        capture_square: int | None,
-    ) -> bool:
-        """Return True if the physical board matches the expected post-move state.
-
-        For captures, this can be gated on whether we've seen any event (LIFT or PLACE)
-        on the capture square.
-        """
-        if require_capture_square_event:
-            if capture_square is None:
-                return False
-            if not ctx.move_state.has_seen_capture_square_event(capture_square):
-                return False
-
-        expected_board_after = ctx.chess_board.copy()
-        expected_board_after.push(pending)
-        expected_state_after = ctx.chess_board_to_state_fn(expected_board_after)
-        current_physical_state = ctx.board_module.getChessState()
-        return (
-            expected_state_after is not None
-            and current_physical_state is not None
-            and ChessGameState.states_match(current_physical_state, expected_state_after)
-        )
-
-    pending_move, is_pending_capture, pending_capture_square = _pending_move_context()
-
     def _try_execute_normal_move_from_physical_state(*, placed_square: int) -> bool:
-        """Attempt to execute a normal (non-pending) move based on physical board state.
+        """Attempt to execute the side to move's own move based on physical board state.
 
         Occupancy of a unique legal resulting position from the lifted source is
         accepted even when ``placed_square`` is a path square rather than the
@@ -542,86 +492,23 @@ def process_field_event(
 
     # Handle correction mode - piece events help correct the board
     if ctx.correction_mode.is_active:
-        # Track the pending source (and capture square) even while correcting.
-        # Those flags live below the correction early-return in the normal path,
-        # so a Lichess ply transcribed during correction never set them and the
-        # PLACE was treated as a remaining pre-move mismatch.
-        if pending_move is not None and is_lift:
-            if field == pending_move.from_square:
-                ctx.move_state.pending_move_source_lifted = pending_move.from_square
-            if (
-                is_pending_capture
-                and pending_capture_square is not None
-                and field == pending_capture_square
-            ):
-                ctx.move_state.record_capture_square_event(pending_capture_square)
-
-        # IMPORTANT: Even while correction mode is active, allow the forced/pending move
-        # to be executed if the physical board already matches the expected post-move state.
-        #
-        # This prevents a deadlock where an unrelated bump triggers correction mode mid-sequence,
-        # and then placing the forced move on the correct target never gets accepted because
-        # correction mode compares against the pre-move logical state.
-        #
-        # The board then matches the game, so correction ends, silently as in
-        # the occupancy branch below. Left on, it lasted until the next move
-        # was accepted, and the emulators held back any app lights until then.
-        if (
-            pending_move is not None and piece_event == 1  # PLACE
-        ):
-            if (not is_pending_capture) or (
-                pending_capture_square is not None
-                and ctx.move_state.has_seen_capture_square_event(pending_capture_square)
-            ):
-                if _physical_matches_expected_after_pending_move(
-                    pending=pending_move,
-                    require_capture_square_event=is_pending_capture,
-                    capture_square=pending_capture_square,
-                ):
-                    log.info(
-                        f"[GameManager.receive_field] (correction_mode) Physical board matches expected state after "
-                        f"{pending_move.uci()} - executing pending move directly"
-                    )
-                    ctx.execute_pending_move_fn(pending_move)
-                    ctx.correction_mode.exit()
-                    return
-
-            # The indicated ply was transcribed but another piece is still
-            # out of place, so occupancy is not the post-move layout.
-            # Apply the pending ply anyway: remaining guidance must be against
-            # the new position (the leftover piece), not "put this one back".
-            if (
-                field == pending_move.to_square
-                and ctx.move_state.pending_move_source_lifted == pending_move.from_square
-            ):
-                log.info(
-                    f"[GameManager.receive_field] (correction_mode) Pending move "
-                    f"{pending_move.uci()} transcribed with remaining occupancy mismatch - "
-                    "executing pending move so correction follows the new position"
-                )
-                ctx.execute_pending_move_fn(pending_move)
-                current_state = ctx.board_module.getChessState()
-                expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
-                if (
-                    current_state is not None
-                    and expected_state is not None
-                    and not ChessGameState.states_match(current_state, expected_state)
-                ):
-                    ctx.enter_correction_mode_fn()
-                    ctx.provide_correction_guidance_fn(current_state, expected_state)
-                return
+        # The pieces follow a move the game already played (an engine's, a
+        # remote opponent's or an app's): every event is a step toward it or a
+        # piece off it, never the side to move's own move.
+        if getattr(ctx.correction_mode, "transcription", None) is not None:
+            ctx.handle_field_event_in_correction_mode_fn(piece_event, field)
+            return
 
         # Human move: occupancy that uniquely matches a legal resulting
         # position is a completed move, even if this PLACE is on a path square
-        # that is not a legal destination. Pending moves are excluded so an
-        # engine/Lichess destination is not replaced by a different legal
-        # occupancy, and so is an engine, Lichess or app turn still waiting
-        # for its move: a refused d7d5 for a ChessLink app's seat, set down on
-        # d5 again, was played here though the app never lit it (the same
-        # guard as the wait check below). Exit correction here rather than via
-        # GameManager._exit_correction_mode: that helper re-prompts the side
-        # to move, and execute_complete_move already switched the turn.
-        if pending_move is None and piece_event == 1 and _side_to_move_forms_own_moves(ctx):
+        # that is not a legal destination. Not for an engine, Lichess or app
+        # turn still waiting for its move: a refused d7d5 for a ChessLink app's
+        # seat, set down on d5 again, was played here though the app never lit
+        # it (the same guard as the wait check below). Exit correction here
+        # rather than via GameManager._exit_correction_mode: that helper
+        # re-prompts the side to move, and execute_complete_move already
+        # switched the turn.
+        if piece_event == 1 and _side_to_move_forms_own_moves(ctx):
             source_square = getattr(ctx.move_state, "source_square", INVALID_SQUARE)
             submitted_move = find_legal_move_matching_occupancy(
                 ctx.chess_board,
@@ -636,12 +523,12 @@ def process_field_event(
                     f"after {submitted_move.uci()} - accepting legal occupancy as the move"
                 )
                 accepted = bool(ctx.on_player_move_fn(submitted_move))
-                if accepted:
+                if accepted and getattr(ctx.correction_mode, "transcription", None) is None:
                     ctx.correction_mode.exit()
                     ctx.move_state.source_square = INVALID_SQUARE
                 return
 
-        ctx.handle_field_event_in_correction_mode_fn(piece_event)
+        ctx.handle_field_event_in_correction_mode_fn(piece_event, field)
         return
 
     # If no PlayerManager, handle piece events directly
@@ -650,61 +537,12 @@ def process_field_event(
             ctx.handle_piece_event_without_player_fn(field)
         return
 
-    # BOARD STATE VALIDATION FOR PENDING MOVES (must happen BEFORE forwarding to player)
-    # If there's a pending move (engine/Lichess) and the physical board matches the
-    # expected state AFTER the move, execute it directly regardless of event sequence.
-    # This handles nudges, missed lifts, or any other noise - if the board is right, the move succeeded.
-    #
-    # This check MUST happen before on_piece_event_fn() because otherwise the player
-    # may form an incorrect move from a noisy event sequence and report an error.
-    #
-    # For captures: require at least one event (LIFT or PLACE) on the capture square
-    # before using the board state shortcut. This ensures the user has interacted with
-    # the captured piece (even if some events were missed/fumbled).
-    if pending_move is not None:
-        is_capture = ctx.chess_board.is_capture(pending_move)
-        capture_square = pending_move.to_square if is_capture else None
-
-        # For captures, record any event on the capture square (LIFT or PLACE)
-        if is_capture and field == capture_square:
-            if not ctx.move_state.has_seen_capture_square_event(capture_square):
-                ctx.move_state.record_capture_square_event(capture_square)
-                log.debug(
-                    f"[GameManager.receive_field] Recorded {'LIFT' if is_lift else 'PLACE'} event on "
-                    f"capture square {chess.square_name(capture_square)}"
-                )
-
-        # Board state check only on PLACE events (not LIFT)
-        if not is_lift:
-            # For captures: only use shortcut if we've seen an event on the capture square
-            can_use_shortcut = not is_capture or ctx.move_state.has_seen_capture_square_event(
-                capture_square
-            )
-
-            if can_use_shortcut:
-                if _physical_matches_expected_after_pending_move(
-                    pending=pending_move,
-                    require_capture_square_event=is_capture,
-                    capture_square=capture_square,
-                ):
-                    log.info(
-                        f"[GameManager.receive_field] Physical board matches expected state after {pending_move.uci()} - "
-                        "executing pending move directly"
-                    )
-                    ctx.execute_pending_move_fn(pending_move)
-                    return
-            elif is_capture:
-                log.debug(
-                    f"[GameManager.receive_field] Pending capture {pending_move.uci()} - "
-                    "waiting for event on capture square"
-                )
-
     # PHYSICAL TAKEBACK: the last move's piece lifted while a takeback is allowed
     # is held as a possible takeback, without a sound or light; the placement
     # that follows decides (_continue_physical_takeback). Any other lift means a
     # capture of that piece, so the possible takeback is dropped.
     if is_lift:
-        if _lift_may_begin_takeback(ctx, field, piece_color, pending_move):
+        if _lift_may_begin_takeback(ctx, field, piece_color):
             ctx.move_state.takeback_lift_square = field
             log.info(
                 "[GameManager.receive_field] Last-moved piece lifted from %s - possible takeback",
@@ -718,8 +556,7 @@ def process_field_event(
 
     # Track normal move source square on LIFT so bumps can be tolerated and the final board state can be used.
     if (
-        pending_move is None
-        and is_lift
+        is_lift
         and piece_color is not None
         and piece_color == ctx.chess_board.turn
         and getattr(ctx.move_state, "source_square", INVALID_SQUARE) == INVALID_SQUARE
@@ -731,9 +568,7 @@ def process_field_event(
     # PLACE with no move in progress on a board that already matches: reed bounce,
     # trailing duplicate after occupancy already accepted the move, or a ghost
     # PLACE on an occupied square. Forming a destination-only move from this
-    # enters correction mode -- Lichess rejects it unless the square is the
-    # pending destination, which a bounce on the source or after turn-switch
-    # never is. A real missed-lift move vacates a source square, so occupancy
+    # enters correction mode. A real missed-lift move vacates a source square, so occupancy
     # no longer matches and this guard does not fire. Checked before
     # _try_execute_normal_move_from_physical_state, which clears source_square
     # on a put-back; that PLACE must still reach the player so the lift buffer
@@ -746,16 +581,13 @@ def process_field_event(
         return
 
     # Waiting for engine/Lichess: occupancy of a legal layout is not that ply.
-    # Accepting it locally desyncs from the server, and the later indicated
-    # move then lights from-to over the mismatch so correction asks to undo the
-    # transcribed ply instead of the piece that was out of place. A connected
-    # app's seat is the exception at the start of a game: an app on Black
-    # lights nothing until White moves, so the user's legal opening is what
-    # shows the app's seat is the other colour; once it moves there, the move
-    # is the user's own and is played below.
+    # Accepting it locally desyncs from the server, and the indicated move
+    # would then be refused. A connected app's seat is the exception at the
+    # start of a game: an app on Black lights nothing until White moves, so the
+    # user's legal opening is what shows the app's seat is the other colour;
+    # once it moves there, the move is the user's own and is played below.
     if (
-        pending_move is None
-        and not is_lift
+        not is_lift
         and not _side_to_move_forms_own_moves(ctx)
         and not _users_opening_seats_the_app(ctx, field)
     ):
@@ -779,64 +611,8 @@ def process_field_event(
                 return
 
     # BOARD STATE VALIDATION FOR NORMAL MOVES (must happen BEFORE forwarding to player)
-    if pending_move is None and not is_lift:
+    if not is_lift:
         if _try_execute_normal_move_from_physical_state(placed_square=field):
-            return
-
-    # Check for "wrong piece lifted during forced move" on LIFT events
-    # If there's a pending move (engine/Lichess) and the user lifts a piece that is NOT
-    # the source of the pending move AND NOT the capture target, enter correction mode.
-    # This prevents confusion when the user picks up the wrong piece during a forced move.
-    #
-    # Valid lifts during a pending move:
-    # - The piece that needs to move (pending_move.from_square)
-    # - The piece being captured (pending_move.to_square, if it's a capture)
-    #
-    # IMPORTANT: Skip this check if the user has already lifted the correct piece for
-    # the pending move. When the forced move source has been lifted and the user is now
-    # bumping/adjusting another piece (e.g., removing the captured piece), we should
-    # not trigger an error.
-    pending_move_in_progress = ctx.move_state.pending_move_source_lifted != INVALID_SQUARE and (
-        not is_pending_capture
-        or (
-            pending_capture_square is not None
-            and ctx.move_state.has_seen_capture_square_event(pending_capture_square)
-        )
-    )
-    if (
-        is_lift
-        and pending_move is not None
-        and piece_color is not None
-        and not pending_move_in_progress
-    ):
-        pending_from_square = pending_move.from_square
-        pending_to_square = pending_move.to_square
-        is_pending_capture_local = ctx.chess_board.is_capture(pending_move)
-
-        # Allow lifting from: source square OR capture target square
-        is_valid_lift = field == pending_from_square or (
-            is_pending_capture_local and field == pending_to_square
-        )
-
-        # Track when the correct source piece is lifted for the pending move
-        if is_valid_lift and field == pending_from_square:
-            ctx.move_state.pending_move_source_lifted = pending_from_square
-            log.debug(
-                f"[GameManager.receive_field] Pending move source {chess.square_name(pending_from_square)} lifted - "
-                "subsequent bumps/adjustments allowed"
-            )
-
-        if not is_valid_lift:
-            pending_piece = ctx.chess_board.piece_at(pending_from_square)
-            pending_piece_name = (
-                chess.piece_name(pending_piece.piece_type) if pending_piece else "piece"
-            )
-            log.warning(
-                f"[GameManager.receive_field] Wrong piece lifted at {chess.square_name(field)} - "
-                f"expected {pending_piece_name} at {chess.square_name(pending_from_square)} for pending move {pending_move.uci()} - "
-                "entering correction mode"
-            )
-            _enter_physical_correction(ctx)
             return
 
     # Check for "piece with no legal moves" on LIFT events
@@ -846,37 +622,6 @@ def process_field_event(
     # - Player lifting opponent's piece (which has no legal moves since it's not their turn)
     # - Lifting an empty square (piece_color is None, handled separately)
     if is_lift and piece_color is not None:
-        # During a forced/pending move sequence, once the correct source piece has been lifted,
-        # allow subsequent bumps/adjustments without triggering correction mode based on
-        # the current position's legal moves (which are turn-dependent).
-        #
-        # Example: black forced move is pending, user lifts black source piece, then bumps a
-        # white pawn. That pawn has no legal moves because it's not White's turn, but this
-        # should not force correction mode mid-sequence.
-        #
-        # IMPORTANT: For pending CAPTURES, lifting the capture square first (to remove the captured piece)
-        # is a normal/valid sequence. Do not treat that as "no legal moves" just because it's the
-        # opponent's piece on the opponent's turn.
-        allow_bumps_without_legal_move_check = False
-        if pending_move is not None:
-            if (
-                is_pending_capture
-                and pending_capture_square is not None
-                and field == pending_capture_square
-            ):
-                allow_bumps_without_legal_move_check = True
-            else:
-                allow_bumps_without_legal_move_check = (
-                    ctx.move_state.pending_move_source_lifted != INVALID_SQUARE
-                    and (
-                        (not is_pending_capture)
-                        or (
-                            pending_capture_square is not None
-                            and ctx.move_state.has_seen_capture_square_event(pending_capture_square)
-                        )
-                    )
-                )
-
         # If the lifted piece is the opponent's piece, this is often the first step of a legal capture
         # (players frequently lift the captured piece before moving their own piece).
         #
@@ -884,10 +629,9 @@ def process_field_event(
         # instead, only treat it as an error if there is no legal capture to this square.
         # If a normal move is already in progress (source lifted), tolerate bumps without
         # forcing correction mode due to turn-dependent legal move evaluation.
-        normal_move_in_progress = (
+        skip_no_legal_moves_check = (
             getattr(ctx.move_state, "source_square", INVALID_SQUARE) != INVALID_SQUARE
         )
-        skip_no_legal_moves_check = allow_bumps_without_legal_move_check or normal_move_in_progress
         if not skip_no_legal_moves_check and piece_color != ctx.chess_board.turn:
             has_legal_capture_to_square = any(
                 (move.to_square == field and ctx.chess_board.is_capture(move))

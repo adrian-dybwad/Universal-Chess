@@ -11,15 +11,15 @@
 Why these tests exist
 ---------------------
 Accepting a takeback POSTs to Lichess, which then streams a shorter ``moves``
-string. The player only treated a changed string as a new last move (pending
-replication). The logical game, clocks, and correction LEDs stayed on the
+string. The player only treated a changed string as a new last move to
+replicate. The logical game, clocks, and correction LEDs stayed on the
 pre-takeback position while Lichess had already undone the ply.
 
 How a regression manifests
 --------------------------
 server_move_list_delta reports 0 removed; the rewind callback is not called;
 _last_processed_moves stays long so the remaining last move is re-presented
-as a pending opponent move.
+as the opponent's move.
 """
 
 import chess
@@ -69,25 +69,22 @@ def test_delta_divergent_line_removes_then_adds():
     assert added == ["c7c5"]
 
 
-def test_server_takeback_rewinds_and_clears_pending():
+def test_server_takeback_rewinds_to_the_remaining_ply_count():
     """A shorter stream must rewind to the remaining ply count.
 
     Why: after Accept, the next gameState has fewer UCIs. Failure: rewind is
-    not called, or remaining is the old count, or a pending opponent move is
-    left from the undone ply.
+    not called, or remaining is the old count.
     """
     player = LichessPlayer()
     player._player_is_white = True
     player._last_processed_moves = "e2e4 e7e5"
     player._remote_moves = "e2e4 e7e5"
-    player._pending_move = chess.Move.from_uci("e7e5")
     rewound = []
     player.set_remote_takeback_callback(lambda n: rewound.append(n))
 
     player._sync_server_moves("e2e4")
 
     assert rewound == [1]
-    assert player._pending_move is None
     assert player._last_processed_moves == "e2e4"
     assert player._remote_moves == "e2e4"
 
@@ -110,22 +107,22 @@ def test_server_takeback_to_start_rewinds_to_zero():
     assert player._last_processed_moves == ""
 
 
-def test_new_remote_move_still_becomes_pending():
+def test_new_remote_move_is_still_indicated():
     """Append-only updates must not fire rewind.
 
-    How the regression manifests: rewind([2]) on e2e4 e7e5, or no pending move.
+    How the regression manifests: rewind([2]) on e2e4 e7e5, or nothing is indicated.
     """
     player = LichessPlayer()
     player._player_is_white = True
     player._last_processed_moves = "e2e4"
     player._remote_moves = "e2e4"
-    pending = []
-    player._pending_move_callback = lambda m: pending.append(m)
+    indicated = []
+    player.set_indicated_move_callback(lambda m: indicated.append(m) or True)
     rewound = []
     player.set_remote_takeback_callback(lambda n: rewound.append(n))
 
     player._sync_server_moves("e2e4 e7e5")
 
     assert rewound == []
-    assert pending == [chess.Move.from_uci("e7e5")]
+    assert indicated == [chess.Move.from_uci("e7e5")]
     assert player._last_processed_moves == "e2e4 e7e5"

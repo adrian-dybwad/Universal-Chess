@@ -13,7 +13,7 @@ Why these tests exist
 A takeback asks no one to move, so after a human takes back an engine's reply
 the engine does not play again: the human may go on to take back their own
 move too. Nothing showed that state. No light was lit, the engine had no
-pending move, and the only way to get it to play was by accident (a piece
+move to show, and the only way to get it to play was by accident (a piece
 moved and put back ended a correction, which asked the engine to move).
 
 Now the wait is a state of the game. The human's own last move is lit as the
@@ -42,7 +42,7 @@ from universalchess.tests.physical_pieces import (
     slide,
     take_back_by_hand,
 )
-from universalchess.tests.scripted_players import MoveRequestRecordingPlayer, ScriptedEngine
+from universalchess.tests.scripted_players import IndicatingEngine, MoveRequestRecordingPlayer
 
 E4 = chess.Move.from_uci("e2e4")
 E5 = chess.Move.from_uci("e7e5")
@@ -77,7 +77,7 @@ def make_gm(monkeypatch, pieces, lit, waits):
     ``waits`` gets True when a wait starts and False when it ends.
 
     Takebacks reach the players as ``LocalController._on_takeback`` passes them
-    on, so the engine's pending reply is cleared.
+    on.
     """
     managers = []
 
@@ -105,18 +105,20 @@ def make_gm(monkeypatch, pieces, lit, waits):
 
 @pytest.fixture
 def engine(requests):
-    return ScriptedEngine([E5, C5], requests)
+    return IndicatingEngine([E5, C5], requests)
 
 
 @pytest.fixture
 def waiting_gm(make_gm, pieces, engine, requests, lit):
     """1.e4 e5 played, then the engine's 1...e5 taken back by hand.
 
-    The engine was asked once, for 1...e5; ``requests`` and ``lit`` are cleared
-    so each test sees only what follows the takeback.
+    The engine was asked once, for 1...e5, which the game played at once; the
+    hand then made it. ``requests`` and ``lit`` are cleared so each test sees
+    only what follows the takeback.
     """
     gm = make_gm(HumanPlayer(), engine)
     play(gm, pieces, E4)
+    assert gm.chess_board.move_stack == [E4, E5]
     play(gm, pieces, E5)
     assert gm.chess_board.move_stack == [E4, E5]
     assert requests == [chess.BLACK]
@@ -128,20 +130,20 @@ def waiting_gm(make_gm, pieces, engine, requests, lit):
 
 
 def test_taking_back_the_engine_reply_leaves_it_waiting_with_your_move_lit_backwards(
-    waiting_gm, engine, requests, lit, waits
+    waiting_gm, requests, lit, waits
 ):
     """The engine is not asked to move; the board shows the wait and the next step.
 
     How the regression manifests: ``waits`` is empty (the display is never
     told), the last lights are not the e4 pawn's way back to e2, or the engine
-    was asked to move.
+    was asked to move (and its next reply is in the game).
     """
     assert waiting_gm.engine_waits_after_takeback is True
     assert waits == [True]
     assert lit[-1][0] == "from_to_hint"
     assert lit[-1][1][:2] == (E4.to_square, E4.from_square)
     assert requests == []
-    assert engine.pending_move is None
+    assert waiting_gm.chess_board.move_stack == [E4]
 
 
 def test_taking_back_your_own_move_too_ends_the_wait(waiting_gm, pieces, requests, waits):
@@ -158,39 +160,37 @@ def test_taking_back_your_own_move_too_ends_the_wait(waiting_gm, pieces, request
     assert requests == []
 
 
-def test_letting_the_waiting_engine_move_asks_it_for_a_move(
-    waiting_gm, engine, requests, lit, waits
-):
-    """Asking the waiting engine to move gets its next reply lit for the human.
+def test_letting_the_waiting_engine_move_asks_it_for_a_move(waiting_gm, requests, lit, waits):
+    """Asking the waiting engine to move plays its next reply and lights it for the human.
 
     How the regression manifests: ``let_waiting_engine_move`` reports False,
-    the engine is not asked (``requests`` empty, no pending 1...c5), the wait
-    is still reported, or the reply is not lit as the move to make.
+    the engine is not asked (``requests`` empty, 1...c5 not in the game), the
+    wait is still reported, or the reply is not lit as the move to make.
     """
     assert waiting_gm.let_waiting_engine_move() is True
 
     assert requests == [chess.BLACK]
-    assert engine.pending_move == C5
+    assert waiting_gm.chess_board.move_stack == [E4, C5]
     assert waiting_gm.engine_waits_after_takeback is False
     assert waits == [True, False]
     assert lit[-1] == ("from_to", (C5.from_square, C5.to_square))
 
 
 def test_a_correction_that_asks_the_engine_to_move_ends_the_wait(
-    waiting_gm, pieces, engine, requests, waits
+    waiting_gm, pieces, requests, waits
 ):
     """Any request for the engine to move ends the wait, not only the explicit one.
 
     A black pawn moved by hand on the engine's turn enters correction, and
     putting it back ends the correction, which asks the engine to move. How
-    the regression manifests: the engine plays (1...c5 pending) while the
+    the regression manifests: the engine plays (1...c5 in the game) while the
     display is still told it waits (``waits`` stays ``[True]``).
     """
     slide(waiting_gm, pieces, D5)
     slide(waiting_gm, pieces, chess.Move(D5.to_square, D5.from_square))
 
     assert requests == [chess.BLACK]
-    assert engine.pending_move == C5
+    assert waiting_gm.chess_board.move_stack == [E4, C5]
     assert waiting_gm.engine_waits_after_takeback is False
     assert waits == [True, False]
 

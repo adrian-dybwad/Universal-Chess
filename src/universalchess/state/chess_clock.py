@@ -79,18 +79,20 @@ class ChessClockState:
         # behind the countdown thread.
         self._last_tick_color: str | None = None
 
-        # Forced active-color override for the engine-move hand-off. When an
-        # engine shows its move, it "presses its clock": neither side counts for
-        # a short grace delay, then the human's clock starts -- all while the
-        # board turn is still the engine's (the move is not physically
-        # transcribed yet). _forced_active_color holds the side that should be
-        # counting (the human/receiving side); _forced_active_at is the monotonic
-        # instant, in _now_fn units, at which that side becomes active (before it,
-        # neither side counts). Both None means no override (normal turn-derived
-        # counting). _now_fn is injectable so the grace window is unit-testable
-        # without real sleeping.
+        # Forced active-color override for a game turn that lags the side whose
+        # clock is running (a Lichess snapshot naming the ticking side).
+        # _forced_active_color holds the side that should be counting;
+        # _forced_active_at is the monotonic instant, in _now_fn units, at which
+        # that side becomes active (before it, neither side counts). Both None
+        # means no override (normal turn-derived counting).
         self._forced_active_color: str | None = None
         self._forced_active_at: float | None = None
+        # Grace window on one ply (an engine "pressing its clock" as its move is
+        # played): neither side counts until _grace_until while the game still
+        # has _grace_ply plies. Both None means no window. _now_fn is injectable
+        # so both windows are unit-testable without real sleeping.
+        self._grace_ply: int | None = None
+        self._grace_until: float | None = None
         self._now_fn: Callable[[], float] = time.monotonic
 
         # Observer callbacks
@@ -125,7 +127,20 @@ class ChessClockState:
         the web keeps interpolating the previous side.
         """
         self.clear_forced_active_color_if_reached()
+        if self._grace_ply is not None and self._ply_count() != self._grace_ply:
+            self._grace_ply = None
+            self._grace_until = None
         self._notify_state_change()
+
+    def _ply_count(self) -> int:
+        return len(self._game_state.move_stack) if self._game_state is not None else 0
+
+    def _in_turn_grace(self) -> bool:
+        return (
+            self._grace_until is not None
+            and self._ply_count() == self._grace_ply
+            and self._now_fn() < self._grace_until
+        )
 
     # -------------------------------------------------------------------------
     # Properties (read-only access to state)
@@ -145,17 +160,18 @@ class ChessClockState:
     def active_color(self) -> str | None:
         """Which player's clock is currently counting.
 
-        Normally the side to move (from the game state). During an engine-move
-        hand-off (see begin_forced_active_color) an override takes precedence:
-        - Before the grace delay elapses, returns None so neither side counts.
-        - After it elapses, returns the forced (human/receiving) side even though
-          the board turn is still the engine's un-transcribed move.
-        The override is ignored once the board turn has already reached the forced
-        color (transcription done), where the natural turn gives the same answer.
+        Normally the side to move (from the game state). Two windows override it:
+        - A turn grace (see begin_turn_grace) returns None while its ply is
+          still the last one played and its delay has not elapsed.
+        - A forced active color (see begin_forced_active_color) returns None
+          before its delay elapses, then the forced side, while the game turn
+          has not reached that side yet.
 
-        Returns 'white', 'black', None (grace window), or 'white' as default if
-        the game state is not set.
+        Returns 'white', 'black', None (a grace window), or 'white' as default
+        if the game state is not set.
         """
+        if self._in_turn_grace():
+            return None
         natural = self._game_state.turn_name if self._game_state is not None else "white"
         if self._forced_active_color is not None and natural != self._forced_active_color:
             # Board turn is still the opponent's (engine) un-transcribed move.
@@ -164,15 +180,38 @@ class ChessClockState:
             return self._forced_active_color
         return natural
 
+    def begin_turn_grace(self, delay_seconds: int) -> None:
+        """Count neither side for ``delay_seconds`` on the ply just played.
+
+        Models an engine "pressing its clock" as its move is played. The window
+        ends early when the ply count changes (the next move, or a takeback), so
+        it never pauses the following turn.
+
+        Args:
+            delay_seconds: Grace seconds during which neither side counts.
+
+        """
+        self._grace_ply = self._ply_count()
+        self._grace_until = self._now_fn() + max(0, delay_seconds)
+        self._notify_state_change()
+
+    def clear_turn_grace(self) -> None:
+        """Drop any turn grace window, restoring turn-derived counting."""
+        if self._grace_ply is None and self._grace_until is None:
+            return
+        self._grace_ply = None
+        self._grace_until = None
+        self._notify_state_change()
+
     def begin_forced_active_color(self, color: str, delay_seconds: int) -> None:
         """Force ``color`` to be the active clock after a grace ``delay_seconds``.
 
-        Models the engine "pressing its clock" when it shows a move: for
+        For a game turn that lags the side whose clock is running: for
         ``delay_seconds`` neither side counts (active_color is None), then
-        ``color`` (the human/receiving side) counts -- even though the board turn
-        is still the engine's un-transcribed move. Cleared automatically once the
-        board turn reaches ``color`` (see clear_forced_active_color_if_reached) or
-        explicitly via clear_forced_active_color.
+        ``color`` counts even though the game turn is still the other side's.
+        Cleared automatically once the game turn reaches ``color`` (see
+        clear_forced_active_color_if_reached) or explicitly via
+        clear_forced_active_color.
 
         Args:
             color: 'white' or 'black' -- the side whose clock should run.
@@ -194,11 +233,10 @@ class ChessClockState:
     def clear_forced_active_color_if_reached(self) -> None:
         """Clear the override once the board turn has reached the forced color.
 
-        Called after a move completes: when the human has transcribed the
-        engine's move the board turn flips to the forced (human) side, so the
-        override is redundant and must be dropped before the human's own move
-        flips the turn back to the engine (otherwise the override would keep
-        charging the human during the engine's next turn).
+        Called after a move completes: once the game turn flips to the forced
+        side the override is redundant and must be dropped before that side's
+        own move flips the turn back (otherwise the override would keep
+        charging it during the opponent's next turn).
         """
         if self._forced_active_color is None:
             return
@@ -492,6 +530,8 @@ class ChessClockState:
         self._last_tick_color = None
         self._forced_active_color = None
         self._forced_active_at = None
+        self._grace_ply = None
+        self._grace_until = None
         self._notify_state_change()
 
 

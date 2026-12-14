@@ -78,10 +78,9 @@ class EnginePlayer(Player):
 
     Move Flow:
     1. request_move() - engine starts computing in background
-    2. Engine finishes - stores pending_move, notifies for LED display
-    3. on_piece_event() - forms move from lift/place
-    4. If move matches pending_move - submits via callback
-    5. If move doesn't match - board needs correction, no submission
+    2. Engine finishes - indicates its move, which the game plays at once
+    3. The game guides the pieces to the move; a move made on the board
+       for the engine before it indicates one is reported as a mismatch
 
     Thread Safety:
     - start() spawns initialization thread
@@ -128,22 +127,18 @@ class EnginePlayer(Player):
         self._init_thread: threading.Thread | None = None
         self._think_thread: threading.Thread | None = None
         # _lock guards the cross-thread state below (_engine_handle, _thinking,
-        # _pending_move, _think_generation), shared by the game thread and the
-        # background think thread.
+        # _think_generation), shared by the game thread and the background
+        # think thread.
         self._lock = threading.Lock()
         self._thinking = False
         # Monotonic token identifying the current think request. A background
-        # computation only commits its result if its captured generation still
-        # matches; invalidations (move made, takeback, new game, external clear)
-        # bump it so an in-flight computation discards a now-stale result instead
-        # of resurrecting a pending move.
+        # computation only indicates its result if its captured generation still
+        # matches; invalidations (takeback, new game, external clear) bump it so
+        # an in-flight computation discards a now-stale result.
         self._think_generation = 0
 
         # UCI options loaded from config file
         self._uci_options: dict[str, str] = {}
-
-        # Pending move from engine computation (for LED display)
-        self._pending_move: chess.Move | None = None
 
         # Opaque per-game token passed to the engine's play() so python-chess only
         # issues ponderhit across moves of the same game. Refreshed on_new_game so
@@ -164,11 +159,6 @@ class EnginePlayer(Player):
     def elo_section(self) -> str:
         """ELO section being used."""
         return self._engine_config.elo_section
-
-    @property
-    def pending_move(self) -> chess.Move | None:
-        """The computed move waiting to be executed on the board."""
-        return self._pending_move
 
     def start(self) -> bool:
         """Initialize and start the engine.
@@ -296,16 +286,13 @@ class EnginePlayer(Player):
     def stop(self) -> None:
         """Stop the engine and release resources.
 
-        Also discards any pending move and in-flight computation. A stopped
-        engine no longer follows the game: one swapped out for a connected app
-        is told none of the app's moves, so a reply it computed before the
-        session is stale when it is seated again. Kept, that reply blocked the
-        take-over request and was treated as the move still to transcribe.
+        Also discards any in-flight computation. A stopped engine no longer
+        follows the game: one swapped out for a connected app is told none of
+        the app's moves, so a reply still being computed for the position
+        before the session must not be indicated.
         """
         log.info(f"[EnginePlayer] Stopping engine: {self.engine_name}")
-        cleared = self._invalidate_pending()
-        if cleared is not None:
-            log.info(f"[EnginePlayer] Discarding pending move {cleared.uci()} on stop")
+        self._invalidate_pending()
 
         # Wait for init thread if running
         if self._init_thread and self._init_thread.is_alive():
@@ -329,58 +316,50 @@ class EnginePlayer(Player):
         finally:
             self._set_state(PlayerState.STOPPED)
 
-    def _invalidate_pending(self) -> chess.Move | None:
-        """Cancel any in-flight computation and clear the pending move.
+    def _invalidate_pending(self) -> None:
+        """Cancel any in-flight computation.
 
         Bumps the think generation (so a background computation still running
-        discards its result rather than resurrecting a stale pending move) and
-        clears _pending_move / _thinking atomically under the lock. Returns the
-        move that was cleared (for logging), or None.
+        discards its result rather than indicating a stale move) and clears
+        _thinking atomically under the lock.
         """
         with self._lock:
             self._think_generation += 1
-            cleared = self._pending_move
-            self._pending_move = None
+            was_thinking = self._thinking
             self._thinking = False
+        if was_thinking:
+            log.info(f"[EnginePlayer] {self.engine_name}: discarding the move being computed")
         self._lifted_squares = []
         # A discarded in-flight computation will not reset the state, so do it
         # here. Safe outside the lock and never re-enters _do_request_move
         # (THINKING -> READY is not the INITIALIZING transition).
         if self._state == PlayerState.THINKING:
             self._set_state(PlayerState.READY)
-        return cleared
 
     def clear_pending_move(self) -> None:
-        """Clear any pending move.
+        """Discard the move being computed.
 
-        Called when an external app connects and takes over game control.
-        The engine may have computed a move that should now be discarded.
+        Called when an external app connects and takes over game control, and
+        when the game ends.
         """
-        cleared = self._invalidate_pending()
-        if cleared is not None:
-            log.info(f"[EnginePlayer] Clearing pending move: {cleared.uci()}")
+        self._invalidate_pending()
 
     def _do_request_move(self, board: chess.Board) -> None:
         """Request the engine to compute a move.
 
-        Spawns a background thread for thinking. When done, stores the
-        pending move and notifies via pending_move_callback for LED display.
-        The actual move submission happens via on_piece_event.
+        Spawns a background thread for thinking. When done, the move is
+        indicated to the game, which plays it at once if this computation is
+        still current and the move is legal.
 
         Args:
             board: Current chess position.
 
         """
-        # Atomic guard + claim: the thinking/pending checks and the _thinking
-        # set must not interleave with the background thread clearing them.
+        # Atomic guard + claim: the thinking check and the _thinking set must
+        # not interleave with the background thread clearing it.
         with self._lock:
             if self._thinking:
                 log.debug("[EnginePlayer] Already thinking, ignoring duplicate call")
-                return
-            if self._pending_move is not None:
-                log.debug(
-                    f"[EnginePlayer] Already have pending move {self._pending_move.uci()}, ignoring request"
-                )
                 return
             if not self._engine_handle:
                 log.warning("[EnginePlayer] Engine not initialized")
@@ -413,12 +392,10 @@ class EnginePlayer(Player):
                 failed = True
                 log.exception("[EnginePlayer] Error computing a move")
 
-            # Commit the result only if this computation is still current. An
-            # invalidation (move made / takeback / new game / external clear) or
-            # a newer request bumps the generation, in which case the successor
-            # owns _thinking / state and this result is dropped.
-            callback = None
-            committed = False
+            # Indicate the result only if this computation is still current. An
+            # invalidation (takeback / new game / external clear) or a newer
+            # request bumps the generation, in which case the successor owns
+            # _thinking / state and this result is dropped.
             with self._lock:
                 if generation != self._think_generation:
                     log.info(
@@ -427,20 +404,16 @@ class EnginePlayer(Player):
                     )
                     return
                 self._thinking = False
-                if move is not None:
-                    self._pending_move = move
-                    callback = self._pending_move_callback
-                    committed = True
 
-            if committed:
-                log.info(f"[EnginePlayer] {self.engine_name} computed: {move.uci()}")
-                if callback:
-                    callback(move)
-            elif not failed:
-                log.warning("[EnginePlayer] Engine returned no move")
-
+            # READY before indicating: the game asks the next side to move once
+            # the pieces show the move, and that may be this engine again.
             if self._state == PlayerState.THINKING:
                 self._set_state(PlayerState.READY)
+            if move is not None:
+                log.info(f"[EnginePlayer] {self.engine_name} computed: {move.uci()}")
+                self._submit_indicated_move(move)
+            elif not failed:
+                log.warning("[EnginePlayer] Engine returned no move")
 
         self._think_thread = threading.Thread(
             target=_think, name=f"engine-think-{self.engine_name}", daemon=True
@@ -464,9 +437,9 @@ class EnginePlayer(Player):
         """Compute the move to play for ``board`` using ``handle``.
 
         The single seam a subclass overrides to change HOW a move is chosen
-        (e.g. a multi-PV analyse plus a selection policy) while inheriting all of
-        the threading, pending-move, and physical-board handling in
-        :meth:`_do_request_move`. The default asks the engine to play directly.
+        (e.g. a multi-PV analyse plus a selection policy) while inheriting the
+        threading and the indication in :meth:`_do_request_move`. The default
+        asks the engine to play directly.
 
         Args:
             handle: The acquired engine handle (registry-serialized).
@@ -492,82 +465,19 @@ class EnginePlayer(Player):
         )
         return result.move
 
-    def _on_move_formed(self, move: chess.Move) -> None:
-        """Validate formed move matches engine's computed move.
-
-        Only submits if the move matches the pending move. If it doesn't
-        match, the board state is wrong and needs correction.
-
-        Handles destination-only moves (from_square == to_square) which indicate
-        a missed lift event. If the destination matches the pending move's to_square,
-        we trust the move was executed correctly.
-
-        Args:
-            move: The formed move from piece events.
-
-        """
-        log.debug(f"[EnginePlayer] Move formed: {move.uci()}")
-
-        # Snapshot once: the think thread may set, and invalidations may clear,
-        # _pending_move concurrently. Use the local for the whole comparison so it
-        # cannot be cleared mid-method (which would raise on .to_square).
-        pending = self._pending_move
-        if pending is None:
-            # Engine still computing - user moved pieces prematurely
-            log.warning("[EnginePlayer] Move formed but no pending move - engine still thinking")
-            self._report_error("move_mismatch")
-            return
-
-        if self._submit_if_transcribes(move, pending):
-            return
-
-        if move.from_square == move.to_square:
-            log.warning(
-                f"[EnginePlayer] Destination-only move {chess.square_name(move.to_square)} does not match pending {pending.uci()}"
-            )
-            self._report_error("move_mismatch")
-            return
-
-        # Move doesn't match pending - likely a fumble or bump.
-        # Instead of immediately entering correction mode, reset lifted_squares
-        # and wait for the board state check to validate the move.
-        # The field_events.py "board state as source of truth" check will
-        # execute the move when the physical board matches the expected state.
-        log.warning(
-            f"[EnginePlayer] Move {move.uci()} does not match pending {pending.uci()} - "
-            "resetting and waiting for correct placement"
-        )
-        self._lifted_squares = []
-        # Don't report error - let the board state check handle it
-
-    def on_pending_move_played_from_board(self) -> None:
-        """Forget the computed move the game is playing from the board; see the base hook."""
-        with self._lock:
-            self._pending_move = None
-        super().on_pending_move_played_from_board()
-
     def on_move_made(self, move: chess.Move, board: chess.Board) -> None:
         """Notification that a move was made; ``board`` is the position after it.
 
-        Clears the consumed pending move once this engine is no longer to move.
-        This is a normal move completion, not a position invalidation, so it must
-        NOT bump the think generation or abort an in-flight computation: when the
+        A normal move completion, not a position invalidation, so it must NOT
+        bump the think generation or abort an in-flight computation: when the
         opponent's move switches the turn to the engine, the controller starts
         the engine thinking (request_move) and announces that move
-        (on_move_made) at essentially the same time. The search may still be
-        running, or may already have committed its reply -- an only legal move
-        returns in milliseconds. Either way the notice of the opponent's move
-        arrives with the engine to move, and clearing then would leave the reply
-        lit on the LEDs but no longer pending, so its transcription is refused.
-        Cancellation belongs only to takeback / new-game / external-clear (see
-        _invalidate_pending).
+        (on_move_made) at essentially the same time. Cancellation belongs only
+        to takeback / new-game / external-clear (see _invalidate_pending).
         """
         log.debug(f"[EnginePlayer] Move made: {move.uci()}")
-        if board.turn == self._color:
-            return
-        with self._lock:
-            self._pending_move = None
-        self._lifted_squares = []
+        if board.turn != self._color:
+            self._lifted_squares = []
 
     def on_new_game(self) -> None:
         """Notification that a new game is starting.
@@ -592,14 +502,10 @@ class EnginePlayer(Player):
     def on_takeback(self, _board: chess.Board) -> None:
         """Notification that a takeback occurred.
 
-        Clear any pending move since the position has changed and the
-        computed move is no longer valid.
+        Discard any move being computed: the position it was computed for is
+        gone.
         """
-        cleared = self._invalidate_pending()
-        if cleared is not None:
-            log.info(f"[EnginePlayer] Takeback - clearing pending move {cleared.uci()}")
-        else:
-            log.debug("[EnginePlayer] Takeback - no pending move to clear")
+        self._invalidate_pending()
 
     def consider_draw_offer(self, board: chess.Board) -> bool:
         """Decide whether to accept the human's draw offer for this position.

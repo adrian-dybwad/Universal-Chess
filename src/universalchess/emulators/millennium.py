@@ -653,6 +653,8 @@ class Millennium:
 
         # Extract 81 LED codes (162 bytes in pairs) starting from byte 2
         lit_leds = set()
+        move = None
+        paint = None
         led = []
         expected_led_bytes = 81 * 2  # 162 bytes for 81 LED codes
         if len(payload) >= 2 + expected_led_bytes:
@@ -674,7 +676,9 @@ class Millennium:
             log.info(f"[Millennium] L packet: chess_indexes={chess_indexes}")
             move = self._lit_move(lit_leds)
             arrow = None if self._echoes_lifted_pieces(chess_indexes) else move
-            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes, arrow))
+
+            def paint() -> None:
+                self._paint_lit_squares(chess_indexes, arrow)
 
         else:
             log.warning(
@@ -683,9 +687,16 @@ class Millennium:
 
         self.encode_millennium_command("l")
         # After the acknowledgement: playing the app's move sends a board status,
-        # which must not arrive as the reply to this LED command.
-        if move is not None:
-            self.manager.indicate_app_move({move.from_square, move.to_square})
+        # which must not arrive as the reply to this LED command. The app's move
+        # is shown by the game's own guidance once played, so it is not painted.
+        if (
+            move is not None
+            and self.manager is not None
+            and self.manager.indicate_app_move({move.from_square, move.to_square})
+        ):
+            self._app_leds.forget()
+        elif paint is not None:
+            self._app_leds.paint(paint)
 
     def _echoes_lifted_pieces(self, chess_indexes: list) -> bool:
         """Whether the lit squares are exactly the pieces the user has lifted.

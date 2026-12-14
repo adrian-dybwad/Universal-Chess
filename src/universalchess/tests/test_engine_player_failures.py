@@ -102,11 +102,13 @@ def test_an_engine_that_fails_while_thinking_is_one_warning(caplog, tmp_path, fa
     move, or leaves the player thinking.
     """
     player = _start(tmp_path, failure)
+    indicated = []
+    player.set_indicated_move_callback(indicated.append)
     caplog.clear()
 
     _request_and_wait_for_ready(player)
 
-    assert player.pending_move is None
+    assert indicated == []
     assert [r.levelname for r in _engine_player_problems(caplog)] == ["WARNING"]
     assert records_carrying(caplog, failure) == []
 
@@ -119,10 +121,12 @@ def test_a_defect_while_thinking_is_logged_with_its_traceback(caplog, tmp_path):
     """
     defect = TypeError("defect computing the move")
     player = _start(tmp_path, defect)
+    indicated = []
+    player.set_indicated_move_callback(indicated.append)
 
     _request_and_wait_for_ready(player)
 
-    assert player.pending_move is None
+    assert indicated == []
     assert len(records_carrying(caplog, defect)) == 1
 
 

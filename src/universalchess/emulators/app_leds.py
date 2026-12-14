@@ -66,6 +66,16 @@ class AppLedPainter:
         self._painted_at = None
         self._paint_latest_unless_held()
 
+    def forget(self) -> None:
+        """Keep no command: the app's latest lights show a move the game shows itself.
+
+        The game played the app's move and correction guides the pieces to it
+        (``GameManager.indicate_app_move``); those lights repainted once
+        guidance ends would show a move already made.
+        """
+        self._latest = None
+        self._painted_at = None
+
     def resume(self) -> None:
         """Paint the latest command if guidance has hidden it and has now ended."""
         if self._latest is None or self._painted_at == self._guidance_count():

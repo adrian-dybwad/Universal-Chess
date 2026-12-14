@@ -45,8 +45,6 @@ class MoveState:
         self.source_square = INVALID_SQUARE
         self.opponent_source_square = INVALID_SQUARE
         self.legal_destination_squares = []
-        self.computer_move_uci = ""
-        self.is_forced_move = False
         self.source_piece_color = None  # piece color when lifted (for captures)
 
         # Expected rook move (from_square, to_square) after a castling king move,
@@ -57,15 +55,6 @@ class MoveState:
         self.king_lifted_square = INVALID_SQUARE
         self.king_lifted_color = None
         self.king_lift_timer: threading.Timer | None = None
-
-        # Capture square event tracking for pending moves
-        # Tracks which capture squares have had events (LIFT or PLACE)
-        self._capture_square_events: set = set()
-
-        # Pending move source lifted tracking
-        # Set to the source square when the correct piece is lifted for a pending move.
-        # This allows subsequent bumps/adjustments without triggering "wrong piece" errors.
-        self.pending_move_source_lifted: int = INVALID_SQUARE
 
         # Square the last move's piece was lifted from when that lift may begin
         # a physical takeback; the next placement decides whether it does.
@@ -79,27 +68,15 @@ class MoveState:
         self.source_square = INVALID_SQUARE
         self.opponent_source_square = INVALID_SQUARE
         self.legal_destination_squares = []
-        self.computer_move_uci = ""
-        self.is_forced_move = False
         self.source_piece_color = None
         self.castling_rook_pending = None
         self.forget_king_lift()
-        self._capture_square_events = set()
-        self.pending_move_source_lifted = INVALID_SQUARE
         self.takeback_lift_square = INVALID_SQUARE
 
         # Clear pending move from web broadcast
         from universalchess.services.game_broadcast import set_pending_move
 
         set_pending_move(None)
-
-    def set_computer_move(self, uci_move: str, forced: bool = True):
-        """Set the computer move that the player is expected to make."""
-        if len(uci_move) < MIN_UCI_MOVE_LENGTH:
-            return False
-        self.computer_move_uci = uci_move
-        self.is_forced_move = forced
-        return True
 
     def forget_king_lift(self) -> None:
         """Stop the king-lift resign timer and forget which king was lifted.
@@ -113,35 +90,6 @@ class MoveState:
             self.king_lift_timer = None
         self.king_lifted_square = INVALID_SQUARE
         self.king_lifted_color = None
-
-    def has_seen_capture_square_event(self, square: int) -> bool:
-        """Check if we've seen any event (LIFT or PLACE) on a capture square.
-
-        For pending capture moves, we require at least one event on the capture
-        square before using the board state shortcut. This ensures the user has
-        interacted with the captured piece.
-
-        Args:
-            square: The capture destination square to check.
-
-        Returns:
-            True if an event has been recorded for this square.
-
-        """
-        return square in self._capture_square_events
-
-    def record_capture_square_event(self, square: int) -> None:
-        """Record that an event occurred on a capture square.
-
-        Args:
-            square: The square where the event occurred.
-
-        """
-        self._capture_square_events.add(square)
-
-    def clear_capture_square_events(self) -> None:
-        """Clear all recorded capture square events."""
-        self._capture_square_events.clear()
 
 
 __all__ = [

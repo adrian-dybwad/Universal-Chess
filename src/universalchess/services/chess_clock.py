@@ -293,10 +293,10 @@ class ChessClockService:
             self._state.set_times(white_seconds, black_seconds)
             # Note: active_color comes from ChessGameState, not set here
             self._state.set_paused(False)
-            # A leftover engine-move hand-off would keep counting the human after
-            # their own ply. Lichess starts skip reset_clock so that override
-            # would otherwise survive into the remote game.
+            # Lichess starts skip reset_clock, so a leftover override or grace
+            # window would otherwise survive into the remote game.
             self._state.clear_forced_active_color()
+            self._state.clear_turn_grace()
 
         log.info(f"[ChessClockService] Configured: {time_control.describe()}")
 
@@ -311,24 +311,18 @@ class ChessClockService:
         self._engine_move_delay_seconds = max(0, int(seconds))
         log.info(f"[ChessClockService] Engine-move clock delay: {self._engine_move_delay_seconds}s")
 
-    def begin_opponent_turn(self, receiving_color: str) -> None:
-        """Hand the clock to ``receiving_color`` after the configured grace delay.
+    def begin_engine_move_grace(self) -> None:
+        """Count neither side for engine_move_delay_seconds after an engine's move is played.
 
-        Called when a local engine shows its move: the engine's clock stops
-        immediately, neither side counts for engine_move_delay_seconds, then the
-        receiving (human) side's clock starts -- all while the board turn is still
-        the engine's un-transcribed move. Gating (timed mode, engine opponent) is
-        the caller's responsibility.
-
-        Args:
-            receiving_color: 'white' or 'black' -- the side that should count.
-
+        The engine's clock stopped when its move was played; the human's starts
+        once the delay elapses, or at once if the ply count changes first.
+        Gating (timed mode, engine mover) is the caller's responsibility.
         """
         with self._lock:
-            self._state.begin_forced_active_color(receiving_color, self._engine_move_delay_seconds)
+            self._state.begin_turn_grace(self._engine_move_delay_seconds)
 
     def clear_forced_active_color(self) -> None:
-        """Drop any engine-move hand-off override, restoring turn-derived counting."""
+        """Drop any forced active-color override, restoring turn-derived counting."""
         with self._lock:
             self._state.clear_forced_active_color()
 
@@ -409,10 +403,10 @@ class ChessClockService:
                 self._black_moves += 1
                 move_number = self._black_moves
             self._state.apply_move_completed(mover, move_number)
-        # A completed move may be the engine's move being transcribed: once the
-        # board turn reaches the forced (human) side, drop the hand-off override
-        # so it does not leak into the human's own move. Idempotent when no
-        # override is active.
+        # A completed move may be the remote opponent's ply that a Lichess
+        # snapshot forced the clock ahead of: once the board turn reaches the
+        # forced side, drop the override so it does not leak into that side's
+        # own move. Idempotent when no override is active.
         self._state.clear_forced_active_color_if_reached()
 
     def apply_remote_ticking(self, ticking_color: str) -> None:

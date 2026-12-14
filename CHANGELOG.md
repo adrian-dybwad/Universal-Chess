@@ -1786,12 +1786,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   - A takeback drops the retracted move's time and re-anchors, so a player who
     thinks for a minute, takes the move back and replays instantly is not charged
     the whole minute against the replayed move.
-  - An engine's move is timed from when the engine starts thinking to when the
-    player finishes transcribing it onto the physical board, because the player
-    is occupied for that whole span and consecutive times have to sum to the
-    length of the game. One consequence is worth knowing: an engine move's
-    elapsed time does not reconcile against the remaining-time deltas, which stop
-    the engine's clock when it displays its move.
+  - An engine's or remote opponent's move is timed from the previous move to
+    the moment the game plays it, which is when it is indicated. The time the
+    player then spends making it on the physical board counts toward the
+    player's own next move, since the player is occupied for that span, so
+    consecutive times still sum to the length of the game, and an engine move's
+    time agrees with its clock, which stops at the same instant.
   - An untimed game gets elapsed times only. Its clock reads zero for both sides,
     so reporting remaining time there would export a casual game as though both
     players had flagged on every move.
@@ -2247,6 +2247,37 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   places the name itself, and a test fails on any empty translation. A custom
   position's name stays text inside the sentence even when it contains markup.
   Every language renders as before.
+
+- **An engine's, a Lichess opponent's or a connected app's move is in the game
+  the moment it is indicated**: an indicated move waited as a pending move,
+  its from/to lit, until the pieces had been moved to show it, so the
+  e-paper, the web board, the game record and the clock all stayed on the
+  position before it while the player carried it out; the original board
+  plays the move at once. The game now plays an indicated move as soon as the
+  engine finishes, the Lichess stream delivers it, or the app lights it, and
+  correction mode shows it on the pieces: its from/to is lit as a move, a
+  castle's rook and an en-passant capture are guided as further steps, a
+  piece moved off the move gets the fast error lights with one wrong-move
+  tone, and once the pieces match a confirmation tone sounds, the landing
+  square flashes and the side to move is asked. Every source of moves takes
+  this one path.
+  - A move made with the player's own pieces before the indicated move is
+    made is refused. Putting the player's own last move back before making
+    the indicated reply takes back both moves, since the pieces never showed
+    the reply; this also reopens a game the reply ended by checkmate.
+  - In a timed game against a local engine the engine's clock stops when its
+    move is played, neither side counts for the engine-move clock delay
+    (default 1 second), and then the player's clock starts, or at once if
+    the ply count changes first. A Lichess opponent's or an app's move gets
+    no delay.
+  - An app's lit promotion asks for the piece on the e-paper as soon as the
+    lights arrive, then plays it; an answer given after the session ended or
+    the position changed plays nothing. The Millennium, Pegasus and Chessnut
+    emulators no longer paint the lights of a move the game played. The app
+    is told of the move with the lift/place events a board would report, and
+    the pieces' own moves are withheld from it until they match the game.
+  - A Hand+Brain REVERSE engine's move is played the moment it is found; the
+    piece type can be chosen again only while the engine is still searching.
 
 - **Long remaining times drop seconds, then switch to days**: Ten
   hours and up still rendered as ``H:MM:SS``, so a correspondence
@@ -4765,6 +4796,13 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
     traceback, and the game's position was then sent as the board's occupancy.
     It is logged with its traceback and nothing is sent; a board that cannot be
     read still reports the game's position, as before.
+
+- **A Millennium LED command too short to carry its LED codes raised an error
+  after it was acknowledged**: the emulator read the lit move only when the
+  codes were present but checked it unconditionally after the acknowledgement,
+  so a packet with a slot time and no codes raised `UnboundLocalError` to the
+  Bluetooth connection that delivered it. Such a packet is now logged as a
+  warning and changes nothing.
 
 - **A Millennium app reading the board's E²ROM got a reply with no address or
   value**: `R` carries the address to read, and a ChessLink board answers `r`

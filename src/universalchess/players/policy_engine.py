@@ -40,7 +40,7 @@ class PolicyEnginePlayer(EnginePlayer):
     """An engine player whose move is chosen by a policy over shared Stockfish.
 
     Reuses :class:`EnginePlayer`'s entire lifecycle (async load, think thread,
-    pending-move / physical-board handling) and overrides only the three seams
+    move indication) and overrides only the three seams
     that must differ:
 
     * :meth:`_resolve_engine_path` -> the shared Stockfish binary, so the
