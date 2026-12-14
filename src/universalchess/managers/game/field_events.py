@@ -150,6 +150,28 @@ class FieldEventContext:
     # (GameManager._physical_takeback_allowed).
     physical_takeback_allowed_fn: Callable[[], bool] = lambda: False
 
+    # Called when the board shows a legal move for a turn that waits for its
+    # move. True when that is the user's opening against a connected app and
+    # the app's seat moved to the other colour
+    # (GameManager._seat_app_against_users_opening).
+    seat_app_against_users_opening_fn: Callable[[], bool] = lambda: False
+
+
+def _users_opening_seats_the_app(ctx: FieldEventContext, placed_square: int) -> bool:
+    """Whether the board shows a legal move that seats a connected app on the other colour.
+
+    Only a legal layout is offered: a displaced piece must still be refused,
+    not move the app's seat.
+    """
+    move = find_legal_move_matching_occupancy(
+        ctx.chess_board,
+        ctx.board_module.getChessState(),
+        ctx.chess_board_to_state_fn,
+        from_square=getattr(ctx.move_state, "source_square", INVALID_SQUARE),
+        prefer_to_square=placed_square,
+    )
+    return move is not None and ctx.seat_app_against_users_opening_fn()
+
 
 def _enter_physical_correction(ctx: FieldEventContext) -> None:
     """Beep and enter correction mode with guidance toward the game position."""
@@ -726,8 +748,17 @@ def process_field_event(
     # Waiting for engine/Lichess: occupancy of a legal layout is not that ply.
     # Accepting it locally desyncs from the server, and the later indicated
     # move then lights from-to over the mismatch so correction asks to undo the
-    # transcribed ply instead of the piece that was out of place.
-    if pending_move is None and not is_lift and not _side_to_move_forms_own_moves(ctx):
+    # transcribed ply instead of the piece that was out of place. A connected
+    # app's seat is the exception at the start of a game: an app on Black
+    # lights nothing until White moves, so the user's legal opening is what
+    # shows the app's seat is the other colour; once it moves there, the move
+    # is the user's own and is played below.
+    if (
+        pending_move is None
+        and not is_lift
+        and not _side_to_move_forms_own_moves(ctx)
+        and not _users_opening_seats_the_app(ctx, field)
+    ):
         expected_state = ctx.chess_board_to_state_fn(ctx.chess_board)
         physical_state = ctx.board_module.getChessState()
         if expected_state is not None and physical_state is not None:

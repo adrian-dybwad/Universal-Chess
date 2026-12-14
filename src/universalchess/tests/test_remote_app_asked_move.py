@@ -197,6 +197,20 @@ def app_seat(gm, protocol):
 
 
 @pytest.fixture
+def app_on_white(gm, setup_players):
+    """The setup has the engine on White, so a connecting app takes White.
+
+    The board is left in the state of the reported session: a new game with the
+    app's seat on White while the user plays White in ChessLink. Returns the
+    protocol manager.
+    """
+    manager = ProtocolManager(game_manager=gm)
+    manager.set_player_manager(PlayerManager(setup_players.engine, setup_players.human))
+    _connect_millennium_app(gm, manager)
+    return manager
+
+
+@pytest.fixture
 def king_castled(gm, pieces, app_seat):
     """The user has put the king on g1; UC has recorded e1g1, the rook is on h1."""
     _start_from(gm, pieces, CASTLE_READY_FEN)
@@ -420,6 +434,41 @@ def test_disconnecting_after_the_seat_moved_restores_the_setup_players(
     assert players.get_player(chess.WHITE) is setup_players.human
     assert players.get_player(chess.BLACK) is setup_players.engine
     assert app_seat not in (players.white_player, players.black_player)
+
+
+def test_the_users_opening_move_before_the_app_lights_seats_the_app_on_black(
+    gm, pieces, setup_players, app_on_white
+):
+    """The user opens 1.e4 while the app's seat is White and nothing is lit: the user is White.
+
+    An app playing Black lights nothing until White has moved, so its lights
+    could never correct the seat, and every White move the user made was
+    refused into correction. Regression: move_stack is empty, correction is
+    active, or the app's player is still on White.
+    """
+    app = app_on_white.player_manager.get_player(chess.WHITE)
+
+    slide(gm, pieces, USER_MOVE)
+
+    players = app_on_white.player_manager
+    assert gm.chess_board.move_stack == [USER_MOVE]
+    assert gm.correction_mode.is_active is False
+    assert players.get_player(chess.BLACK) is app
+    assert players.get_player(chess.WHITE) is setup_players.human
+
+
+def test_after_the_users_opening_seats_the_app_its_reply_is_pending(gm, pieces, app_on_white):
+    """The app's c7c5, lit after the user's 1.e4, is its seat's pending move.
+
+    Regression: pending_move is None (the reply would be refused), or the seats
+    swapped back to White for the app.
+    """
+    slide(gm, pieces, USER_MOVE)
+
+    gm.indicate_app_move(_lit(APP_ASKED_MOVE))
+
+    app = app_on_white.player_manager.get_player(chess.BLACK)
+    assert app.pending_move == APP_ASKED_MOVE
 
 
 def test_a_lit_square_that_is_no_move_leaves_the_app_on_its_seat(gm, protocol, app_seat):

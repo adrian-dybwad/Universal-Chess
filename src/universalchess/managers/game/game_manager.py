@@ -1213,6 +1213,7 @@ class GameManager:
             chess_board_to_state_fn=self._chess_board_to_state,
             setup_mode_active_fn=lambda: self._setup_mode_active,
             physical_takeback_allowed_fn=self._physical_takeback_allowed,
+            seat_app_against_users_opening_fn=self._seat_app_against_users_opening,
         )
         process_field_event(ctx, piece_event, field, time_in_seconds)
 
@@ -1735,6 +1736,33 @@ class GameManager:
         log.info(f"[GameManager.indicate_app_move] Offering {arrow} on the web board")
         set_pending_move(arrow)
         self._game_state.notify_position_change()
+
+    def _seat_app_against_users_opening(self) -> bool:
+        """Move the app's seat to the other colour when the user opens for the app's side.
+
+        Called for a legal move made on the board while the app's seat is to
+        move and has nothing pending. The app lights only its own moves, so an
+        app on Black lights nothing before White moves and its lights cannot
+        correct a seat left on White (from the setup or an earlier game). With
+        no move played, an app on White would already have lit its opening, so
+        the move is the user's. Later in the game a move made for the app's
+        seat before it lights is still refused.
+        """
+        if (
+            not self._remote_app_session
+            or self.chess_board.move_stack
+            or self._remote_app_color != self.chess_board.turn
+            or self.on_app_color_found is None
+        ):
+            return False
+        user_color = self.chess_board.turn
+        log.info(
+            "[GameManager._seat_app_against_users_opening] The user opened for %s; app plays %s",
+            chess.COLOR_NAMES[user_color],
+            chess.COLOR_NAMES[not user_color],
+        )
+        self.on_app_color_found(not user_color)
+        return True
 
     def _lifted_squares(self) -> set[int]:
         """Squares where the game has a piece and the leading board reads empty.

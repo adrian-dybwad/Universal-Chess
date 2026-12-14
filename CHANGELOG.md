@@ -2975,7 +2975,12 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   The e-paper took its orientation from the setup alone, so it never turned
   for the user on Black. The app lights only its own moves, so a full move
   lit for the side that is not the app's seat now moves the app to that
-  side and the user's player to the other. ChessLink echoes the squares of
+  side and the user's player to the other. An app on Black lights nothing
+  until White has moved, so in a game with no moves a legal opening made on
+  the board for the app's seat before the app lights anything moves the app
+  to the other colour and is played as the user's move; with the seat left
+  on White from an earlier game, every White move was refused and no game
+  could start. ChessLink echoes the squares of
   lifted pieces, so lights that are exactly the pieces off the board move
   nothing, even when two of them make a move: the queen on d1 and the king
   on e1, lifted for Kxd1, light e1d1 for White. The e-paper turns to the
