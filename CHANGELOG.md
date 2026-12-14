@@ -3012,6 +3012,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   down on its square did nothing until a piece was lifted and set down
   again. Pieces of the move already off the board now count as lifted.
 
+- **The board drew ChessLink's echo of two lifted pieces as a move, and lit
+  nothing for one**: ChessLink lights the squares of the pieces the user
+  lifts. The Millennium emulator turned the LEDs off when one square was
+  lit, so lifting d2 showed nothing, and drew any two lit squares from-to, so
+  lifting the queen on d1 and the king on e1 lit d1 to e1 like a move. Every
+  square the app lights is now lit, and two are drawn from-to only when they
+  are not exactly the lifted pieces.
+
 - **After castling against a connected app, the app's reply never showed on
   the board**: the board records a castle as soon as the king lands, so a
   Chessnut reply lit before the rook moved found the rook out of place and

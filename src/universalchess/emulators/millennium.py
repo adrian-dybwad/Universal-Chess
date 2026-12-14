@@ -672,7 +672,8 @@ class Millennium:
             lit_squares = self.fully_lit_squares_from_led_array(led)
             chess_indexes = [self.square_to_index(square) for square in lit_squares]
             log.info(f"[Millennium] L packet: chess_indexes={chess_indexes}")
-            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes))
+            as_move = len(chess_indexes) == 2 and not self._echoes_lifted_pieces(chess_indexes)
+            self._app_leds.paint(lambda: self._paint_lit_squares(chess_indexes, as_move=as_move))
 
         else:
             log.warning(
@@ -685,11 +686,25 @@ class Millennium:
         if lit_leds and self.manager is not None:
             self._indicate_app_move(lit_leds)
 
+    def _echoes_lifted_pieces(self, chess_indexes: list) -> bool:
+        """Whether the lit squares are exactly the pieces the user has lifted.
+
+        ChessLink lights the squares of lifted pieces; two of them are not a
+        move to draw from-to (the queen on d1 and king on e1, lifted for Kxd1).
+        """
+        if self.manager is None:
+            return False
+        return set(chess_indexes) == self.manager.lifted_squares()
+
     @staticmethod
-    def _paint_lit_squares(chess_indexes: list) -> None:
-        """Light the fully lit squares of an L packet (none: all off)."""
+    def _paint_lit_squares(chess_indexes: list, *, as_move: bool) -> None:
+        """Light the fully lit squares of an L packet: from-to for a move, else each square.
+
+        None lit turns the LEDs off. A single square (a lifted piece echoed) is
+        lit like any other.
+        """
         intensity = get_led_intensity_from_settings()
-        if len(chess_indexes) == 2:
+        if as_move:
             drive = partial(
                 board.ledFromTo,
                 chess_indexes[0],
@@ -698,7 +713,7 @@ class Millennium:
                 speed=LED_SPEED_NORMAL,
                 repeat=0,
             )
-        elif len(chess_indexes) > 2:
+        elif chess_indexes:
             drive = partial(
                 board.ledArray,
                 chess_indexes,

@@ -1701,7 +1701,7 @@ class GameManager:
         if self._game_state.is_game_over:
             return
         lit_squares = set(lit_squares)
-        if lit_squares and lit_squares == self._lifted_squares():
+        if lit_squares and lit_squares == self.lifted_squares():
             log.info(
                 "[GameManager.indicate_app_move] Lights %s echo the lifted pieces; no move",
                 sorted(chess.square_name(square) for square in lit_squares),
@@ -1764,8 +1764,12 @@ class GameManager:
         self.on_app_color_found(not user_color)
         return True
 
-    def _lifted_squares(self) -> set[int]:
+    def lifted_squares(self) -> set[int]:
         """Squares where the game has a piece and the leading board reads empty.
+
+        Lights a connected app shows on exactly these squares echo the lifted
+        pieces: they are no move, and the Millennium emulator lights them as
+        squares.
 
         Empty while the web board leads, as ``reported_occupancy`` is then the
         game. An unreadable board yields no squares: an echo cannot be told
@@ -1973,7 +1977,7 @@ class GameManager:
         the board, so setting the piece down on its square did nothing until a
         piece was lifted and set down again.
         """
-        lifted = self._lifted_squares()
+        lifted = self.lifted_squares()
         if move.from_square in lifted:
             self.move_state.pending_move_source_lifted = move.from_square
         if self.chess_board.is_capture(move) and move.to_square in lifted:
