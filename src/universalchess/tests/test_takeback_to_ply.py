@@ -27,6 +27,7 @@ import universalchess.managers.game.game_manager as gm_module
 from universalchess.managers.game.correction_mode import CorrectionMode
 from universalchess.managers.game.game_manager import GameManager
 from universalchess.managers.game.move_state import MoveState
+from universalchess.services.chess_clock import ChessClockService
 from universalchess.state.chess_game import get_chess_game, reset_chess_game
 
 # Three plies so a mid-list selection (ply 1 of 3) is distinct from both the
@@ -54,6 +55,7 @@ def _manager(moves_uci):
     mgr.on_game_id_changed = None
     mgr.game_db_id = 7
     mgr._led = Mock()
+    mgr._clock_service = ChessClockService()  # noqa: SLF001 - __new__ skips the __init__ that sets it
     mgr._enter_correction_mode = Mock()
     mgr._provide_correction_guidance = Mock()
     return mgr
