@@ -3059,6 +3059,20 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
   direction. The arrow now runs from the source to the destination of the
   move the lights decode to.
 
+- **With the DGT app, the user's moves were marked on their source square
+  while the app's were marked on their destination**: during an app session
+  the board wrote no LEDs for a move the user made, leaving the mark to the
+  app. The DGT app pulses the move's source, then its destination, then
+  turns every LED off within about 40 ms, so the source was what stayed in
+  view. The app's moves ended with the board's own flash on the landing
+  square once their pieces were moved. Every move made on the board now ends
+  with that flash, in a session or not. Lights only on squares the last
+  move touched (its from and to, a castling rook's squares, an en passant
+  capture's square) are an echo of a move the board already shows, so the
+  Millennium, Pegasus and Chessnut emulators no longer paint them over the
+  flash. ChessLink's light on a lifted piece is still painted when the piece
+  stands on such a square.
+
 - **After castling against a connected app, the app's reply never showed on
   the board**: the board records a castle as soon as the king lands, so a
   Chessnut reply lit before the rook moved found the rook out of place and

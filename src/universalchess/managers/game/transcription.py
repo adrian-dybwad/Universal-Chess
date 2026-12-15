@@ -87,6 +87,24 @@ def steps_for(before: chess.Board, move: chess.Move) -> tuple[Step, ...]:
     return (mover,)
 
 
+def _squares_of(steps: tuple[Step, ...]) -> frozenset[int]:
+    return frozenset(
+        square
+        for step in steps
+        for square in (
+            (step.origin, step.landing) if isinstance(step, PieceStep) else (step.square,)
+        )
+    )
+
+
+def squares_moved_by(before: chess.Board, move: chess.Move) -> frozenset[int]:
+    """Return every square ``move`` takes a piece from or sets one on, from ``before``.
+
+    A castle's rook squares and an en passant capture's square are included.
+    """
+    return _squares_of(steps_for(before, move))
+
+
 @dataclass
 class Transcription:
     """A move in the game that the pieces are still being moved to show.
@@ -120,13 +138,7 @@ class Transcription:
         self._landings = frozenset(
             step.landing for step in self.steps if isinstance(step, PieceStep)
         )
-        self._squares = frozenset(
-            square
-            for step in self.steps
-            for square in (
-                (step.origin, step.landing) if isinstance(step, PieceStep) else (step.square,)
-            )
-        )
+        self._squares = _squares_of(self.steps)
 
     @property
     def squares(self) -> frozenset[int]:

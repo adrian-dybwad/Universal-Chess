@@ -77,12 +77,13 @@ from .player_moves import (
     check_and_handle_promotion,
     complete_destination_only_move,
     execute_complete_move,
+    mark_move_made,
     on_player_move,
 )
 from .post_move import handle_game_end, validate_physical_board_after_move
 from .starting_position import interpret_physical_start, is_starting_position_state
 from .task_worker import GameTaskWorker
-from .transcription import PieceStep, Transcription
+from .transcription import PieceStep, Transcription, squares_moved_by
 
 # Board constants
 BOARD_SIZE = 64
@@ -1009,9 +1010,7 @@ class GameManager:
         """
         transcription = self.correction_mode.transcription
         log.info(f"[GameManager] The pieces show {transcription.move.uci()}")
-        board.beep(board.SOUND_GENERAL, event_type="piece_event")
-        self.led.off()
-        self.led.single_fast(transcription.last_landing, repeat=1)
+        mark_move_made(board, self.move_made_led, transcription.last_landing)
         self.correction_mode.exit()
         self._resyncing_physical_board = False
         self.move_state.source_square = INVALID_SQUARE
@@ -1553,14 +1552,27 @@ class GameManager:
         While a remote chess app is connected, GameManager must not write
         LEDs (including off, which would blank the app's lights). The
         emulator still drives board.led* from app packets. Correction is the
-        exception: its guidance must reach the board.
+        exception: its guidance must reach the board. So is the flash marking
+        a move made on the board (``move_made_led``).
+        """
+        if self._remote_app_session and not self.is_guiding_physical_board:
+            return NOOP_LED_CALLBACKS
+        return self.move_made_led
+
+    @property
+    def move_made_led(self) -> LedCallbacks:
+        """LED callbacks for the flash marking a move made on the board, in every mode.
+
+        During an app session the flash is written as outside one, so the
+        user's move is marked as the app's is when its pieces are moved. It is
+        written as the move is made, before the app hears of it, so it blanks
+        none of the app's lights. The app's echo of the move is not painted
+        over it (``indicate_app_move``).
         """
         if self._led is None:
             raise RuntimeError(
                 "LED callbacks not set. Call set_led_callbacks() before starting game."
             )
-        if self._remote_app_session and not self.is_guiding_physical_board:
-            return NOOP_LED_CALLBACKS
         return self._led
 
     @property
@@ -1930,9 +1942,10 @@ class GameManager:
         with the physical board in charge, correction then guides the pieces
         to it; while the web board leads, it is played on the web board. The
         lights carry no promotion piece, so for a lit promotion the user is
-        asked for the piece first (``_ask_app_promotion``). The app repeats its
-        lights; those of the move it last played, or of the promotion being
-        asked, play nothing more. While the pieces are still being moved to
+        asked for the piece first (``_ask_app_promotion``). Lights only on the
+        squares of the last move (the app repeating its own move, or the DGT
+        app echoing the user's), or of the promotion being asked, play nothing
+        and are not painted. While the pieces are still being moved to
         show the app's move, no other lights are a move. With no recorded
         seat, lights are not the app's move.
 
@@ -1942,16 +1955,16 @@ class GameManager:
         picker chooses the piece.
 
         Returns:
-            True when the lights are the app's move and the game shows it
-            itself: played now, played already, or to be played once its
-            promotion piece is picked. The emulator then does not paint them;
-            painted, they would show a move already made once the pieces show it.
+            True when the lights show a move the game shows itself: the app's
+            move played now, any echo of the last move, or the app's promotion
+            to be played once its piece is picked. The emulator then does not
+            paint them; painted, they would cover the game's own mark of the move.
 
         """
         if not self._remote_app_session:
             return False
         lit_squares = set(lit_squares)
-        if self._lights_show_the_apps_move(lit_squares):
+        if self._lights_show_a_move_the_game_shows(lit_squares):
             return True
         candidates = self._app_move_candidates(lit_squares)
         if not candidates:
@@ -2008,8 +2021,16 @@ class GameManager:
         set_pending_move(arrow)
         self._game_state.notify_position_change()
 
-    def _lights_show_the_apps_move(self, lit_squares: set[int]) -> bool:
-        """Whether ``lit_squares`` are the from/to of the app's last move, or of its promotion being asked."""
+    def _lights_show_a_move_the_game_shows(self, lit_squares: set[int]) -> bool:
+        """Whether ``lit_squares`` echo the last move, or show the app's promotion being asked.
+
+        The app repeats the lights of its own move, and the DGT app echoes the
+        user's move as its source then its destination, so any lights only on
+        squares the last move touched are its echo; UC marks that move itself.
+        No legal move of the side to move lies within those squares. Lights
+        that are exactly the lifted pieces are ChessLink's echo of them, not of
+        the move, and stay the app's to paint.
+        """
         asked = self._app_promotion_asked
         if (
             asked is not None
@@ -2017,12 +2038,13 @@ class GameManager:
             and lit_squares == {asked[1], asked[2]}
         ):
             return True
-        if self._remote_app_color is None or self.chess_board.turn == self._remote_app_color:
+        if not lit_squares or not self.chess_board.move_stack:
             return False
-        if not self.chess_board.move_stack:
+        if lit_squares == self.lifted_squares():
             return False
-        last = self.chess_board.peek()
-        return lit_squares == {last.from_square, last.to_square}
+        before = self.chess_board.copy()
+        last = before.pop()
+        return lit_squares <= squares_moved_by(before, last)
 
     def _ask_app_promotion(self, lit: chess.Move) -> None:
         """Ask the user which piece the app's lit promotion makes, then play it.
@@ -2116,6 +2138,7 @@ class GameManager:
             move_state=self.move_state,
             board_module=board,
             led=self.led,
+            move_made_led=self.move_made_led,
             get_game_db_id_fn=lambda: self.game_db_id,
             switch_turn_with_event_fn=self._switch_turn_with_event,
             enqueue_post_move_tasks_fn=self._enqueue_post_move_tasks,

@@ -112,6 +112,7 @@ class PlayerMoveContext:
     move_state: object
     board_module: object
     led: LedCallbacks  # LED control callbacks
+    move_made_led: LedCallbacks  # LEDs for the flash marking a move made on the board
 
     # State accessors
     get_game_db_id_fn: Callable[[], int]
@@ -126,6 +127,18 @@ class PlayerMoveContext:
     # Promotion UI
     set_is_showing_promotion_fn: Callable[[bool], None]
     on_promotion_needed_fn: Callable[[bool], str] | None
+
+
+def mark_move_made(board_module: object, led: LedCallbacks, landing: int) -> None:
+    """Confirm a move the pieces now show: one sound, and a flash where its last piece landed.
+
+    Every move made on the board ends this way, whoever made it, so the user's
+    move and an opponent's are marked alike. The sound is a piece_event
+    (the Sound menu's "Piece Events" switch), not a game_event (check/checkmate).
+    """
+    led.off()
+    board_module.beep(board_module.SOUND_GENERAL, event_type="piece_event")
+    led.single_fast(landing, repeat=1)
 
 
 def _abort_move_attempt(ctx: PlayerMoveContext) -> None:
@@ -194,12 +207,7 @@ def execute_complete_move(
     ctx.game_state.push_move(move)
 
     if made_on_board:
-        ctx.led.off()
-        # Move/place confirmation beep: fires with the place-confirmation flash on the
-        # target square, so it is categorised as a piece_event (controlled by the
-        # Sound menu's "Piece Events" switch), not a game_event (check/checkmate).
-        ctx.board_module.beep(ctx.board_module.SOUND_GENERAL, event_type="piece_event")
-        ctx.led.single_fast(target_square, repeat=1)
+        mark_move_made(ctx.board_module, ctx.move_made_led, target_square)
 
     fen_after_move = str(ctx.chess_board.fen())
 

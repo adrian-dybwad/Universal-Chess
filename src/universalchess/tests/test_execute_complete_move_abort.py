@@ -144,6 +144,7 @@ def _context(chess_board, game_state, fake_board, move_state, recorder):
         move_state=move_state,
         board_module=fake_board,
         led=_noop_led(),
+        move_made_led=_noop_led(),
         get_game_db_id_fn=lambda: -1,
         switch_turn_with_event_fn=lambda: recorder["turn_switched"].append(True),
         enqueue_post_move_tasks_fn=lambda **k: recorder["post_move"].append(k),

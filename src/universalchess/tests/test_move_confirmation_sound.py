@@ -66,12 +66,14 @@ def _noop_led(flashes):
 
 def _context(fake_board, flashes):
     game_state = reset_chess_game()
+    leds = _noop_led(flashes)
     return PlayerMoveContext(
         chess_board=game_state.board,
         game_state=game_state,
         move_state=_MoveState(),
         board_module=fake_board,
-        led=_noop_led(flashes),
+        led=leds,
+        move_made_led=leds,
         get_game_db_id_fn=lambda: -1,
         switch_turn_with_event_fn=lambda: None,
         enqueue_post_move_tasks_fn=lambda **_k: None,

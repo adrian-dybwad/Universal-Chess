@@ -12,9 +12,10 @@ Why these tests exist
 ---------------------
 While a Pegasus/Millennium/Chessnut app is connected, GameManager still
 records the moves played so play can continue when the app leaves. It must
-not run a second clock or drive LEDs outside correction -- those belong to
-the app. Correction itself still runs: a move the app never asked for has to
-be guided back. These tests pin that split at GameManager.
+not run a second clock or drive LEDs outside correction and the flash marking
+a move made on the board -- those belong to the app. Correction itself still
+runs: a move the app never asked for has to be guided back. These tests pin
+that split at GameManager.
 
 How a regression manifests
 --------------------------

@@ -24,6 +24,14 @@ ends. A lit promotion carries no piece, so the user is asked for it as soon as
 the app lights the move; an answer that comes after the app has left plays
 nothing.
 
+Every move made on the board ends with UC's flash of its landing square, the
+user's as well as the app's. The DGT app echoes the user's move as the source
+then the destination, each for a moment, then turns everything off. Painted, the
+echo left the source square as the user's move's mark, while the app's move was
+marked on its destination. Lights that fall only on the squares of the move just
+made show a move UC already marks, so they are not painted. ChessLink's echo of
+a lifted piece is still painted, even when the piece stands on such a square.
+
 How a regression manifests
 --------------------------
 The lit move is missing from ``move_stack`` until the pieces move, or a later
@@ -31,7 +39,9 @@ light adds a second move; correction is off or its from/to is not the app's
 move; the app hears the physical transcription, or is not told its move was
 made; the emulator paints the app's lights for the move, before or after the
 transcription; the promotion picker is not asked until the pawn moves, or a
-pick after the app left is played.
+pick after the app left is played; the user's move gets no landing flash in a
+session, the DGT app's echo of it reaches the board, or a lifted piece's echo
+is not painted.
 """
 
 from types import SimpleNamespace
@@ -42,7 +52,9 @@ import pytest
 
 from universalchess.board.piece_events import PIECE_LIFT, piece_events_for_move
 from universalchess.emulators import chessnut as chessnut_module
+from universalchess.emulators import pegasus as pegasus_module
 from universalchess.emulators.chessnut import Chessnut
+from universalchess.emulators.pegasus import Pegasus
 from universalchess.managers.events import EVENT_LIFT_PIECE
 from universalchess.managers.protocol import ProtocolManager
 from universalchess.players.engine import EnginePlayer
@@ -67,6 +79,11 @@ LIT_PROMOTION = chess.Move.from_uci("b2b1")
 PICKED_PIECE = "n"
 PICKED_PROMOTION = chess.Move.from_uci("b2b1n")
 LED_INTENSITY = 5
+CASTLING_FEN = "4k3/8/8/8/8/8/8/4K2R w K - 0 1"
+USER_CASTLING = chess.Move.from_uci("e1g1")
+# The DGT app's LED packets after the user's 1.e4, as logged on a Pegasus:
+# pulse e2, pulse e4 (hardware order, 0 = a8), then all off.
+DGT_ECHO_OF_E2E4 = ([5, 3, 0, 5, 52, 52], [5, 3, 0, 5, 36, 36], [0])
 
 
 class DeferredTaskWorker:
@@ -301,3 +318,117 @@ def test_a_promotion_picked_after_the_app_left_plays_nothing(connect_app, pieces
     picker.run_all()
 
     assert gm.chess_board.move_stack == []
+
+
+def _the_users_move(gm, pieces):
+    slide(gm, pieces, USER_MOVE)
+    return USER_MOVE
+
+
+def _the_apps_move(gm, pieces):
+    slide(gm, pieces, USER_MOVE)
+    gm.indicate_app_move(_lit(APP_MOVE))
+    slide(gm, pieces, APP_MOVE)
+    return APP_MOVE
+
+
+@pytest.mark.parametrize(
+    "make_the_move",
+    [
+        pytest.param(_the_users_move, id="the-users-move"),
+        pytest.param(_the_apps_move, id="the-apps-move"),
+    ],
+)
+def test_every_move_made_on_the_board_ends_with_its_landing_flashed(
+    connect_app, pieces, lit, make_the_move
+):
+    """In a session, the user's move and the app's move end with the same mark.
+
+    The app's move is marked by the flash that ends its transcription. The
+    user's was left to the app, and the DGT app's echo pulses the source last
+    in view. Regression: the user's move ends with no flash (the session gate
+    drops it), with more than one, or with a flash that is not on its landing.
+    """
+    gm = connect_app()
+
+    move = make_the_move(gm, pieces)
+
+    assert gm.correction_mode.is_active is False
+    assert lit[-2:] == [("off", ()), ("single_fast", (move.to_square,))]
+    assert [call for call in lit if call[0] == "single_fast"][-1:] == lit[-1:]
+
+
+@pytest.fixture
+def pegasus_board(monkeypatch):
+    """The board calls the Pegasus emulator makes, as ``(name, args)``."""
+    calls = []
+
+    def record(name):
+        return lambda *args, **_kwargs: calls.append((name, args))
+
+    monkeypatch.setattr(
+        pegasus_module,
+        "board",
+        SimpleNamespace(led=record("led"), ledArray=record("ledArray"), ledsOff=record("ledsOff")),
+    )
+    monkeypatch.setattr(pegasus_module, "get_led_intensity_from_settings", lambda: LED_INTENSITY)
+    monkeypatch.setattr(pegasus_module, "get_pegasus_override_brightness", lambda: True)
+    return calls
+
+
+def test_the_dgt_apps_echo_of_the_users_move_is_not_painted(app_to_move, pegasus_board):
+    """The DGT app pulses e2 then e4 after 1.e4, then turns all off; only the off reaches the board.
+
+    UC marks the move itself; the echo, painted, left e2 as the mark because
+    the off came within milliseconds of the e4 pulse. Regression: the e2 or
+    e4 pulse is painted, or the echo is read as a move.
+    """
+    app = Pegasus(sendMessage_callback=MagicMock(), manager=app_to_move)
+
+    for payload in DGT_ECHO_OF_E2E4:
+        app.led_control(payload)
+
+    assert pegasus_board == [("ledsOff", ())]
+    assert app_to_move.chess_board.move_stack == [USER_MOVE]
+
+
+@pytest.mark.parametrize(
+    ("fen", "user_move", "lights"),
+    [
+        pytest.param(None, USER_MOVE, {chess.E2}, id="source"),
+        pytest.param(None, USER_MOVE, {chess.E4}, id="destination"),
+        pytest.param(None, USER_MOVE, {chess.E2, chess.E4}, id="from-to"),
+        pytest.param(CASTLING_FEN, USER_CASTLING, {chess.H1, chess.F1}, id="castling-rook"),
+    ],
+)
+def test_lights_on_the_squares_of_the_users_move_are_shown_already(
+    connect_app, pieces, fen, user_move, lights
+):
+    """Any lights only on the squares the user's move touched are its echo, not the app's move.
+
+    Regression: ``indicate_app_move`` returns False, so the emulator paints
+    them over UC's mark, or a move is played.
+    """
+    gm = connect_app()
+    if fen is not None:
+        _start_from(gm, pieces, fen)
+    slide(gm, pieces, user_move)
+    assert gm.chess_board.move_stack == [user_move]
+
+    assert gm.indicate_app_move(lights) is True
+    assert gm.chess_board.move_stack == [user_move]
+
+
+def test_a_lifted_pieces_echo_on_the_users_move_is_still_painted(app_to_move, pieces):
+    """ChessLink echoes a lifted piece; lifting the pawn just played to e4 lights e4, painted.
+
+    The echo shows the user which piece is up, so it is the app's to paint,
+    though e4 is a square of the move just made. Regression:
+    ``indicate_app_move`` returns True and the echo is not painted.
+    """
+    pieces.held = pieces.board.remove_piece_at(USER_MOVE.to_square)
+    app_to_move.receive_field(PIECE_LIFT, USER_MOVE.to_square, None)
+    assert app_to_move.lifted_squares() == {USER_MOVE.to_square}
+    assert app_to_move.is_guiding_physical_board is False
+
+    assert app_to_move.indicate_app_move({USER_MOVE.to_square}) is False

@@ -144,6 +144,7 @@ class _Game:
             move_state=self.move_state,
             board_module=self.board_module,
             led=self.led,
+            move_made_led=self.led,
             get_game_db_id_fn=lambda: -1,
             switch_turn_with_event_fn=lambda: None,
             enqueue_post_move_tasks_fn=lambda **_k: None,
