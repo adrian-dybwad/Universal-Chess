@@ -39,6 +39,8 @@ On DGT Centaur hardware, the stock Raspberry Pi can be replaced with a Raspberry
 
 **Warranty notice:** Hardware modification may void device warranty. Proceed at your own risk.
 
+Pi GPIO wiring measured by continuity on a Centaur (e-paper FPC and DFL UART) is in the [Centaur pinout](https://github.com/adrian-dybwad/Universal-Chess/blob/main/docs/hardware/centaur-pinout.md).
+
 ## Architecture
 
 The codebase is built on two foundational layers that enable everything else:

@@ -509,6 +509,14 @@ reorganized with proper module structure, comprehensive tests, and modern CI/CD.
 
 ### Added
 
+- **Centaur pinout from physical continuity**: Pi GPIO numbers for the
+  e-paper FPC and the DFL UART were only in driver constants, with no
+  destination-pin record. `docs/hardware/centaur-pinout.md` now lists the
+  buzzed connections (GPIO7/12/16/18/20/21 to FPC BUSY/RESET/D/C/CS/SCL/SDA,
+  GPIO14/15 to DFL 10/12, GND with no named destination) and the Pi SPI1
+  names where the continuity notes labeled GPIO18 as CE1 and GPIO20/21 as
+  MISO.
+
 - **Multi-select delete on Games**: Removing several history rows required
   a confirm and an auth round-trip per card. The Games screen now has
   checkboxes on each card, a sticky toolbar (select all / clear for the

@@ -14,7 +14,8 @@ The 2.9" e-paper display on a DGT Centaur is not a single part. At least three
 distinct panel/controller combinations exist in the field, and they do not all
 speak the same protocol or need the same waveform. This document records what we
 know about each, how the driver selection copes with the differences, and what
-remains unsolved.
+remains unsolved. Pi GPIO to panel FPC wiring from continuity is in
+[centaur-pinout.md](../hardware/centaur-pinout.md).
 
 | # | Panel | Controller | BUSY polarity | Status |
 |---|---|---|---|---|
