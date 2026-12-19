@@ -48,8 +48,6 @@ class RaspberryPi:
     CS_PIN = 18  # GPIO 18
     BUSY_PIN = 7  # GPIO 7
     PWR_PIN = 18  # Probably permanently connected to power
-    MOSI_PIN = 10
-    SCLK_PIN = 11
 
     # Display rotation (0, 90, 180, or 270 degrees)
     ROTATION = 180
@@ -147,8 +145,6 @@ class UnconfiguredEpaper:
     CS_PIN = None
     BUSY_PIN = None
     PWR_PIN = None
-    MOSI_PIN = None
-    SCLK_PIN = None
     ROTATION = 180
 
     def __init__(self, profile):
@@ -239,8 +235,6 @@ class LibgpiodEpaper:
     """
 
     PWR_PIN = None
-    MOSI_PIN = None
-    SCLK_PIN = None
     ROTATION = 180
 
     def __init__(self, profile):

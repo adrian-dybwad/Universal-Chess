@@ -238,6 +238,25 @@ def test_unknown_backend_stays_raspberry_pi_so_dev_hosts_keep_importing():
     assert isinstance(backend, epdconfig.RaspberryPi)
 
 
+def test_epaper_backends_do_not_advertise_unused_spi_data_pins():
+    # Why: MOSI_PIN and SCLK_PIN were Waveshare HAT leftovers (BCM 10/11,
+    # SPI0). The Centaur panel is on SPI1, and module_init opens the SPI
+    # device rather than reading those attributes. Leaving them on the
+    # backend makes a reader treat 10/11 as the live MOSI/SCLK numbers.
+    # How a regression manifests: RaspberryPi, LibgpiodEpaper, or
+    # UnconfiguredEpaper still exposes MOSI_PIN or SCLK_PIN.
+    unused = ("MOSI_PIN", "SCLK_PIN")
+    backends = (
+        epdconfig.RaspberryPi,
+        epdconfig.LibgpiodEpaper,
+        epdconfig.UnconfiguredEpaper,
+        epdconfig,
+    )
+    for backend in backends:
+        for name in unused:
+            assert not hasattr(backend, name), f"{backend!r} still has {name}"
+
+
 def test_find_spi_gpio_bus_matches_kernel_spi_gpio_driver_directory(tmp_path):
     # Why: Linux registers the platform driver as spi_gpio (underscore).
     # Matching only the DT compatible spi-gpio misses the live master on
